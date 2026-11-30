@@ -414,6 +414,21 @@ ImageTestCase GreenJPGTestCase() {
                        TEST_CASE_IS_FUZZY);
 }
 
+ImageTestCase LosslessNonInterleavedJPGTestCase() {
+  
+  
+  
+  return ImageTestCase("lossless_noninterleaved.jpg", "image/jpeg",
+                       IntSize(16, 16), TEST_CASE_IGNORE_OUTPUT);
+}
+
+ImageTestCase TruncatedLosslessNonInterleavedJPGTestCase() {
+  
+  
+  return ImageTestCase("lossless_noninterleaved_truncated.jpg", "image/jpeg",
+                       IntSize(16, 16));
+}
+
 ImageTestCase GreenBMPTestCase() {
   return ImageTestCase("green.bmp", "image/bmp", IntSize(100, 100));
 }
