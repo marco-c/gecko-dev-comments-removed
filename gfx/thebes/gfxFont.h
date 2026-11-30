@@ -1175,7 +1175,17 @@ class gfxShapedText {
 
   uint32_t GetLength() const { return mLength; }
 
+  
+  
+  
   bool FilterIfIgnorable(uint32_t aIndex, uint32_t aCh);
+
+  
+  
+  
+  bool FilterIfIgnorable(uint32_t aIndex, uint8_t aCh) {
+    return aCh == 0x00AD && FilterIfIgnorable(aIndex, uint32_t(aCh));
+  }
 
   
   
