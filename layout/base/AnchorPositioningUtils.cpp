@@ -602,8 +602,15 @@ static const nsIFrame* GetAnchorOf(const nsIFrame* aPositioned,
   auto* anchor =
       presShell->GetAnchorPosAnchor(aAnchorName, aPositioned, aFrameTreeDepth);
   if (anchor) {
-    anchor->SetMaybeAnchorPosAnchorOrAncestorOf();
+    const auto* positionedCb = aPositioned->GetParent();
     
+    
+    
+    
+    
+    for (auto* f = anchor; f && f != positionedCb; f = f->GetParent()) {
+      f->SetMaybeAnchorPosAnchorOrAncestorOf();
+    }
   }
   return anchor;
 }
