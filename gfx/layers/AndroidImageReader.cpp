@@ -984,13 +984,17 @@ bool AndroidImageReader::DoUpdateTexImage(const MonitorAutoLock& aProofOfLock,
   }
 
   
-  const TimeDuration concurrentUpdateTimeout =
-      TimeDuration::FromMilliseconds(20);
-  while (mIsPendingNextImage && !IsStopped()) {
-    CVStatus status = mMonitor.Wait(concurrentUpdateTimeout);
-    if (status == CVStatus::Timeout) {
-      gfxCriticalNoteOnce << "Pending next image wait timeout";
-      return false;
+  
+  if (mIsPendingNextImage) {
+    const TimeStamp deadline =
+        TimeStamp::Now() + TimeDuration::FromMilliseconds(20);
+    while (mIsPendingNextImage && !IsStopped()) {
+      const TimeDuration remaining = deadline - TimeStamp::Now();
+      if (remaining <= TimeDuration()) {
+        gfxCriticalNoteOnce << "Pending next image wait timeout";
+        return false;
+      }
+      mMonitor.Wait(remaining);
     }
   }
   if (IsStopped()) {
@@ -1091,10 +1095,14 @@ bool AndroidImageReader::DoUpdateTexImage(const MonitorAutoLock& aProofOfLock,
       continue;
     }
 
-    if (mRemoteState.isSome() &&
-        result == AcquireImageResult::NoBufferAvailable &&
-        HandleRemoteFrameNoBuffer()) {
-      return false;
+    if (result == AcquireImageResult::NoBufferAvailable) {
+      
+      
+      
+      mWaitingFrameAvailable = true;
+      if (mRemoteState.isSome() && HandleRemoteFrameNoBuffer()) {
+        return false;
+      }
     }
     return acquiredAnyImage;
   }
