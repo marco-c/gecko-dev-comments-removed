@@ -7,7 +7,6 @@
 
 
 
-
 "use strict";
 
 add_common_setup();
@@ -76,4 +75,20 @@ add_task(async function testMenus() {
   });
 
   ensureReportBrokenSitePreffedOn();
+});
+
+add_task(async function testAppMenuItemHasCaret() {
+  const appMenu = AppMenu();
+  await appMenu.open();
+
+  const content = getComputedStyle(appMenu.reportBrokenSite, "::after").content;
+  const expected = Services.locale.isAppLocaleRTL
+    ? "arrow-left.svg"
+    : "arrow-right.svg";
+  Assert.ok(
+    content.includes(expected),
+    `Report Broken Site renders a subview caret, got ${content}`
+  );
+
+  await appMenu.close();
 });
