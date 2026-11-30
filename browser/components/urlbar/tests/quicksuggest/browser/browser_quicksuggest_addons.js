@@ -392,7 +392,7 @@ async function doDismissTest(command, allDismissed) {
     );
 
     
-    let title = details.element.row.querySelector(".urlbarView-title-l10n");
+    let title = details.element.row.querySelector(".urlbarView-title");
     Assert.equal(title.dataset.l10nId, "urlbar-feedback-acknowledgment");
 
     

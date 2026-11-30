@@ -677,54 +677,22 @@ function makeTabSwitchResult(
 
 
 
-
-
-
-
 function makeKeywordSearchResult(
   queryContext,
-  {
-    uri,
-    keyword,
-    title,
-    domain,
-    searchTerms,
-    iconUri,
-    postData,
-    heuristic = false,
-  }
+  { uri, keyword, title, iconUri, postData, heuristic = false }
 ) {
-  let payload = {
-    url: uri,
-    keyword,
-    input: queryContext.searchString,
-    postData: postData || null,
-    icon: typeof iconUri != "undefined" ? iconUri : `page-icon:${uri}`,
-  };
-  if (searchTerms) {
-    let args = { domain, searchTerms };
-    payload.titleL10n = {
-      id: "urlbar-result-bookmark-keyword-search",
-      args,
-      argsHighlights: Object.fromEntries(
-        Object.entries(args).map(([name, value]) => [
-          name,
-          UrlbarShared.getTokenMatches(
-            queryContext.tokens,
-            value,
-            UrlbarShared.HIGHLIGHT.TYPED
-          ),
-        ])
-      ),
-    };
-  } else {
-    payload.title = title || uri;
-  }
   return new UrlbarResult({
     type: UrlbarShared.RESULT_TYPE.KEYWORD,
     source: UrlbarShared.RESULT_SOURCE.BOOKMARKS,
     heuristic,
-    payload,
+    payload: {
+      title: title || uri,
+      url: uri,
+      keyword,
+      input: queryContext.searchString,
+      postData: postData || null,
+      icon: typeof iconUri != "undefined" ? iconUri : `page-icon:${uri}`,
+    },
   });
 }
 
