@@ -8047,6 +8047,28 @@ bool nsBlockInFlowLineIterator::FindValidLine() {
   }
 }
 
+bool nsBlockFrame::FindLineNear(nsLineBox* aNearLine, const nsIFrame* aFrame,
+                                LineIterator* aLine) {
+  LineIterator line = LinesBeginFrom(aNearLine);
+  if (line->Contains(aFrame)) {
+    *aLine = line;
+    return true;
+  }
+  LineIterator next = line.next();
+  if (next != LinesEnd() && next->Contains(aFrame)) {
+    *aLine = next;
+    return true;
+  }
+  if (line != LinesBegin()) {
+    LineIterator prev = line.prev();
+    if (prev->Contains(aFrame)) {
+      *aLine = prev;
+      return true;
+    }
+  }
+  return false;
+}
+
 
 
 
@@ -8064,24 +8086,34 @@ void nsBlockFrame::DoRemoveFrame(DestroyContext& aContext,
   
   
   
+  
+  
+  
   nsLineList::iterator line_start = mLines.begin(), line_end = mLines.end();
   nsLineList::iterator line = line_start;
 
+  nsLineBox* const queryCursor = GetLineCursorForQuery();
+  const bool hadQueryCursor = queryCursor;
+  bool found = queryCursor && FindLineNear(queryCursor, aDeletedFrame, &line);
+  int32_t linesSearched = 0;
+
   
   
-  bool found = false;
-  if (nsLineBox* cursor = GetLineCursorForDisplay()) {
-    for (line.SetPosition(cursor); line != line_end; ++line) {
-      if (line->Contains(aDeletedFrame)) {
-        found = true;
-        break;
+  if (!found) {
+    if (nsLineBox* cursor = GetLineCursorForDisplay()) {
+      for (line.SetPosition(cursor); line != line_end; ++line) {
+        ++linesSearched;
+        if (line->Contains(aDeletedFrame)) {
+          found = true;
+          break;
+        }
       }
-    }
-    if (!found) {
-      
-      
-      line = line_start;
-      line_end.SetPosition(cursor);
+      if (!found) {
+        
+        
+        line = line_start;
+        line_end.SetPosition(cursor);
+      }
     }
   }
 
@@ -8093,6 +8125,7 @@ void nsBlockFrame::DoRemoveFrame(DestroyContext& aContext,
     TryAllLines(&line, &line_start, &line_end, &searchingOverflowList,
                 &overflowLines);
     while (line != line_end) {
+      ++linesSearched;
       if (line->Contains(aDeletedFrame)) {
         break;
       }
@@ -8294,6 +8327,16 @@ void nsBlockFrame::DoRemoveFrame(DestroyContext& aContext,
   if (!(aFlags & FRAMES_ARE_EMPTY) && line.next() != line_end) {
     line.next()->MarkDirty();
     line.next()->SetInvalidateTextRuns(true);
+  }
+
+  
+  
+  if (!searchingOverflowList && !mLines.empty() &&
+      (hadQueryCursor || linesSearched >= MIN_LINES_NEEDING_CURSOR)) {
+    nsLineBox* changedLine = line != mLines.end() ? line.get() : mLines.back();
+    if (changedLine != GetLineCursorForQuery()) {
+      SetLineCursorForQuery(changedLine);
+    }
   }
 
 #ifdef DEBUG
