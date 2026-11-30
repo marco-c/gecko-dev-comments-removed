@@ -556,6 +556,7 @@ class Assembler : public AssemblerX86Shared {
   
   
   void retarget(Label* label, ImmPtr target, RelocationKind reloc) {
+    MOZ_ASSERT(!label->isNear());
     if (label->used()) {
       bool more;
       X86Encoding::JmpSrc jmp(label->offset());

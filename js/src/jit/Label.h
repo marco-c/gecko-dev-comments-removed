@@ -22,6 +22,10 @@ struct LabelBase {
   
   uint32_t offset_ : 31;
 
+#if defined(JS_CODEGEN_X86) || defined(JS_CODEGEN_X64)
+  bool near_ = false;
+#endif
+
 #if defined(JS_CODEGEN_MIPS64) || defined(JS_CODEGEN_LOONG64) || \
     defined(JS_CODEGEN_RISCV64)
  public:
@@ -30,6 +34,17 @@ struct LabelBase {
 
  public:
   LabelBase() : bound_(false), offset_(INVALID_OFFSET) {}
+
+  
+#if defined(JS_CODEGEN_X86) || defined(JS_CODEGEN_X64)
+  void setNear() {
+    MOZ_ASSERT(!bound() && !used());
+    near_ = true;
+  }
+  bool isNear() const { return near_; }
+#else
+  void setNear() {}
+#endif
 
   void operator=(const LabelBase& label) = delete;
 
@@ -81,8 +96,26 @@ class Label : public LabelBase {
 #endif
 };
 
+#if defined(JS_CODEGEN_X86) || defined(JS_CODEGEN_X64)
+static_assert(sizeof(Label) == 2 * sizeof(uint32_t),
+              "Label should have same size as two uint32_t");
+#else
 static_assert(sizeof(Label) == sizeof(uint32_t),
               "Label should have same size as uint32_t");
+#endif
+
+
+
+
+
+
+
+
+
+class NearLabel : public Label {
+ public:
+  NearLabel() { setNear(); }
+};
 
 
 
