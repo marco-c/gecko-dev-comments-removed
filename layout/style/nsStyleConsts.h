@@ -16,11 +16,6 @@
 namespace mozilla {
 
 
-enum class StyleBoxShadowType : uint8_t {
-  Inset,
-};
-
-
 
 enum class StyleGeometryBox : uint8_t {
   ContentBox,  
@@ -33,6 +28,7 @@ enum class StyleGeometryBox : uint8_t {
   NoClip,      
   Text,        
   BorderArea,  
+  BorderAreaText,
   NoBox,  
           
           
