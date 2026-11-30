@@ -7,6 +7,7 @@
 
 #include "mozilla/Attributes.h"
 #include "mozilla/EditorBase.h"
+#include "mozilla/RangeBoundary.h"
 #include "mozilla/dom/Element.h"
 #include "mozilla/dom/Selection.h"
 #include "mozilla/dom/Text.h"
@@ -319,6 +320,40 @@ class IMEContentObserver final : public nsStubMutationObserver,
   void ContentAdded(nsINode* aContainer, nsIContent* aFirstContent,
                     nsIContent* aLastContent);
 
+  enum class DOMChanged : bool { No, Yes };
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  void AddPendingTextChange(const RawRangeBoundary& aStart,
+                            const RawRangeBoundary& aEnd, int64_t aDifference,
+                            DOMChanged aDOMChanged);
+
+  
+
+
+
+
+
+  void FlushPendingTextChange();
+
+  
+
+
+  void MergeTextChangeData(const TextChangeDataBase& aTextChangeData);
+
   void ObserveEditableNode();
   
 
@@ -345,6 +380,7 @@ class IMEContentObserver final : public nsStubMutationObserver,
     mTicksUntilNotifyIMEOfPositionChange = 0;
     mNeedsToNotifyIMEOfCompositionEventHandled = false;
     mTextChangeData.Clear();
+    mPendingTextChange.Clear();
   }
   bool NeedsToNotifyIMEOfSomething() const {
     return mNeedsToNotifyIMEOfFocusSet || mNeedsToNotifyIMEOfTextChange ||
@@ -483,6 +519,143 @@ class IMEContentObserver final : public nsStubMutationObserver,
     uint32_t mDocumentUpdating;
   };
   RefPtr<DocumentObserver> mDocumentObserver;
+
+  
+
+
+
+
+
+
+
+
+
+
+  struct PendingTextChange {
+    
+
+
+
+
+    struct Point {
+      [[nodiscard]] bool IsSet() const { return !!mContainer; }
+      [[nodiscard]] RawRangeBoundary AsRaw() const;
+      void Set(const RawRangeBoundary& aPoint);
+      
+
+
+
+      [[nodiscard]] Maybe<int32_t> Compare(
+          const RawRangeBoundary& aPoint,
+          const dom::Element& aRootElement) const;
+      [[nodiscard]] bool IsValidIn(const dom::Element& aRootElement) const;
+
+      
+
+
+
+
+      void ContentWillBeRemoved(const nsIContent& aContent,
+                                const dom::Element& aRootElement);
+
+      
+
+
+
+
+      void CharacterDataChanged(const dom::Text& aText,
+                                const CharacterDataChangeInfo& aInfo,
+                                uint32_t aOffsetIfReplaced);
+
+      
+
+
+
+      [[nodiscard]] nsIContent* GetOutermostNonContainerElement(
+          const dom::Element& aRootElement) const;
+
+      bool operator==(const Point& aOther) const {
+        return mContainer == aOther.mContainer && mRef == aOther.mRef &&
+               mOffset == aOther.mOffset;
+      }
+      bool operator!=(const Point& aOther) const { return !(*this == aOther); }
+      void Clear() {
+        mContainer = nullptr;
+        mRef = nullptr;
+        mOffset = 0;
+      }
+
+      nsCOMPtr<nsINode> mContainer;
+      nsCOMPtr<nsIContent> mRef;
+      uint32_t mOffset = 0;
+    };
+
+    [[nodiscard]] bool HasChange() const { return mStart.IsSet(); }
+    void Clear() {
+      mStart.Clear();
+      mEnd.Clear();
+      mDifference = 0;
+      mCausedOnlyByComposition = true;
+      mIncludingChangesDuringComposition = false;
+      mIncludingChangesWithoutComposition = false;
+#ifdef DEBUG
+      mFlatTextLengthBeforeChange.reset();
+#endif
+    }
+
+    
+
+
+    void SetToAllContentOf(dom::Element& aRootElement);
+
+    
+
+
+
+    void ContentWillBeRemoved(const nsIContent& aContent,
+                              const dom::Element& aRootElement);
+
+    
+
+
+
+
+    void CharacterDataChanged(const dom::Text& aText,
+                              const CharacterDataChangeInfo& aInfo);
+
+    
+
+
+
+
+
+
+    void MoveOutOfNonContainerElements(const dom::Element& aRootElement);
+
+    
+
+
+
+    void MergeCompositionState(bool aCausedByComposition,
+                               bool aOccurredDuringComposition);
+
+    Point mStart;
+    Point mEnd;
+    
+    int64_t mDifference = 0;
+    
+    
+    bool mCausedOnlyByComposition = true;
+    bool mIncludingChangesDuringComposition = false;
+    bool mIncludingChangesWithoutComposition = false;
+#ifdef DEBUG
+    
+    
+    
+    Maybe<uint32_t> mFlatTextLengthBeforeChange;
+#endif
+  };
+  PendingTextChange mPendingTextChange;
 
   TextChangeData mTextChangeData;
 
