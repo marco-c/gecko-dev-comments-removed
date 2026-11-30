@@ -7,9 +7,11 @@
 
 #include "ipc/IPCMessageUtils.h"
 #include "ipc/IPCMessageUtilsSpecializations.h"
+#include "mozilla/Maybe.h"
 #include "nsHttp.h"
 #include "nsString.h"
 #include "nsTArray.h"
+#include "nsTHashMap.h"
 
 namespace mozilla {
 namespace net {
@@ -98,13 +100,35 @@ struct Http3ConnectionStatsParams {
   CopyableTArray<Http3ConnStats> stats;
 };
 
+using SSLTokensCacheCertHash = CopyableTArray<uint8_t>;  
+
+using SSLTokensCacheCertDERByFingerprint =
+    nsTHashMap<nsCStringHashKey, nsTArray<uint8_t>>;
+
 struct SSLTokensCacheRecordInfo {
   nsCString key;
   int64_t expirationTime;
   uint8_t overridableError;
   bool restored;
   uint64_t id;
+  Maybe<CopyableTArray<SSLTokensCacheCertHash>> succeededHashes;
+  Maybe<CopyableTArray<SSLTokensCacheCertHash>> handshakeHashes;
   CopyableTArray<uint8_t> compressedPayload;
+};
+
+
+
+
+
+
+
+
+
+
+
+struct SSLTokensCacheSnapshot {
+  CopyableTArray<SSLTokensCacheRecordInfo> records;
+  SSLTokensCacheCertDERByFingerprint certs;
 };
 
 }  

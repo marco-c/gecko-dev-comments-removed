@@ -100,13 +100,17 @@ class SSLTokensCache : public nsIMemoryReporter,
       const nsACString& aSite, const mozilla::OriginAttributesPattern& aPattern)
       MOZ_EXCLUDES(sLock);
 
+  using CertDERByFingerprint = SSLTokensCacheCertDERByFingerprint;
+  using CertHashChain = Maybe<CopyableTArray<SSLTokensCacheCertHash>>;
+
   
-  static void GetAllRecords(nsTArray<SSLTokensCacheRecordInfo>& aOut);
+  static void GetAllRecords(SSLTokensCacheSnapshot& aOut);
 
   
   
   
-  static bool DecodeCompressedPayload(mozilla::Span<const uint8_t> aCompressed,
+  static bool DecodeCompressedPayload(const SSLTokensCacheRecordInfo& aRec,
+                                      const CertDERByFingerprint& aCerts,
                                       nsTArray<uint8_t>& aToken,
                                       SessionCacheInfo& aInfo,
                                       uint32_t* aDecompressedLength = nullptr);
@@ -114,12 +118,12 @@ class SSLTokensCache : public nsIMemoryReporter,
 #ifdef ENABLE_TESTS
   
   static void TriggerWriteForTest(const nsACString& aPath);
-  static void LoadForTest(const nsACString& aPath);
+  static void LoadForTest(const nsACString& aPath, bool* aCorrupted = nullptr);
   static uint32_t CountForTest();
+  static uint32_t CertRowsLoadedForTest();
   static void PutForTest(const nsACString& aKey);
   static uint32_t CacheSizeForTest();
-  static void ReplaceAllRecordsForTest(
-      nsTArray<SSLTokensCacheRecordInfo>&& aRecords);
+  static void ReplaceAllRecordsForTest(SSLTokensCacheSnapshot&& aSnapshot);
   static void HoldLoadForTest(bool aHold);
   static void PauseLoadAfterRowsForTest(uint32_t aRows);
   static void FailDBOpensForTest(uint32_t aCount);
@@ -214,12 +218,13 @@ class SSLTokensCache : public nsIMemoryReporter,
   
   static UniquePtr<TokenCacheRecord> MakeRecord(
       const nsACString& aKey, PRTime aExpirationTime, uint8_t aOverridableError,
-      bool aRestored, bool aPlaintextSecret,
-      nsTArray<uint8_t>&& aCompressedPayload);
+      bool aRestored, bool aPlaintextSecret, CertHashChain&& aSucceededHashes,
+      CertHashChain&& aHandshakeHashes, nsTArray<uint8_t>&& aCompressedPayload);
 
   
   
   static bool PutFromPersisted(const SSLTokensCacheRecordInfo& aRec,
+                               const CertDERByFingerprint& aCerts,
                                uint32_t aExpectedGen, bool aRestored);
 
   
@@ -235,7 +240,7 @@ class SSLTokensCache : public nsIMemoryReporter,
   
   static already_AddRefed<mozIStorageConnection> OpenActiveDB();
   static uint32_t LoadFromDB(uint32_t aLoadGen);
-  static bool WriteSnapshotToDB(nsTArray<SSLTokensCacheRecordInfo>&& aSnapshot);
+  static bool WriteSnapshotToDB(SSLTokensCacheSnapshot&& aSnapshot);
   
   
   static void CollectAndWriteSnapshotIfLoaded();
@@ -263,14 +268,25 @@ class SSLTokensCache : public nsIMemoryReporter,
   static nsresult PrepareInsertStatement(
       mozIStorageConnection* aConn,
       nsCOMPtr<mozIStorageStatement>& aStmtInsert);
-  static nsresult WriteSnapshotTo(
-      mozIStorageConnection* aConn, mozIStorageStatement* aStmtInsert,
-      const nsTArray<SSLTokensCacheRecordInfo>& aSnapshot);
+  static nsresult DeleteAllRows(mozIStorageConnection* aConn);
+  static nsresult WriteSnapshotTo(mozIStorageConnection* aConn,
+                                  mozIStorageStatement* aStmtInsert,
+                                  const SSLTokensCacheSnapshot& aSnapshot);
+  
   
   
   static uint32_t LoadValidRecordsFrom(mozIStorageConnection* aConn,
                                        uint32_t aLoadGen,
                                        bool* aCorrupted = nullptr);
+  
+  
+  
+  
+  static bool LoadRecordCerts(mozIStorageStatement* aCertStmt,
+                              uint32_t aPayloadLen,
+                              const CertHashChain& aSucceededHashes,
+                              const CertHashChain& aHandshakeHashes,
+                              CertDERByFingerprint& aOut, bool* aCorrupted);
 
   static nsDependentCSubstring BasePartFromKey(const nsACString& aKey);
   static nsDependentCSubstring HostFromBasePart(
@@ -282,8 +298,22 @@ class SSLTokensCache : public nsIMemoryReporter,
 
   
   
-  void CollectRecordInfosLocked(nsTArray<SSLTokensCacheRecordInfo>& aOut,
+  void CollectRecordInfosLocked(SSLTokensCacheSnapshot& aOut,
                                 bool aFilterForPersistence) const
+      MOZ_REQUIRES(sLock);
+
+  
+  
+  void StoreOrAddRefCertLocked(const SSLTokensCacheCertHash& aHash,
+                               Span<const uint8_t> aDER) MOZ_REQUIRES(sLock);
+  
+  bool StoreOrAddRefCertsLocked(const CertHashChain& aSucceededHashes,
+                                const CertHashChain& aHandshakeHashes,
+                                const CertDERByFingerprint& aCerts)
+      MOZ_REQUIRES(sLock);
+  
+  void ReleaseCertHashesLocked(const CertHashChain& aSucceededHashes,
+                               const CertHashChain& aHandshakeHashes)
       MOZ_REQUIRES(sLock);
   
   template <typename Pred>
@@ -302,6 +332,8 @@ class SSLTokensCache : public nsIMemoryReporter,
 
     nsCString mKey;
     PRTime mExpirationTime = 0;
+    CertHashChain mSucceededHashes;
+    CertHashChain mHandshakeHashes;
     
     
     
@@ -345,6 +377,15 @@ class SSLTokensCache : public nsIMemoryReporter,
   nsClassHashtable<nsCStringHashKey, TokenCacheEntry> mTokenCacheRecords
       MOZ_GUARDED_BY(sLock);
   nsTArray<TokenCacheRecord*> mExpirationArray MOZ_GUARDED_BY(sLock);
+
+  struct CertStoreEntry {
+    uint32_t Size() const;
+
+    nsTArray<uint8_t> mDER;
+    uint32_t mRefCount = 0;
+  };
+  
+  nsTHashMap<nsCStringHashKey, CertStoreEntry> mCertStore MOZ_GUARDED_BY(sLock);
 };
 
 
