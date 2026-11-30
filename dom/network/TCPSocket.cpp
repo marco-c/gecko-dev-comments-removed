@@ -1053,6 +1053,13 @@ TCPSocket::OnTransportStatus(nsITransport* aTransport, nsresult aStatus,
     return NS_OK;
   }
 
+  
+  
+  
+  if (mReadyState != TCPReadyState::Connecting) {
+    return NS_OK;
+  }
+
   if (mSsl) {
     
     
