@@ -117,6 +117,14 @@ void AutoStubFrame::enter(MacroAssembler& masm, Register scratch) {
   }
   EmitBaselineEnterStubFrame(masm, scratch);
 
+  
+  
+  if (compiler.recordProfilerCallSites_) {
+    masm.storeProfilerCallSite(
+        Address(FramePointer, CommonFrameLayout::offsetOfReturnAddress()),
+        scratch);
+  }
+
 #ifdef DEBUG
   framePushedAtEnterStubFrame_ = masm.framePushed();
 #endif
@@ -2066,8 +2074,13 @@ static bool LookupOrCompileStub(JSContext* cx, CacheKind kind,
                                 CacheIRStubInfo*& stubInfo, JitCode*& code,
                                 const char* name, bool isAOTFill,
                                 JitZone* jitZone) {
+  
+  
+  bool recordProfilerCallSites = cx->runtime()->geckoProfiler().enabled() &&
+                                 !IsPortableBaselineInterpreterEnabled();
   CacheIRStubKey::Lookup lookup(kind, ICStubEngine::Baseline,
-                                writer.codeStart(), writer.codeLength());
+                                writer.codeStart(), writer.codeLength(),
+                                recordProfilerCallSites);
 
   code = jitZone->getBaselineCacheIRStubCode(lookup, &stubInfo);
 
@@ -2086,6 +2099,9 @@ static bool LookupOrCompileStub(JSContext* cx, CacheKind kind,
     if (!comp.init(kind)) {
       return false;
     }
+    if (recordProfilerCallSites) {
+      comp.setRecordProfilerCallSites();
+    }
 
     code = comp.compile();
     if (!code) {
@@ -2101,7 +2117,7 @@ static bool LookupOrCompileStub(JSContext* cx, CacheKind kind,
     MOZ_ASSERT(!stubInfo);
     stubInfo =
         CacheIRStubInfo::New(kind, ICStubEngine::Baseline, comp.makesGCCalls(),
-                             StubDataOffset, writer);
+                             StubDataOffset, writer, recordProfilerCallSites);
     if (!stubInfo) {
       return false;
     }
@@ -2122,7 +2138,7 @@ static bool LookupOrCompileStub(JSContext* cx, CacheKind kind,
     
     stubInfo = CacheIRStubInfo::New(kind, ICStubEngine::Baseline,
                                      true, StubDataOffset,
-                                    writer);
+                                    writer, recordProfilerCallSites);
     if (!stubInfo) {
       return false;
     }

@@ -606,6 +606,7 @@ bool FallbackICCodeCompiler::tailCallVMInternal(MacroAssembler& masm,
   TrampolinePtr code = cx->runtime()->jitRuntime()->getVMWrapper(id);
   const VMFunctionData& fun = GetVMFunction(id);
   uint32_t argSize = fun.explicitStackSlots() * sizeof(void*);
+  masm.storeProfilerCallSiteIfEnabled(ICTailCallReg);
   EmitBaselineTailCallVM(code, masm, argSize);
   return true;
 }
@@ -635,6 +636,9 @@ bool FallbackICCodeCompiler::tailCallVM(MacroAssembler& masm) {
 void FallbackICCodeCompiler::enterStubFrame(MacroAssembler& masm,
                                             Register scratch) {
   EmitBaselineEnterStubFrame(masm, scratch);
+  masm.storeProfilerCallSiteIfEnabled(
+      Address(FramePointer, CommonFrameLayout::offsetOfReturnAddress()),
+      scratch);
 #ifdef DEBUG
   framePushedAtEnterStubFrame_ = masm.framePushed();
 #endif
@@ -648,7 +652,8 @@ void FallbackICCodeCompiler::enterStubFrame(MacroAssembler& masm,
 }
 
 void FallbackICCodeCompiler::emitBailoutStub(BailoutReturnKind kind) {
-  code.initBailoutStubOffset(kind, masm.currentOffset());
+  uint32_t offset = masm.indirectTarget(TargetKind::Jump).offset();
+  code.initBailoutStubOffset(kind, offset);
   
   
   
@@ -2731,7 +2736,7 @@ bool JitRuntime::generateBaselineICFallbackCode(JSContext* cx) {
 #define EMIT_CODE(kind)                                            \
   {                                                                \
     AutoCreatedBy acb(masm, "kind=" #kind);                        \
-    uint32_t offset = startTrampolineCode(masm);                   \
+    uint32_t offset = startTrampolineCode(masm, TargetKind::Call); \
     InitMacroAssemblerForICStub(masm);                             \
     if (!compiler.emit_##kind()) {                                 \
       return false;                                                \

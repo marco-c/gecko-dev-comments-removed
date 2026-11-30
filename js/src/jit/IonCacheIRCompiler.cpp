@@ -2033,7 +2033,8 @@ void IonIC::attachCacheIRStub(JSContext* cx, const CacheIRWriter& writer,
 
   
   CacheIRStubKey::Lookup lookup(kind, ICStubEngine::IonIC, writer.codeStart(),
-                                writer.codeLength());
+                                writer.codeLength(),
+                                 false);
   CacheIRStubInfo* stubInfo = jitRealm.getIonCacheIRStubInfo(lookup);
   if (!stubInfo) {
     
@@ -2044,7 +2045,8 @@ void IonIC::attachCacheIRStub(JSContext* cx, const CacheIRWriter& writer,
     
     bool makesGCCalls = true;
     stubInfo = CacheIRStubInfo::New(kind, ICStubEngine::IonIC, makesGCCalls,
-                                    stubDataOffset, writer);
+                                    stubDataOffset, writer,
+                                     false);
     if (!stubInfo) {
       return;
     }

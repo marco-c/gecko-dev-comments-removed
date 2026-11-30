@@ -6272,7 +6272,12 @@ class MacroAssembler : public MacroAssemblerSpecific {
     emitProfilingInstrumentation_ = true;
   }
 
-  void instrumentProfilerCallSite();
+  
+  
+  void storeProfilerCallSiteIfEnabled(Register callSite);
+  void storeProfilerCallSiteIfEnabled(const Address& callSiteAddr,
+                                      Register scratch);
+  void storeProfilerCallSite(const Address& callSiteAddr, Register scratch);
 
  private:
   

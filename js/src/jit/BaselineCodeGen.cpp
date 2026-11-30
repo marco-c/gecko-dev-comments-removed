@@ -2120,15 +2120,6 @@ void BaselineCodeGen<Handler>::emitProfilerExitFrame() {
 }
 
 template <typename Handler>
-void BaselineCodeGen<Handler>::emitProfilerCallSiteInstrumentation() {
-  if (!handler.needsProfilerCallSiteInstrumentation()) {
-    return;
-  }
-
-  masm.instrumentProfilerCallSite();
-}
-
-template <typename Handler>
 bool BaselineCodeGen<Handler>::emit_Nop() {
   return true;
 }
@@ -4878,10 +4869,6 @@ template <>
 bool BaselineCompilerCodeGen::emitCall(JSOp op) {
   MOZ_ASSERT(IsInvokeOp(op));
 
-  
-  
-  emitProfilerCallSiteInstrumentation();
-
   frame.syncStack(0);
 
   uint32_t argc = GET_ARGC(handler.pc());
@@ -4924,10 +4911,6 @@ bool BaselineInterpreterCodeGen::emitCall(JSOp op) {
 template <typename Handler>
 bool BaselineCodeGen<Handler>::emitSpreadCall(JSOp op) {
   MOZ_ASSERT(IsInvokeOp(op));
-
-  
-  
-  emitProfilerCallSiteInstrumentation();
 
   frame.syncStack(0);
   masm.move32(Imm32(1), R0.scratchReg());
@@ -5720,7 +5703,7 @@ bool BaselineCodeGen<Handler>::emit_CanSkipAwait() {
   pushArg(R0);
 
   using Fn = bool (*)(JSContext*, HandleValue, bool* canSkip);
-  if (!callVM<Fn, js::CanSkipAwait>()) {
+  if (!callVM<Fn, js::CanSkipAwaitFromOp>()) {
     return false;
   }
   masm.jump(&done);
@@ -5748,7 +5731,7 @@ bool BaselineCodeGen<Handler>::emit_MaybeExtractAwaitValue() {
   pushArg(R0);
 
   using Fn = bool (*)(JSContext*, HandleValue, MutableHandleValue);
-  if (!callVM<Fn, js::ExtractAwaitValue>()) {
+  if (!callVM<Fn, js::ExtractAwaitValueFromOp>()) {
     return false;
   }
 
@@ -6317,7 +6300,7 @@ bool BaselineCodeGen<Handler>::emit_Generator() {
 template <typename Handler>
 bool BaselineCodeGen<Handler>::emitSuspend(JSOp op) {
   MOZ_ASSERT(op == JSOp::InitialYield || op == JSOp::Yield ||
-             op == JSOp::Await);
+             op == JSOp::AwaitThenYield || op == JSOp::Await);
 
   
   
@@ -6400,6 +6383,11 @@ bool BaselineCodeGen<Handler>::emit_InitialYield() {
 template <typename Handler>
 bool BaselineCodeGen<Handler>::emit_Yield() {
   return emitSuspend(JSOp::Yield);
+}
+
+template <typename Handler>
+bool BaselineCodeGen<Handler>::emit_AwaitThenYield() {
+  return emitSuspend(JSOp::AwaitThenYield);
 }
 
 template <typename Handler>

@@ -40,6 +40,10 @@ using JitCodeSourceInfoVector = Vector<JitCodeSourceInfo, 0, SystemAllocPolicy>;
 
 
 
+
+
+
+
 inline const JitCodeSourceInfo* LookupSourceInfo(
     const JitCodeSourceInfoVector& table, uint32_t nativeOffset) {
   if (table.empty()) {
@@ -47,9 +51,9 @@ inline const JitCodeSourceInfo* LookupSourceInfo(
   }
   
   
-  auto* it = std::upper_bound(table.begin(), table.end(), nativeOffset,
-                              [](uint32_t off, const JitCodeSourceInfo& e) {
-                                return off < e.nativeOffset;
+  auto* it = std::lower_bound(table.begin(), table.end(), nativeOffset,
+                              [](const JitCodeSourceInfo& e, uint32_t off) {
+                                return e.nativeOffset < off;
                               });
   if (it != table.begin()) {
     --it;
