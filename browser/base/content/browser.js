@@ -4042,9 +4042,15 @@ function WindowIsClosing(event) {
 
 function warnAboutClosingWindow() {
   
+  
   let isPBWindow =
     PrivateBrowsingUtils.isWindowPrivate(window) &&
     !PrivateBrowsingUtils.permanentPrivateBrowsing;
+
+  
+  let skipPrivatePrompt =
+    isPBWindow &&
+    !Services.prefs.getBoolPref("browser.tabs.warnOnClose.pbmode");
 
   if (!isPBWindow && !toolbar.visible) {
     return gBrowser.warnAboutClosingTabs(
@@ -4086,7 +4092,7 @@ function warnAboutClosingWindow() {
 
   if (otherWindowExists) {
     return (
-      isPBWindow ||
+      skipPrivatePrompt ||
       gBrowser.warnAboutClosingTabs(
         gBrowser.openTabs.length,
         Tabbrowser.closingTabsEnum.ALL
@@ -4111,7 +4117,7 @@ function warnAboutClosingWindow() {
   
   return (
     AppConstants.platform != "macosx" ||
-    isPBWindow ||
+    skipPrivatePrompt ||
     gBrowser.warnAboutClosingTabs(
       gBrowser.openTabs.length,
       Tabbrowser.closingTabsEnum.ALL
