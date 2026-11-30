@@ -5,7 +5,6 @@
 
 
 use super::{AbsoluteColor, ColorFlags, ColorSpace};
-use crate::color::ColorMixItemList;
 use crate::derives::*;
 use crate::parser::{Parse, ParserContext};
 use crate::values::generics::color::ColorMixKind;
@@ -165,11 +164,9 @@ impl ColorMixItem {
 
 pub fn mix_many(
     interpolation: ColorInterpolationMethod,
-    items: impl IntoIterator<Item = ColorMixItem>,
+    items: &[ColorMixItem],
     kind: ColorMixKind,
 ) -> AbsoluteColor {
-    let items = items.into_iter().collect::<ColorMixItemList<_>>();
-
     
     
     
@@ -263,6 +260,24 @@ pub fn mix_many(
     result.flags = accumulated_color.flags;
 
     finalize(result)
+}
+
+
+#[inline]
+pub(crate) fn interpolation_step(
+    interpolation: ColorInterpolationMethod,
+    accumulated: AbsoluteColor,
+    color: AbsoluteColor,
+    weight: f32,
+) -> AbsoluteColor {
+    mix_many(
+        interpolation,
+        &[
+            ColorMixItem::new(accumulated, 1.0 - weight),
+            ColorMixItem::new(color, weight),
+        ],
+        ColorMixKind::Weighted,
+    )
 }
 
 
