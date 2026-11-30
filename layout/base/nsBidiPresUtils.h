@@ -81,6 +81,11 @@ struct nsContinuationStates {
   
   
   bool mUseTable = false;
+
+  
+  
+  
+  mozilla::WritingMode mVisitOrderWM;
   AutoTArray<nsFrameContinuationState, kArrayMax> mValues;
   nsTHashtable<nsFrameContinuationState> mTable;
 
@@ -534,9 +539,10 @@ class nsBidiPresUtils {
 
 
 
+
   static void IsFirstOrLast(nsIFrame* aFrame,
                             nsContinuationStates* aContinuationStates,
-                            bool aSpanInLineOrder ,
+                            bool aSpanDirMatchesVisitDir ,
                             bool& aIsFirst , bool& aIsLast );
 
   

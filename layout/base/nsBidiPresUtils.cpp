@@ -8,6 +8,7 @@
 
 #include "RubyUtils.h"
 #include "gfxContext.h"
+#include "mozilla/AutoRestore.h"
 #include "mozilla/Casting.h"
 #include "mozilla/IntegerRange.h"
 #include "mozilla/Maybe.h"
@@ -1538,6 +1539,7 @@ nscoord nsBidiPresUtils::ReorderFrames(nsIFrame* aFirstFrameOnLine,
     auto bidiData = nsBidiPresUtils::GetFrameBidiData(aFirstFrameOnLine);
     nsContinuationStates continuationStates;
     InitContinuationStates(aFirstFrameOnLine, &continuationStates);
+    continuationStates.mVisitOrderWM = aLineWM;
     return aStart + RepositionFrame(aFirstFrameOnLine,
                                     bidiData.embeddingLevel.IsLTR(), aStart,
                                     &continuationStates, aLineWM, false,
@@ -1687,7 +1689,7 @@ BidiEmbeddingLevel nsBidiPresUtils::GetFrameBaseLevel(const nsIFrame* aFrame) {
 
 void nsBidiPresUtils::IsFirstOrLast(nsIFrame* aFrame,
                                     nsContinuationStates* aContinuationStates,
-                                    bool aSpanDirMatchesLineDir,
+                                    bool aSpanDirMatchesVisitDir,
                                     bool& aIsFirst ,
                                     bool& aIsLast ) {
   
@@ -1746,7 +1748,7 @@ void nsBidiPresUtils::IsFirstOrLast(nsIFrame* aFrame,
 
   lastInLineOrder = (firstFrameState->mFrameCount == 1);
 
-  if (aSpanDirMatchesLineDir) {
+  if (aSpanDirMatchesVisitDir) {
     aIsFirst = firstInLineOrder;
     aIsLast = lastInLineOrder;
   } else {
@@ -1841,6 +1843,9 @@ nscoord nsBidiPresUtils::RepositionRubyFrame(
   WritingMode frameWM = aFrame->GetWritingMode();
   bool isLTR = frameWM.IsBidiLTR();
   nsSize frameSize = aFrame->GetSize();
+  AutoRestore<WritingMode> restoreVisitOrderWM(
+      aContinuationStates->mVisitOrderWM);
+  aContinuationStates->mVisitOrderWM = frameWM;
   if (frameType == LayoutFrameType::Ruby) {
     icoord += aBorderPadding.IStart(frameWM);
     
@@ -1907,9 +1912,10 @@ nscoord nsBidiPresUtils::RepositionFrame(
 
   bool isFirst, isLast;
   WritingMode frameWM = aFrame->GetWritingMode();
-  IsFirstOrLast(aFrame, aContinuationStates,
-                aContainerWM.IsBidiLTR() == frameWM.IsBidiLTR(),
-                isFirst , isLast );
+  IsFirstOrLast(
+      aFrame, aContinuationStates,
+      aContinuationStates->mVisitOrderWM.IsBidiLTR() == frameWM.IsBidiLTR(),
+      isFirst , isLast );
 
   
   
@@ -2026,6 +2032,7 @@ nscoord nsBidiPresUtils::RepositionInlineFrames(const BidiLineData& aBld,
                                                 nscoord aStart) {
   nsContinuationStates continuationStates;
   aBld.InitContinuationStates(&continuationStates);
+  continuationStates.mVisitOrderWM = aLineWM;
 
   if (aLineWM.IsBidiLTR()) {
     for (auto index : IntegerRange(aBld.VisualFrameCount())) {
