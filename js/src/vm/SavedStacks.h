@@ -173,9 +173,9 @@ class SavedStacks {
       MutableHandle<SavedFrame*> adoptedStack,
       const mozilla::Maybe<size_t>& maxFrameCount);
   void traceWeak(JSTracer* trc);
-  void trace(JSTracer* trc);
   uint32_t count();
   void clear();
+  void purgePCLocationMap() { pcLocationMap.clearAndCompact(); }
   void chooseSamplingProbability(JS::Realm* realm);
 
   
@@ -284,8 +284,6 @@ class SavedStacks {
     }
   };
 
-  
-  
   
   
   
