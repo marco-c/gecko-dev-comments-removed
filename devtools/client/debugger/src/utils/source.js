@@ -19,7 +19,7 @@ import { getRelativePath } from "../utils/sources-tree/utils";
 import { endTruncateStr } from "./utils";
 import { truncateMiddleText } from "../utils/text";
 import { memoizeLast } from "../utils/memoizeLast";
-import { toWasmSourceLine, getEditor } from "./editor/index";
+import { getEditor } from "./editor/index";
 export { isMinified } from "./isMinified";
 
 import { isFulfilled } from "./async-value";
@@ -164,6 +164,32 @@ export function isJavaScript(source, content) {
   return (
     javascriptLikeExtensions.has(extension) ||
     !!(contentType && contentType.includes("javascript"))
+  );
+}
+
+
+const VUE_COMPONENT_START = /^\s*</;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export function isVueSingleFileComponent(content) {
+  return (
+    content.type === "text" &&
+    content.contentType === "text/vue" &&
+    VUE_COMPONENT_START.test(content.value)
   );
 }
 
@@ -332,8 +358,10 @@ export const getLineText = memoizeLast((sourceId, asyncContent, line) => {
 
   if (content.type === "wasm") {
     const editor = getEditor();
+    
+    
     const lines = editor.renderWasmText(content);
-    return lines[toWasmSourceLine(line)] || "";
+    return lines[editor.wasmOffsetToLine(line, content) || 0] || "";
   }
 
   const lineText = getNthLine(content.value, line - 1);
