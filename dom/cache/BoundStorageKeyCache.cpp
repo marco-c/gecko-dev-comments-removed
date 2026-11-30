@@ -212,9 +212,8 @@ auto BoundStorageKeyCache::Put(JSContext* aCx,
     return nullptr;
   }
 
-  if (NS_WARN_IF(aResponse.GetPrincipalInfo() &&
-                 aResponse.GetPrincipalInfo()->type() ==
-                     mozilla::ipc::PrincipalInfo::TExpandedPrincipalInfo)) {
+  if (NS_WARN_IF(aResponse.GetPrincipal() &&
+                 aResponse.GetPrincipal()->GetIsExpandedPrincipal())) {
     
     
     

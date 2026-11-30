@@ -4,13 +4,14 @@
 
 #include "CacheLoadHandler.h"
 
+#include <memory>
+
 #include "ScriptResponseHeaderProcessor.h"  
 #include "WorkerLoadContext.h"              
 #include "jsapi.h"
 #include "mozilla/Assertions.h"
 #include "mozilla/Encoding.h"
 #include "mozilla/TaskQueue.h"
-#include "mozilla/UniquePtr.h"
 #include "mozilla/dom/CacheBinding.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/PolicyContainer.h"
@@ -409,9 +410,16 @@ void CacheLoadHandler::ResolvedCallback(JSContext* aCx,
 
   InternalHeaders* headers = response->GetInternalHeaders();
 
-  headers->Get("content-security-policy"_ns, mCSPHeaderValue, IgnoreErrors());
+  headers->Get("content-security-policy"_ns,
+               mPolicyContainerHeaders.mContentSecurityPolicy, IgnoreErrors());
   headers->Get("content-security-policy-report-only"_ns,
-               mCSPReportOnlyHeaderValue, IgnoreErrors());
+               mPolicyContainerHeaders.mContentSecurityPolicyReportOnly,
+               IgnoreErrors());
+  headers->Get("connection-allowlist"_ns,
+               mPolicyContainerHeaders.mConnectionAllowlist, IgnoreErrors());
+  headers->Get("connection-allowlist-report-only"_ns,
+               mPolicyContainerHeaders.mConnectionAllowlistReportOnly,
+               IgnoreErrors());
   headers->Get("referrer-policy"_ns, mReferrerPolicyHeaderValue,
                IgnoreErrors());
 
@@ -439,10 +447,7 @@ void CacheLoadHandler::ResolvedCallback(JSContext* aCx,
   nsCOMPtr<nsIInputStream> inputStream;
   response->GetBody(getter_AddRefs(inputStream));
   mChannelInfo = response->GetChannelInfo();
-  const UniquePtr<PrincipalInfo>& pInfo = response->GetPrincipalInfo();
-  if (pInfo) {
-    mPrincipalInfo = std::make_unique<PrincipalInfo>(*pInfo);
-  }
+  mPrincipal = response->GetPrincipal();
 
   if (!inputStream) {
     loadContext->mCacheStatus = WorkerLoadContext::Cached;
@@ -456,9 +461,8 @@ void CacheLoadHandler::ResolvedCallback(JSContext* aCx,
     }
 
     nsresult rv = DataReceivedFromCache(
-        (uint8_t*)"", 0, mChannelInfo, std::move(mPrincipalInfo),
-        mCSPHeaderValue, mCSPReportOnlyHeaderValue, mReferrerPolicyHeaderValue,
-        mReportingEndpointsHeaderValue);
+        (uint8_t*)"", 0, mChannelInfo, mPrincipal, mPolicyContainerHeaders,
+        mReferrerPolicyHeaderValue, mReportingEndpointsHeaderValue);
 
     mRequestHandle->OnStreamComplete(rv);
     return;
@@ -535,20 +539,19 @@ CacheLoadHandler::OnStreamComplete(nsIStreamLoader* aLoader,
   MOZ_ASSERT(loadContext->mCacheStatus == WorkerLoadContext::ReadingFromCache);
   loadContext->mCacheStatus = WorkerLoadContext::Cached;
 
-  MOZ_ASSERT(mPrincipalInfo);
+  MOZ_ASSERT(mPrincipal);
 
   nsresult rv = DataReceivedFromCache(
-      aString, aStringLen, mChannelInfo, std::move(mPrincipalInfo),
-      mCSPHeaderValue, mCSPReportOnlyHeaderValue, mReferrerPolicyHeaderValue,
-      mReportingEndpointsHeaderValue);
+      aString, aStringLen, mChannelInfo, mPrincipal, mPolicyContainerHeaders,
+      mReferrerPolicyHeaderValue, mReportingEndpointsHeaderValue);
   return mRequestHandle->OnStreamComplete(rv);
 }
 
 nsresult CacheLoadHandler::DataReceivedFromCache(
     const uint8_t* aString, uint32_t aStringLen,
     const mozilla::dom::ChannelInfo& aChannelInfo,
-    UniquePtr<PrincipalInfo> aPrincipalInfo, const nsACString& aCSPHeaderValue,
-    const nsACString& aCSPReportOnlyHeaderValue,
+    nsIPrincipal* aResponsePrincipal,
+    const PolicyContainer::Headers& aPolicyContainerHeaders,
     const nsACString& aReferrerPolicyHeaderValue,
     const nsACString& aReportingEndpointsHeaderValue) {
   AssertIsOnMainThread();
@@ -560,9 +563,6 @@ nsresult CacheLoadHandler::DataReceivedFromCache(
   MOZ_ASSERT(loadContext->mCacheStatus == WorkerLoadContext::Cached);
   MOZ_ASSERT(loadContext->mRequest);
 
-  auto responsePrincipalOrErr = PrincipalInfoToPrincipal(*aPrincipalInfo);
-  MOZ_DIAGNOSTIC_ASSERT(responsePrincipalOrErr.isOk());
-
   nsIPrincipal* principal = mWorkerRef->Private()->GetPrincipal();
   if (!principal) {
     WorkerPrivate* parentWorker = mWorkerRef->Private()->GetParent();
@@ -570,9 +570,8 @@ nsresult CacheLoadHandler::DataReceivedFromCache(
     principal = parentWorker->GetPrincipal();
   }
 
-  nsCOMPtr<nsIPrincipal> responsePrincipal = responsePrincipalOrErr.unwrap();
-
-  loadContext->mMutedErrorFlag.emplace(!principal->Subsumes(responsePrincipal));
+  loadContext->mMutedErrorFlag.emplace(
+      !principal->Subsumes(aResponsePrincipal));
 
   
   Document* parentDoc = mWorkerRef->Private()->GetDocument();
@@ -611,7 +610,7 @@ nsresult CacheLoadHandler::DataReceivedFromCache(
     MOZ_DIAGNOSTIC_ASSERT(principal);
 
     bool equal = false;
-    MOZ_ALWAYS_SUCCEEDS(responsePrincipal->Equals(principal, &equal));
+    MOZ_ALWAYS_SUCCEEDS(aResponsePrincipal->Equals(principal, &equal));
     MOZ_DIAGNOSTIC_ASSERT(equal);
 
     nsCOMPtr<nsIContentSecurityPolicy> csp;
@@ -635,11 +634,11 @@ nsresult CacheLoadHandler::DataReceivedFromCache(
     
     
     rv = mWorkerRef->Private()->SetPrincipalsOnMainThread(
-        responsePrincipal, responsePrincipal, loadGroup);
+        aResponsePrincipal, aResponsePrincipal, loadGroup);
     MOZ_DIAGNOSTIC_ASSERT(NS_SUCCEEDED(rv));
 
-    rv = mWorkerRef->Private()->SetCSPFromHeaderValues(
-        aCSPHeaderValue, aCSPReportOnlyHeaderValue);
+    rv = mWorkerRef->Private()->SetPolicyContainerFromHeaders(
+        aPolicyContainerHeaders);
     MOZ_DIAGNOSTIC_ASSERT(NS_SUCCEEDED(rv));
 
     mWorkerRef->Private()->UpdateReferrerInfoFromHeader(

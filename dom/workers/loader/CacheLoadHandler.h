@@ -2,14 +2,13 @@
 
 
 
-
-
 #ifndef mozilla_dom_workers_CacheLoadHandler_h_
 #define mozilla_dom_workers_CacheLoadHandler_h_
 
 #include "mozilla/StaticPrefs_browser.h"
 #include "mozilla/dom/CacheBinding.h"
 #include "mozilla/dom/ChannelInfo.h"
+#include "mozilla/dom/PolicyContainer.h"
 #include "mozilla/dom/Promise.h"
 #include "mozilla/dom/PromiseNativeHandler.h"
 #include "mozilla/dom/ScriptLoadHandler.h"
@@ -26,7 +25,6 @@
 
 using mozilla::dom::cache::Cache;
 using mozilla::dom::cache::CacheStorage;
-using mozilla::ipc::PrincipalInfo;
 
 namespace mozilla::dom {
 
@@ -100,9 +98,8 @@ class CacheLoadHandler final : public PromiseNativeHandler,
   nsresult DataReceivedFromCache(
       const uint8_t* aString, uint32_t aStringLen,
       const mozilla::dom::ChannelInfo& aChannelInfo,
-      UniquePtr<PrincipalInfo> aPrincipalInfo,
-      const nsACString& aCSPHeaderValue,
-      const nsACString& aCSPReportOnlyHeaderValue,
+      nsIPrincipal* aResponsePrincipal,
+      const PolicyContainer::Headers& aPolicyContainerHeaders,
       const nsACString& aReferrerPolicyHeaderValue,
       const nsACString& aReportingEndpointsHeaderValue);
   nsresult DataReceived();
@@ -116,10 +113,9 @@ class CacheLoadHandler final : public PromiseNativeHandler,
   nsCOMPtr<nsIInputStreamPump> mPump;
   nsCOMPtr<nsIURI> mBaseURI;
   mozilla::dom::ChannelInfo mChannelInfo;
-  UniquePtr<PrincipalInfo> mPrincipalInfo;
+  nsCOMPtr<nsIPrincipal> mPrincipal;
   UniquePtr<ScriptDecoder> mDecoder;
-  nsCString mCSPHeaderValue;
-  nsCString mCSPReportOnlyHeaderValue;
+  PolicyContainer::Headers mPolicyContainerHeaders;
   nsCString mReferrerPolicyHeaderValue;
   nsCString mReportingEndpointsHeaderValue;
   nsCOMPtr<nsISerialEventTarget> mMainThreadEventTarget;
