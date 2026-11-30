@@ -240,6 +240,12 @@ bool nsWindow::OnPaint() {
       
       return;
     }
+    if (!knowsCompositor || !knowsCompositor->GetCompositorUseDComp()) {
+      
+      
+      
+      return;
+    }
     auto black = reinterpret_cast<HBRUSH>(::GetStockObject(BLACK_BRUSH));
     
     
