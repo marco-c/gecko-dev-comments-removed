@@ -1318,37 +1318,31 @@ void IMEContentObserver::FlushPendingTextChange() {
   }
   pendingTextChange.MoveOutOfNonContainerElements(*mRootElement);
 
-  const Result<uint32_t, nsresult> startOffsetOrError =
-      ContentEventHandler::GetFlatTextLengthInRange(
-          RawNodePosition::BeforeFirstContentOf(*mRootElement),
-          RawNodePosition(pendingTextChange.mStart.AsRaw()), mRootElement);
-  if (NS_WARN_IF(startOffsetOrError.isErr())) {
-    return;
-  }
-  
-  
-  uint32_t addedLength = 0;
-  if (pendingTextChange.mStart != pendingTextChange.mEnd) {
-    const Result<uint32_t, nsresult> lengthOrError =
-        ContentEventHandler::GetFlatTextLengthInRange(
-            RawNodePosition(pendingTextChange.mStart.AsRaw()),
-            RawNodePosition(pendingTextChange.mEnd.AsRaw()), mRootElement);
-    if (NS_WARN_IF(lengthOrError.isErr())) {
+  Result<std::pair<uint32_t, uint32_t>, nsresult> startOffsetAndLengthOrError =
+      pendingTextChange.ComputeStartOffsetAndLength(*mRootElement);
+  if (startOffsetAndLengthOrError.isErr()) [[unlikely]] {
+    
+    
+    
+    
+    MOZ_LOG_FMT(sIMECOLog, LogLevel::Error,
+                "{}   FlushPendingTextChange(), FAILED, due to failing to "
+                "compute the range of the pending text change {{ mStart={}, "
+                "mEnd={}, mDifference={} }}, notifying IME of a change of all "
+                "content",
+                static_cast<void*>(this),
+                ToString(pendingTextChange.mStart.AsRaw()),
+                ToString(pendingTextChange.mEnd.AsRaw()),
+                pendingTextChange.mDifference);
+    MOZ_ASSERT_UNREACHABLE("Failed to compute the range of the pending change");
+    pendingTextChange.SetToAllContentOf(*mRootElement);
+    startOffsetAndLengthOrError =
+        pendingTextChange.ComputeStartOffsetAndLength(*mRootElement);
+    if (NS_WARN_IF(startOffsetAndLengthOrError.isErr())) {
       return;
     }
-    addedLength = lengthOrError.inspect();
-    
-    
-    if (const Text* const startText =
-            Text::FromNode(pendingTextChange.mStart.mContainer.get())) {
-      const uint32_t lengthBeforeStart =
-          ContentEventHandler::GetNativeTextLength(
-              *startText, pendingTextChange.mStart.mOffset);
-      MOZ_ASSERT(addedLength >= lengthBeforeStart);
-      addedLength -= std::min(addedLength, lengthBeforeStart);
-    }
   }
-  const uint32_t startOffset = startOffsetOrError.inspect();
+  const auto [startOffset, addedLength] = startOffsetAndLengthOrError.inspect();
   const int64_t addedEndOffset =
       static_cast<int64_t>(startOffset) + addedLength;
   
@@ -1378,7 +1372,7 @@ void IMEContentObserver::FlushPendingTextChange() {
                "start of the root");
     MOZ_ASSERT(removedEndOffset >= startOffset);
   }
-#endif
+#endif  
 
   if (NS_WARN_IF(removedEndOffset < startOffset)) {
     
@@ -2608,6 +2602,40 @@ void IMEContentObserver::PendingTextChange::MoveOutOfNonContainerElements(
           mEnd.GetOutermostNonContainerElement(aRootElement)) {
     mEnd.Set(RawRangeBoundary(element->GetParentNode(), element));
   }
+}
+
+Result<std::pair<uint32_t, uint32_t>, nsresult>
+IMEContentObserver::PendingTextChange::ComputeStartOffsetAndLength(
+    const Element& aRootElement) const {
+  const Result<uint32_t, nsresult> startOffsetOrError =
+      ContentEventHandler::GetFlatTextLengthInRange(
+          RawNodePosition::BeforeFirstContentOf(aRootElement),
+          RawNodePosition(mStart.AsRaw()), &aRootElement);
+  if (NS_WARN_IF(startOffsetOrError.isErr())) {
+    return Err(startOffsetOrError.inspectErr());
+  }
+  if (mStart == mEnd) {
+    return std::make_pair(startOffsetOrError.inspect(), 0u);
+  }
+  
+  
+  const Result<uint32_t, nsresult> lengthOrError =
+      ContentEventHandler::GetFlatTextLengthInRange(
+          RawNodePosition(mStart.AsRaw()), RawNodePosition(mEnd.AsRaw()),
+          &aRootElement);
+  if (NS_WARN_IF(lengthOrError.isErr())) {
+    return Err(lengthOrError.inspectErr());
+  }
+  uint32_t length = lengthOrError.inspect();
+  
+  
+  if (const Text* const startText = Text::FromNode(mStart.mContainer.get())) {
+    const uint32_t lengthBeforeStart =
+        ContentEventHandler::GetNativeTextLength(*startText, mStart.mOffset);
+    MOZ_ASSERT(length >= lengthBeforeStart);
+    length -= std::min(length, lengthBeforeStart);
+  }
+  return std::make_pair(startOffsetOrError.inspect(), length);
 }
 
 void IMEContentObserver::PendingTextChange::MergeCompositionState(

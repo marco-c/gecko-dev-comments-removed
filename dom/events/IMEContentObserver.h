@@ -5,9 +5,12 @@
 #ifndef mozilla_IMEContentObserver_h
 #define mozilla_IMEContentObserver_h
 
+#include <utility>
+
 #include "mozilla/Attributes.h"
 #include "mozilla/EditorBase.h"
 #include "mozilla/RangeBoundary.h"
+#include "mozilla/Result.h"
 #include "mozilla/dom/Element.h"
 #include "mozilla/dom/Selection.h"
 #include "mozilla/dom/Text.h"
@@ -631,6 +634,13 @@ class IMEContentObserver final : public nsStubMutationObserver,
 
 
     void MoveOutOfNonContainerElements(const dom::Element& aRootElement);
+
+    
+
+
+
+    [[nodiscard]] Result<std::pair<uint32_t, uint32_t>, nsresult>
+    ComputeStartOffsetAndLength(const dom::Element& aRootElement) const;
 
     
 
