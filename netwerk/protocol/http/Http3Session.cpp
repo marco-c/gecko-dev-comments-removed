@@ -102,7 +102,7 @@ nsresult Http3Session::Init(nsHttpConnectionInfo* aConnInfo,
                             nsINetAddr* aSelfAddr, nsINetAddr* aPeerAddr,
                             HttpConnectionUDP* udpConn, uint32_t aProviderFlags,
                             nsIInterfaceRequestor* callbacks,
-                            nsIUDPSocket* socket, bool aIsTunnel) {
+                            nsIUDPSocket* socket, bool aIsInTunnel) {
   LOG3(("Http3Session::Init %p", this));
 
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
@@ -121,7 +121,7 @@ nsresult Http3Session::Init(nsHttpConnectionInfo* aConnInfo,
   
   
   bool isOuterConnection = false;
-  if (!aIsTunnel) {
+  if (!aIsInTunnel) {
     if (auto* proxyInfo = aConnInfo->ProxyInfo()) {
       
       isOuterConnection =
@@ -170,8 +170,9 @@ nsresult Http3Session::Init(nsHttpConnectionInfo* aConnInfo,
     ExtState(ExtendedConnectKind::ConnectUDP).mStatus = NEGOTIATING;
   }
 
+  mIsInTunnel = aIsInTunnel;
   mUseNSPRForIO =
-      StaticPrefs::network_http_http3_use_nspr_for_io() || aIsTunnel;
+      StaticPrefs::network_http_http3_use_nspr_for_io() || aIsInTunnel;
 
   uint32_t idleTimeout = StaticPrefs::network_http_http3_idle_timeout();
 
@@ -181,7 +182,7 @@ nsresult Http3Session::Init(nsHttpConnectionInfo* aConnInfo,
                          : 0;
 
   
-  bool pacingEnabled = !aIsTunnel;
+  bool pacingEnabled = !aIsInTunnel;
 
   nsresult rv;
   if (mUseNSPRForIO) {
@@ -775,9 +776,17 @@ nsresult Http3Session::ProcessEvents() {
         LOG(("Http3Session::ProcessEvents - StreamCreatable"));
         ProcessPending();
         break;
-      case Http3Event::Tag::OutgoingDatagramSpaceAvailable:
+      case Http3Event::Tag::OutgoingDatagramSpaceAvailable: {
         LOG(("Http3Session::ProcessEvents - OutgoingDatagramSpaceAvailable"));
-        
+        uint64_t streamId = event.outgoing_datagram_space_available.session_id;
+        if (RefPtr<Http3StreamBase> stream = mStreamIdHash.Get(streamId)) {
+          if (RefPtr<Http3ConnectUDPStream> udp =
+                  stream->GetHttp3ConnectUDPStream()) {
+            udp->OnOutgoingDatagramSpaceAvailable();
+            break;
+          }
+        }
+
         
         
         
@@ -787,7 +796,7 @@ nsresult Http3Session::ProcessEvents() {
             session->NotifyOutgoingDatagramSpaceAvailable();
           }
         }
-        break;
+      } break;
       case Http3Event::Tag::AuthenticationNeeded:
         LOG(("Http3Session::ProcessEvents - AuthenticationNeeded %d",
              mAuthenticationStarted));
@@ -1285,6 +1294,7 @@ nsresult Http3Session::ProcessEvents() {
 
 
 
+
 nsresult Http3Session::ProcessOutput(nsIUDPSocket* socket) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
   MOZ_ASSERT(mUdpConn);
@@ -1321,6 +1331,11 @@ nsresult Http3Session::ProcessOutput(nsIUDPSocket* socket) {
 
           LOG(("Http3Session::ProcessOutput sending packet rv=%d osError=%d",
                static_cast<int32_t>(rv), NS_FAILED(rv) ? PR_GetOSError() : 0));
+          if (rv == NS_BASE_STREAM_WOULD_BLOCK && self->mIsInTunnel) {
+            
+            
+            return rv;
+          }
           if (NS_FAILED(rv) && (rv != NS_BASE_STREAM_WOULD_BLOCK)) {
             if (rv == NS_ERROR_OUT_OF_MEMORY) {
               
@@ -3492,15 +3507,13 @@ void Http3Session::
   }
 }
 
-void Http3Session::SendHTTPDatagram(uint64_t aStreamId,
-                                    nsTArray<uint8_t>& aData,
-                                    uint64_t aTrackingId) {
+nsresult Http3Session::SendHTTPDatagram(uint64_t aStreamId,
+                                        nsTArray<uint8_t>& aData,
+                                        uint64_t aTrackingId) {
   LOG(("Http3Session::SendHTTPDatagram %p length=%zu aTrackingId=%" PRIx64,
        this, aData.Length(), aTrackingId));
-  
-  
-  (void)mHttp3Connection->ConnectUdpSendDatagram(aStreamId, aData, aTrackingId,
-                                                 0, 0);
+  return mHttp3Connection->ConnectUdpSendDatagram(aStreamId, aData,
+                                                  aTrackingId);
 }
 
 void Http3Session::SetSendOrder(Http3StreamBase* aStream, int64_t aSendOrder) {
