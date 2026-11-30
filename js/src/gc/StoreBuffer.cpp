@@ -266,13 +266,12 @@ void StoreBuffer::checkAccess() const {
   
   
   
-  if (gc_->heapState() == JS::HeapState::MajorCollecting &&
-      gc_->state() == gc::State::Sweep) {
-    MOZ_ASSERT(CurrentThreadIsGCSweeping());
+  if (gc_->heapState() != JS::HeapState::Idle &&
+      gc_->heapState() != JS::HeapState::MinorCollecting) {
+    MOZ_ASSERT(!CurrentThreadIsGCMarking());
     gc_->assertCurrentThreadHasLockedSweepingLock();
   } else {
     MOZ_ASSERT(CurrentThreadCanAccessRuntime(gc_->rt));
-    MOZ_ASSERT(!CurrentThreadIsGCMarking());
   }
 }
 #endif
