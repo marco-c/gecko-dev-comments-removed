@@ -599,20 +599,8 @@ static const nsIFrame* GetAnchorOf(const nsIFrame* aPositioned,
                                    uint32_t aFrameTreeDepth) {
   const auto* presShell = aPositioned->PresShell();
   MOZ_ASSERT(presShell, "No PresShell for frame?");
-  auto* anchor =
-      presShell->GetAnchorPosAnchor(aAnchorName, aPositioned, aFrameTreeDepth);
-  if (anchor) {
-    const auto* positionedCb = aPositioned->GetParent();
-    
-    
-    
-    
-    
-    for (auto* f = anchor; f && f != positionedCb; f = f->GetParent()) {
-      f->SetMaybeAnchorPosAnchorOrAncestorOf();
-    }
-  }
-  return anchor;
+  return presShell->GetAnchorPosAnchor(aAnchorName, aPositioned,
+                                       aFrameTreeDepth);
 }
 
 Maybe<nsRect> AnchorPositioningUtils::GetAnchorPosRect(

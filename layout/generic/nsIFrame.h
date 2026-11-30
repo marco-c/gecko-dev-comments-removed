@@ -1606,23 +1606,6 @@ class nsIFrame : public nsQueryFrame {
   }
 
   
-  
-  
-  
-  
-  
-  NS_DECLARE_FRAME_PROPERTY_SMALL_VALUE(
-      MaybeAnchorPosAnchorOrAncestorOfProperty, bool)
-
-  bool MaybeAnchorPosAnchorOrAncestorOf() const {
-    return HasProperty(MaybeAnchorPosAnchorOrAncestorOfProperty());
-  }
-
-  void SetMaybeAnchorPosAnchorOrAncestorOf() {
-    SetProperty(MaybeAnchorPosAnchorOrAncestorOfProperty(), true);
-  }
-
-  
 
 
 

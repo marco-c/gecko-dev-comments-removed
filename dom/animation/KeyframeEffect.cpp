@@ -1756,13 +1756,6 @@ bool KeyframeEffect::CanAnimateTransformOnCompositor(
     return false;
   }
 
-  
-  if (primaryFrame->MaybeAnchorPosAnchorOrAncestorOf()) {
-    aPerformanceWarning =
-        AnimationPerformanceWarning::Type::MaybeAnchorOrAncestorOf;
-    return false;
-  }
-
   return true;
 }
 
