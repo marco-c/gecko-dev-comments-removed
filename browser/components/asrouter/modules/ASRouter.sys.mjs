@@ -53,8 +53,6 @@ ChromeUtils.defineESModuleGetters(lazy, {
   SpecialMessageActions:
     "resource://messaging-system/lib/SpecialMessageActions.sys.mjs",
   TargetingContext: "resource://messaging-system/targeting/Targeting.sys.mjs",
-  TARGETING_PREFERENCES:
-    "resource:///modules/asrouter/ASRouterPreferences.sys.mjs",
   setTimeout: "resource://gre/modules/Timer.sys.mjs",
   Spotlight: "resource:///modules/asrouter/Spotlight.sys.mjs",
   ToastNotification: "resource:///modules/asrouter/ToastNotification.sys.mjs",
@@ -203,11 +201,12 @@ export const MessageLoaderUtils = {
     return provider.messages;
   },
 
-  async _remoteLoaderCache(storage) {
+  async _remoteLoaderCache(routerStorage) {
     let allCached;
     try {
       allCached =
-        (await storage.get(MessageLoaderUtils.REMOTE_LOADER_CACHE_KEY)) || {};
+        (await routerStorage.get(MessageLoaderUtils.REMOTE_LOADER_CACHE_KEY)) ||
+        {};
     } catch (e) {
       // istanbul ignore next
       MessageLoaderUtils.reportError(e);
@@ -745,9 +744,9 @@ export const MessageLoaderUtils = {
    *
    * @param {Array} providers A list of activer AS Router providers
    */
-  async cleanupCache(providers, storage) {
+  async cleanupCache(providers, routerStorage) {
     const ids = providers.filter(p => p.type === "remote").map(p => p.id);
-    const cache = await MessageLoaderUtils._remoteLoaderCache(storage);
+    const cache = await MessageLoaderUtils._remoteLoaderCache(routerStorage);
     let dirty = false;
     for (let id in cache) {
       if (!ids.includes(id)) {
@@ -756,7 +755,10 @@ export const MessageLoaderUtils = {
       }
     }
     if (dirty) {
-      await storage.set(MessageLoaderUtils.REMOTE_LOADER_CACHE_KEY, cache);
+      await routerStorage.set(
+        MessageLoaderUtils.REMOTE_LOADER_CACHE_KEY,
+        cache
+      );
     }
   },
 
@@ -792,8 +794,6 @@ export const MessageLoaderUtils = {
 export class _ASRouter {
   constructor(localProviders = LOCAL_MESSAGE_PROVIDERS) {
     this.initialized = false;
-    this.clearChildMessages = null;
-    this.clearChildProviders = null;
     this.updateAdminState = null;
     this.sendTelemetry = null;
     this.dispatchCFRAction = null;
@@ -831,35 +831,15 @@ export class _ASRouter {
     this.messagesEnabledInAutomation = [];
   }
 
-  async onPrefChange(prefName) {
-    if (lazy.TARGETING_PREFERENCES.includes(prefName)) {
-      let invalidMessages = [];
-      // Notify all tabs of messages that have become invalid after pref change
-      const targetingContext = new lazy.TargetingContext();
-
-      for (const msg of this.state.messages.filter(this.isUnblockedMessage)) {
-        if (!msg.targeting) {
-          continue;
-        }
-        const isMatch = await targetingContext.evalWithDefault(msg.targeting);
-        if (!isMatch) {
-          invalidMessages.push(msg.id);
-        }
-      }
-      this.clearChildMessages(invalidMessages);
-    } else {
-      // Update message providers and fetch new messages on pref change
-      this._loadLocalProviders();
-      let invalidProviders = await this._updateMessageProviders();
-      if (invalidProviders.length) {
-        this.clearChildProviders(invalidProviders);
-      }
-      await this.loadMessagesFromAllProviders();
-      // Any change in user prefs can disable or enable groups
-      await this.setState(state => ({
-        groups: state.groups.map(this._checkGroupEnabled),
-      }));
-    }
+  async onPrefChange() {
+    // Update message providers and fetch new messages on pref change
+    this._loadLocalProviders();
+    await this._updateMessageProviders();
+    await this.loadMessagesFromAllProviders();
+    // Any change in user prefs can disable or enable groups
+    await this.setState(state => ({
+      groups: state.groups.map(this._checkGroupEnabled),
+    }));
   }
 
   // Fetch and decode the message provider pref JSON, and update the message providers
@@ -1200,10 +1180,8 @@ export class _ASRouter {
    * @memberof _ASRouter
    */
   async init({
-    storage,
+    storage: routerStorage,
     sendTelemetry,
-    clearChildMessages,
-    clearChildProviders,
     updateAdminState,
     dispatchCFRAction,
   }) {
@@ -1211,10 +1189,8 @@ export class _ASRouter {
       return null;
     }
     this.initializing = true;
-    this._storage = storage;
+    this._storage = routerStorage;
     this.ALLOWLIST_HOSTS = this._loadAllowHosts();
-    this.clearChildMessages = this.toWaitForInitFunc(clearChildMessages);
-    this.clearChildProviders = this.toWaitForInitFunc(clearChildProviders);
     this.updateAdminState = this.toWaitForInitFunc(updateAdminState);
     this.sendTelemetry = sendTelemetry;
     this.dispatchCFRAction = this.toWaitForInitFunc(dispatchCFRAction);
@@ -1275,7 +1251,7 @@ export class _ASRouter {
     await this._updateMessageProviders();
     await lazy.MessagingSystemAllowlists.ensureInit();
     await this.loadMessagesFromAllProviders();
-    await MessageLoaderUtils.cleanupCache(this.state.providers, storage);
+    await MessageLoaderUtils.cleanupCache(this.state.providers, routerStorage);
 
     lazy.SpecialMessageActions.blockMessageById = this.blockMessageById;
     Services.obs.addObserver(this._onLocaleChanged, TOPIC_INTL_LOCALE_CHANGED);
@@ -1296,8 +1272,6 @@ export class _ASRouter {
   uninit() {
     this._storage.set("previousSessionEnd", Date.now());
 
-    this.clearChildMessages = null;
-    this.clearChildProviders = null;
     this.updateAdminState = null;
     this.sendTelemetry = null;
     this.dispatchCFRAction = null;
