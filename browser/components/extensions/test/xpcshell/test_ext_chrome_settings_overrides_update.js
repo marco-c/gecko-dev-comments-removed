@@ -1,5 +1,3 @@
-
-
 "use strict";
 
 const { AddonTestUtils } = ChromeUtils.importESModule(
@@ -673,6 +671,10 @@ async function test_default_search_on_updating_addons_installed_before_bug175776
 
   const file = Services.dirsvc.get("ProfD", Ci.nsIFile);
   file.append("extension-settings.json");
+
+  
+  
+  await ExtensionSettingsStore._reloadFile();
 
   info(`writing mock settings data into ${file.path}`);
   await IOUtils.writeJSON(file.path, extensionSettingsData);
