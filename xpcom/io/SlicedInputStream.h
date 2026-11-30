@@ -52,9 +52,14 @@ class SlicedInputStream final : public nsIAsyncInputStream,
   
   
   
+  
+  
+  
+  
 
   SlicedInputStream(already_AddRefed<nsIInputStream> aInputStream,
-                    uint64_t aStart, uint64_t aLength);
+                    uint64_t aStart, uint64_t aLength,
+                    bool aExactLength = false);
 
   
   SlicedInputStream();
@@ -65,6 +70,8 @@ class SlicedInputStream final : public nsIAsyncInputStream,
   void SetSourceStream(already_AddRefed<nsIInputStream> aInputStream);
 
   uint64_t AdjustRange(uint64_t aRange) MOZ_REQUIRES(mMutex);
+
+  nsresult MaybeIncomplete(nsresult aRv) MOZ_REQUIRES(mMutex);
 
   nsCOMPtr<nsIInputStream> mInputStream;
 
@@ -79,6 +86,7 @@ class SlicedInputStream final : public nsIAsyncInputStream,
 
   uint64_t mStart;
   uint64_t mLength;
+  bool mExactLength;
   uint64_t mCurPos MOZ_GUARDED_BY(mMutex);
 
   bool mClosed MOZ_GUARDED_BY(mMutex);

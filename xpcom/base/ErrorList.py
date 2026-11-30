@@ -206,6 +206,8 @@ with modules["BASE"]:
     
     errors["NS_BASE_STREAM_BAD_CONVERSION"] = FAILURE(6)
     errors["NS_BASE_STREAM_WOULD_BLOCK"] = FAILURE(7)
+    
+    errors["NS_BASE_STREAM_INCOMPLETE"] = FAILURE(8)
 
 
 
