@@ -248,8 +248,6 @@ void Realm::traceGlobalData(JSTracer* trc) {
   
   
 
-  savedStacks_.trace(trc);
-
   DebugAPI::traceFromRealm(trc, this);
 }
 
@@ -382,6 +380,7 @@ void Realm::purge() {
   plainObjectAssignCache.purge();
   plainObjectSpreadCache.purge();
   objects_.iteratorCache.clearAndCompact();
+  savedStacks_.purgePCLocationMap();
 }
 
 void Realm::enableAllocationMetadataBuilder() {
