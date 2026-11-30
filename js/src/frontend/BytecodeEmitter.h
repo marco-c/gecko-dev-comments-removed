@@ -752,6 +752,10 @@ struct MOZ_STACK_CLASS BytecodeEmitter {
   [[nodiscard]] bool emitAwaitInInnermostScope(UnaryNode* awaitNode);
   [[nodiscard]] bool emitAwaitInScope(EmitterScope& currentScope);
 
+  
+  [[nodiscard]] bool emitSaveRvalForAwait();
+  [[nodiscard]] bool emitRestoreRvalAfterAwait();
+
   [[nodiscard]] bool emitPushResumeKind(GeneratorResumeKind kind);
 
   [[nodiscard]] bool emitPropLHS(NonOptionalPropertyAccessBase* prop);

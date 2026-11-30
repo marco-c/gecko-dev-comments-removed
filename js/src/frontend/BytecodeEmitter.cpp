@@ -2239,7 +2239,7 @@ bool BytecodeEmitter::emitYieldOp(JSOp op) {
   }
 
   MOZ_ASSERT(op == JSOp::InitialYield || op == JSOp::Yield ||
-             op == JSOp::Await);
+             op == JSOp::AwaitThenYield || op == JSOp::Await);
 
   BytecodeOffset off;
   if (!emitN(op, 3, &off)) {
@@ -2249,7 +2249,8 @@ bool BytecodeEmitter::emitYieldOp(JSOp op) {
   
   MOZ_ASSERT_IF(op == JSOp::InitialYield, bytecodeSection().numYields() == 0);
 
-  if (op == JSOp::InitialYield || op == JSOp::Yield) {
+  if (op == JSOp::InitialYield || op == JSOp::Yield ||
+      op == JSOp::AwaitThenYield) {
     bytecodeSection().addNumYields();
   }
 
@@ -3069,7 +3070,7 @@ bool BytecodeEmitter::emitIteratorCloseInScope(EmitterScope& currentScope,
   if (iterKind == IteratorKind::Async) {
     if (completionKind != CompletionKind::Throw) {
       
-      if (!emit1(JSOp::GetRval)) {
+      if (!emitSaveRvalForAwait()) {
         
         return false;
       }
@@ -3089,7 +3090,7 @@ bool BytecodeEmitter::emitIteratorCloseInScope(EmitterScope& currentScope,
         
         return false;
       }
-      if (!emit1(JSOp::SetRval)) {
+      if (!emitRestoreRvalAfterAwait()) {
         
         return false;
       }
@@ -6795,13 +6796,9 @@ bool BytecodeEmitter::emitYield(UnaryNode* yieldNode) {
     }
   }
 
-  if (sc->asSuspendableContext()->isAsync()) {
-    MOZ_ASSERT(!needsIteratorResult);
-    if (!emitAwaitInInnermostScope()) {
-      
-      return false;
-    }
-  }
+  
+  bool isAsync = sc->asSuspendableContext()->isAsync();
+  MOZ_ASSERT_IF(isAsync, !needsIteratorResult);
 
   if (needsIteratorResult) {
     if (!emitFinishIteratorResult(false)) {
@@ -6818,7 +6815,7 @@ bool BytecodeEmitter::emitYield(UnaryNode* yieldNode) {
     return false;
   }
 
-  if (!emitYieldOp(JSOp::Yield)) {
+  if (!emitYieldOp(isAsync ? JSOp::AwaitThenYield : JSOp::Yield)) {
     
     return false;
   }
@@ -6839,6 +6836,22 @@ bool BytecodeEmitter::emitAwaitInInnermostScope(UnaryNode* awaitNode) {
     return false;
   }
   return emitAwaitInInnermostScope();
+}
+
+bool BytecodeEmitter::emitSaveRvalForAwait() {
+  if (sc->noScriptRval()) {
+    
+    return emit1(JSOp::Undefined);
+  }
+  return emit1(JSOp::GetRval);
+}
+
+bool BytecodeEmitter::emitRestoreRvalAfterAwait() {
+  if (sc->noScriptRval()) {
+    
+    return emit1(JSOp::Pop);
+  }
+  return emit1(JSOp::SetRval);
 }
 
 bool BytecodeEmitter::emitAwaitInScope(EmitterScope& currentScope) {

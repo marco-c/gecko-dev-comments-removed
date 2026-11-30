@@ -1021,7 +1021,7 @@ bool ForOfDisposalEmitter::prepareForForOfIteratorClose() {
   
 
   if (hasAwaitUsing()) {
-    if (!bce_->emit1(JSOp::GetRval)) {
+    if (!bce_->emitSaveRvalForAwait()) {
       
       return false;
     }
@@ -1046,7 +1046,7 @@ bool ForOfDisposalEmitter::prepareForForOfIteratorClose() {
       
       return false;
     }
-    if (!bce_->emit1(JSOp::SetRval)) {
+    if (!bce_->emitRestoreRvalAfterAwait()) {
       
       return false;
     }
@@ -1139,16 +1139,13 @@ bool UsingEmitter::emitEnd() {
 bool NonLocalIteratorCloseUsingEmitter::prepareForIteratorClose(
     EmitterScope& es) {
   MOZ_ASSERT(state_ == State::Start);
+  MOZ_ASSERT(es.hasDisposables());
+  MOZ_ASSERT(es.blockKind() == BlockKind::ForOf);
+
   
   
   
   
-  if (!es.hasDisposables()) {
-#ifdef DEBUG
-    state_ = State::IteratorClose;
-#endif
-    return true;
-  }
 
   setHasAwaitUsing(es.hasAsyncDisposables());
 
@@ -1158,7 +1155,7 @@ bool NonLocalIteratorCloseUsingEmitter::prepareForIteratorClose(
     
     
     
-    if (!bce_->emit1(JSOp::GetRval)) {
+    if (!bce_->emitSaveRvalForAwait()) {
       
       return false;
     }
@@ -1192,7 +1189,7 @@ bool NonLocalIteratorCloseUsingEmitter::prepareForIteratorClose(
       return false;
     }
 
-    if (!bce_->emit1(JSOp::SetRval)) {
+    if (!bce_->emitRestoreRvalAfterAwait()) {
       
       return false;
     }
@@ -1249,13 +1246,7 @@ bool NonLocalIteratorCloseUsingEmitter::emitEnd() {
   
   
   MOZ_ASSERT(state_ == State::IteratorClose);
-
-  if (!tryClosingIterator_) {
-#ifdef DEBUG
-    state_ = State::End;
-#endif
-    return true;
-  }
+  MOZ_ASSERT(tryClosingIterator_);
 
   
 
