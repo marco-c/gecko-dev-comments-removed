@@ -120,3 +120,25 @@ tests.forEach(test => promise_test(async t => {
                       () => builder.matmul(inputA, inputB, options), regrexp);
                 }
               }, test.name));
+
+
+
+
+validateOperandRankOutOfRange('matmul', 'a', (builder, a) => {
+  const b = builder.input(
+      'b', {dataType: a.dataType, shape: [kExampleDimSize, kExampleDimSize]});
+  return builder.matmul(a, b);
+});
+
+validateOperandRankOutOfRange('matmul', 'b', (builder, b) => {
+  const a = builder.input(
+      'a', {dataType: b.dataType, shape: [kExampleDimSize, kExampleDimSize]});
+  return builder.matmul(a, b);
+});
+
+
+
+
+
+validateTwoOperandsRankInRange('matmul', 'a', 'b',
+                               (builder, a, b) => builder.matmul(a, b));

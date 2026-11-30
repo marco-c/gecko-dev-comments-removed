@@ -707,10 +707,21 @@ function getGlobalRankMax() {
 
 
 
-function pickSupportedDataTypeInfo(operandLimits) {
+
+
+
+
+
+
+
+function pickSupportedDataTypeInfo(operandLimits, operandLimits2) {
   const globalInputDataTypes = context.opSupportLimits().input.dataTypes;
+  const candidateDataTypes = operandLimits2 ?
+      operandLimits.dataTypes.filter(
+          dt => operandLimits2.dataTypes.includes(dt)) :
+      operandLimits.dataTypes;
   const dataType =
-      operandLimits.dataTypes.find(dt => globalInputDataTypes.includes(dt));
+      candidateDataTypes.find(dt => globalInputDataTypes.includes(dt));
   if (dataType !== undefined) {
     return {sourceDataType: dataType, targetDataType: dataType};
   }
@@ -720,7 +731,7 @@ function pickSupportedDataTypeInfo(operandLimits) {
   
   
   const castOpSupportLimits = context.opSupportLimits().cast;
-  for (let dt of operandLimits.dataTypes) {
+  for (let dt of candidateDataTypes) {
     const compatibleDataType =
         findCompatibleType(dt, globalInputDataTypes, castOpSupportLimits);
     if (compatibleDataType) {
@@ -989,4 +1000,129 @@ function validateOperandRankOutOfRange(operatorName, operandKey, buildFn,
                                        buildShape = buildExampleShape) {
   validateOperandRankTooSmall(operatorName, operandKey, buildFn, buildShape);
   validateOperandRankTooLarge(operatorName, operandKey, buildFn, buildShape);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function validateTwoOperandsRankInRange(operatorName, operandKey1, operandKey2,
+                                        buildFn) {
+  promise_test(
+      async t => {
+        const opLimits = context.opSupportLimits()[operatorName];
+        if (!opLimits)
+          return;
+        const {min: min1, max: max1} = opLimits[operandKey1].rankRange;
+        const {min: min2, max: max2} = opLimits[operandKey2].rankRange;
+        const dataTypeInfo = pickSupportedDataTypeInfo(
+            opLimits[operandKey1], opLimits[operandKey2]);
+        if (!dataTypeInfo)
+          return;
+        for (let rank1 = min1; rank1 <= max1; rank1++) {
+          for (let rank2 = min2; rank2 <= max2; rank2++) {
+            const builder = new MLGraphBuilder(context);
+            const operand1 = buildInputOperand(
+                builder, operandKey1, dataTypeInfo, buildExampleShape(rank1));
+            const operand2 = buildInputOperand(
+                builder, operandKey2, dataTypeInfo, buildExampleShape(rank2));
+            const output = buildFn(builder, operand1, operand2);
+            assert_true(output instanceof MLOperand,
+                        `(${operandKey1} rank ${rank1}, ${operandKey2} rank ${
+                            rank2}) should be accepted`);
+          }
+        }
+      },
+      `[${operatorName}] accept every (${operandKey1} rank, ${
+          operandKey2} rank) pair allowed by opSupportLimits`);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function validateNOperandsRankInRange(operatorName, operandKeys, buildFn) {
+  promise_test(
+      async t => {
+        const opLimits = context.opSupportLimits()[operatorName];
+        if (!opLimits)
+          return;
+        const dataTypeInfos =
+            operandKeys.map(k => pickSupportedDataTypeInfo(opLimits[k]));
+        if (dataTypeInfos.some(info => !info))
+          return;
+        const rankRanges = operandKeys.map(k => opLimits[k].rankRange);
+        const ranks = new Array(operandKeys.length);
+        const iterate = (i) => {
+          if (i === operandKeys.length) {
+            const builder = new MLGraphBuilder(context);
+            const operands =
+                operandKeys.map((key, j) => buildInputOperand(
+                                    builder, key, dataTypeInfos[j],
+                                    buildExampleShape(ranks[j])));
+            const output = buildFn(builder, operands);
+            assert_true(output instanceof MLOperand,
+                        `(${
+                            operandKeys.map((k, j) => `${k} rank ${ranks[j]}`)
+                                .join(', ')}) should be accepted`);
+            return;
+          }
+          const {min, max} = rankRanges[i];
+          for (let r = min; r <= max; r++) {
+            ranks[i] = r;
+            iterate(i + 1);
+          }
+        };
+        iterate(0);
+      },
+      `[${operatorName}] accept every (${
+          operandKeys.map(k => `${k} rank`)
+              .join(', ')}) tuple allowed by opSupportLimits`);
 }

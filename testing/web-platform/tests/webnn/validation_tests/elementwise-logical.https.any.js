@@ -32,12 +32,20 @@
 
 
 
+
+
+
+
+
+
 'use strict';
 
 const queryParams = new URLSearchParams(window.location.search);
 const operatorName = queryParams.get('op');
 
-if (operatorName === 'logicalNot') {
+if (operatorName === 'logicalNot' ||
+  operatorName === 'isNaN' ||
+  operatorName === 'isInfinite') {
   
   validateInputFromAnotherBuilder(operatorName);
 } else {
@@ -45,4 +53,30 @@ if (operatorName === 'logicalNot') {
   validateTwoInputsOfSameDataType(operatorName, label);
   validateTwoInputsFromMultipleBuilders(operatorName);
   validateTwoInputsBroadcastable(operatorName, label);
+}
+
+if (operatorName === 'logicalNot' || operatorName === 'isNaN' ||
+    operatorName === 'isInfinite') {
+  
+  validateOperandRank(operatorName, 'a', (builder, a) => {
+    return builder[operatorName](a);
+  });
+} else {
+  
+  
+  validateOperandRankOutOfRange(operatorName, 'a', (builder, a) => {
+    const b =
+        builder.input('b', {dataType: a.dataType, shape: [kExampleDimSize]});
+    return builder[operatorName](a, b);
+  });
+  validateOperandRankOutOfRange(operatorName, 'b', (builder, b) => {
+    const a =
+        builder.input('a', {dataType: b.dataType, shape: [kExampleDimSize]});
+    return builder[operatorName](a, b);
+  });
+  
+  
+  validateTwoOperandsRankInRange(operatorName, 'a', 'b', (builder, a, b) => {
+    return builder[operatorName](a, b);
+  });
 }
