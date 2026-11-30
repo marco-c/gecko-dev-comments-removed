@@ -24,16 +24,15 @@ const l10nLevels = {
 
 
 
-const CONSTANT_ICONS = Object.entries(l10nLevels).reduce(
-  (acc, [key, l10nLabel]) => {
-    acc[key] = getIconElement(l10nLabel);
-    return acc;
-  },
-  {}
-);
+const CONSTANT_ICONS = Object.entries(l10nLevels).reduce((acc, [key]) => {
+  acc[key] = getIconElement(key);
+  return acc;
+}, {});
 
 function getIconElement(level, type, title) {
-  title = title || l10n.getStr(l10nLevels[level] || level);
+  if (!title && l10nLevels[level]) {
+    title = l10n.getStr(l10nLevels[level]);
+  }
   const classnames = ["icon"];
 
   if (type === "logPoint") {
@@ -45,7 +44,7 @@ function getIconElement(level, type, title) {
     title = l10n.getStr("command.title");
   } else if (type === MESSAGE_TYPE.RESULT) {
     title = l10n.getStr("result.title");
-  } else if (level == "level.jstracer" || type == MESSAGE_TYPE.JSTRACER) {
+  } else if (level == "jstracer" || type == MESSAGE_TYPE.JSTRACER) {
     
     
     classnames.push("logtrace");
