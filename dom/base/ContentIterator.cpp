@@ -402,12 +402,9 @@ nsINode* ContentIteratorBase<NodeType>::Initializer::DetermineFirstNode()
       
       
       
-      bool startIsContainer = true;
-      if (mStart.GetContainer()->IsHTMLElement()) {
-        nsAtom* name = mStart.GetContainer()->NodeInfo()->NameAtom();
-        startIsContainer =
-            nsHTMLElement::IsContainer(nsHTMLTags::AtomTagToId(name));
-      }
+      
+      const bool startIsContainer =
+          !nsHTMLElement::IsNonContainer(*mStart.GetContainer());
       if (!mStartIsCharacterData &&
           (startIsContainer || !mStart.IsStartOfContainer())) {
         nsINode* const result =
@@ -472,13 +469,10 @@ ContentIteratorBase<NodeType>::Initializer::DetermineLastNode() const {
       
       
       
-      bool endIsContainer = true;
-      if (mEnd.GetContainer()->IsHTMLElement()) {
-        nsAtom* name = mEnd.GetContainer()->NodeInfo()->NameAtom();
-        endIsContainer =
-            nsHTMLElement::IsContainer(nsHTMLTags::AtomTagToId(name));
-      }
-      if (!endIsCharacterData && !endIsContainer && mEnd.IsStartOfContainer()) {
+      
+      if (!endIsCharacterData &&
+          nsHTMLElement::IsNonContainer(*mEnd.GetContainer()) &&
+          mEnd.IsStartOfContainer()) {
         nsINode* const result =
             mIterator.PrevNode<TreeKind::DOM>(mEnd.GetContainer());
         NS_WARNING_ASSERTION(result, "PrevNode returned null");

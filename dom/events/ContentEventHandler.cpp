@@ -3343,14 +3343,9 @@ Result<uint32_t, nsresult> ContentEventHandler::GetStartOffset(
   
 
   nsINode* startNode = aSimpleRange.GetStartContainer();
-  bool startIsContainer = true;
-  if (startNode->IsHTMLElement()) {
-    nsAtom* name = startNode->NodeInfo()->NameAtom();
-    startIsContainer =
-        nsHTMLElement::IsContainer(nsHTMLTags::AtomTagToId(name));
-  }
   RawNodePosition startPos(startNode, aSimpleRange.StartOffset());
-  startPos.mAfterOpenTag = startIsContainer;
+  
+  startPos.mAfterOpenTag = !nsHTMLElement::IsNonContainer(*startNode);
   return GetFlatTextLengthInRange(RawNodePosition(mRootElement, 0u), startPos,
                                   mRootElement);
 }

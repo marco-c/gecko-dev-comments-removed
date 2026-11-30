@@ -7,6 +7,8 @@
 
 #include "nsHTMLTags.h"
 
+class nsINode;
+
 #ifdef DEBUG
 void CheckElementTable();
 #endif
@@ -14,6 +16,13 @@ void CheckElementTable();
 struct nsHTMLElement {
   static bool IsContainer(nsHTMLTag aTag);
   static bool IsBlock(nsHTMLTag aTag);
+
+  
+
+
+
+
+  static bool IsNonContainer(const nsINode& aNode);
 };
 
 #endif  
