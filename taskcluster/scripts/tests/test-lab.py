@@ -137,8 +137,15 @@ def execute_tests(
     ]
 
     
-    matrixLabel = os.environ.get("GECKO_HEAD_REPOSITORY")
-    geckoRev = os.environ.get("GECKO_HEAD_REV")
+    
+    
+    
+    matrixLabel = os.environ.get("MOZ_SOURCE_REPO") or os.environ.get(
+        "GECKO_HEAD_REPOSITORY"
+    )
+    geckoRev = os.environ.get("MOZ_SOURCE_CHANGESET") or os.environ.get(
+        "GECKO_HEAD_REV"
+    )
 
     if matrixLabel is not None and geckoRev is not None:
         flank_command.extend([
