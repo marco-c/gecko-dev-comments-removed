@@ -51,7 +51,8 @@ async function create_h2_server(
 }
 
 
-async function create_masque_proxy_server() {
+
+async function create_masque_proxy_server(env = {}) {
   const server = new HeadHTTP3Server();
   const fallbackProxy = new HeadNodeHTTP2ProxyServer();
   const stop = async () => {
@@ -59,7 +60,7 @@ async function create_masque_proxy_server() {
     await server.stop();
   };
   await headStartOnSharedPort(
-    () => server.start(SERVER_PATH, CERT_DB_PATH),
+    () => server.start(SERVER_PATH, CERT_DB_PATH, env),
     () => fallbackProxy.startWithoutProxyFilter(server.masque_proxy_port()),
     stop
   );
