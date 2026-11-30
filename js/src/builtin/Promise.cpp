@@ -1957,6 +1957,28 @@ static bool CanResolveWithBuiltinThenableJob(JSContext* cx, JSObject* promise,
 
 
 
+static bool CanResolveWithBuiltinThenableJobWithoutLookup(
+    JSContext* cx, JSObject* promise, JSObject* resolution) {
+  bool result =
+      resolution->is<PromiseObject>() && promise->is<PromiseObject>() &&
+      IsPromiseWithDefaultProperties(&resolution->as<PromiseObject>(), cx);
+#ifdef DEBUG
+  if (result) {
+    Value thenVal;
+    bool found =
+        GetPropertyPure(cx, resolution, NameToId(cx->names().then), &thenVal);
+    MOZ_ASSERT(found);
+    MOZ_ASSERT(
+        CanResolveWithBuiltinThenableJob(cx, promise, resolution, thenVal));
+  }
+#endif
+  return result;
+}
+
+
+
+
+
 
 
 
@@ -1991,6 +2013,11 @@ static bool CanResolveWithBuiltinThenableJob(JSContext* cx, JSObject* promise,
 
     
     return RejectMaybeWrappedPromise(cx, promise, selfResolutionError, stack);
+  }
+
+  
+  if (CanResolveWithBuiltinThenableJobWithoutLookup(cx, promise, resolution)) {
+    return EnqueuePromiseResolveThenableBuiltinJob(cx, promise, resolution);
   }
 
   
