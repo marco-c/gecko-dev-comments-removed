@@ -64,7 +64,7 @@ add_setup(async function () {
       
       
       const { ctypes } = ChromeUtils.importESModule(
-        "resource://gre/modules/ctypes.sys.mjs"
+        "moz-src:///toolkit/components/ctypes/ctypes.sys.mjs"
       );
       let libc = ctypes.open("ucrtbase.dll");
       let exec = libc.declare(

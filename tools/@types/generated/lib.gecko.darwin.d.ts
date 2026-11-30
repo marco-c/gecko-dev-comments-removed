@@ -110,6 +110,8 @@ interface nsICocoaAppShellTestUtils extends nsISupports {
   postNativeTestEvent(): void;
   
   readonly lostNativeWakeups: u32;
+  
+  getMainMenuItemTitles(): string[];
 }
 
 

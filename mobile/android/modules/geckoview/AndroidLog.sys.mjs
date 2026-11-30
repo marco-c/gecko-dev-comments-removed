@@ -6,7 +6,7 @@
  * Native Android logging for JavaScript, wrapped for use by Log.sys.mjs.
  *
  * // Import it as a ESM:
- * import { AndroidAppender } from "resource://gre/modules/AndroidLog.sys.mjs";
+ * import { AndroidAppender } from "moz-src:///mobile/android/modules/geckoview/AndroidLog.sys.mjs";
  *
  * // Add the appender to a Log.sys.mjs appender:
  * import { Log } from "resource://gre/modules/Log.sys.mjs";
@@ -20,7 +20,7 @@
  * logged to the system logger, if they do not already have a "Gecko" prefix.
  */
 
-import { ctypes } from "resource://gre/modules/ctypes.sys.mjs";
+import { ctypes } from "moz-src:///toolkit/components/ctypes/ctypes.sys.mjs";
 import { Log } from "resource://gre/modules/Log.sys.mjs";
 
 // From <https://android.googlesource.com/platform/system/core/+/master/include/android/log.h>.

@@ -774,6 +774,10 @@ interface nsIAccessibleRole extends nsISupports {
   readonly ROLE_ROWGROUP?: 139;
   
   readonly ROLE_SEARCHBOX?: 140;
+  
+  readonly ROLE_SECTION_FOOTER?: 141;
+  
+  readonly ROLE_SECTION_HEADER?: 142;
 }
 
 
@@ -4220,6 +4224,8 @@ interface nsIFocusManager extends nsISupports {
   
   readonly focusedElement: Element;
   
+  readonly reservedFocusActionIdCount: u64;
+  
   getLastFocusMethod(window: mozIDOMWindowProxy): u32;
   
   setFocus(aElement: Element, aFlags: u32): void;
@@ -6153,6 +6159,10 @@ declare enum nsIQuotaArtificialFailure_Category {
   CATEGORY_REMOVE_DATABASE_FILES = 8,
   
   CATEGORY_LOCAL_STORAGE_FLUSH = 16,
+  
+  CATEGORY_START_CACHE_TRANSACTION = 32,
+  
+  CATEGORY_COMMIT_CACHE_TRANSACTION = 64,
 }
 
 declare global {
@@ -6915,6 +6925,8 @@ interface nsIWorkerDebugger extends nsISupports {
   readonly isChrome: boolean;
   
   readonly isRemote: boolean;
+  
+  readonly isOutOfProcess: boolean;
   
   readonly isInitialized: boolean;
   
@@ -10762,6 +10774,8 @@ interface nsILoadInfo extends nsISupports, Enums<typeof nsILoadInfo_StoragePermi
   
   activatedFromNavigationalPrefetch: boolean;
   
+  navigationalPrefetchHadNetworkTransfer: boolean;
+  
   prefetchCandidateMatched: boolean;
   
   readonly forceInheritPrincipal: boolean;
@@ -11900,6 +11914,12 @@ interface nsISSLTokensCacheTest extends nsISupports {
   countSSLTokens(): u32;
   
   putSSLTokenForTest(aKey: string): void;
+  
+  holdLoadForTest(aHold: boolean): void;
+  
+  pauseLoadAfterRowsForTest(aRows: u32): void;
+  
+  failDBOpensForTest(aCount: u32): void;
 }
 
 
@@ -14891,7 +14911,7 @@ interface nsIWebTransport extends nsISupports, Enums<typeof nsIWebTransport_WebT
   
   createOutgoingUnidirectionalStream(aListener: nsIWebTransportStreamCallback): void;
   
-  sendDatagram(aData: u8[], aTrackingId: u64, aSendGroupId: u64, aSendOrder: i64): void;
+  sendDatagram(aData: u8[], aSendGroupId: u64, aSendOrder: i64): void;
   
   getMaxDatagramSize(): void;
   
@@ -14914,30 +14934,8 @@ interface nsIWebTransport extends nsISupports, Enums<typeof nsIWebTransport_WebT
 interface nsIWebTransportSessionStats extends nsISupports {
 }
 
-}  
 
-
-declare enum WebTransportSessionEventListener_DatagramOutcome {
-  
-  UNKNOWN = 0,
-  
-  DROPPED_TOO_MUCH_DATA = 1,
-  
-  SENT = 2,
-  
-  DROPPED_TOO_OLD = 3,
-  
-  DROPPED_QUEUE_FULL = 4,
-}
-
-declare global {
-
-namespace WebTransportSessionEventListener {
-  type DatagramOutcome = WebTransportSessionEventListener_DatagramOutcome;
-}
-
-
-interface WebTransportSessionEventListener extends nsISupports, Enums<typeof WebTransportSessionEventListener_DatagramOutcome> {
+interface WebTransportSessionEventListener extends nsISupports {
   
   onSessionReady(aSessionId: u64): void;
   
@@ -14955,9 +14953,11 @@ interface WebTransportSessionEventListener extends nsISupports, Enums<typeof Web
   
   onDatagramReceived(aData: u8[]): void;
   
-  onMaxDatagramSize(aSize: u64): void;
+  onDatagramsFlush(): void;
   
-  onOutgoingDatagramOutCome(aId: u64, aOutCome: WebTransportSessionEventListener.DatagramOutcome): void;
+  onOutgoingDatagramSpaceAvailable(): void;
+  
+  onMaxDatagramSize(aSize: u64): void;
   
   onStatsAvailable(aStats: nsIWebTransportSessionStats): void;
 }
@@ -17455,16 +17455,6 @@ interface nsIAlertsDoNotDisturb extends nsISupports {
 
 
 
-interface nsIBTPRemoteExceptionList extends nsISupports {
-  
-  init(aProtection: nsIBounceTrackingProtection): Promise<any>;
-  
-  shutdown(): void;
-}
-
-
-
-
 interface nsIBounceTrackingMapEntry extends nsISupports {
   
   readonly siteHost: string;
@@ -17517,15 +17507,9 @@ interface nsIBounceTrackingProtection extends nsISupports, Enums<typeof nsIBounc
   
   clearByOriginAttributesPattern(aPattern: string): void;
   
-  addSiteHostExceptions(aSiteHosts: string[]): void;
-  
-  removeSiteHostExceptions(aSiteHosts: string[]): void;
-  
   hasRecentlyPurgedSite(aSiteHost: string): boolean;
   
   getRecentPurgedChainEntriesForSite(aSiteHost: string): nsIBounceTrackingPurgeEntry[];
-  
-  testGetSiteHostExceptions(): string[];
   
   testRunPurgeBounceTrackers(): Promise<any>;
   
@@ -19093,6 +19077,10 @@ interface nsISiteContainerService extends nsISupports {
   lookup(aHost: string): u32;
   
   containerForNavigation(aURI: nsIURI, aBaselineUserContextId: u32): u32;
+  
+  getPublicUserContextIds(): u32[];
+  
+  getPrivateUserContextIds(): u32[];
 }
 
 
@@ -20818,7 +20806,7 @@ namespace nsINavHistoryService {
 
 interface nsINavHistoryService extends nsISupports, Enums<typeof nsINavHistoryService_TransitionType> {
   
-  readonly DATABASE_SCHEMA_VERSION?: 88;
+  readonly DATABASE_SCHEMA_VERSION?: 89;
   
   readonly DATABASE_STATUS_OK?: 0;
   
@@ -21559,7 +21547,7 @@ interface nsIUrlClassifierHashCompleterCallback extends nsISupports {
 
 interface nsIUrlClassifierHashCompleter extends nsISupports {
   
-  complete(partialHash: string, gethashUrl: string, tableName: string, callback: nsIUrlClassifierHashCompleterCallback): void;
+  complete(partialHash: string, gethashUrl: string, tableName: string, useOHTTP: boolean, callback: nsIUrlClassifierHashCompleterCallback): void;
 }
 
 
@@ -26145,8 +26133,6 @@ interface nsIXULRuntime extends nsISupports, Enums<typeof nsIXULRuntime_Experime
   readonly PROCESS_TYPE_FORKSERVER?: 10;
   
   readonly PROCESS_TYPE_UTILITY?: 11;
-  
-  readonly E10S_MULTI_EXPERIMENT?: 1;
 
   
   readonly inSafeMode: boolean;
@@ -26222,6 +26208,8 @@ interface nsIXULRuntime extends nsISupports, Enums<typeof nsIXULRuntime_Experime
   readonly caretBlinkTime: i32;
   
   readonly desktopEnvironment: string;
+  
+  readonly isGnomeDesktopEnvironment: boolean;
   
   readonly isWayland: boolean;
   
@@ -27288,7 +27276,7 @@ interface nsIXPCComponents_Interfaces {
   nsIWebSocketProtocolHandler: nsJSIID<nsIWebSocketProtocolHandler>;
   nsIWebTransport: nsJSIID<nsIWebTransport, typeof nsIWebTransport_WebTransportError & typeof nsIWebTransport_HTTPVersion>;
   nsIWebTransportSessionStats: nsJSIID<nsIWebTransportSessionStats>;
-  WebTransportSessionEventListener: nsJSIID<WebTransportSessionEventListener, typeof WebTransportSessionEventListener_DatagramOutcome>;
+  WebTransportSessionEventListener: nsJSIID<WebTransportSessionEventListener>;
   nsIWebTransportStreamCallback: nsJSIID<nsIWebTransportStreamCallback>;
   nsIWebTransportHash: nsJSIID<nsIWebTransportHash>;
   nsIWebTransportEventListener: nsJSIID<nsIWebTransportEventListener>;
@@ -27410,7 +27398,6 @@ interface nsIXPCComponents_Interfaces {
   nsIAlertCallbacks: nsJSIID<nsIAlertCallbacks, typeof nsIAlertCallbacks_ApplicationState>;
   nsIAlertsService: nsJSIID<nsIAlertsService>;
   nsIAlertsDoNotDisturb: nsJSIID<nsIAlertsDoNotDisturb>;
-  nsIBTPRemoteExceptionList: nsJSIID<nsIBTPRemoteExceptionList>;
   nsIBounceTrackingMapEntry: nsJSIID<nsIBounceTrackingMapEntry>;
   nsIBounceTrackingPurgeEntry: nsJSIID<nsIBounceTrackingPurgeEntry>;
   nsIBounceTrackingProtection: nsJSIID<nsIBounceTrackingProtection, typeof nsIBounceTrackingProtection_Modes>;

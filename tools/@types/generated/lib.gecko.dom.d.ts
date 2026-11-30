@@ -2245,6 +2245,8 @@ interface GPUTextureViewDescriptor extends GPUObjectDescriptorBase {
     
     mipLevelCount?: GPUIntegerCoordinate;
     
+    swizzle?: string;
+    
     usage?: GPUTextureUsageFlags;
 }
 
@@ -2825,6 +2827,8 @@ interface InteractionData {
 
 interface IntersectionObserverInit {
     
+    delay?: number;
+    
     root?: Element | Document | null;
     
     rootMargin?: string;
@@ -3015,15 +3019,11 @@ interface LlamaContextOptions {
     
     nBatch?: number;
     
-    nCtx?: number;
-    
     nSeqMax?: number;
     
     nThreads: number;
     
     nThreadsBatch: number;
-    
-    nUbatch?: number;
     
     noPerf?: boolean;
     
@@ -7005,8 +7005,6 @@ interface TextGeneratorCreateOptions {
     
     batchSize?: number;
     
-    contextSize?: number;
-    
     featureId?: string;
     
     flashAttn?: boolean;
@@ -7018,8 +7016,6 @@ interface TextGeneratorCreateOptions {
     numThreadsDecoding?: number;
     
     placement?: HWInferencePlacement;
-    
-    ubatchSize?: number;
 }
 
 interface TextUpdateEventInit extends EventInit {
@@ -9524,6 +9520,8 @@ interface BrowsingContext extends LoadContextMixin {
     readonly isDocumentPiP: boolean;
     
     readonly isInBFCache: boolean;
+    
+    isMiniWindow: boolean;
     
     languageOverride: string;
     
@@ -17825,25 +17823,17 @@ declare var GamepadPose: {
 
 interface GamepadServiceTest {
     
-    readonly leftHand: GamepadHand;
-    
-    readonly noHand: GamepadHand;
-    
     readonly noMapping: GamepadMappingType;
-    
-    readonly rightHand: GamepadHand;
     
     readonly standardMapping: GamepadMappingType;
     
-    addGamepad(id: string, mapping: GamepadMappingType, hand: GamepadHand, numButtons: number, numAxes: number, numHaptics: number, numLightIndicator: number, numTouchEvents: number): Promise<number>;
+    addGamepad(id: string, mapping: GamepadMappingType, numButtons: number, numAxes: number, numHaptics: number, numLightIndicator: number, numTouchEvents: number): Promise<number>;
     
     newAxisMoveEvent(index: number, axis: number, value: number): Promise<number>;
     
     newButtonEvent(index: number, button: number, pressed: boolean, touched: boolean): Promise<number>;
     
     newButtonValueEvent(index: number, button: number, pressed: boolean, touched: boolean, value: number): Promise<number>;
-    
-    newPoseMove(index: number, orient: Float32Array | null, pos: Float32Array | null, angVelocity: Float32Array | null, angAcceleration: Float32Array | null, linVelocity: Float32Array | null, linAcceleration: Float32Array | null): Promise<number>;
     
     newTouch(index: number, aTouchArrayIndex: number, touchId: number, surfaceId: number, position: Float32Array, surfaceDimension: Float32Array | null): Promise<number>;
     
@@ -19820,6 +19810,8 @@ interface HTMLInputElement extends HTMLElement, MozEditableElement, MozImageLoad
     dirName: string;
     
     disabled: boolean;
+    
+    eyeDropper: boolean;
     
     files: FileList | null;
     
@@ -22543,6 +22535,8 @@ declare var IntegrityViolationReportBody: {
 
 
 interface IntersectionObserver {
+    
+    readonly delay: number;
     
     readonly root: Node | null;
     
@@ -43451,7 +43445,7 @@ declare namespace InspectorUtils {
     
     function getSubpropertiesForCSSProperty(property: string): string[];
     
-    function getSubstitutedValue(expression: string, element: Element, pseudo?: string): string | null;
+    function getSubstitutedValue(property: string, expression: string, element: Element, pseudo?: string): string | null;
     
     function getUsedFontFaces(range: Range, maxRanges?: number, skipCollapsedWhitespace?: boolean): InspectorFontFace[];
     
@@ -45273,7 +45267,7 @@ type GPUCompilationMessageType = "error" | "info" | "warning";
 type GPUCullMode = "back" | "front" | "none";
 type GPUDeviceLostReason = "destroyed" | "unknown";
 type GPUErrorFilter = "internal" | "out-of-memory" | "validation";
-type GPUFeatureName = "bgra8unorm-storage" | "clip-distances" | "core-features-and-limits" | "depth-clip-control" | "depth32float-stencil8" | "dual-source-blending" | "float32-blendable" | "float32-filterable" | "indirect-first-instance" | "primitive-index" | "rg11b10ufloat-renderable" | "shader-f16" | "subgroups" | "texture-compression-astc" | "texture-compression-astc-sliced-3d" | "texture-compression-bc" | "texture-compression-bc-sliced-3d" | "texture-compression-etc2" | "timestamp-query";
+type GPUFeatureName = "bgra8unorm-storage" | "clip-distances" | "core-features-and-limits" | "depth-clip-control" | "depth32float-stencil8" | "dual-source-blending" | "float32-blendable" | "float32-filterable" | "indirect-first-instance" | "primitive-index" | "rg11b10ufloat-renderable" | "shader-f16" | "subgroups" | "texture-component-swizzle" | "texture-compression-astc" | "texture-compression-astc-sliced-3d" | "texture-compression-bc" | "texture-compression-bc-sliced-3d" | "texture-compression-etc2" | "timestamp-query";
 type GPUFilterMode = "linear" | "nearest";
 type GPUFrontFace = "ccw" | "cw";
 type GPUIndexFormat = "uint16" | "uint32";

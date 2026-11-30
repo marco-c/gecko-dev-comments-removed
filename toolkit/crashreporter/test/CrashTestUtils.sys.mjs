@@ -46,7 +46,7 @@ export var CrashTestUtils = {
 };
 
 // Grab APIs from the testcrasher shared library
-import { ctypes } from "resource://gre/modules/ctypes.sys.mjs";
+import { ctypes } from "moz-src:///toolkit/components/ctypes/ctypes.sys.mjs";
 
 var dir = Services.dirsvc.get("CurWorkD", Ci.nsIFile);
 var file = dir.clone();
@@ -58,11 +58,6 @@ CrashTestUtils.crash = lib.declare(
   ctypes.default_abi,
   ctypes.void_t,
   ctypes.int16_t
-);
-CrashTestUtils.saveAppMemory = lib.declare(
-  "SaveAppMemory",
-  ctypes.default_abi,
-  ctypes.uint64_t
 );
 CrashTestUtils.enablePHC = lib.declare(
   "EnablePHC",
@@ -88,13 +83,6 @@ CrashTestUtils.dumpHasStream = lib.declare(
 
 CrashTestUtils.dumpHasInstructionPointerMemory = lib.declare(
   "DumpHasInstructionPointerMemory",
-  ctypes.default_abi,
-  ctypes.bool,
-  ctypes.char.ptr
-);
-
-CrashTestUtils.dumpCheckMemory = lib.declare(
-  "DumpCheckMemory",
   ctypes.default_abi,
   ctypes.bool,
   ctypes.char.ptr

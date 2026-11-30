@@ -84,7 +84,7 @@ const SIGUSR2 = Services.appinfo.OS === "Darwin" ? 31 : 12;
 
 function raiseSignal(pid, sig) {
   const { ctypes } = ChromeUtils.importESModule(
-    "resource://gre/modules/ctypes.sys.mjs"
+    "moz-src:///toolkit/components/ctypes/ctypes.sys.mjs"
   );
 
   

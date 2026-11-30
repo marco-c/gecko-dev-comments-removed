@@ -105,7 +105,7 @@ function createFile(path) {
 
 function createSymlink(path) {
   const { ctypes } = ChromeUtils.importESModule(
-    "resource://gre/modules/ctypes.sys.mjs"
+    "moz-src:///toolkit/components/ctypes/ctypes.sys.mjs"
   );
 
   try {
@@ -163,7 +163,7 @@ function deleteFile(path) {
 
 function unlinkNullPath() {
   const { ctypes } = ChromeUtils.importESModule(
-    "resource://gre/modules/ctypes.sys.mjs"
+    "moz-src:///toolkit/components/ctypes/ctypes.sys.mjs"
   );
 
   
