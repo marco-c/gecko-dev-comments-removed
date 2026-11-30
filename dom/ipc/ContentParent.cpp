@@ -2940,6 +2940,20 @@ bool ContentParent::InitInternal(ProcessPriority aInitialPriority) {
 
   
   
+  
+  RefPtr<JSActorService> actorSvc = JSActorService::GetSingleton();
+  if (actorSvc) {
+    nsTArray<JSProcessActorInfo> contentInfos;
+    actorSvc->GetJSProcessActorInfos(contentInfos);
+
+    nsTArray<JSWindowActorInfo> windowInfos;
+    actorSvc->GetJSWindowActorInfos(windowInfos);
+
+    (void)SendInitJSActorInfos(contentInfos, windowInfos);
+  }
+
+  
+  
   mMessageManager->InitWithCallback(this);
   mMessageManager->SetOsPid(Pid());
 
@@ -3090,18 +3104,6 @@ bool ContentParent::InitInternal(ProcessPriority aInitialPriority) {
     if (!registrations.IsEmpty()) {
       (void)SendInitBlobURLs(registrations);
     }
-  }
-
-  
-  RefPtr<JSActorService> actorSvc = JSActorService::GetSingleton();
-  if (actorSvc) {
-    nsTArray<JSProcessActorInfo> contentInfos;
-    actorSvc->GetJSProcessActorInfos(contentInfos);
-
-    nsTArray<JSWindowActorInfo> windowInfos;
-    actorSvc->GetJSWindowActorInfos(windowInfos);
-
-    (void)SendInitJSActorInfos(contentInfos, windowInfos);
   }
 
   
