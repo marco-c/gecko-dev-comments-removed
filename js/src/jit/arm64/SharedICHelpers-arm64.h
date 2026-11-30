@@ -61,9 +61,13 @@ template <typename AddrType>
 inline void EmitPreBarrier(MacroAssembler& masm, const AddrType& addr,
                            MIRType type) {
   
+  
+  Label done;
+  masm.branchTestNeedsMarkingBarrier(Assembler::Zero, &done);
   masm.push(lr);
-  masm.guardedCallPreBarrier(addr, type);
+  masm.unguardedCallPreBarrier(addr, type);
   masm.pop(lr);
+  masm.bind(&done);
 }
 
 inline void EmitStubGuardFailure(MacroAssembler& masm) {
