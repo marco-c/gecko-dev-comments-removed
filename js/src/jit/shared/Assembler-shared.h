@@ -559,7 +559,13 @@ enum class TargetKind {
 
 
 
-constexpr uint32_t IndirectTargetLandingPadSize(TargetKind kind) { return 0; }
+constexpr uint32_t IndirectTargetLandingPadSize(TargetKind kind) {
+#if defined(JS_HW_INDIRECT_TARGETS) && defined(JS_CODEGEN_ARM64)
+  return kind == TargetKind::None ? 0 : 4;
+#else
+  return 0;
+#endif
+}
 
 }  
 
