@@ -1348,6 +1348,31 @@ IdlInterface.prototype.get_interface_object = function() {
     return this.get_interface_object_owner()[this.name];
 };
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+IdlInterface.prototype.get_abstract_module_source = function() {
+    if (this.get_qualified_name() !== "WebAssembly.Module") {
+        return undefined;
+    }
+    var parent = Object.getPrototypeOf(this.get_interface_object());
+    if (parent === Function.prototype || parent.name !== "AbstractModuleSource") {
+        return undefined;
+    }
+    return parent;
+};
+
 IdlInterface.prototype.get_qualified_name = function() {
     
     var legacyNamespace = this.get_legacy_namespace();
@@ -1549,6 +1574,9 @@ IdlInterface.prototype.test_self = function()
                               'prototype of ' + this.name + ' is not ' +
                               this.base);
             }
+        } else if (this.get_abstract_module_source()) {
+            assert_equals(Object.getPrototypeOf(prototype), Function.prototype,
+                          "prototype of AbstractModuleSource is not Function.prototype");
         } else {
             
             
@@ -1865,6 +1893,9 @@ IdlInterface.prototype.test_self = function()
             } else if (this.name === "DOMException") {
                 inherit_interface = 'Error';
                 inherit_interface_interface_object = self.Error;
+            } else if (this.get_abstract_module_source()) {
+                inherit_interface = 'AbstractModuleSource';
+                inherit_interface_interface_object = this.get_abstract_module_source();
             } else {
                 inherit_interface = 'Object';
                 inherit_interface_interface_object = self.Object;
