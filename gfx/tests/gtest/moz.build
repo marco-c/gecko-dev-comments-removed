@@ -28,6 +28,8 @@ UNIFIED_SOURCES += [
     "TestPolygon.cpp",
     "TestQcms.cpp",
     "TestRegion.cpp",
+    "TestRemoteTextureMap.cpp",
+    "TestShapeText8Bit.cpp",
     "TestSkipChars.cpp",
     "TestSwizzle.cpp",
     "TestTextures.cpp",
@@ -43,6 +45,11 @@ SOURCES += [
 if CONFIG["OS_TARGET"] != "Android":
     UNIFIED_SOURCES += [
         "TestRect.cpp",
+    ]
+
+if CONFIG["OS_TARGET"] == "WINNT":
+    SOURCES += [
+        "TestFontPathSet.cpp",
     ]
 
 if CONFIG["OS_TARGET"] == "Darwin":

@@ -689,9 +689,14 @@ class gfxFontShaper {
 
   
   
+  enum class TextEncoding : uint8_t { Utf16, Latin1 };
+
   
-  virtual bool ShapeText(const char16_t* aText, uint32_t aOffset,
-                         uint32_t aLength, Script aScript,
+  
+  
+  
+  virtual bool ShapeText(const void* aText, TextEncoding aEncoding,
+                         uint32_t aOffset, uint32_t aLength, Script aScript,
                          nsAtom* aLanguage,  
                                              
                                              
@@ -2170,7 +2175,8 @@ class gfxFont {
   tainted_boolean_hint SpaceMayParticipateInShaping(Script aRunScript) const;
 
   
-  bool ShapeText(const uint8_t* aText,
+  
+  bool ShapeText(const void* aText, gfxFontShaper::TextEncoding aEncoding,
                  uint32_t aOffset,  
                  uint32_t aLength, Script aScript, nsAtom* aLanguage,
                  bool aVertical, RoundingFlags aRounding,
@@ -2178,15 +2184,8 @@ class gfxFont {
 
   
   
-  bool ShapeText(const char16_t* aText, uint32_t aOffset, uint32_t aLength,
-                 Script aScript, nsAtom* aLanguage, bool aVertical,
-                 RoundingFlags aRounding, gfxShapedText* aShapedText);
-
   
-  
-  
-  void PostShapingFixup(const char16_t* aText,
-                        uint32_t aOffset,  
+  void PostShapingFixup(uint32_t aOffset,  
                         uint32_t aLength, bool aVertical,
                         gfxShapedText* aShapedText);
 
