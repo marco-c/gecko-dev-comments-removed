@@ -427,10 +427,6 @@ pub enum GenericCalcNode<L> {
 
 pub use self::GenericCalcNode as CalcNode;
 
-fn typed_arithmetic_enabled() -> bool {
-    crate::pref!("layout.css.calc-typed-arithmetic.enabled")
-}
-
 
 
 
@@ -721,13 +717,6 @@ impl<L: CalcNodeLeaf> CalcNode<L> {
 
                 for child in children.iter().skip(1) {
                     let child_ty = child.numeric_type()?;
-
-                    
-                    
-                    if !typed_arithmetic_enabled() && !ty.is_number() && !child_ty.is_number() {
-                        return Err(());
-                    }
-
                     ty = NumericType::multiply_two_types(&ty, &child_ty)?;
                 }
 
@@ -800,16 +789,9 @@ impl<L: CalcNodeLeaf> CalcNode<L> {
                 NumericType::number()
             },
             CalcNode::Invert(c) => {
-                if typed_arithmetic_enabled() {
-                    let mut ty = c.numeric_type()?;
-                    ty.invert();
-                    ty
-                } else {
-                    if c.numeric_type_as_calc_type()? != CalcType::Number {
-                        return Err(());
-                    }
-                    NumericType::number()
-                }
+                let mut ty = c.numeric_type()?;
+                ty.invert();
+                ty
             },
             CalcNode::Sqrt(c) | CalcNode::Exp(c) => {
                 if c.numeric_type_as_calc_type()? != CalcType::Number {
@@ -1305,9 +1287,6 @@ impl<L: CalcNodeLeaf> CalcNode<L> {
             },
             Self::Invert(child) => {
                 let (value, mut ty) = child.resolve_internal(leaf_to_output_fn)?;
-                if !typed_arithmetic_enabled() && !ty.is_number() {
-                    return Err(());
-                }
                 ty.invert();
                 Ok((1.0 / value, ty))
             },
@@ -1327,13 +1306,6 @@ impl<L: CalcNodeLeaf> CalcNode<L> {
 
                 for child in children.iter().skip(1) {
                     let (leaf, leaf_ty) = child.resolve_internal(leaf_to_output_fn)?;
-
-                    
-                    
-                    if !typed_arithmetic_enabled() && !ty.is_number() && !leaf_ty.is_number() {
-                        return Err(());
-                    }
-
                     value *= leaf;
                     ty = NumericType::multiply_two_types(&ty, &leaf_ty)?;
                 }
@@ -2206,52 +2178,50 @@ impl<L: CalcNodeLeaf> CalcNode<L> {
                     return SimplificationResult::Simplified;
                 }
 
-                if typed_arithmetic_enabled() {
-                    
-                    
-                    
-                    
-                    
-                    
-                    
-                    
-                    let mut result = 1.0;
-                    let mut ty = Ok(NumericType::number());
+                
+                
+                
+                
+                
+                
+                
+                
+                let mut result = 1.0;
+                let mut ty = Ok(NumericType::number());
 
-                    for child in children.iter() {
-                        let (leaf, is_inverted) = match child {
-                            Self::Leaf(leaf) => (leaf, false),
-                            Self::Invert(inner) if inner.as_leaf().is_some() => {
-                                (inner.as_leaf().unwrap(), true)
-                            },
-                            _ => {
-                                ty = Err(());
-                                break;
-                            },
-                        };
-
-                        
-                        let Some(value) = leaf.canonical_value() else {
+                for child in children.iter() {
+                    let (leaf, is_inverted) = match child {
+                        Self::Leaf(leaf) => (leaf, false),
+                        Self::Invert(inner) if inner.as_leaf().is_some() => {
+                            (inner.as_leaf().unwrap(), true)
+                        },
+                        _ => {
                             ty = Err(());
                             break;
-                        };
-                        let (multiplicand, child_ty) = if is_inverted {
-                            let mut ty = leaf.numeric_type();
-                            ty.invert();
-                            (1.0 / value, ty)
-                        } else {
-                            (value, leaf.numeric_type())
-                        };
+                        },
+                    };
 
-                        result *= multiplicand;
-                        ty = ty.and_then(|ty| NumericType::multiply_two_types(&ty, &child_ty));
-                    }
+                    
+                    let Some(value) = leaf.canonical_value() else {
+                        ty = Err(());
+                        break;
+                    };
+                    let (multiplicand, child_ty) = if is_inverted {
+                        let mut ty = leaf.numeric_type();
+                        ty.invert();
+                        (1.0 / value, ty)
+                    } else {
+                        (value, leaf.numeric_type())
+                    };
 
-                    if let Ok(leaf) = ty.and_then(|ty| L::new_from_typed_value(result, ty)) {
-                        let mut result = Self::Leaf(leaf);
-                        replace_self_with!(&mut result);
-                        return SimplificationResult::Simplified;
-                    }
+                    result *= multiplicand;
+                    ty = ty.and_then(|ty| NumericType::multiply_two_types(&ty, &child_ty));
+                }
+
+                if let Ok(leaf) = ty.and_then(|ty| L::new_from_typed_value(result, ty)) {
+                    let mut result = Self::Leaf(leaf);
+                    replace_self_with!(&mut result);
+                    return SimplificationResult::Simplified;
                 }
 
                 
