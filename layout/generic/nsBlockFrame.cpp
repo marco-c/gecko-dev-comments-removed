@@ -7399,6 +7399,21 @@ static bool ShouldPutNextSiblingOnNewLine(nsIFrame* aLastFrame) {
 void nsBlockFrame::AddFrames(nsFrameList&& aFrameList, nsIFrame* aPrevSibling,
                              const nsLineList::iterator* aPrevSiblingLine) {
   
+  
+  
+  
+  nsLineBox* const queryCursor = GetLineCursorForQuery();
+  const bool hadQueryCursor = queryCursor;
+  LineIterator lineNearCursor;
+  const bool prevSiblingLineIsNearCursor =
+      aFrameList.NotEmpty() && !aPrevSiblingLine && aPrevSibling &&
+      queryCursor && aPrevSibling != mFrames.LastChild() &&
+      FindLineNear(queryCursor, aPrevSibling, &lineNearCursor);
+  if (prevSiblingLineIsNearCursor) {
+    aPrevSiblingLine = &lineNearCursor;
+  }
+
+  
   ClearLineCursors();
 
   if (aFrameList.IsEmpty()) {
@@ -7410,6 +7425,7 @@ void nsBlockFrame::AddFrames(nsFrameList&& aFrameList, nsIFrame* aPrevSibling,
   nsFrameList* frames = &mFrames;
   nsLineList::iterator prevSibLine;
   int32_t prevSiblingIndex;
+  bool searchWasLong = false;
   if (aPrevSiblingLine) {
     MOZ_ASSERT(aPrevSibling);
     prevSibLine = *aPrevSiblingLine;
@@ -7418,7 +7434,8 @@ void nsBlockFrame::AddFrames(nsFrameList&& aFrameList, nsIFrame* aPrevSibling,
                    (overflowLines &&
                     prevSibLine.IsInSameList(overflowLines->mLines.begin())),
                "must be one of our line lists");
-    if (overflowLines) {
+    
+    if (overflowLines && !prevSiblingLineIsNearCursor) {
       
       
       
@@ -7452,9 +7469,18 @@ void nsBlockFrame::AddFrames(nsFrameList&& aFrameList, nsIFrame* aPrevSibling,
       
 
       
-      if (!nsLineBox::RFindLineContaining(aPrevSibling, lineList->begin(),
-                                          prevSibLine, mFrames.LastChild(),
-                                          &prevSiblingIndex)) {
+      if (nsLineBox::RFindLineContaining(aPrevSibling, lineList->begin(),
+                                         prevSibLine, mFrames.LastChild(),
+                                         &prevSiblingIndex)) {
+        int32_t linesSearched = 0;
+        for (LineIterator line = prevSibLine;
+             line != lineList->end() &&
+             linesSearched < MIN_LINES_NEEDING_CURSOR;
+             ++line) {
+          ++linesSearched;
+        }
+        searchWasLong = linesSearched >= MIN_LINES_NEEDING_CURSOR;
+      } else {
         
         FrameLines* overflowLines = GetOverflowLines();
         bool found = false;
@@ -7546,6 +7572,12 @@ void nsBlockFrame::AddFrames(nsFrameList&& aFrameList, nsIFrame* aPrevSibling,
     }
 
     aPrevSibling = newFrame;
+  }
+
+  
+  
+  if (lineList == &mLines && (hadQueryCursor || searchWasLong)) {
+    SetLineCursorForQuery(prevSibLine.get());
   }
 
 #ifdef DEBUG
