@@ -97,7 +97,7 @@ class WorkerModuleLoader : public JS::loader::ModuleLoaderBase {
     
     
     
-    return aModuleType == JS::ModuleType::JavaScript ||
+    return aModuleType == JS::ModuleType::JavaScriptOrWasm ||
            aModuleType == JS::ModuleType::JSON ||
            aModuleType == JS::ModuleType::Text;
   }

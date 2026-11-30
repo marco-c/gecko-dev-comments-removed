@@ -39,19 +39,11 @@ namespace JS {
 
 enum class ModuleType : uint32_t {
   Unknown = 0,
-  JavaScript,
+  JavaScriptOrWasm,
   JSON,
   CSS,
   Bytes,
   Text,
-
-  
-  
-  
-  
-  
-  
-  JavaScriptOrWasm = JavaScript,
 
   Limit = Text,
 };
