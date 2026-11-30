@@ -66,6 +66,7 @@ import mozilla.components.feature.summarize.settings.SummarizationSettings
 import mozilla.components.feature.syncedtabs.commands.GlobalSyncedTabsCommandsProvider
 import mozilla.components.lib.crash.CrashReporter
 import mozilla.components.service.fxa.manager.SyncEnginesStorage
+import mozilla.components.service.merino.sports.GlobalMerinoSportsDependencyProvider
 import mozilla.components.service.sync.autofill.GlobalAutofillDependencyProvider
 import mozilla.components.service.sync.logins.GlobalLoginsDependencyProvider
 import mozilla.components.service.sync.logins.LoginsApiException
@@ -125,7 +126,6 @@ import org.mozilla.fenix.home.collections.migration.CollectionsToTabGroupsMigrat
 import org.mozilla.fenix.home.topsites.getTopSitesConfig
 import org.mozilla.fenix.lifecycle.PowerSaveModeFeature
 import org.mozilla.fenix.lifecycle.StoreLifecycleObserver
-import org.mozilla.fenix.lifecycle.VisibilityLifecycleObserver
 import org.mozilla.fenix.nimbus.FxNimbus
 import org.mozilla.fenix.onboarding.MARKETING_CHANNEL_ID
 import org.mozilla.fenix.onboarding.reconcileOnboardingCompletionState
@@ -392,6 +392,10 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
         GlobalAutofillDependencyProvider.initialize(lazy { components.core.autofillStorage })
 
         GlobalSyncedTabsCommandsProvider.initialize(lazy { components.backgroundServices.syncedTabsCommands })
+        GlobalMerinoSportsDependencyProvider.initialize(
+            provider = lazy { components.sports.merinoSportsProvider },
+            storage = lazy { components.sports.merinoMatchesStorage },
+        )
 
         initializeRemoteSettingsSupport()
 
@@ -453,7 +457,6 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
                     appStore = components.appStore,
                     browserStore = components.core.store,
                 ),
-                VisibilityLifecycleObserver(),
                 PowerSaveModeFeature(
                     context = applicationContext,
                     appStore = components.appStore,
@@ -1053,7 +1056,7 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
             tabViewSetting.set(settings.getTabViewPingString())
             closeTabSetting.set(settings.getTabTimeoutPingString())
 
-            val isDefaultTheCurrentWallpaper = Wallpaper.nameIsDefault(settings.currentWallpaperName)
+            val isDefaultTheCurrentWallpaper = Wallpaper.nameIsSolid(settings.currentWallpaperName)
 
             defaultWallpaper.set(isDefaultTheCurrentWallpaper)
 
