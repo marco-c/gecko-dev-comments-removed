@@ -45,15 +45,15 @@ HappyEyeballsTransaction::HappyEyeballsTransaction(
 
 void HappyEyeballsTransaction::OnClientAuthCertificateRequested() {
   LOG(("HappyEyeballsTransaction::OnClientAuthCertificateRequested %p", this));
-  if (mClientAuthRequestedForwarder) {
-    mClientAuthRequestedForwarder();
+  if (ClientAuthForwarder forwarder = mClientAuthRequestedForwarder) {
+    forwarder();
   }
 }
 
 void HappyEyeballsTransaction::OnClientAuthCertificateSelected() {
   LOG(("HappyEyeballsTransaction::OnClientAuthCertificateSelected %p", this));
-  if (mClientAuthSelectedForwarder) {
-    mClientAuthSelectedForwarder();
+  if (ClientAuthForwarder forwarder = mClientAuthSelectedForwarder) {
+    forwarder();
   }
 }
 
@@ -76,8 +76,8 @@ void HappyEyeballsTransaction::OnTransportStatus(nsITransport* aTransport,
 
   
   
-  if (mStatusForwarder) {
-    mStatusForwarder(aTransport, aStatus, aProgress);
+  if (StatusForwarder forwarder = mStatusForwarder) {
+    forwarder(aTransport, aStatus, aProgress);
   }
 }
 
@@ -278,6 +278,13 @@ void HappyEyeballsTransaction::Transition(State aNext,
       MOZ_ASSERT(mState == State::Racing || mState == State::Adopted,
                  "Closed entry from Racing or Adopted only");
       mState = State::Closed;
+      
+      
+      
+      
+      mStatusForwarder = nullptr;
+      mClientAuthRequestedForwarder = nullptr;
+      mClientAuthSelectedForwarder = nullptr;
       SpeculativeTransaction::Close(aReason);
       break;
   }
