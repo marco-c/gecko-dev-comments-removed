@@ -741,19 +741,6 @@ class OptionsPanel extends EventEmitter {
     }
   }
 
-  
-
-
-
-
-  highlightLocalModeMapping(prefPrefix) {
-    const mappingItem = this.panelDoc
-      .querySelector(`[data-pref-prefix="${prefPrefix}"]`)
-      .closest("li");
-    mappingItem.scrollIntoView({ block: "center" });
-    mappingItem.classList.add("options-panel-highlight");
-  }
-
   #setupLocalMode() {
     if (!this.commands.descriptorFront.isLocalTab) {
       const notice = this.panelDoc.querySelector(
