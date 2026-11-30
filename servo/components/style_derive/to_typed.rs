@@ -7,24 +7,8 @@ use crate::to_css::{CssBitflagAttrs, CssFieldAttrs, CssInputAttrs, CssVariantAtt
 use proc_macro2::{Span, TokenStream};
 use quote::quote;
 use quote::{ToTokens, TokenStreamExt};
-use syn::{Data, DataEnum, DeriveInput, Fields, Ident, Path, WhereClause};
+use syn::{Data, DeriveInput, Ident, Path, WhereClause};
 use synstructure::{BindingInfo, Structure};
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -126,75 +110,36 @@ pub fn derive(mut input: DeriveInput) -> TokenStream {
         return derive_bitflags(&input, bitflags);
     }
 
-    let body = match &input.data {
-        
-        Data::Enum(DataEnum { variants, .. }) => {
-            
-            let all_unit = variants.iter().all(|v| matches!(v.fields, Fields::Unit));
+    
+    
+    let s = Structure::new(&input);
+    let mut any_keyword = false;
+    let match_body = s.each_variant(|variant| {
+        derive_variant_arm(
+            variant,
+            input_attrs.skip_derive_fields || input_attrs.todo_derive_fields,
+            &mut where_clause,
+            &mut any_keyword,
+        )
+    });
 
-            if all_unit {
-                
-                
-                
-                
-                quote! {
-                    fn to_typed(&self, dest: &mut thin_vec::ThinVec<crate::typed_om::TypedValue>) -> Result<(), ()> {
-                      let s = style_traits::ToCss::to_css_cssstring(self);
-                      dest.push(crate::typed_om::TypedValue::Keyword(crate::typed_om::KeywordValue(s)));
-                      Ok(())
-                    }
-                }
-            } else {
-                
-                
-                
-                
-                let s = Structure::new(&input);
-                let match_body = s.each_variant(|variant| {
-                    derive_variant_arm(
-                        variant,
-                        input_attrs.skip_derive_fields || input_attrs.todo_derive_fields,
-                        &mut where_clause,
-                    )
-                });
+    let to_css_fallthrough = if any_keyword {
+        quote! {
+            let s = style_traits::ToCss::to_css_cssstring(self);
+            dest.push(crate::typed_om::TypedValue::Keyword(crate::typed_om::KeywordValue(s)));
+            Ok(())
+        }
+    } else {
+        quote! {}
+    };
 
-                quote! {
-                    fn to_typed(&self, dest: &mut thin_vec::ThinVec<crate::typed_om::TypedValue>) -> Result<(), ()> {
-                        match *self {
-                            #match_body
-                        }
-                    }
-                }
+    let body = quote! {
+        fn to_typed(&self, dest: &mut thin_vec::ThinVec<crate::typed_om::TypedValue>) -> Result<(), ()> {
+            match *self {
+                #match_body
             }
-        },
-
-        
-        Data::Struct(_) => {
-            if css_input_attrs.bitflags.is_none() {
-                let s = Structure::new(&input);
-                let match_body = s.each_variant(|variant| {
-                    derive_variant_arm(
-                        variant,
-                        input_attrs.skip_derive_fields || input_attrs.todo_derive_fields,
-                        &mut where_clause,
-                    )
-                });
-
-                quote! {
-                    fn to_typed(&self, dest: &mut thin_vec::ThinVec<crate::typed_om::TypedValue>) -> Result<(), ()> {
-                        match *self {
-                            #match_body
-                        }
-                    }
-                }
-            } else {
-                quote! {}
-            }
-        },
-
-        
-        
-        _ => quote! {},
+            #to_css_fallthrough
+        }
     };
 
     input.generics.where_clause = where_clause;
@@ -307,25 +252,15 @@ fn derive_bitflags(input: &syn::DeriveInput, bitflags: &CssBitflagAttrs) -> Toke
 
 
 
-
-
-
-
-
-
-
-
-
-
 fn derive_variant_arm(
     variant: &synstructure::VariantInfo,
     skip_derive_fields: bool,
     where_clause: &mut Option<WhereClause>,
+    any_keyword: &mut bool,
 ) -> TokenStream {
     let bindings = variant.bindings();
     
     let ast = variant.ast();
-    let identifier = &ast.ident;
 
     
     let css_variant_attrs = cg::parse_variant_attrs_from_ast::<CssVariantAttrs>(&ast);
@@ -336,43 +271,31 @@ fn derive_variant_arm(
     
     
     if css_variant_attrs.skip {
-        return quote! {Err(())};
+        return quote! { return Err(()) };
     }
 
     
     
     if variant_attrs.skip || variant_attrs.todo {
-        return quote! {Err(())};
+        return quote! { return Err(()) };
     }
 
     
     
     if bindings.is_empty() {
-        
-        
-        
-        let keyword = css_variant_attrs
-            .keyword
-            .unwrap_or_else(|| cg::to_css_identifier(&identifier.to_string()));
-
-        
-        quote! {
-            dest.push(crate::typed_om::TypedValue::Keyword(
-                crate::typed_om::KeywordValue(style_traits::CssString::from(#keyword))
-            ));
-            Ok(())
+        if !*any_keyword {
+            cg::add_predicate(where_clause, parse_quote!(Self: style_traits::ToCss));
         }
+        *any_keyword = true;
+        return quote! {{}};
     } else if !skip_derive_fields {
         let allow_multiple_values = css_variant_attrs.comma && !variant_attrs.no_multiple_values;
-
         derive_variant_fields_expr(bindings, where_clause, allow_multiple_values)
     } else {
         
         
         
-        quote! {
-            Err(())
-        }
+        quote! { return Err(()) }
     }
 }
 
@@ -414,7 +337,7 @@ fn derive_variant_fields_expr(
     
     let (first, css_field_attrs, field_attrs) = match iter.next() {
         Some(triple) => triple,
-        None => return quote! { Err(()) },
+        None => return quote! { return Err(()) },
     };
 
     
@@ -426,7 +349,7 @@ fn derive_variant_fields_expr(
 
         return quote! {{
             #expr
-            Ok(())
+            return Ok(())
         }};
     }
 
@@ -452,7 +375,7 @@ fn derive_variant_fields_expr(
             dest.truncate(old_len);
             return Err(());
         }
-        Ok(())
+        return Ok(())
     }}
 }
 
