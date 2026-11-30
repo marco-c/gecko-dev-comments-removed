@@ -24,7 +24,24 @@ export type TestConfig = {
 
   casesBetweenReplacingDevice: number;
 
+  
+
+
+
+  oneDevice: boolean;
+
   testHeartbeatCallback: () => void;
+
+  
+
+
+  testCaseStartCallback: (query: string) => void;
+  testCaseEndCallback: (query: string) => void;
+
+  
+
+
+  deviceAcquiredCallback: (device: GPUDevice) => void;
 
   noRaceWithRejectOnTimeout: boolean;
 
@@ -74,7 +91,11 @@ export const globalTestConfig: TestConfig = {
   maxSubcasesInFlight: 100,
   subcasesBetweenAttemptingGC: 5000,
   casesBetweenReplacingDevice: Infinity,
+  oneDevice: false,
   testHeartbeatCallback: () => {},
+  testCaseStartCallback: () => {},
+  testCaseEndCallback: () => {},
+  deviceAcquiredCallback: () => {},
   noRaceWithRejectOnTimeout: false,
   unrollConstEvalLoops: false,
   compatibility: false,

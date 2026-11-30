@@ -10,12 +10,9 @@ import { kDefaultCTSOptions } from './options.js';
 
 
 
-function unregisterAllServiceWorkers() {
-  void navigator.serviceWorker.getRegistrations().then((registrations) => {
-    for (const registration of registrations) {
-      void registration.unregister();
-    }
-  });
+async function unregisterAllServiceWorkers() {
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  await Promise.all(registrations.map((r) => r.unregister()));
 }
 
 
@@ -174,19 +171,15 @@ export class TestServiceWorker extends TestBaseWorker {
     super('service', ctsOptions);
 
     
-    
-    
-    unregisterAllServiceWorkers();
-
-    
     registerShutdownTask(() => {
       this.runShutdownTasksOnLastServiceWorker();
-      unregisterAllServiceWorkers();
+      void unregisterAllServiceWorkers();
     });
   }
 
   runShutdownTasksOnLastServiceWorker() {
     this.lastServiceWorker?.postMessage('shutdown');
+    this.lastServiceWorker = null;
   }
 
   async runImpl(query, expectations = []) {
@@ -204,6 +197,14 @@ export class TestServiceWorker extends TestBaseWorker {
       
       `${location.origin}/_mozilla/webgpu/${suite}/webworker/${fileName}.as_worker.js`
     ).toString();
+
+    
+    
+    
+    if (this.lastServiceWorker?.scriptURL !== serviceWorkerURL) {
+      this.runShutdownTasksOnLastServiceWorker();
+      await unregisterAllServiceWorkers();
+    }
 
     
     const registration = await navigator.serviceWorker.register(serviceWorkerURL, {

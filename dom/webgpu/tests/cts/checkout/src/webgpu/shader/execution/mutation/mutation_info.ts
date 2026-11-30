@@ -1,0 +1,29 @@
+
+
+
+
+
+
+
+
+
+
+export interface ComponentVersion {
+  component: string;
+  
+  version: string;
+}
+
+
+export interface MutationInfo {
+  
+  mutant: ComponentVersion & {
+    
+    file: string;
+    line: number;
+    
+    generatedFrom?: string;
+  };
+  
+  environment: ComponentVersion[];
+}
