@@ -116,8 +116,6 @@ class nsContentSink : public nsICSSLoaderObserver,
                      uint64_t aEarlyHintPreloaderId,
                      const nsAString& aFetchPriority);
 
-  
-  
   void PrefetchDNS(const nsAString& aHref);
 
   
