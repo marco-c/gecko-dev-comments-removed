@@ -117,7 +117,6 @@
 #  include <userenv.h>
 #  include <intrin.h>
 #  include <math.h>
-#  include "cairo/cairo-features.h"
 #  include "mozilla/PreXULSkeletonUI.h"
 #  include "mozilla/DllPrefetchExperimentRegistryInfo.h"
 #  include "mozilla/WindowsDllBlocklist.h"
@@ -4396,7 +4395,7 @@ const XREAppData* gAppData = nullptr;
 
 NS_VISIBILITY_DEFAULT PRBool nspr_use_zone_allocator = PR_FALSE;
 
-#ifdef CAIRO_HAS_DWRITE_FONT
+#ifdef XP_WIN
 
 #  include <dwrite.h>
 #  include "nsWindowsHelpers.h"
@@ -4806,7 +4805,7 @@ int XREMain::XRE_mainInit(bool* aExitFlag) {
 
   SetupErrorHandling(gArgv[0]);
 
-#ifdef CAIRO_HAS_DWRITE_FONT
+#ifdef XP_WIN
   {
     
     
@@ -6171,9 +6170,6 @@ int XREMain::XRE_mainStartup(bool* aExitFlag) {
       (void)WaylandDisplayGet();
     }
 #endif
-#ifdef MOZ_WIDGET_GTK
-    nsAppShell::InstallTermSignalHandler();
-#endif
   }
 
   return 0;
@@ -6659,6 +6655,12 @@ nsresult XREMain::XRE_mainRun() {
         g_unsetenv(name.get());
       }
       nsAppShell::InitSessionRestore();
+#  ifdef MOZ_BACKGROUNDTASKS
+      if (!BackgroundTasks::IsBackgroundTaskMode())
+#  endif
+      {
+        nsAppShell::InstallTermSignalHandler();
+      }
 #endif
 
 #ifdef XP_MACOSX
