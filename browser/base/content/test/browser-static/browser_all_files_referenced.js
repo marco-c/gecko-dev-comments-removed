@@ -264,7 +264,7 @@ var allowlist = [
   
   
   {
-    file: "chrome://browser/locale/taskbar.properties",
+    file: "resource://app/localization/en-US/browser/jumpLists.ftl",
     platforms: ["linux", "macosx"],
   },
   
