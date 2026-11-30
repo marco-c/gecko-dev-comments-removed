@@ -141,6 +141,9 @@ void BaseLocalIter::operator++(int) {
 
 bool BaseCompiler::checkStackHeight() {
   if (MOZ_UNLIKELY(!fr.checkStackHeight())) {
+#ifdef DEBUG
+    jit::GetJitContext()->setWasmFatalError();
+#endif
     return decoder_.fail(decoder_.beginOffset(), "stack frame is too large");
   }
   return true;
@@ -575,7 +578,8 @@ void BaseStackFrame::zeroLocals(BaseRegAlloc* ra) {
   
   
 
-#ifdef JS_CODEGEN_ARM64
+#if defined(JS_CODEGEN_ARM64) || defined(JS_CODEGEN_RISCV64) || \
+    defined(JS_CODEGEN_LOONG64) || defined(JS_CODEGEN_MIPS64)
   ImmWord zero(0);
 #else
   RegI32 zero = ra->needI32();
@@ -596,7 +600,8 @@ void BaseStackFrame::zeroLocals(BaseRegAlloc* ra) {
     for (uint32_t i = low; i < high; i += wordSize) {
       masm.storePtr(zero, Address(sp_, localOffset(i + wordSize)));
     }
-#ifndef JS_CODEGEN_ARM64
+#if !(defined(JS_CODEGEN_ARM64) || defined(JS_CODEGEN_RISCV64) || \
+      defined(JS_CODEGEN_LOONG64) || defined(JS_CODEGEN_MIPS64))
     ra->freeI32(zero);
 #endif
     return;
@@ -631,7 +636,8 @@ void BaseStackFrame::zeroLocals(BaseRegAlloc* ra) {
 
   ra->freeI32(p);
   ra->freeI32(lim);
-#ifndef JS_CODEGEN_ARM64
+#if !(defined(JS_CODEGEN_ARM64) || defined(JS_CODEGEN_RISCV64) || \
+      defined(JS_CODEGEN_LOONG64) || defined(JS_CODEGEN_MIPS64))
   ra->freeI32(zero);
 #endif
 }
