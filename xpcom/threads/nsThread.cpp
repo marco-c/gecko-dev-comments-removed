@@ -1293,7 +1293,7 @@ nsThread::ProcessNextEvent(bool aMayWait, bool* aResult) {
 
       
       
-      DelayForChaosMode(ChaosFeature::TaskRunning, 1000);
+      DelayForChaosMode(ChaosFeature::TaskRunning);
 
       mozilla::TimeStamp now = mozilla::TimeStamp::Now();
 

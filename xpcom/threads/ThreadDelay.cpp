@@ -4,7 +4,6 @@
 
 #include "ThreadDelay.h"
 
-#include "mozilla/Assertions.h"
 #include "mozilla/ChaosMode.h"
 
 #if defined(XP_WIN) || defined(XP_MACOSX)
@@ -17,14 +16,12 @@
 
 namespace mozilla {
 
-void DelayForChaosMode(ChaosFeature aFeature,
-                       const uint32_t aMicrosecondLimit) {
+void DelayForChaosMode(ChaosFeature aFeature) {
   if (!ChaosMode::isActive(aFeature)) {
     return;
   }
 
-  MOZ_ASSERT(aMicrosecondLimit <= 1000);
-  const uint32_t duration = ChaosMode::randomUint32LessThan(aMicrosecondLimit);
+  const uint32_t duration = ChaosMode::randomUint32LessThan(100);
 #if defined(XP_WIN) || defined(XP_MACOSX)
   
   

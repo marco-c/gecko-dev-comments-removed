@@ -91,7 +91,8 @@ ThreadEventTarget::Dispatch(already_AddRefed<nsIRunnable> aEvent,
     return NS_ERROR_UNEXPECTED;
   }
   
-  DelayForChaosMode(ChaosFeature::TaskDispatching, 1000);
+  
+  DelayForChaosMode(ChaosFeature::TaskDispatching);
   return NS_OK;
 }
 

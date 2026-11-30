@@ -428,7 +428,7 @@ nsThreadPool::Run() {
 
       
       
-      DelayForChaosMode(ChaosFeature::TaskRunning, 1000);
+      DelayForChaosMode(ChaosFeature::TaskRunning);
 
       if (profiler_thread_is_being_profiled(
               ThreadProfilingFeatures::Sampling)) {
@@ -479,7 +479,8 @@ nsThreadPool::Dispatch(already_AddRefed<nsIRunnable> aEvent,
   }
 
   
-  DelayForChaosMode(ChaosFeature::TaskDispatching, 1000);
+  
+  DelayForChaosMode(ChaosFeature::TaskDispatching);
 
   return rv;
 }
