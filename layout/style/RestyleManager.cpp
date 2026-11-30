@@ -3212,8 +3212,12 @@ ServoElementSnapshot& RestyleManager::SnapshotFor(Element& aElement) {
     
     Element* host = aElement.GetParentElement();
     MOZ_ASSERT(host && host->GetShadowRoot());
-    host->SetStyleFlags(NodeStyleFlags::MayHaveSlottedSnapshots);
-    host->NoteDirtyForServo();
+    
+    
+    if (host->IsInComposedDoc()) [[likely]] {
+      host->SetStyleFlags(NodeStyleFlags::MayHaveSlottedSnapshots);
+      host->NoteDirtyForServo();
+    }
   }
 
   
