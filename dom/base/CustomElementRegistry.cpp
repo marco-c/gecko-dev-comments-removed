@@ -1920,33 +1920,33 @@ void CustomElementReactionsStack::InvokeReactions(ElementQueue* aElementQueue,
       continue;
     }
 
+    
+    
+    
+    
     auto& reactions = elementData->mReactionQueue;
-    for (uint32_t j = 0; j < reactions.Length(); ++j) {
-      
-      
-      auto reaction(std::move(reactions.ElementAt(j)));
-      if (reaction) {
-        if (!aGlobal && reaction->IsUpgradeReaction()) {
-          nsIGlobalObject* global = element->GetRelevantGlobal();
-          MOZ_ASSERT(!aes);
-          aes.emplace(global, "custom elements reaction invocation");
-        }
-        ErrorResult rv;
-        reaction->Invoke(MOZ_KnownLive(element), rv);
-        if (aes) {
-          JSContext* cx = aes->cx();
-          if (rv.MaybeSetPendingException(cx)) {
-            aes->ReportException();
-          }
-          MOZ_ASSERT(!JS_IsExceptionPending(cx));
-          if (!aGlobal && reaction->IsUpgradeReaction()) {
-            aes.reset();
-          }
-        }
-        MOZ_ASSERT(!rv.Failed());
+    while (!reactions.IsEmpty()) {
+      UniquePtr<CustomElementReaction> reaction = std::move(reactions[0]);
+      reactions.RemoveElementAt(0);
+      if (!aGlobal && reaction->IsUpgradeReaction()) {
+        nsIGlobalObject* global = element->GetRelevantGlobal();
+        MOZ_ASSERT(!aes);
+        aes.emplace(global, "custom elements reaction invocation");
       }
+      ErrorResult rv;
+      reaction->Invoke(MOZ_KnownLive(element), rv);
+      if (aes) {
+        JSContext* cx = aes->cx();
+        if (rv.MaybeSetPendingException(cx)) {
+          aes->ReportException();
+        }
+        MOZ_ASSERT(!JS_IsExceptionPending(cx));
+        if (!aGlobal && reaction->IsUpgradeReaction()) {
+          aes.reset();
+        }
+      }
+      MOZ_ASSERT(!rv.Failed());
     }
-    reactions.Clear();
   }
   aElementQueue->Clear();
 }
