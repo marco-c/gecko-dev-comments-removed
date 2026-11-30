@@ -748,6 +748,12 @@ static void UnhookTextRunFromFrames(gfxTextRun* aTextRun,
     MOZ_DIAGNOSTIC_ASSERT(
         destroyFromIndex >= 0,
         "aStartContinuation wasn't found in multi flow text run");
+    if (MOZ_UNLIKELY(destroyFromIndex < 0)) {
+      
+      
+      
+      return;
+    }
     if (destroyFromIndex == 0) {
       DestroyTextRunUserData(aTextRun);
     } else {
@@ -3173,6 +3179,7 @@ void BuildTextRunsScanner::AssignTextRun(gfxTextRun* aTextRun,
       if (oldTextRun) {
         nsTextFrame* firstFrame = nullptr;
         uint32_t startOffset = 0;
+        bool flowFound = true;
         if (oldTextRun->GetFlags2() & nsTextFrameUtils::Flags::IsSimpleFlow) {
           firstFrame = GetFrameForSimpleFlow(oldTextRun);
         } else {
@@ -3186,6 +3193,7 @@ void BuildTextRunsScanner::AssignTextRun(gfxTextRun* aTextRun,
             if (flow) {
               startOffset = flow->mDOMOffsetToBeforeTransformOffset;
             } else {
+              flowFound = false;
               
               
               
@@ -3199,7 +3207,9 @@ void BuildTextRunsScanner::AssignTextRun(gfxTextRun* aTextRun,
         
         
         nsTextFrame* clearFrom = nullptr;
-        if (MOZ_UNLIKELY(f != firstFrame)) {
+        
+        
+        if (MOZ_UNLIKELY(f != firstFrame && flowFound)) {
           
           
           gfxSkipCharsIterator iter(oldTextRun->GetSkipChars(), startOffset,
