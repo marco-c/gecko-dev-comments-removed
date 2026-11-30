@@ -2,6 +2,8 @@
 
 
 
+#include <cstdint>
+
 #include "gtest/gtest.h"
 #include "js/PropertyAndElement.h"  
 #include "jsapi.h"
@@ -10,11 +12,14 @@
 #include "mozilla/ErrorResult.h"
 #include "mozilla/OriginAttributes.h"
 #include "mozilla/Preferences.h"
+#include "mozilla/RangeBoundary.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/Element.h"
 #include "mozilla/dom/IPCTransferable.h"
 #include "mozilla/dom/ScriptSettings.h"
 #include "mozilla/dom/SimpleGlobalObject.h"
+#include "mozilla/gfx/Point.h"
+#include "mozilla/gfx/Types.h"
 #include "nsCOMPtr.h"
 #include "nsComponentManagerUtils.h"
 #include "nsContentUtils.h"
@@ -272,6 +277,65 @@ TEST(DOM_Base_ContentUtils, MaybeFixIPv6Host)
   }
 }
 
+TEST(DOM_Base_ContentUtils, CalculateBufferSizeForImage)
+{
+  using mozilla::gfx::IntSize;
+  using mozilla::gfx::SurfaceFormat;
+
+  
+  const SurfaceFormat bgra = SurfaceFormat::B8G8R8A8;
+  const SurfaceFormat rgb565 = SurfaceFormat::R5G6B5_UINT16;
+
+  struct TestCase {
+    uint32_t stride;
+    IntSize size;
+    SurfaceFormat format;
+    nsresult expectedRv;
+    
+    size_t expectedMax;
+    size_t expectedUsed;
+  };
+
+  const TestCase cases[] = {
+      
+      {512, IntSize(128, 80), bgra, NS_OK, 512 * 80, 512 * 80},
+      
+      {512, IntSize(100, 10), bgra, NS_OK, 512 * 10, 512 * 9 + 100 * 4},
+      
+      {400, IntSize(100, 10), bgra, NS_OK, 400 * 10, 400 * 10},
+      
+      
+      {uint32_t(INT32_MAX), IntSize(1, 1), bgra, NS_OK, size_t(INT32_MAX), 4},
+      
+      
+      {0x80000000u, IntSize(32768, 2), rgb565, NS_ERROR_FAILURE, 0, 0},
+      {0xFFFFFFFFu, IntSize(32768, 2), rgb565, NS_ERROR_FAILURE, 0, 0},
+      
+      {uint32_t(INT32_MAX), IntSize(1, 2), bgra, NS_ERROR_FAILURE, 0, 0},
+      
+      {4, IntSize(128, 80), bgra, NS_ERROR_FAILURE, 0, 0},
+      
+      {512, IntSize(0, 80), bgra, NS_ERROR_FAILURE, 0, 0},
+      {512, IntSize(128, 0), bgra, NS_ERROR_FAILURE, 0, 0},
+      {512, IntSize(-1, 80), bgra, NS_ERROR_FAILURE, 0, 0},
+      {512, IntSize(128, -1), bgra, NS_ERROR_FAILURE, 0, 0},
+  };
+
+  for (const auto& c : cases) {
+    size_t maxSize = 0;
+    size_t usedSize = 0;
+    nsresult rv = nsContentUtils::CalculateBufferSizeForImage(
+        c.stride, c.size, c.format, &maxSize, &usedSize);
+    EXPECT_EQ(rv, c.expectedRv)
+        << "stride=" << c.stride << " size=" << c.size.width << "x"
+        << c.size.height;
+    if (NS_SUCCEEDED(c.expectedRv)) {
+      EXPECT_EQ(maxSize, c.expectedMax) << "stride=" << c.stride;
+      EXPECT_EQ(usedSize, c.expectedUsed) << "stride=" << c.stride;
+    }
+  }
+}
+
 
 
 static void AppendStringItem(IPCTransferableData& aData, const char* aFlavor,
@@ -425,4 +489,54 @@ TEST(DOM_Base_ContentUtils, EmptyScriptInWindowlessDocumentSkipsCheckpoint)
   
   EnterAndLeaveMicroTask();
   EXPECT_TRUE(ran);
+}
+
+TEST(DOM_Base_ContentUtils, ComparePointsAncestorLimiter)
+{
+  using namespace mozilla;
+  RefPtr<Document> doc = CreateWindowlessDocument();
+  RefPtr<Element> root = doc->CreateHTMLElement(nsGkAtoms::div);
+  RefPtr<Element> first = doc->CreateHTMLElement(nsGkAtoms::p);
+  RefPtr<Element> last = doc->CreateHTMLElement(nsGkAtoms::p);
+  RefPtr<Element> outside = doc->CreateHTMLElement(nsGkAtoms::div);
+  IgnoredErrorResult error;
+  root->AppendChild(*first, error);
+  ASSERT_FALSE(error.Failed());
+  root->AppendChild(*last, error);
+  ASSERT_FALSE(error.Failed());
+  auto compare = [&](const RawRangeBoundary& aFirst,
+                     const RawRangeBoundary& aLast, const nsINode* aLimiter) {
+    return nsContentUtils::ComparePoints<TreeKind::DOM>(aFirst, aLast, nullptr,
+                                                        aLimiter);
+  };
+  EXPECT_EQ(
+      compare(RawRangeBoundary(first, 0u), RawRangeBoundary(last, 0u), root),
+      Some(-1));
+  EXPECT_EQ(
+      compare(RawRangeBoundary(last, 0u), RawRangeBoundary(first, 0u), root),
+      Some(1));
+  EXPECT_EQ(
+      compare(RawRangeBoundary(root, 0u), RawRangeBoundary(last, 0u), root),
+      Some(-1));
+  EXPECT_EQ(
+      compare(RawRangeBoundary(first, 0u), RawRangeBoundary(first, 0u), first),
+      Some(0));
+  EXPECT_TRUE(
+      compare(RawRangeBoundary(first, 0u), RawRangeBoundary(last, 0u), first)
+          .isNothing());
+  EXPECT_TRUE(
+      compare(RawRangeBoundary(outside, 0u), RawRangeBoundary(first, 0u), root)
+          .isNothing());
+  EXPECT_EQ(compare(RawRangeBoundary::FromChild(*first),
+                    RawRangeBoundary::FromChild(*last), root),
+            Some(-1));
+  EXPECT_EQ(compare(RawRangeBoundary(root, 0u), RawRangeBoundary::After(*first),
+                    root),
+            Some(-1));
+  EXPECT_TRUE(compare(RawRangeBoundary::After(*first),
+                      RawRangeBoundary(outside, 0u), root)
+                  .isNothing());
+  EXPECT_EQ(
+      compare(RawRangeBoundary(first, 0u), RawRangeBoundary(last, 0u), nullptr),
+      Some(-1));
 }
