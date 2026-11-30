@@ -1391,7 +1391,7 @@ const external_ReactDOM_namespaceObject = ReactDOM;
 
 
 
-const CONFIGURABLE_STYLES = ["background", "color", "display", "fontSize", "fontWeight", "letterSpacing", "lineHeight", "marginBlock", "marginBlockStart", "marginBlockEnd", "marginInline", "paddingBlock", "paddingBlockStart", "paddingBlockEnd", "paddingInline", "paddingInlineStart", "paddingInlineEnd", "textAlign", "whiteSpace", "width", "height", "border", "borderBlockStart", "borderBlockEnd", "top", "bottom", "left", "right", "inset", "insetBlock", "insetInline", "minHeight", "minWidth", "maxWidth"];
+const CONFIGURABLE_STYLES = ["background", "color", "display", "fontSize", "fontWeight", "letterSpacing", "lineHeight", "marginBlock", "marginBlockStart", "marginBlockEnd", "marginInline", "paddingBlock", "paddingBlockStart", "paddingBlockEnd", "paddingInline", "paddingInlineStart", "paddingInlineEnd", "textAlign", "textWrap", "whiteSpace", "width", "height", "border", "borderBlockStart", "borderBlockEnd", "top", "bottom", "left", "right", "inset", "insetBlock", "insetInline", "minHeight", "minWidth", "maxWidth"];
 const ZAP_SIZE_THRESHOLD = 160;
 
 
@@ -2873,6 +2873,41 @@ const CarouselNav = ({
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+const SelectedNotice = ({
+  notice,
+  handleAction
+}) => external_React_default().createElement("div", {
+  className: "single-select-notice-region",
+  role: "status"
+}, notice?.text ? external_React_default().createElement("div", {
+  className: "single-select-notice"
+}, external_React_default().createElement("div", {
+  className: "single-select-notice-icon-wrapper"
+}, external_React_default().createElement("img", {
+  className: "single-select-notice-icon",
+  src: notice.iconURL || "chrome://global/skin/icons/info-filled.svg",
+  alt: "",
+  role: "presentation"
+})), external_React_default().createElement(LinkParagraph, {
+  text_content: {
+    text: notice.text
+  },
+  handleAction: handleAction
+})) : null);
+
+
 const SingleSelect = ({
   activeSingleSelectSelections = {},
   
@@ -2935,6 +2970,8 @@ const SingleSelect = ({
   }, [activeSingleSelectSelections]); 
 
   const CONFIGURABLE_STYLES = ["background", "backgroundImage", "border", "borderRadius", "height", "marginBlock", "marginBlockStart", "marginBlockEnd", "marginInline", "paddingBlock", "paddingBlockStart", "paddingBlockEnd", "paddingInline", "paddingInlineStart", "paddingInlineEnd", "width"];
+  const hasSelectedNotice = isSingleSelect && content.tiles?.data.some(tile => tile.selectedNotice);
+  const selectedNotice = content.tiles?.data.find(tile => tile.id === activeSingleSelectSelections[singleSelectId])?.selectedNotice;
   return external_React_default().createElement("div", {
     className: `tiles-single-select-container ${isCarousel ? "carousel" : ""}`
   }, isCarousel ? external_React_default().createElement(CarouselNav, {
@@ -3018,7 +3055,7 @@ const SingleSelect = ({
     }, external_React_default().createElement("input", {
       type: "radio",
       value: value,
-      name: inputName,
+      name: isSingleSelect ? `select-item-${singleSelectId}` : inputName,
       checked: selected,
       className: "sr-only input",
       disabled: inert,
@@ -3046,7 +3083,10 @@ const SingleSelect = ({
       inputName: inputName,
       inert: isCarousel && !selected
     }) : ""));
-  }))));
+  }))), hasSelectedNotice ? external_React_default().createElement(SelectedNotice, {
+    notice: selectedNotice,
+    handleAction: handleAction
+  }) : null);
 };
 ;
 
