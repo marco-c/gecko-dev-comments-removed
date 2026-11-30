@@ -9381,18 +9381,6 @@ nsresult HTMLEditor::RemoveEmptyNodesIn(const EditorDOMRange& aRange) {
   
   
   
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
 
   const RawRangeBoundary endOfRange = [&]() {
     
@@ -9453,7 +9441,7 @@ nsresult HTMLEditor::RemoveEmptyNodesIn(const EditorDOMRange& aRange) {
   
   {
     const bool isMailEditor = IsMailEditor();
-    AutoTArray<OwningNonNull<nsIContent>, 64> knownNonEmptyContents;
+    AutoTArray<nsIContent*, 32> nonEmptyAncestors;
     Maybe<AutoClonedSelectionRangeArray> maybeSelectionRanges;
     for (; !postOrderIter.IsDone(); postOrderIter.Next()) {
       MOZ_ASSERT(postOrderIter.GetCurrentNode()->IsContent());
@@ -9461,17 +9449,12 @@ nsresult HTMLEditor::RemoveEmptyNodesIn(const EditorDOMRange& aRange) {
       nsIContent* content = postOrderIter.GetCurrentNode()->AsContent();
       nsIContent* parentContent = content->GetParent();
 
-      size_t idx = knownNonEmptyContents.IndexOf(content);
-      if (idx != decltype(knownNonEmptyContents)::NoIndex) {
-        
-        
-        if (parentContent) {
-          knownNonEmptyContents[idx] = parentContent;
-        }
-        continue;
+      const bool isKnownNonEmpty =
+          nonEmptyAncestors.SafeLastElement(nullptr) == content;
+      if (isKnownNonEmpty) {
+        nonEmptyAncestors.RemoveLastElement();
       }
-
-      const bool isEmptyNode = [&]() {
+      const bool isEmptyNode = !isKnownNonEmpty && [&]() {
         if (!content->IsElement()) {
           return false;
         }
@@ -9540,8 +9523,9 @@ nsresult HTMLEditor::RemoveEmptyNodesIn(const EditorDOMRange& aRange) {
         }
         return true;
       }();
-      if (!isEmptyNode && parentContent) {
-        knownNonEmptyContents.AppendElement(*parentContent);
+      if (!isEmptyNode && parentContent &&
+          nonEmptyAncestors.SafeLastElement(nullptr) != parentContent) {
+        nonEmptyAncestors.AppendElement(parentContent);
       }
     }  
   }
