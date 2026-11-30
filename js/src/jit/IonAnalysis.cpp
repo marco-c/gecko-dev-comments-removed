@@ -677,16 +677,32 @@ struct BoundsCheckInfo {
   uint32_t validEnd;
 };
 
-using BoundsCheckMap =
-    HashMap<uint32_t, BoundsCheckInfo, DefaultHasher<uint32_t>, JitAllocPolicy>;
 
 
-static HashNumber BoundsCheckHashIgnoreOffset(MBoundsCheck* check) {
-  SimpleLinearSum indexSum = ExtractLinearSum(check->index());
-  uintptr_t index = indexSum.term ? uintptr_t(indexSum.term) : 0;
-  uintptr_t length = uintptr_t(check->length());
-  return index ^ length;
-}
+
+
+struct BoundsCheckKey {
+  MDefinition* indexTerm;
+  MDefinition* length;
+
+  BoundsCheckKey(MDefinition* indexTerm, MDefinition* length)
+      : indexTerm(indexTerm), length(length) {}
+
+  bool operator==(const BoundsCheckKey& other) const = default;
+
+  struct Hasher {
+    using Lookup = BoundsCheckKey;
+    static HashNumber hash(const BoundsCheckKey& key) {
+      return mozilla::HashGeneric(key.indexTerm, key.length);
+    }
+    static bool match(const BoundsCheckKey& a, const BoundsCheckKey& b) {
+      return a == b;
+    }
+  };
+};
+
+using BoundsCheckMap = HashMap<BoundsCheckKey, BoundsCheckInfo,
+                               BoundsCheckKey::Hasher, JitAllocPolicy>;
 
 static MBoundsCheck* FindDominatingBoundsCheck(BoundsCheckMap& checks,
                                                MBoundsCheck* check,
@@ -698,15 +714,22 @@ static MBoundsCheck* FindDominatingBoundsCheck(BoundsCheckMap& checks,
   
   
   
-  HashNumber hash = BoundsCheckHashIgnoreOffset(check);
-  BoundsCheckMap::Ptr p = checks.lookup(hash);
+  SimpleLinearSum indexSum = ExtractLinearSum(check->index());
+  BoundsCheckKey key(indexSum.term, check->length());
+  BoundsCheckMap::AddPtr p = checks.lookupForAdd(key);
   if (!p || index >= p->value().validEnd) {
     
     BoundsCheckInfo info;
     info.check = check;
     info.validEnd = index + check->block()->numDominated();
 
-    if (!checks.put(hash, info)) return nullptr;
+    if (p) {
+      p->value() = info;
+    } else {
+      if (!checks.add(p, key, info)) {
+        return nullptr;
+      }
+    }
 
     return check;
   }
@@ -932,19 +955,11 @@ static bool TryEliminateBoundsCheck(BoundsCheckMap& checks, size_t blockIndex,
     return true;
   }
 
-  
-  
-  if (dominating->length() != dominated->length()) {
-    return true;
-  }
+  MOZ_RELEASE_ASSERT(dominating->length() == dominated->length());
 
   SimpleLinearSum sumA = ExtractLinearSum(dominating->index());
   SimpleLinearSum sumB = ExtractLinearSum(dominated->index());
-
-  
-  if (sumA.term != sumB.term) {
-    return true;
-  }
+  MOZ_RELEASE_ASSERT(sumA.term == sumB.term);
 
   
   *eliminated = true;
@@ -974,7 +989,6 @@ static bool TryEliminateBoundsCheck(BoundsCheckMap& checks, size_t blockIndex,
 
   return true;
 }
-
 
 
 
