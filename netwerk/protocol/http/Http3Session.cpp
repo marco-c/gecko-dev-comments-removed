@@ -637,10 +637,15 @@ nsresult Http3Session::ProcessEvents() {
 
   
   
+  
   nsTArray<RefPtr<Http3WebTransportSession>> datagramSessions;
-  auto flushDatagrams = MakeScopeExit([&datagramSessions] {
+  nsTArray<RefPtr<Http3ConnectUDPStream>> datagramTunnels;
+  auto flushDatagrams = MakeScopeExit([&datagramSessions, &datagramTunnels] {
     for (const auto& session : datagramSessions) {
       session->FlushIncomingDatagrams();
+    }
+    for (const auto& tunnel : datagramTunnels) {
+      tunnel->FlushIncomingDatagrams();
     }
   });
 
@@ -1244,6 +1249,9 @@ nsresult Http3Session::ProcessEvents() {
             LOG(("reason.tag=%u err=%u data=%s\n",
                  static_cast<uint32_t>(reasonExternal.tag), status,
                  reason.get()));
+            
+            
+            connectUDPStream->FlushIncomingDatagrams();
             CloseStream(connectUDPStream,
                         status == 0 ? NS_OK : NS_ERROR_FAILURE);
           } break;
@@ -1266,6 +1274,9 @@ nsresult Http3Session::ProcessEvents() {
               break;
             }
             tunnelStream->OnDatagramReceived(std::move(data));
+            if (!datagramTunnels.Contains(tunnelStream)) {
+              datagramTunnels.AppendElement(tunnelStream);
+            }
             break;
         }
       } break;
