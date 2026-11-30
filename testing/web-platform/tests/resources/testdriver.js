@@ -295,6 +295,37 @@
 
 
 
+                simulate_gatt_mtu_change: function(params) {
+                    return window.test_driver_internal.bidi.bluetooth
+                        .simulate_gatt_mtu_change(params);
+                },
+                
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -1681,6 +1712,32 @@
 
 
 
+        refresh: function(context=null) {
+            return window.test_driver_internal.refresh(context);
+        },
+
+        
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -2846,6 +2903,10 @@
 
         async navigate(url, context=null) {
             throw new Error("navigate() is not implemented by testdriver-vendor.js");
+        },
+
+        async refresh(context=null) {
+            throw new Error("refresh() is not implemented by testdriver-vendor.js");
         },
 
         async minimize_window(context=null) {

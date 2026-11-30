@@ -301,6 +301,15 @@
         });
     }
 
+    window.test_driver_internal.bidi.bluetooth.simulate_gatt_mtu_change =
+        function(params) {
+        return create_action('bidi.bluetooth.simulate_gatt_mtu_change', {
+            
+            context: window,
+            ...params
+        });
+    }
+
     window.test_driver_internal.bidi.bluetooth.simulate_service =
         function(params) {
         return create_action('bidi.bluetooth.simulate_service', {
@@ -591,6 +600,10 @@
 
     window.test_driver_internal.navigate = function(url, context=null) {
         return create_context_action("navigate", context, {url});
+    };
+
+    window.test_driver_internal.refresh = function(context=null) {
+        return create_context_action("refresh", context, {});
     };
 
     window.test_driver_internal.minimize_window = function(context=null) {

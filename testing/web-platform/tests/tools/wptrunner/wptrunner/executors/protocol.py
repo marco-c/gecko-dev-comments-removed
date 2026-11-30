@@ -198,6 +198,11 @@ class BaseProtocolPart(ProtocolPart):
         :param url: The url to load"""
         pass
 
+    @abstractmethod
+    def refresh(self):
+        """Reload the document of the current top-level browsing context"""
+        pass
+
 
 class TestharnessProtocolPart(ProtocolPart):
     """Protocol part required to run testharness tests."""
@@ -460,6 +465,19 @@ class BidiBluetoothProtocolPart(ProtocolPart):
         Simulates a GATT disconnection from simulated bluetooth peripheral.
         :param context: Browsing context to set the simulated peripheral to.
         :param address: The address of the simulated bluetooth peripheral.
+        """
+        pass
+
+    @abstractmethod
+    async def simulate_gatt_mtu_change(self,
+                               context: str,
+                               address: str,
+                               mtu: int) -> None:
+        """
+        Simulates an ATT MTU exchange with a simulated bluetooth peripheral.
+        :param context: Browsing context to set the simulated peripheral to.
+        :param address: The address of the simulated bluetooth peripheral.
+        :param mtu: The new ATT MTU in octets.
         """
         pass
 

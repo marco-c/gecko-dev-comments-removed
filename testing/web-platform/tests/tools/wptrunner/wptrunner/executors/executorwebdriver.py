@@ -109,6 +109,9 @@ class WebDriverBaseProtocolPart(BaseProtocolPart):
     def load(self, url):
         self.webdriver.url = url
 
+    def refresh(self):
+        self.webdriver.refresh()
+
     def wait(self):
         while True:
             try:
@@ -187,6 +190,15 @@ class WebDriverBidiBluetoothProtocolPart(BidiBluetoothProtocolPart):
         await self.webdriver.bidi_session.bluetooth.simulate_gatt_disconnection(
             context=context,
             address=address)
+
+    async def simulate_gatt_mtu_change(self,
+            context: str,
+            address: str,
+            mtu: int) -> None:
+        await self.webdriver.bidi_session.bluetooth.simulate_gatt_mtu_change(
+            context=context,
+            address=address,
+            mtu=mtu)
 
     async def simulate_service(self,
             context: str,
