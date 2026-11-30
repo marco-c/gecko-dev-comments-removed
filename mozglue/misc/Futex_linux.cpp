@@ -12,6 +12,10 @@
 #include <time.h>
 #include <unistd.h>
 
+#ifdef MOZ_TSAN
+#  include <sanitizer/linux_syscall_hooks.h>
+#endif
+
 namespace mozilla {
 
 
@@ -60,10 +64,20 @@ bool Futex::wait(uint32_t aExpected, const TimeDuration* aTimeout) {
       return true;
     }
 
-    int r = syscall(SYS_futex, &mValue, FUTEX_WAIT_BITSET | FUTEX_PRIVATE_FLAG,
-                    aExpected, tsp,
-                     nullptr,
-                     ~0u);
+    const int op = FUTEX_WAIT_BITSET | FUTEX_PRIVATE_FLAG;
+#ifdef MOZ_TSAN
+    
+    
+    
+    __sanitizer_syscall_pre_futex(&mValue, op, aExpected, tsp, nullptr, ~0u);
+#endif
+    long r = syscall(SYS_futex, &mValue, op, aExpected, tsp,
+                      nullptr,
+                      ~0u);
+#ifdef MOZ_TSAN
+    __sanitizer_syscall_post_futex(r, &mValue, op, aExpected, tsp, nullptr,
+                                   ~0u);
+#endif
     if (r >= 0) {
       return true;
     }
