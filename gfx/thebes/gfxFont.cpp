@@ -868,7 +868,8 @@ void gfxShapedText::SetMissingGlyph(uint32_t aIndex, uint32_t aChar,
   g.SetMissing();
 }
 
-bool gfxShapedText::FilterIfIgnorable(uint32_t aIndex, uint32_t aCh) {
+bool gfxShapedText::FilterIfIgnorable(uint32_t aIndex, uint32_t aCh,
+                                      uint32_t aGlyphID, float aAdvance) {
   if (!IsIgnorable(aCh)) {
     return false;
   }
@@ -885,16 +886,14 @@ bool gfxShapedText::FilterIfIgnorable(uint32_t aIndex, uint32_t aCh) {
       !charGlyphs[aIndex + charLength].IsClusterStart()) {
     return false;
   }
-  CompressedGlyph& g = charGlyphs[aIndex];
   
   
   
-  if (category == HB_UNICODE_GENERAL_CATEGORY_FORMAT) {
-    if (!g.IsSimpleGlyph() ||
-        (g.GetSimpleGlyph() != 0 && g.GetSimpleAdvance() > 0)) {
-      return false;
-    }
+  if (category == HB_UNICODE_GENERAL_CATEGORY_FORMAT && aGlyphID != 0 &&
+      aAdvance > 0) {
+    return false;
   }
+  CompressedGlyph& g = charGlyphs[aIndex];
   
   
   g.SetComplex(g.IsClusterStart(), g.IsLigatureGroupStart()).SetMissing();

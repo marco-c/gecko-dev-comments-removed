@@ -1178,13 +1178,18 @@ class gfxShapedText {
   
   
   
-  bool FilterIfIgnorable(uint32_t aIndex, uint32_t aCh);
+  
+  
+  bool FilterIfIgnorable(uint32_t aIndex, uint32_t aCh, uint32_t aGlyphID,
+                         float aAdvance);
 
   
   
   
-  bool FilterIfIgnorable(uint32_t aIndex, uint8_t aCh) {
-    return aCh == 0x00AD && FilterIfIgnorable(aIndex, uint32_t(aCh));
+  bool FilterIfIgnorable(uint32_t aIndex, uint8_t aCh, uint32_t aGlyphID,
+                         float aAdvance) {
+    return aCh == 0x00AD &&
+           FilterIfIgnorable(aIndex, uint32_t(aCh), aGlyphID, aAdvance);
   }
 
   
