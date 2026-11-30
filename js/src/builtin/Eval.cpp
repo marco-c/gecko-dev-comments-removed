@@ -62,6 +62,11 @@ static HashNumber HashEvalString(JSLinearString* str) {
   
   
   
+  
+  
+  
+  
+  
   auto hashSamples = [&](const auto* chars) {
     HashNumber hash = mozilla::HashGeneric(length);
     uint32_t stride = (length - SampleLength) / (NumSamples - 1);
