@@ -676,7 +676,6 @@ nsresult mozJSModuleLoader::LoadSingleModuleOnWorker(
       
       
       
-      options.setNoScriptRval(true);
       options.setFileAndLine(location.get(), 1);
       SetModuleOptions(options);
 
