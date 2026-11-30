@@ -46,10 +46,17 @@ uint32_t PageloadEventData::sPageLoadEventCounter = 0;
 
 
 
-#if defined(NIGHTLY_BUILD) || defined(MOZ_DEV_EDITION)
+static constexpr std::string_view kUpdateChannel =
+    MOZ_STRINGIFY(MOZ_UPDATE_CHANNEL);
+
+
+#ifdef NIGHTLY_BUILD
 static constexpr uint64_t kNormalSamplingInterval = 1;  
 #else
-static constexpr uint64_t kNormalSamplingInterval = 3;  
+static constexpr uint64_t kNormalSamplingInterval =
+    (kUpdateChannel == "beta" || kUpdateChannel == "aurora")
+        ? 1   
+        : 3;  
 #endif
 
 
@@ -174,7 +181,7 @@ static constexpr PRTime kActiveClientMinHistoryAge =
 static constexpr uint32_t kActiveClientMinPages = 5;
 
 
-static constexpr double kActiveClientRecheckSeconds = 60 * 60;
+static constexpr int32_t kActiveClientRecheckSeconds = 60 * 60;
 
 static bool IsActiveClientFromPlaces() {
   nsCOMPtr<nsINavHistoryService> history =
@@ -534,8 +541,7 @@ void PageloadEventData::SendAsPageLoadDomainEvent() {
     extra.appVersionMajor = mozilla::Some(static_cast<uint32_t>(majorVersion));
   }
 
-  if constexpr (std::string_view(MOZ_STRINGIFY(MOZ_UPDATE_CHANNEL)) ==
-                "release") {
+  if constexpr (kUpdateChannel == "release") {
     nsAutoCString country;
     if (NS_SUCCEEDED(mozilla::Preferences::GetCString("browser.search.region",
                                                       country)) &&
