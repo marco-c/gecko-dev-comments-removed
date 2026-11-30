@@ -9,5 +9,8 @@
 const { AIWindowTestUtils } = ChromeUtils.importESModule(
   "resource://testing-common/AIWindowTestUtils.sys.mjs"
 );
+const { MockOpenAIServer } = ChromeUtils.importESModule(
+  "resource://testing-common/MockOpenAIServer.sys.mjs"
+);
 
 AIWindowTestUtils.init(this, window);

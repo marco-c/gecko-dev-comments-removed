@@ -1,0 +1,14 @@
+
+
+
+"use strict";
+
+
+Services.scriptloader.loadSubScript(
+  new URL("../head.js", getRootDirectory(gTestPath)).href,
+  this
+);
+
+const { MockOpenAIServer } = ChromeUtils.importESModule(
+  "resource://testing-common/MockOpenAIServer.sys.mjs"
+);
