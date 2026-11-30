@@ -32,7 +32,7 @@ const test_cases = [
   
   {
     origin: get_host_info().HTTP_REMOTE_ORIGIN,
-    signature: `signature=:WZp87p7X3ELfgIKL/qxsY/CT6XArMvZRaxcJ3uy1QklEcLf0c8tol2+W2pvaXX4jnd7hGevFVkzWE77rCOIzAA==:`,
+    signature: `signature=:Idt0SZ7kOVmVoAMroCIgIQFr5/POgBIZ8/tcv73eILJ+9VW6zwfPiA7D6zl1MdjKehcwRJ5uFKa2y9cvCfQyCA==:`,
   },
   
   
@@ -41,7 +41,7 @@ const test_cases = [
   
   {
     origin: get_host_info().HTTPS_REMOTE_ORIGIN,
-    signature: `signature=:lMzR8lIXYG0Iz0MmTXcRTcBfNw6TgBAPfaNLAU1LzsxWC5dlez8SNe7aCW7avHTWKgaqTGBCMW1LgxkHlijgDA==:`,
+    signature: `signature=:JlyZ8nQvWU8rG7GF4igLJhJEhvgLNlu+n6GIH/xOYzm1rIiX1Q2qkmxCkND2TR7JmhdV33vc5F8wkVzKN2quCg==:`,
   }
 ]
 
@@ -56,7 +56,7 @@ for (const test_case of test_cases) {
       cors: true,
       body: "window.hello = `world`;",
       digest: "sha-256=:PZJ+9CdAAIacg7wfUe4t/RkDQJVKM0mCZ2K7qiRhHFc=:",
-      signatureInput: `signature=("unencoded-digest";sf "@scheme";req);keyid="${kValidKeys['rfc']}";tag="sri"`,
+      signatureInput: `signature=("unencoded-digest";sf "@scheme";req);keyid="${kValidKeys['rfc']}";tag="ed25519-integrity"`,
       signature: test_case.signature
     };
 
