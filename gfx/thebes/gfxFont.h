@@ -2503,7 +2503,8 @@ class gfxFont {
     
     
     
-    static constexpr uint32_t kMaxEntries = 512;
+    
+    static constexpr size_t kMaxBytes = 16 * 1024 * 1024;
 
     
     struct KeyHasher : mozilla::DefaultHasher<uint64_t> {
@@ -2521,6 +2522,8 @@ class gfxFont {
 
     Map mCache;
     Map mOldCache;
+    
+    size_t mCacheBytes = 0;
     RefPtr<mozilla::gfx::FontPalette> mPalette;
   };
   mozilla::UniquePtr<ColorGlyphCache> mColorGlyphCache;
