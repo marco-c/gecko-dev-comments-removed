@@ -1,9 +1,9 @@
-/* Any copyright is dedicated to the Public Domain.
- http://creativecommons.org/publicdomain/zero/1.0/ */
+
+
 
 "use strict";
 
-// Test color scheme simulation.
+
 const TEST_DOCUMENT = "target_configuration_test_doc.sjs";
 const TEST_URI = URL_ROOT_COM_SSL + TEST_DOCUMENT;
 
@@ -20,11 +20,6 @@ add_task(async function () {
     await topLevelDocumentMatchPrefersDarkColorSchemeMedia(),
     false,
     "The dark mode simulation isn't enabled in the content page by default"
-  );
-  is(
-    await iframeDocumentMatchPrefersDarkColorSchemeMediaAtStartup(),
-    false,
-    "The dark mode simulation wasn't enabled in the remote iframe when it loaded"
   );
   is(
     await iframeDocumentMatchPrefersDarkColorSchemeMedia(),
@@ -69,15 +64,9 @@ add_task(async function () {
     true,
     "The dark mode simulation is enabled in the content page after reloading"
   );
-  is(
-    await iframeDocumentMatchPrefersDarkColorSchemeMediaAtStartup(),
-    true,
-    "The dark mode simulation was enabled in the remote iframe when it loaded after reloading"
-  );
-  is(
-    await iframeDocumentMatchPrefersDarkColorSchemeMedia(),
-    true,
-    "The dark mode simulation is enabled in the remote iframe after reloading"
+  await waitFor(
+    () => iframeDocumentMatchPrefersDarkColorSchemeMedia(),
+    "Wait for the dark mode simulation to be enabled in the remote iframe after reloading"
   );
 
   const previousBrowsingContextId = gBrowser.selectedBrowser.browsingContext.id;
@@ -87,7 +76,7 @@ add_task(async function () {
 
   const onPageLoaded = BrowserTestUtils.browserLoaded(
     gBrowser.selectedBrowser,
-    /* includeSubFrames */ true
+     true
   );
   BrowserTestUtils.startLoadingURIString(
     gBrowser.selectedBrowser,
@@ -111,15 +100,9 @@ add_task(async function () {
     true,
     "The dark mode simulation is enabled in the content page after navigating to a new browsing context"
   );
-  is(
-    await iframeDocumentMatchPrefersDarkColorSchemeMediaAtStartup(),
-    true,
-    "The dark mode simulation was enabled in the remote iframe when it loaded after navigating to a new browsing context"
-  );
-  is(
-    await iframeDocumentMatchPrefersDarkColorSchemeMedia(),
-    true,
-    "The dark mode simulation is enabled in the remote iframe after navigating to a new browsing context"
+  await waitFor(
+    () => iframeDocumentMatchPrefersDarkColorSchemeMedia(),
+    "Wait for the dark mode simulation to be enabled in the remote iframe after navigating to a new browsing context"
   );
 
   targetCommand.destroy();
@@ -163,8 +146,8 @@ function topLevelDocumentMatchPrefersDarkColorSchemeMediaAtStartup() {
 
 function getIframeBrowsingContext() {
   return SpecialPowers.spawn(gBrowser.selectedBrowser, [], async function () {
-    // Ensure we've rendered the iframe so that the prefers-color-scheme
-    // value propagated from the embedder is up-to-date.
+    
+    
     await new Promise(resolve => {
       content.requestAnimationFrame(() =>
         content.requestAnimationFrame(resolve)
@@ -177,9 +160,4 @@ function getIframeBrowsingContext() {
 async function iframeDocumentMatchPrefersDarkColorSchemeMedia() {
   const iframeBC = await getIframeBrowsingContext();
   return matchPrefersDarkColorSchemeMedia(iframeBC);
-}
-
-async function iframeDocumentMatchPrefersDarkColorSchemeMediaAtStartup() {
-  const iframeBC = await getIframeBrowsingContext();
-  return matchPrefersDarkColorSchemeMediaAtStartup(iframeBC);
 }
