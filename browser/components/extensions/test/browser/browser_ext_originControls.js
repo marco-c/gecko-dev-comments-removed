@@ -183,6 +183,11 @@ async function testOriginControls(
     `Testing ${extension.id} on ${gBrowser.currentURI.spec} with contextMenuId=${contextMenuId}.`
   );
 
+  
+  
+  
+  await promiseAnimationFrame();
+
   let buttonOrWidget;
   let menu;
   let nextMenuItemClassName;
