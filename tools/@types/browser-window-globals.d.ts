@@ -19,6 +19,7 @@ declare namespace BrowserWindow {
 
   var gBrowser: Tabbrowser;
   var gCustomizeMode: import("moz-src:///browser/components/customizableui/CustomizeMode.sys.mjs").CustomizeMode;
+  var CustomizationHandler: import("moz-src:///browser/components/customizableui/BrowserCustomization.sys.mjs").CustomizationHandler;
   var gInitialPages: string[];
   var gMultiProcessBrowser: boolean;
   var gURLBar: import("chrome://browser/content/urlbar/UrlbarInput.mjs").UrlbarInput;
@@ -26,8 +27,23 @@ declare namespace BrowserWindow {
   var RTL_UI: boolean;
 
   function isBlankPageURL(aURL: string): boolean;
+  function isElementVisible(aElement: Element | null): boolean;
   function isInitialPage(url: string | nsIURI): boolean;
   function CreateContainerTabMenu(event: Event): void;
+  function createUserContextMenu(
+    event: Event,
+    options?: {
+      target?: Element | null;
+      isContextMenu?: boolean;
+      isPanelList?: boolean;
+      excludeUserContextId?: number | string | null;
+      showDefaultTab?: boolean;
+      showAddContainer?: boolean;
+      showManageContainers?: boolean;
+      containerSource?: string;
+    }
+  ): void;
+  function showFullScreenViewContextMenuItems(popup: Element): void;
   function UpdatePopupNotificationsVisibility(): void;
   function openPreferences(
     paneID?: string,
@@ -71,6 +87,14 @@ declare namespace BrowserWindow {
   };
 
   
+  var gSync: {
+    updateTabContextMenu(
+      aPopupMenu: XULPopupElement,
+      aTargetTab: MozTabbrowserTab
+    ): void;
+  };
+
+  
   var gSharedTabWarning: {
     willShowSharedTabWarning(tab: MozTabbrowserTab): boolean;
   };
@@ -95,6 +119,17 @@ declare namespace BrowserWindow {
 
   var FirefoxViewHandler: {
     tab: MozTabbrowserTab | null;
+    openTab(section?: string): void;
+  };
+
+  
+  var PanelUI: {
+    showSubView(
+      aViewId: string,
+      aAnchor: Element,
+      aEvent?: Event
+    ): Promise<void>;
+    _ensureShortcutsShown(view?: Element): void;
   };
 
   var XULBrowserWindow: {
@@ -121,8 +156,17 @@ declare namespace BrowserWindow {
   };
 
   
+  var gTabsPanel: typeof import("chrome://browser/content/tabbrowser/all-tabs-menu.mjs").gTabsPanel;
+
+  
+  var ctrlTab: typeof import("chrome://browser/content/tabbrowser/browser-ctrlTab.mjs").ctrlTab;
+
+  
   var StatusPanel: typeof import("chrome://browser/content/tabbrowser/status-panel.mjs").StatusPanel;
 
   
   var TabBarVisibility: typeof import("chrome://browser/content/tabbrowser/tab-bar-visibility.mjs").TabBarVisibility;
+
+  
+  var TabContextMenu: typeof import("chrome://browser/content/tabbrowser/tab-context-menu.mjs").TabContextMenu;
 }
