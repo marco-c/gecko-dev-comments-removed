@@ -558,18 +558,10 @@ pref("browser.urlbar.clipboard.featureGate", false);
 
 
 
-#ifdef NIGHTLY_BUILD
-pref("browser.urlbar.contextMenu.featureGate", true);
-#else
 pref("browser.urlbar.contextMenu.featureGate", false);
-#endif
 
 
-#ifdef NIGHTLY_BUILD
-pref("browser.urlbar.resultTargetMenu.featureGate", true);
-#else
 pref("browser.urlbar.resultTargetMenu.featureGate", false);
-#endif
 
 
 
