@@ -20,6 +20,7 @@
 
 
 
+
 add_task(async function test_removeByFilter() {
   
   await PlacesUtils.history.clear();
@@ -117,6 +118,10 @@ add_task(async function test_removeByFilter() {
   ];
   const fileUriList = ["file:///home/user/files" + Math.random()];
   const trailingDotUriList = ["http://example.com./" + Math.random()];
+  const ipv6UriList = [
+    "http://[::1]/" + Math.random(),
+    "http://[::1]:8080/" + Math.random(),
+  ];
   const title = "Title " + Math.random();
   let sameHostVisits = [
     {
@@ -174,6 +179,7 @@ add_task(async function test_removeByFilter() {
       title,
     },
   ];
+  let ipv6Visits = ipv6UriList.map(uri => ({ uri, title }));
   let assertInDB = async function (aUri) {
     Assert.ok(await PlacesTestUtils.isPageInDB(aUri));
   };
@@ -271,6 +277,22 @@ add_task(async function test_removeByFilter() {
       },
       async () => {
         for (let uri of trailingDotUriList) {
+          await assertNotInDB(uri);
+        }
+      },
+      callbackUse
+    );
+    
+    await removeByFilterTester(
+      ipv6Visits,
+      { host: "::1" },
+      async () => {
+        for (let uri of ipv6UriList) {
+          await assertInDB(uri);
+        }
+      },
+      async () => {
+        for (let uri of ipv6UriList) {
           await assertNotInDB(uri);
         }
       },
