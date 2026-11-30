@@ -520,12 +520,19 @@ class CanvasTranslator final : public gfx::InlineTranslator,
   
   uint64_t mLastSyncId = 0;
   
+  
   struct ExternalSnapshot {
     std::shared_ptr<gl::SharedSurface> mSharedSurface;
     WeakPtr<WebGLContext> mWebgl;
     Maybe<layers::SurfaceDescriptor> mDescriptor;
     RefPtr<gfx::SourceSurface> mData;
   };
+  ExternalSnapshot CaptureExternalWebGLSnapshot(uint32_t aManagerId,
+                                                ActorId aCanvasId);
+  already_AddRefed<gfx::SourceSurface> ImportSharedSnapshot(
+      const ExternalSnapshot& aSnapshot, const gfx::IntSize& aSize,
+      gfx::SurfaceFormat aFormat, gfx::DrawTarget* aDT);
+
   
   std::unordered_map<uint64_t, ExternalSnapshot> mExternalSnapshots;
 

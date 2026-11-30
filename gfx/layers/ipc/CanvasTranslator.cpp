@@ -1855,45 +1855,59 @@ mozilla::ipc::IPCResult CanvasTranslator::RecvSnapshotExternalCanvas(
     return IPC_FAIL(this, "RecvSnapShotExternalCanvas received too late.");
   }
 
-  
-  
-  ExternalSnapshot snapshot;
-  if (auto* actor = gfx::CanvasManagerParent::GetCanvasActor(
-          mContentId, aManagerId, aCanvasId)) {
-    if (dom::WebGLParent* webglActor = ActorDynCast<dom::WebGLParent>(actor)) {
-      if (auto* hostContext = webglActor->GetHostWebGLContext()) {
-        if (auto* webgl = hostContext->GetWebGLContext()) {
-          if (mWebglTextureType != TextureType::Unknown) {
-            snapshot.mSharedSurface = webgl->GetBackBufferSnapshotSharedSurface(
-                mWebglTextureType, true, true, true);
-            if (snapshot.mSharedSurface) {
-              snapshot.mWebgl = webgl;
-              snapshot.mDescriptor =
-                  snapshot.mSharedSurface->ToSurfaceDescriptor();
-            }
-          }
-          if (!snapshot.mDescriptor) {
-            snapshot.mData = webgl->GetBackBufferSnapshot(true);
-          }
-        }
-      }
-    } else {
-      MOZ_ASSERT_UNREACHABLE("Unsupported protocol");
-    }
-  }
-
+  ExternalSnapshot snapshot =
+      CaptureExternalWebGLSnapshot(aManagerId, aCanvasId);
   if (!snapshot.mDescriptor && !snapshot.mData) {
-    
     
     SyncTranslation(aSyncId);
     return IPC_FAIL(this, "SnapshotExternalCanvas failed to get surface.");
   }
 
+  
+  
   mExternalSnapshots.insert({aSyncId, std::move(snapshot)});
 
-  
   SyncTranslation(aSyncId);
   return IPC_OK();
+}
+
+CanvasTranslator::ExternalSnapshot
+CanvasTranslator::CaptureExternalWebGLSnapshot(uint32_t aManagerId,
+                                               ActorId aCanvasId) {
+  
+  auto* actor = gfx::CanvasManagerParent::GetCanvasActor(mContentId, aManagerId,
+                                                         aCanvasId);
+  if (!actor) {
+    return {};
+  }
+
+  auto* webglActor = ActorDynCast<dom::WebGLParent>(actor);
+  if (!webglActor) {
+    MOZ_ASSERT_UNREACHABLE("Unsupported protocol");
+    return {};
+  }
+
+  auto* hostContext = webglActor->GetHostWebGLContext();
+  auto* webgl = hostContext ? hostContext->GetWebGLContext() : nullptr;
+  if (!webgl) {
+    return {};
+  }
+
+  ExternalSnapshot snapshot;
+  if (mWebglTextureType != TextureType::Unknown) {
+    snapshot.mSharedSurface = webgl->GetBackBufferSnapshotSharedSurface(
+        mWebglTextureType,  true,  true,
+         true);
+    if (snapshot.mSharedSurface) {
+      snapshot.mWebgl = webgl;
+      snapshot.mDescriptor = snapshot.mSharedSurface->ToSurfaceDescriptor();
+    }
+  }
+  if (!snapshot.mDescriptor) {
+    
+    snapshot.mData = webgl->GetBackBufferSnapshot(true);
+  }
+  return snapshot;
 }
 
 bool CanvasTranslator::ResolveExternalSnapshot(uint64_t aSyncId,
@@ -1909,7 +1923,6 @@ bool CanvasTranslator::ResolveExternalSnapshot(uint64_t aSyncId,
     SyncTranslation(aSyncId);
   }
 
-  
   
   auto it = mExternalSnapshots.find(aSyncId);
   if (it == mExternalSnapshots.end()) {
@@ -1928,36 +1941,48 @@ bool CanvasTranslator::ResolveExternalSnapshot(uint64_t aSyncId,
   ExternalSnapshot snapshot = std::move(it->second);
   mExternalSnapshots.erase(it);
 
-  RefPtr<gfx::SourceSurface> resolved;
-  if (snapshot.mSharedSurface && snapshot.mSharedSurface->IsValid()) {
-    snapshot.mSharedSurface->BeginRead();
-    if (snapshot.mDescriptor) {
-      if (aDT) {
-        resolved =
-            aDT->ImportSurfaceDescriptor(*snapshot.mDescriptor, aSize, aFormat);
-      }
-      if (!resolved && gfx::gfxVars::UseAcceleratedCanvas2D() &&
-          EnsureSharedContextWebgl()) {
-        
-        
-        resolved = mSharedContext->ImportSurfaceDescriptor(
-            nullptr, *snapshot.mDescriptor, aSize, aFormat);
-      }
-    }
-    snapshot.mSharedSurface->EndRead();
-    if (snapshot.mWebgl) {
-      snapshot.mWebgl->RecycleSnapshotSharedSurface(snapshot.mSharedSurface);
-    }
-  }
+  RefPtr<gfx::SourceSurface> resolved =
+      ImportSharedSnapshot(snapshot, aSize, aFormat, aDT);
   if (!resolved) {
     
     resolved = snapshot.mData;
   }
-  if (resolved) {
-    AddSourceSurface(aRefPtr, resolved);
-    return true;
+  if (!resolved) {
+    return false;
   }
-  return false;
+
+  AddSourceSurface(aRefPtr, resolved);
+  return true;
+}
+
+already_AddRefed<gfx::SourceSurface> CanvasTranslator::ImportSharedSnapshot(
+    const ExternalSnapshot& aSnapshot, const IntSize& aSize,
+    SurfaceFormat aFormat, DrawTarget* aDT) {
+  if (!aSnapshot.mSharedSurface || !aSnapshot.mSharedSurface->IsValid()) {
+    return nullptr;
+  }
+
+  RefPtr<gfx::SourceSurface> resolved;
+  aSnapshot.mSharedSurface->BeginRead();
+  if (aSnapshot.mDescriptor) {
+    if (aDT) {
+      resolved =
+          aDT->ImportSurfaceDescriptor(*aSnapshot.mDescriptor, aSize, aFormat);
+    }
+    if (!resolved && gfx::gfxVars::UseAcceleratedCanvas2D() &&
+        EnsureSharedContextWebgl()) {
+      
+      resolved = mSharedContext->ImportSurfaceDescriptor(
+          nullptr, *aSnapshot.mDescriptor, aSize, aFormat);
+    }
+  }
+  aSnapshot.mSharedSurface->EndRead();
+  
+  
+  if (aSnapshot.mWebgl) {
+    aSnapshot.mWebgl->RecycleSnapshotSharedSurface(aSnapshot.mSharedSurface);
+  }
+  return resolved.forget();
 }
 
 already_AddRefed<gfx::GradientStops> CanvasTranslator::GetOrCreateGradientStops(
