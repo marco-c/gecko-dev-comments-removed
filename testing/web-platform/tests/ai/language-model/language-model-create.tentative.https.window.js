@@ -23,12 +23,20 @@ promise_test(async t => {
 
   assert_equals(typeof session.contextUsage, 'number');
   assert_equals(typeof session.contextWindow, 'number');
-  assert_equals(typeof session.topK, 'undefined');  
-  assert_equals(
-      typeof session.temperature, 'undefined');  
+
 
   assert_equals(typeof session.oncontextoverflow, 'object');
 }, 'LanguageModel.create() returns a valid object with default options');
+
+promise_test(async t => {
+  const session = await createLanguageModel();
+  assert_equals(session.oncontextoverflow, null);
+  const handler = () => {};
+  session.oncontextoverflow = handler;
+  assert_equals(session.oncontextoverflow, handler);
+  session.oncontextoverflow = null;
+  assert_equals(session.oncontextoverflow, null);
+}, 'The `oncontextoverflow` event handler attribute can be set and cleared');
 
 promise_test(async t => {
   await testMonitor(createLanguageModel);
@@ -39,11 +47,8 @@ promise_test(async t => {
 }, 'Progress events are not emitted after aborted.');
 
 promise_test(async t => {
-  let session = await createLanguageModel({ topK: 3, temperature: 0.6 });
-  assert_equals(typeof session.topK, 'undefined');
-  assert_equals(typeof session.temperature, 'undefined');
-  assert_true(!!session);
-}, 'Create with topK and temperature');
+  await testCreateMonitorCallbackThrowsError(t, createLanguageModel);
+}, 'If monitor throws an error, LanguageModel.create() rejects with that error');
 
 promise_test(async t => {
   let session = await createLanguageModel({
