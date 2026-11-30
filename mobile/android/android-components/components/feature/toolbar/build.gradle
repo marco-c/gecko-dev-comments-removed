@@ -20,10 +20,9 @@ dependencies {
     implementation project(':components:feature-session')
     implementation project(':components:lib-publicsuffixlist')
     implementation project(':components:support-ktx')
-    implementation project(':components:support-utils')
     implementation project(':components:ui-icons')
 
-    implementation libs.androidx.core.ktx
+    implementation libs.androidx.core
     implementation libs.kotlinx.coroutines
 
     testImplementation project(':components:support-test')
