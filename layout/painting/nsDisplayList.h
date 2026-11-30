@@ -5949,6 +5949,17 @@ class nsDisplayEffectsBase : public nsDisplayWrapList {
 
 class nsDisplayMasksAndClipPaths final : public nsDisplayEffectsBase {
  public:
+  
+  
+  
+  static Maybe<wr::WrClipChainId> CreateSimpleClipRegion(
+      nsIFrame* aFrame, const nsPoint& aToReferenceFrame,
+      wr::DisplayListBuilder& aBuilder);
+  
+  static void FillPolygonData(nsIFrame* aFrame,
+                              nsTArray<wr::LayoutPoint>& aPoints,
+                              wr::FillRule& aFillRule);
+
   nsDisplayMasksAndClipPaths(nsDisplayListBuilder* aBuilder, nsIFrame* aFrame,
                              nsDisplayList* aList,
                              const ActiveScrolledRoot* aActiveScrolledRoot,
@@ -6005,6 +6016,12 @@ class nsDisplayMasksAndClipPaths final : public nsDisplayEffectsBase {
 
   bool PaintMask(nsDisplayListBuilder* aBuilder, gfxContext* aMaskContext,
                  bool aHandleOpacity, bool* aMaskPainted = nullptr);
+  
+  
+  static bool PaintMask(nsIFrame* aFrame, nsDisplayListBuilder* aBuilder,
+                        const nsPoint& aToReferenceFrame, const nsRect& aBounds,
+                        gfxContext* aMaskContext, bool aHandleOpacity,
+                        bool* aMaskPainted);
 
   const nsTArray<nsRect>& GetDestRects() { return mDestRects; }
 

@@ -54,7 +54,6 @@ class nsFontFaceList;
 class nsIImageLoadingContent;
 class nsBlockFrame;
 class nsContainerFrame;
-class nsView;
 class nsIFrame;
 class nsPIDOMWindowOuter;
 class imgIRequest;
@@ -396,6 +395,12 @@ class nsLayoutUtils {
 
 
 
+  static nsIFrame* GetPrimaryOrAreaImageFrame(const nsIContent* aContent);
+
+  
+
+
+
   static bool IsPrimaryStyleFrame(const nsIFrame* aFrame);
 
   enum class CompareTreePositionFlags : uint8_t {
@@ -465,15 +470,6 @@ class nsLayoutUtils {
 
 
   static nsIFrame* GetLastSibling(nsIFrame* aFrame);
-
-  
-
-
-
-
-
-
-  static nsView* FindSiblingViewFor(nsView* aParentView, nsIFrame* aFrame);
 
   
 
@@ -2509,12 +2505,6 @@ class nsLayoutUtils {
 
 
 
-  static bool NeedsPrintPreviewBackground(nsPresContext* aPresContext);
-
-  
-
-
-
 
 
 
@@ -3175,6 +3165,8 @@ class nsLayoutUtils {
 
   static nsPoint ComputeOffsetToUserSpace(nsDisplayListBuilder* aBuilder,
                                           nsIFrame* aFrame);
+  static nsPoint ComputeOffsetToUserSpace(const nsPoint& aToReferenceFrame,
+                                          nsIFrame* aFrame);
 
   
   
@@ -3187,8 +3179,6 @@ class nsLayoutUtils {
                                 mozilla::StyleSystemFont aFontID,
                                 const nsFont& aDefaultVariableFont,
                                 const mozilla::dom::Document* aDocument);
-
-  static uint32_t ParseFontLanguageOverride(const nsAString& aLangTag);
 
   
 

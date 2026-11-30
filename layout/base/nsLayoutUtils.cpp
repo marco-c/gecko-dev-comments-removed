@@ -87,6 +87,7 @@
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/DocumentInlines.h"
 #include "mozilla/dom/Element.h"
+#include "mozilla/dom/HTMLAreaElement.h"
 #include "mozilla/dom/HTMLBodyElement.h"
 #include "mozilla/dom/HTMLCanvasElement.h"
 #include "mozilla/dom/HTMLImageElement.h"
@@ -1045,6 +1046,15 @@ const nsIFrame* nsLayoutUtils::GetPrimaryFrameFromStyleFrame(
     const nsIFrame* aStyleFrame) {
   return nsLayoutUtils::GetPrimaryFrameFromStyleFrame(
       const_cast<nsIFrame*>(aStyleFrame));
+}
+
+
+nsIFrame* nsLayoutUtils::GetPrimaryOrAreaImageFrame(
+    const nsIContent* aContent) {
+  if (const auto* area = HTMLAreaElement::FromNode(aContent)) {
+    return area->GetImageFrame();
+  }
+  return aContent->GetPrimaryFrame();
 }
 
 
@@ -9789,9 +9799,13 @@ nsRect nsLayoutUtils::ComputeClipPathGeometryBox(
 
 nsPoint nsLayoutUtils::ComputeOffsetToUserSpace(nsDisplayListBuilder* aBuilder,
                                                 nsIFrame* aFrame) {
+  return ComputeOffsetToUserSpace(aBuilder->ToReferenceFrame(aFrame), aFrame);
+}
+
+nsPoint nsLayoutUtils::ComputeOffsetToUserSpace(
+    const nsPoint& aToReferenceFrame, nsIFrame* aFrame) {
   nsPoint offsetToBoundingBox =
-      aBuilder->ToReferenceFrame(aFrame) -
-      SVGIntegrationUtils::GetOffsetToBoundingBox(aFrame);
+      aToReferenceFrame - SVGIntegrationUtils::GetOffsetToBoundingBox(aFrame);
   if (!aFrame->IsSVGFrame()) {
     
     

@@ -2920,6 +2920,25 @@ Maybe<wr::ImageMask> WebRenderCommandBuilder::BuildWrMaskImage(
     wr::IpcResourceUpdateQueue& aResources, const StackingContextHelper& aSc,
     nsDisplayListBuilder* aDisplayListBuilder,
     const LayoutDeviceRect& aBounds) {
+  bool snap;
+  nsRect dirtyRect;
+  auto paint = [&](gfxContext& aContext, bool aHandleOpacity,
+                   bool* aMaskPainted) {
+    return aMaskItem->PaintMask(aDisplayListBuilder, &aContext, aHandleOpacity,
+                                aMaskPainted);
+  };
+  return BuildWrMaskImage(
+      MaskImageSource{aMaskItem->Frame(), aMaskItem->GetPerFrameKey(),
+                      aMaskItem->GetBounds(aDisplayListBuilder, &snap),
+                      aMaskItem->GetBuildingRect(),
+                      aMaskItem->ToReferenceFrame(),
+                      aMaskItem->IsInvalid(dirtyRect), paint},
+      aBuilder, aResources, aSc);
+}
+
+Maybe<wr::ImageMask> WebRenderCommandBuilder::BuildWrMaskImage(
+    const MaskImageSource& aSource, wr::DisplayListBuilder& aBuilder,
+    wr::IpcResourceUpdateQueue& aResources, const StackingContextHelper& aSc) {
   
   
   
@@ -2928,17 +2947,17 @@ Maybe<wr::ImageMask> WebRenderCommandBuilder::BuildWrMaskImage(
   }
 
   RefPtr<WebRenderMaskData> maskData =
-      CreateOrRecycleWebRenderUserData<WebRenderMaskData>(aMaskItem);
+      CreateOrRecycleWebRenderUserData<WebRenderMaskData>(aSource.mPerFrameKey,
+                                                          aSource.mFrame);
 
   if (!maskData) {
     return Nothing();
   }
 
-  bool snap;
-  nsRect bounds = aMaskItem->GetBounds(aDisplayListBuilder, &snap);
+  const nsRect& bounds = aSource.mBounds;
 
   const int32_t appUnitsPerDevPixel =
-      aMaskItem->Frame()->PresContext()->AppUnitsPerDevPixel();
+      aSource.mFrame->PresContext()->AppUnitsPerDevPixel();
 
   MatrixScales scale = aSc.GetInheritedScale();
   MatrixScales oldScale = maskData->mScale;
@@ -2964,8 +2983,8 @@ Maybe<wr::ImageMask> WebRenderCommandBuilder::BuildWrMaskImage(
 
   LayerIntRect visibleRect =
       LayerIntRect::FromUnknownRect(
-          aMaskItem->GetBuildingRect().ScaleToOutsidePixels(
-              scale.xScale, scale.yScale, appUnitsPerDevPixel))
+          aSource.mBuildingRect.ScaleToOutsidePixels(scale.xScale, scale.yScale,
+                                                     appUnitsPerDevPixel))
           .SafeIntersect(itemRect);
 
   if (visibleRect.IsEmpty()) {
@@ -2987,17 +3006,16 @@ Maybe<wr::ImageMask> WebRenderCommandBuilder::BuildWrMaskImage(
   
   LayoutDeviceRect imageRect;
   if (StaticPrefs::layout_disable_pixel_alignment()) {
-    LayoutDeviceRect coverage =
-        LayoutDeviceRect::FromAppUnits(aMaskItem->GetBuildingRect(),
-                                       appUnitsPerDevPixel)
-            .Union(LayerRect(visibleRect) / layerScale);
+    LayoutDeviceRect coverage = LayoutDeviceRect::FromAppUnits(
+                                    aSource.mBuildingRect, appUnitsPerDevPixel)
+                                    .Union(LayerRect(visibleRect) / layerScale);
     imageRect = LayoutDeviceRect::FromAppUnits(bounds, appUnitsPerDevPixel)
                     .Intersect(coverage);
   } else {
     imageRect = LayerRect(visibleRect) / layerScale;
   }
 
-  nsPoint maskOffset = aMaskItem->ToReferenceFrame() - bounds.TopLeft();
+  nsPoint maskOffset = aSource.mToReferenceFrame - bounds.TopLeft();
 
   
   
@@ -3019,12 +3037,11 @@ Maybe<wr::ImageMask> WebRenderCommandBuilder::BuildWrMaskImage(
 
   bool shouldHandleOpacity = aBuilder.GetInheritedOpacity() != 1.0f;
 
-  nsRect dirtyRect;
   
   
-  if (aMaskItem->IsInvalid(dirtyRect) ||
-      !itemRect.IsEqualInterior(maskData->mItemRect) || !sameResidual ||
-      !(aMaskItem->Frame()->StyleSVGReset()->mMask == maskData->mMaskStyle) ||
+  if (aSource.mInvalid || !itemRect.IsEqualInterior(maskData->mItemRect) ||
+      !sameResidual ||
+      !(aSource.mFrame->StyleSVGReset()->mMask == maskData->mMaskStyle) ||
       maskOffset != maskData->mMaskOffset || !sameScale ||
       shouldHandleOpacity != maskData->mShouldHandleOpacity) {
     IntSize size = itemRect.Size().ToUnknownSize();
@@ -3074,8 +3091,8 @@ Maybe<wr::ImageMask> WebRenderCommandBuilder::BuildWrMaskImage(
                           .PreScale(scale));
 
     bool maskPainted = false;
-    bool maskIsComplete = aMaskItem->PaintMask(
-        aDisplayListBuilder, &context, shouldHandleOpacity, &maskPainted);
+    bool maskIsComplete =
+        aSource.mPaint(context, shouldHandleOpacity, &maskPainted);
     if (!maskPainted) {
       return Nothing();
     }
@@ -3094,7 +3111,7 @@ Maybe<wr::ImageMask> WebRenderCommandBuilder::BuildWrMaskImage(
     
     
     if (!maskIsComplete &&
-        aMaskItem->Frame()->HasAnyStateBits(NS_FRAME_SVG_LAYOUT)) {
+        aSource.mFrame->HasAnyStateBits(NS_FRAME_SVG_LAYOUT)) {
       return Nothing();
     }
 
@@ -3151,7 +3168,7 @@ Maybe<wr::ImageMask> WebRenderCommandBuilder::BuildWrMaskImage(
       maskData->mResidual = residual;
       maskData->mMaskOffset = maskOffset;
       maskData->mScale = scale;
-      maskData->mMaskStyle = aMaskItem->Frame()->StyleSVGReset()->mMask;
+      maskData->mMaskStyle = aSource.mFrame->StyleSVGReset()->mMask;
       maskData->mShouldHandleOpacity = shouldHandleOpacity;
     }
   }

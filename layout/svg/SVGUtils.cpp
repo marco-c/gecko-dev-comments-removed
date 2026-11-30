@@ -45,6 +45,7 @@
 #include "mozilla/gfx/PatternHelpers.h"
 #include "mozilla/gfx/gfxVars.h"
 #include "nsCSSFrameConstructor.h"
+#include "nsCSSRendering.h"
 #include "nsDisplayList.h"
 #include "nsFrameList.h"
 #include "nsGkAtoms.h"
@@ -380,7 +381,7 @@ float SVGUtils::ComputeOpacity(const nsIFrame* aFrame, bool aHandleOpacity) {
   return styleEffects->mOpacity;
 }
 
-static bool UseWebRenderPaths() {
+bool SVGUtils::UseWebRenderPaths() {
   return gfxVars::UseSoftwareWebRender()
              ? StaticPrefs::gfx_webrender_paths_swgl()
              : StaticPrefs::gfx_webrender_paths();
@@ -409,6 +410,10 @@ SVGUtils::MaskUsage SVGUtils::DetermineMaskUsage(const nsIFrame* aFrame,
   SVGObserverUtils::GetAndObserveClipPath(firstFrame, &clipPathFrame);
   MOZ_ASSERT(!clipPathFrame || svgReset->mClipPath.IsUrl());
 
+  const bool fragmented =
+      firstFrame != aFrame ||
+      nsLayoutUtils::GetNextContinuationOrIBSplitSibling(aFrame);
+
   switch (svgReset->mClipPath.tag) {
     case ClipPathType::Url:
       if (clipPathFrame) {
@@ -417,15 +422,13 @@ SVGUtils::MaskUsage SVGUtils::DetermineMaskUsage(const nsIFrame* aFrame,
           
           
           
-          const bool fragmented =
-              firstFrame != aFrame ||
-              nsLayoutUtils::GetNextContinuationOrIBSplitSibling(aFrame);
           if (StaticPrefs::gfx_webrender_svg_simple_clips() &&
               !usage.mShouldGenerateMaskLayer && !fragmented) {
-            CSSRect rect;
-            CSSSize radii;
-            usage.mIsSimpleClipShape = clipPathFrame->GetSimpleClipShape(
-                const_cast<nsIFrame*>(aFrame), &rect, &radii);
+            usage.mIsSimpleClipShape =
+                clipPathFrame
+                    ->GetSimpleClipShape(const_cast<nsIFrame*>(aFrame),
+                                         UseWebRenderPaths())
+                    .isSome();
           }
         } else {
           usage.mShouldGenerateClipMaskLayer = true;
@@ -436,10 +439,13 @@ SVGUtils::MaskUsage SVGUtils::DetermineMaskUsage(const nsIFrame* aFrame,
       usage.mShouldApplyBasicShapeOrPath = true;
       const auto& shape = svgReset->mClipPath.AsShape()._0;
       
+      
+      
       usage.mIsSimpleClipShape =
           !usage.mShouldGenerateMaskLayer &&
           (shape->IsRect() || shape->IsCircle() || shape->IsEllipse() ||
-           (shape->IsPathOrShape() && UseWebRenderPaths()));
+           ((shape->IsPathOrShape() || shape->IsPolygon()) &&
+            UseWebRenderPaths() && !fragmented));
       break;
     }
     case ClipPathType::Box:
@@ -971,12 +977,12 @@ gfxRect SVGUtils::GetBBox(nsIFrame* aFrame, SVGBBoxFlags aFlags,
         }
         matrix *= SVGUtils::GetTransformMatrixInUserSpace(clipPathFrame);
 
-        bbox = clipPathFrame->GetBBoxForClipPathFrame(bbox, matrix, aFlags)
+        const SVGBBox clipTo(bbox);
+        bbox = clipPathFrame->GetBBoxForClipPathFrame(matrix, &clipTo)
                    .ToThebesRect();
       }
 
-      if (hasClip && !aFlags.contains(
-                         SVGBBoxFlag::DoNotClipToBBoxOfContentInsideClipPath)) {
+      if (hasClip) {
         bbox = bbox.Intersect(clipRect);
       }
 
@@ -1598,6 +1604,121 @@ gfxMatrix SVGUtils::GetTransformMatrixInUserSpace(const nsIFrame* aFrame) {
   (void)trans.CanDraw2D(&mm);
 
   return ThebesMatrix(mm);
+}
+
+
+
+
+
+
+#if defined(XP_WIN) && !defined(_WIN64)
+MOZ_NEVER_INLINE
+#endif
+Maybe<nsRect> SVGUtils::ComputeClipForMaskItem(
+    nsIFrame* aMaskedFrame, const nsPoint& aToReferenceFrame,
+    const MaskUsage& aMaskUsage, const nsPoint& aFirstFrameToReferenceFrame) {
+  const nsStyleSVGReset* svgReset = aMaskedFrame->StyleSVGReset();
+
+  nsPoint offsetToUserSpace =
+      nsLayoutUtils::ComputeOffsetToUserSpace(aToReferenceFrame, aMaskedFrame);
+  int32_t devPixelRatio = aMaskedFrame->PresContext()->AppUnitsPerDevPixel();
+  gfxPoint devPixelOffsetToUserSpace =
+      nsLayoutUtils::PointToGfxPoint(offsetToUserSpace, devPixelRatio);
+  CSSToLayoutDeviceScale cssToDevScale =
+      aMaskedFrame->PresContext()->CSSToDevPixelScale();
+
+  Maybe<gfxRect> combinedClip;
+  if (aMaskUsage.ShouldApplyBasicShapeOrPath()) {
+    Maybe<Rect> result =
+        CSSClipPathInstance::GetBoundingRectForBasicShapeOrPathClip(
+            aMaskedFrame, svgReset->mClipPath);
+    if (result) {
+      combinedClip = Some(ThebesRect(*result));
+    }
+  } else if (aMaskUsage.ShouldApplyClipPath()) {
+    nsIFrame* firstFrame =
+        nsLayoutUtils::FirstContinuationOrIBSplitSibling(aMaskedFrame);
+    SVGClipPathFrame* clipPathFrame = nullptr;
+    SVGObserverUtils::GetAndObserveClipPath(firstFrame, &clipPathFrame);
+    MOZ_ASSERT(clipPathFrame, "ShouldApplyClipPath needs a clip path");
+    gfxRect result = clipPathFrame
+                         ->GetBBoxForClipPathFrame(
+                             clipPathFrame->GetClipPathTransform(aMaskedFrame))
+                         .ToThebesRect();
+    combinedClip = Some(
+        ThebesRect((CSSRect::FromUnknownRect(ToRect(result)) * cssToDevScale)
+                       .ToUnknownRect()));
+    
+    
+    if (firstFrame != aMaskedFrame) {
+      devPixelOffsetToUserSpace = nsLayoutUtils::PointToGfxPoint(
+          nsLayoutUtils::ComputeOffsetToUserSpace(aFirstFrameToReferenceFrame,
+                                                  firstFrame),
+          devPixelRatio);
+    }
+  } else {
+    
+
+    nsRect borderArea(aToReferenceFrame, aMaskedFrame->GetSize());
+    borderArea -= offsetToUserSpace;
+
+    
+    
+    
+    
+    
+    nsRect dirtyRect(nscoord_MIN / 2, nscoord_MIN / 2, nscoord_MAX,
+                     nscoord_MAX);
+
+    nsIFrame* firstFrame =
+        nsLayoutUtils::FirstContinuationOrIBSplitSibling(aMaskedFrame);
+    nsTArray<SVGMaskFrame*> maskFrames;
+    
+    SVGObserverUtils::GetAndObserveMasks(firstFrame, &maskFrames);
+
+    for (uint32_t i = 0; i < maskFrames.Length(); ++i) {
+      gfxRect clipArea;
+      if (maskFrames[i]) {
+        clipArea = maskFrames[i]->GetMaskArea(aMaskedFrame);
+        clipArea = ThebesRect(
+            (CSSRect::FromUnknownRect(ToRect(clipArea)) * cssToDevScale)
+                .ToUnknownRect());
+      } else {
+        const auto& layer = svgReset->mMask.mLayers[i];
+        if (layer.mClip == StyleBackgroundClip::NoClip) {
+          return Nothing();
+        }
+
+        nsCSSRendering::ImageLayerClipState clipState;
+        nsCSSRendering::GetImageLayerClip(
+            layer, aMaskedFrame, *aMaskedFrame->StyleBorder(), borderArea,
+            dirtyRect, false , devPixelRatio, &clipState);
+        clipArea = clipState.mDirtyRectInDevPx;
+      }
+      combinedClip = UnionMaybeRects(combinedClip, Some(clipArea));
+    }
+  }
+  if (combinedClip) {
+    
+    *combinedClip += devPixelOffsetToUserSpace;
+
+    
+    
+    
+    
+    
+    combinedClip->RoundOut();
+
+    
+    nsRect result =
+        nsLayoutUtils::RoundGfxRectToAppRect(*combinedClip, devPixelRatio);
+
+    
+    
+    result -= aToReferenceFrame;
+    return Some(result);
+  }
+  return Nothing();
 }
 
 }  

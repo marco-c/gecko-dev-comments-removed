@@ -12,6 +12,7 @@
 
 #include "DrawMode.h"
 #include "ImgDrawResult.h"
+#include "Units.h"
 #include "gfx2DGlue.h"
 #include "gfxMatrix.h"
 #include "gfxPoint.h"
@@ -517,6 +518,16 @@ class SVGUtils final {
   static MaskUsage DetermineMaskUsage(const nsIFrame* aFrame,
                                       bool aHandleOpacity);
 
+  
+  
+  
+  
+  
+  
+  static Maybe<nsRect> ComputeClipForMaskItem(
+      nsIFrame* aMaskedFrame, const nsPoint& aToReferenceFrame,
+      const MaskUsage& aMaskUsage, const nsPoint& aFirstFrameToReferenceFrame);
+
   struct MOZ_STACK_CLASS MaskUsage {
     friend MaskUsage SVGUtils::DetermineMaskUsage(const nsIFrame* aFrame,
                                                   bool aHandleOpacity);
@@ -577,6 +588,9 @@ class SVGUtils final {
   };
 
   static float ComputeOpacity(const nsIFrame* aFrame, bool aHandleOpacity);
+
+  
+  static bool UseWebRenderPaths();
 
   
 

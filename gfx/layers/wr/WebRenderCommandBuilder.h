@@ -133,6 +133,29 @@ class WebRenderCommandBuilder final {
       nsDisplayListBuilder* aDisplayListBuilder,
       const LayoutDeviceRect& aBounds);
 
+  
+  struct MOZ_TEMPORARY_CLASS MaskImageSource {
+    nsIFrame* mFrame;
+    
+    uint32_t mPerFrameKey;
+    
+    
+    nsRect mBounds;
+    nsRect mBuildingRect;
+    nsPoint mToReferenceFrame;
+    
+    bool mInvalid;
+    
+    
+    FunctionRef<bool(gfxContext& aContext, bool aHandleOpacity,
+                     bool* aMaskPainted)>
+        mPaint;
+  };
+  Maybe<wr::ImageMask> BuildWrMaskImage(const MaskImageSource& aSource,
+                                        wr::DisplayListBuilder& aBuilder,
+                                        wr::IpcResourceUpdateQueue& aResources,
+                                        const StackingContextHelper& aSc);
+
   bool PushItemAsImage(nsDisplayItem* aItem, wr::DisplayListBuilder& aBuilder,
                        wr::IpcResourceUpdateQueue& aResources,
                        const StackingContextHelper& aSc,
