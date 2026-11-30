@@ -740,8 +740,14 @@ static void UnhookTextRunFromFrames(gfxTextRun* aTextRun,
         aStartContinuation = nullptr;
       }
     }
-    NS_ASSERTION(destroyFromIndex >= 0,
-                 "aStartContinuation wasn't found in multi flow text run");
+    
+    
+    
+    
+    
+    MOZ_DIAGNOSTIC_ASSERT(
+        destroyFromIndex >= 0,
+        "aStartContinuation wasn't found in multi flow text run");
     if (destroyFromIndex == 0) {
       DestroyTextRunUserData(aTextRun);
     } else {
@@ -3180,7 +3186,12 @@ void BuildTextRunsScanner::AssignTextRun(gfxTextRun* aTextRun,
             if (flow) {
               startOffset = flow->mDOMOffsetToBeforeTransformOffset;
             } else {
-              NS_ERROR("Can't find flow containing frame 'f'");
+              
+              
+              
+              
+              MOZ_DIAGNOSTIC_ASSERT(false,
+                                    "Can't find flow containing frame 'f'");
             }
           }
         }
