@@ -547,6 +547,13 @@ NS_IMETHODIMP
 NSSSocketControl::SetHandshakeCallbackListener(
     nsITlsHandshakeCallbackListener* callback) {
   COMMON_SOCKET_CONTROL_ASSERT_ON_OWNING_THREAD();
+  
+  
+  if (callback && mHandshakeCompleted) {
+    MOZ_ASSERT(!mTlsHandshakeCallback);
+    (void)callback->HandshakeDone();
+    return NS_OK;
+  }
   mTlsHandshakeCallback = callback;
   return NS_OK;
 }
