@@ -228,7 +228,7 @@ $side-col-width-px: $col-width-px * 2;
       0 0.375px 1.5px rgba(0, 0, 0, 16%);
   }
 
-  @media (forced-colors: active) {
+  @media (forced-colors) {
     background: Canvas;
   }
 }
@@ -239,6 +239,16 @@ $side-col-width-px: $col-width-px * 2;
 @mixin widget-size-transition-tokens {
   --widget-size-transition-duration: 180ms;
   --widget-size-transition-easing: ease;
+}
+
+// Visually hidden but kept in the accessibility tree.
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 // Baseline styles for all widgets
