@@ -2785,9 +2785,8 @@ WebRenderCommandBuilder::GenerateFallbackData(
   
   visibleRect -= dtRect.TopLeft();
 
-  const bool needPaint =
-      fallbackData->IsInvalid() || !differentScale ||
-      !aSource.mCanReuse(*fallbackData);
+  const bool needPaint = fallbackData->IsInvalid() || !differentScale ||
+                         !aSource.mCanReuse(*fallbackData);
 
   if (needPaint || !fallbackData->GetImageKey()) {
     aSource.mDidPaint(*fallbackData);
