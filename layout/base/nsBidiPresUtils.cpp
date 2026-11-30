@@ -1972,6 +1972,20 @@ nscoord nsBidiPresUtils::RepositionFrame(
     }
     icoord += reverseDir ? borderPadding.IStart(frameWM)
                          : borderPadding.IEnd(frameWM);
+    
+    
+    
+    if (icoord != frameISize) {
+      nsSize actualSize = LogicalSize(frameWM, icoord, aFrame->BSize())
+                              .GetPhysicalSize(frameWM);
+      for (nsIFrame* f : aFrame->PrincipalChildList()) {
+        LogicalRect r = f->GetLogicalRect(frameWM, frameSize);
+        if (reverseDir) {
+          r.IStart(frameWM) += icoord - frameISize;
+        }
+        f->SetRect(frameWM, r, actualSize);
+      }
+    }
   }
 
   
