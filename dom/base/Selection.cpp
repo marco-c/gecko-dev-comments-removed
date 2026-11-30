@@ -2776,11 +2776,9 @@ void Selection::AddRangeAndSelectFramesAndNotifyListenersInternal(
   SelectFrames(presContext, *range, true);
 
   
-  NotifySelectionListeners();
   
   
-  
-  mStyledRanges.mRangesMightHaveChanged = false;
+  NotifySelectionListeners(RangesAreOrdered::Yes);
 }
 
 void Selection::AddHighlightRangeAndSelectFramesAndNotifyListeners(
@@ -2800,11 +2798,9 @@ void Selection::AddHighlightRangeAndSelectFramesAndNotifyListeners(
 
   
   RefPtr<Selection> kungFuDeathGrip(this);
-  NotifySelectionListeners();
   
   
-  
-  mStyledRanges.mRangesMightHaveChanged = false;
+  NotifySelectionListeners(RangesAreOrdered::Yes);
 }
 
 
@@ -4146,7 +4142,7 @@ void Selection::NotifySelectionListeners(
   }
 }
 
-void Selection::NotifySelectionListeners() {
+void Selection::NotifySelectionListeners(RangesAreOrdered aRangesAreOrdered) {
   if (!mFrameSelection) {
     return;  
   }
@@ -4155,7 +4151,9 @@ void Selection::NotifySelectionListeners() {
               static_cast<void*>(this));
   SelectionChangeGuard::DidChange();
 
-  mStyledRanges.mRangesMightHaveChanged = true;
+  
+  mStyledRanges.mRangesMightHaveChanged =
+      aRangesAreOrdered == RangesAreOrdered::No;
 
   
   
