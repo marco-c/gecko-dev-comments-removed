@@ -129,6 +129,12 @@ static bool AsyncFunctionResume(JSContext* cx,
   MOZ_ASSERT(generator->isSuspended(),
              "non-suspended generator when resuming async function");
 
+#ifdef DEBUG
+  
+  
+  bool isModule = generator->isModuleGenerator();
+#endif
+
   
   
   
@@ -172,10 +178,12 @@ static bool AsyncFunctionResume(JSContext* cx,
   
   
   
-  MOZ_ASSERT_IF(generator->isClosed(), generatorOrValue.isObject());
-  MOZ_ASSERT_IF(generator->isClosed(),
-                &generatorOrValue.toObject() == resultPromise);
-  MOZ_ASSERT_IF(!generator->isClosed(), generator->isAfterAwait());
+  
+  
+  MOZ_ASSERT_IF(generator->isClosed() && !isModule,
+                generatorOrValue.isObject() &&
+                    &generatorOrValue.toObject() == resultPromise);
+  MOZ_ASSERT_IF(!generator->isClosed(), generator->suspendOp() == JSOp::Await);
 
   return true;
 }

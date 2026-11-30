@@ -2006,10 +2006,10 @@
 
 
 
-
  \
     MACRO(AfterYield, after_yield, NULL, 5, 0, 0, JOF_ICINDEX) \
     
+
 
 
 
@@ -2057,6 +2057,30 @@
 
  \
     MACRO(Yield, yield, NULL, 4, 2, 2, JOF_RESUMEINDEX) \
+    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ \
+    MACRO(AwaitThenYield, await_then_yield, NULL, 4, 2, 2, JOF_RESUMEINDEX) \
     
 
 
@@ -3593,7 +3617,6 @@
 
 
 #define FOR_EACH_TRAILING_UNUSED_OPCODE(MACRO) \
-  MACRO(239)                                   \
   MACRO(240)                                   \
   MACRO(241)                                   \
   MACRO(242)                                   \
