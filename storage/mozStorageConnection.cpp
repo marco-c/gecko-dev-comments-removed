@@ -1023,6 +1023,9 @@ void Connection::RecordOpenStatus(nsresult rv) {
       mozilla::glean::sqlite_store::open.Get(histogramKey, "diskspace"_ns)
           .Add();
       break;
+    case NS_ERROR_STORAGE_BUSY:
+      mozilla::glean::sqlite_store::open.Get(histogramKey, "busy"_ns).Add();
+      break;
     default:
       mozilla::glean::sqlite_store::open.Get(histogramKey, "failure"_ns).Add();
   }
@@ -1245,6 +1248,7 @@ nsresult Connection::initialize(nsIFile* aDatabaseFile) {
     } else {
       ::sqlite3_close(mDBConn);
       mDBConn = nullptr;
+      rv = convertResultCode(srv);
     }
   }
 
@@ -1405,6 +1409,16 @@ nsresult Connection::initializeInternal() {
 
   
   
+  
+  
+  
+  
+  if (mSupportedOperations == ASYNCHRONOUS) {
+    (void)::sqlite3_busy_timeout(mDBConn, DEFAULT_ASYNC_BUSY_TIMEOUT_MS);
+  }
+
+  
+  
   if (MOZ_LOG_TEST(gStorageLog, LogLevel::Debug)) {
     ::sqlite3_trace_v2(mDBConn, SQLITE_TRACE_STMT | SQLITE_TRACE_PROFILE,
                        tracefunc, this);
@@ -1480,14 +1494,6 @@ nsresult Connection::initializeInternal() {
   
   (void)ExecuteSimpleSQL("PRAGMA synchronous = NORMAL;"_ns);
 #endif
-
-  
-  
-  
-  
-  if (mSupportedOperations == ASYNCHRONOUS) {
-    (void)::sqlite3_busy_timeout(mDBConn, DEFAULT_ASYNC_BUSY_TIMEOUT_MS);
-  }
 
   
   guard.release();
