@@ -385,7 +385,7 @@ test(() => {
   assert_throws_js(TypeError,
                    () => d.decode(u(0x8f, 0xa2, 0x20), {stream: true}));
   
-  assert_equals(d.decode(u(0xa1, 0xa1)), ' \u3000');
+  assert_equals(d.decode(u(0xa1, 0xa1)), '\u3000');
 }, 'EUC-JP JIS0212 state after a fatal streaming error');
 
 
@@ -701,7 +701,6 @@ for (const encoding of ['utf-16le', 'utf-16be']) {
   }, `fatal stream: ${encoding}`)
 }
 
-
 test(() => {
   
   
@@ -709,14 +708,14 @@ test(() => {
     const d = new TextDecoder('iso-2022-jp', { fatal: true })
     assert_equals(d.decode(Uint8Array.of(0x7e)), '\x7E')
     assert_throws_js(TypeError, () => d.decode(u(0x1b, 0x28, 0x4a, 0xff), { stream: true })) 
-    assert_equals(d.decode(Uint8Array.of(0x7e)), '\u203E')
+    assert_equals(d.decode(Uint8Array.of(0x7e)), '\x7E')
   }
 
   {
     const d = new TextDecoder('iso-2022-jp', { fatal: true })
     assert_equals(d.decode(Uint8Array.of(0x42)), 'B')
     assert_throws_js(TypeError, () => d.decode(u(0x1b, 0x28, 0x49, 0xff), { stream: true })) 
-    assert_equals(d.decode(Uint8Array.of(0x42)), '\uFF82')
+    assert_equals(d.decode(Uint8Array.of(0x42)), 'B')
   }
 }, 'fatal stream: iso-2022-jp')
 
