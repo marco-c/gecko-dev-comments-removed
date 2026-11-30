@@ -6,7 +6,9 @@
 #define GFX_WEBRENDERCOMMANDBUILDER_H
 
 #include "ImgDrawResult.h"
+#include "mozilla/Attributes.h"
 #include "mozilla/EnumeratedArray.h"
+#include "mozilla/FunctionRef.h"
 #include "mozilla/SVGIntegrationUtils.h"  
 #include "mozilla/layers/ClipManager.h"
 #include "mozilla/layers/HitTestInfoManager.h"
@@ -136,6 +138,28 @@ class WebRenderCommandBuilder final {
                        const StackingContextHelper& aSc,
                        nsDisplayListBuilder* aDisplayListBuilder);
 
+  
+  
+  struct MOZ_TEMPORARY_CLASS FallbackSource {
+    nsIFrame* mFrame;
+    
+    uint32_t mPerFrameKey;
+    
+    
+    nsRect mBounds;
+    nsRect mBuildingRect;
+    
+    bool mOpaque;
+    bool mSnap;
+    
+    
+    FunctionRef<bool(WebRenderFallbackData& aData)> mCanReuse;
+    
+    FunctionRef<void(WebRenderFallbackData& aData)> mDidPaint;
+    
+    
+    FunctionRef<void(gfxContext& aContext)> mPaint;
+  };
   void CreateWebRenderCommandsFromDisplayList(
       nsDisplayList* aDisplayList, nsDisplayItem* aWrappingItem,
       nsDisplayListBuilder* aDisplayListBuilder,
@@ -154,6 +178,10 @@ class WebRenderCommandBuilder final {
       nsDisplayItem* aItem, wr::DisplayListBuilder& aBuilder,
       wr::IpcResourceUpdateQueue& aResources, const StackingContextHelper& aSc,
       nsDisplayListBuilder* aDisplayListBuilder, LayoutDeviceRect& aImageRect);
+  already_AddRefed<WebRenderFallbackData> GenerateFallbackData(
+      const FallbackSource& aSource, wr::DisplayListBuilder& aBuilder,
+      wr::IpcResourceUpdateQueue& aResources, const StackingContextHelper& aSc,
+      LayoutDeviceRect& aImageRect);
 
   void RemoveUnusedAndResetWebRenderUserData();
   void ClearCachedResources();

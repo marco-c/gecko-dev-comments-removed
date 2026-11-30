@@ -2534,42 +2534,22 @@ bool WebRenderCommandBuilder::PushImageProvider(
   return true;
 }
 
-static void PaintItemByDrawTarget(nsDisplayItem* aItem, gfx::DrawTarget* aDT,
-                                  const LayoutDevicePoint& aOffset,
-                                  const IntRect& visibleRect,
-                                  nsDisplayListBuilder* aDisplayListBuilder,
-                                  const gfx::MatrixScales& aScale,
-                                  Maybe<gfx::DeviceColor>& aHighlight) {
+static void PaintFallbackByDrawTarget(
+    const WebRenderCommandBuilder::FallbackSource& aSource,
+    gfx::DrawTarget* aDT, const LayoutDevicePoint& aOffset,
+    const IntRect& visibleRect, const gfx::MatrixScales& aScale,
+    Maybe<gfx::DeviceColor>& aHighlight) {
   MOZ_ASSERT(aDT && aDT->IsValid());
 
   
   aDT->ClearRect(Rect(visibleRect));
   gfxContext context(aDT);
 
-  switch (aItem->GetType()) {
-    case DisplayItemType::TYPE_SVG_WRAPPER:
-    case DisplayItemType::TYPE_MASK: {
-      
-      MOZ_RELEASE_ASSERT(0);
-      break;
-    }
-    default:
-      if (!aItem->AsPaintedDisplayItem()) {
-        break;
-      }
+  context.SetMatrix(context.CurrentMatrix().PreScale(aScale).PreTranslate(
+      -aOffset.x, -aOffset.y));
+  aSource.mPaint(context);
 
-      context.SetMatrix(context.CurrentMatrix().PreScale(aScale).PreTranslate(
-          -aOffset.x, -aOffset.y));
-      if (aDisplayListBuilder->IsPaintingToWindow()) {
-        aItem->Frame()->AddStateBits(NS_FRAME_PAINTED_THEBES);
-      }
-      aItem->AsPaintedDisplayItem()->Paint(aDisplayListBuilder, &context);
-      break;
-  }
-
-  if (aHighlight && aItem->GetType() != DisplayItemType::TYPE_MASK) {
-    
-    
+  if (aHighlight) {
     
     aDT->SetTransform(gfx::Matrix());
     aDT->FillRect(Rect(visibleRect), gfx::ColorPattern(aHighlight.value()));
@@ -2648,6 +2628,72 @@ WebRenderCommandBuilder::GenerateFallbackData(
   
   
   
+  
+  
+  
+  bool snap;
+  const nsRect paintBounds = aItem->GetBounds(aDisplayListBuilder, &snap);
+  const nsRect buildingRect = aItem->GetBuildingRect();
+  bool opaqueSnap;
+  nsRegion opaqueRegion =
+      aItem->GetOpaqueRegion(aDisplayListBuilder, &opaqueSnap);
+
+  auto canReuse = [&](WebRenderFallbackData& aData) {
+    nsDisplayItemGeometry* geometry = aData.mGeometry.get();
+    nsRect invalid;
+    if (!geometry || aItem->IsInvalid(invalid)) {
+      return false;
+    }
+    nsPoint shift = paintBounds.TopLeft() - geometry->mBounds.TopLeft();
+    geometry->MoveBy(shift);
+
+    nsRegion invalidRegion;
+    aItem->ComputeInvalidationRegion(aDisplayListBuilder, geometry,
+                                     &invalidRegion);
+
+    nsRect lastBounds = aData.mBounds;
+    lastBounds.MoveBy(shift);
+
+    if (!lastBounds.IsEqualInterior(paintBounds) || !invalidRegion.IsEmpty() ||
+        aBuilder.GetInheritedOpacity() != aData.mOpacity) {
+      return false;
+    }
+    if (aItem->GetType() == DisplayItemType::TYPE_FILTER) {
+      return !ComputeInvalidationForDisplayList(aDisplayListBuilder, shift,
+                                                aItem->GetChildren()) &&
+             buildingRect.IsEqualInterior(aData.mBuildingRect);
+    }
+    return true;
+  };
+  auto didPaint = [&](WebRenderFallbackData& aData) {
+    MOZ_RELEASE_ASSERT(aItem->GetType() != DisplayItemType::TYPE_SVG_WRAPPER);
+    aData.mGeometry = WrapUnique(aItem->AllocateGeometry(aDisplayListBuilder));
+    MOZ_ASSERT(!opaqueRegion.IsComplex());
+  };
+  auto paint = [&](gfxContext& aContext) {
+    MOZ_RELEASE_ASSERT(aItem->GetType() != DisplayItemType::TYPE_MASK);
+    if (nsPaintedDisplayItem* painted = aItem->AsPaintedDisplayItem()) {
+      if (aDisplayListBuilder->IsPaintingToWindow()) {
+        aItem->Frame()->AddStateBits(NS_FRAME_PAINTED_THEBES);
+      }
+      painted->Paint(aDisplayListBuilder, &aContext);
+    }
+  };
+  return GenerateFallbackData(
+      FallbackSource{aItem->Frame(), aItem->GetPerFrameKey(), paintBounds,
+                     buildingRect, opaqueRegion.Contains(paintBounds),
+                     opaqueSnap, canReuse, didPaint, paint},
+      aBuilder, aResources, aSc, aImageRect);
+}
+
+already_AddRefed<WebRenderFallbackData>
+WebRenderCommandBuilder::GenerateFallbackData(
+    const FallbackSource& aSource, wr::DisplayListBuilder& aBuilder,
+    wr::IpcResourceUpdateQueue& aResources, const StackingContextHelper& aSc,
+    LayoutDeviceRect& aImageRect) {
+  
+  
+  
   if (aSc.HasDegenerateRasterScale()) {
     return nullptr;
   }
@@ -2658,20 +2704,14 @@ WebRenderCommandBuilder::GenerateFallbackData(
   }
 
   RefPtr<WebRenderFallbackData> fallbackData =
-      CreateOrRecycleWebRenderUserData<WebRenderFallbackData>(aItem);
+      CreateOrRecycleWebRenderUserData<WebRenderFallbackData>(
+          aSource.mPerFrameKey, aSource.mFrame);
 
-  
-  
-  
-  
-  
-  
-  bool snap;
-  nsRect paintBounds = aItem->GetBounds(aDisplayListBuilder, &snap);
-  nsRect buildingRect = aItem->GetBuildingRect();
+  const nsRect& paintBounds = aSource.mBounds;
+  const nsRect& buildingRect = aSource.mBuildingRect;
 
   const int32_t appUnitsPerDevPixel =
-      aItem->Frame()->PresContext()->AppUnitsPerDevPixel();
+      aSource.mFrame->PresContext()->AppUnitsPerDevPixel();
   auto bounds =
       LayoutDeviceRect::FromAppUnits(paintBounds, appUnitsPerDevPixel);
   if (bounds.IsEmpty()) {
@@ -2698,10 +2738,8 @@ WebRenderCommandBuilder::GenerateFallbackData(
   auto snappedTrans = LayerIntPoint::Floor(trans);
   LayerPoint residualOffset = trans - snappedTrans;
 
-  nsRegion opaqueRegion = aItem->GetOpaqueRegion(aDisplayListBuilder, &snap);
-  wr::OpacityType opacity = opaqueRegion.Contains(paintBounds)
-                                ? wr::OpacityType::Opaque
-                                : wr::OpacityType::HasAlphaChannel;
+  wr::OpacityType opacity = aSource.mOpaque ? wr::OpacityType::Opaque
+                                            : wr::OpacityType::HasAlphaChannel;
 
   LayerIntRect dtRect, visibleRect;
   
@@ -2712,7 +2750,7 @@ WebRenderCommandBuilder::GenerateFallbackData(
   
   
   if (aBuilder.GetInheritedOpacity() == 1.0f &&
-      opacity == wr::OpacityType::Opaque && snap) {
+      opacity == wr::OpacityType::Opaque && aSource.mSnap) {
     dtRect = LayerIntRect::FromUnknownRect(
         ScaleToNearestPixelsOffset(paintBounds, scale.xScale, scale.yScale,
                                    appUnitsPerDevPixel, residualOffset));
@@ -2747,50 +2785,16 @@ WebRenderCommandBuilder::GenerateFallbackData(
   
   visibleRect -= dtRect.TopLeft();
 
-  nsDisplayItemGeometry* geometry = fallbackData->mGeometry.get();
-
-  bool needPaint = true;
-
-  MOZ_RELEASE_ASSERT(aItem->GetType() != DisplayItemType::TYPE_SVG_WRAPPER);
-  if (geometry && !fallbackData->IsInvalid() &&
-      aItem->GetType() != DisplayItemType::TYPE_SVG_WRAPPER && differentScale) {
-    nsRect invalid;
-    if (!aItem->IsInvalid(invalid)) {
-      nsPoint shift = paintBounds.TopLeft() - geometry->mBounds.TopLeft();
-      geometry->MoveBy(shift);
-
-      nsRegion invalidRegion;
-      aItem->ComputeInvalidationRegion(aDisplayListBuilder, geometry,
-                                       &invalidRegion);
-
-      nsRect lastBounds = fallbackData->mBounds;
-      lastBounds.MoveBy(shift);
-
-      if (lastBounds.IsEqualInterior(paintBounds) && invalidRegion.IsEmpty() &&
-          aBuilder.GetInheritedOpacity() == fallbackData->mOpacity) {
-        if (aItem->GetType() == DisplayItemType::TYPE_FILTER) {
-          needPaint = ComputeInvalidationForDisplayList(
-              aDisplayListBuilder, shift, aItem->GetChildren());
-          if (!buildingRect.IsEqualInterior(fallbackData->mBuildingRect)) {
-            needPaint = true;
-          }
-        } else {
-          needPaint = false;
-        }
-      }
-    }
-  }
+  const bool needPaint =
+      fallbackData->IsInvalid() || !differentScale ||
+      !aSource.mCanReuse(*fallbackData);
 
   if (needPaint || !fallbackData->GetImageKey()) {
-    fallbackData->mGeometry =
-        WrapUnique(aItem->AllocateGeometry(aDisplayListBuilder));
+    aSource.mDidPaint(*fallbackData);
 
-    gfx::SurfaceFormat format = aItem->GetType() == DisplayItemType::TYPE_MASK
-                                    ? gfx::SurfaceFormat::A8
-                                    : (opacity == wr::OpacityType::Opaque
-                                           ? gfx::SurfaceFormat::B8G8R8X8
-                                           : gfx::SurfaceFormat::B8G8R8A8);
-    MOZ_ASSERT(!opaqueRegion.IsComplex());
+    gfx::SurfaceFormat format = opacity == wr::OpacityType::Opaque
+                                    ? gfx::SurfaceFormat::B8G8R8X8
+                                    : gfx::SurfaceFormat::B8G8R8A8;
 
     std::vector<RefPtr<ScaledFont>> fonts;
     bool validFonts = true;
@@ -2821,9 +2825,9 @@ WebRenderCommandBuilder::GenerateFallbackData(
       dt->PushLayer(false, aBuilder.GetInheritedOpacity(), nullptr,
                     gfx::Matrix());
     }
-    PaintItemByDrawTarget(aItem, dt, (dtRect / layerScale).TopLeft(),
-                           dt->GetRect(), aDisplayListBuilder,
-                          scale, highlight);
+    PaintFallbackByDrawTarget(aSource, dt, (dtRect / layerScale).TopLeft(),
+                               dt->GetRect(), scale,
+                              highlight);
     if (aBuilder.GetInheritedOpacity() != 1.0f) {
       dt->PopLayer();
     }
