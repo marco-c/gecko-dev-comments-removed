@@ -929,7 +929,7 @@ def target_tasks_general_perf_testing(full_task_graph, parameters, graph_config)
             return False
 
         
-        if "live" in try_name and "sheriffed" not in try_name:
+        if "live" in try_name:
             return False
 
         if "network-bench" in try_name:
@@ -938,10 +938,6 @@ def target_tasks_general_perf_testing(full_task_graph, parameters, graph_config)
         
         if accept_raptor_desktop_build(platform):
             
-            if "responsiveness" in try_name and "chrome" in try_name:
-                
-                
-                return False
             
             if "chrome-unity-webgl" in try_name and "windows11" in platform:
                 return False
