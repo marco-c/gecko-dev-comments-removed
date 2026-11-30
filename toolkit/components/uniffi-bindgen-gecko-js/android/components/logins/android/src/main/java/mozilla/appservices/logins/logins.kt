@@ -33,10 +33,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import mozilla.appservices.db_crypto.EncryptorDecryptor
 import mozilla.appservices.db_crypto.FfiConverterTypeEncryptorDecryptor
-import mozilla.appservices.db_crypto.FfiConverterTypeKeyManager
-import mozilla.appservices.db_crypto.KeyManager
 import mozilla.appservices.db_crypto.RustBuffer as RustBufferEncryptorDecryptor
-import mozilla.appservices.db_crypto.RustBuffer as RustBufferKeyManager
 
 // This is a helper for safely working with byte buffers returned from the Rust code.
 // A rust-owned buffer is represented by its capacity, its current length, and a
@@ -682,10 +679,6 @@ internal object IntegrityCheckingUniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_logins_checksum_func_create_login_store_with_static_key_manager(
     ): Int
-    external fun uniffi_logins_checksum_func_create_managed_encdec(
-    ): Int
-    external fun uniffi_logins_checksum_func_create_static_key_manager(
-    ): Int
     external fun uniffi_logins_checksum_method_loginstore_add(
     ): Int
     external fun uniffi_logins_checksum_method_loginstore_add_many(
@@ -699,6 +692,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_logins_checksum_method_loginstore_are_potentially_vulnerable_passwords(
     ): Int
     external fun uniffi_logins_checksum_method_loginstore_bridged_engine(
+    ): Int
+    external fun uniffi_logins_checksum_method_loginstore_check_decryptability(
     ): Int
     external fun uniffi_logins_checksum_method_loginstore_count(
     ): Int
@@ -827,6 +822,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_logins_fn_method_loginstore_bridged_engine(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
+    external fun uniffi_logins_fn_method_loginstore_check_decryptability(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_logins_fn_method_loginstore_count(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     external fun uniffi_logins_fn_method_loginstore_count_by_form_action_origin(`ptr`: Long,`formActionOrigin`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -916,10 +913,6 @@ internal object UniffiLib {
     external fun uniffi_logins_fn_method_loginsbridgedengine_wipe(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_logins_fn_func_create_login_store_with_static_key_manager(`path`: RustBuffer.ByValue,`key`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Long
-    external fun uniffi_logins_fn_func_create_managed_encdec(`keyManager`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Long
-    external fun uniffi_logins_fn_func_create_static_key_manager(`key`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     external fun ffi_logins_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1444,6 +1437,13 @@ public interface LoginStoreInterface {
      */
     fun `bridgedEngine`(): LoginsBridgedEngine
     
+    /**
+     * Count the logins that do not decrypt with the current key, without returning or deleting
+     * anything. Fails with the key manager's error (e.g. `AuthenticationCanceled`, `MissingKey`)
+     * as soon as the key itself is unavailable, rather than asking for it once per login.
+     */
+    fun `checkDecryptability`(): DecryptabilityReport
+    
     fun `count`(): kotlin.Long
     
     fun `countByFormActionOrigin`(`formActionOrigin`: kotlin.String): kotlin.Long
@@ -1801,6 +1801,25 @@ open class LoginStore: Disposable, AutoCloseable, LoginStoreInterface
     callWithHandle {
     uniffiRustCallWithError(LoginsApiException) { _status ->
     UniffiLib.uniffi_logins_fn_method_loginstore_bridged_engine(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Count the logins that do not decrypt with the current key, without returning or deleting
+     * anything. Fails with the key manager's error (e.g. `AuthenticationCanceled`, `MissingKey`)
+     * as soon as the key itself is unavailable, rather than asking for it once per login.
+     */
+    @Throws(LoginsApiException::class)override fun `checkDecryptability`(): DecryptabilityReport {
+            return FfiConverterTypeDecryptabilityReport.lift(
+    callWithHandle {
+    uniffiRustCallWithError(LoginsApiException) { _status ->
+    UniffiLib.uniffi_logins_fn_method_loginstore_check_decryptability(
         it,
         _status)
 }
@@ -2790,6 +2809,47 @@ public object FfiConverterTypeLoginsBridgedEngine: FfiConverter<LoginsBridgedEng
 
     override fun write(value: LoginsBridgedEngine, buf: ByteBuffer) {
         buf.putLong(lower(value))
+    }
+}
+
+
+
+/**
+ * What `check_decryptability()` found, see there.
+ */
+data class DecryptabilityReport (
+    var `total`: kotlin.ULong
+    , 
+    var `undecryptable`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDecryptabilityReport: FfiConverterRustBuffer<DecryptabilityReport> {
+    override fun read(buf: ByteBuffer): DecryptabilityReport {
+        return DecryptabilityReport(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DecryptabilityReport) = (
+            FfiConverterULong.allocationSize(value.`total`) +
+            FfiConverterULong.allocationSize(value.`undecryptable`)
+    )
+
+    override fun write(value: DecryptabilityReport, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`total`, buf)
+            FfiConverterULong.write(value.`undecryptable`, buf)
     }
 }
 
@@ -3981,8 +4041,6 @@ public object FfiConverterSequenceTypeBulkResultEntry: FfiConverterRustBuffer<Li
 }
 
 
-
-
         /**
          * Create a LoginStore with StaticKeyManager by passing in a db path and a
          * static key
@@ -3993,39 +4051,6 @@ public object FfiConverterSequenceTypeBulkResultEntry: FfiConverterRustBuffer<Li
     
         
         FfiConverterString.lower(`path`),
-        FfiConverterString.lower(`key`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Similar to create_static_key_manager above, create a
-         * ManagedEncryptorDecryptor by passing in a KeyManager
-         */ fun `createManagedEncdec`(`keyManager`: KeyManager): EncryptorDecryptor {
-            return FfiConverterTypeEncryptorDecryptor.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_logins_fn_func_create_managed_encdec(
-    
-        
-        FfiConverterTypeKeyManager.lower(`keyManager`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * We expose the crypto primitives on the namespace
-         * Utility function to create a StaticKeyManager to be used for the time
-         * being until support lands for [trait implementation of an UniFFI
-         * interface](https://mozilla.github.io/uniffi-rs/next/proc_macro/index.html#structs-implementing-traits)
-         * in UniFFI.
-         */ fun `createStaticKeyManager`(`key`: kotlin.String): KeyManager {
-            return FfiConverterTypeKeyManager.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_logins_fn_func_create_static_key_manager(
-    
-        
         FfiConverterString.lower(`key`),_status)
 }
     )

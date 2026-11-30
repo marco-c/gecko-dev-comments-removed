@@ -3,18 +3,6 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 namespace logins {
-    /// We expose the crypto primitives on the namespace
-
-    /// Utility function to create a StaticKeyManager to be used for the time
-    /// being until support lands for [trait implementation of an UniFFI
-    /// interface](https://mozilla.github.io/uniffi-rs/next/proc_macro/index.html#structs-implementing-traits)
-    /// in UniFFI.
-    KeyManager create_static_key_manager(string key);
-
-    /// Similar to create_static_key_manager above, create a
-    /// ManagedEncryptorDecryptor by passing in a KeyManager
-    EncryptorDecryptor create_managed_encdec(KeyManager key_manager);
-
     /// Create a LoginStore with StaticKeyManager by passing in a db path and a
     /// static key
     LoginStore create_login_store_with_static_key_manager(string path, string key);
@@ -104,6 +92,12 @@ dictionary LoginCandidate {
     string? form_action_origin;
     string username_field;
     string password_field;
+};
+
+/// What `check_decryptability()` found, see there.
+dictionary DecryptabilityReport {
+    u64 total;
+    u64 undecryptable;
 };
 
 /// Metrics tracking deletion of logins that cannot be decrypted, see `delete_undecryptable_records_for_remote_replacement`
@@ -312,6 +306,12 @@ interface LoginStore {
     /// logins which fail to decrypt.
     [Throws=LoginsApiError]
     sequence<Login> get_many(sequence<string> ids);
+
+    /// Count the logins that do not decrypt with the current key, without returning or deleting
+    /// anything. Fails with the key manager's error (e.g. `AuthenticationCanceled`, `MissingKey`)
+    /// as soon as the key itself is unavailable, rather than asking for it once per login.
+    [Throws=LoginsApiError]
+    DecryptabilityReport check_decryptability();
 
     /// Run maintenance on the DB
     ///

@@ -15,6 +15,11 @@
     :exclude-members: BulkResultEntry
 ```
 
+```{js:autoclass} RustLogins.sys.DecryptabilityReport
+    :members:
+    :exclude-members: DecryptabilityReport
+```
+
 ```{js:autoclass} RustLogins.sys.DecryptionFailed
     :members:
     :exclude-members: DecryptionFailed
@@ -109,10 +114,4 @@
 ```
 
 ```{js:autofunction} RustLogins.sys.createLoginStoreWithStaticKeyManager
-```
-
-```{js:autofunction} RustLogins.sys.createManagedEncdec
-```
-
-```{js:autofunction} RustLogins.sys.createStaticKeyManager
 ```
