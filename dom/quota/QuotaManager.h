@@ -325,8 +325,11 @@ class QuotaManager final : public BackgroundThreadObject {
                                     FullOriginMetadata& aFullOriginMetadata);
 
   
-  nsresult SettleDirectoryMetadata2(nsIFile& aDirectory,
-                                    FullOriginMetadata& aFullOriginMetadata);
+  nsresult UpdateOriginMetadata(FullOriginMetadata& aFullOriginMetadata);
+
+  
+  
+  nsresult SettleOriginMetadata(FullOriginMetadata& aFullOriginMetadata);
 
   nsresult RestoreDirectoryMetadata2(nsIFile* aDirectory);
 
@@ -340,6 +343,12 @@ class QuotaManager final : public BackgroundThreadObject {
 
   Result<std::pair<FullOriginMetadata, bool >, nsresult>
   LoadFullOriginMetadataWithRestoreAndStatus(nsIFile* aDirectory);
+
+  using OriginAccessTimeMap = nsTHashMap<nsCStringHashKey, int64_t>;
+
+  
+  
+  Result<OriginAccessTimeMap, nsresult> LoadOriginAccessTimes();
 
   Result<OriginMetadata, nsresult> GetOriginMetadata(nsIFile* aDirectory);
 
@@ -960,11 +969,13 @@ class QuotaManager final : public BackgroundThreadObject {
 
   nsresult InitializeOrigin(nsIFile* aDirectory,
                             const FullOriginMetadata& aFullOriginMetadata,
-                            bool aForGroup = false);
+                            bool aForGroup, bool aDeriveAccessTimeFromDisk);
 
   nsresult InitializeOrigin(nsIFile* aDirectory,
                             const FullOriginMetadata& aFullOriginMetadata,
-                            bool aForGroup, OriginCacheMap& aCacheMap);
+                            bool aForGroup, OriginCacheMap& aCacheMap,
+                            bool aDeriveAccessTimeFromDisk,
+                            int64_t& aComputedAccessTime);
 
   using OriginInfosFlatTraversable =
       nsTArray<NotNull<RefPtr<const OriginInfo>>>;

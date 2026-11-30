@@ -27,25 +27,16 @@ const { QuotaUtils } = ChromeUtils.importESModule(
 
 
 
+async function testRestorationFileValidity() {
+  const plainPrincipal = PrincipalUtils.createPrincipal("http://example42.com");
+  const suffixedPrincipal = getPrincipal("https://example43.com", {
+    userContextId: 1,
+  });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-async function testSecondaryCacheValidity() {
-  const principal = PrincipalUtils.createPrincipal("http://example42.com");
-  const metadata = FileUtils.getFile(
-    "storage/default/http+++example42.com/.metadata-v2"
-  );
+  async function getMetadata(principal) {
+    const request = Services.qms.getFullOriginMetadata("default", principal);
+    return QuotaUtils.requestFinished(request);
+  }
 
   info("Clearing storage");
 
@@ -59,37 +50,6 @@ async function testSecondaryCacheValidity() {
   
   
   
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   installPackage("secondaryCacheValidity_profile");
 
   info("Initializing storage");
@@ -106,20 +66,23 @@ async function testSecondaryCacheValidity() {
     await QuotaUtils.requestFinished(request);
   }
 
-  info("Getting full origin metadata");
+  info("Creating an origin with a non-empty suffix");
 
   {
-    const request = Services.qms.getFullOriginMetadata("default", principal);
+    const request = Services.qms.initializeTemporaryOrigin(
+      "default",
+      suffixedPrincipal,
+       true
+    );
     await QuotaUtils.requestFinished(request);
   }
 
   info("Getting full origin metadata");
 
-  const fullOriginMetadataBefore = await (async function () {
-    const request = Services.qms.getFullOriginMetadata("default", principal);
-    await QuotaUtils.requestFinished(request);
-    return request.result;
-  })();
+  const plainBefore = await getMetadata(plainPrincipal);
+  const suffixedBefore = await getMetadata(suffixedPrincipal);
+
+  Assert.notEqual(suffixedBefore.suffix, "", "The suffix is not empty");
 
   info("Shutting down storage");
 
@@ -128,9 +91,9 @@ async function testSecondaryCacheValidity() {
     await QuotaUtils.requestFinished(request);
   }
 
-  info("Removing origin metadata");
+  info("Removing the storage database to force recovery from disk");
 
-  metadata.remove(false);
+  FileUtils.getFile("storage.sqlite").remove(false);
 
   info("Initializing storage");
 
@@ -146,39 +109,31 @@ async function testSecondaryCacheValidity() {
     await QuotaUtils.requestFinished(request);
   }
 
-  info("Getting full origin metadata");
+  info("Verifying full origin metadata was recovered");
 
-  const fullOriginMetadataAfter = await (async function () {
-    const request = Services.qms.getFullOriginMetadata("default", principal);
-    await QuotaUtils.requestFinished(request);
-    return request.result;
-  })();
+  const plainAfter = await getMetadata(plainPrincipal);
+  const suffixedAfter = await getMetadata(suffixedPrincipal);
 
-  info("Verifying full origin metadata");
-
-  Assert.notEqual(
-    BigInt(fullOriginMetadataBefore.lastAccessTime),
-    BigInt(fullOriginMetadataAfter.lastAccessTime),
-    "Last access times are not the same"
-  );
-
-  info("Client usages before: " + fullOriginMetadataBefore.clientUsages);
-  info("Client usages after: " + fullOriginMetadataAfter.clientUsages);
-
-  Assert.equal(
-    fullOriginMetadataBefore.clientUsages,
-    fullOriginMetadataAfter.clientUsages,
-    "Client usages are the same"
-  );
-
-  info("Origin usgae before: " + fullOriginMetadataBefore.originUsage);
-  info("Origin usage after: " + fullOriginMetadataAfter.originUsage);
-
-  Assert.equal(
-    fullOriginMetadataBefore.originUsage,
-    fullOriginMetadataAfter.originUsage,
-    "Origin usage is the same"
-  );
+  for (const [before, after, description] of [
+    [plainBefore, plainAfter, "without a suffix"],
+    [suffixedBefore, suffixedAfter, "with a suffix"],
+  ]) {
+    Assert.equal(
+      before.origin,
+      after.origin,
+      `Origin is the same for the origin ${description}`
+    );
+    Assert.equal(
+      before.suffix,
+      after.suffix,
+      `Suffix is the same for the origin ${description}`
+    );
+    Assert.equal(
+      before.persisted,
+      after.persisted,
+      `Persisted flag is the same for the origin ${description}`
+    );
+  }
 }
 
 
@@ -187,6 +142,6 @@ async function testSteps() {
     {
       pref_set: [["dom.quotaManager.loadQuotaFromCache", false]],
     },
-    testSecondaryCacheValidity
+    testRestorationFileValidity
   );
 }

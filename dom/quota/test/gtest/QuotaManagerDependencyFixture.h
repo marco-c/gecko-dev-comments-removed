@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_QUOTA_TEST_GTEST_QUOTAMANAGERDEPENDENCYFIXTURE_H_
 #define DOM_QUOTA_TEST_GTEST_QUOTAMANAGERDEPENDENCYFIXTURE_H_
 
@@ -82,6 +80,13 @@ class QuotaManagerDependencyFixture : public testing::Test {
 
   static Maybe<OriginStateMetadata> LoadDirectoryMetadataHeader(
       const OriginMetadata& aOriginMetadata);
+
+  static Maybe<OriginStateMetadata> LoadOriginStateMetadataFromDB(
+      const OriginMetadata& aOriginMetadata);
+
+  
+  
+  static void MarkOriginRowDirtyInDB(const OriginMetadata& aOriginMetadata);
 
   static uint64_t TotalDirectoryIterations();
 

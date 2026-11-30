@@ -4,27 +4,19 @@
 
 
 async function testSteps() {
-  const metadataFile = getRelativeFile(
-    "storage/default/https+++foo.example.com/.metadata-v2"
-  );
+  const origin = "https://foo.example.com";
 
-  function getLastAccessTime() {
-    let fileInputStream = Cc[
-      "@mozilla.org/network/file-input-stream;1"
-    ].createInstance(Ci.nsIFileInputStream);
-
-    fileInputStream.init(metadataFile, -1, -1, 0);
-
-    let binaryInputStream = Cc[
-      "@mozilla.org/binaryinputstream;1"
-    ].createInstance(Ci.nsIBinaryInputStream);
-
-    binaryInputStream.setInputStream(fileInputStream);
-
-    let lastAccessTime = BigInt.asIntN(64, BigInt(binaryInputStream.read64()));
-
-    binaryInputStream.close();
-
+  function readLastAccessTimeFromDB() {
+    let dbFile = getRelativeFile("storage.sqlite");
+    let conn = Services.storage.openUnsharedDatabase(dbFile);
+    let stmt = conn.createStatement(
+      "SELECT last_access_time FROM origin WHERE origin = :origin"
+    );
+    stmt.params.origin = origin;
+    ok(stmt.executeStep(), "Origin row exists in DB");
+    let lastAccessTime = BigInt.asIntN(64, BigInt(stmt.getInt64(0)));
+    stmt.finalize();
+    conn.close();
     return lastAccessTime;
   }
 
@@ -48,9 +40,13 @@ async function testSteps() {
   
   installPackage("unsetLastAccessTime_profile");
 
-  info("Verifying last access time");
+  info("Verifying the packaged profile starts with an unset last access time");
 
-  Assert.equal(getLastAccessTime(), INT64_MIN, "Correct last access time");
+  Assert.equal(
+    readLastAccessTimeFromDB(),
+    INT64_MIN,
+    "Last access time is unset before initialization"
+  );
 
   info("Initializing");
 
@@ -62,7 +58,68 @@ async function testSteps() {
   request = initTemporaryStorage();
   await requestFinished(request);
 
-  info("Verifying last access time");
+  info("Shutting down storage to flush DB writes");
 
-  Assert.notEqual(getLastAccessTime(), INT64_MIN, "Correct last access time");
+  request = reset();
+  await requestFinished(request);
+
+  info("Verifying last access time in DB");
+
+  
+  
+  const lastAccessTime = readLastAccessTimeFromDB();
+  const isPositive = lastAccessTime > 0n;
+  Assert.ok(isPositive, "Last access time is set after initialization");
+
+  
+  
+  
+  
+  
+  info("Unsetting last access time in DB");
+
+  {
+    let dbFile = getRelativeFile("storage.sqlite");
+    let conn = Services.storage.openUnsharedDatabase(dbFile);
+    
+    
+    let stmt = conn.createStatement(
+      "UPDATE origin SET last_access_time = -9223372036854775807 - 1 " +
+        "WHERE origin = :origin"
+    );
+    stmt.params.origin = origin;
+    stmt.executeStep();
+    stmt.finalize();
+    conn.close();
+  }
+
+  Assert.equal(
+    readLastAccessTimeFromDB(),
+    INT64_MIN,
+    "Last access time is unset before the second initialization"
+  );
+
+  info("Initializing");
+
+  request = init();
+  await requestFinished(request);
+
+  info("Initializing temporary storage");
+
+  request = initTemporaryStorage();
+  await requestFinished(request);
+
+  info("Shutting down storage to flush DB writes");
+
+  request = reset();
+  await requestFinished(request);
+
+  info("Verifying last access time in DB");
+
+  const repairedLastAccessTime = readLastAccessTimeFromDB();
+  const isRepaired = repairedLastAccessTime > 0n;
+  Assert.ok(
+    isRepaired,
+    "Last access time is set after the second initialization"
+  );
 }

@@ -30,6 +30,14 @@ constexpr int64_t kSecPerWeek = 7 * kSecPerDay;
 
 constexpr int64_t aDefaultCutoffAccessTime = kSecPerWeek * PR_USEC_PER_SEC;
 
+constexpr int64_t kDefaultLastAccessTime = 0;
+
+
+
+inline int64_t NowWithMillisecondPrecision() {
+  return PR_Now() / PR_USEC_PER_MSEC * PR_USEC_PER_MSEC;
+}
+
 const char kChromeOrigin[] = "chrome";
 
 constexpr auto kSQLiteSuffix = u".sqlite"_ns;
@@ -74,16 +82,8 @@ const uint32_t kNoQuotaVersion = 0;
 
 
 
-const uint32_t kCurrentQuotaVersion = 2;
 
-
-
-
-const uint32_t kMinUsableQuotaVersion = 1;
-
-constexpr bool IsInitializableQuotaVersion(uint32_t aVersion) {
-  return aVersion >= kMinUsableQuotaVersion && aVersion <= kCurrentQuotaVersion;
-}
+const uint32_t kCurrentQuotaVersion = 3;
 
 }  
 
