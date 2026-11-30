@@ -492,47 +492,56 @@ void CanvasTranslator::GetDataSurface(uint32_t aId, uint64_t aSurfaceRef) {
                    dstStride.value(), format, dstSize);
 }
 
-already_AddRefed<gfx::SourceSurface> CanvasTranslator::WaitForSurface(
-    uintptr_t aId, Maybe<layers::SurfaceDescriptor>* aDesc) {
-  
+already_AddRefed<gfx::SourceSurface>
+CanvasTranslator::TryResolveExportedSurface(
+    uintptr_t aExportId,
+    Maybe<layers::SurfaceDescriptor>* aOutSharedSurfaceDesc) {
   if (!gfx::gfxVars::UseAcceleratedCanvas2D() ||
       !UsePendingCanvasTranslatorEvents() || !IsInTaskQueue()) {
     return nullptr;
   }
-  ReferencePtr idRef(aId);
-  ExportSurface* surf = LookupExportSurface(idRef);
-  if (!surf || !surf->mData) {
+
+  const ReferencePtr exportId(aExportId);
+  ExportSurface* surface = LookupExportSurface(exportId);
+  if (!surface || !surface->mData) {
     if (!HasPendingEvent()) {
       return nullptr;
     }
 
     
     
-    
-    
     mFlushCheckpoint = mHeader->eventCount;
     HandleCanvasTranslatorEvents();
     mFlushCheckpoint = 0;
-    
-    
-    surf = LookupExportSurface(idRef);
-    if (!surf || !surf->mData) {
+    surface = LookupExportSurface(exportId);
+    if (!surface || !surface->mData) {
       return nullptr;
     }
   }
-  
-  
-  if (aDesc && mWebglTextureType != TextureType::Unknown && mSharedContext &&
-      !mSharedContext->IsContextLost()) {
-    surf->mSharedSurface =
-        mSharedContext->ExportSharedSurface(mWebglTextureType, surf->mData);
-    if (surf->mSharedSurface && surf->mSharedSurface->IsValid()) {
-      surf->mSharedSurface->BeginRead();
-      *aDesc = surf->mSharedSurface->ToSurfaceDescriptor();
-      surf->mSharedSurface->EndRead();
-    }
+
+  if (aOutSharedSurfaceDesc) {
+    TryExportSharedSurfaceDescriptor(*surface, *aOutSharedSurfaceDesc);
   }
-  return do_AddRef(surf->mData);
+  return do_AddRef(surface->mData);
+}
+
+void CanvasTranslator::TryExportSharedSurfaceDescriptor(
+    ExportSurface& aSurface,
+    Maybe<layers::SurfaceDescriptor>& aOutSharedSurfaceDesc) {
+  if (mWebglTextureType == TextureType::Unknown || !mSharedContext ||
+      mSharedContext->IsContextLost()) {
+    return;
+  }
+
+  aSurface.mSharedSurface =
+      mSharedContext->ExportSharedSurface(mWebglTextureType, aSurface.mData);
+  if (!aSurface.mSharedSurface || !aSurface.mSharedSurface->IsValid()) {
+    return;
+  }
+
+  aSurface.mSharedSurface->BeginRead();
+  aOutSharedSurfaceDesc = aSurface.mSharedSurface->ToSurfaceDescriptor();
+  aSurface.mSharedSurface->EndRead();
 }
 
 void CanvasTranslator::RemoveExportSurface(gfx::ReferencePtr aRefPtr) {

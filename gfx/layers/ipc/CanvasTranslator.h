@@ -296,13 +296,11 @@ class CanvasTranslator final : public gfx::InlineTranslator,
   void GetDataSurface(uint32_t aId, uint64_t aSurfaceRef);
 
   
-
-
-
-
-
-  already_AddRefed<gfx::SourceSurface> WaitForSurface(
-      uintptr_t aId, Maybe<layers::SurfaceDescriptor>* aDesc = nullptr);
+  
+  
+  already_AddRefed<gfx::SourceSurface> TryResolveExportedSurface(
+      uintptr_t aExportId,
+      Maybe<layers::SurfaceDescriptor>* aOutSharedSurfaceDesc = nullptr);
 
   static void Shutdown();
 
@@ -325,6 +323,10 @@ class CanvasTranslator final : public gfx::InlineTranslator,
 
  private:
   ~CanvasTranslator();
+
+  void TryExportSharedSurfaceDescriptor(
+      ExportSurface& aSurface,
+      Maybe<layers::SurfaceDescriptor>& aOutSharedSurfaceDesc);
 
   class CanvasTranslatorEvent {
    public:
