@@ -253,6 +253,11 @@ impl BackgroundClip {
     }
 
     
+    pub fn is_background_only(&self) -> bool {
+        matches!(*self, Self::Text | Self::BorderArea | Self::BorderAreaText)
+    }
+
+    
     pub fn parse_for_background(
         context: &ParserContext,
         input: &mut Parser,
