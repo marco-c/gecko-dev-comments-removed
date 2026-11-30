@@ -599,8 +599,13 @@ static const nsIFrame* GetAnchorOf(const nsIFrame* aPositioned,
                                    uint32_t aFrameTreeDepth) {
   const auto* presShell = aPositioned->PresShell();
   MOZ_ASSERT(presShell, "No PresShell for frame?");
-  return presShell->GetAnchorPosAnchor(aAnchorName, aPositioned,
-                                       aFrameTreeDepth);
+  auto* anchor =
+      presShell->GetAnchorPosAnchor(aAnchorName, aPositioned, aFrameTreeDepth);
+  if (anchor) {
+    anchor->SetMaybeAnchorPosAnchorOrAncestorOf();
+    
+  }
+  return anchor;
 }
 
 Maybe<nsRect> AnchorPositioningUtils::GetAnchorPosRect(
@@ -1295,7 +1300,7 @@ static bool ComputePositionVisibility(
                "always can't be combined");
     return true;
   }
-  if (vis & StylePositionVisibility::ANCHORS_VALID) {
+  if (vis & StylePositionVisibility::ANCHOR_VALID) {
     for (const auto& ref : aReferencedAnchors) {
       if (ref.GetData().isNothing()) {
         return false;
@@ -1310,7 +1315,7 @@ static bool ComputePositionVisibility(
       return false;
     }
   }
-  if (vis & StylePositionVisibility::ANCHORS_VISIBLE) {
+  if (vis & StylePositionVisibility::ANCHOR_VISIBLE) {
     const auto* defaultAnchorName = aReferencedAnchors.mDefaultAnchorName.get();
     auto anchorTreeScope = aReferencedAnchors.mAnchorTreeScope;
     if (defaultAnchorName) {
