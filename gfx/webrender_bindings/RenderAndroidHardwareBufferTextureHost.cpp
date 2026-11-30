@@ -8,6 +8,8 @@
 #include "GLLibraryEGL.h"
 #include "GLReadTexImageHelper.h"
 #include "OGLShaderConfig.h"
+#include "mozilla/ScopeExit.h"
+#include "mozilla/UniquePtrExtensions.h"
 #include "mozilla/gfx/2D.h"
 #include "mozilla/layers/AndroidHardwareBuffer.h"
 #include "mozilla/layers/TextureHostOGL.h"
@@ -53,21 +55,53 @@ bool RenderAndroidHardwareBufferTextureHost::EnsureLockable() {
 
     
     
-    const EGLint attribs[] = {LOCAL_EGL_SYNC_NATIVE_FENCE_FD_ANDROID,
-                              fenceFd.release(), LOCAL_EGL_NONE};
+    
+    
+    auto restoreAcquireFence = MakeScopeExit(
+        [&] { mAndroidHardwareBuffer->SetAcquireFence(std::move(fenceFd)); });
+    UniqueFileHandle importFd = DuplicateFileHandle(fenceFd);
+    if (!importFd) {
+      gfxCriticalNoteOnce
+          << "AHB WebRender: failed to duplicate acquire fence FD";
+      DeleteTextureHandle();
+      DestroyEGLImage();
+      return false;
+    }
 
+    
+    const EGLint attribs[] = {LOCAL_EGL_SYNC_NATIVE_FENCE_FD_ANDROID,
+                              importFd.release(), LOCAL_EGL_NONE};
     EGLSync sync =
         egl->fCreateSyncKHR(LOCAL_EGL_SYNC_NATIVE_FENCE_ANDROID, attribs);
-    if (sync) {
-      if (egl->IsExtensionSupported(gl::EGLExtension::KHR_wait_sync)) {
-        egl->fWaitSync(sync, 0);
-      } else {
-        egl->fClientWaitSync(sync, 0, LOCAL_EGL_FOREVER);
-      }
-      egl->fDestroySync(sync);
-    } else {
-      gfxCriticalNote << "Failed to create EGLSync from acquire fence fd";
+    if (!sync) {
+      const EGLint eglError = egl->mLib->fGetError();
+      gfxCriticalNoteOnce
+          << "AHB WebRender: failed to import acquire fence, EGL error: "
+          << eglError;
+      DeleteTextureHandle();
+      DestroyEGLImage();
+      return false;
     }
+    bool waitSucceeded;
+    if (egl->IsExtensionSupported(gl::EGLExtension::KHR_wait_sync)) {
+      
+      waitSucceeded = egl->fWaitSync(sync, 0) == LOCAL_EGL_TRUE;
+    } else {
+      
+      
+      waitSucceeded = egl->fClientWaitSync(sync, 0, LOCAL_EGL_FOREVER) ==
+                      LOCAL_EGL_CONDITION_SATISFIED;
+    }
+    egl->fDestroySync(sync);
+    if (!waitSucceeded) {
+      gfxCriticalNoteOnce << "AHB WebRender: acquire fence wait failed";
+      DeleteTextureHandle();
+      DestroyEGLImage();
+      return false;
+    }
+
+    
+    restoreAcquireFence.release();
   }
 
   if (mTextureHandle) {
@@ -92,18 +126,32 @@ bool RenderAndroidHardwareBufferTextureHost::EnsureLockable() {
     mEGLImage = egl->fCreateImage(
         EGL_NO_CONTEXT, LOCAL_EGL_NATIVE_BUFFER_ANDROID, clientBuffer, attrs);
   }
-  MOZ_ASSERT(mEGLImage);
+  if (!mEGLImage) {
+    gfxCriticalNoteOnce << "AHB WebRender: failed to create EGLImage";
+    return false;
+  }
 
+  gl::GLContext::LocalErrorScope errorScope(*mGL);
   mGL->fGenTextures(1, &mTextureHandle);
-  mGL->fBindTexture(LOCAL_GL_TEXTURE_EXTERNAL, mTextureHandle);
-  mGL->fTexParameteri(LOCAL_GL_TEXTURE_EXTERNAL, LOCAL_GL_TEXTURE_WRAP_T,
+  ActivateBindAndTexParameteri(mGL, LOCAL_GL_TEXTURE0, LOCAL_GL_TEXTURE_2D,
+                               mTextureHandle);
+  mGL->fTexParameteri(LOCAL_GL_TEXTURE_2D, LOCAL_GL_TEXTURE_WRAP_S,
                       LOCAL_GL_CLAMP_TO_EDGE);
-  mGL->fTexParameteri(LOCAL_GL_TEXTURE_EXTERNAL, LOCAL_GL_TEXTURE_WRAP_S,
+  mGL->fTexParameteri(LOCAL_GL_TEXTURE_2D, LOCAL_GL_TEXTURE_WRAP_T,
                       LOCAL_GL_CLAMP_TO_EDGE);
-  mGL->fEGLImageTargetTexture2D(LOCAL_GL_TEXTURE_EXTERNAL, mEGLImage);
-
-  ActivateBindAndTexParameteri(mGL, LOCAL_GL_TEXTURE0,
-                               LOCAL_GL_TEXTURE_EXTERNAL_OES, mTextureHandle);
+  
+  
+  
+  
+  mGL->fEGLImageTargetTexture2D(LOCAL_GL_TEXTURE_2D, mEGLImage);
+  const GLenum error = errorScope.GetError();
+  if (!mTextureHandle || error != LOCAL_GL_NO_ERROR) {
+    gfxCriticalNoteOnce << "AHB WebRender: failed to bind EGLImage, GL error: "
+                        << error;
+    DeleteTextureHandle();
+    DestroyEGLImage();
+    return false;
+  }
   return true;
 }
 
@@ -205,12 +253,12 @@ RenderAndroidHardwareBufferTextureHost::ReadTexImage() {
   }
 
   layers::ShaderConfigOGL config = layers::ShaderConfigFromTargetAndFormat(
-      LOCAL_GL_TEXTURE_EXTERNAL, mAndroidHardwareBuffer->mFormat);
+      LOCAL_GL_TEXTURE_2D, mAndroidHardwareBuffer->mFormat);
   int shaderConfig = config.mFeatures;
 
   bool ret = mGL->ReadTexImageHelper()->ReadTexImage(
-      surf, mTextureHandle, LOCAL_GL_TEXTURE_EXTERNAL, GetSize(),
-      gfx::Matrix4x4(), shaderConfig,  false);
+      surf, mTextureHandle, LOCAL_GL_TEXTURE_2D, GetSize(), gfx::Matrix4x4(),
+      shaderConfig,  false);
   if (!ret) {
     return nullptr;
   }
@@ -250,7 +298,7 @@ RenderAndroidHardwareBufferTextureHost::CreateTextureSource(
     layers::TextureSourceProvider* aProvider) {
   return new layers::AndroidHardwareBufferTextureSource(
       aProvider, mAndroidHardwareBuffer, mAndroidHardwareBuffer->mFormat,
-      LOCAL_GL_TEXTURE_EXTERNAL, LOCAL_GL_CLAMP_TO_EDGE, GetSize());
+      LOCAL_GL_CLAMP_TO_EDGE, GetSize());
 }
 
 }  
