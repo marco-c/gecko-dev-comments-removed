@@ -9,17 +9,23 @@
 
 
 
+
+
 mozilla::detail::ConditionVariableImpl::ConditionVariableImpl() = default;
 mozilla::detail::ConditionVariableImpl::~ConditionVariableImpl() = default;
 
 void mozilla::detail::ConditionVariableImpl::notify_one() {
   mFutex.mValue.fetch_add(1, std::memory_order_relaxed);
-  mFutex.wake();
+  if (mWaiters.load(std::memory_order_relaxed)) {
+    mFutex.wake();
+  }
 }
 
 void mozilla::detail::ConditionVariableImpl::notify_all() {
   mFutex.mValue.fetch_add(1, std::memory_order_relaxed);
-  mFutex.wakeAll();
+  if (mWaiters.load(std::memory_order_relaxed)) {
+    mFutex.wakeAll();
+  }
 }
 
 void mozilla::detail::ConditionVariableImpl::wait(MutexImpl& lock) {
@@ -28,6 +34,7 @@ void mozilla::detail::ConditionVariableImpl::wait(MutexImpl& lock) {
 
 mozilla::CVStatus mozilla::detail::ConditionVariableImpl::wait_for(
     MutexImpl& lock, const mozilla::TimeDuration& rel_time) {
+  mWaiters.fetch_add(1, std::memory_order_relaxed);
   
   uint32_t value = mFutex.mValue.load(std::memory_order_relaxed);
   
@@ -35,6 +42,7 @@ mozilla::CVStatus mozilla::detail::ConditionVariableImpl::wait_for(
   
   
   bool r = mFutex.wait(value, &rel_time);
+  mWaiters.fetch_sub(1, std::memory_order_relaxed);
   
   lock.lock();
   return r ? CVStatus::NoTimeout : CVStatus::Timeout;

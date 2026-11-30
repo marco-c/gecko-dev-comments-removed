@@ -48,6 +48,9 @@ class ConditionVariableImpl {
  private:
 #if defined(XP_WIN)
   Futex mFutex;
+  
+  
+  std::atomic<uint32_t> mWaiters{0};
 #elif !defined(__wasi__)
   pthread_cond_t mCond;
 #endif
