@@ -299,6 +299,11 @@ class SwatchColorPickerTooltip extends SwatchBasedEditorTooltip {
 
     inspectorFront.pickColorFromPage({ copyOnSelect: false }).then(() => {
       
+      if (!this.eyedropperOpen) {
+        return;
+      }
+
+      
       this.hide();
 
       this.tooltip.emit("eyedropper-opened");

@@ -90,6 +90,10 @@ class EyeDropper extends EventEmitter {
     return this.highlighterEnv.window;
   }
 
+  get #isShown() {
+    return !!this.#pageEventListenersAbortController;
+  }
+
   _buildMarkup() {
     
     const container = this.markup.createNode({
@@ -126,7 +130,7 @@ class EyeDropper extends EventEmitter {
 
 
 
-  show(node, options = {}) {
+  async show(node, options = {}) {
     if (this.highlighterEnv.isXUL) {
       return false;
     }
@@ -138,7 +142,7 @@ class EyeDropper extends EventEmitter {
 
     
     
-    this.updateScreenshot(options.screenshot);
+    const onScreenshotUpdated = this.updateScreenshot(options.screenshot);
 
     
     const { pageListenerTarget } = this.highlighterEnv;
@@ -172,6 +176,7 @@ class EyeDropper extends EventEmitter {
     
     this.win.document.setSuppressedEventListener(this);
 
+    await onScreenshotUpdated;
     return true;
   }
 
@@ -181,7 +186,7 @@ class EyeDropper extends EventEmitter {
   hide() {
     this.pageImage = null;
 
-    if (this.#pageEventListenersAbortController) {
+    if (this.#isShown) {
       this.#pageEventListenersAbortController.abort();
       this.#pageEventListenersAbortController = null;
 
@@ -236,6 +241,9 @@ class EyeDropper extends EventEmitter {
     
     
     const image = await this.win.createImageBitmap(imageSource);
+    if (!this.#isShown) {
+      return;
+    }
 
     this.pageImage = image;
     
