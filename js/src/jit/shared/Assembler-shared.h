@@ -161,7 +161,7 @@ struct ImmWord {
 
 
 struct Imm64 {
-  uint64_t value;
+  int64_t value;
 
   explicit Imm64(int64_t value) : value(value) {}
 
@@ -520,6 +520,46 @@ class CodeLocationLabel {
 
   uint8_t* raw() const { return raw_; }
 };
+
+
+
+
+enum class TargetKind {
+  
+  None,
+
+  
+  
+  Call,
+
+  
+  Jump,
+
+
+
+
+
+
+
+
+
+
+
+
+
+#if defined(JS_CODEGEN_X86) || defined(JS_CODEGEN_X64)
+  ImmCall = None,
+  ImmJump = None,
+#else
+  ImmCall = Call,
+  ImmJump = Jump,
+#endif
+};
+
+
+
+
+constexpr uint32_t IndirectTargetLandingPadSize(TargetKind kind) { return 0; }
 
 }  
 
