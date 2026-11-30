@@ -1,9 +1,11 @@
 
 
 
+import hashlib
 import os
 import pathlib
 import re
+import ssl
 import subprocess
 import sys
 import time
@@ -56,10 +58,7 @@ PROD_FENIX = "fenix"
 
 
 
-SERVER_CERT_FINGERPRINT = (
-    "55:31:7E:DD:E2:BA:47:5B:E4:FF:93:19:F6:5B:EA:74:"
-    "97:BF:46:21:D0:2D:A5:64:8C:C8:3E:C3:3B:64:EC:E6"
-)
+SERVER_CERT = "testing/raptor/browsertime/utils/http2-cert.pem"
 
 
 class InvalidLastFrame(Exception):
@@ -171,11 +170,11 @@ class ImageAnalzer:
             return
 
         profile_dir = f"{data_dir}/{profiles[0]}"
+        der = ssl.PEM_cert_to_DER_cert(pathlib.Path(SERVER_CERT).read_text())
+        fingerprint = hashlib.sha256(der).digest().hex(":").upper()
         
         
-        override_line = (
-            f"localhost:8000\tOID.2.16.840.1.101.3.4.2.1\t{SERVER_CERT_FINGERPRINT}\t"
-        )
+        override_line = f"localhost:8000\tOID.2.16.840.1.101.3.4.2.1\t{fingerprint}\t"
         self.device.shell_output(
             f"echo '{override_line}' > {profile_dir}/cert_override.txt"
         )
@@ -339,6 +338,14 @@ class ImageAnalzer:
                 + 60 * 1000 * int(time.group(1))
             )
             total_time_seconds += time_seconds
+            
+            
+            
+            if "org.mozilla.fenix" in process_name:
+                process_name = process_name.replace(":sandboxed_", ":").replace(
+                    "_disable_art_image_", ""
+                )
+
             if "org.mozilla.fenix:tab" in process_name:
                 process_name = "org.mozilla.fenix:tab"
             if (
@@ -346,12 +353,6 @@ class ImageAnalzer:
                 and "sandboxed_process" in process_name
             ):
                 process_name = "com.android.chrome:sandboxed_process"
-
-            
-            
-            
-            if "org.mozilla.fenix" in process_name:
-                process_name = process_name.replace("_disable_art_image_", "")
 
             if process_name not in self.cpu_data.keys():
                 self.cpu_data[process_name] = {}
