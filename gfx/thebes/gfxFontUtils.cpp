@@ -13,9 +13,9 @@
 #include "mozilla/EndianUtils.h"
 #include "mozilla/Logging.h"
 #include "mozilla/Preferences.h"
+#include "mozilla/ServoStyleConsts.h"
 #include "mozilla/ServoStyleSet.h"
 #include "mozilla/Sprintf.h"
-#include "mozilla/dom/WorkerCommon.h"
 #include "nsCOMPtr.h"
 #include "nsIUUIDGenerator.h"
 #include "nsServiceManagerUtils.h"
@@ -1838,34 +1838,25 @@ bool gfxFontUtils::IsCffFont(const uint8_t* aFontData) {
 #endif
 
  bool gfxFontUtils::IsInServoTraversal() {
-  if (NS_IsMainThread()) {
-    return ServoStyleSet::IsInServoTraversal();
-  }
-
-  if (dom::GetCurrentThreadWorkerPrivate()) {
-    return false;
-  }
-
   
-  
-  bool traversing = ServoStyleSet::IsInServoTraversal();
-  MOZ_ASSERT(traversing);
-  return traversing;
+  return (NS_IsMainThread() || Servo_IsWorkerThread()) &&
+         ServoStyleSet::IsInServoTraversal();
 }
 
  ServoStyleSet* gfxFontUtils::CurrentServoStyleSet() {
   
   
-  if (dom::GetCurrentThreadWorkerPrivate()) {
-    return nullptr;
-  }
-
-  return ServoStyleSet::Current();
+  return (NS_IsMainThread() || Servo_IsWorkerThread())
+             ? ServoStyleSet::Current()
+             : nullptr;
 }
 
 #ifdef DEBUG
  void gfxFontUtils::AssertSafeThreadOrServoFFILocked() {
-  if (!dom::GetCurrentThreadWorkerPrivate()) {
+  
+  
+  
+  if (NS_IsMainThread() || Servo_IsWorkerThread()) {
     mozilla::AssertIsMainThreadOrServoFFILocked();
   }
 }
