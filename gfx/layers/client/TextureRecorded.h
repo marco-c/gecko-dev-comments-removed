@@ -21,6 +21,12 @@ class RecordedTextureData final : public TextureData {
 
   void FillInfo(TextureData::Info& aInfo) const final;
 
+  
+  void SetPreferAcceleration(bool aPreferAcceleration) {
+    MOZ_ASSERT(!mInited);
+    mPreferAcceleration = aPreferAcceleration;
+  }
+
   void InvalidateContents() final;
 
   bool Lock(OpenMode aMode) final;
@@ -64,13 +70,15 @@ class RecordedTextureData final : public TextureData {
 
   ~RecordedTextureData() override;
 
-  void DetachSnapshotWrapper(bool aInvalidate = false, bool aRelease = true);
+  void DetachAndReleaseSnapshotWrapper(bool aInvalidate = false);
 
   RefPtr<CanvasChild> mCanvasChild;
   gfx::IntSize mSize;
   gfx::SurfaceFormat mFormat;
   RefPtr<gfx::DrawTargetRecording> mDT;
+  
   RefPtr<gfx::SourceSurface> mSnapshot;
+  
   RefPtr<gfx::SourceSurface> mSnapshotWrapper;
   OpenMode mLockedMode = OpenMode::OPEN_NONE;
   RemoteTextureId mLastRemoteTextureId;
@@ -78,6 +86,7 @@ class RecordedTextureData final : public TextureData {
   bool mUsedRemoteTexture = false;
   bool mInvalidContents = true;
   bool mInited = false;
+  bool mPreferAcceleration = false;
 };
 
 }  

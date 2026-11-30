@@ -24,7 +24,7 @@ RecordedTextureData::~RecordedTextureData() {
   
   
   mSnapshot = nullptr;
-  DetachSnapshotWrapper();
+  DetachAndReleaseSnapshotWrapper();
   if (mDT) {
     mDT->DetachTextureData(this);
     mDT = nullptr;
@@ -62,7 +62,8 @@ bool RecordedTextureData::Lock(OpenMode aMode) {
 
   if (!mDT && !mInited) {
     mInited = true;
-    mDT = mCanvasChild->CreateDrawTarget(mRemoteTextureOwnerId, mSize, mFormat);
+    mDT = mCanvasChild->CreateDrawTarget(mRemoteTextureOwnerId, mSize, mFormat,
+                                         mPreferAcceleration);
     if (!mDT) {
       return false;
     }
@@ -80,8 +81,7 @@ bool RecordedTextureData::Lock(OpenMode aMode) {
   return true;
 }
 
-void RecordedTextureData::DetachSnapshotWrapper(bool aInvalidate,
-                                                bool aRelease) {
+void RecordedTextureData::DetachAndReleaseSnapshotWrapper(bool aInvalidate) {
   if (mSnapshotWrapper) {
     
     
@@ -89,16 +89,14 @@ void RecordedTextureData::DetachSnapshotWrapper(bool aInvalidate,
     
     mCanvasChild->DetachSurface(mSnapshotWrapper,
                                 aInvalidate && !mSnapshotWrapper->hasOneRef());
-    if (aRelease) {
-      mSnapshotWrapper = nullptr;
-    }
+    mSnapshotWrapper = nullptr;
   }
 }
 
 void RecordedTextureData::Unlock() {
   if ((mLockedMode == OpenMode::OPEN_READ_WRITE) &&
       mCanvasChild->ShouldCacheDataSurface()) {
-    DetachSnapshotWrapper();
+    DetachAndReleaseSnapshotWrapper();
     mSnapshot = mDT->Snapshot();
     mDT->DetachAllSnapshots();
     mCanvasChild->RecordEvent(RecordedCacheDataSurface(mSnapshot.get()));
@@ -113,7 +111,7 @@ already_AddRefed<gfx::DrawTarget> RecordedTextureData::BorrowDrawTarget() {
   if (mLockedMode & OpenMode::OPEN_WRITE) {
     
     mSnapshot = nullptr;
-    DetachSnapshotWrapper(true);
+    DetachAndReleaseSnapshotWrapper(true);
   }
   return do_AddRef(mDT);
 }
@@ -123,7 +121,7 @@ void RecordedTextureData::EndDraw() {
   MOZ_ASSERT(mLockedMode == OpenMode::OPEN_READ_WRITE);
 
   if (mCanvasChild->ShouldCacheDataSurface()) {
-    DetachSnapshotWrapper();
+    DetachAndReleaseSnapshotWrapper();
     mSnapshot = mDT->Snapshot();
     mCanvasChild->RecordEvent(RecordedCacheDataSurface(mSnapshot.get()));
   }
@@ -134,7 +132,7 @@ void RecordedTextureData::DrawTargetWillChange() {
   
   
   mSnapshot = nullptr;
-  DetachSnapshotWrapper(true);
+  DetachAndReleaseSnapshotWrapper(true);
 }
 
 already_AddRefed<gfx::SourceSurface> RecordedTextureData::BorrowSnapshot() {
@@ -167,8 +165,7 @@ void RecordedTextureData::ReturnSnapshot(
   RefPtr<gfx::SourceSurface> snapshot = aSnapshot;
   
   
-  
-  DetachSnapshotWrapper(false, false);
+  mCanvasChild->DetachSurface(mSnapshotWrapper);
 }
 
 void RecordedTextureData::Deallocate(LayersIPCChannel* aAllocator) {}
