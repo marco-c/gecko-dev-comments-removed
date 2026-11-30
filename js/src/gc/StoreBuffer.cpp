@@ -2,14 +2,14 @@
 
 
 
-#include "gc/StoreBuffer-inl.h"
-
 #include "mozilla/Assertions.h"
 
 #include "gc/GCRuntime.h"
 #include "gc/Statistics.h"
 #include "vm/MutexIDs.h"
 #include "vm/Runtime.h"
+
+#include "gc/StoreBuffer-inl.h"
 
 using namespace js;
 using namespace js::gc;
@@ -266,12 +266,13 @@ void StoreBuffer::checkAccess() const {
   
   
   
-  if (gc_->heapState() != JS::HeapState::Idle &&
-      gc_->heapState() != JS::HeapState::MinorCollecting) {
-    MOZ_ASSERT(!CurrentThreadIsGCMarking());
+  if (gc_->heapState() == JS::HeapState::MajorCollecting &&
+      gc_->state() == gc::State::Sweep) {
+    MOZ_ASSERT(CurrentThreadIsGCSweeping());
     gc_->assertCurrentThreadHasLockedSweepingLock();
   } else {
     MOZ_ASSERT(CurrentThreadCanAccessRuntime(gc_->rt));
+    MOZ_ASSERT(!CurrentThreadIsGCMarking());
   }
 }
 #endif
