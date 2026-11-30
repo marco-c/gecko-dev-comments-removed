@@ -123,6 +123,15 @@ return promise_test(async (t) => {
   try {
     await test_function(t);
   } finally {
+    
+    
+    if (navigator.bluetooth.test.fake_central_) {
+      try {
+        const devices = await navigator.bluetooth.getDevices();
+        await Promise.allSettled(devices.map(device => device.forget()));
+      } catch {
+      }
+    }
     await test_driver.bidi.bluetooth.disable_simulation();
   }
 }, name, properties);
