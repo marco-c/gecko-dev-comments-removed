@@ -205,7 +205,8 @@ static UniquePtr<Pattern> DispatchMakePattern(const PaintState& aState,
                                               uint32_t aOffset);
 static Rect DispatchGetBounds(const PaintState& aState, uint32_t aDepth,
                               uint32_t aOffset);
-static Matrix DispatchGetMatrix(const PaintState& aState, uint32_t aOffset);
+static Matrix DispatchGetMatrix(const PaintState& aState, uint32_t aOffset,
+                                uint32_t* aWrappedPaint = nullptr);
 
 
 struct Fixed {
@@ -1297,6 +1298,34 @@ struct PaintVarSweepGradient : public PaintSweepGradient {
   }
 };
 
+
+
+
+static bool ComposePatternTransform(Pattern* aPattern,
+                                    const Matrix& aTransform) {
+  
+  
+  if (aTransform.IsSingular()) {
+    return false;
+  }
+  auto compose = [&](auto* aGradient) {
+    aGradient->mMatrix = aGradient->mMatrix * aTransform;
+    return true;
+  };
+  switch (aPattern->GetType()) {
+    case PatternType::COLOR:
+      return true;
+    case PatternType::LINEAR_GRADIENT:
+      return compose(static_cast<LinearGradientPattern*>(aPattern));
+    case PatternType::RADIAL_GRADIENT:
+      return compose(static_cast<RadialGradientPattern*>(aPattern));
+    case PatternType::CONIC_GRADIENT:
+      return compose(static_cast<ConicGradientPattern*>(aPattern));
+    default:
+      return false;
+  }
+}
+
 struct PaintGlyph {
   enum { kFormat = 10 };
   uint8_t format;
@@ -1314,9 +1343,22 @@ struct PaintGlyph {
     
     
     
-    UniquePtr<Pattern> fillPattern =
-        DispatchMakePattern(aState, aOffset + paintOffset);
-    if (fillPattern) {
+    
+    Matrix transform;
+    uint32_t patternOffset = aOffset + paintOffset;
+    
+    for (;;) {
+      uint32_t wrapped = 0;
+      Matrix matrix = DispatchGetMatrix(aState, patternOffset, &wrapped);
+      if (!wrapped) {
+        break;
+      }
+      transform = matrix * transform;
+      patternOffset = wrapped;
+    }
+
+    UniquePtr<Pattern> fillPattern = DispatchMakePattern(aState, patternOffset);
+    if (fillPattern && ComposePatternTransform(fillPattern.get(), transform)) {
       
       
       
@@ -2048,7 +2090,11 @@ static UniquePtr<Pattern> DispatchMakePattern(const PaintState& aState,
   return nullptr;
 }
 
-static Matrix DispatchGetMatrix(const PaintState& aState, uint32_t aOffset) {
+
+
+
+static Matrix DispatchGetMatrix(const PaintState& aState, uint32_t aOffset,
+                                uint32_t* aWrappedPaint) {
   if (aOffset >= aState.mCOLRLength) {
     return Matrix();
   }
@@ -2057,11 +2103,17 @@ static Matrix DispatchGetMatrix(const PaintState& aState, uint32_t aOffset) {
   
   uint8_t format = *paint;
 
-#define DO_CASE(T)                                                             \
-  case T::kFormat:                                                             \
-    return aOffset + sizeof(T) <= aState.mCOLRLength                           \
-               ? reinterpret_cast<const T*>(paint)->GetMatrix(aState, aOffset) \
-               : Matrix();
+#define DO_CASE(T)                                             \
+  case T::kFormat: {                                           \
+    if (aOffset + sizeof(T) > aState.mCOLRLength) {            \
+      return Matrix();                                         \
+    }                                                          \
+    const auto* transform = reinterpret_cast<const T*>(paint); \
+    if (aWrappedPaint && transform->paintOffset) {             \
+      *aWrappedPaint = aOffset + transform->paintOffset;       \
+    }                                                          \
+    return transform->GetMatrix(aState, aOffset);              \
+  }
 
   switch (format) {
     DO_CASE_VAR(Transform);
