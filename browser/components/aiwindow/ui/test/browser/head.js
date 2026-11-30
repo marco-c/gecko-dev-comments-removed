@@ -463,10 +463,12 @@ add_setup(async function () {
       ];
     },
   };
-  gIntentEngineStub = sinon
+  
+  const headSandbox = sinon.createSandbox();
+  gIntentEngineStub = headSandbox
     .stub(IntentClassifier, "_createEngine")
     .resolves(fakeIntentEngine);
-  registerCleanupFunction(() => gIntentEngineStub.restore());
+  registerCleanupFunction(() => headSandbox.restore());
 
   
   _setRemoteClientForTesting({ get: async () => MOCK_RS_RECORDS });
