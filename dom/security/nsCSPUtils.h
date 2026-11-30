@@ -1,6 +1,6 @@
-
-
-
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #ifndef nsCSPUtils_h_
 #define nsCSPUtils_h_
@@ -22,9 +22,9 @@ class nsIChannel;
 namespace mozilla::dom {
 struct CSP;
 class Document;
-}  
+}  // namespace mozilla::dom
 
-
+/* =============== Logging =================== */
 
 void CSP_LogLocalizedStr(const char* aName, const nsTArray<nsString>& aParams,
                          const nsACString& aSourceName,
@@ -44,7 +44,7 @@ void CSP_LogMessage(const nsAString& aMessage, const nsACString& aSourceName,
                     const nsACString& aCategory, uint64_t aInnerWindowID,
                     bool aFromPrivateWindow);
 
-
+/* =============== Constant and Type Definitions ================== */
 
 #define INLINE_STYLE_VIOLATION_OBSERVER_TOPIC \
   "violated base restriction: Inline Stylesheets will not apply"
@@ -64,42 +64,42 @@ void CSP_LogMessage(const nsAString& aMessage, const nsACString& aSourceName,
 #define REQUIRE_TRUSTED_TYPES_FOR_SCRIPT_OBSERVER_TOPIC \
   "Type mismatch for injection sink"
 
-
-
-
-
-
-
-
+// these strings map to the CSPDirectives in nsIContentSecurityPolicy
+// NOTE: When implementing a new directive, you will need to add it here but
+// also add a corresponding entry to the constants in
+// nsIContentSecurityPolicy.idl and also create an entry for the new directive
+// in nsCSPDirective::toDomCSPStruct() and add it to CSPDictionaries.webidl.
+// Order of elements below important! Make sure it matches the order as in
+// nsIContentSecurityPolicy.idl
 static const char* CSPStrDirectives[] = {
-    "-error-",                    
-    "default-src",                
-    "script-src",                 
-    "object-src",                 
-    "style-src",                  
-    "img-src",                    
-    "media-src",                  
-    "frame-src",                  
-    "font-src",                   
-    "connect-src",                
-    "report-uri",                 
-    "frame-ancestors",            
-    "reflected-xss",              
-    "base-uri",                   
-    "form-action",                
-    "manifest-src",               
-    "upgrade-insecure-requests",  
-    "child-src",                  
-    "block-all-mixed-content",    
-    "sandbox",                    
-    "worker-src",                 
-    "script-src-elem",            
-    "script-src-attr",            
-    "style-src-elem",             
-    "style-src-attr",             
-    "require-trusted-types-for",  
-    "trusted-types",              
-    "report-to",                  
+    "-error-",                    // NO_DIRECTIVE
+    "default-src",                // DEFAULT_SRC_DIRECTIVE
+    "script-src",                 // SCRIPT_SRC_DIRECTIVE
+    "object-src",                 // OBJECT_SRC_DIRECTIVE
+    "style-src",                  // STYLE_SRC_DIRECTIVE
+    "img-src",                    // IMG_SRC_DIRECTIVE
+    "media-src",                  // MEDIA_SRC_DIRECTIVE
+    "frame-src",                  // FRAME_SRC_DIRECTIVE
+    "font-src",                   // FONT_SRC_DIRECTIVE
+    "connect-src",                // CONNECT_SRC_DIRECTIVE
+    "report-uri",                 // REPORT_URI_DIRECTIVE
+    "frame-ancestors",            // FRAME_ANCESTORS_DIRECTIVE
+    "reflected-xss",              // REFLECTED_XSS_DIRECTIVE
+    "base-uri",                   // BASE_URI_DIRECTIVE
+    "form-action",                // FORM_ACTION_DIRECTIVE
+    "manifest-src",               // MANIFEST_SRC_DIRECTIVE
+    "upgrade-insecure-requests",  // UPGRADE_IF_INSECURE_DIRECTIVE
+    "child-src",                  // CHILD_SRC_DIRECTIVE
+    "block-all-mixed-content",    // BLOCK_ALL_MIXED_CONTENT
+    "sandbox",                    // SANDBOX_DIRECTIVE
+    "worker-src",                 // WORKER_SRC_DIRECTIVE
+    "script-src-elem",            // SCRIPT_SRC_ELEM_DIRECTIVE
+    "script-src-attr",            // SCRIPT_SRC_ATTR_DIRECTIVE
+    "style-src-elem",             // STYLE_SRC_ELEM_DIRECTIVE
+    "style-src-attr",             // STYLE_SRC_ATTR_DIRECTIVE
+    "require-trusted-types-for",  // REQUIRE_TRUSTED_TYPES_FOR_DIRECTIVE
+    "trusted-types",              // TRUSTED_TYPES_DIRECTIVE
+    "report-to",                  // REPORT_TO_DIRECTIVE
 };
 
 inline const char* CSP_CSPDirectiveToString(CSPDirective aDir) {
@@ -126,19 +126,19 @@ enum CSPKeyword {
   FOR_EACH_CSP_KEYWORD(KEYWORD_ENUM)
 #undef KEYWORD_ENUM
 
-  
-  
+  // CSP_LAST_KEYWORD_VALUE always needs to be the last element in the enum
+  // because we use it to calculate the size for the char* array.
   CSP_LAST_KEYWORD_VALUE
 };
 
-
+// The keywords, in UTF-8 form.
 static const char* gCSPUTF8Keywords[] = {
 #define KEYWORD_UTF8_LITERAL(id_, string_) string_,
     FOR_EACH_CSP_KEYWORD(KEYWORD_UTF8_LITERAL)
 #undef KEYWORD_UTF8_LITERAL
 };
 
-
+// The keywords, in UTF-16 form.
 static const char16_t* gCSPUTF16Keywords[] = {
 #define KEYWORD_UTF16_LITERAL(id_, string_) u"" string_,
     FOR_EACH_CSP_KEYWORD(KEYWORD_UTF16_LITERAL)
@@ -148,7 +148,7 @@ static const char16_t* gCSPUTF16Keywords[] = {
 #undef FOR_EACH_CSP_KEYWORD
 
 inline const char* CSP_EnumToUTF8Keyword(enum CSPKeyword aKey) {
-  
+  // Make sure all elements in enum CSPKeyword got added to gCSPUTF8Keywords.
   static_assert((sizeof(gCSPUTF8Keywords) / sizeof(gCSPUTF8Keywords[0]) ==
                  CSP_LAST_KEYWORD_VALUE),
                 "CSP_LAST_KEYWORD_VALUE != length(gCSPUTF8Keywords)");
@@ -161,7 +161,7 @@ inline const char* CSP_EnumToUTF8Keyword(enum CSPKeyword aKey) {
 }
 
 inline const char16_t* CSP_EnumToUTF16Keyword(enum CSPKeyword aKey) {
-  
+  // Make sure all elements in enum CSPKeyword got added to gCSPUTF16Keywords.
   static_assert((sizeof(gCSPUTF16Keywords) / sizeof(gCSPUTF16Keywords[0]) ==
                  CSP_LAST_KEYWORD_VALUE),
                 "CSP_LAST_KEYWORD_VALUE != length(gCSPUTF16Keywords)");
@@ -190,7 +190,7 @@ nsresult CSP_AppendCSPFromHeader(nsIContentSecurityPolicy* aCsp,
                                  const nsAString& aHeaderValue,
                                  bool aReportOnly);
 
-
+/* =============== Helpers ================== */
 
 already_AddRefed<nsIContentSecurityPolicy> CSP_CreateFromHeader(
     const nsAString& aHeaderValue, nsIURI* aSelfURI,
@@ -215,10 +215,10 @@ bool CSP_ShouldURIInheritCSP(nsIURI* aURI);
 void CSP_ApplyMetaCSPToDoc(mozilla::dom::Document& aDoc,
                            const nsAString& aPolicyStr);
 
-
+// Checks if the URI is "chrome://browser/content/browser.xhtml"
 bool CSP_IsBrowserXHTML(nsIURI* aURI);
 
-
+/* =============== nsCSPSrc ================== */
 
 class nsCSPBaseSrc {
  public:
@@ -231,6 +231,7 @@ class nsCSPBaseSrc {
   virtual void toString(nsAString& outStr) const = 0;
 
   virtual bool isReportSample() const { return false; }
+  virtual bool isSelf() const { return false; }
 
   virtual bool isHash() const { return false; }
   virtual bool isUrlHash() const { return false; }
@@ -239,7 +240,7 @@ class nsCSPBaseSrc {
   virtual bool isTrustedTypesDirectivePolicyName() const { return false; }
 };
 
-
+/* =============== nsCSPSchemeSrc ============ */
 
 class nsCSPSchemeSrc : public nsCSPBaseSrc {
  public:
@@ -257,7 +258,7 @@ class nsCSPSchemeSrc : public nsCSPBaseSrc {
   nsString mScheme;
 };
 
-
+/* =============== nsCSPHostSrc ============== */
 
 class nsCSPHostSrc : public nsCSPBaseSrc {
  public:
@@ -268,6 +269,8 @@ class nsCSPHostSrc : public nsCSPBaseSrc {
                bool aUpgradeInsecure) const override;
   bool visit(nsCSPSrcVisitor* aVisitor) const override;
   void toString(nsAString& outStr) const override;
+
+  bool isSelf() const override { return mGeneratedFromSelfKeyword; }
 
   void setScheme(const nsAString& aScheme);
   void setPort(const nsAString& aPort);
@@ -302,7 +305,7 @@ class nsCSPHostSrc : public nsCSPBaseSrc {
   mutable bool mWithinFrameAncstorsDir;
 };
 
-
+/* =============== nsCSPKeywordSrc ============ */
 
 class nsCSPKeywordSrc : public nsCSPBaseSrc {
  public:
@@ -324,11 +327,11 @@ class nsCSPKeywordSrc : public nsCSPBaseSrc {
   CSPKeyword mKeyword;
 };
 
+/* =============== nsCSPNonceSource =========== */
 
-
-
-
-
+// The prefix of a nonce-source expression, e.g. 'nonce-abc'. It's not a
+// keyword-source, see the grammar in
+// https://w3c.github.io/webappsec-csp/#framework-directive-source-list.
 inline constexpr nsLiteralString kCSPNonceSourcePrefix = u"'nonce-"_ns;
 
 class nsCSPNonceSrc : public nsCSPBaseSrc {
@@ -347,30 +350,30 @@ class nsCSPNonceSrc : public nsCSPBaseSrc {
   nsString mNonce;
 };
 
+/* =============== CSPHashDigestsCache ============ */
 
-
-
-
-
+// Caches the digests of a value, for matching it against hash expressions.
+// Each digest is computed when first needed, so the value is hashed once per
+// algorithm, rather than once per expression. The value must outlive it.
 class MOZ_STACK_CLASS CSPHashDigestsCache {
  public:
   explicit CSPHashDigestsCache(const nsACString& aValue) : mValue(aValue) {}
 
-  
-  
-  
+  // Returns the base64 encoding of the digest of the value with aAlgorithm,
+  // one of kAlgorithms, computing it if needed, or Nothing() if it isn't one
+  // or the digest can't be computed.
   mozilla::Maybe<const nsCString&> GetOrComputeDigest(
       const nsAString& aAlgorithm);
 
  private:
-  
+  // The algorithms of hash expressions.
   static constexpr const char* kAlgorithms[] = {"sha256", "sha384", "sha512"};
 
   const nsACString& mValue;
   mozilla::Maybe<nsCString> mDigests[std::size(kAlgorithms)];
 };
 
-
+/* =============== nsCSPHashSrcBase ============ */
 
 class nsCSPHashSrcBase : public nsCSPBaseSrc {
  protected:
@@ -386,8 +389,8 @@ class nsCSPHashSrcBase : public nsCSPBaseSrc {
 
   inline void getHash(nsAString& outStr) const { outStr.Assign(mHash); };
 
-  
-  
+  // Whether the digest of aCache's value with this expression's algorithm is
+  // identical to this expression's hash.
   bool matchesDigestOf(CSPHashDigestsCache& aCache) const;
 
  protected:
@@ -395,7 +398,7 @@ class nsCSPHashSrcBase : public nsCSPBaseSrc {
   nsString mHash;
 };
 
-
+/* =============== nsCSPHashSrc ============ */
 
 class nsCSPHashSrc final : public nsCSPHashSrcBase {
  public:
@@ -407,14 +410,14 @@ class nsCSPHashSrc final : public nsCSPHashSrcBase {
   bool isHash() const final { return true; }
 };
 
+/* =============== nsCSPUrlHashSrc ============ */
 
-
-
-
-
-
-
-
+// A url-hash-source, e.g. 'url-sha256-...', which allows script requests by
+// the hash of their URL. See https://github.com/w3c/webappsec-csp/pull/784.
+//
+// It's a separate grammar from hash-source: it never matches inline content
+// and isn't a hash for the purposes of isHash(), so it doesn't disable
+// 'unsafe-inline' or count as integrity metadata.
 class nsCSPUrlHashSrc final : public nsCSPHashSrcBase {
  public:
   nsCSPUrlHashSrc(const nsAString& aAlgorithm, const nsAString& aHash)
@@ -425,7 +428,7 @@ class nsCSPUrlHashSrc final : public nsCSPHashSrcBase {
   bool isUrlHash() const final { return true; }
 };
 
-
+/* =============== nsCSPReportURI ============ */
 
 class nsCSPReportURI : public nsCSPBaseSrc {
  public:
@@ -439,7 +442,7 @@ class nsCSPReportURI : public nsCSPBaseSrc {
   nsCOMPtr<nsIURI> mReportURI;
 };
 
-
+/* =============== nsCSPGroup ============ */
 
 class nsCSPGroup : public nsCSPBaseSrc {
  public:
@@ -453,7 +456,7 @@ class nsCSPGroup : public nsCSPBaseSrc {
   nsString mGroup;
 };
 
-
+/* =============== nsCSPSandboxFlags ================== */
 
 class nsCSPSandboxFlags : public nsCSPBaseSrc {
  public:
@@ -467,7 +470,7 @@ class nsCSPSandboxFlags : public nsCSPBaseSrc {
   nsString mFlags;
 };
 
-
+/* =============== nsCSPRequireTrustedTypesForDirectiveValue =============== */
 
 class nsCSPRequireTrustedTypesForDirectiveValue : public nsCSPBaseSrc {
  public:
@@ -481,7 +484,7 @@ class nsCSPRequireTrustedTypesForDirectiveValue : public nsCSPBaseSrc {
   const nsString mValue;
 };
 
-
+/* =============== nsCSPTrustedTypesDirectiveExpression =============== */
 
 class nsCSPTrustedTypesDirectivePolicyName : public nsCSPBaseSrc {
  public:
@@ -512,7 +515,7 @@ class nsCSPTrustedTypesDirectiveInvalidToken : public nsCSPBaseSrc {
   const nsString mInvalidToken;
 };
 
-
+/* =============== nsCSPSrcVisitor ================== */
 
 class nsCSPSrcVisitor {
  public:
@@ -533,43 +536,43 @@ class nsCSPSrcVisitor {
   virtual ~nsCSPSrcVisitor() = default;
 };
 
-
+/* =============== nsCSPDirective ============= */
 
 class nsCSPDirective {
  public:
   explicit nsCSPDirective(CSPDirective aDirective);
   virtual ~nsCSPDirective();
 
-  
-  
-  
-  
-  
-  
+  // aOriginalURIIfRedirect is the URI the request started out with if it was
+  // redirected, null otherwise.
+  //
+  // TODO: Go back to a "was redirected" flag once url hashes match the URL
+  // string a request was made with, which doesn't change on redirects. See
+  // bug 2087026.
   virtual bool permits(CSPDirective aDirective, nsILoadInfo* aLoadInfo,
                        nsIURI* aUri, nsIURI* aOriginalURIIfRedirect,
                        bool aReportOnly, bool aUpgradeInsecure) const;
   virtual bool allows(enum CSPKeyword aKeyword) const;
-  
+  // Whether a nonce-source expression allows an element with the nonce aNonce.
   bool allowsByNonce(const nsAString& aNonce) const;
-  
+  // Whether a hash-source expression allows aContent by its hash.
   bool allowsByHash(const nsAString& aContent) const;
   bool allowsAllInlineBehavior(CSPDirective aDir) const;
 
-  
-  
+  // Implements step 2.1 to 2.7 of
+  // <https://w3c.github.io/trusted-types/dist/spec/#should-block-create-policy>.
   bool ShouldCreateViolationForNewTrustedTypesPolicy(
       const nsAString& aPolicyName,
       const nsTArray<nsString>& aCreatedPolicyNames) const;
 
-  
-  
+  // Implements step 2.1 to 2.4 of
+  // <https://w3c.github.io/trusted-types/dist/spec/#abstract-opdef-does-sink-type-require-trusted-types>.
   bool AreTrustedTypesForSinkGroupRequired(const nsAString& aSinkGroup) const;
 
   virtual void toString(nsAString& outStr) const;
   void toDomCSPStruct(mozilla::dom::CSP& outCSP) const;
 
-  
+  // Takes ownership of the passed sources.
   virtual void addSrcs(const nsTArray<nsCSPBaseSrc*>& aSrcs) {
     mSrcs = aSrcs.Clone();
   }
@@ -588,6 +591,10 @@ class nsCSPDirective {
 
   bool hasReportSampleKeyword() const;
 
+  // Whether this base-uri directive allows only 'none' or 'self', optionally
+  // with 'report-sample', as a strict CSP requires.
+  bool isStrict() const;
+
  private:
   bool ContainsTrustedTypesDirectivePolicyName(
       const nsAString& aPolicyName) const;
@@ -597,14 +604,14 @@ class nsCSPDirective {
   nsTArray<nsCSPBaseSrc*> mSrcs;
 };
 
+/* =============== nsCSPChildSrcDirective ============= */
 
-
-
-
-
-
-
-
+/*
+ * In CSP 3 child-src is deprecated. For backwards compatibility
+ * child-src needs to restrict:
+ *   (*) frames, in case frame-src is not expicitly specified
+ *   (*) workers, in case worker-src is not expicitly specified
+ */
 class nsCSPChildSrcDirective : public nsCSPDirective {
  public:
   explicit nsCSPChildSrcDirective(CSPDirective aDirective);
@@ -621,13 +628,13 @@ class nsCSPChildSrcDirective : public nsCSPDirective {
   bool mRestrictWorkers;
 };
 
+/* =============== nsCSPScriptSrcDirective ============= */
 
-
-
-
-
-
-
+/*
+ * In CSP 3 worker-src restricts workers, for backwards compatibily
+ * script-src has to restrict workers as the ultimate fallback if
+ * neither worker-src nor child-src is present in a CSP.
+ */
 class nsCSPScriptSrcDirective : public nsCSPDirective {
  public:
   explicit nsCSPScriptSrcDirective(CSPDirective aDirective);
@@ -645,12 +652,12 @@ class nsCSPScriptSrcDirective : public nsCSPDirective {
   bool mRestrictScriptAttr = false;
 };
 
+/* =============== nsCSPStyleSrcDirective ============= */
 
-
-
-
-
-
+/*
+ * In CSP 3 style-src is use as a fallback for style-src-elem and
+ * style-src-attr.
+ */
 class nsCSPStyleSrcDirective : public nsCSPDirective {
  public:
   explicit nsCSPStyleSrcDirective(CSPDirective aDirective);
@@ -666,7 +673,7 @@ class nsCSPStyleSrcDirective : public nsCSPDirective {
   bool mRestrictStyleAttr = false;
 };
 
-
+/* =============== nsBlockAllMixedContentDirective === */
 
 class nsBlockAllMixedContentDirective : public nsCSPDirective {
  public:
@@ -692,37 +699,37 @@ class nsBlockAllMixedContentDirective : public nsCSPDirective {
   void getDirName(nsAString& outStr) const override;
 };
 
+/* =============== nsUpgradeInsecureDirective === */
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*
+ * Upgrading insecure requests includes the following actors:
+ * (1) CSP:
+ *     The CSP implementation allowlists the http-request
+ *     in case the policy is executed in enforcement mode.
+ *     The CSP implementation however does not allow http
+ *     requests to succeed if executed in report-only mode.
+ *     In such a case the CSP implementation reports the
+ *     error back to the page.
+ *
+ * (2) MixedContent:
+ *     The evalution of MixedContent allowlists all http
+ *     requests with the promise that the http requests
+ *     gets upgraded to https before any data is fetched
+ *     from the network.
+ *
+ * (3) CORS:
+ *     Does not consider the http request to be of a
+ *     different origin in case the scheme is the only
+ *     difference in otherwise matching URIs.
+ *
+ * (4) nsHttpChannel:
+ *     Before connecting, the channel gets redirected
+ *     to use https.
+ *
+ * (5) WebSocketChannel:
+ *     Similar to the httpChannel, the websocketchannel
+ *     gets upgraded from ws to wss.
+ */
 class nsUpgradeInsecureDirective : public nsCSPDirective {
  public:
   explicit nsUpgradeInsecureDirective(CSPDirective aDirective);
@@ -747,7 +754,7 @@ class nsUpgradeInsecureDirective : public nsCSPDirective {
   void getDirName(nsAString& outStr) const override;
 };
 
-
+/* =============== nsCSPPolicy ================== */
 
 class nsCSPPolicy {
  public:
@@ -788,8 +795,8 @@ class nsCSPPolicy {
 
   inline void setReportOnlyFlag(bool aFlag) { mReportOnly = aFlag; }
 
-  
-  
+  // Related to https://w3c.github.io/webappsec-csp/#policy-disposition.
+  // @return true if disposition is "report", false otherwise.
   inline bool getReportOnlyFlag() const { return mReportOnly; }
 
   enum class Disposition { Enforce, Report };
@@ -817,27 +824,27 @@ class nsCSPPolicy {
 
   bool allowsAllInlineBehavior(CSPDirective aDir) const;
 
-  
-  
-  
+  // Bug 2072122: Trusted Types readiness experiment only, to be removed.
+  // Whether this is a strict CSP: the directive governing script elements
+  // contains 'strict-dynamic' and base-uri is 'none' or 'self'.
   bool isStrict() const;
 
-  
-
-
-
-
-
-
-
+  /*
+   * Implements step 2.1 to 2.7 of
+   * <https://w3c.github.io/trusted-types/dist/spec/#should-block-create-policy>.
+   * and returns the result of "createViolation".
+   *
+   * @param aCreatedPolicyNames The already created policy names.
+   * @return true if a violation for aPolicyName should be created.
+   */
   bool ShouldCreateViolationForNewTrustedTypesPolicy(
       const nsAString& aPolicyName,
       const nsTArray<nsString>& aCreatedPolicyNames) const;
 
-  
-
-
-
+  /**
+   * Implements step 2.1 to 2.4 of
+   * <https://w3c.github.io/trusted-types/dist/spec/#abstract-opdef-does-sink-type-require-trusted-types>.
+   */
   bool AreTrustedTypesForSinkGroupRequired(const nsAString& aSinkGroup) const;
 
  private:
@@ -849,4 +856,4 @@ class nsCSPPolicy {
   bool mDeliveredViaMetaTag;
 };
 
-#endif 
+#endif /* nsCSPUtils_h_ */

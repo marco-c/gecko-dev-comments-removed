@@ -14,6 +14,10 @@ const STRICT_CSPS = {
     "Content-Security-Policy",
     "script-src 'nonce-n' 'strict-dynamic'; base-uri 'self'",
   ],
+  selfplus: [
+    "Content-Security-Policy",
+    "script-src 'nonce-n' 'strict-dynamic'; base-uri 'self' https://example.org",
+  ],
 };
 
 // "plain" pages have no script at all, "empty" ones an empty script element,
@@ -65,8 +69,11 @@ function handleRequest(request, response) {
   const script = SCRIPTS[params.get("script")];
   const handler = params.has("handler") ? ` onload="0"` : "";
   const type = params.has("module") ? ` type="module"` : "";
+  const frame = params.has("frame")
+    ? `<iframe src="?csp=none&script=${params.get("frame")}"></iframe>`
+    : "";
   response.write(
-    `<!DOCTYPE html><html><body${handler}>${
+    `<!DOCTYPE html><html><body${handler}>${frame}${
       script === null ? "" : `<script nonce="n"${type}>${script}</script>`
     }</body></html>`
   );
