@@ -7383,11 +7383,14 @@ static bool PromiseThenNewPromiseCapability(
 
   
   
+  
   Rooted<PromiseCapability> resultCapability(cx);
-  if (!PromiseThenNewPromiseCapability(
-          cx, promise, CreateDependentPromise::SkipIfCtorUnobservable,
-          &resultCapability)) {
-    return false;
+  if (!IsPromiseWithDefaultProperties(promise, cx)) {
+    if (!PromiseThenNewPromiseCapability(
+            cx, promise, CreateDependentPromise::SkipIfCtorUnobservable,
+            &resultCapability)) {
+      return false;
+    }
   }
 
   
