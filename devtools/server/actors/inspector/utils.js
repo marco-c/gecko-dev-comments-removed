@@ -74,7 +74,8 @@ const getNodeDisplayName = function (rawNode) {
   const { implementedPseudoElement } = rawNode;
   if (implementedPseudoElement) {
     if (
-      implementedPseudoElement.startsWith("::view-transition") &&
+      (implementedPseudoElement.startsWith("::view-transition") ||
+        implementedPseudoElement === "::picker") &&
       rawNode.hasAttribute("name")
     ) {
       return `${implementedPseudoElement}(${rawNode.getAttribute("name")})`;
@@ -188,11 +189,10 @@ function getTreeWalkerFilter(options) {
       node.isNativeAnonymous &&
       !isInXULDocument(node)
     ) {
-      const nodeTypeAttribute = node.getAttribute && node.getAttribute("type");
       
       
       
-      if (nodeTypeAttribute === ":-moz-snapshot-containing-block") {
+      if (isViewTransitionSnapshotContainingBlockNode(node)) {
         
         
         return nodeFilterConstants.FILTER_ACCEPT_CHILDREN;
@@ -200,8 +200,8 @@ function getTreeWalkerFilter(options) {
 
       
       if (
-        nodeTypeAttribute &&
-        nodeTypeAttribute.startsWith(":view-transition")
+        node.implementedPseudoElement &&
+        node.implementedPseudoElement.startsWith("::view-transition")
       ) {
         return nodeFilterConstants.FILTER_ACCEPT;
       }
@@ -234,6 +234,10 @@ function isWhitespaceTextNode(node) {
 
 function isCommentNode(node) {
   return node.nodeType === Node.COMMENT_NODE;
+}
+
+function isViewTransitionSnapshotContainingBlockNode(node) {
+  return node.implementedPseudoElement === "::-moz-snapshot-containing-block";
 }
 
 
@@ -599,6 +603,7 @@ function isDocumentReady(document) {
 
 module.exports = {
   isDocumentReady,
+  isViewTransitionSnapshotContainingBlockNode,
   isWhitespaceTextNode,
   findGridParentContainerForNode,
   getBackgroundColor,

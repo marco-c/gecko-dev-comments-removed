@@ -47,6 +47,7 @@ loader.lazyRequireGetter(
   [
     "findGridParentContainerForNode",
     "isNodeDead",
+    "isViewTransitionSnapshotContainingBlockNode",
     "nodeDocument",
     "getTreeWalkerFilter",
   ],
@@ -2466,7 +2467,16 @@ class WalkerActor extends Actor {
 
   onAnonymousrootremoved(event) {
     const root = event.target;
-    const parent = this._anonParents.get(root);
+    let parent = this._anonParents.get(root);
+
+    
+    
+    
+    
+    if (!parent && isViewTransitionSnapshotContainingBlockNode(root)) {
+      
+      parent = root.ownerDocument.documentElement;
+    }
     if (!parent) {
       return;
     }
