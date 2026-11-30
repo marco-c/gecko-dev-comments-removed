@@ -1,0 +1,11 @@
+
+
+
+
+import type { DevToolsSettingsLocalMode } from "./devtools-settings-local-mode.mjs";
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "devtools-settings-local-mode": DevToolsSettingsLocalMode;
+  }
+}
