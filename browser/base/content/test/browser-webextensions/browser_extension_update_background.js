@@ -45,6 +45,13 @@ add_setup(async function () {
       
       ["extensions.install.requireBuiltInCerts", false],
       ["extensions.update.requireBuiltInCerts", false],
+
+      
+      
+      [
+        "app.update.lastUpdateTime.addon-background-update-timer",
+        Math.round(Date.now() / 1000),
+      ],
     ],
   });
 

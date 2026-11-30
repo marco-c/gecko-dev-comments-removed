@@ -60,6 +60,13 @@ async function testNoPrompt(origUrl, id) {
         "extensions.update.background.url",
         `${BASE}/browser_webext_update.json`,
       ],
+
+      
+      
+      [
+        "app.update.lastUpdateTime.addon-background-update-timer",
+        Math.round(Date.now() / 1000),
+      ],
     ],
   });
   Services.fog.testResetFOG();
