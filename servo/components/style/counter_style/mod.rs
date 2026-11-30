@@ -590,15 +590,25 @@ impl Parse for CounterRanges {
         let ranges = input.parse_comma_separated(|input| {
             let start = parse_bound(context, input)?;
             let end = parse_bound(context, input)?;
-            if let (CounterBound::Integer(s), CounterBound::Integer(e)) = (&start, &end) {
-                
-                
-                let s = s.resolve();
-                let e = e.resolve();
-                if s.is_none() || e.is_none() || s.unwrap() > e.unwrap() {
-                    return Err(ParseError::custom(StyleParseErrorKind::UnspecifiedError));
-                }
+
+            
+            
+            match (&start, &end) {
+                (CounterBound::Integer(s), CounterBound::Integer(e)) => {
+                    let s = s.resolve();
+                    let e = e.resolve();
+                    if s.is_none() || e.is_none() || s.unwrap() > e.unwrap() {
+                        return Err(ParseError::custom(StyleParseErrorKind::UnspecifiedError));
+                    }
+                },
+                (CounterBound::Integer(i), _) | (_, CounterBound::Integer(i)) => {
+                    if i.resolve().is_none() {
+                        return Err(ParseError::custom(StyleParseErrorKind::UnspecifiedError));
+                    }
+                },
+                _ => {}
             }
+
             Ok(CounterRange { start, end })
         })?;
 

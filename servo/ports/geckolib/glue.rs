@@ -4275,14 +4275,14 @@ pub unsafe extern "C" fn Servo_CounterStyleRule_IsInRange(
         let in_range = range.0.iter().any(|r| {
             if let CounterBound::Integer(start) = &r.start {
                 
-                if start.get().unwrap() > ordinal {
+                if start.resolve().unwrap() > ordinal {
                     return false;
                 }
             }
 
             if let CounterBound::Integer(end) = &r.end {
                 
-                if end.get().unwrap() < ordinal {
+                if end.resolve().unwrap() < ordinal {
                     return false;
                 }
             }
