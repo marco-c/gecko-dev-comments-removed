@@ -4,10 +4,19 @@
 
 "use strict";
 
-const { LocalizationHelper } = require("resource://devtools/shared/l10n.js");
-const helper = new LocalizationHelper(
-  "devtools/shared/locales/webconsole.properties"
-);
+let localization;
+function getLocalization() {
+  if (!localization) {
+    localization = new Localization(
+      [
+        "devtools/shared/webconsole.ftl",
+        "devtools/shared/webconsole-commands.ftl",
+      ],
+      true
+    );
+  }
+  return localization;
+}
 
 let dateFormatter;
 let timestampFormatter;
@@ -66,13 +75,9 @@ const l10n = {
 
 
 
-  getStr(name) {
-    try {
-      return helper.getStr(name);
-    } catch (ex) {
-      console.error("Failed to get string: " + name);
-      throw ex;
-    }
+
+  getStr(id, args) {
+    return getLocalization().formatValueSync(id, args);
   },
 
   
@@ -83,16 +88,13 @@ const l10n = {
 
 
 
-
-
-
-  getFormatStr(name, array) {
-    try {
-      return helper.getFormatStr(name, ...array);
-    } catch (ex) {
-      console.error("Failed to format string: " + name);
-      throw ex;
+  getAttributes(id) {
+    const [message] = getLocalization().formatMessagesSync([{ id }]);
+    const attributes = {};
+    for (const { name, value } of message?.attributes || []) {
+      attributes[name] = value;
     }
+    return attributes;
   },
 };
 
