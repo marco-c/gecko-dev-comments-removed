@@ -332,7 +332,7 @@ void nsRubyBaseContainerFrame::Reflow(nsPresContext* aPresContext,
     
     
     
-    lineLayout->Init(nullptr, reflowInput->GetLineHeight(), -1, nullptr);
+    lineLayout->Init(nullptr, reflowInput->GetLineHeight(), -1);
     reflowInput->mLineLayout = lineLayout;
 
     

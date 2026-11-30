@@ -38,19 +38,11 @@ class nsLineLayout {
     MOZ_ASSERT(!mRootSpan, "bad line-layout user");
   }
 
-  
-
-
-
-
-
   void Init(BlockReflowState* aState, nscoord aMinLineBSize,
-            int32_t aLineNumber,
-            nsTArray<const nsIFrame*>* aDisabledNegativeMarginsTracker) {
+            int32_t aLineNumber) {
     mBlockRS = aState;
     mMinLineBSize = aMinLineBSize;
     mLineNumber = aLineNumber;
-    mDisabledNegativeMargins = aDisabledNegativeMarginsTracker;
   }
 
   int32_t GetLineNumber() const { return mLineNumber; }
@@ -342,38 +334,6 @@ class nsLineLayout {
 
   nscoord GetCurrentICoord() { return mCurrentSpan->mICoord; }
 
-  bool CurrentSpanCanWrap() const { return !mCurrentSpan->mNoWrap; }
-
-  nscoord GetCurrentSpanISize() const {
-    return mCurrentSpan->mLastFrame
-               ? (mCurrentSpan->mICoord - mCurrentSpan->mIStart)
-               : 0;
-  }
-
-  
-
-
-
-  bool CanApplyNegativeMargin(const nsIFrame* aFrame) {
-    nsTArray<const nsIFrame*>* disabled =
-        GetOutermostLineLayout()->mDisabledNegativeMargins;
-    return disabled && !disabled->Contains(aFrame);
-  }
-  
-
-
-
-
-  void DisableNegativeMargin(const nsIFrame* aFrame) {
-    nsLineLayout* outermost = GetOutermostLineLayout();
-    MOZ_ASSERT(outermost->mDisabledNegativeMargins);
-    outermost->mDisabledNegativeMargins->AppendElement(aFrame);
-    outermost->mNeedsRedoForNegativeMargin = true;
-  }
-  bool NeedsRedoForNegativeMargin() const {
-    return mNeedsRedoForNegativeMargin;
-  }
-
   void SetSuppressLineWrap(bool aEnabled) { mSuppressLineWrap = aEnabled; }
 
   
@@ -644,10 +604,6 @@ class nsLineLayout {
   bool mHasRuby : 1;
   bool mSuppressLineWrap : 1;
   bool mUsedOverflowWrap : 1;
-  bool mNeedsRedoForNegativeMargin : 1;
-
-  
-  nsTArray<const nsIFrame*>* mDisabledNegativeMargins = nullptr;
 
   int32_t mSpanDepth = 0;
 #ifdef DEBUG
