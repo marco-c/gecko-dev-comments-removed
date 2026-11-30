@@ -69,18 +69,6 @@ inline nsresult NS_DomainToDisplayAndASCII(const nsACString& aDomain,
                                                       &aASCII);
 }
 
-
-
-static bool IsAsciiDomainWithoutForbiddenCodePoints(const nsACString& aHost) {
-  for (char c : aHost.View()) {
-    uint8_t b = static_cast<uint8_t>(c);
-    if (b <= 0x20 || b >= 0x7F || strchr("%#/:<>?@[\\]^|", c)) {
-      return false;
-    }
-  }
-  return true;
-}
-
 namespace mozilla {
 namespace net {
 
@@ -1254,11 +1242,6 @@ nsresult nsStandardURL::CheckIfHostIsAscii() {
   nsAutoCString displayHost;
   
   rv = NS_DomainToDisplayAllowAnyGlyphfulASCII(Host(), displayHost);
-  if (NS_FAILED(rv) && IsAsciiDomainWithoutForbiddenCodePoints(Host())) {
-    
-    mDisplayHost.Truncate();
-    return NS_OK;
-  }
   if (NS_FAILED(rv)) {
     mDisplayHost.Truncate();
     mCheckedIfHostA = false;
