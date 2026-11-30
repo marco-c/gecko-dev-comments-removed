@@ -122,6 +122,11 @@ class BufferSurface {
   int GetFormatBPP() const;
   mozilla::gfx::ColorDepth GetColorDepth() const;
 
+  
+  
+  static mozilla::gfx::SurfaceFormat GetHWFormat(
+      mozilla::gfx::SurfaceFormat aSWFormat);
+
 #ifdef MOZ_WAYLAND
   int GetWLFormat() const;
 #endif
@@ -203,6 +208,9 @@ class BufferSurface {
   bool CanRecycle() const { return mCanRecycle && mPID; }
   void DisableRecycle() { mCanRecycle = false; }
 
+  
+  
+  bool HasValidYUVSize() const;
   bool SupportsDirectComposition();
 
  protected:
