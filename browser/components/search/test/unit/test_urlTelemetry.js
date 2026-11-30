@@ -240,6 +240,9 @@ async function testAdUrlClicked(serpUrl, adUrl, expectedAdKey, browser) {
   });
   
   
+  channel.loadFlags |= Ci.nsIChannel.LOAD_DOCUMENT_URI;
+  
+  
   let getChannelBrowserStub = sinon
     .stub(SearchSERPTelemetry._contentHandler, "_getChannelBrowser")
     .returns(browser);
