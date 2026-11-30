@@ -1050,9 +1050,10 @@ nsresult WorkerScriptLoader::LoadScript(
   
   
   if (!IsDebuggerScript()) {
-    JS::ModuleType moduleType = request->IsModuleRequest()
-                                    ? request->AsModuleRequest()->mModuleType
-                                    : JS::ModuleType::JavaScriptOrWasm;
+    Maybe<JS::ModuleType> moduleType;
+    if (request->IsModuleRequest()) {
+      moduleType = Some(request->AsModuleRequest()->mModuleType);
+    }
 
     bool requiresStrictMimeCheck =
         GetContentPolicyType(request) ==
