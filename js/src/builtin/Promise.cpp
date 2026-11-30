@@ -1945,6 +1945,18 @@ static bool Promise_then_impl(JSContext* cx, HandleValue promiseVal,
 
 
 
+static bool CanResolveWithBuiltinThenableJob(JSContext* cx, JSObject* promise,
+                                             JSObject* resolution,
+                                             const Value& thenVal) {
+  return resolution->is<PromiseObject>() && promise->is<PromiseObject>() &&
+         IsNativeFunction(thenVal, Promise_then) &&
+         thenVal.toObject().as<JSFunction>().realm() == cx->realm();
+}
+
+
+
+
+
 
 
 
@@ -2028,32 +2040,13 @@ static bool Promise_then_impl(JSContext* cx, HandleValue promiseVal,
   
   
   
-
-  
-  
-  
-  
-  
-  bool isBuiltinThen = false;
-  if (resolution->is<PromiseObject>() && promise->is<PromiseObject>() &&
-      IsNativeFunction(thenVal, Promise_then) &&
-      thenVal.toObject().as<JSFunction>().realm() == cx->realm()) {
-    isBuiltinThen = true;
+  if (CanResolveWithBuiltinThenableJob(cx, promise, resolution, thenVal)) {
+    return EnqueuePromiseResolveThenableBuiltinJob(cx, promise, resolution);
   }
 
-  if (!isBuiltinThen) {
-    RootedField<Value, 4> promiseVal(roots, ObjectValue(*promise));
-    if (!EnqueuePromiseResolveThenableJob(cx, promiseVal, resolutionVal,
-                                          thenVal)) {
-      return false;
-    }
-  } else {
-    if (!EnqueuePromiseResolveThenableBuiltinJob(cx, promise, resolution)) {
-      return false;
-    }
-  }
-
-  return true;
+  RootedField<Value, 4> promiseVal(roots, ObjectValue(*promise));
+  return EnqueuePromiseResolveThenableJob(cx, promiseVal, resolutionVal,
+                                          thenVal);
 }
 
 
@@ -9109,6 +9102,10 @@ void PromiseObject::dumpOwnStringContent(js::GenericPrinter& out) const {}
 #endif
 
 
+enum class AwaitStack {
+  OnlyAsyncFrame,
+  Empty,
+};
 
 
 
@@ -9123,30 +9120,50 @@ void PromiseObject::dumpOwnStringContent(js::GenericPrinter& out) const {}
 
 
 
-[[nodiscard]] bool js::CanSkipAwait(JSContext* cx, HandleValue val,
-                                    bool* canSkip) {
+
+
+
+
+
+
+
+
+
+
+
+template <AwaitStack Stack>
+[[nodiscard]] static bool CanSkipAwait(JSContext* cx, HandleValue val,
+                                       bool* canSkip) {
   if (!cx->canSkipEnqueuingJobs) {
     *canSkip = false;
     return true;
   }
 
-  
-  
-  Activation* act = cx->activation();
-  if (!act->enteredForGeneratorResume() || act->prev()) {
-    *canSkip = false;
-    return true;
-  }
+  if constexpr (Stack == AwaitStack::OnlyAsyncFrame) {
+    
+    
+    Activation* act = cx->activation();
+    if (!act->enteredForGeneratorResume() || act->prev()) {
+      *canSkip = false;
+      return true;
+    }
 
-  
+    
 #ifdef DEBUG
-  FrameIter iter(cx);
-  MOZ_ASSERT(!iter.done());
-  MOZ_ASSERT(iter.isFunctionFrame(), "CanSkipAwait is only used for functions");
-  MOZ_ASSERT(iter.calleeTemplate()->isAsync());
-  ++iter;
-  MOZ_ASSERT(iter.done());
+    FrameIter iter(cx);
+    MOZ_ASSERT(!iter.done());
+    MOZ_ASSERT(iter.isFunctionFrame(),
+               "CanSkipAwait is only used for functions");
+    MOZ_ASSERT(iter.calleeTemplate()->isAsync());
+    ++iter;
+    MOZ_ASSERT(iter.done());
 #endif
+  } else {
+    if (cx->activation()) {
+      *canSkip = false;
+      return true;
+    }
+  }
 
   
   
@@ -9196,13 +9213,24 @@ void PromiseObject::dumpOwnStringContent(js::GenericPrinter& out) const {}
   return true;
 }
 
-[[nodiscard]] bool js::ExtractAwaitValue(JSContext* cx, HandleValue val,
-                                         MutableHandleValue resolved) {
+[[nodiscard]] bool js::CanSkipAwaitFromOp(JSContext* cx, HandleValue val,
+                                          bool* canSkip) {
+  return CanSkipAwait<AwaitStack::OnlyAsyncFrame>(cx, val, canSkip);
+}
+
+[[nodiscard]] bool js::CanSkipAwaitAfterSuspend(JSContext* cx, HandleValue val,
+                                                bool* canSkip) {
+  return CanSkipAwait<AwaitStack::Empty>(cx, val, canSkip);
+}
+
+template <AwaitStack Stack>
+[[nodiscard]] static bool ExtractAwaitValue(JSContext* cx, HandleValue val,
+                                            MutableHandleValue resolved) {
 
 
 #ifdef DEBUG
   bool canSkip;
-  if (!CanSkipAwait(cx, val, &canSkip)) {
+  if (!CanSkipAwait<Stack>(cx, val, &canSkip)) {
     return false;
   }
   MOZ_ASSERT(canSkip == true);
@@ -9224,6 +9252,16 @@ void PromiseObject::dumpOwnStringContent(js::GenericPrinter& out) const {}
   }
 
   return true;
+}
+
+[[nodiscard]] bool js::ExtractAwaitValueFromOp(JSContext* cx, HandleValue val,
+                                               MutableHandleValue resolved) {
+  return ExtractAwaitValue<AwaitStack::OnlyAsyncFrame>(cx, val, resolved);
+}
+
+[[nodiscard]] bool js::ExtractAwaitValueAfterSuspend(
+    JSContext* cx, HandleValue val, MutableHandleValue resolved) {
+  return ExtractAwaitValue<AwaitStack::Empty>(cx, val, resolved);
 }
 
 
