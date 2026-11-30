@@ -82,4 +82,16 @@ this.builtinWidget = class extends ExtensionAPI {
       WidgetManager.unregister(extension.id);
     }
   }
+
+  
+
+
+
+
+  static onUninstall(id) {
+    
+    if (WidgetManager.hasWidgetPreferences(id)) {
+      WidgetManager.cleanupPrefs(id);
+    }
+  }
 };
