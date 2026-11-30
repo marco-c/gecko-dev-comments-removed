@@ -4,6 +4,7 @@
 
 package org.mozilla.fenix.components.usecases.fake
 
+import android.net.Uri
 import mozilla.components.concept.engine.prompt.ShareData
 import org.mozilla.fenix.components.share.ShareSheetChooserAction
 import org.mozilla.fenix.components.share.ShareSheetLauncher
@@ -26,6 +27,8 @@ class FakeShareSheetLauncher : ShareSheetLauncher {
         val isPrivate: Boolean,
         val subject: String?,
         val chooserActions: List<ShareSheetChooserAction> = listOf(),
+        val thumbnailUri: Uri? = null,
+        val text: String? = null,
     )
 
     val urlShares: MutableList<UrlShare> = mutableListOf()
@@ -48,8 +51,10 @@ class FakeShareSheetLauncher : ShareSheetLauncher {
         items: List<ShareData>,
         isPrivate: Boolean,
         subject: String?,
+        text: String?,
         chooserActions: List<ShareSheetChooserAction>,
+        thumbnailUri: Uri?,
     ) {
-        itemsShares += ItemsShare(items, isPrivate, subject, chooserActions)
+        itemsShares += ItemsShare(items, isPrivate, subject, chooserActions, thumbnailUri, text)
     }
 }
