@@ -340,9 +340,16 @@ add_task(async function test_menu_onInstalled() {
     "correct error creating menu"
   );
 
+  
+  
+  promisePersistedMenusUpdated = TestUtils.topicObserved(
+    "webext-persisted-menus-updated"
+  );
+
   extension.sendMessage("removemenu");
   await extension.awaitMessage("updated");
   await extension.terminateBackground();
+  await promisePersistedMenusUpdated;
 
   
   await expectExtensionMenus(extension, [
