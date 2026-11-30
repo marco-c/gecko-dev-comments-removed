@@ -188,7 +188,7 @@ def build_tooling_document(
     records.extend(crates)
     dependencies.update(crate_edges)
     if kinds:
-        log(f"{len(crates)} test and tooling crates.")
+        log(f"{len(crates)} build, test and tooling crates.")
     elif strict:
         raise SbomError(
             "cargo metadata unavailable; tooling crates cannot be told apart."
@@ -283,12 +283,12 @@ def build_document(
     records.extend(crates)
 
     if kinds:
-        shipped = sum(1 for c in crates if {"normal", "build"} & set(c["kinds"]))
+        shipped = sum(1 for c in crates if "normal" in c["kinds"])
         log(
             f"{len(crates)} crates: {shipped} built into the product, "
             f"{len(crates) - shipped} not reached by cargo metadata; "
-            f"{len(tooling)} test and tooling crate(s) left to the build tooling "
-            "document.",
+            f"{len(tooling)} build, test and tooling crate(s) left to the build "
+            "tooling document.",
         )
     else:
         log(
