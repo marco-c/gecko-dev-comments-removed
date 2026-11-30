@@ -388,31 +388,19 @@ static MOZ_ALWAYS_INLINE bool MaybeEnterInterpreterTrampoline(JSContext* cx,
   if (jit::JitOptions.emitInterpreterEntryTrampoline &&
       cx->runtime()->hasJitRuntime()) {
     JSScript* script = state.script();
-    Zone* zone = script->zone();
-    jit::JitZone* jitZone = zone->getOrCreateJitZone(cx);
+    jit::JitZone* jitZone = script->zone()->getOrCreateJitZone(cx);
     if (!jitZone) {
       return false;
     }
 
-    jit::EntryTrampolineMap* map =
-        jitZone->getOrCreateInterpreterEntryMap(zone);
-    if (!map) {
-      ReportOutOfMemory(cx);
+    jit::JitCode* code =
+        jitZone->getOrCreateInterpreterEntryTrampoline(cx, script);
+    if (!code) {
       return false;
     }
 
     jit::JitRuntime* jitRuntime = cx->runtime()->jitRuntime();
-    auto ptr = map->lookupForAdd(script);
-    if (!ptr) {
-      jit::JitCode* code =
-          jitRuntime->generateEntryTrampolineForScript(cx, script);
-      if (!code || !map->relookupOrAdd(ptr, script, code)) {
-        ReportOutOfMemory(cx);
-        return false;
-      }
-    }
-
-    uint8_t* codeRaw = ptr->value()->raw();
+    uint8_t* codeRaw = code->raw();
     MOZ_ASSERT(codeRaw, "Should have a valid trampoline here.");
     
     codeRaw += jitRuntime->vmInterpreterEntryOffset();
@@ -455,6 +443,9 @@ bool js::RunScript(JSContext* cx, RunState& state) {
   MOZ_ASSERT(!cx->suppressGC);
 
   MOZ_ASSERT(cx->realm() == state.script()->realm());
+
+  
+  MOZ_RELEASE_ASSERT(!cx->realm()->handlingInterrupt());
 
   MOZ_DIAGNOSTIC_ASSERT(cx->realm()->isSystem() ||
                         cx->runtime()->allowContentJS());
@@ -2113,10 +2104,16 @@ bool MOZ_NEVER_INLINE JS_HAZ_JSNATIVE_CALLER js::Interpret(JSContext* cx,
     }
     END_CASE(DupAt)
 
-    CASE(SetRval) { POP_RETURN_VALUE(); }
+    CASE(SetRval) {
+      MOZ_ASSERT(!script->noScriptRval());
+      POP_RETURN_VALUE();
+    }
     END_CASE(SetRval)
 
-    CASE(GetRval) { PUSH_COPY(REGS.fp()->returnValue()); }
+    CASE(GetRval) {
+      MOZ_ASSERT(!script->noScriptRval());
+      PUSH_COPY(REGS.fp()->returnValue());
+    }
     END_CASE(GetRval)
 
     CASE(EnterWith) {
@@ -2247,7 +2244,8 @@ bool MOZ_NEVER_INLINE JS_HAZ_JSNATIVE_CALLER js::Interpret(JSContext* cx,
         
         
         MOZ_ASSERT(REGS.stackDepth() == 0 || JSOp(*REGS.pc) == JSOp::Await ||
-                   JSOp(*REGS.pc) == JSOp::Yield);
+                   JSOp(*REGS.pc) == JSOp::Yield ||
+                   JSOp(*REGS.pc) == JSOp::AwaitThenYield);
       }
       goto exit;
     }
@@ -3782,7 +3780,7 @@ bool MOZ_NEVER_INLINE JS_HAZ_JSNATIVE_CALLER js::Interpret(JSContext* cx,
       
       bool canSkip = false;
       if (REGS.fp() == activation.entryFrame()) {
-        if (!CanSkipAwait(cx, val, &canSkip)) {
+        if (!CanSkipAwaitFromOp(cx, val, &canSkip)) {
           goto error;
         }
       }
@@ -3796,7 +3794,7 @@ bool MOZ_NEVER_INLINE JS_HAZ_JSNATIVE_CALLER js::Interpret(JSContext* cx,
       ReservedRooted<Value> canSkip(&rootValue0, REGS.sp[-1]);
 
       if (canSkip.toBoolean()) {
-        if (!ExtractAwaitValue(cx, val, val)) {
+        if (!ExtractAwaitValueFromOp(cx, val, val)) {
           goto error;
         }
       }
@@ -4215,6 +4213,7 @@ bool MOZ_NEVER_INLINE JS_HAZ_JSNATIVE_CALLER js::Interpret(JSContext* cx,
     }
 
     CASE(Yield)
+    CASE(AwaitThenYield)
     CASE(Await) {
       MOZ_ASSERT(!cx->isExceptionPending());
       MOZ_ASSERT_IF(script->isModule() && script->isAsync(),
@@ -4532,7 +4531,7 @@ error:
       goto successful_return_continuation;
 
     case ErrorReturnContinuation:
-      CheckForOOMStackTraceInterrupt(cx);
+      MaybeCaptureOOMStackTrace(cx);
       interpReturnOK = false;
       goto return_continuation;
 
