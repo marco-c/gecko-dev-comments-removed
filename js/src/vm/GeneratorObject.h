@@ -51,15 +51,14 @@ class AbstractGeneratorObject : public NativeObject {
                 "RESUME_INDEX_INITIAL_YIELD must match self-hosting define for "
                 "resume index initial yield.");
 
- private:
-  static JSObject* createModuleGenerator(JSContext* cx, AbstractFramePtr frame);
-
  public:
   static JSObject* createFromFrame(JSContext* cx, AbstractFramePtr frame);
   static AbstractGeneratorObject* create(JSContext* cx, HandleFunction callee,
-                                         HandleScript script,
                                          HandleObject environmentChain,
                                          Handle<ArgumentsObject*> argsObject);
+  static AbstractGeneratorObject* create(JSContext* cx,
+                                         Handle<ModuleObject*> module,
+                                         HandleObject environmentChain);
 
   static void resume(JSContext* cx, InterpreterActivation& activation,
                      Handle<AbstractGeneratorObject*> genObj, HandleValue arg,
@@ -144,6 +143,7 @@ class AbstractGeneratorObject : public NativeObject {
   
   
   
+  
 
   bool isBeforeInitialYield() const {
     return getFixedSlotTyped(RESUME_INDEX_SLOT).isUndefined();
@@ -165,7 +165,7 @@ class AbstractGeneratorObject : public NativeObject {
   }
   void setResumeIndex(const jsbytecode* pc) {
     MOZ_ASSERT(JSOp(*pc) == JSOp::InitialYield || JSOp(*pc) == JSOp::Yield ||
-               JSOp(*pc) == JSOp::Await);
+               JSOp(*pc) == JSOp::AwaitThenYield || JSOp(*pc) == JSOp::Await);
 
     MOZ_ASSERT_IF(JSOp(*pc) == JSOp::InitialYield,
                   getFixedSlotTyped(RESUME_INDEX_SLOT).isUndefined());
@@ -189,13 +189,10 @@ class AbstractGeneratorObject : public NativeObject {
   }
   void setClosed(JSContext* cx);
 
-  bool isAfterYield();
-  bool isAfterAwait();
+  
+  
+  JSOp suspendOp() const;
 
- private:
-  bool isAfterYieldOrAwait(JSOp op);
-
- public:
   void trace(JSTracer* trc);
 
   static size_t offsetOfCalleeOrModuleSlot() {
