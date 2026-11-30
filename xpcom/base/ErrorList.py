@@ -474,12 +474,6 @@ with modules["NETWORK"]:
     
     
     
-    
-    errors["NS_SUCCESS_SENDING_PAUSED"] = SUCCESS(41)
-
-    
-    
-    
     errors["NS_NET_STATUS_READING"] = SUCCESS(8)
     errors["NS_NET_STATUS_WRITING"] = SUCCESS(9)
 

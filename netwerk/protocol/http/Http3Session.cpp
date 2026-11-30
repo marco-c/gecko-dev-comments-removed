@@ -102,7 +102,7 @@ nsresult Http3Session::Init(nsHttpConnectionInfo* aConnInfo,
                             nsINetAddr* aSelfAddr, nsINetAddr* aPeerAddr,
                             HttpConnectionUDP* udpConn, uint32_t aProviderFlags,
                             nsIInterfaceRequestor* callbacks,
-                            nsIUDPSocket* socket, bool aIsInTunnel) {
+                            nsIUDPSocket* socket, bool aIsTunnel) {
   LOG3(("Http3Session::Init %p", this));
 
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
@@ -121,7 +121,7 @@ nsresult Http3Session::Init(nsHttpConnectionInfo* aConnInfo,
   
   
   bool isOuterConnection = false;
-  if (!aIsInTunnel) {
+  if (!aIsTunnel) {
     if (auto* proxyInfo = aConnInfo->ProxyInfo()) {
       
       isOuterConnection =
@@ -170,9 +170,8 @@ nsresult Http3Session::Init(nsHttpConnectionInfo* aConnInfo,
     ExtState(ExtendedConnectKind::ConnectUDP).mStatus = NEGOTIATING;
   }
 
-  mIsInTunnel = aIsInTunnel;
   mUseNSPRForIO =
-      StaticPrefs::network_http_http3_use_nspr_for_io() || aIsInTunnel;
+      StaticPrefs::network_http_http3_use_nspr_for_io() || aIsTunnel;
 
   uint32_t idleTimeout = StaticPrefs::network_http_http3_idle_timeout();
 
@@ -182,7 +181,7 @@ nsresult Http3Session::Init(nsHttpConnectionInfo* aConnInfo,
                          : 0;
 
   
-  bool pacingEnabled = !aIsInTunnel;
+  bool pacingEnabled = !aIsTunnel;
 
   nsresult rv;
   if (mUseNSPRForIO) {
@@ -637,15 +636,10 @@ nsresult Http3Session::ProcessEvents() {
 
   
   
-  
   nsTArray<RefPtr<Http3WebTransportSession>> datagramSessions;
-  nsTArray<RefPtr<Http3ConnectUDPStream>> datagramTunnels;
-  auto flushDatagrams = MakeScopeExit([&datagramSessions, &datagramTunnels] {
+  auto flushDatagrams = MakeScopeExit([&datagramSessions] {
     for (const auto& session : datagramSessions) {
       session->FlushIncomingDatagrams();
-    }
-    for (const auto& tunnel : datagramTunnels) {
-      tunnel->FlushIncomingDatagrams();
     }
   });
 
@@ -781,17 +775,9 @@ nsresult Http3Session::ProcessEvents() {
         LOG(("Http3Session::ProcessEvents - StreamCreatable"));
         ProcessPending();
         break;
-      case Http3Event::Tag::OutgoingDatagramSpaceAvailable: {
+      case Http3Event::Tag::OutgoingDatagramSpaceAvailable:
         LOG(("Http3Session::ProcessEvents - OutgoingDatagramSpaceAvailable"));
-        uint64_t streamId = event.outgoing_datagram_space_available.session_id;
-        if (RefPtr<Http3StreamBase> stream = mStreamIdHash.Get(streamId)) {
-          if (RefPtr<Http3ConnectUDPStream> udp =
-                  stream->GetHttp3ConnectUDPStream()) {
-            udp->OnOutgoingDatagramSpaceAvailable();
-            break;
-          }
-        }
-
+        
         
         
         
@@ -801,7 +787,7 @@ nsresult Http3Session::ProcessEvents() {
             session->NotifyOutgoingDatagramSpaceAvailable();
           }
         }
-      } break;
+        break;
       case Http3Event::Tag::AuthenticationNeeded:
         LOG(("Http3Session::ProcessEvents - AuthenticationNeeded %d",
              mAuthenticationStarted));
@@ -1249,9 +1235,6 @@ nsresult Http3Session::ProcessEvents() {
             LOG(("reason.tag=%u err=%u data=%s\n",
                  static_cast<uint32_t>(reasonExternal.tag), status,
                  reason.get()));
-            
-            
-            connectUDPStream->FlushIncomingDatagrams();
             CloseStream(connectUDPStream,
                         status == 0 ? NS_OK : NS_ERROR_FAILURE);
           } break;
@@ -1274,9 +1257,6 @@ nsresult Http3Session::ProcessEvents() {
               break;
             }
             tunnelStream->OnDatagramReceived(std::move(data));
-            if (!datagramTunnels.Contains(tunnelStream)) {
-              datagramTunnels.AppendElement(tunnelStream);
-            }
             break;
         }
       } break;
@@ -1295,7 +1275,6 @@ nsresult Http3Session::ProcessEvents() {
 
   return NS_OK;
 }  
-
 
 
 
@@ -1342,11 +1321,6 @@ nsresult Http3Session::ProcessOutput(nsIUDPSocket* socket) {
 
           LOG(("Http3Session::ProcessOutput sending packet rv=%d osError=%d",
                static_cast<int32_t>(rv), NS_FAILED(rv) ? PR_GetOSError() : 0));
-          if (rv == NS_BASE_STREAM_WOULD_BLOCK && self->mIsInTunnel) {
-            
-            
-            return rv;
-          }
           if (NS_FAILED(rv) && (rv != NS_BASE_STREAM_WOULD_BLOCK)) {
             if (rv == NS_ERROR_OUT_OF_MEMORY) {
               
@@ -3518,13 +3492,15 @@ void Http3Session::
   }
 }
 
-nsresult Http3Session::SendHTTPDatagram(uint64_t aStreamId,
-                                        nsTArray<uint8_t>& aData,
-                                        uint64_t aTrackingId) {
+void Http3Session::SendHTTPDatagram(uint64_t aStreamId,
+                                    nsTArray<uint8_t>& aData,
+                                    uint64_t aTrackingId) {
   LOG(("Http3Session::SendHTTPDatagram %p length=%zu aTrackingId=%" PRIx64,
        this, aData.Length(), aTrackingId));
-  return mHttp3Connection->ConnectUdpSendDatagram(aStreamId, aData,
-                                                  aTrackingId);
+  
+  
+  (void)mHttp3Connection->ConnectUdpSendDatagram(aStreamId, aData, aTrackingId,
+                                                 0, 0);
 }
 
 void Http3Session::SetSendOrder(Http3StreamBase* aStream, int64_t aSendOrder) {
