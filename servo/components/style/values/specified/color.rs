@@ -16,7 +16,7 @@ use crate::values::computed::{
 };
 use crate::values::generics::Optional;
 use crate::values::generics::color::{
-    ColorMixFlags, GenericCaretColor, GenericColorMix, GenericColorMixItem, GenericColorOrAuto,
+    ColorMixKind, GenericCaretColor, GenericColorMix, GenericColorMixItem, GenericColorOrAuto,
     GenericLightDark,
 };
 use crate::values::specified::Percentage;
@@ -145,11 +145,10 @@ impl ColorMix {
 
             
             
-            
             Ok(ColorMix {
                 interpolation,
                 items: OwnedSlice::from_slice(&finalized),
-                flags: ColorMixFlags::NORMALIZE_WEIGHTS | ColorMixFlags::RESULT_IN_MODERN_SYNTAX,
+                kind: ColorMixKind::Css,
             })
         })
     }
@@ -880,7 +879,7 @@ impl Color {
                 ComputedColor::from_color_mix(GenericColorMix {
                     interpolation: mix.interpolation,
                     items: OwnedSlice::from_slice(items.as_slice()),
-                    flags: mix.flags,
+                    kind: mix.kind,
                 })
             },
             Color::ContrastColor(ref c) => {

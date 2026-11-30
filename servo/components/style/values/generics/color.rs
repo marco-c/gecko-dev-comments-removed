@@ -32,15 +32,40 @@ pub enum GenericColor<Percentage> {
 }
 
 
-#[derive(Clone, Copy, Debug, Default, MallocSizeOf, PartialEq, ToShmem)]
-#[repr(C)]
-pub struct ColorMixFlags(u8);
-bitflags! {
-    impl ColorMixFlags : u8 {
-        /// Normalize the weights of the mix.
-        const NORMALIZE_WEIGHTS = 1 << 0;
-        /// The result should always be converted to the modern color syntax.
-        const RESULT_IN_MODERN_SYNTAX = 1 << 1;
+
+
+
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq, ToShmem)]
+#[repr(u8)]
+pub enum ColorMixKind {
+    
+    
+    
+    
+    
+    
+    Css,
+
+    
+    
+    
+    
+    
+    
+    Weighted,
+}
+
+impl ColorMixKind {
+    
+    #[inline]
+    pub fn result_is_in_modern_syntax(&self) -> bool {
+        matches!(self, Self::Css)
+    }
+
+    
+    #[inline]
+    pub fn normalizes_weights(&self) -> bool {
+        matches!(self, Self::Css)
     }
 }
 
@@ -82,7 +107,7 @@ pub struct GenericColorMixItem<Color, Percentage> {
 pub struct GenericColorMix<Color, Percentage> {
     pub interpolation: ColorInterpolationMethod,
     pub items: OwnedSlice<GenericColorMixItem<Color, Percentage>>,
-    pub flags: ColorMixFlags,
+    pub kind: ColorMixKind,
 }
 
 pub use self::GenericColorMix as ColorMix;
@@ -178,7 +203,7 @@ impl<Percentage> ColorMix<GenericColor<Percentage>, Percentage> {
             items.push(mix::ColorMixItem::new(*item.color.as_absolute()?, weight))
         }
 
-        Some(mix::mix_many(self.interpolation, items, self.flags))
+        Some(mix::mix_many(self.interpolation, items, self.kind))
     }
 }
 
