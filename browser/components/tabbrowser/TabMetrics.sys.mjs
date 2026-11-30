@@ -37,6 +37,8 @@ const METRIC_SOURCE = Object.freeze({
   SMART_WINDOW_GROUP_SUGGESTIONS: "smartwindow_group_suggestions",
   // The Smart Window "Tasks" panel.
   SMART_WINDOW_TASKS: "smartwindow_tasks",
+  APP_MENU_GROUP_LIST: "appmenu_group_list",
+  TOOLBAR_GROUP_LIST: "toolbar_group_list",
   UNKNOWN: "unknown",
 });
 
