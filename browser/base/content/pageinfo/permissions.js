@@ -11,7 +11,7 @@ const { SitePermissions } = ChromeUtils.importESModule(
 var gPermPrincipal;
 
 
-const EXCLUDE_PERMS = ["open-protocol-handler"];
+const EXCLUDE_PERMS = ["open-protocol-handler", "clipboard-read"];
 
 
 let gPermissions = SitePermissions.listPermissions()
