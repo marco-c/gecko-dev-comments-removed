@@ -236,7 +236,8 @@ class GenerateRTCCertificateTask : public GenerateAsymmetricKeyTask {
   }
 
   nsresult DoCrypto() override {
-    nsresult rv = GenerateAsymmetricKeyTask::DoCrypto();
+    
+    nsresult rv = GenerateKeyPair( PK11_IsFIPS());
     NS_ENSURE_SUCCESS(rv, rv);
 
     rv = GenerateCertificate();

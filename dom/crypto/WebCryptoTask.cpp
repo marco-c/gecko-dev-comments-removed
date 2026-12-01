@@ -2926,6 +2926,10 @@ void GenerateAsymmetricKeyTask::Init(nsIGlobalObject* aGlobal, JSContext* aCx,
 }
 
 nsresult GenerateAsymmetricKeyTask::DoCrypto() {
+  return GenerateKeyPair( false);
+}
+
+nsresult GenerateAsymmetricKeyTask::GenerateKeyPair(bool aSensitive) {
   MOZ_ASSERT(mKeyPair);
 
   UniquePK11SlotInfo slot(PK11_GetInternalSlot());
@@ -2957,7 +2961,7 @@ nsresult GenerateAsymmetricKeyTask::DoCrypto() {
 
   mPrivateKey = UniqueSECKEYPrivateKey(PK11_GenerateKeyPair(
       slot.get(), mMechanism, param, TempPtrToSetter(&mPublicKey), PR_FALSE,
-      PR_FALSE, nullptr));
+      aSensitive ? PR_TRUE : PR_FALSE, nullptr));
 
   if (!mPrivateKey.get() || !mPublicKey.get()) {
     return NS_ERROR_DOM_OPERATION_ERR;
@@ -2974,9 +2978,11 @@ nsresult GenerateAsymmetricKeyTask::DoCrypto() {
   NS_ENSURE_SUCCESS(rv, NS_ERROR_DOM_OPERATION_ERR);
   
   
-  if (mMechanism == CKM_EC_KEY_PAIR_GEN ||
-      mMechanism == CKM_EC_MONTGOMERY_KEY_PAIR_GEN ||
-      mMechanism == CKM_EC_EDWARDS_KEY_PAIR_GEN) {
+  
+  
+  if (!aSensitive && (mMechanism == CKM_EC_KEY_PAIR_GEN ||
+                      mMechanism == CKM_EC_MONTGOMERY_KEY_PAIR_GEN ||
+                      mMechanism == CKM_EC_EDWARDS_KEY_PAIR_GEN)) {
     rv = mKeyPair->mPrivateKey->AddPublicKeyData(mPublicKey.get());
     NS_ENSURE_SUCCESS(rv, NS_ERROR_DOM_OPERATION_ERR);
   }

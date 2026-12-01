@@ -208,6 +208,12 @@ class GenerateAsymmetricKeyTask : public WebCryptoTask {
   CK_ML_KEM_PARAMETER_SET_TYPE mMLKEMParameterSet;
   nsString mNamedCurve;
 
+  
+  
+  
+  
+  nsresult GenerateKeyPair(bool aSensitive);
+
   virtual nsresult DoCrypto() override;
   virtual void Resolve() override;
   virtual void Cleanup() override;
