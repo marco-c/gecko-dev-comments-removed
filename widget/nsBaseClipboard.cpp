@@ -877,10 +877,13 @@ NS_IMETHODIMP nsBaseClipboard::GetDataSnapshot(
 
   
   
+  
   if (mozilla::StaticPrefs::
           dom_events_testing_asyncClipboard_DoNotUseDirectly() ||
       nsContentUtils::PrincipalHasPermission(*aRequestingPrincipal,
-                                             nsGkAtoms::clipboardRead)) {
+                                             nsGkAtoms::clipboardRead) ||
+      nsContentUtils::IsExactSitePermAllow(aRequestingPrincipal,
+                                           "clipboard-read"_ns)) {
     GetDataSnapshotInternal(aFlavorList, aWhichClipboard,
                             aRequestingWindowContext, aRequestingPrincipal,
                             aCallback);
@@ -905,6 +908,14 @@ NS_IMETHODIMP nsBaseClipboard::GetDataSnapshot(
     GetDataSnapshotInternal(aFlavorList, aWhichClipboard,
                             aRequestingWindowContext, aRequestingPrincipal,
                             aCallback);
+    return NS_OK;
+  }
+
+  if (nsContentUtils::IsExactSitePermDeny(aRequestingPrincipal,
+                                          "clipboard-read"_ns)) {
+    MOZ_CLIPBOARD_LOG("%s: reject due to clipboard-read permission",
+                      __FUNCTION__);
+    aCallback->OnError(NS_ERROR_DOM_NOT_ALLOWED_ERR);
     return NS_OK;
   }
 
