@@ -24,12 +24,10 @@
 #  ifndef DRM_FORMAT_MOD_INVALID
 #    define DRM_FORMAT_MOD_INVALID ((1ULL << 56) - 1)
 #  endif
-#  include <stdio.h>
 #  include <string.h>
 #  include <sys/stat.h>
 
 #  include <algorithm>
-#  include <mutex>
 #  include <vector>
 
 #  include "libavutil/hwcontext.h"
@@ -967,7 +965,8 @@ static bool sCachedDecoderMatchesCompositor = false;
 
 static bool PhysicalDeviceHasVulkanVideoDecodeStack(
     PFN_vkEnumerateDeviceExtensionProperties aEnumerateExt,
-    VkPhysicalDevice aDevice, const char* aDeviceName) {
+    VkPhysicalDevice aDevice, const char* aDeviceName, bool& aHasDrmExtension) {
+  aHasDrmExtension = false;
   if (!aEnumerateExt) {
     return false;
   }
@@ -996,54 +995,21 @@ static bool PhysicalDeviceHasVulkanVideoDecodeStack(
       return false;
     }
   }
+  aHasDrmExtension = std::any_of(
+      props.data(), props.data() + extCount,
+      [](const VkExtensionProperties& aProperty) {
+        return strcmp(aProperty.extensionName,
+                      VK_EXT_PHYSICAL_DEVICE_DRM_EXTENSION_NAME) == 0;
+      });
   return true;
 }
 
 #  ifdef XP_LINUX
 static bool NvidiaDrmModesetDisabled(
     const VkPhysicalDeviceDrmPropertiesEXT& aDrmProps) {
-  enum class ModesetStatus { Enabled, Disabled, Unknown };
-  static std::once_flag sOnce;
-  static ModesetStatus sStatus = ModesetStatus::Disabled;
-  std::call_once(sOnce, [] {
-    FILE* f = fopen("/sys/module/nvidia_drm/parameters/modeset", "r");
-    
-    if (f) {
-      const int c = fgetc(f);
-      fclose(f);
-      
-      if (c == EOF) {
-        FFMPEGV_LOG("Cannot read nvidia_drm modeset value: skipping NVIDIA");
-        return;
-      }
-      sStatus = c == 'N' || c == 'n' || c == '0' ? ModesetStatus::Disabled
-                                                 : ModesetStatus::Enabled;
-    } else {
-      const int error = errno;
-      
-      if (error == EACCES || error == EPERM) {
-        FFMPEGV_LOG(
-            "Cannot read nvidia_drm modeset (errno={}): checking DRM "
-            "capability",
-            error);
-        sStatus = ModesetStatus::Unknown;
-      } else {
-        FFMPEGV_LOG(
-            "Cannot open nvidia_drm modeset (errno={}): skipping NVIDIA",
-            error);
-      }
-    }
-  });
-  
-  if (sStatus != ModesetStatus::Unknown) {
-    return sStatus == ModesetStatus::Disabled;
-  }
-  
   if (!aDrmProps.hasRender) {
-    FFMPEGV_LOG(
-        "No DRM render node reported: modeset status unknown, trying Vulkan "
-        "decode");
-    return false;
+    FFMPEGV_LOG("No NVIDIA DRM render node reported: skipping candidate");
+    return true;
   }
 
   static nsTHashMap<uint64_t, bool> sDisabledByRenderNode;
@@ -1202,9 +1168,10 @@ bool FFmpegVideoDecoder<LIBAV_VER>::FFmpegVulkanVideoDecoder::
       uint32_t major = VK_API_VERSION_MAJOR(p.apiVersion);
       uint32_t minor = VK_API_VERSION_MINOR(p.apiVersion);
       if (major > 1 || (major == 1 && minor >= 3)) {
+        bool hasDrmExtension = false;
         if (!PhysicalDeviceHasVulkanVideoDecodeStack(
-                vkEnumerateDeviceExtensionProperties, devices[i],
-                p.deviceName)) {
+                vkEnumerateDeviceExtensionProperties, devices[i], p.deviceName,
+                hasDrmExtension)) {
           continue;
         }
 #  ifdef XP_LINUX
@@ -1212,7 +1179,12 @@ bool FFmpegVideoDecoder<LIBAV_VER>::FFmpegVulkanVideoDecoder::
         
         if (driverProps.driverID == VK_DRIVER_ID_NVIDIA_PROPRIETARY) {
           FFMPEGV_LOG("Checking {}: nvidia_drm modeset status", p.deviceName);
-          if (NvidiaDrmModesetDisabled(drmProps)) {
+          if (!hasDrmExtension) {
+            FFMPEGV_LOG(
+                "{} lacks VK_EXT_physical_device_drm: modeset status unknown, "
+                "trying Vulkan decode",
+                p.deviceName);
+          } else if (NvidiaDrmModesetDisabled(drmProps)) {
             FFMPEGV_LOG(
                 "Skipping {}: nvidia_drm modeset unavailable or disabled",
                 p.deviceName);
