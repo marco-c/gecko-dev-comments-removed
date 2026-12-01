@@ -77,6 +77,7 @@ const PAGES = {
 
 
 
+
 async function selectOn(
   url,
   { prefs = {}, afterShown, holdBeforeRelease = 0 } = {}
@@ -103,12 +104,13 @@ async function selectOn(
         "The page's selection reached the parent"
       );
       result.shown = !spy.getCalls().some(call => call.args[1].pageMenu);
-      if (result.shown) {
+      if (afterShown && result.shown) {
+        await afterShown(panel, spy);
+      } else if (result.shown) {
         await TestUtils.waitForCondition(
           () => panel.getAttribute("panelopen") === "true",
           "The menu opened"
         );
-        await afterShown?.(panel, spy);
       }
       result.suppressed =
         !result.shown || spy.calledWith("GenAI:SuppressedShortcuts");
