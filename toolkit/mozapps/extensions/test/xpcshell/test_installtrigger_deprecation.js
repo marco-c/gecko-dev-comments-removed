@@ -209,7 +209,12 @@ add_task(
     
     await AddonTestUtils.promiseShutdownManager();
     Services.prefs.setBoolPref("extensions.remoteSettings.disabled", false);
+    const promisePrefChanged = TestUtils.waitForPrefChange(
+      "extensions.InstallTrigger.enabled",
+      value => !value
+    );
     await AddonTestUtils.promiseStartupManager();
+    await promisePrefChanged;
     await testInstallTriggerDeprecationPrefs({
       error: /ReferenceError: InstallTrigger is not defined/,
     });
