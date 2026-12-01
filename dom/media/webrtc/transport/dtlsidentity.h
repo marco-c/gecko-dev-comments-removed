@@ -59,14 +59,6 @@ class DtlsIdentity final {
 
   
   
-  
-  nsresult Serialize(nsTArray<uint8_t>* aKeyDer, nsTArray<uint8_t>* aCertDer);
-  static RefPtr<DtlsIdentity> Deserialize(const nsTArray<uint8_t>& aKeyDer,
-                                          const nsTArray<uint8_t>& aCertDer,
-                                          SSLKEAType authType);
-
-  
-  
   static RefPtr<DtlsIdentity> Generate();
 
   
