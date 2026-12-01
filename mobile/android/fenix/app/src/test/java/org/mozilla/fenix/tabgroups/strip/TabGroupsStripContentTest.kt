@@ -4,6 +4,7 @@
 
 package org.mozilla.fenix.tabgroups.strip
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
@@ -32,7 +33,8 @@ class TabGroupsStripContentTest {
 
     private val itemSize = 32.dp
     private val itemSpacing = 24.dp
-    private val edgePadding = 8.dp
+    private val startPadding = 8.dp
+    private val endPadding = 0.dp
     private val expandButtonWidth = 24.dp
 
     private val state =
@@ -53,7 +55,13 @@ class TabGroupsStripContentTest {
     @Test
     fun `WHEN rendered THEN a favicon circle is shown for each tab`() {
         setContent {
-            TabGroupsStripContent(state = state, onTabClick = {}, onAddTabClick = {}, onExpandGroupClick = {})
+            TabGroupsStripContent(
+                state = state,
+                listState = rememberLazyListState(),
+                onTabClick = {},
+                onAddTabClick = {},
+                onExpandGroupClick = {},
+            )
         }
 
         composeTestRule.onAllNodesWithTag(TabGroupsTestTag.TAB_GROUPS_STRIP_TAB).assertCountEquals(state.tabs.size)
@@ -65,6 +73,7 @@ class TabGroupsStripContentTest {
         setContent {
             TabGroupsStripContent(
                 state = state,
+                listState = rememberLazyListState(),
                 onTabClick = { clickedId = it },
                 onAddTabClick = {},
                 onExpandGroupClick = {},
@@ -79,10 +88,33 @@ class TabGroupsStripContentTest {
     @Test
     fun `WHEN rendered THEN the add tab and expand buttons are shown`() {
         setContent {
-            TabGroupsStripContent(state = state, onTabClick = {}, onAddTabClick = {}, onExpandGroupClick = {})
+            TabGroupsStripContent(
+                state = state,
+                listState = rememberLazyListState(),
+                onTabClick = {},
+                onAddTabClick = {},
+                onExpandGroupClick = {},
+            )
         }
 
         composeTestRule.onNodeWithTag(TabGroupsTestTag.TAB_GROUPS_STRIP_ADD_BUTTON).assertExists()
+        composeTestRule.onNodeWithTag(TabGroupsTestTag.TAB_GROUPS_STRIP_EXPAND_BUTTON).assertExists()
+    }
+
+    @Test
+    fun `GIVEN showAddButton is false WHEN rendered THEN the add tab button is hidden and the expand button is shown`() {
+        setContent {
+            TabGroupsStripContent(
+                state = state,
+                listState = rememberLazyListState(),
+                onTabClick = {},
+                onAddTabClick = {},
+                onExpandGroupClick = {},
+                showAddButton = false,
+            )
+        }
+
+        composeTestRule.onNodeWithTag(TabGroupsTestTag.TAB_GROUPS_STRIP_ADD_BUTTON).assertDoesNotExist()
         composeTestRule.onNodeWithTag(TabGroupsTestTag.TAB_GROUPS_STRIP_EXPAND_BUTTON).assertExists()
     }
 
@@ -92,6 +124,7 @@ class TabGroupsStripContentTest {
         setContent {
             TabGroupsStripContent(
                 state = state,
+                listState = rememberLazyListState(),
                 onTabClick = {},
                 onAddTabClick = { addClicked = true },
                 onExpandGroupClick = {},
@@ -109,6 +142,7 @@ class TabGroupsStripContentTest {
         setContent {
             TabGroupsStripContent(
                 state = state,
+                listState = rememberLazyListState(),
                 onTabClick = {},
                 onAddTabClick = {},
                 onExpandGroupClick = { expandClicked = true },
@@ -141,6 +175,7 @@ class TabGroupsStripContentTest {
         setContent {
             TabGroupsStripContent(
                 state = overflowingState,
+                listState = rememberLazyListState(),
                 onTabClick = {},
                 onAddTabClick = {},
                 onExpandGroupClick = {},
@@ -159,7 +194,8 @@ class TabGroupsStripContentTest {
                 availableWidth = 400.dp,
                 itemSize = itemSize,
                 itemSpacing = itemSpacing,
-                edgePadding = edgePadding,
+                startPadding = startPadding,
+                endPadding = endPadding,
                 expandButtonWidth = expandButtonWidth,
             )
         )
@@ -173,7 +209,8 @@ class TabGroupsStripContentTest {
                 availableWidth = 400.dp,
                 itemSize = itemSize,
                 itemSpacing = itemSpacing,
-                edgePadding = edgePadding,
+                startPadding = startPadding,
+                endPadding = endPadding,
                 expandButtonWidth = expandButtonWidth,
             )
         )
@@ -187,7 +224,8 @@ class TabGroupsStripContentTest {
                 availableWidth = 400.dp,
                 itemSize = itemSize,
                 itemSpacing = itemSpacing,
-                edgePadding = edgePadding,
+                startPadding = startPadding,
+                endPadding = endPadding,
                 expandButtonWidth = expandButtonWidth,
             )
         )
