@@ -1022,7 +1022,10 @@ already_AddRefed<GLContext> GLContextProviderEGL::CreateForCompositorANGLE(
   if (!lib) {
     return nullptr;
   }
-  const auto egl = lib->CreateDisplayForWebRenderAndroidGLES(out_failureId);
+  
+  
+  const auto egl = lib->CreateDisplay(
+      EGLCreateDisplayFlags{.mAngleDisplayKey = Some(1)}, out_failureId);
   if (!egl) {
     return nullptr;
   }
@@ -1143,23 +1146,34 @@ static EGLConfig ChooseConfig(EglDisplay& egl, const GLContextCreateDesc& desc,
 #ifdef MOZ_X11
 
 bool GLContextEGL::FindVisual(int* const out_visualId) {
-  nsCString discardFailureId;
-  const auto egl = DefaultEglDisplay(&discardFailureId);
-  if (!egl) {
-    gfxCriticalNote
-        << "GLContextEGL::FindVisual(): Failed to load EGL library!";
-    return false;
-  }
+  
+  
+  static const Maybe<int> sVisualId = []() -> Maybe<int> {
+    nsCString discardFailureId;
+    const auto egl = DefaultEglDisplay(&discardFailureId);
+    if (!egl) {
+      gfxCriticalNote
+          << "GLContextEGL::FindVisual(): Failed to load EGL library!";
+      return Nothing();
+    }
 
-  EGLConfig config;
-  const int bpp = 32;
-  if (!CreateConfig(*egl, &config, bpp,  false,
-                     false,  false)) {
-    
-    
-    return false;
-  }
-  if (egl->fGetConfigAttrib(config, LOCAL_EGL_NATIVE_VISUAL_ID, out_visualId)) {
+    EGLConfig config;
+    const int bpp = 32;
+    if (!CreateConfig(*egl, &config, bpp,  false,
+                       false,  false)) {
+      
+      
+      return Nothing();
+    }
+    int visualId = 0;
+    if (egl->fGetConfigAttrib(config, LOCAL_EGL_NATIVE_VISUAL_ID, &visualId)) {
+      return Some(visualId);
+    }
+    return Nothing();
+  }();
+
+  if (sVisualId) {
+    *out_visualId = *sVisualId;
     return true;
   }
   return false;
