@@ -16,7 +16,6 @@ final class RemoteMediaDrmBridgeStub extends IMediaDrmBridge.Stub
   private static final boolean DEBUG = false;
   private volatile IMediaDrmBridgeCallbacks mCallbacks = null;
 
-  
   private GeckoMediaDrmBridge mBridge = null;
 
   
