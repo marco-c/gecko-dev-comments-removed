@@ -7,6 +7,7 @@
 
 #include "mozilla/AlreadyAddRefed.h"
 #include "mozilla/gfx/Point.h"
+#include "mozilla/gfx/Rect.h"
 #include "mozilla/gfx/Types.h"
 #include "nsError.h"
 
@@ -74,7 +75,19 @@ nsresult ConvertToNV12(
 
 
 
+
 nsresult ConvertToRGBA(layers::Image* aImage,
+                       const gfx::SurfaceFormat& aDestFormat,
+                       uint8_t* aDestBuffer, int aDestStride);
+
+
+
+
+
+
+
+
+nsresult ConvertToRGBA(layers::Image* aImage, const gfx::IntRect& aSourceRect,
                        const gfx::SurfaceFormat& aDestFormat,
                        uint8_t* aDestBuffer, int aDestStride);
 
