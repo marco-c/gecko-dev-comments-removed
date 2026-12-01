@@ -590,6 +590,10 @@ def enable_code_coverage(config, tasks):
                 task["instance-size"] = "xlarge"
 
             
+            if task["test-platform"].startswith("android-em-"):
+                task["mozharness"]["config"].append("android/android14-x86_64-ccov.py")
+
+            
             if "mac" in task["build-platform"]:
                 task["run-on-projects"] = []
 
