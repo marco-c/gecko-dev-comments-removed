@@ -2925,6 +2925,13 @@ enum GetCapabilitiesExecutorSlots {
 
 
 
+static bool IsCurrentRealmPromiseConstructor(JSContext* cx, JSObject* C) {
+  return IsNativeFunction(C, PromiseConstructor) &&
+         C->nonCCWRealm() == cx->realm();
+}
+
+
+
 
 
 
@@ -2956,8 +2963,7 @@ enum GetCapabilitiesExecutorSlots {
   
   
   
-  if (IsNativeFunction(cVal, PromiseConstructor) &&
-      cVal.toObject().nonCCWRealm() == cx->realm()) {
+  if (IsCurrentRealmPromiseConstructor(cx, C)) {
     PromiseObject* promise;
     if (canOmitResolutionFunctions) {
       promise = CreatePromiseObjectWithoutResolutionFunctions(cx);
