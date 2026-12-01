@@ -22,8 +22,47 @@ const Actions = require("resource://devtools/client/netmonitor/src/actions/index
 
 const {
   getDisplayedRequestById,
+  getRequestById,
   getSortedRequests,
 } = require("resource://devtools/client/netmonitor/src/selectors/index.js");
+
+function extensionMayAccessURL(extensionPolicy, url) {
+  const uri = url && URL.parse(url)?.URI;
+  if (!uri) {
+    return false;
+  }
+  
+  
+  
+  
+  return extensionPolicy.canAccessURI(
+    uri,
+    WebExtensionPolicy.ACCESS_WITHOUT_HOST_PERMISSIONS |
+      WebExtensionPolicy.ACCESS_FILE_WITH_OPT_IN |
+      WebExtensionPolicy.ACCESS_OWN_EXTENSION
+  );
+}
+
+
+
+
+
+
+
+
+function extensionMayAccessRequest(extensionPolicy, request) {
+  if (!extensionMayAccessURL(extensionPolicy, request.url)) {
+    return false;
+  }
+  if (request.isNavigationRequest) {
+    
+    return true;
+  }
+  return extensionMayAccessURL(
+    extensionPolicy,
+    request.cause?.loadingDocumentUri
+  );
+}
 
 
 
@@ -42,7 +81,8 @@ class NetMonitorAPI extends EventEmitter {
     this.connector = new Connector();
 
     
-    this.#requestFinishedListeners = new Set();
+    
+    this.#requestFinishedListeners = new Map();
 
     
     this.onPayloadReady = this.onPayloadReady.bind(this);
@@ -94,7 +134,10 @@ class NetMonitorAPI extends EventEmitter {
   
 
 
-  async getHar() {
+
+
+
+  async getHar(extensionPolicy) {
     const {
       HarExporter,
     } = require("resource://devtools/client/netmonitor/src/har/har-exporter.js");
@@ -104,6 +147,11 @@ class NetMonitorAPI extends EventEmitter {
       connector: this.connector,
       items: getSortedRequests(state),
     };
+    if (extensionPolicy) {
+      options.items = options.items.filter(request =>
+        extensionMayAccessRequest(extensionPolicy, request)
+      );
+    }
 
     return HarExporter.getHar(options);
   }
@@ -131,6 +179,16 @@ class NetMonitorAPI extends EventEmitter {
       return;
     }
 
+    const listeners = [];
+    for (const [listener, extensionPolicy] of this.#requestFinishedListeners) {
+      if (extensionMayAccessRequest(extensionPolicy, request)) {
+        listeners.push(listener);
+      }
+    }
+    if (!listeners.length) {
+      return;
+    }
+
     const options = {
       connector,
       includeResponseBodies: false,
@@ -143,18 +201,31 @@ class NetMonitorAPI extends EventEmitter {
     const harEntry = har.log.entries[0];
     delete harEntry.pageref;
 
-    this.#requestFinishedListeners.forEach(listener =>
-      listener({
-        harEntry,
-        requestId: resource.actor,
-      })
-    );
+    for (const listener of listeners) {
+      
+      if (this.#requestFinishedListeners.has(listener)) {
+        listener({
+          harEntry,
+          requestId: resource.actor,
+        });
+      }
+    }
   }
 
   
 
 
-  async fetchResponseContent(requestId) {
+
+
+
+
+
+
+  async fetchResponseContent(requestId, extensionPolicy) {
+    const request = getRequestById(this.store.getState(), requestId);
+    if (!request || !extensionMayAccessRequest(extensionPolicy, request)) {
+      return null;
+    }
     return this.connector.requestData(requestId, "responseContent");
   }
 
@@ -166,8 +237,10 @@ class NetMonitorAPI extends EventEmitter {
 
 
 
-  addRequestFinishedListener(listener) {
-    this.#requestFinishedListeners.add(listener);
+
+
+  addRequestFinishedListener(listener, extensionPolicy) {
+    this.#requestFinishedListeners.set(listener, extensionPolicy);
   }
 
   removeRequestFinishedListener(listener) {

@@ -4903,9 +4903,12 @@ class Toolbox extends EventEmitter {
   
 
 
-  async getHARFromNetMonitor() {
+
+
+
+  async getHARFromNetMonitor(extensionPolicy) {
     const netMonitor = await this.getNetMonitorAPI();
-    let har = await netMonitor.getHar();
+    let har = await netMonitor.getHar(extensionPolicy);
 
     
     har = har || buildHarLog(Services.appinfo);
@@ -4923,9 +4926,11 @@ class Toolbox extends EventEmitter {
 
 
 
-  async addRequestFinishedListener(listener) {
+
+
+  async addRequestFinishedListener(listener, extensionPolicy) {
     const netMonitor = await this.getNetMonitorAPI();
-    netMonitor.addRequestFinishedListener(listener);
+    netMonitor.addRequestFinishedListener(listener, extensionPolicy);
   }
 
   async removeRequestFinishedListener(listener) {
@@ -4953,9 +4958,13 @@ class Toolbox extends EventEmitter {
 
 
 
-  async fetchResponseContent(requestId) {
+
+
+
+
+  async fetchResponseContent(requestId, extensionPolicy) {
     const netMonitor = await this.getNetMonitorAPI();
-    return netMonitor.fetchResponseContent(requestId);
+    return netMonitor.fetchResponseContent(requestId, extensionPolicy);
   }
 
   

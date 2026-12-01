@@ -9,14 +9,6 @@ const {
   webExtensionInspectedWindowSpec,
 } = require("resource://devtools/shared/specs/addon/webextension-inspected-window.js");
 
-ChromeUtils.defineESModuleGetters(
-  this,
-  {
-    ExtensionUtils: "resource://gre/modules/ExtensionUtils.sys.mjs",
-  },
-  { global: "contextual" }
-);
-
 const {
   DevToolsServer,
 } = require("resource://devtools/server/devtools-server.js");
@@ -117,63 +109,23 @@ function logAccessDeniedWarning(window, callerInfo, extensionPolicy) {
 
 
 
-
-function extensionAllowedToInspectPrincipal(
-  extensionPolicy,
-  principal,
-  location
-) {
+function extensionAllowedToInspectDocument(extensionPolicy, window) {
   
   
   
   
   
-  if (principal.isNullPrincipal) {
-    if (location.protocol === "view-source:") {
-      
-      
-      return false;
-    }
-    
-    
-    
-    
-    
-    principal = principal.precursorPrincipal;
-    if (!principal) {
-      
-      return true;
-    }
-  }
-  if (!principal.isContentPrincipal) {
-    return false;
-  }
-  const principalURI = principal.URI;
-  if (principalURI.schemeIs("https") || principalURI.schemeIs("http")) {
-    if (WebExtensionPolicy.isRestrictedURI(principalURI)) {
-      return false;
-    }
-    if (extensionPolicy.quarantinedFromURI(principalURI)) {
-      return false;
-    }
-    
-    return true;
-  }
-
-  if (ExtensionUtils.isExtensionUrl(principalURI)) {
-    
-    
-    
-    
-    
-    return extensionPolicy.id === principal.addonId;
-  }
-
-  if (principalURI.schemeIs("file")) {
-    return extensionPolicy.fileSchemeAllowed;
-  }
-
-  return false;
+  
+  
+  
+  
+  
+  return extensionPolicy.canAccessDocument(
+    window.windowGlobalChild,
+    WebExtensionPolicy.ACCESS_WITHOUT_HOST_PERMISSIONS |
+      WebExtensionPolicy.ACCESS_FILE_WITH_OPT_IN |
+      WebExtensionPolicy.ACCESS_OWN_EXTENSION
+  );
 }
 
 class CustomizedReload {
@@ -581,13 +533,7 @@ class WebExtensionInspectedWindowActor extends Actor {
       });
     }
 
-    if (
-      !extensionAllowedToInspectPrincipal(
-        extensionPolicy,
-        window.document.nodePrincipal,
-        window.location
-      )
-    ) {
+    if (!extensionAllowedToInspectDocument(extensionPolicy, window)) {
       
       
       logAccessDeniedWarning(window, callerInfo, extensionPolicy);
