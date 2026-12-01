@@ -65,6 +65,14 @@ gMockAddons.set(mockWidevineAddon.id, mockWidevineAddon);
 gMockEmeAddons.set(mockWidevineAddon.id, mockWidevineAddon);
 
 var gInstalledAddonId = "";
+var gAddedPaths = [];
+var gRemovedPaths = [];
+
+function clearGmpPaths() {
+  gAddedPaths = [];
+  gRemovedPaths = [];
+}
+
 var gPrefs = Services.prefs;
 var gGetKey = GMPPrefs.getPrefKey;
 
@@ -88,6 +96,32 @@ add_setup(async () => {
   );
 
   createAppInfo("xpcshell@tests.mozilla.org", "XPCShell", "1", "1.9.2");
+
+  
+  
+  
+  
+  
+  GMPTestUtils.overrideGmpService(
+    {
+      addPluginDirectory: path => {
+        if (!gAddedPaths.includes(path)) {
+          gAddedPaths.push(path);
+        }
+      },
+      removePluginDirectory: path => {
+        if (!gRemovedPaths.includes(path)) {
+          gRemovedPaths.push(path);
+        }
+      },
+      removeAndDeletePluginDirectory: path => {
+        if (!gRemovedPaths.includes(path)) {
+          gRemovedPaths.push(path);
+        }
+      },
+    },
+    () => new Promise(() => {})
+  );
 
   
   
@@ -291,36 +325,9 @@ function createMockPluginFilesIfNeeded(aFile, aPlugin) {
 add_task(async function test_pluginRegistration() {
   const TEST_VERSION = "1.2.3.4";
 
-  let addedPaths = [];
-  let removedPaths = [];
-  let clearPaths = () => {
-    addedPaths = [];
-    removedPaths = [];
-  };
-
-  const MockGMPService = {
-    addPluginDirectory: path => {
-      if (!addedPaths.includes(path)) {
-        addedPaths.push(path);
-      }
-    },
-    removePluginDirectory: path => {
-      if (!removedPaths.includes(path)) {
-        removedPaths.push(path);
-      }
-    },
-    removeAndDeletePluginDirectory: path => {
-      if (!removedPaths.includes(path)) {
-        removedPaths.push(path);
-      }
-    },
-  };
-
   let profD = do_get_profile();
   for (let addon of gMockAddons.values()) {
-    await GMPTestUtils.overrideGmpService(MockGMPService, () =>
-      testAddon(addon)
-    );
+    await testAddon(addon);
   }
 
   async function testAddon(addon) {
@@ -336,10 +343,10 @@ add_task(async function test_pluginRegistration() {
       gGetKey(GMPPrefs.KEY_PLUGIN_VERSION, addon.id),
       TEST_VERSION
     );
-    clearPaths();
+    clearGmpPaths();
     await promiseRestartManager();
-    Assert.equal(addedPaths.indexOf(file.path), -1);
-    Assert.deepEqual(removedPaths, [file.path]);
+    Assert.equal(gAddedPaths.indexOf(file.path), -1);
+    Assert.deepEqual(gRemovedPaths, [file.path]);
 
     
     
@@ -349,23 +356,23 @@ add_task(async function test_pluginRegistration() {
       gGetKey(GMPPrefs.KEY_PLUGIN_VERSION, addon.id),
       TEST_VERSION
     );
-    clearPaths();
+    clearGmpPaths();
     await promiseRestartManager();
-    Assert.notEqual(addedPaths.indexOf(file.path), -1);
-    Assert.deepEqual(removedPaths, []);
+    Assert.notEqual(gAddedPaths.indexOf(file.path), -1);
+    Assert.deepEqual(gRemovedPaths, []);
 
     
-    clearPaths();
+    clearGmpPaths();
     gPrefs.setCharPref(
       gGetKey(GMPPrefs.KEY_PLUGIN_ABI, addon.id),
       "invalid-ABI"
     );
     await promiseRestartManager();
-    Assert.equal(addedPaths.indexOf(file.path), -1);
-    Assert.deepEqual(removedPaths, [file.path]);
+    Assert.equal(gAddedPaths.indexOf(file.path), -1);
+    Assert.deepEqual(gRemovedPaths, [file.path]);
 
     
-    clearPaths();
+    clearGmpPaths();
     gPrefs.setCharPref(
       gGetKey(GMPPrefs.KEY_PLUGIN_VERSION, addon.id),
       TEST_VERSION
@@ -375,27 +382,27 @@ add_task(async function test_pluginRegistration() {
       UpdateUtils.ABI
     );
     await promiseRestartManager();
-    Assert.notEqual(addedPaths.indexOf(file.path), -1);
-    Assert.deepEqual(removedPaths, []);
+    Assert.notEqual(gAddedPaths.indexOf(file.path), -1);
+    Assert.deepEqual(gRemovedPaths, []);
 
     
-    clearPaths();
+    clearGmpPaths();
     gPrefs.clearUserPref(gGetKey(GMPPrefs.KEY_PLUGIN_VERSION, addon.id));
-    Assert.deepEqual(addedPaths, []);
-    Assert.deepEqual(removedPaths, [file.path]);
+    Assert.deepEqual(gAddedPaths, []);
+    Assert.deepEqual(gRemovedPaths, [file.path]);
 
     
-    clearPaths();
+    clearGmpPaths();
     await promiseRestartManager();
-    Assert.equal(addedPaths.indexOf(file.path), -1);
-    Assert.equal(removedPaths.indexOf(file.path), -1);
+    Assert.equal(gAddedPaths.indexOf(file.path), -1);
+    Assert.equal(gRemovedPaths.indexOf(file.path), -1);
 
     
     gPrefs.setCharPref(
       gGetKey(GMPPrefs.KEY_PLUGIN_VERSION, addon.id),
       TEST_VERSION
     );
-    clearPaths();
+    clearGmpPaths();
     const TEST_VERSION_2 = "5.6.7.8";
     let file2 = Services.dirsvc.get("ProfD", Ci.nsIFile);
     file2.append(addon.id);
@@ -404,30 +411,30 @@ add_task(async function test_pluginRegistration() {
       gGetKey(GMPPrefs.KEY_PLUGIN_VERSION, addon.id),
       TEST_VERSION_2
     );
-    Assert.deepEqual(addedPaths, [file2.path]);
-    Assert.deepEqual(removedPaths, [file.path]);
+    Assert.deepEqual(gAddedPaths, [file2.path]);
+    Assert.deepEqual(gRemovedPaths, [file.path]);
 
     
     gPrefs.setCharPref(
       gGetKey(GMPPrefs.KEY_PLUGIN_VERSION, addon.id),
       TEST_VERSION
     );
-    clearPaths();
+    clearGmpPaths();
     gPrefs.setBoolPref(gGetKey(GMPPrefs.KEY_PLUGIN_ENABLED, addon.id), false);
-    Assert.deepEqual(addedPaths, []);
-    Assert.deepEqual(removedPaths, [file.path]);
+    Assert.deepEqual(gAddedPaths, []);
+    Assert.deepEqual(gRemovedPaths, [file.path]);
 
     
-    clearPaths();
+    clearGmpPaths();
     await promiseRestartManager();
-    Assert.equal(addedPaths.indexOf(file.path), -1);
-    Assert.equal(removedPaths.indexOf(file.path), -1);
+    Assert.equal(gAddedPaths.indexOf(file.path), -1);
+    Assert.equal(gRemovedPaths.indexOf(file.path), -1);
 
     
-    clearPaths();
+    clearGmpPaths();
     gPrefs.setBoolPref(gGetKey(GMPPrefs.KEY_PLUGIN_ENABLED, addon.id), true);
-    Assert.deepEqual(addedPaths, [file.path]);
-    Assert.deepEqual(removedPaths, []);
+    Assert.deepEqual(gAddedPaths, [file.path]);
+    Assert.deepEqual(gRemovedPaths, []);
   }
 });
 
