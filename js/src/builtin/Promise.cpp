@@ -2898,6 +2898,24 @@ enum GetCapabilitiesExecutorSlots {
 
 
 
+[[nodiscard]] static PromiseObject* CreatePromiseObjectFulfilledWithPrimitive(
+    JSContext* cx, HandleValue value) {
+  MOZ_ASSERT(!value.isObject());
+
+  Rooted<PromiseObject*> promise(
+      cx, CreatePromiseObjectWithoutResolutionFunctions(
+              cx, PROMISE_FLAG_DEFAULT_RESOLVING_FUNCTIONS_ALREADY_RESOLVED));
+  if (!promise) {
+    return nullptr;
+  }
+
+  SettlePromise(cx, promise, value, JS::PromiseState::Fulfilled, nullptr);
+  return promise;
+}
+
+
+
+
 
 
 
@@ -6804,6 +6822,12 @@ static bool PromiseAllSettledKeyedRejectElementFunction(JSContext* cx,
   }
 
   
+  
+  
+  if (!argVal.isObject() && IsCurrentRealmPromiseConstructor(cx, C)) {
+    return CreatePromiseObjectFulfilledWithPrimitive(cx, argVal);
+  }
+
   
   Rooted<PromiseCapability> capability(cx);
   if (!NewPromiseCapability(cx, C, &capability, true)) {
