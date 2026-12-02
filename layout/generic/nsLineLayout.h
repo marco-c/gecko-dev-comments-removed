@@ -738,7 +738,20 @@ class nsLineLayout {
   void RelativePositionFrames(PerSpanData* psd,
                               mozilla::OverflowAreas& aOverflowAreas);
 
-  bool TrimTrailingWhiteSpaceIn(PerSpanData* psd, nscoord* aDeltaISize);
+  
+  
+  
+  struct TrimState {
+    bool mWhitespaceDone = false;
+    bool mLetterSpacingDone = false;
+
+    bool Done() const { return mWhitespaceDone && mLetterSpacingDone; }
+  };
+
+  
+  
+  TrimState TrimTrailingIn(PerSpanData* psd, nscoord* aDeltaISize,
+                           TrimState aState);
 
   struct JustificationComputationState;
 

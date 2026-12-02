@@ -181,6 +181,24 @@ class nsTextFrame : public nsIFrame {
                             bool aIgnoreTabs) const;
 
     
+    
+    
+    bool CanAddLetterSpacingAfter(uint32_t aSkippedOffset,
+                                  int32_t aClusterFloor) const;
+
+    
+    
+    nscoord GetTrimmedLetterSpacingAtEnd(uint32_t aEnd) const;
+
+    
+    
+    uint32_t EndOfTrimmedText() const;
+
+    
+    
+    nscoord TrimmableLetterSpacingAtEnd() const;
+
+    
 
 
 
@@ -289,6 +307,12 @@ class nsTextFrame : public nsIFrame {
     const bool mReflowing;
     const nsTextFrame::TextRunType mWhichTextRun;
     uint32_t mStartOfLineOffset = UINT32_MAX;
+    uint32_t mEndOfLineOffset = UINT32_MAX;
+
+    void InitEndOfLineOffset();
+    
+    
+    uint32_t ExcludeTerminalNewline(uint32_t aEnd) const;
   };
 
   explicit nsTextFrame(ComputedStyle* aStyle, nsPresContext* aPresContext,
@@ -516,6 +540,11 @@ class nsTextFrame : public nsIFrame {
     nscoord mDeltaWidth;
   };
   TrimOutput TrimTrailingWhiteSpace(DrawTarget* aDrawTarget);
+
+  
+  
+  
+  nscoord TrimTrailingLetterSpacing(DrawTarget* aDrawTarget);
   RenderedText GetRenderedText(
       uint32_t aStartOffset = 0, uint32_t aEndOffset = UINT32_MAX,
       TextOffsetType aOffsetType = TextOffsetType::OffsetsInContentText,

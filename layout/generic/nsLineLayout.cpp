@@ -2857,12 +2857,13 @@ static void SlideSpanFrameRect(nsIFrame* aFrame, nscoord aDeltaWidth) {
   aFrame->SetPosition(p);
 }
 
-bool nsLineLayout::TrimTrailingWhiteSpaceIn(PerSpanData* psd,
-                                            nscoord* aDeltaISize) {
+nsLineLayout::TrimState nsLineLayout::TrimTrailingIn(PerSpanData* psd,
+                                                     nscoord* aDeltaISize,
+                                                     TrimState aState) {
+  *aDeltaISize = 0;
   PerFrameData* pfd = psd->mFirstFrame;
   if (!pfd) {
-    *aDeltaISize = 0;
-    return false;
+    return aState;
   }
   pfd = pfd->Last();
   while (nullptr != pfd) {
@@ -2876,11 +2877,37 @@ bool nsLineLayout::TrimTrailingWhiteSpaceIn(PerSpanData* psd,
     WritingMode lineWM = mRootSpan->mWritingMode;
     if (childSpan) {
       
-      if (TrimTrailingWhiteSpaceIn(childSpan, aDeltaISize)) {
-        nscoord deltaISize = *aDeltaISize;
-        if (deltaISize) {
+      nscoord deltaISize;
+      aState = TrimTrailingIn(childSpan, &deltaISize, aState);
+      if (deltaISize) {
+        
+        pfd->mBounds.ISize(lineWM) -= deltaISize;
+        if (psd != mRootSpan) {
           
-          pfd->mBounds.ISize(lineWM) -= deltaISize;
+          
+          
+          
+          
+          
+          nsSize containerSize = ContainerSizeForSpan(childSpan);
+          nsIFrame* f = pfd->mFrame;
+          LogicalRect r(lineWM, f->GetRect(), containerSize);
+          r.ISize(lineWM) -= deltaISize;
+          f->SetRect(lineWM, r, containerSize);
+        }
+
+        
+        psd->mICoord -= deltaISize;
+        *aDeltaISize += deltaISize;
+
+        
+        
+        
+        
+        PerFrameData* next = pfd;
+        while (next->mNext) {
+          next = next->mNext;
+          next->mBounds.IStart(lineWM) -= deltaISize;
           if (psd != mRootSpan) {
             
             
@@ -2888,68 +2915,76 @@ bool nsLineLayout::TrimTrailingWhiteSpaceIn(PerSpanData* psd,
             
             
             
-            nsSize containerSize = ContainerSizeForSpan(childSpan);
-            nsIFrame* f = pfd->mFrame;
-            LogicalRect r(lineWM, f->GetRect(), containerSize);
-            r.ISize(lineWM) -= deltaISize;
-            f->SetRect(lineWM, r, containerSize);
-          }
-
-          
-          psd->mICoord -= deltaISize;
-
-          
-          
-          
-          
-          while (pfd->mNext) {
-            pfd = pfd->mNext;
-            pfd->mBounds.IStart(lineWM) -= deltaISize;
-            if (psd != mRootSpan) {
-              
-              
-              
-              
-              
-              
-              SlideSpanFrameRect(pfd->mFrame, deltaISize);
-            }
+            SlideSpanFrameRect(next->mFrame, deltaISize);
           }
         }
-        return true;
+      }
+      if (aState.Done()) {
+        return aState;
       }
     } else if (!pfd->mIsTextFrame && !pfd->mSkipWhenTrimmingWhitespace) {
       
       
-      *aDeltaISize = 0;
-      return true;
+      
+      aState.mWhitespaceDone = true;
+      aState.mLetterSpacingDone = true;
+      return aState;
     } else if (pfd->mIsTextFrame) {
-      
-      
-      
-      nsTextFrame::TrimOutput trimOutput =
-          static_cast<nsTextFrame*>(pfd->mFrame)
-              ->TrimTrailingWhiteSpace(
-                  mLineContainerRI.mRenderingContext->GetDrawTarget());
-#ifdef NOISY_TRIM
-      psd->mFrame->mFrame->ListTag(stdout);
-      printf(": trim of ");
-      pfd->mFrame->ListTag(stdout);
-      printf(" returned %d\n", trimOutput.mDeltaWidth);
-#endif
+      auto* textFrame = static_cast<nsTextFrame*>(pfd->mFrame);
+      mozilla::gfx::DrawTarget* drawTarget =
+          mLineContainerRI.mRenderingContext->GetDrawTarget();
+      nscoord deltaISize = 0;
+      bool changed = false;
 
-      if (trimOutput.mChanged) {
+      if (!aState.mWhitespaceDone) {
+        
+        
+        
+        nsTextFrame::TrimOutput trimOutput =
+            textFrame->TrimTrailingWhiteSpace(drawTarget);
+#ifdef NOISY_TRIM
+        psd->mFrame->mFrame->ListTag(stdout);
+        printf(": trim of ");
+        pfd->mFrame->ListTag(stdout);
+        printf(" returned %d\n", trimOutput.mDeltaWidth);
+#endif
+        deltaISize = trimOutput.mDeltaWidth;
+        changed = trimOutput.mChanged;
+        if (deltaISize) {
+          
+          
+          pfd->mJustificationInfo.CancelOpportunityForTrimmedSpace();
+        }
+        if (pfd->mIsNonEmptyTextFrame || trimOutput.mChanged) {
+          aState.mWhitespaceDone = true;
+        }
+      }
+
+      
+      
+      if (!aState.mLetterSpacingDone &&
+          textFrame->GetTextRun(nsTextFrame::eInflated) &&
+          textFrame
+                  ->GetTrimmedOffsets(
+                      textFrame->CharacterDataBuffer(),
+                      nsTextFrame::TrimmedOffsetFlags::NotPostReflow |
+                          nsTextFrame::TrimmedOffsetFlags::NoTrimBefore)
+                  .mLength > 0) {
+        nscoord trimmedSpacing =
+            textFrame->TrimTrailingLetterSpacing(drawTarget);
+        deltaISize += trimmedSpacing;
+        changed |= trimmedSpacing != 0;
+        aState.mLetterSpacingDone = true;
+      }
+
+      if (changed) {
         pfd->mRecomputeOverflow = true;
       }
 
       
       
-      if (trimOutput.mDeltaWidth) {
-        pfd->mBounds.ISize(lineWM) -= trimOutput.mDeltaWidth;
-
-        
-        
-        pfd->mJustificationInfo.CancelOpportunityForTrimmedSpace();
+      if (deltaISize) {
+        pfd->mBounds.ISize(lineWM) -= deltaISize;
 
         
         if (psd != mRootSpan) {
@@ -2959,15 +2994,17 @@ bool nsLineLayout::TrimTrailingWhiteSpaceIn(PerSpanData* psd,
         }
 
         
-        psd->mICoord -= trimOutput.mDeltaWidth;
+        psd->mICoord -= deltaISize;
+        *aDeltaISize += deltaISize;
 
         
         
         
         
-        while (pfd->mNext) {
-          pfd = pfd->mNext;
-          pfd->mBounds.IStart(lineWM) -= trimOutput.mDeltaWidth;
+        PerFrameData* next = pfd;
+        while (next->mNext) {
+          next = next->mNext;
+          next->mBounds.IStart(lineWM) -= deltaISize;
           if (psd != mRootSpan) {
             
             
@@ -2975,27 +3012,24 @@ bool nsLineLayout::TrimTrailingWhiteSpaceIn(PerSpanData* psd,
             
             
             
-            SlideSpanFrameRect(pfd->mFrame, trimOutput.mDeltaWidth);
+            SlideSpanFrameRect(next->mFrame, deltaISize);
           }
         }
       }
 
-      if (pfd->mIsNonEmptyTextFrame || trimOutput.mChanged) {
-        
-        *aDeltaISize = trimOutput.mDeltaWidth;
-        return true;
+      if (aState.Done()) {
+        return aState;
       }
     }
     pfd = pfd->mPrev;
   }
 
-  *aDeltaISize = 0;
-  return false;
+  return aState;
 }
 
 bool nsLineLayout::TrimTrailingWhiteSpace() {
   nscoord deltaISize;
-  TrimTrailingWhiteSpaceIn(mRootSpan, &deltaISize);
+  TrimTrailingIn(mRootSpan, &deltaISize, TrimState());
   return 0 != deltaISize;
 }
 
