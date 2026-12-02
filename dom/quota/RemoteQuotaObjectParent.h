@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_QUOTA_REMOTEQUOTAOBJECTPARENT_H_
 #define DOM_QUOTA_REMOTEQUOTAOBJECTPARENT_H_
 
@@ -26,6 +24,12 @@ class RemoteQuotaObjectParent : public PRemoteQuotaObjectParent {
 
   void ActorDestroy(ActorDestroyReason aWhy) override;
 
+  
+  nsresult FinishUsageAccounting();
+
+  
+  void AbandonUsageAccounting();
+
  private:
   virtual ~RemoteQuotaObjectParent();
 
@@ -34,6 +38,9 @@ class RemoteQuotaObjectParent : public PRemoteQuotaObjectParent {
   RefPtr<CanonicalQuotaObject> mCanonicalQuotaObject;
 
   nsCOMPtr<RemoteQuotaObjectParentTracker> mTracker;
+
+  bool mAcceptSizeUpdates = true;
+  bool mUsageAccountingFinished = false;
 };
 
 }  

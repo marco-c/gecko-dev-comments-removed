@@ -22,6 +22,7 @@ class FileSystemWritableFileStreamParent
  public:
   
   
+  
   FileSystemWritableFileStreamParent(RefPtr<FileSystemManagerParent> aManager,
                                      const fs::EntryId& aEntryId,
                                      const fs::FileId& aTemporaryFileId,

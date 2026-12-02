@@ -9,12 +9,25 @@
 #include "mozilla/dom/FileSystemLog.h"
 #include "mozilla/dom/FileSystemManagerParent.h"
 #include "mozilla/dom/quota/RemoteQuotaObjectParent.h"
+#include "mozilla/dom/quota/ResultExtensions.h"
 
 namespace mozilla::dom {
 
 class FileSystemWritableFileStreamParent::FileSystemWritableFileStreamCallbacks
     : public FileSystemStreamCallbacks {
  public:
+  nsresult FinishUsageAccounting() {
+    return mRemoteQuotaObjectParent
+               ? mRemoteQuotaObjectParent->FinishUsageAccounting()
+               : NS_OK;
+  }
+
+  void AbandonUsageAccounting() {
+    if (mRemoteQuotaObjectParent) {
+      mRemoteQuotaObjectParent->AbandonUsageAccounting();
+    }
+  }
+
   void CloseRemoteQuotaObjectParent() {
     if (mRemoteQuotaObjectParent) {
       mRemoteQuotaObjectParent->Close();
@@ -54,6 +67,8 @@ void FileSystemWritableFileStreamParent::ActorDestroy(ActorDestroyReason aWhy) {
   if (!IsClosed()) {
     Close( true);
   }
+
+  mWriteLease = quota::WriteLease();
 }
 
 nsIInterfaceRequestor*
@@ -74,15 +89,37 @@ void FileSystemWritableFileStreamParent::Close(bool aAbort) {
 
   mClosed.Flip();
 
+  
+  
+  
+  
+  
+  
+  const nsresult rv =
+      mStreamCallbacks ? mStreamCallbacks->FinishUsageAccounting() : NS_OK;
+  QM_WARNONLY_TRY(MOZ_TO_RESULT(rv));
+
+  bool discarded = false;
   if (mIsExclusive) {
     mManager->DataManagerStrongRef()->UnlockExclusive(mEntryId);
   } else {
-    mManager->DataManagerStrongRef()->UnlockShared(mEntryId, mTemporaryFileId,
-                                                   aAbort);
+    discarded = mManager->DataManagerStrongRef()->UnlockShared(
+        mEntryId, mTemporaryFileId, aAbort);
+  }
+
+  if (discarded && mStreamCallbacks) {
+    
+    
+    
+    
+    
+    mStreamCallbacks->AbandonUsageAccounting();
   }
 
   
-  mWriteLease = quota::WriteLease();
+  if (NS_SUCCEEDED(rv) || discarded) {
+    mWriteLease = quota::WriteLease();
+  }
 }
 
 }  
