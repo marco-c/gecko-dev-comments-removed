@@ -3270,14 +3270,16 @@ Result<Ok, nsresult> ClearClientOp::DeleteFiles(
       OriginScope::FromOrigin(aClientMetadata),
       ClientStorageScope::CreateFromClient(aClientMetadata.mClientType))));
 
-  QM_TRY_INSPECT(const auto& directory,
+  QM_TRY_INSPECT(const auto& originDirectory,
                  mQuotaManager->GetOriginDirectory(aClientMetadata));
 
-  QM_TRY(MOZ_TO_RESULT(
-      directory->Append(Client::TypeToString(aClientMetadata.mClientType))));
+  QM_TRY_INSPECT(
+      const auto& clientDirectory,
+      CloneFileAndAppend(*originDirectory,
+                         Client::TypeToString(aClientMetadata.mClientType)));
 
   QM_TRY_INSPECT(const bool& exists,
-                 MOZ_TO_RESULT_INVOKE_MEMBER(directory, Exists));
+                 MOZ_TO_RESULT_INVOKE_MEMBER(clientDirectory, Exists));
   if (!exists) {
     return Ok{};
   }
@@ -3290,15 +3292,23 @@ Result<Ok, nsresult> ClearClientOp::DeleteFiles(
 
   
   
+  const bool hasOriginInfo =
+      IsBestEffortPersistenceType(aClientMetadata.mPersistenceType) &&
+      initialized &&
+      mQuotaManager->IsTemporaryOriginInitializedInternal(aClientMetadata);
+
   WriteLease writeLease;
-  if (initialized &&
-      aClientMetadata.mPersistenceType != PERSISTENCE_TYPE_PERSISTENT &&
-      mQuotaManager->IsTemporaryOriginInitializedInternal(aClientMetadata)) {
+  if (hasOriginInfo) {
     QM_TRY_UNWRAP(writeLease,
                   mQuotaManager->AcquireWriteLeaseOnIOThread(aClientMetadata));
+  } else if (IsBestEffortPersistenceType(aClientMetadata.mPersistenceType)) {
+    
+    
+    
+    mQuotaManager->ResetUsageForClient(aClientMetadata);
   }
 
-  QM_TRY(MOZ_TO_RESULT(directory->Remove(true)));
+  QM_TRY(MOZ_TO_RESULT(clientDirectory->Remove(true)));
 
   mClientMetadataArray.AppendElement(aClientMetadata);
 
@@ -3306,13 +3316,14 @@ Result<Ok, nsresult> ClearClientOp::DeleteFiles(
     return Ok{};
   }
 
-  if (aClientMetadata.mPersistenceType != PERSISTENCE_TYPE_PERSISTENT) {
+  if (hasOriginInfo) {
     mQuotaManager->ResetUsageForClient(aClientMetadata);
   }
 
   mQuotaManager->OriginClearCompleted(
       aClientMetadata,
       ClientStorageScope::CreateFromClient(aClientMetadata.mClientType));
+
   return Ok{};
 }
 
