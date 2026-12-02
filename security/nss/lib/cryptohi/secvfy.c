@@ -461,6 +461,7 @@ sec_DecodeSigAlg(const SECKEYPublicKey *key, SECOidTag sigAlg,
 
     *mechp = PK11_AlgtagToMechanism(sigAlg);
     if (mechparamsp) {
+        mechparamsp->type = siBuffer;
         mechparamsp->data = NULL;
         mechparamsp->len = 0;
     }

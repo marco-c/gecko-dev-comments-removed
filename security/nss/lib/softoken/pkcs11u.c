@@ -2547,6 +2547,7 @@ sftk_convertSessionToToken(SFTKObject *obj)
 
     sftk_DestroySessionObjectData(so);
     PR_DestroyLock(so->attributeLock);
+    so->attributeLock = NULL;
 
     sftk_tokenKeyLock(so->obj.slot);
     dbKey = sftk_lookupTokenKeyByHandle(so->obj.slot, so->obj.handle);
@@ -2757,16 +2758,14 @@ sftk_GetHashTypeFromMechanism(CK_MECHANISM_TYPE mech)
     }
 }
 
-#ifdef NSS_HAS_FIPS_INDICATORS
 
 
-
-static SECOidTag
+SECOidTag
 sftk_quickGetECCCurveOid(SFTKObject *source)
 {
     SFTKAttribute *attribute = sftk_FindAttribute(source, CKA_EC_PARAMS);
     unsigned char *encoded;
-    int len;
+    CK_ULONG len;
     SECItem oid;
     SECOidTag tag;
 
@@ -2786,6 +2785,8 @@ sftk_quickGetECCCurveOid(SFTKObject *source)
     sftk_FreeAttribute(attribute);
     return tag;
 }
+
+#ifdef NSS_HAS_FIPS_INDICATORS
 
 
 

@@ -67,7 +67,7 @@ pk11_CheckPassword(PK11SlotInfo *slot, CK_SESSION_HANDLE session,
     PRBool mustRetry;
     int retry = 0;
 
-    if (slot->protectedAuthPath) {
+    if (PK11_ProtectedAuthenticationPath(slot)) {
         len = 0;
         pw = NULL;
     } else if (pw == NULL) {
@@ -110,7 +110,7 @@ pk11_CheckPassword(PK11SlotInfo *slot, CK_SESSION_HANDLE session,
                     break;
                 }
                 if (retry++ == 0) {
-                    rv = PK11_InitToken(slot, PR_FALSE);
+                    rv = PK11_InitToken(slot);
                     if (rv == SECSuccess) {
                         if (slot->session != CK_INVALID_HANDLE) {
                             session = slot->session; 
@@ -144,7 +144,7 @@ PK11_CheckUserPassword(PK11SlotInfo *slot, const char *pw)
     SECStatus rv;
     PRTime currtime = PR_Now();
 
-    if (slot->protectedAuthPath) {
+    if (PK11_ProtectedAuthenticationPath(slot)) {
         len = 0;
         pw = NULL;
     } else if (pw == NULL) {
@@ -159,7 +159,7 @@ PK11_CheckUserPassword(PK11SlotInfo *slot, const char *pw)
 
 
 
-    if (!slot->needLogin) {
+    if (!PK11_NeedLogin(slot)) {
         if (len == 0) {
             rv = SECSuccess;
         } else {
@@ -221,7 +221,7 @@ PK11_HandlePasswordCheck(PK11SlotInfo *slot, void *wincx)
     int askpw = slot->askpw;
     PRBool NeedAuth = PR_FALSE;
 
-    if (!slot->needLogin)
+    if (!PK11_NeedLogin(slot))
         return;
 
     if ((slot->defaultFlags & PK11_OWN_PW_DEFAULTS) == 0) {
@@ -294,7 +294,7 @@ PK11_GetSlotPWValues(PK11SlotInfo *slot, int *askpw, int *timeout)
 PRBool
 pk11_LoginStillRequired(PK11SlotInfo *slot, void *wincx)
 {
-    return slot->needLogin && !PK11_IsLoggedIn(slot, wincx);
+    return PK11_NeedLogin(slot) && !PK11_IsLoggedIn(slot, wincx);
 }
 
 
@@ -343,12 +343,12 @@ PK11_CheckSSOPassword(PK11SlotInfo *slot, char *ssopw)
     
     rwsession = PK11_GetRWSession(slot);
     if (rwsession == CK_INVALID_HANDLE) {
-        PORT_SetError(SEC_ERROR_BAD_DATA);
-        return rv;
+        
+        return SECFailure;
     }
     haveMonitor = PK11_RWSessionHasLock(slot, rwsession);
 
-    if (slot->protectedAuthPath) {
+    if (PK11_ProtectedAuthenticationPath(slot)) {
         len = 0;
         ssopw = NULL;
     } else if (ssopw == NULL) {
@@ -419,13 +419,13 @@ PK11_InitPin(PK11SlotInfo *slot, const char *ssopw, const char *userpw)
     
     rwsession = PK11_GetRWSession(slot);
     if (rwsession == CK_INVALID_HANDLE) {
-        PORT_SetError(SEC_ERROR_BAD_DATA);
         pk11_SetLastLoginCheck(slot, 0);
-        return rv;
+        
+        return SECFailure;
     }
     haveMonitor = PK11_RWSessionHasLock(slot, rwsession);
 
-    if (slot->protectedAuthPath) {
+    if (PK11_ProtectedAuthenticationPath(slot)) {
         len = 0;
         ssolen = 0;
         ssopw = NULL;
@@ -466,8 +466,8 @@ done:
     PK11_RestoreROSession(slot, rwsession);
     if (rv == SECSuccess) {
         
-        PK11_InitToken(slot, PR_TRUE);
-        if (slot->needLogin) {
+        PK11_InitToken(slot);
+        if (PK11_NeedLogin(slot)) {
             if (!haveMonitor) {
                 PK11_EnterSlotMonitor(slot);
             }
@@ -495,7 +495,7 @@ PK11_ChangePW(PK11SlotInfo *slot, const char *oldpw, const char *newpw)
     CK_SESSION_HANDLE rwsession;
 
     
-    if (!slot->protectedAuthPath) {
+    if (!PK11_ProtectedAuthenticationPath(slot)) {
         if (newpw == NULL)
             newpw = "";
         if (oldpw == NULL)
@@ -509,8 +509,8 @@ PK11_ChangePW(PK11SlotInfo *slot, const char *oldpw, const char *newpw)
     
     rwsession = PK11_GetRWSession(slot);
     if (rwsession == CK_INVALID_HANDLE) {
-        PORT_SetError(SEC_ERROR_BAD_DATA);
-        return rv;
+        
+        return SECFailure;
     }
 
     crv = PK11_GETTAB(slot)->C_SetPIN(rwsession,
@@ -519,7 +519,7 @@ PK11_ChangePW(PK11SlotInfo *slot, const char *oldpw, const char *newpw)
     PK11_RestoreROSession(slot, rwsession);
 
     
-    PK11_InitToken(slot, PR_TRUE);
+    PK11_InitToken(slot);
 
     if (crv == CKR_OK) {
         rv = SECSuccess;
@@ -591,7 +591,7 @@ PK11_DoPassword(PK11SlotInfo *slot, CK_SESSION_HANDLE session,
 
 
         attempt = PR_TRUE;
-        if (slot->protectedAuthPath) {
+        if (PK11_ProtectedAuthenticationPath(slot)) {
             
 
             if (strcmp(password, PK11_PW_RETRY) == 0) {
@@ -661,7 +661,16 @@ PK11_GetMinimumPwdLength(PK11SlotInfo *slot)
 PRBool
 PK11_ProtectedAuthenticationPath(PK11SlotInfo *slot)
 {
-    return slot->protectedAuthPath;
+    PR_Lock(slot->nssTokenLock);
+    
+
+    PRBool protectedAuthPath =
+        (slot->tokenInfo.flags & CKF_PROTECTED_AUTHENTICATION_PATH) &&
+                !slot->isActiveCard
+            ? PR_TRUE
+            : PR_FALSE;
+    PR_Unlock(slot->nssTokenLock);
+    return protectedAuthPath;
 }
 
 
@@ -672,13 +681,7 @@ PK11_ProtectedAuthenticationPath(PK11SlotInfo *slot)
 PRBool
 PK11_NeedPWInitForSlot(PK11SlotInfo *slot)
 {
-    if (slot->needLogin && PK11_NeedUserInit(slot)) {
-        return PR_TRUE;
-    }
-    if (!slot->needLogin && !PK11_NeedUserInit(slot)) {
-        return PR_TRUE;
-    }
-    return PR_FALSE;
+    return PK11_NeedLogin(slot) == PK11_NeedUserInit(slot);
 }
 
 PRBool

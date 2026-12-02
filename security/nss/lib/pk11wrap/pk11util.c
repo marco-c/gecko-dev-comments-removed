@@ -802,12 +802,6 @@ SECMOD_PubCipherFlagstoInternal(unsigned long publicFlags)
     return publicFlags;
 }
 
-unsigned long
-SECMOD_InternaltoPubCipherFlags(unsigned long internalFlags)
-{
-    return internalFlags;
-}
-
 
 PRBool
 SECMOD_IsModulePresent(unsigned long int pubCipherEnableFlags)
@@ -1694,7 +1688,7 @@ SECMOD_RestartModules(PRBool force)
                 
 
 
-                rv = PK11_InitToken(mod->slots[i], PR_TRUE);
+                rv = PK11_InitToken(mod->slots[i]);
                 
 
 

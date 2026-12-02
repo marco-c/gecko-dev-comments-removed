@@ -37,17 +37,10 @@ struct PK11SlotInfoStr {
     PRBool isInternal;         
     PRBool disabled;           
     PK11DisableReasons reason; 
-    PRBool readOnly;           
-    PRBool needLogin;          
-
-
-    PRBool hasRandom;          
     PRBool defRWSession;       
 
 
     PRBool isThreadSafe;       
-    
-    CK_FLAGS flags; 
     
     CK_SESSION_HANDLE session;
     PRLock *sessionLock; 
@@ -102,7 +95,6 @@ struct PK11SlotInfoStr {
     PRBool hasRootTrust;
     PRBool hasRSAInfo;
     CK_FLAGS RSAInfoFlags;
-    PRBool protectedAuthPath;
     PRBool isActiveCard;
     unsigned int lastState;
 
@@ -110,9 +102,8 @@ struct PK11SlotInfoStr {
     PRLock *nssTokenLock;
     NSSToken *nssToken;
     PRIntervalTime lastLoginCheck;
-
-    
     CK_TOKEN_INFO tokenInfo;
+
     
     char mechanismBits[256];
     CK_PROFILE_ID *profileList;

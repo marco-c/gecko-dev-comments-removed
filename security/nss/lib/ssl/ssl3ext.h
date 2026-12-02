@@ -38,8 +38,9 @@ struct TLSExtensionDataStr {
 
     
     PRUint16 numAdvertised;
-    PRUint16 *advertised;      
-    PRUint16 echNumAdvertised; 
+    unsigned int advertisedMax; 
+    PRUint16 *advertised;       
+    PRUint16 echNumAdvertised;  
     PRUint16 *echAdvertised;
     PRUint16 numNegotiated;
     PRUint16 negotiated[SSL_MAX_EXTENSIONS];
@@ -178,6 +179,10 @@ PRBool ssl3_ExtensionAdvertised(const sslSocket *ss, PRUint16 ex_type);
 void ssl3_RecordExtensionNegotiated(const sslSocket *ss,
                                     TLSExtensionData *xtnData,
                                     PRUint16 ex_type);
+void ssl3_RecordExtensionAdvertised(TLSExtensionData *xtnData,
+                                    PRUint16 ex_type);
+void ssl3_RecordEchExtensionAdvertised(TLSExtensionData *xtnData,
+                                       PRUint16 ex_type);
 
 SECStatus ssl3_RegisterExtensionSender(const sslSocket *ss,
                                        TLSExtensionData *xtnData,

@@ -14,6 +14,7 @@
 #include "secmodti.h"
 #include "pkcs11.h"
 #include "pk11func.h"
+#include "pk11priv.h"
 #include "cert.h"
 #include "certi.h"
 #include "secitem.h"
@@ -597,6 +598,12 @@ PK11_TraverseSlotCerts(SECStatus (*callback)(CERTCertificate *, SECItem *, void 
 }
 
 static void
+cert_destructor(void *el)
+{
+    (void)nssCertificate_Destroy((NSSCertificate *)el);
+}
+
+static void
 transfer_token_certs_to_collection(nssList *certList, NSSToken *token,
                                    nssPKIObjectCollection *collection)
 {
@@ -623,7 +630,6 @@ transfer_token_certs_to_collection(nssList *certList, NSSToken *token,
             }
             nssTokenArray_Destroy(tokens);
         }
-        CERT_DestroyCertificate(STAN_GetCERTCertificateOrRelease(certs[i]));
     }
     nss_ZFreeIf(certs);
 }
@@ -656,7 +662,6 @@ transfer_uri_certs_to_collection(nssList *certList, PK11URI *uri,
 
         if (id && (id->len != certs[i]->id.size ||
                    memcmp(id->data, certs[i]->id.data, certs[i]->id.size))) {
-            CERT_DestroyCertificate(STAN_GetCERTCertificateOrRelease(certs[i]));
             continue;
         }
         tokens = nssPKIObject_GetTokens(&certs[i]->object, NULL);
@@ -664,36 +669,38 @@ transfer_uri_certs_to_collection(nssList *certList, PK11URI *uri,
             for (tp = tokens; *tp; tp++) {
                 const char *value;
                 slot = (*tp)->pk11slot;
+                CK_TOKEN_INFO tokenInfo = { 0 };
+                pk11_CopyTokenInfo(slot, &tokenInfo);
 
                 value = PK11URI_GetPathAttribute(uri, PK11URI_PATTR_TOKEN);
                 if (value &&
                     !pk11_MatchString(value,
-                                      (char *)slot->tokenInfo.label,
-                                      sizeof(slot->tokenInfo.label))) {
+                                      (char *)tokenInfo.label,
+                                      sizeof(tokenInfo.label))) {
                     continue;
                 }
 
                 value = PK11URI_GetPathAttribute(uri, PK11URI_PATTR_MANUFACTURER);
                 if (value &&
                     !pk11_MatchString(value,
-                                      (char *)slot->tokenInfo.manufacturerID,
-                                      sizeof(slot->tokenInfo.manufacturerID))) {
+                                      (char *)tokenInfo.manufacturerID,
+                                      sizeof(tokenInfo.manufacturerID))) {
                     continue;
                 }
 
                 value = PK11URI_GetPathAttribute(uri, PK11URI_PATTR_MODEL);
                 if (value &&
                     !pk11_MatchString(value,
-                                      (char *)slot->tokenInfo.model,
-                                      sizeof(slot->tokenInfo.model))) {
+                                      (char *)tokenInfo.model,
+                                      sizeof(tokenInfo.model))) {
                     continue;
                 }
 
                 value = PK11URI_GetPathAttribute(uri, PK11URI_PATTR_SERIAL);
                 if (value &&
                     !pk11_MatchString(value,
-                                      (char *)slot->tokenInfo.serialNumber,
-                                      sizeof(slot->tokenInfo.serialNumber))) {
+                                      (char *)tokenInfo.serialNumber,
+                                      sizeof(tokenInfo.serialNumber))) {
                     continue;
                 }
 
@@ -703,7 +710,6 @@ transfer_uri_certs_to_collection(nssList *certList, PK11URI *uri,
             }
             nssTokenArray_Destroy(tokens);
         }
-        CERT_DestroyCertificate(STAN_GetCERTCertificateOrRelease(certs[i]));
     }
     nss_ZFreeIf(certs);
 }
@@ -758,6 +764,7 @@ find_certs_from_uri(const char *uriString, void *wincx)
     }
 
     transfer_uri_certs_to_collection(certList, uri, collection);
+    nssList_Clear(certList, cert_destructor);
 
     
     attributes[nattributes].type = CKA_CLASS;
@@ -942,6 +949,7 @@ find_certs_from_nickname(const char *nickname, void *wincx)
                                                           nickname,
                                                           certList);
         transfer_token_certs_to_collection(certList, token, collection);
+        nssList_Clear(certList, cert_destructor);
         instances = nssToken_FindCertificatesByNickname(token,
                                                         NULL,
                                                         nickname,
@@ -959,6 +967,7 @@ find_certs_from_nickname(const char *nickname, void *wincx)
                                                                       lowercaseName,
                                                                       certList);
                 transfer_token_certs_to_collection(certList, token, collection);
+                nssList_Clear(certList, cert_destructor);
                 instances = nssToken_FindCertificatesByEmail(token,
                                                              NULL,
                                                              lowercaseName,
@@ -2202,6 +2211,7 @@ PK11_TraverseCertsForSubjectInSlot(CERTCertificate *cert, PK11SlotInfo *slot,
     (void)nssTrustDomain_GetCertsForSubjectFromCache(td, &subject,
                                                      subjectList);
     transfer_token_certs_to_collection(subjectList, token, collection);
+    nssList_Clear(subjectList, cert_destructor);
     instances = nssToken_FindCertificatesBySubject(token, NULL,
                                                    &subject,
                                                    tokenOnly, 0, &nssrv);
@@ -2276,6 +2286,7 @@ PK11_TraverseCertsForNicknameInSlot(SECItem *nickname, PK11SlotInfo *slot,
     }
     (void)nssTrustDomain_GetCertsForNicknameFromCache(td, nick, nameList);
     transfer_token_certs_to_collection(nameList, token, collection);
+    nssList_Clear(nameList, cert_destructor);
     instances = nssToken_FindCertificatesByNickname(token, NULL,
                                                     nick,
                                                     tokenOnly, 0, &nssrv);
@@ -2351,6 +2362,7 @@ PK11_TraverseCertsInSlot(PK11SlotInfo *slot,
     }
     (void)nssTrustDomain_GetCertsFromCache(td, certList);
     transfer_token_certs_to_collection(certList, tok, collection);
+    nssList_Clear(certList, cert_destructor);
     instances = nssToken_FindObjects(tok, NULL, CKO_CERTIFICATE,
                                      tokenOnly, 0, &nssrv);
     nssPKIObjectCollection_AddInstances(collection, instances, 0);
