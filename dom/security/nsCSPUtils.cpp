@@ -835,7 +835,7 @@ bool nsCSPHostSrc::permits(nsIURI* aUri, bool aWasRedirected, bool aReportOnly,
   
   
   
-  if (!aWasRedirected && !mPath.IsEmpty()) {
+  if (!aWasRedirected && !mDecodedPath.IsEmpty()) {
     
     
     
@@ -857,19 +857,12 @@ bool nsCSPHostSrc::permits(nsIURI* aUri, bool aWasRedirected, bool aReportOnly,
     CSP_PercentDecodeStr(NS_ConvertUTF8toUTF16(uriPath), decodedUriPath);
 
     
-    
-    
-    if (mPath.Last() == '/') {
-      if (!StringBeginsWith(decodedUriPath, mPath)) {
+    if (mDecodedPath.Last() == '/') {
+      if (!StringBeginsWith(decodedUriPath, mDecodedPath)) {
         return false;
       }
-    }
-    
-    
-    else {
-      if (!mPath.Equals(decodedUriPath)) {
-        return false;
-      }
+    } else if (!mDecodedPath.Equals(decodedUriPath)) {
+      return false;
     }
   }
 
@@ -917,7 +910,13 @@ void nsCSPHostSrc::setScheme(const nsAString& aScheme) {
 
 void nsCSPHostSrc::setPort(const nsAString& aPort) { mPort = aPort; }
 
-void nsCSPHostSrc::appendPath(const nsAString& aPath) { mPath.Append(aPath); }
+void nsCSPHostSrc::appendPath(const nsAString& aPath) {
+  mPath.Append(aPath);
+
+  nsAutoString decodedPart;
+  CSP_PercentDecodeStr(aPath, decodedPart);
+  mDecodedPath.Append(decodedPart);
+}
 
 
 

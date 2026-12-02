@@ -249,16 +249,10 @@ bool nsCSPParser::subPath(nsCSPHostSrc* aCspHost) {
   
   
   uint32_t charCounter = 0;
-  nsString pctDecodedSubPath;
 
   while (!atEndOfPath()) {
     if (peek(SLASH)) {
-      
-      
-      
-      
-      CSP_PercentDecodeStr(mCurValue, pctDecodedSubPath);
-      aCspHost->appendPath(pctDecodedSubPath);
+      aCspHost->appendPath(mCurValue);
       
       
       
@@ -281,11 +275,7 @@ bool nsCSPParser::subPath(nsCSPHostSrc* aCspHost) {
       return false;
     }
   }
-  
-  
-  
-  CSP_PercentDecodeStr(mCurValue, pctDecodedSubPath);
-  aCspHost->appendPath(pctDecodedSubPath);
+  aCspHost->appendPath(mCurValue);
   resetCurValue();
   return true;
 }
