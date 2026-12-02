@@ -318,6 +318,7 @@ enum class InlinedFieldValueKind : uint8_t {
   Undefined,
   EmptyArray,
   EmptyObject,
+  StaticRead,
 };
 
 struct InlinedField {
@@ -326,6 +327,9 @@ struct InlinedField {
   InlinedFieldValueKind valueKind;
   
   double initialValue;
+  
+  TaggedParserAtomIndex staticMember;
+  bool staticMemberIsPrivate;
 };
 
 class SuspendableContext : public SharedContext {
