@@ -167,6 +167,7 @@
 #include "nsIURI.h"
 #include "nsIWidget.h"
 #include "nsLiteralString.h"
+#include "nsNSSComponent.h"
 #include "nsNetUtil.h"
 #include "nsPrintfCString.h"
 #include "nsServiceManagerUtils.h"
@@ -1727,6 +1728,14 @@ QuotaManager::Observer::Observe(nsISupports* aSubject, const char* aTopic,
           "profile-do-change!");
       return NS_OK;
     }
+
+    
+    
+    
+    
+    
+    
+    QM_WARNONLY_TRY(OkIf(EnsureNSSInitializedChromeOrContent()));
 
     gBasePath = new nsString();
 
