@@ -39,6 +39,10 @@ class SandboxBroker {
   static bool EnsureMFCDMDataPermissionsOnDir(const nsString& aDir);
 
   
+  
+  static bool GetMFCDMAppContainerTempDir(nsAString& aPath);
+
+  
 
 
 

@@ -92,6 +92,16 @@ class GeckoMediaPluginServiceParent final
   
   
   RefPtr<GenericPromise> EnsureMFCDMThrowawayStorage();
+
+  
+  
+  
+  void RemoveUnreferencedMFCDMStorage();
+
+  
+  
+  
+  void RemoveMFCDMTempStores();
 #endif
 
 #if defined(XP_WIN)
