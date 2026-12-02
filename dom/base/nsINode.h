@@ -1715,6 +1715,11 @@ class nsINode : public mozilla::dom::EventTarget {
   
 
 
+  static uint64_t ChildListGeneration() { return sChildListGeneration; }
+
+  
+
+
 
 
 
@@ -3429,6 +3434,7 @@ class nsINode : public mozilla::dom::EventTarget {
  private:
   
   static uint32_t sMutationObserverCallbackBitsGeneration;
+  static uint64_t sChildListGeneration;
 };
 
 NON_VIRTUAL_ADDREF_RELEASE(nsINode)

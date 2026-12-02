@@ -350,12 +350,15 @@ Range::~Range() {
 Range::Range(nsINode* aNode)
     : AbstractRange(aNode,  true, TreeKind::DOM) {
   
-  SetEnabledCallbacks(kCharacterDataChanged | kContentAppended |
-                      kContentInserted | kContentWillBeRemoved |
+  SetEnabledCallbacks(kCharacterDataChanged | kContentWillBeRemoved |
                       kParentChainChanged);
 
   static_assert(sizeof(Range) <= 248,
                 "Range size shouldn't be increased as far as possible");
+#ifdef HAVE_64BIT_BUILD
+  static_assert(sizeof(RangeBoundary) == 32,
+                "RangeBoundary size shouldn't be increased");
+#endif
 }
 
 
@@ -685,6 +688,7 @@ void Range::CharacterDataChanged(nsIContent* aCharacterData,
   RangeBoundariesAndRoot newBoundaries = handler.ComputeNewBoundaries();
   if (isSplit) {
     mNewCharacterDataOnSplitText = handler.GetComingNewNextSiblings();
+    UpdateEnabledCallbacks();
   }
   if (!newBoundaries.HasNewBoundaries()) {
     
@@ -988,6 +992,12 @@ void Range::ParentChainChanged(nsIContent* aContent) {
   }
   
   
+  if (!mStart.IsSetAndValid() || !mEnd.IsSetAndValid()) {
+    Reset();
+    return;
+  }
+  
+  
   DoSetRange(mStart, mEnd, newRoot);
 }
 
@@ -1256,6 +1266,28 @@ void Range::AssertIfMismatchRootAndRangeBoundaries(
 #endif  
 }
 
+void Range::UpdateEnabledCallbacks() {
+  
+  
+  
+  
+  
+  const bool wantsChildInsertions =
+      mNewCharacterDataOnSplitText.HasSiblings() ||
+      (mRegisteredClosestCommonInclusiveAncestor &&
+       mRegisteredClosestCommonInclusiveAncestor->IsContainerNode());
+  uint32_t callbacks =
+      kCharacterDataChanged | kContentWillBeRemoved | kParentChainChanged;
+  if (wantsChildInsertions) {
+    callbacks |= kContentInserted | kContentAppended;
+  }
+  const bool enablesNewCallbacks = callbacks & ~EnabledCallbacks();
+  SetEnabledCallbacks(callbacks);
+  if (enablesNewCallbacks && mRoot) {
+    mRoot->AddMutationObserverCallbackBits(this);
+  }
+}
+
 
 
 
@@ -1277,6 +1309,10 @@ void Range::DoSetRange(
 
   Range::AssertIfMismatchRootAndRangeBoundaries(aStartBoundary, aEndBoundary,
                                                 aRootNode, aNotInsertedYet);
+
+  
+  UpdateEnabledCallbacks();
+  const uint32_t callbacksOnNewRoot = EnabledCallbacks();
 
   if (mRoot != aRootNode) {
     if (mRoot) {
@@ -1309,6 +1345,11 @@ void Range::DoSetRange(
   
   
   if (mRoot != aRootNode) {
+    
+    
+    if (aRootNode && (EnabledCallbacks() & ~callbacksOnNewRoot)) {
+      aRootNode->AddMutationObserverCallbackBits(this);
+    }
     mRoot = aRootNode;
   }
 

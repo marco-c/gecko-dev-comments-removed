@@ -247,6 +247,13 @@ class Range final : public AbstractRange, public nsStubMutationObserver {
       uint32_t aMaxRanges, bool aSkipCollapsedWhitespace);
 
   
+
+
+
+
+  void UpdateEnabledCallbacks();
+
+  
   NS_DECL_NSIMUTATIONOBSERVER_CHARACTERDATACHANGED
   NS_DECL_NSIMUTATIONOBSERVER_CONTENTINSERTED
   NS_DECL_NSIMUTATIONOBSERVER_CONTENTREMOVED
