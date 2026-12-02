@@ -50,18 +50,15 @@ void TextDecoderCommon::DecodeNative(Span<const uint8_t> aInput,
                                      ErrorResult& aRv) {
   aOutDecodedString.Truncate();
 
+  
+  
   auto resetState = mozilla::MakeScopeExit([&] {
     
     
-
-    
-    
-    if (!aStream) {
-      if (mIgnoreBOM) {
-        mDecoder->Encoding()->NewDecoderWithoutBOMHandlingInto(*mDecoder);
-      } else {
-        mDecoder->Encoding()->NewDecoderWithBOMRemovalInto(*mDecoder);
-      }
+    if (mIgnoreBOM) {
+      mDecoder->Encoding()->NewDecoderWithoutBOMHandlingInto(*mDecoder);
+    } else {
+      mDecoder->Encoding()->NewDecoderWithBOMRemovalInto(*mDecoder);
     }
   });
 
@@ -99,6 +96,9 @@ void TextDecoderCommon::DecodeNative(Span<const uint8_t> aInput,
   if (!aOutDecodedString.SetLength(written, fallible)) {
     aRv.Throw(NS_ERROR_OUT_OF_MEMORY);
     return;
+  }
+  if (aStream) {
+    resetState.release();
   }
 }
 
