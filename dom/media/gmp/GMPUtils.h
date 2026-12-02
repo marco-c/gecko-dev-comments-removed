@@ -103,6 +103,11 @@ bool IsMFCDMGMPName(const nsAString& aGMPName);
 
 
 bool IsValidGMPNodeIdSalt(const nsACString& aNodeId);
+
+
+
+
+nsCString MFCDMTempStorePrefix(const nsAString& aStoreRoot);
 #endif
 
 }  
