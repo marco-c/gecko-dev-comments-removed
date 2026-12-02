@@ -148,10 +148,14 @@ def main():
         "regexp-ast-printer.o",
         "regexp-ast.o",
         "regexp-bytecode-peephole.o",
+        "regexp-bytecodes.o",
+        "regexp-code-generator.o",
         "regexp-compiler.o",
         "regexp-compiler-tonode.o",
+        "regexp-dotprinter.o",
         "regexp-graph-printer.o",
         "regexp-node-printer.o",
+        "regexp-parser.o",
         
         
         
