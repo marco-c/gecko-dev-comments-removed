@@ -20,6 +20,26 @@ public class PictureInPictureController {
   public PictureInPictureController() {}
 
   
+  public static class VideoDetails {
+    
+    public final int videoWidth;
+
+    
+    public final int videoHeight;
+
+    
+    protected VideoDetails() {
+      videoWidth = 0;
+      videoHeight = 0;
+    }
+
+     VideoDetails(final @NonNull GeckoBundle bundle) {
+      videoWidth = bundle.getInt("videoWidth", 0);
+      videoHeight = bundle.getInt("videoHeight", 0);
+    }
+  }
+
+  
 
 
 
@@ -131,9 +151,12 @@ public class PictureInPictureController {
 
 
 
+
       @UiThread
       default void onEnterPictureInPicture(
-          final @NonNull GeckoSession session, final @NonNull String placementToken) {}
+          final @NonNull GeckoSession session,
+          final @NonNull String placementToken,
+          final @NonNull VideoDetails videoDetails) {}
 
       
 
@@ -160,7 +183,10 @@ public class PictureInPictureController {
           final GeckoBundle message,
           final EventCallback callback) {
         if (LAUNCH_EVENT.equals(event)) {
-          delegate.onEnterPictureInPicture(mSession, message.getString("placementToken", ""));
+          delegate.onEnterPictureInPicture(
+              mSession,
+              message.getString("placementToken", ""),
+              new VideoDetails(message.getBundle("videoDetails")));
         } else if (CLOSE_EVENT.equals(event)) {
           delegate.onExitPictureInPicture(mSession);
         }
