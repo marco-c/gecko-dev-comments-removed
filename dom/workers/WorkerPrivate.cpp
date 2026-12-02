@@ -5544,6 +5544,10 @@ nsresult WorkerPrivate::RunCurrentSyncLoop() {
   loopInfo->mHasRun = true;
 #endif
 
+  
+  
+  thread->PushDirectTaskQueue(WorkerThreadFriendKey());
+
   {
     while (!loopInfo->mCompleted) {
       bool normalRunnablesPending = false;
@@ -5623,6 +5627,8 @@ nsresult WorkerPrivate::RunCurrentSyncLoop() {
       }
     }
   }
+
+  thread->PopDirectTaskQueue(WorkerThreadFriendKey());
 
   
   MOZ_ASSERT(mSyncLoopStack[currentLoopIndex].get() == loopInfo);
