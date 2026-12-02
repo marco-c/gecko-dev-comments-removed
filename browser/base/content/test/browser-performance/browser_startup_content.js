@@ -35,7 +35,6 @@ const known_scripts = {
     "resource:///actors/AboutReaderChild.sys.mjs",
     "resource:///actors/InteractionsChild.sys.mjs",
     "resource:///actors/LinkHandlerChild.sys.mjs",
-    "resource:///actors/SearchSERPTelemetryChild.sys.mjs",
     "moz-src:///toolkit/actors/ContentMetaChild.sys.mjs",
     "resource://gre/modules/Readerable.sys.mjs",
 
@@ -69,13 +68,16 @@ const intermittently_loaded_scripts = {
 
     
     "resource://gre/actors/TranslationsChild.sys.mjs",
-    "resource://gre/modules/translations/LanguageDetector.sys.mjs",
+    "moz-src:///toolkit/components/translations/LanguageDetector.sys.mjs",
     "moz-src:///dom/console/ConsoleAPIStorage.sys.mjs", 
 
     
     "resource://gre/modules/sessionstore/SessionHistory.sys.mjs",
 
     "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+
+    
+    "resource:///actors/SearchSERPTelemetryChild.sys.mjs",
 
     
     "resource:///actors/CanonicalURLChild.sys.mjs",
