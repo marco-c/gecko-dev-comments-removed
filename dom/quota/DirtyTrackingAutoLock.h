@@ -24,7 +24,6 @@ class OriginInfo;
 
 
 
-
 class MOZ_RAII MOZ_SCOPED_CAPABILITY MOZ_CAPABILITY("dirty_tracking_autolock")
     DirtyTrackingAutoLock {
  public:
@@ -90,8 +89,6 @@ class MOZ_RAII MOZ_SCOPED_CAPABILITY MOZ_CAPABILITY("dirty_tracking_autolock")
       mLock->Lock();
     }
   }
-
-  void EagerMarkAsDirty();
 
   DirtyTrackingAutoLock(DirtyTrackingAutoLock&&) = default;
   DirtyTrackingAutoLock& operator=(DirtyTrackingAutoLock&&) = default;

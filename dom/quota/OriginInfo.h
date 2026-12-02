@@ -71,6 +71,19 @@ class OriginInfo final : public SupportsThreadSafeWeakPtr<OriginInfo> {
     return IsDirty();
   }
 
+  
+  bool LockedDirtyOnDisk() const {
+    AssertCurrentThreadOwnsQuotaMutex();
+
+    return mDirtyOnDisk;
+  }
+
+  bool LockedHasWriteLease() const {
+    AssertCurrentThreadOwnsQuotaMutex();
+
+    return mWriteLeaseCount != 0;
+  }
+
   bool IsPrivate() const { return mIsPrivate; }
 
   bool IsEncrypted() const { return mIsEncrypted; }
@@ -86,6 +99,7 @@ class OriginInfo final : public SupportsThreadSafeWeakPtr<OriginInfo> {
   void LockedSetClean() {
     AssertCurrentThreadOwnsQuotaMutex();
     mMetadataDirty = false;
+    mDirtyOnDisk = false;
     mCacheRowStale = false;
   }
 
@@ -112,10 +126,6 @@ class OriginInfo final : public SupportsThreadSafeWeakPtr<OriginInfo> {
   FullOriginMetadata LockedFlattenToFullOriginMetadata() const;
 
   nsresult LockedBindToStatement(mozIStorageStatement* aStatement) const;
-
-  nsresult UpdateDirtyMetadata(mozIStorageConnection* aConnection,
-                               uint32_t aMetadataFlags,
-                               int64_t aLastAccessTime) const;
 
  private:
   
@@ -211,6 +221,18 @@ class OriginInfo final : public SupportsThreadSafeWeakPtr<OriginInfo> {
   void LockedMaybeRecordUsageUnderflow(Client::Type aClientType, int64_t aUsage,
                                        StaticString aCallSite);
 
+  
+  
+  void LockedMarkDirty();
+
+  
+  
+  void LockedMarkDirtyOnDisk();
+
+  void LockedAcquireWriteLease();
+
+  void LockedReleaseWriteLease();
+
   ClientUsageArray mClientUsages;
   
   
@@ -226,7 +248,22 @@ class OriginInfo final : public SupportsThreadSafeWeakPtr<OriginInfo> {
   bool mMetadataDirty = false;
   
   
+  
+  
+  
+  
+  
+  
   bool mCacheRowStale = true;
+  
+  
+  
+  
+  
+  
+  
+  bool mDirtyOnDisk = false;
+  uint64_t mWriteLeaseCount = 0;
 };
 
 class OriginInfoAccessTimeComparator {

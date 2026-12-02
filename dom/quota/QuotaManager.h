@@ -34,6 +34,7 @@
 #include "mozilla/dom/quota/OpenClientDirectoryInfo.h"
 #include "mozilla/dom/quota/OriginOperationCallbacks.h"
 #include "mozilla/dom/quota/PersistenceType.h"
+#include "mozilla/dom/quota/WriteLease.h"
 #include "nsCOMPtr.h"
 #include "nsClassHashtable.h"
 #include "nsDebug.h"
@@ -49,6 +50,7 @@
 #define GTEST_CLASS(testFixture, testName) testFixture##_##testName##_Test
 
 class mozIStorageConnection;
+class mozIStorageStatement;
 class nsIEventTarget;
 class nsIFile;
 class nsIRunnable;
@@ -457,9 +459,39 @@ class QuotaManager final : public BackgroundThreadObject {
 
   RefPtr<BoolPromise> TemporaryStorageInitialized();
 
-  nsresult FlagOriginInfoAsDirtyOnDisk(
-      DirtyTrackingAutoLock& aProofOfLock,
-      const OriginStateMetadata& aStateMetadata);
+  using WriteLeasePromise = MozPromise<WriteLease, nsresult, true>;
+
+  
+  
+  
+  
+  
+  
+  
+  RefPtr<WriteLeasePromise> AcquireWriteLease(
+      const OriginMetadata& aOriginMetadata);
+
+  
+  
+  
+  
+  Maybe<WriteLease> TryAcquireWriteLease(const OriginMetadata& aOriginMetadata);
+
+  void ReleaseWriteLease(RefPtr<OriginInfo> aOriginInfo);
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  Result<WriteLease, nsresult> AcquireWriteLeaseOnIOThread(
+      const OriginMetadata& aOriginMetadata);
 
   void FlushDirtyOriginInfos();
 
@@ -596,7 +628,7 @@ class QuotaManager final : public BackgroundThreadObject {
     return mTemporaryStorageInitialized;
   }
 
-  void RegisterDirtyOriginInfo(DirtyTrackingAutoLock& aProofOfLock);
+  void RegisterDirtyOriginInfo(RefPtr<OriginInfo> aOriginInfo);
 
  private:
   nsresult InitializeTemporaryStorageInternal();
@@ -1211,6 +1243,23 @@ class QuotaManager final : public BackgroundThreadObject {
 
   void IncreaseSaveOriginAccessTimeCountInternal();
 
+  Maybe<WriteLease> LockedTryAcquireWriteLease(
+      const OriginMetadata& aOriginMetadata);
+
+  
+  
+  
+  Result<bool, nsresult> FlagOriginInfoAsDirtyOnDisk(
+      const OriginMetadata& aOriginMetadata);
+
+  
+  
+  
+  
+  
+  nsresult MarkOriginDirtyOnDisk(const OriginMetadata& aOriginMetadata,
+                                 OriginInfo& aOriginInfo);
+
   template <typename Collect, typename Pred>
   static OriginInfosFlatTraversable CollectLRUOriginInfosUntil(
       Collect&& aCollect, Pred&& aPred);
@@ -1221,6 +1270,7 @@ class QuotaManager final : public BackgroundThreadObject {
   nsCOMPtr<mozIStorageConnection> mStorageConnection;
 
   RefPtr<OriginUpserter> mOriginUpserter;
+  nsCOMPtr<mozIStorageStatement> mFlagOriginInfoAsDirtyStmt;
 
   EnumeratedArray<Client::Type, nsCString, size_t(Client::TYPE_MAX)>
       mShutdownSteps;

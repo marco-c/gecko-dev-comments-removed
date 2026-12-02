@@ -3765,6 +3765,15 @@ nsresult PersistOp::DoDirectoryWork(QuotaManager& aQuotaManager) {
         
         
 
+        aQuotaManager.WithOriginInfo(
+            originMetadata,
+            [dirty = fullOriginMetadata.mDirty](const auto& originInfo) {
+              originInfo->LockedClearCacheRowStale();
+              if (dirty) {
+                originInfo->LockedMarkDirtyOnDisk();
+              }
+            });
+
         aQuotaManager.PersistOrigin(originMetadata);
       } else {
         
@@ -3772,6 +3781,12 @@ nsresult PersistOp::DoDirectoryWork(QuotaManager& aQuotaManager) {
         
 
         aQuotaManager.InitQuotaForOrigin(fullOriginMetadata);
+
+        
+        aQuotaManager.WithOriginInfo(originMetadata,
+                                     [](const auto& originInfo) {
+                                       originInfo->LockedClearCacheRowStale();
+                                     });
       }
     }
   } else {
@@ -3812,6 +3827,15 @@ nsresult PersistOp::DoDirectoryWork(QuotaManager& aQuotaManager) {
       
       if (aQuotaManager.IsTemporaryStorageInitializedInternal() &&
           aQuotaManager.IsTemporaryOriginInitializedInternal(originMetadata)) {
+        aQuotaManager.WithOriginInfo(
+            originMetadata,
+            [dirty = fullOriginMetadata.mDirty](const auto& originInfo) {
+              originInfo->LockedClearCacheRowStale();
+              if (dirty) {
+                originInfo->LockedMarkDirtyOnDisk();
+              }
+            });
+
         aQuotaManager.PersistOrigin(originMetadata);
       }
     }

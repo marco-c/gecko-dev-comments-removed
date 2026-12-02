@@ -39,7 +39,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
-#include <memory>
 #include <new>
 #include <numeric>
 #include <tuple>
@@ -3487,7 +3486,9 @@ void QuotaManager::UnloadQuota() {
 
           auto metadata = originInfo->LockedFlattenToFullOriginMetadata();
 
-          if (originInfo->LockedDirty()) {
+          
+          
+          if (originInfo->LockedDirty() && !originInfo->LockedHasWriteLease()) {
             
             
             QM_WARNONLY_TRY_UNWRAP(auto originDirectory,
@@ -4067,8 +4068,11 @@ QuotaManager::GetOrCreateTemporaryOriginDirectory(
     QM_TRY(MOZ_TO_RESULT(
         CreateDirectoryMetadata2(*directory, fullOriginMetadata)));
 
-    WithOriginInfo(aOriginMetadata, [](const auto& originInfo) {
+    WithOriginInfo(aOriginMetadata, [dirty](const auto& originInfo) {
       originInfo->LockedClearCacheRowStale();
+      if (dirty) {
+        originInfo->LockedMarkDirtyOnDisk();
+      }
     });
   }
 
@@ -6637,6 +6641,13 @@ void QuotaManager::FlushDirtyOriginInfos() {
       continue;
     }
 
+    
+    
+    if (info->LockedHasWriteLease()) {
+      itemsToRequeue.AppendElement(std::move(info));
+      continue;
+    }
+
     const auto age = now - info->GetLastModifiedTime();
     if (age < writeQuiescentThresholdDuration) {
       itemsToRequeue.AppendElement(std::move(info));
@@ -8250,106 +8261,277 @@ RefPtr<BoolPromise> QuotaManager::InitializeAllTemporaryOrigins() {
   return promise;
 }
 
-nsresult QuotaManager::FlagOriginInfoAsDirtyOnDisk(
-    DirtyTrackingAutoLock& aProofOfLock,
-    const OriginStateMetadata& aStateMetadata) {
+Result<bool, nsresult> QuotaManager::FlagOriginInfoAsDirtyOnDisk(
+    const OriginMetadata& aOriginMetadata) {
+  AssertIsOnIOThread();
   AssertNotCurrentThreadOwnsQuotaMutex();
 
-  struct SharedState {
-    mozilla::Mutex mMutex;
-    mozilla::CondVar mCondVar;
-    nsresult mResult;
-    std::atomic<bool> mDone;
+  if (!IsStorageInitializedInternal() ||
+      !IsTemporaryStorageInitializedInternal()) {
+    return Err(NS_ERROR_NOT_INITIALIZED);
+  }
 
-    SharedState()
-        : mMutex("FlagOriginInfoAsDirtyOnDisk"),
-          mCondVar(mMutex, "FlagOriginInfoAsDirtyOnDisk::CondVar"),
-          mResult(NS_OK),
-          mDone(false) {}
+  MOZ_ASSERT(mStorageConnection);
 
-    void Done(nsresult result) {
-      MutexAutoLock lock(mMutex);
-      mResult = result;
-      mDone = true;
-      mCondVar.Notify();
+#ifdef DEBUG
+  {
+    
+    
+    bool transactionInProgress = false;
+    MOZ_ALWAYS_SUCCEEDS(
+        mStorageConnection->GetTransactionInProgress(&transactionInProgress));
+    MOZ_ASSERT(!transactionInProgress);
+  }
+#endif
+
+  if (mFlagOriginInfoAsDirtyStmt) {
+    MOZ_ALWAYS_SUCCEEDS(mFlagOriginInfoAsDirtyStmt->Reset());
+  } else {
+    QM_TRY_UNWRAP(
+        mFlagOriginInfoAsDirtyStmt,
+        MOZ_TO_RESULT_INVOKE_MEMBER_TYPED(
+            nsCOMPtr<mozIStorageStatement>, mStorageConnection, CreateStatement,
+            "UPDATE origin SET metadata_flags = metadata_flags | :dirty_flag "
+            "WHERE repository_id = :repository_id AND origin = :origin;"_ns));
+  }
+
+  QM_TRY(MOZ_TO_RESULT(mFlagOriginInfoAsDirtyStmt->BindInt32ByName(
+      "dirty_flag"_ns, DirectoryMetadataFlags::Dirty)));
+  QM_TRY(MOZ_TO_RESULT(mFlagOriginInfoAsDirtyStmt->BindInt32ByName(
+      "repository_id"_ns, aOriginMetadata.mPersistenceType)));
+  QM_TRY(MOZ_TO_RESULT(mFlagOriginInfoAsDirtyStmt->BindUTF8StringByName(
+      "origin"_ns, aOriginMetadata.mOrigin)));
+  QM_TRY(MOZ_TO_RESULT(mFlagOriginInfoAsDirtyStmt->Execute()));
+
+  int32_t affectedRows = 0;
+  QM_TRY(MOZ_TO_RESULT(mStorageConnection->GetAffectedRows(&affectedRows)));
+  if (affectedRows) {
+    return false;
+  }
+
+  
+  auto metadata = GetFullOriginMetadata(aOriginMetadata);
+  QM_TRY(OkIf(metadata.isSome()), Err(NS_ERROR_NOT_AVAILABLE));
+
+  metadata->mAccessed = true;
+  metadata->mDirty = true;
+  QM_TRY(mOriginUpserter->Refresh(*metadata));
+
+  return true;
+}
+
+nsresult QuotaManager::MarkOriginDirtyOnDisk(
+    const OriginMetadata& aOriginMetadata, OriginInfo& aOriginInfo) {
+  AssertIsOnIOThread();
+  AssertNotCurrentThreadOwnsQuotaMutex();
+
+  QM_TRY_INSPECT(const bool& rowUpserted,
+                 FlagOriginInfoAsDirtyOnDisk(aOriginMetadata));
+
+  MutexAutoLock lock(mQuotaMutex);
+
+  
+  
+  
+  QM_TRY(OkIf(aOriginInfo.GetGroupInfo()), NS_ERROR_NOT_AVAILABLE);
+
+  aOriginInfo.LockedMarkDirtyOnDisk();
+  if (rowUpserted) {
+    aOriginInfo.LockedClearCacheRowStale();
+  }
+
+  return NS_OK;
+}
+
+WriteLease::WriteLease() = default;
+
+WriteLease::WriteLease(RefPtr<OriginInfo> aOriginInfo)
+    : mOriginInfo(std::move(aOriginInfo)) {}
+
+WriteLease::WriteLease(WriteLease&& aOther) noexcept
+    : mOriginInfo(std::move(aOther.mOriginInfo)) {
+  aOther.mOriginInfo = nullptr;
+}
+
+WriteLease& WriteLease::operator=(WriteLease&& aOther) noexcept {
+  if (this != &aOther) {
+    WriteLease released(std::move(*this));
+    mOriginInfo = std::move(aOther.mOriginInfo);
+    aOther.mOriginInfo = nullptr;
+  }
+  return *this;
+}
+
+WriteLease::~WriteLease() {
+  if (!mOriginInfo) {
+    return;
+  }
+
+  if (QuotaManager* quotaManager = QuotaManager::Get()) {
+    quotaManager->ReleaseWriteLease(std::move(mOriginInfo));
+  }
+}
+
+Maybe<WriteLease> QuotaManager::LockedTryAcquireWriteLease(
+    const OriginMetadata& aOriginMetadata) {
+  AssertCurrentThreadOwnsQuotaMutex();
+
+  
+  if (!IsBestEffortPersistenceType(aOriginMetadata.mPersistenceType)) {
+    return Some(WriteLease());
+  }
+
+  RefPtr<OriginInfo> originInfo =
+      LockedGetOriginInfo(aOriginMetadata.mPersistenceType, aOriginMetadata);
+  if (!originInfo) {
+    return Some(WriteLease());
+  }
+
+  if (originInfo->LockedDirtyOnDisk()) {
+    originInfo->LockedAcquireWriteLease();
+    return Some(WriteLease(std::move(originInfo)));
+  }
+
+  
+  
+  
+  if (originInfo->IsPrivate() || !originInfo->LockedDirectoryExists()) {
+    originInfo->LockedAcquireWriteLease();
+    originInfo->LockedMarkDirty();
+    return Some(WriteLease(std::move(originInfo)));
+  }
+
+  return Nothing();
+}
+
+Maybe<WriteLease> QuotaManager::TryAcquireWriteLease(
+    const OriginMetadata& aOriginMetadata) {
+  MutexAutoLock lock(mQuotaMutex);
+  return LockedTryAcquireWriteLease(aOriginMetadata);
+}
+
+RefPtr<QuotaManager::WriteLeasePromise> QuotaManager::AcquireWriteLease(
+    const OriginMetadata& aOriginMetadata) {
+  MOZ_ASSERT(GetCurrentSerialEventTarget());
+  MOZ_ASSERT(!IsOnIOThread());
+
+  WriteLease lease;
+  RefPtr<OriginInfo> originInfo;
+  {
+    MutexAutoLock lock(mQuotaMutex);
+
+    Maybe<WriteLease> fastLease = LockedTryAcquireWriteLease(aOriginMetadata);
+    if (fastLease) {
+      return WriteLeasePromise::CreateAndResolve(std::move(*fastLease),
+                                                 __func__);
     }
 
-    nsresult WaitForResult() {
-      MutexAutoLock lock(mMutex);
-      while (!mDone) {
-        mCondVar.Wait();
-      }
+    originInfo =
+        LockedGetOriginInfo(aOriginMetadata.mPersistenceType, aOriginMetadata);
+    MOZ_ASSERT(originInfo);
 
-      return mResult;
-    }
-  };
+    originInfo->LockedAcquireWriteLease();
+    lease = WriteLease(originInfo);
+  }
 
-  auto sharedState = std::make_shared<SharedState>();
+  auto promise = MakeRefPtr<BoolPromise::Private>(__func__);
 
-  RefPtr<OriginInfo> originInfo = aProofOfLock.GetOriginInfo();
-  uint32_t metadataFlags =
-      aStateMetadata.ToMetadataFlags(originInfo->IsEncrypted());
-  int64_t lastAccessTime = aStateMetadata.mLastAccessTime;
+  
+  
   nsCOMPtr<nsIRunnable> runnable = NS_NewRunnableFunction(
-      "QuotaManager::FlagOriginInfoAsDirtyOnDisk",
-      [sharedState, originInfo = std::move(originInfo), metadataFlags,
-       lastAccessTime]() mutable {
-        AssertIsOnIOThread();
-
-        QuotaManager* self = QuotaManager::Get();
-        if (!self) {
-          sharedState->Done(NS_ERROR_ILLEGAL_DURING_SHUTDOWN);
+      "QuotaManager::AcquireWriteLease",
+      [aOriginMetadata, originInfo, promise]() {
+        QuotaManager* quotaManager = QuotaManager::Get();
+        if (!quotaManager) {
+          promise->Reject(NS_ERROR_ILLEGAL_DURING_SHUTDOWN, __func__);
           return;
         }
 
-        nsresult result = NS_OK;
-        do {
-          if (!self->IsStorageInitializedInternal() ||
-              !self->IsTemporaryStorageInitializedInternal()) {
-            QM_LOG(("FlagOriginInfoAsDirtyOnDisk: storage not initialized"));
-            result = NS_ERROR_NOT_INITIALIZED;
-            break;
-          }
+        nsresult rv =
+            quotaManager->MarkOriginDirtyOnDisk(aOriginMetadata, *originInfo);
+        if (NS_FAILED(rv)) {
+          promise->Reject(rv, __func__);
+          return;
+        }
 
-          result = originInfo->UpdateDirtyMetadata(
-              self->mStorageConnection, metadataFlags, lastAccessTime);
-        } while (false);
-
-        sharedState->Done(result);
+        promise->Resolve(true, __func__);
       });
-
-  if (IsOnIOThread()) {
-    
-    
-    runnable->Run();
-    return sharedState->WaitForResult();
+  nsresult rv = mIOThread->get()->Dispatch(runnable.forget());
+  if (NS_FAILED(rv)) {
+    promise->Reject(rv, __func__);
   }
 
-  nsresult rv = mIOThread->get()->Dispatch(runnable, NS_DISPATCH_NORMAL);
-  if (NS_WARN_IF(NS_FAILED(rv))) {
-    return rv;
-  }
+  return promise->Then(
+      GetCurrentSerialEventTarget(), __func__,
+      [lease = std::move(lease)](
+          const BoolPromise::ResolveOrRejectValue& aValue) mutable {
+        if (aValue.IsReject()) {
+          return WriteLeasePromise::CreateAndReject(aValue.RejectValue(),
+                                                    __func__);
+        }
 
-  const auto result = sharedState->WaitForResult();
-  return result;
+        return WriteLeasePromise::CreateAndResolve(std::move(lease), __func__);
+      });
 }
 
-void QuotaManager::RegisterDirtyOriginInfo(
-    DirtyTrackingAutoLock& aProofOfLock) {
-  MOZ_DIAGNOSTIC_ASSERT(aProofOfLock.IsValid());
+void QuotaManager::ReleaseWriteLease(RefPtr<OriginInfo> aOriginInfo) {
+  MOZ_ASSERT(aOriginInfo);
+  AssertNotCurrentThreadOwnsQuotaMutex();
+
+  MutexAutoLock lock(mQuotaMutex);
+  aOriginInfo->LockedReleaseWriteLease();
+}
+
+Result<WriteLease, nsresult> QuotaManager::AcquireWriteLeaseOnIOThread(
+    const OriginMetadata& aOriginMetadata) {
+  AssertIsOnIOThread();
+  MOZ_ASSERT(IsBestEffortPersistenceType(aOriginMetadata.mPersistenceType));
+  AssertNotCurrentThreadOwnsQuotaMutex();
+
+  RefPtr<OriginInfo> originInfo;
+  {
+    MutexAutoLock lock(mQuotaMutex);
+
+    originInfo =
+        LockedGetOriginInfo(aOriginMetadata.mPersistenceType, aOriginMetadata);
+    QM_TRY(OkIf(originInfo), Err(NS_ERROR_NOT_AVAILABLE));
+
+    if (originInfo->LockedDirtyOnDisk()) {
+      originInfo->LockedAcquireWriteLease();
+      return WriteLease(std::move(originInfo));
+    }
+
+    
+    if (originInfo->IsPrivate() || !originInfo->LockedDirectoryExists()) {
+      originInfo->LockedMarkDirty();
+      originInfo->LockedAcquireWriteLease();
+      return WriteLease(std::move(originInfo));
+    }
+  }
+
+  QM_TRY(MOZ_TO_RESULT(MarkOriginDirtyOnDisk(aOriginMetadata, *originInfo)));
+
+  MutexAutoLock lock(mQuotaMutex);
+
+  originInfo->LockedAcquireWriteLease();
+
+  return WriteLease(std::move(originInfo));
+}
+
+void QuotaManager::RegisterDirtyOriginInfo(RefPtr<OriginInfo> aOriginInfo) {
+  AssertCurrentThreadOwnsQuotaMutex();
+  MOZ_ASSERT(aOriginInfo);
 
   if (mUsageModificationDisabled.load()) {
     return;
   }
 
-  auto originInfo = aProofOfLock.GetOriginInfo();
-
-  if (originInfo->IsPrivate()) {
+  if (aOriginInfo->IsPrivate()) {
     return;
   }
 
   auto* message = new UnboundedMPSCQueue<RefPtr<OriginInfo>>::Message();
-  message->data = std::move(originInfo);
+  message->data = std::move(aOriginInfo);
   mDirtyOriginInfos.Push(message);
 }
 
@@ -8748,6 +8930,7 @@ void QuotaManager::ShutdownStorageInternal() {
     ReleaseIOThreadObjects();
 
     mOriginUpserter = nullptr;
+    mFlagOriginInfoAsDirtyStmt = nullptr;
     mStorageConnection = nullptr;
     mCacheUsable = false;
     mCacheRequiresFullScan = false;
