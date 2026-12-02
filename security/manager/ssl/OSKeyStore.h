@@ -87,12 +87,19 @@ class OSKeyStore final : public nsIOSKeyStore {
                         const nsACString& aEncryptedBase64Text,
                          uint32_t* outLen,
                          uint8_t** outBytes);
+  
+  
+  nsresult DecryptBytesWithNSSKeyStore(const nsACString& aLabel,
+                                       const nsACString& aEncryptedBase64Text,
+                                        uint32_t* outLen,
+                                        uint8_t** outBytes);
 
  private:
   OSKeyStore();
   ~OSKeyStore() = default;
 
   std::unique_ptr<AbstractOSKeyStore> mKs;
+  std::unique_ptr<AbstractOSKeyStore> mNSSKs;
   nsCOMPtr<nsISerialEventTarget> mBackgroundSerialEventTarget;
 };
 

@@ -343,14 +343,16 @@ add_task(async function test_unreadable_numbers_fail_the_attempt() {
   
   
   const realDecrypt = OSKeyStore.decrypt;
+  const realDecryptWithNSSKeyStore = OSKeyStore.decryptWithNSSKeyStore;
   
-  OSKeyStore.decrypt = async function () {
+  OSKeyStore.decrypt = OSKeyStore.decryptWithNSSKeyStore = async function () {
     throw Components.Exception("", Cr.NS_ERROR_FAILURE);
   };
   try {
     s = await enableRust(s);
   } finally {
     OSKeyStore.decrypt = realDecrypt;
+    OSKeyStore.decryptWithNSSKeyStore = realDecryptWithNSSKeyStore;
   }
 
   Assert.ok(!getBool(ACTIVE_PREF), "the migration did not happen");
