@@ -11,14 +11,6 @@ const { SearchService } = ChromeUtils.importESModule(
   "moz-src:///toolkit/components/search/SearchService.sys.mjs"
 );
 
-add_setup(async function () {
-  
-  
-  await SpecialPowers.pushPrefEnv({
-    set: [["browser.highlightToSearch.featureGate", false]],
-  });
-});
-
 
 
 
