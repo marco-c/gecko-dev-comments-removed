@@ -230,24 +230,12 @@ var allowlist = [
 
   
   {
-    file: "resource://gre/chrome/en-US/locale/en-US/global-platform/mac/accessible.properties",
-    platforms: ["linux", "win"],
-  },
-  {
     file: "resource://gre/chrome/en-US/locale/en-US/global-platform/mac/platformKeys.properties",
     platforms: ["linux", "win"],
   },
   {
-    file: "resource://gre/chrome/en-US/locale/en-US/global-platform/unix/accessible.properties",
-    platforms: ["macosx", "win"],
-  },
-  {
     file: "resource://gre/chrome/en-US/locale/en-US/global-platform/unix/platformKeys.properties",
     platforms: ["macosx", "win"],
-  },
-  {
-    file: "resource://gre/chrome/en-US/locale/en-US/global-platform/win/accessible.properties",
-    platforms: ["linux", "macosx"],
   },
   {
     file: "resource://gre/chrome/en-US/locale/en-US/global-platform/win/platformKeys.properties",
@@ -343,6 +331,9 @@ var allowlist = [
   { file: "resource://gre/localization/en-US/dom/form-validation.ftl" },
 
   
+  { file: "resource://gre/localization/en-US/dom/accessible.ftl" },
+
+  
   { file: "chrome://browser/content/places/interactionsViewer.html" },
 
   
@@ -363,6 +354,16 @@ var allowlist = [
   
   {
     file: "chrome://browser/content/aiwindow/components/smartwindow-digest-toast.mjs",
+  },
+  
+  {
+    file: "chrome://browser/content/aiwindow/components/smartwindow-confirmation-card.mjs",
+  },
+  {
+    file: "chrome://browser/content/aiwindow/components/smartwindow-confirmation-modal.mjs",
+  },
+  {
+    file: "chrome://browser/content/aiwindow/components/smartwindow-digest-delete-modal.mjs",
   },
 ];
 
