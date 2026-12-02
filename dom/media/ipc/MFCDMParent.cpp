@@ -389,6 +389,14 @@ static bool IsBeingProfiledOrLogEnabled() {
 }
 
 
+void MFCDMParent::SetStoreRoot(const char* aPath) {
+  MOZ_ASSERT(NS_IsMainThread());
+  MOZ_ASSERT(!sStoreRoot);
+  sStoreRoot = moz_xstrdup(aPath);
+  MFCDM_PARENT_SLOG("Set store root={}", aPath);
+}
+
+
 void MFCDMParent::SetWidevineL1Path(const char* aPath) {
   nsAutoCString path(aPath);
   path.AppendLiteral("\\Google.Widevine.CDM.dll");
