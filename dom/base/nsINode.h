@@ -11,6 +11,7 @@
 
 #include "js/TypeDecls.h"  
 #include "mozilla/DoublyLinkedList.h"
+#include "mozilla/FunctionRef.h"
 #include "mozilla/UniquePtr.h"
 #include "mozilla/dom/BindingDeclarations.h"
 #include "mozilla/dom/DOMString.h"
@@ -109,6 +110,7 @@ class MutationObservers;
 template <typename T>
 class Optional;
 class OwningNodeOrString;
+class Selection;
 class SelectionNodeCache;
 template <typename>
 class Sequence;
@@ -2173,8 +2175,12 @@ class nsINode : public mozilla::dom::EventTarget {
 
 
 
+
+
   bool IsSelected(uint32_t aStartOffset, uint32_t aEndOffset,
-                  mozilla::dom::SelectionNodeCache* aCache = nullptr) const;
+                  mozilla::dom::SelectionNodeCache* aCache = nullptr,
+                  mozilla::FunctionRef<bool(const mozilla::dom::Selection&)>
+                      aSelectionFilter = nullptr) const;
 
 #ifdef DEBUG
   void AssertIsRootElementSlow(bool) const;

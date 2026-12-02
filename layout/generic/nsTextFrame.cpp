@@ -37,6 +37,7 @@
 #include "mozilla/dom/CharacterDataBuffer.h"
 #include "mozilla/dom/PerformanceMainThread.h"
 #include "mozilla/dom/Range.h"
+#include "mozilla/dom/Selection.h"
 #include "mozilla/gfx/2D.h"
 #include "mozilla/intl/Bidi.h"
 #include "mozilla/intl/Segmenter.h"
@@ -6314,7 +6315,20 @@ void nsTextFrame::UnionAdditionalOverflow(nsPresContext* aPresContext,
 
   
   
-  if (!IsSelected() ||
+  
+  
+  const bool isSelected =
+      mContent->IsMaybeSelected() &&
+      mIsSelected != SelectionState::NotSelected &&
+      mContent->IsSelected(
+          GetContentOffset(), GetContentEnd(),
+          PresShell()->GetSelectionNodeCache(),
+          [&](const Selection& aSelection) {
+            return SelectionMayDrawDecorations(
+                aSelection.Type(),
+                aSelection.HighlightSelectionData().mHighlightName);
+          });
+  if (!isSelected ||
       !CombineSelectionUnderlineRect(aPresContext, *aInkOverflowRect)) {
     return;
   }
