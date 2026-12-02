@@ -147,12 +147,6 @@ void MediaStatusManager::UpdateActiveMediaSessionContext() {
 
   
   
-  if (!StaticPrefs::media_mediacontrol_webaudio_activation_enabled()) {
-    return ClearActiveMediaSessionContextIdIfNeeded();
-  }
-
-  
-  
   
   
   if (mActiveMediaSessionContextId &&
@@ -167,10 +161,13 @@ void MediaStatusManager::UpdateActiveMediaSessionContext() {
   
   
   
-  for (const auto& entry : mMediaSessionInfoMap) {
-    if (mPlaybackStatusDelegate.IsBcAudible(entry.GetKey())) {
-      SetActiveMediaSessionContextId(entry.GetKey());
-      return;
+  
+  if (StaticPrefs::media_mediacontrol_webaudio_activation_enabled()) {
+    for (const auto& entry : mMediaSessionInfoMap) {
+      if (mPlaybackStatusDelegate.IsBcAudible(entry.GetKey())) {
+        SetActiveMediaSessionContextId(entry.GetKey());
+        return;
+      }
     }
   }
 
