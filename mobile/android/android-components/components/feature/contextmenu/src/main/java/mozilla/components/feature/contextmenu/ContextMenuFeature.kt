@@ -26,8 +26,7 @@ import mozilla.components.feature.contextmenu.facts.emitDisplayFact
 import mozilla.components.lib.state.ext.flowScoped
 import mozilla.components.support.base.feature.LifecycleAwareFeature
 
-@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-internal const val FRAGMENT_TAG = "mozac_feature_contextmenu_dialog"
+@VisibleForTesting(otherwise = PRIVATE) internal const val FRAGMENT_TAG = "mozac_feature_contextmenu_dialog"
 
 /**
  * Feature for displaying a context menu after long-pressing web content.
@@ -115,7 +114,8 @@ class ContextMenuFeature(
         // We know that we are going to show a context menu. Now is the time to perform the haptic feedback.
         engineView.asView().performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
 
-        val fragment = ContextMenuFragment.create(tab, hitResult.getLink(), ids, labels, additionalNote(hitResult))
+        val fragment =
+            ContextMenuFragment.create(tab, hitResult.getDisplayTitle(), ids, labels, additionalNote(hitResult))
         fragment.feature = this
         emitDisplayFact(labels.joinToString())
         fragment.show(fragmentManager, FRAGMENT_TAG)
