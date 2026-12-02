@@ -13,22 +13,29 @@ let gProfD = do_get_profile();
 
 
 
-function setupProfileService() {
-  let gDataHome = gProfD.clone();
-  gDataHome.append("data");
-  gDataHome.createUnique(Ci.nsIFile.DIRECTORY_TYPE, 0o755);
-  let gDataHomeLocal = gProfD.clone();
-  gDataHomeLocal.append("local");
-  gDataHomeLocal.createUnique(Ci.nsIFile.DIRECTORY_TYPE, 0o755);
-
-  let xreDirProvider = Cc["@mozilla.org/xre/directory-provider;1"].getService(
-    Ci.nsIXREDirProvider
-  );
-  xreDirProvider.setUserDataDirectory(gDataHome, false);
-  xreDirProvider.setUserDataDirectory(gDataHomeLocal, true);
+function initDirectoryService() {
+  Cc["@mozilla.org/xre/directory-provider;1"].getService(Ci.nsIXREDirProvider);
 }
 
-add_setup(setupProfileService);
+add_setup(initDirectoryService);
+
+add_setup(() => {
+  const source = L10nFileSource.createMock(
+    "mock-brand",
+    "app",
+    ["en-US"],
+    "/localization/{locale}/",
+    [
+      {
+        path: "/localization/en-US/branding/brand.ftl",
+        source: "-brand-short-name = Mock",
+      },
+    ]
+  );
+  const registry = L10nRegistry.getInstance();
+  registry.registerSources([source]);
+  registerCleanupFunction(() => registry.removeSources(["mock-brand"]));
+});
 
 function makeAlert(options) {
   var alert = Cc["@mozilla.org/alert-notification;1"].createInstance(
@@ -191,15 +198,17 @@ function testAlert(when, { serverEnabled, profD, isBackgroundTaskMode } = {}) {
   let parsedArgumentString = action =>
     parseOneEncoded(unescape(argumentString(action)));
 
+  let settingsLabel = "Mock notification settings";
+
   let settingsAction = isBackgroundTaskMode
     ? ""
-    : `<action content="Notification settings"/>`;
+    : `<action content="${settingsLabel}"/>`;
 
   let parsedSettingsAction = origin => {
     if (isBackgroundTaskMode) {
       return [];
     }
-    let content = "Notification settings";
+    let content = settingsLabel;
     return [
       content,
       {
@@ -369,9 +378,9 @@ function testAlert(when, { serverEnabled, profD, isBackgroundTaskMode } = {}) {
   let parsedSettingsActionWithPrivilegedName = isBackgroundTaskMode
     ? []
     : [
-        "Notification settings",
+        settingsLabel,
         {
-          content: "Notification settings",
+          content: settingsLabel,
           arguments: parsedArgumentString({
             action: "settings",
             privilegedName: name,
