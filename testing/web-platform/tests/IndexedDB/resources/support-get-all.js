@@ -325,7 +325,7 @@ function createGetAllRequest(
   if (options && options.count) {
     return queryTarget[getAllFunctionName](options.query, options.count);
   }
-  if (options && options.query) {
+  if (options && options.query !== undefined) {
     return queryTarget[getAllFunctionName](options.query);
   }
   return queryTarget[getAllFunctionName]();
@@ -375,7 +375,9 @@ function filterWithGetAllRecordsOptions(records, options) {
   }
 
   
-  if (options.query) {
+  
+  
+  if (options.query !== undefined && options.query !== null) {
     let query = options.query;
     if (!(query instanceof IDBKeyRange)) {
       
