@@ -9,22 +9,37 @@ Services.scriptloader.loadSubScript(
   this
 );
 
-const { TelemetryTestUtils } = ChromeUtils.importESModule(
-  "resource://testing-common/TelemetryTestUtils.sys.mjs"
-);
-
 registerCleanupFunction(reset);
 
 const PREFS_PANE = "accessibility";
 
-function pushPref(name, val) {
-  return SpecialPowers.pushPrefEnv({ set: [[name, val]] });
+
+
+const PREF_MAP = {
+  "a11y.theme": Glean.a11y.theme,
+  "a11y.backplate": Glean.a11y.backplate,
+  "a11y.always_underline_links": Glean.a11y.alwaysUnderlineLinks,
+  "a11y.hcm_foreground": Glean.a11y.hcmForeground,
+  "a11y.hcm_background": Glean.a11y.hcmBackground,
+};
+
+
+
+
+const WHITE = 4294967295;
+const BLACK = 4278190080;
+
+
+
+async function changeAndWaitForPrefSheet(changeFn) {
+  const changed = TestUtils.topicObserved("look-and-feel-changed");
+  await changeFn();
+  await changed;
 }
 
-function refresh() {
-  
-  return new Promise(r =>
-    requestAnimationFrame(() => requestAnimationFrame(r))
+function pushPref(name, val) {
+  return changeAndWaitForPrefSheet(() =>
+    SpecialPowers.pushPrefEnv({ set: [[name, val]] })
   );
 }
 
@@ -35,50 +50,40 @@ async function reset() {
   
   
   
-  Services.prefs.clearUserPref("browser.display.document_color_use");
-  Services.prefs.clearUserPref("browser.display.permit_backplate");
-  Services.prefs.clearUserPref("layout.css.always_underline_links");
-  Services.prefs.clearUserPref("browser.display.foreground_color");
-  Services.prefs.clearUserPref("browser.display.background_color");
-
-  await refresh();
-
-  Services.telemetry.clearEvents();
-  TelemetryTestUtils.assertNumberOfEvents(0);
+  Services.fog.testResetFOG();
+  const prefs = [
+    "browser.display.document_color_use",
+    "browser.display.permit_backplate",
+    "layout.css.always_underline_links",
+    "browser.display.foreground_color",
+    "browser.display.background_color",
+  ];
+  const clear = () => prefs.forEach(p => Services.prefs.clearUserPref(p));
+  if (prefs.some(p => Services.prefs.prefHasUserValue(p))) {
+    await changeAndWaitForPrefSheet(clear);
+  } else {
+    clear();
+  }
 }
 
-function verifyBackplate(expectedValue) {
-  TelemetryTestUtils.assertScalar(
-    TelemetryTestUtils.getProcessScalars("parent", false, false),
-    "a11y.backplate",
-    expectedValue,
-    "Backplate scalar is logged as " + expectedValue
-  );
-}
+function assertMetricIs(metric, expectedValue) {
+  const value = PREF_MAP[metric].testGetValue();
+  if (expectedValue == null) {
+    ok(!value, metric + " is not logged");
+    return;
+  }
 
-async function verifyAlwaysUnderlineLinks(expectedValue) {
-  let snapshot = TelemetryTestUtils.getProcessScalars("parent", false, false);
-  ok(
-    "a11y.always_underline_links" in snapshot,
-    "Always underline links was logged."
-  );
-  await TestUtils.waitForCondition(() => {
-    snapshot = TelemetryTestUtils.getProcessScalars("parent", false, false);
-    return snapshot["a11y.always_underline_links"] == expectedValue;
-  }, "Always underline links has expected value " + expectedValue);
-}
+  
+  
+  if (metric == "a11y.theme") {
+    ok(
+      expectedValue in (value ?? {}),
+      metric + " is logged as " + expectedValue
+    );
+    return;
+  }
 
-
-
-
-function testIsWhite(pref, snapshot) {
-  ok(pref in snapshot, "Scalar must be present.");
-  is(snapshot[pref], 4294967295, "Scalar is logged as white");
-}
-
-function testIsBlack(pref, snapshot) {
-  ok(pref in snapshot, "Scalar must be present.");
-  is(snapshot[pref], 4278190080, "Scalar is logged as black");
+  is(value, expectedValue, metric + " is logged as " + expectedValue);
 }
 
 function setForegroundColor(color) {
@@ -90,8 +95,20 @@ function setForegroundColor(color) {
   return pushPref("browser.display.foreground_color", color);
 }
 
-async function setBackgroundColor(color) {
+function setBackgroundColor(color) {
   return pushPref("browser.display.background_color", color);
+}
+
+async function selectContrastOption(id) {
+  const doc = gBrowser.selectedBrowser.contentDocument;
+  const radios = doc.getElementById("contrastControlSettings");
+  const option = doc.getElementById(id);
+  if (radios.value == option.value) {
+    
+    option.click();
+    return;
+  }
+  await changeAndWaitForPrefSheet(() => option.click());
 }
 
 add_task(async function testInit() {
@@ -104,200 +121,126 @@ add_task(async function testInit() {
     is(
       contrastControlRadios.value,
       0,
-      "HCM menulist should be set to only with HCM theme on startup for windows"
+      "HCM radio group should be set to Automatic for windows"
     );
 
     
-    TelemetryTestUtils.assertKeyedScalar(
-      TelemetryTestUtils.getProcessScalars("parent", true, true),
-      "a11y.theme",
-      "default",
-      false
-    );
+    assertMetricIs("a11y.theme", "default");
   } else {
     is(
       contrastControlRadios.value,
       1,
-      "HCM menulist should be set to never on startup for non-windows platforms"
+      "HCM radio group should be be set to Off for non-windows platforms"
     );
 
     
-    TelemetryTestUtils.assertKeyedScalar(
-      TelemetryTestUtils.getProcessScalars("parent", true, true),
-      "a11y.theme",
-      "always",
-      false
-    );
+    assertMetricIs("a11y.theme", "always");
 
     
-    let snapshot = TelemetryTestUtils.getProcessScalars("parent", false, true);
-    ok(
-      !("a11y.HCM_foreground" in snapshot),
-      "Foreground color shouldn't be present."
-    );
-    ok(
-      !("a11y.HCM_background" in snapshot),
-      "Background color shouldn't be present."
-    );
+    assertMetricIs("a11y.hcm_foreground", null);
+    assertMetricIs("a11y.hcm_background", null);
 
     
     await setForegroundColor("#ffffff"); 
     await setBackgroundColor("#000000"); 
 
-    snapshot = TelemetryTestUtils.getProcessScalars("parent", false, true);
-    ok(
-      !("a11y.HCM_foreground" in snapshot),
-      "Foreground color shouldn't be present."
-    );
-    ok(
-      !("a11y.HCM_background" in snapshot),
-      "Background color shouldn't be present."
-    );
+    assertMetricIs("a11y.hcm_foreground", null);
+    assertMetricIs("a11y.hcm_background", null);
   }
 
   await reset();
   gBrowser.removeCurrentTab();
 });
 
-add_task(async function testSetAlways() {
+add_task(async function testOn() {
   await openPreferencesViaOpenPreferencesAPI(PREFS_PANE, { leaveOpen: true });
   const contrastControlRadios =
     gBrowser.selectedBrowser.contentDocument.getElementById(
       "contrastControlSettings"
     );
 
-  const newOption =
-    gBrowser.selectedBrowser.contentDocument.getElementById(
-      "contrastSettingsOn"
-    );
-  newOption.click();
+  await selectContrastOption("contrastSettingsOn");
 
-  is(contrastControlRadios.value, 2, "HCM menulist should be set to always");
-
-  await refresh();
+  is(
+    contrastControlRadios.value,
+    2,
+    "HCM radio group should be set to On, Custom"
+  );
 
   
-  let snapshot = TelemetryTestUtils.getProcessScalars("parent", true, true);
-  TelemetryTestUtils.assertKeyedScalar(snapshot, "a11y.theme", "never", false);
+  assertMetricIs("a11y.theme", "never");
 
-  snapshot = TelemetryTestUtils.getProcessScalars("parent", false, true);
   
-  testIsWhite("a11y.HCM_background", snapshot);
-  testIsBlack("a11y.HCM_foreground", snapshot);
+  assertMetricIs("a11y.hcm_background", WHITE);
+  assertMetricIs("a11y.hcm_foreground", BLACK);
 
   await setBackgroundColor("#000000");
-  snapshot = TelemetryTestUtils.getProcessScalars("parent", false, true);
-  testIsBlack("a11y.HCM_background", snapshot);
+  assertMetricIs("a11y.hcm_background", BLACK);
 
   await setForegroundColor("#ffffff");
-  snapshot = TelemetryTestUtils.getProcessScalars("parent", false, true);
-  testIsWhite("a11y.HCM_foreground", snapshot);
+  assertMetricIs("a11y.hcm_foreground", WHITE);
 
   await reset();
   gBrowser.removeCurrentTab();
 });
 
-add_task(async function testSetDefault() {
+add_task(async function testAuto() {
   await openPreferencesViaOpenPreferencesAPI(PREFS_PANE, { leaveOpen: true });
   const contrastControlRadios =
     gBrowser.selectedBrowser.contentDocument.getElementById(
       "contrastControlSettings"
     );
 
-  const newOption = gBrowser.selectedBrowser.contentDocument.getElementById(
-    "contrastSettingsAuto"
-  );
-  newOption.click();
+  await selectContrastOption("contrastSettingsAuto");
 
-  is(contrastControlRadios.value, 0, "HCM menulist should be set to default");
-
-  await refresh();
-
-  
-  TelemetryTestUtils.assertKeyedScalar(
-    TelemetryTestUtils.getProcessScalars("parent", true, true),
-    "a11y.theme",
-    "default",
-    false
+  is(
+    contrastControlRadios.value,
+    0,
+    "HCM radio group should be set to Automatic"
   );
 
   
-  let snapshot = TelemetryTestUtils.getProcessScalars("parent", false, true);
-  ok(
-    !("a11y.HCM_foreground" in snapshot),
-    "Foreground color shouldn't be present."
-  );
-  ok(
-    !("a11y.HCM_background" in snapshot),
-    "Background color shouldn't be present."
-  );
+  assertMetricIs("a11y.theme", "default");
+
+  
+  assertMetricIs("a11y.hcm_foreground", null);
+  assertMetricIs("a11y.hcm_background", null);
 
   
   await setForegroundColor("#ffffff"); 
   await setBackgroundColor("#000000"); 
 
-  snapshot = TelemetryTestUtils.getProcessScalars("parent", false, true);
-  ok(
-    !("a11y.HCM_foreground" in snapshot),
-    "Foreground color shouldn't be present."
-  );
-  ok(
-    !("a11y.HCM_background" in snapshot),
-    "Background color shouldn't be present."
-  );
+  assertMetricIs("a11y.hcm_foreground", null);
+  assertMetricIs("a11y.hcm_background", null);
 
   await reset();
   gBrowser.removeCurrentTab();
 });
 
-add_task(async function testSetNever() {
+add_task(async function testOff() {
   await openPreferencesViaOpenPreferencesAPI(PREFS_PANE, { leaveOpen: true });
   const contrastControlRadios =
     gBrowser.selectedBrowser.contentDocument.getElementById(
       "contrastControlSettings"
     );
 
-  const newOption = gBrowser.selectedBrowser.contentDocument.getElementById(
-    "contrastSettingsOff"
-  );
-  newOption.click();
+  await selectContrastOption("contrastSettingsOff");
 
-  is(contrastControlRadios.value, 1, "HCM menulist should be set to never");
-
-  await refresh();
+  is(contrastControlRadios.value, 1, "HCM radio group should be set to Off");
 
   
-  TelemetryTestUtils.assertKeyedScalar(
-    TelemetryTestUtils.getProcessScalars("parent", true, true),
-    "a11y.theme",
-    "always",
-    false
-  );
+  assertMetricIs("a11y.theme", "always");
 
   
-  let snapshot = TelemetryTestUtils.getProcessScalars("parent", false, true);
-  ok(
-    !("a11y.HCM_foreground" in snapshot),
-    "Foreground color shouldn't be present."
-  );
-  ok(
-    !("a11y.HCM_background" in snapshot),
-    "Background color shouldn't be present."
-  );
+  assertMetricIs("a11y.hcm_foreground", null);
+  assertMetricIs("a11y.hcm_background", null);
 
   
   await setForegroundColor("#ffffff"); 
   await setBackgroundColor("#000000"); 
 
-  snapshot = TelemetryTestUtils.getProcessScalars("parent", false, true);
-  ok(
-    !("a11y.HCM_foreground" in snapshot),
-    "Foreground color shouldn't be present."
-  );
-  ok(
-    !("a11y.HCM_background" in snapshot),
-    "Background color shouldn't be present."
-  );
+  assertMetricIs("a11y.hcm_foreground", null);
+  assertMetricIs("a11y.hcm_background", null);
 
   await reset();
   gBrowser.removeCurrentTab();
@@ -313,19 +256,18 @@ add_task(async function testBackplate() {
   await pushPref("browser.display.permit_backplate", false);
 
   
-  verifyBackplate(false);
+  assertMetricIs("a11y.backplate", false);
 
   await pushPref("browser.display.permit_backplate", true);
 
   
-  verifyBackplate(true);
+  assertMetricIs("a11y.backplate", true);
 
   await reset();
 });
 
 add_task(async function testAlwaysUnderlineLinks() {
   const expectedInitVal = false;
-  await verifyAlwaysUnderlineLinks(expectedInitVal);
   await openPreferencesViaOpenPreferencesAPI(PREFS_PANE, { leaveOpen: true });
   const checkbox = gBrowser.selectedBrowser.contentDocument.getElementById(
     "alwaysUnderlineLinks"
@@ -335,7 +277,7 @@ add_task(async function testAlwaysUnderlineLinks() {
     expectedInitVal,
     "Always underline links checkbox has correct initial state"
   );
-  checkbox.click();
+  await changeAndWaitForPrefSheet(() => checkbox.click());
 
   is(
     checkbox.checked,
@@ -347,7 +289,15 @@ add_task(async function testAlwaysUnderlineLinks() {
     !expectedInitVal,
     "Always underline links pref reflects new value."
   );
-  await verifyAlwaysUnderlineLinks(!expectedInitVal);
+  assertMetricIs("a11y.always_underline_links", !expectedInitVal);
+
+  await changeAndWaitForPrefSheet(() => checkbox.click());
+  is(
+    Services.prefs.getBoolPref("layout.css.always_underline_links"),
+    expectedInitVal,
+    "Always underline links pref is restored."
+  );
+  assertMetricIs("a11y.always_underline_links", expectedInitVal);
   await reset();
   gBrowser.removeCurrentTab();
 });
