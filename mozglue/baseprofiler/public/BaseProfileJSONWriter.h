@@ -18,6 +18,7 @@
 
 #include <functional>
 #include <ostream>
+#include <string>
 #include <string_view>
 #include <stdint.h>
 
@@ -581,10 +582,11 @@ class UniqueJSONStrings final : public FailureLatch {
   
   MFBT_API void SpliceStringTableElements(SpliceableJSONWriter& aWriter);
 
-  FAILURELATCH_IMPL_PROXY(mStringTableWriter)
+  FAILURELATCH_IMPL_PROXY(*mFailureLatch)
 
   void ChangeFailureLatchAndForwardState(FailureLatch& aFailureLatch) {
-    mStringTableWriter.ChangeFailureLatchAndForwardState(aFailureLatch);
+    aFailureLatch.SetFailureFrom(*this);
+    mFailureLatch = WrapNotNullUnchecked(&aFailureLatch);
   }
 
  private:
@@ -594,8 +596,44 @@ class UniqueJSONStrings final : public FailureLatch {
   
   MFBT_API Maybe<uint32_t> GetOrAddIndex(const Span<const char>& aStr);
 
-  SpliceableChunkedJSONWriter mStringTableWriter;
-  HashMap<HashNumber, uint32_t> mStringHashToIndexMap;
+  
+  struct SpanHasher {
+    using Key = Span<const char>;
+    using Lookup = Span<const char>;
+    static HashNumber hash(const Lookup& aLookup) {
+      return HashString(aLookup.data(), aLookup.size());
+    }
+    static bool match(const Key& aKey, const Lookup& aLookup) {
+      return aKey == aLookup;
+    }
+  };
+
+  
+  Maybe<Span<const char>> StoreString(const Span<const char>& aStr);
+
+  static constexpr size_t kStoreChunkSize = 64 * 1024;
+
+  
+  
+  
+  
+  struct StoreChunk {
+    UniquePtr<char[]> mData;
+    size_t mUsed = 0;
+    size_t mCapacity = 0;
+
+    
+    
+    
+    template <typename StrCallback>
+    bool ForEachString(StrCallback&& aStrCallback) const;
+  };
+
+  NotNull<FailureLatch*> mFailureLatch;
+  
+  
+  Vector<StoreChunk> mChunks;
+  HashMap<Span<const char>, uint32_t, SpanHasher> mStringToIndexMap;
 };
 
 void SpliceableJSONWriter::UniqueStringProperty(const Span<const char>& aName,
