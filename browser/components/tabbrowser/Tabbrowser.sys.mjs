@@ -2760,6 +2760,9 @@ export class Tabbrowser {
    *   The policy container that should apply to the loads.
    * @param {number} [options.userContextId]
    *   The userContextId (container identifier) to open the tabs in.
+   * @param {number[]} [options.userContextIds]
+   *   The userContextId of each tab, in the same order as `aURIs`. Entries that
+   *   are not set fall back to `userContextId`.
    * @param {boolean} [options.fromExternal]
    *   Whether the URIs were supplied to Firefox from an external application.
    * @param {boolean} [options.newWindowLoad]
@@ -2783,6 +2786,7 @@ export class Tabbrowser {
       triggeringPrincipal,
       policyContainer,
       userContextId,
+      userContextIds,
       fromExternal,
       newWindowLoad,
     } = {}
@@ -2874,7 +2878,7 @@ export class Tabbrowser {
         skipAnimation: multiple,
         allowThirdPartyFixup,
         postData: postDatas && postDatas[0],
-        userContextId,
+        userContextId: userContextIds?.[0] ?? userContextId,
         triggeringPrincipal,
         bulkOrderedOpen: multiple,
         policyContainer,
@@ -2898,7 +2902,7 @@ export class Tabbrowser {
         skipAnimation: true,
         allowThirdPartyFixup,
         postData: postDatas && postDatas[i],
-        userContextId,
+        userContextId: userContextIds?.[i] ?? userContextId,
         triggeringPrincipal,
         bulkOrderedOpen: true,
         policyContainer,
@@ -9840,11 +9844,13 @@ export class Tabbrowser {
     if (tab._overPlayingIcon || tab._overAudioButton) {
       let l10nId;
       const l10nArgs = { tabCount };
-      if (tab.selected) {
+      const keyElem = this.document.getElementById("key_toggleMute");
+      // Without a shortcut, the selected tab uses the tooltips of background
+      // tabs, which don't show one.
+      if (tab.selected && lazy.ShortcutUtils.hasShortcut(keyElem)) {
         l10nId = tab.linkedBrowser.audioMuted
           ? "tabbrowser-unmute-tab-audio-tooltip"
           : "tabbrowser-mute-tab-audio-tooltip";
-        const keyElem = this.document.getElementById("key_toggleMute");
         l10nArgs.shortcut = lazy.ShortcutUtils.prettifyShortcut(keyElem);
       } else if (tab.hasAttribute("activemedia-blocked")) {
         l10nId = "tabbrowser-unblock-tab-audio-tooltip";
