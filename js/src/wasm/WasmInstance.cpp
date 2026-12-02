@@ -3056,7 +3056,7 @@ void Instance::submitCallRefHints(uint32_t funcIndex) {
 
     
     uint64_t totalTrackedCount = 0;
-    bool allCandidatesAreImports = true;
+    size_t numImports = 0;
 
     
     for (size_t i = 0; i < CallRefMetrics::NUM_SLOTS; i++) {
@@ -3084,9 +3084,9 @@ void Instance::submitCallRefHints(uint32_t funcIndex) {
 
       uint32_t targetFuncIndex = metrics.targets[i]->wasmFuncIndex();
       if (codeMeta().funcIsImport(targetFuncIndex)) {
+        numImports++;
         continue;
       }
-      allCandidatesAreImports = false;
       candidates[numCandidates] = Candidate(targetFuncIndex, targetCount);
       numCandidates++;
     }
@@ -3104,7 +3104,7 @@ void Instance::submitCallRefHints(uint32_t funcIndex) {
       
       
       skipReason = "(no individually tracked targets)";
-    } else if (numCandidates > 0 && allCandidatesAreImports) {
+    } else if (numCandidates == 0 && numImports > 0) {
       
       skipReason = "(all targets are imports)";
     }
