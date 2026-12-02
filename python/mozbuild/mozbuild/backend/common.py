@@ -711,8 +711,12 @@ class CommonBackend(BuildBackend):
         
         
         
+        
+        
+        
         if (
             rust_libs
+            and self.environment.substs.get("OS_ARCH") != "Darwin"
             and isinstance(input_bin, (Program, SimpleProgram, SharedLibrary))
             and input_bin.KIND == "target"
             and "-lm" in os_libs
