@@ -9,7 +9,6 @@
 #include "ErrorList.h"
 #include "mozilla/Assertions.h"
 #include "mozilla/CheckedInt.h"
-#include "mozilla/DebugOnly.h"
 #include "mozilla/EndianUtils.h"
 #include "mozilla/Span.h"
 #include "mozilla/ipc/RandomAccessStreamParams.h"
@@ -540,10 +539,8 @@ NS_IMETHODIMP EncryptedRandomAccessStreamBase::SetEOF() {
                                       ? sMaxTextLength
                                       : mLogicalPosition % sMaxTextLength);
 
-  DebugOnly<bool> grow;
-  if (mLogicalPosition > mLogicalSize) {
-    grow = true;
-
+  const bool grow = mLogicalPosition > mLogicalSize;
+  if (grow) {
     auto rv = ZeroExtendTo(mLogicalPosition);
     if (NS_FAILED(rv)) {
       return rv;
@@ -555,60 +552,75 @@ NS_IMETHODIMP EncryptedRandomAccessStreamBase::SetEOF() {
     MOZ_ASSERT(mLogicalSize == mLogicalPosition);
     MOZ_ASSERT(mCurrentBlockTextLength == targetBlockNewOffset);
   } else {
-    grow = false;
-
     if (targetBlockIndex != mCurrentBlockIndex || !mBlockLoaded) {
-      
-      
-      
-      if (mBlockDirty && mCurrentBlockIndex < targetBlockIndex) {
-        const auto rv = SaveCurrentBlock();
-        if (NS_FAILED(rv)) {
-          return rv;
-        }
+      auto rv = SaveCurrentBlock();
+      if (NS_FAILED(rv)) {
+        return rv;
       }
-      const auto rv = LoadBlock(targetBlockIndex);
+      rv = LoadBlock(targetBlockIndex);
       if (NS_FAILED(rv)) {
         return rv;
       }
     }
 
     MOZ_ASSERT(mCurrentBlockIndex == targetBlockIndex);
+  }
+
+  
+  
+  
+  
+  MOZ_ASSERT_IF(grow, mTotalBlockCount == targetBlockIndex ||
+                          mTotalBlockCount == targetBlockIndex + 1);
+  
+  
+  
+  
+  
+  MOZ_ASSERT_IF(
+      !grow,
+      (mBlockLoaded && mBlockDirty && mTotalBlockCount == targetBlockIndex) ||
+          ((mLogicalSize - 1) / sMaxTextLength == targetBlockIndex &&
+           mTotalBlockCount == targetBlockIndex + 1) ||
+          mTotalBlockCount > targetBlockIndex + 1);
+
+  
+  
+  
+  
+  if (mTotalBlockCount > targetBlockIndex + 1) {
+    const auto newPhysicalSize =
+        CheckedInt64(targetBlockIndex + 1) * sBlockSize - 1;
+    if (!newPhysicalSize.isValid()) {
+      return NS_ERROR_FILE_TOO_BIG;
+    }
+    auto rv = mBaseStream->Seek(NS_SEEK_SET, newPhysicalSize.value());
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+    rv = mBaseStream->SetEOF();
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+    mTotalBlockCount = targetBlockIndex + 1;
+  }
+
+  
+  if (!grow) {
     mLogicalSize = mLogicalPosition;
     mCurrentBlockTextLength = targetBlockNewOffset;
-
     
     
     
     mBlockDirty = true;
   }
 
-  
-  
-  auto rv = SaveCurrentBlock();
+  const auto rv = SaveCurrentBlock();
   if (NS_FAILED(rv)) {
     return rv;
   }
-  MOZ_ASSERT_IF(grow, mTotalBlockCount == targetBlockIndex + 1);
-  mTotalBlockCount = targetBlockIndex + 1;  
 
-  
-  
-  
-
-  
-  const auto newPhysicalSize = CheckedInt64(mTotalBlockCount) * sBlockSize;
-  if (!newPhysicalSize.isValid()) {
-    return NS_ERROR_FILE_TOO_BIG;
-  }
-  rv = mBaseStream->Seek(NS_SEEK_SET, newPhysicalSize.value());
-  if (NS_FAILED(rv)) {
-    return rv;
-  }
-  rv = mBaseStream->SetEOF();
-  if (NS_FAILED(rv)) {
-    return rv;
-  }
+  MOZ_ASSERT(mTotalBlockCount == targetBlockIndex + 1);
 
   return NS_OK;
 }

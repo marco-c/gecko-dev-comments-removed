@@ -434,6 +434,9 @@ class SetEOFBufferedExpandEncryptedRandomAccessStreamTest
 class GetSizeAfterSetEOFEncryptedRandomAccessStreamTest
     : public testing::TestWithParam<size_t> {};
 
+class SetEOFInterruptedTruncateEncryptedRandomAccessStreamTest
+    : public testing::TestWithParam<size_t> {};
+
 
 
 
@@ -2708,6 +2711,53 @@ TEST(EncryptedRandomAccessStreamTest,
 
 
 
+
+
+
+
+TEST_P(SetEOFInterruptedTruncateEncryptedRandomAccessStreamTest,
+       EncryptedRandomAccessStream_setEOFInterruptedTruncateFailsToOpen) {
+  const size_t targetSize = GetParam();
+
+  auto res = CreateEncryptedFileStream(kSetEOFOriginalSize);
+  ASSERT_TRUE(res.isOk());
+
+  auto fileStream = res.unwrap();
+  ASSERT_TRUE(fileStream.mStream);
+
+  {
+    EncryptFailingDummyRandomAccessCipherStrategy strategy;
+    auto streamRes = EncryptedRandomAccessStream<
+        EncryptFailingDummyRandomAccessCipherStrategy>::
+        Create(strategy, WrapNotNull(fileStream.mStream),
+               EncryptFailingDummyRandomAccessCipherStrategy::KeyType{});
+    ASSERT_TRUE(streamRes.isOk());
+    auto stream = streamRes.unwrap();
+
+    ASSERT_EQ(stream->Seek(nsISeekableStream::NS_SEEK_SET,
+                           static_cast<int64_t>(targetSize)),
+              NS_OK);
+    ASSERT_EQ(stream->SetEOF(), NS_ERROR_CORRUPTED_CONTENT);
+  }
+
+  ASSERT_EQ(fileStream.mStream->Seek(nsISeekableStream::NS_SEEK_END, 0), NS_OK);
+  int64_t physicalSize = -1;
+  ASSERT_EQ(fileStream.mStream->Tell(&physicalSize), NS_OK);
+  
+  EXPECT_EQ(physicalSize,
+            static_cast<int64_t>(EncryptedRandomAccessBlock::BlockSize - 1));
+
+  DummyRandomAccessCipherStrategy dummyStrategy;
+  auto streamRes =
+      EncryptedRandomAccessStream<DummyRandomAccessCipherStrategy>::Create(
+          dummyStrategy, WrapNotNull(fileStream.mStream),
+          DummyRandomAccessCipherStrategy::KeyType{});
+  ASSERT_TRUE(streamRes.isErr());
+  EXPECT_EQ(streamRes.unwrapErr(), NS_ERROR_CORRUPTED_CONTENT);
+}
+
+
+
 TEST(EncryptedRandomAccessStreamTest,
      EncryptedRandomAccessStream_setEOFOnClosedStreamReturnsClosed)
 {
@@ -3138,6 +3188,22 @@ INSTANTIATE_TEST_SUITE_P(
       }
       if (aInfo.param == kMaxTextLength + kTextLength) {
         return "GrowIntoSecondBlock";
+      }
+      MOZ_CRASH("Unexpected target size.");
+    });
+
+
+
+INSTANTIATE_TEST_SUITE_P(
+    EncryptedRandomAccessStreamSetEOFInterruptedTruncate,
+    SetEOFInterruptedTruncateEncryptedRandomAccessStreamTest,
+    testing::Values(kMaxTextLength / 2, kMaxTextLength),
+    [](const testing::TestParamInfo<size_t>& aInfo) -> std::string {
+      if (aInfo.param == kMaxTextLength / 2) {
+        return "ShrinkToPartialBlock";
+      }
+      if (aInfo.param == kMaxTextLength) {
+        return "ShrinkToFullBlock";
       }
       MOZ_CRASH("Unexpected target size.");
     });
