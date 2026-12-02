@@ -53,8 +53,7 @@ function initTestCrasherSymbols() {
   gTestCrasherSyms = {};
   for (let k in CrashTestUtils) {
     
-    
-    if (Number.isInteger(CrashTestUtils[k])) {
+    if (k.startsWith("CRASH_X64CFI_")) {
       let t = CrashTestUtils.getWin64CFITestFnAddrOffset(CrashTestUtils[k]);
       if (t > 0) {
         gTestCrasherSyms[k] = t;
