@@ -74,11 +74,15 @@ void nr_ice_candidate_compute_codeword(nr_ice_candidate *cand)
   {
     char as_string[1024];
 
+    
+
     snprintf(as_string,
              sizeof(as_string),
-             "%s(%s)",
+             "%s(%s)%s/%d",
              cand->addr.as_string,
-             cand->label);
+             cand->label,
+             cand->stream->label,
+             cand->component_id);
 
     nr_ice_compute_codeword(as_string,strlen(as_string),cand->codeword);
   }
@@ -309,12 +313,12 @@ static void nr_ice_candidate_mark_done(nr_ice_candidate *cand, int state)
     }
   }
 
-int nr_ice_candidate_destroy(nr_ice_candidate **candp)
+void nr_ice_candidate_destroy(nr_ice_candidate **candp)
   {
     nr_ice_candidate *cand=0;
 
     if(!candp || !*candp)
-      return(0);
+      return;
 
     cand=*candp;
 
@@ -361,8 +365,6 @@ int nr_ice_candidate_destroy(nr_ice_candidate **candp)
     free(cand->raw_raddr);
     free(cand->label);
     free(cand);
-
-    return(0);
   }
 
 void nr_ice_candidate_stop_gathering(nr_ice_candidate *cand)
