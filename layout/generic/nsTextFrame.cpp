@@ -10151,6 +10151,9 @@ void nsTextFrame::AddInlineMinISizeForFlow(gfxContext* aRenderingContext,
   gfxFloat tabWidth = -1;
   const uint32_t start = FindStartAfterSkippingWhitespace(
       &provider, aData, textStyle, &iter, flowEndInTextRun);
+  if (aData->mAtStartOfLine) {
+    provider.SetStartOfLine(iter);
+  }
 
   
   
