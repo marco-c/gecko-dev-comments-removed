@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef mozilla_dom_XRSpace_h_
 #define mozilla_dom_XRSpace_h_
 
@@ -33,8 +31,7 @@ class XRSpace : public DOMEventTargetHelper {
   XRNativeOrigin* GetNativeOrigin() const;
 
   
-  gfx::QuaternionDouble GetEffectiveOriginOrientation() const;
-  gfx::PointDouble3D GetEffectiveOriginPosition() const;
+  gfx::Matrix4x4Double GetNativeOriginTransform() const;
   gfx::Matrix4x4Double GetEffectiveOriginTransform() const;
   virtual bool IsPositionEmulated() const;
 
@@ -46,8 +43,7 @@ class XRSpace : public DOMEventTargetHelper {
 
   
   
-  gfx::PointDouble3D mOriginOffsetPosition;
-  gfx::QuaternionDouble mOriginOffsetOrientation;
+  gfx::Matrix4x4Double mOriginOffset;
 };
 
 }  

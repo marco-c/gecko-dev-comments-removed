@@ -2,8 +2,6 @@
 
 
 
-
-
 #include "mozilla/dom/XRReferenceSpace.h"
 
 #include "VRDisplayClient.h"
@@ -23,17 +21,8 @@ already_AddRefed<XRReferenceSpace> XRReferenceSpace::GetOffsetReferenceSpace(
       new XRReferenceSpace(GetParentObject(), mSession, mNativeOrigin, mType);
 
   
-  
-  gfx::QuaternionDouble otherOrientation = aOriginOffset.RawOrientation();
-  
-  offsetReferenceSpace->mOriginOffsetOrientation =
-      mOriginOffsetOrientation * otherOrientation;
-  
-  
-  
-  offsetReferenceSpace->mOriginOffsetPosition =
-      otherOrientation.RotatePoint(mOriginOffsetPosition) +
-      aOriginOffset.RawPosition();
+  offsetReferenceSpace->mOriginOffset =
+      aOriginOffset.RawTransform() * mOriginOffset;
 
   return offsetReferenceSpace.forget();
 }
