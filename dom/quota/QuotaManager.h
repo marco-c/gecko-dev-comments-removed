@@ -790,6 +790,10 @@ class QuotaManager final : public BackgroundThreadObject {
   Maybe<OriginStateMetadata> GetOriginStateMetadata(
       const OriginMetadata& aOriginMetadata);
 
+  
+  Maybe<OriginStateMetadata> GetCachedOriginStateMetadataForTesting(
+      const OriginMetadata& aOriginMetadata);
+
   std::pair<uint64_t, uint64_t> GetUsageAndLimitForEstimate(
       const OriginMetadata& aOriginMetadata);
 
