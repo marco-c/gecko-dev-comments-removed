@@ -78,9 +78,6 @@ async function runTests() {
     await PlacesUtils.history.clear();
   });
 
-  
-  
-  await PlacesUtils.history.clear();
   await PlacesTestUtils.addVisits([
     
     "http://example1.com/blah",
