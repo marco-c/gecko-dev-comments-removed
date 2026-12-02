@@ -615,12 +615,6 @@ add_task(async function test_location_button_label_recommended_fallback() {
   await cleanupStatusCardTest();
 });
 
-function getBandwidthElement(content) {
-  return content.shadowRoot.querySelector(
-    "bandwidth-usage, .unlimited-bandwidth"
-  );
-}
-
 
 
 
