@@ -1024,7 +1024,11 @@ pref("browser.search.totalSearches", 0);
 
 pref("browser.search.visualSearch.featureGate", true);
 
+#ifdef NIGHTLY_BUILD
+pref("browser.highlightToSearch.featureGate", true);
+#else
 pref("browser.highlightToSearch.featureGate", false);
+#endif
 
 
 pref("browser.highlightToSearch.enabled", true);

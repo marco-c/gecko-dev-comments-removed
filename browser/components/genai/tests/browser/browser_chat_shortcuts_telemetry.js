@@ -86,11 +86,13 @@ add_task(async function test_private_window_impression_counts_disabled() {
 
 
 add_task(async function test_enabled_metric() {
+  
+  
   for (const [gate, enabled] of [
+    [false, false],
     [true, true],
     [true, false],
     [false, true],
-    [false, false],
   ]) {
     await SpecialPowers.pushPrefEnv({
       set: [
