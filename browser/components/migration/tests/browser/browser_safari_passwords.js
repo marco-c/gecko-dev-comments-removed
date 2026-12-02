@@ -109,7 +109,7 @@ async function testSafariPasswordHelper(
 
   
   sandbox
-    .stub(SafariProfileMigrator.prototype, "getMigrateData")
+    .stub(SafariProfileMigrator.prototype, "getImportableMigrateData")
     .resolves(MigrationUtils.resourceTypes.BOOKMARKS);
 
   let migrateStub;
