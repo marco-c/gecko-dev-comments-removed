@@ -286,7 +286,12 @@ class ArenaCollection {
 
     mozilla::Maybe<uint64_t> maybeRandom = mozilla::RandomUint64();
     MOZ_RELEASE_ASSERT(maybeRandom.isSome());
-    mArenaIdKey = maybeRandom.value() | 1;  
+    
+    
+    
+    
+    mArenaIdKey = maybeRandom.value() | 1;
+
     maybeRandom = mozilla::RandomUint64();
     MOZ_RELEASE_ASSERT(maybeRandom.isSome());
     mArenaIdRotation = maybeRandom.value() & (sizeof(void*) * 8 - 1);
@@ -3229,6 +3234,8 @@ arena_t* ArenaCollection::CreateArena(bool aIsPrivate,
   MOZ_ASSERT(mArenaIdKey);
   ret->mId = std::rotr(reinterpret_cast<arena_id_t>(ret) ^ mArenaIdKey,
                        mArenaIdRotation);
+  
+  MOZ_ASSERT(ret->mId != 0);
   mPrivateArenas.Insert(ret);
   return ret;
 }
