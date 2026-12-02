@@ -45,7 +45,7 @@ class Action : public SafeRefCounted<Action> {
   };
 
   
-  virtual ~Action();
+  virtual ~Action() = default;
 
   
   
@@ -81,11 +81,16 @@ class Action : public SafeRefCounted<Action> {
   
   virtual bool MatchesCacheId(CacheId aCacheId) const { return false; }
 
+  
+  
+  
+  virtual bool IsWrite() const { return false; }
+
   NS_DECL_OWNINGTHREAD
   MOZ_DECLARE_REFCOUNTED_TYPENAME(cache::Action)
 
  protected:
-  Action();
+  Action() = default;
 
   
   
@@ -93,7 +98,7 @@ class Action : public SafeRefCounted<Action> {
 
  private:
   
-  Atomic<bool> mCanceled;
+  Atomic<bool> mCanceled{false};
 };
 
 }  

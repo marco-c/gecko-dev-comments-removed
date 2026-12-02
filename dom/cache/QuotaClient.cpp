@@ -79,8 +79,10 @@ Result<int64_t, nsresult> GetPaddingSizeFromDB(
   }
 #endif
 
-  QM_TRY_INSPECT(const auto& conn,
-                 OpenDBConnection(directoryMetadata, aDBFile, aMaybeCipherKey));
+  QM_TRY_INSPECT(
+      const auto& conn,
+      OpenDBConnection(directoryMetadata, aDBFile, aMaybeCipherKey,
+                        true, CheckpointOnClose::Enabled));
 
   
   
@@ -125,8 +127,10 @@ Result<int64_t, nsresult> GetTotalDiskUsageFromDB(
   }
 #endif
 
-  QM_TRY_INSPECT(const auto& conn,
-                 OpenDBConnection(directoryMetadata, aDBFile, aMaybeCipherKey));
+  QM_TRY_INSPECT(
+      const auto& conn,
+      OpenDBConnection(directoryMetadata, aDBFile, aMaybeCipherKey,
+                        true, CheckpointOnClose::Enabled));
 
   
   
