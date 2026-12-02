@@ -24,6 +24,12 @@ namespace mozilla {
 class MFCDMProxy;
 
 
+struct MFCDMStore {
+  nsString mOriginId;
+  nsString mPath;
+};
+
+
 
 
 
@@ -44,6 +50,21 @@ class MFCDMParent final : public PMFCDMParent {
   
   
   static void SetStoreRoot(const char* aPath);
+
+  
+  
+  static already_AddRefed<nsIFile> GetSiteStoreDir(const nsAString& aStoreRoot,
+                                                   const nsAString& aKeySystem,
+                                                   const nsACString& aNodeId);
+
+  
+  
+  
+  static nsresult ResolveStore(const nsAString& aStoreRoot,
+                               const nsAString& aKeySystem,
+                               MFCDMStoreType aStoreType,
+                               const nsACString& aNodeId, MFCDMStore& aStore,
+                               nsIFile** aThrowawayDir);
 
   
   static void Shutdown();
@@ -203,6 +224,14 @@ class MFCDMParent final : public PMFCDMParent {
   const RefPtr<nsISerialEventTarget> mManagerThread;
 
   Maybe<MFCDMInitParamsIPDL> mInitParams;
+
+  
+  nsresult ResolveStore(const MFCDMInitParamsIPDL& aParams);
+
+  Maybe<MFCDMStore> mStore;
+
+  
+  nsCOMPtr<nsIFile> mThrowawayStoreDir;
 
   
   static inline StaticMutex sRegistryMutex;
