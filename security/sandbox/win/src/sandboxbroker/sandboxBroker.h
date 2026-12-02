@@ -35,6 +35,10 @@ class SandboxBroker {
   static void EnsureLpacPermsissionsOnDir(const nsString& aDir);
 
   
+  
+  static bool EnsureMFCDMDataPermissionsOnDir(const nsString& aDir);
+
+  
 
 
 
