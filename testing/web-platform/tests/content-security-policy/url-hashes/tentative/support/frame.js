@@ -17,7 +17,17 @@ function test_script_url(script) {
   return url.href;
 }
 
+const params = new URLSearchParams(location.search);
+
+
+
+
+const ignoredDirective = params.get('ignored_violation_directive');
+
 window.addEventListener('securitypolicyviolation', e => {
+  if (e.effectiveDirective == ignoredDirective) {
+    return;
+  }
   const script = document.getElementById('test-script');
   top.postMessage({
     directive: e.effectiveDirective,
@@ -26,3 +36,10 @@ window.addEventListener('securitypolicyviolation', e => {
     scriptURL: script ? test_script_url(script) : null,
   }, '*');
 });
+
+
+if (params.has('base_url')) {
+  const element = document.createElement('base');
+  element.href = params.get('base_url');
+  document.head.appendChild(element);
+}

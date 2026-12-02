@@ -102,11 +102,21 @@ function with_nonce(policy) {
 
 
 
+
+
 function url_string_test({name, csp, script_url, expected, frame = "iframe",
-                          blocked_url}) {
+                          blocked_url, base_url,
+                          ignored_violation_directive = ""}) {
   promise_test(async t => {
+    const params = [["script_url", script_url],
+                    ["ignored_violation_directive",
+                     ignored_violation_directive]];
+    if (base_url) {
+      params.push(["base_url", base_url]);
+    }
+
     const result = await load_frame(t, get_support_url(test_type, frame,
-        with_nonce(await csp), {script_url}));
+        with_nonce(await csp), params));
     assert_result(result, expected, {blocked_url});
   }, name);
 }
