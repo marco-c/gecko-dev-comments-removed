@@ -78,6 +78,20 @@ export default function mapExpressionBindings(expression, ast, bindings = []) {
   let isMapped = false;
   let shouldUpdate = true;
 
+  
+  
+  
+  const localDeclarations = new Set(bindings);
+  for (const node of ast.program.body) {
+    if (t.isVariableDeclaration(node) && node.kind !== "var") {
+      for (const id of Object.keys(t.getBindingIdentifiers(node))) {
+        localDeclarations.add(id);
+      }
+    } else if (t.isClassDeclaration(node) && node.id) {
+      localDeclarations.add(node.id.name);
+    }
+  }
+
   t.traverse(ast, (node, ancestors) => {
     const parent = ancestors[ancestors.length - 1];
 
@@ -92,9 +106,20 @@ export default function mapExpressionBindings(expression, ast, bindings = []) {
 
     if (t.isAssignmentExpression(node)) {
       if (t.isIdentifier(node.left) || t.isPattern(node.left)) {
-        const newNode = globalizeAssignment(node, bindings);
-        isMapped = true;
-        replaceNode(ancestors, newNode);
+        
+        const nodeClone = t.cloneNode(node);
+        const newNode = globalizeAssignment(
+          nodeClone,
+          Array.from(localDeclarations)
+        );
+        
+        
+        
+        
+        if (!t.isNodesEquivalent(newNode, node)) {
+          isMapped = true;
+          replaceNode(ancestors, newNode);
+        }
         return;
       }
 
@@ -113,7 +138,10 @@ export default function mapExpressionBindings(expression, ast, bindings = []) {
     }
 
     if (!t.isForStatement(parent.node)) {
-      const newNodes = globalizeDeclaration(node, bindings);
+      const newNodes = globalizeDeclaration(
+        node,
+        Array.from(localDeclarations)
+      );
       isMapped = true;
       replaceNode(ancestors, newNodes);
     }

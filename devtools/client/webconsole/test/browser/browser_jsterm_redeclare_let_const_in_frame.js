@@ -32,6 +32,9 @@ add_task(async function () {
   info("Back to the console, still paused in inner()");
   await toolbox.selectTool("webconsole");
 
+  
+  await waitFor(() => hud.getSelectedFrameActorID() != null);
+
   info(
     "A `let` declaration in the frame shadows the outer binding, so " +
       "readOuterX() still sees the outer value"
@@ -45,6 +48,18 @@ add_task(async function () {
   );
   await executeAndWaitForResultMessage(hud, "const outerY = 4; outerY;", "4");
   await executeAndWaitForResultMessage(hud, "readOuterY();", "2");
+
+  info("Assignment to a `let` declared in the same eval updates the binding");
+  await executeAndWaitForResultMessage(hud, "let v = 4; v = 5; v", "5");
+  await executeAndWaitForResultMessage(hud, "window.v", "undefined");
+
+  info("Assignment to a `const` declared in the same eval throws");
+  await executeAndWaitForErrorMessage(
+    hud,
+    "const z = 4; z = 5;",
+    "invalid assignment to const 'z'"
+  );
+  await executeAndWaitForResultMessage(hud, "window.z", "undefined");
 
   info("The outer binding is unchanged after resuming");
   await resume(dbg);
