@@ -64,6 +64,11 @@ class nsMultiMutationObserver : public nsIMutationObserver {
 
   bool ContainsNode(const nsINode* aNode) const;
 
+  
+
+
+  void SetEnabledCallbacks(uint32_t aCallbacks);
+
  private:
   friend class MutationObserverWrapper;
   nsTHashMap<nsINode*, MutationObserverWrapper*> mWrapperForNode;
