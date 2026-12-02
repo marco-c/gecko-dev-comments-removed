@@ -3934,6 +3934,10 @@ bool QuotaManager::IsOriginEncrypted(const OriginMetadata& aOriginMetadata) {
 void QuotaManager::PersistOrigin(const OriginMetadata& aOriginMetadata) {
   AssertIsOnIOThread();
 
+  
+  
+  
+  
   DirtyTrackingAutoLock lock(mQuotaMutex, mGroupInfoPairs, aOriginMetadata);
   if (!lock.IsValid()) {
     return;

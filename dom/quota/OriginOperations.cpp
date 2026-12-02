@@ -3810,7 +3810,8 @@ nsresult PersistOp::DoDirectoryWork(QuotaManager& aQuotaManager) {
 
       
       
-      if (aQuotaManager.IsTemporaryStorageInitializedInternal()) {
+      if (aQuotaManager.IsTemporaryStorageInitializedInternal() &&
+          aQuotaManager.IsTemporaryOriginInitializedInternal(originMetadata)) {
         aQuotaManager.PersistOrigin(originMetadata);
       }
     }
