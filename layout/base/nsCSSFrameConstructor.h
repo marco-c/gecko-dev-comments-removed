@@ -335,25 +335,19 @@ class nsCSSFrameConstructor final : public nsFrameManager {
   nsContainerFrame* GetContentInsertionFrameFor(nsIContent* aContent);
 
   
-  nsContainerFrame* GetRootElementFrame() const { return mRootElementFrame; }
+  nsContainerFrame* GetRootElementFrame() { return mRootElementFrame; }
   
   
-  nsIFrame* GetRootElementStyleFrame() const { return mRootElementStyleFrame; }
-  nsPageSequenceFrame* GetPageSequenceFrame() const {
-    return mPageSequenceFrame;
-  }
+  nsIFrame* GetRootElementStyleFrame() { return mRootElementStyleFrame; }
+  nsPageSequenceFrame* GetPageSequenceFrame() { return mPageSequenceFrame; }
   
   
   
-  nsCanvasFrame* GetCanvasFrame() const { return mCanvasFrame; }
+  nsCanvasFrame* GetCanvasFrame() { return mCanvasFrame; }
   
-  nsCanvasFrame* GetDocElementContainingBlock() const {
+  nsCanvasFrame* GetDocElementContainingBlock() {
     return mDocElementContainingBlock;
   }
-  
-  
-  
-  nsContainerFrame* GetDocElementFixedPosContainingBlock() const;
 
   void AddSizeOfIncludingThis(nsWindowSizes& aSizes) const;
 
@@ -2069,7 +2063,7 @@ class nsCSSFrameConstructor final : public nsFrameManager {
   void CountersDirty();
 
   void ConstructAnonymousContentForRoot(nsFrameConstructorState& aState,
-                                        nsCanvasFrame* aCanvasFrame,
+                                        nsContainerFrame* aCanvasFrame,
                                         nsIContent* aDocElement, nsFrameList&);
 
  public:
