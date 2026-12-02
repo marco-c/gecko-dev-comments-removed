@@ -65,7 +65,7 @@ static LauncherVoidResultWithLineInfo InitializeDllBlocklistOOPInternal(
   }
 
   
-  if (gBlocklistInitFlags & eDllBlocklistInitFlagWasBootstrapped) {
+  if (aProcessType != GeckoProcessType_Default) {
 #  if defined(DEBUG) && defined(_M_X64) && !defined(__MINGW64__)
     MOZ_ASSERT(!HasStackCookieCheck(
         reinterpret_cast<uintptr_t>(&freestanding::patched_NtCreateSection)));
@@ -147,13 +147,6 @@ static LauncherVoidResultWithLineInfo InitializeDllBlocklistOOPInternal(
 
   
   uint32_t newFlags = eDllBlocklistInitFlagWasBootstrapped;
-
-  if (gBlocklistInitFlags & eDllBlocklistInitFlagWasBootstrapped) {
-    
-    
-    newFlags |= eDllBlocklistInitFlagIsChildProcess;
-  }
-
   SetDllBlocklistProcessTypeFlags(newFlags, aProcessType);
 
   LauncherVoidResult writeResult =

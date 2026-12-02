@@ -424,6 +424,12 @@ int main(int argc, char* argv[], char* envp[]) {
   }
 #endif
 
+#ifdef HAS_DLL_BLOCKLIST
+  
+  
+  DllBlocklist_Initialize(gBlocklistInitFlags);
+#endif
+
   AUTO_BASE_PROFILER_INIT;
   AUTO_BASE_PROFILER_LABEL("nsBrowserApp main", OTHER);
 
@@ -431,13 +437,6 @@ int main(int argc, char* argv[], char* envp[]) {
   
   
   if (GetGeckoProcessType() != GeckoProcessType_Default) {
-#  ifdef HAS_DLL_BLOCKLIST
-    uint32_t initFlags =
-        gBlocklistInitFlags | eDllBlocklistInitFlagIsChildProcess;
-    SetDllBlocklistProcessTypeFlags(initFlags, GetGeckoProcessType());
-    DllBlocklist_Initialize(initFlags);
-#  endif  
-
 #  if defined(XP_WIN)
     
     
@@ -478,10 +477,6 @@ int main(int argc, char* argv[], char* envp[]) {
 
     return NS_FAILED(rv) ? 1 : 0;
   }
-#endif
-
-#ifdef HAS_DLL_BLOCKLIST
-  DllBlocklist_Initialize(gBlocklistInitFlags);
 #endif
 
 
