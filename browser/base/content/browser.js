@@ -3576,8 +3576,9 @@ const DynamicShortcutTooltip = {
     if (nodeId in this.nodeToShortcutMap) {
       let shortcut = document.getElementById(this.nodeToShortcutMap[nodeId]);
       if (shortcut) {
+        
         args.push(
-          ShortcutUtils.hasShortcut(shortcut)
+          shortcut.hasAttribute("key") || shortcut.hasAttribute("keycode")
             ? ShortcutUtils.prettifyShortcut(shortcut)
             : ""
         );
