@@ -159,7 +159,6 @@ function setupAutoTabGroupingTest() {
 }
 
 async function cleanupAutoTabGroupingTest(win, mockEngineManager) {
-  await mockEngineManager.rejectAllRequests();
   if (win) {
     await BrowserTestUtils.closeWindow(win);
   }
@@ -167,7 +166,7 @@ async function cleanupAutoTabGroupingTest(win, mockEngineManager) {
   
   
   await SpecialPowers.popPrefEnv();
-  mockEngineManager.cleanupMocks();
+  await mockEngineManager.cleanupMocks();
 }
 
 

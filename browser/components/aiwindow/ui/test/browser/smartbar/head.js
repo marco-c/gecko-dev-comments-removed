@@ -162,20 +162,6 @@ const WEBSITE_TITLE_PAGE = `${TEST_PAGES}test_context_url_page2.html`;
 
 
 
-function mockEngineForFile() {
-  const mockEngine = new MockEngineManager();
-  registerCleanupFunction(async () => {
-    await mockEngine.rejectAllRequests();
-    mockEngine.cleanupMocks();
-  });
-  return mockEngine;
-}
-
-
-
-
-
-
 
 
 async function openOnlyPageTab(win, url) {

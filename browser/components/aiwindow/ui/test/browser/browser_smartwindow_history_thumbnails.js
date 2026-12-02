@@ -36,8 +36,7 @@ describe("smartwindow history thumbnails", () => {
       
       
       
-      await mockEngineMan.rejectAllRequests();
-      mockEngineMan.cleanupMocks();
+      await mockEngineMan.cleanupMocks();
     }
 
     sandbox.restore();

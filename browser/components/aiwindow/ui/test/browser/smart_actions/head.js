@@ -39,17 +39,14 @@ add_setup(async function () {
 
 
 
-
 async function openToolbarWindow() {
-  const mockEngine = new MockEngineManager();
-  const win = await BrowserTestUtils.openNewBrowserWindow();
-  AIWindow.toggleAIWindow(win, true);
-  registerCleanupFunction(async () => {
-    await BrowserTestUtils.closeWindow(win);
-    await mockEngine.rejectAllRequests();
-    mockEngine.cleanupMocks();
+  const win = await withMockedEngines(async () => {
+    const opened = await BrowserTestUtils.openNewBrowserWindow();
+    AIWindow.toggleAIWindow(opened, true);
+    return opened;
   });
-  return { win, tab: win.gBrowser.selectedTab, mockEngine };
+  registerCleanupFunction(() => BrowserTestUtils.closeWindow(win));
+  return { win, tab: win.gBrowser.selectedTab };
 }
 
 let pageCount = 0;

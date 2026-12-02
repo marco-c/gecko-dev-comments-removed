@@ -86,7 +86,7 @@ add_setup(async function setup_monitor_suggest() {
   
   const originalRegion = Region.home;
   Region._setHomeRegion(SUGGEST_REGION, false);
-  AIWindow._updateMonitorWidgetRegistration();
+  AIWindowToolbarButtons.updateMonitorRegistration();
   await MonitorAgent._resetForTesting();
 
   registerCleanupFunction(async () => {
@@ -198,8 +198,7 @@ async function withSidebarChat(task) {
   } finally {
     await page.cleanup();
     await BrowserTestUtils.closeWindow(win);
-    await mockEngineManager.rejectAllRequests();
-    mockEngineManager.cleanupMocks();
+    await mockEngineManager.cleanupMocks();
   }
 }
 

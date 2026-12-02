@@ -18,15 +18,11 @@ const { MockEngineManager } = ChromeUtils.importESModule(
 
 
 
-
 async function openSidebarTestWindow() {
   await SpecialPowers.pushPrefEnv({
     set: [["browser.smartwindow.sidebar.openByDefault", true]],
   });
-  const mockEngine = new MockEngineManager();
-  registerCleanupFunction(() => mockEngine.cleanupMocks());
-  const win = await openSharedAIWindow();
-  return { win, mockEngine };
+  return withMockedEngines(openSharedAIWindow);
 }
 
 

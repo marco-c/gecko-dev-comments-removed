@@ -82,8 +82,7 @@ describe("Create AI Tab menu triggers in a Smart Window", () => {
   afterEach(async () => {
     
     
-    await gMockEngineManager.rejectAllRequests();
-    gMockEngineManager.cleanupMocks();
+    await gMockEngineManager.cleanupMocks();
     gRestoreSignIn();
     await BrowserTestUtils.closeWindow(gWin);
     await SpecialPowers.popPrefEnv();
