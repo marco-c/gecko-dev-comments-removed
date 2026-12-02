@@ -24,12 +24,6 @@ namespace mozilla {
 class MFCDMProxy;
 
 
-struct MFCDMStore {
-  nsString mOriginId;
-  nsString mPath;
-};
-
-
 
 
 
@@ -46,25 +40,6 @@ class MFCDMParent final : public PMFCDMParent {
               nsISerialEventTarget* aManagerThread);
 
   static void SetWidevineL1Path(const char* aPath);
-
-  
-  
-  static void SetStoreRoot(const char* aPath);
-
-  
-  
-  static already_AddRefed<nsIFile> GetSiteStoreDir(const nsAString& aStoreRoot,
-                                                   const nsAString& aKeySystem,
-                                                   const nsACString& aNodeId);
-
-  
-  
-  
-  static nsresult ResolveStore(const nsAString& aStoreRoot,
-                               const nsAString& aKeySystem,
-                               MFCDMStoreType aStoreType,
-                               const nsACString& aNodeId, MFCDMStore& aStore,
-                               nsIFile** aThrowawayDir);
 
   
   static void Shutdown();
@@ -226,14 +201,6 @@ class MFCDMParent final : public PMFCDMParent {
   Maybe<MFCDMInitParamsIPDL> mInitParams;
 
   
-  nsresult ResolveStore(const MFCDMInitParamsIPDL& aParams);
-
-  Maybe<MFCDMStore> mStore;
-
-  
-  nsCOMPtr<nsIFile> mThrowawayStoreDir;
-
-  
   static inline StaticMutex sRegistryMutex;
 
   MFProtectedPathReadinessMonitor mReadinessMonitor;
@@ -246,10 +213,7 @@ class MFCDMParent final : public PMFCDMParent {
   bool mIsInited = false;
   bool mIsHardwareDRM = false;
 
-  
-  
   static inline BSTR sWidevineL1Path;
-  static inline const char* sStoreRoot = nullptr;
 
   Microsoft::WRL::ComPtr<IMFContentDecryptionModuleFactory> mFactory;
   Microsoft::WRL::ComPtr<MFPMPHostWrapper> mPMPHostWrapper;
