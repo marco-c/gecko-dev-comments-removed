@@ -7,7 +7,14 @@
 
 #include "mozilla/Types.h"
 
-#ifndef XP_WIN
+#if defined(XP_WIN) || defined(XP_LINUX)
+#  include "mozilla/Futex.h"
+
+
+#  ifdef XP_WIN
+#    define MOZ_RWLOCK_COUNT_WRITERS
+#  endif
+#else
 #  include <pthread.h>
 #endif
 
@@ -34,12 +41,24 @@ class RWLockImpl {
   MFBT_API void writeUnlock();
 
  private:
-#ifndef XP_WIN
-  pthread_rwlock_t mRWLock;
+#if defined(XP_WIN) || defined(XP_LINUX)
+  void readContended();
+  void writeContended();
+  void wakeWriterOrReaders(uint32_t aState);
+  bool wakeWriter();
+
+  
+  
+  Futex mState;
+  
+  
+  Futex mWriterNotify;
+#  ifdef MOZ_RWLOCK_COUNT_WRITERS
+  
+  std::atomic<uint32_t> mBlockedWriters{0};
+#  endif
 #else
-  
-  
-  void* mRWLock;
+  pthread_rwlock_t mRWLock;
 #endif
 };
 
