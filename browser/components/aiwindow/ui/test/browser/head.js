@@ -98,7 +98,7 @@ let gIntentEngineStub;
 
 
 const MOCK_RS_RECORDS = [
-  ["chat", 12],
+  ["chat", 13],
   ["title-generation", 2],
   ["tab-group-naming", 2],
   ["conversation-starters-sidebar-system", 1],
@@ -142,7 +142,7 @@ const MOCK_RS_RECORDS = [
       purpose: "chat",
       parameters: {},
       prompts: "Test system prompt.",
-      version: "v12.0",
+      version: "v13.0",
       is_default: true,
     },
     {
@@ -160,7 +160,7 @@ const MOCK_RS_RECORDS = [
       service_type: "ai",
       purpose: "chat",
       parameters: {},
-      version: "v12.0",
+      version: "v13.0",
     },
     {
       kind: "params",
@@ -178,7 +178,7 @@ const MOCK_RS_RECORDS = [
       purpose: "chat",
       parameters: {},
       prompts: "Test system prompt.",
-      version: "v12.0",
+      version: "v13.0",
     },
     {
       kind: "params",
@@ -195,7 +195,7 @@ const MOCK_RS_RECORDS = [
       service_type: "ai",
       purpose: "chat",
       parameters: {},
-      version: "v12.0",
+      version: "v13.0",
     },
     
     

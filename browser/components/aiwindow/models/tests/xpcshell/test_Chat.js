@@ -46,6 +46,7 @@ const { sinon } = ChromeUtils.importESModule(
 
 const PREF_API_KEY = "browser.smartwindow.apiKey";
 const PREF_ENDPOINT = "browser.smartwindow.endpoint";
+const SEARCH_ENDPOINT_PREF = "browser.smartwindow.searchQuery.endpointURL";
 const PREF_CUSTOM_ENDPOINT = "browser.smartwindow.customEndpoint";
 const PREF_MODEL = "browser.smartwindow.model";
 const PREF_MODEL_CHOICE = "browser.smartwindow.firstrun.modelChoice";
@@ -1018,7 +1019,7 @@ add_task(async function test_Chat_fetchWithHistory_uses_modelId_from_pref() {
 });
 
 add_task(
-  async function test_Chat_fetchWithHistory_search_the_web_escalates_to_handoff() {
+  async function test_Chat_fetchWithHistory_search_the_web_failure_hands_off() {
     
     
     
@@ -1102,7 +1103,7 @@ add_task(
 
       
       
-      conversation._searchTheWebTurn = conversation.currentTurnIndex();
+      Services.prefs.setStringPref(SEARCH_ENDPOINT_PREF, "");
 
       await Chat.fetchWithHistory({
         conversation,
@@ -1129,17 +1130,18 @@ add_task(
       Assert.equal(toolCalls?.length, 1, "One tool_call event is recorded");
       Assert.equal(
         toolCalls[0].extra.error,
-        "",
-        "A handoff is not reported as a failed search"
+        "execution_failed",
+        "The search that handed off is reported as failed"
       );
       Assert.equal(
         Glean.smartWindow.searchHandoff.testGetValue()?.[0]?.extra.reason,
-        "repeat_search",
-        "The handoff is recorded as caused by the repeat search"
+        "search_failed",
+        "The handoff is recorded as caused by the failed search"
       );
 
       origLazy.AIWindow.openSidebarAndContinue = origOpenSidebar;
     } finally {
+      Services.prefs.clearUserPref(SEARCH_ENDPOINT_PREF);
       sb.restore();
     }
   }
@@ -1233,7 +1235,8 @@ add_task(
       });
 
       
-      conversation._searchTheWebTurn = conversation.currentTurnIndex();
+      
+      Services.prefs.setStringPref(SEARCH_ENDPOINT_PREF, "");
 
       await Chat.fetchWithHistory({
         conversation,
@@ -1277,6 +1280,7 @@ add_task(
 
       origLazy.AIWindow.openSidebarAndContinue = origOpenSidebar;
     } finally {
+      Services.prefs.clearUserPref(SEARCH_ENDPOINT_PREF);
       sb.restore();
     }
   }

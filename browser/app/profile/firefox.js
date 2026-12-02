@@ -2568,6 +2568,11 @@ pref("browser.smartwindow.searchTheWebAnswers", false);
 
 
 
+
+pref("browser.smartwindow.searchTheWebMaxCalls", 3);
+
+
+
 pref("browser.smartwindow.location.enabled", true);
 
 

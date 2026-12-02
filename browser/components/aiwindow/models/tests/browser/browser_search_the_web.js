@@ -3,7 +3,13 @@
 
 "use strict";
 
-const { SEARCH_ANSWER_SCHEMA, runSearchTheWeb } = ChromeUtils.importESModule(
+const {
+  SEARCH_ANSWER_SCHEMA,
+  SEARCH_THE_WEB_MAX_CALLS_PREF,
+  beginSearchTheWebRequest,
+  hasReachedSearchLimit,
+  runSearchTheWeb,
+} = ChromeUtils.importESModule(
   "moz-src:///browser/components/aiwindow/models/search/SearchWorkflow.sys.mjs"
 );
 
@@ -546,9 +552,7 @@ add_task(async function test_search_the_web_no_results_returns_failure() {
   }
 });
 
-add_task(async function test_search_the_web_second_call_escalates_to_handoff() {
-  
-  
+add_task(async function test_search_the_web_second_call_searches_again() {
   
   
   await pushSearchPrefs();
@@ -560,32 +564,22 @@ add_task(async function test_search_the_web_second_call_escalates_to_handoff() {
   });
 
   try {
-    const firstPromise = runSearchTheWeb({ query: "weather" }, conversation);
-    (await mockSearchManager.captureRequest()).respond({ results: [] });
-    const first = await firstPromise;
-    Assert.equal(
-      first.requiresSearchHandoff,
-      false,
-      "The first call answers in chat (ANSWER), not a handoff"
-    );
-    Assert.equal(
-      conversation._searchTheWebTurn,
-      conversation.currentTurnIndex(),
-      "The first call marks the current turn as having searched"
-    );
-
-    
-    
-    
-    const second = await runSearchTheWeb(
-      { query: "weather again" },
-      conversation
-    );
-    Assert.equal(
-      second.requiresSearchHandoff,
-      true,
-      "A second call in the same turn escalates to the handoff"
-    );
+    for (const query of ["weather", "weather tomorrow"]) {
+      const runPromise = runSearchTheWeb({ query }, conversation);
+      const search = await mockSearchManager.captureRequest();
+      Assert.equal(
+        JSON.parse(search.request.options.body).query,
+        query,
+        "Each call searches its own query"
+      );
+      search.respond({ results: [] });
+      const result = await runPromise;
+      Assert.equal(
+        result.requiresSearchHandoff,
+        false,
+        `The "${query}" search does not hand off`
+      );
+    }
 
     mockSearchManager.assertAllRequestsHandled();
   } finally {
@@ -890,7 +884,7 @@ add_task(async function test_fast_search_snippet_collapsed_and_truncated() {
   );
 });
 
-add_task(async function test_fast_search_second_call_escalates_to_handoff() {
+add_task(async function test_fast_search_second_call_searches_again() {
   
   
   await pushSearchPrefs(true);
@@ -902,26 +896,22 @@ add_task(async function test_fast_search_second_call_escalates_to_handoff() {
   });
 
   try {
-    const firstPromise = runSearchTheWeb({ query: "weather" }, conversation);
-    (await mockSearchManager.captureRequest()).respond({ results: [] });
-    const first = await firstPromise;
-    Assert.equal(
-      first.requiresSearchHandoff,
-      false,
-      "The first call answers in chat, not a handoff"
-    );
-
-    
-    
-    const second = await runSearchTheWeb(
-      { query: "weather again" },
-      conversation
-    );
-    Assert.equal(
-      second.requiresSearchHandoff,
-      true,
-      "A second call in the same turn escalates to the handoff"
-    );
+    for (const query of ["weather", "weather tomorrow"]) {
+      const runPromise = runSearchTheWeb({ query }, conversation);
+      const search = await mockSearchManager.captureRequest();
+      Assert.equal(
+        JSON.parse(search.request.options.body).query,
+        query,
+        "Each call searches its own query"
+      );
+      search.respond({ results: [] });
+      const result = await runPromise;
+      Assert.equal(
+        result.requiresSearchHandoff,
+        false,
+        `The "${query}" search does not hand off`
+      );
+    }
 
     mockSearchManager.assertAllRequestsHandled();
   } finally {
@@ -1402,7 +1392,61 @@ add_task(async function test_fast_search_telemetry_prerequest_failures() {
   }
 });
 
-add_task(async function test_fast_search_telemetry_skipped_for_handoff() {
+add_task(
+  async function test_search_limit_counts_searches_that_reach_the_provider() {
+    
+    
+    await pushSearchPrefs(true);
+    await SpecialPowers.pushPrefEnv({
+      set: [[SEARCH_THE_WEB_MAX_CALLS_PREF, 2]],
+    });
+
+    const mockSearchManager = new MockSearchManager();
+    const conversation = new ChatConversation({
+      pageUrl: new URL("https://example.com"),
+      pageMeta: {},
+    });
+
+    try {
+      beginSearchTheWebRequest(conversation);
+      Assert.ok(
+        !hasReachedSearchLimit(conversation),
+        "A new response starts with its full budget"
+      );
+
+      await runSearchTheWeb({ query: "   " }, conversation);
+      Assert.ok(
+        !hasReachedSearchLimit(conversation),
+        "An invalid query does not use the budget"
+      );
+
+      for (const query of ["first", "second"]) {
+        const runPromise = runSearchTheWeb({ query }, conversation);
+        (await mockSearchManager.captureRequest()).respond({ results: [] });
+        await runPromise;
+      }
+      Assert.ok(
+        hasReachedSearchLimit(conversation),
+        "Searches that found nothing still use the budget"
+      );
+
+      beginSearchTheWebRequest(conversation);
+      Assert.ok(
+        !hasReachedSearchLimit(conversation),
+        "The next response starts with a full budget again"
+      );
+
+      mockSearchManager.assertAllRequestsHandled();
+    } finally {
+      mockSearchManager.rejectAllRequests();
+      mockSearchManager.cleanupMocks();
+      await SpecialPowers.popPrefEnv();
+      await SpecialPowers.popPrefEnv();
+    }
+  }
+);
+
+add_task(async function test_fast_search_telemetry_recorded_per_search() {
   
   
   Services.fog.testResetFOG();
@@ -1415,24 +1459,16 @@ add_task(async function test_fast_search_telemetry_skipped_for_handoff() {
   });
 
   try {
-    const firstPromise = runSearchTheWeb({ query: "weather" }, conversation);
-    (await mockSearchManager.captureRequest()).respond({
-      results: TELEMETRY_RESULTS,
-    });
-    await firstPromise;
-
-    const second = await runSearchTheWeb(
-      { query: "weather again" },
-      conversation
-    );
-    Assert.ok(second.requiresSearchHandoff, "The second call escalates");
+    for (const query of ["weather", "weather again"]) {
+      const runPromise = runSearchTheWeb({ query }, conversation);
+      (await mockSearchManager.captureRequest()).respond({
+        results: TELEMETRY_RESULTS,
+      });
+      await runPromise;
+    }
 
     const events = Glean.smartWindow.searchTheWeb.testGetValue();
-    Assert.equal(
-      events?.length,
-      1,
-      "Only the call that actually searched is recorded"
-    );
+    Assert.equal(events?.length, 2, "Each search is recorded");
 
     mockSearchManager.assertAllRequestsHandled();
   } finally {
@@ -1921,58 +1957,68 @@ add_task(
   }
 );
 
-add_task(async function test_answers_failure_returns_turn_then_escalates() {
-  await pushSearchPrefs(false, true);
+add_task(
+  async function test_answers_no_answer_returns_turn_then_searches_again() {
+    await pushSearchPrefs(false, true);
 
-  const mockEngineManager = new MockEngineManager();
-  const conversation = makeAnswersConversation();
+    const mockEngineManager = new MockEngineManager();
+    const conversation = makeAnswersConversation();
 
-  try {
-    const runPromise = runSearchTheWeb({ query: "weather" }, conversation);
+    try {
+      const runPromise = runSearchTheWeb({ query: "weather" }, conversation);
 
-    
-    (
-      await mockEngineManager.captureRequest({ purpose: ANSWERS_ENGINE_KEY })
-    ).respond({ finalOutput: "   " });
+      
+      (
+        await mockEngineManager.captureRequest({ purpose: ANSWERS_ENGINE_KEY })
+      ).respond({ finalOutput: "   " });
 
-    const first = await runPromise;
-    Assert.ok(
-      !first.directAnswerStream,
-      "A failed request delivers no reply to the user"
-    );
-    Assert.ok(
-      first.error,
-      "The failure reaches the model as the tool result instead"
-    );
-    Assert.equal(
-      first.requiresSearchHandoff,
-      false,
-      "The model regains the turn rather than being handed off silently"
-    );
-    Assert.deepEqual(
-      conversation.getCitationsSnapshot(),
-      [],
-      "A failed request leaves no citations behind"
-    );
+      const first = await runPromise;
+      Assert.ok(
+        !first.directAnswerStream,
+        "A failed request delivers no reply to the user"
+      );
+      Assert.ok(
+        first.error,
+        "The failure reaches the model as the tool result instead"
+      );
+      Assert.equal(
+        first.requiresSearchHandoff,
+        false,
+        "The model regains the turn rather than being handed off silently"
+      );
+      Assert.deepEqual(
+        conversation.getCitationsSnapshot(),
+        [],
+        "A failed request leaves no citations behind"
+      );
 
-    
-    
-    const second = await runSearchTheWeb(
-      { query: "weather again" },
-      conversation
-    );
-    Assert.equal(
-      second.requiresSearchHandoff,
-      true,
-      "The model's follow-up call escalates to the search handoff"
-    );
+      
+      
+      const secondPromise = runSearchTheWeb(
+        { query: "weather again" },
+        conversation
+      );
+      (
+        await mockEngineManager.captureRequest({ purpose: ANSWERS_ENGINE_KEY })
+      ).respond({ finalOutput: "It is sunny today." });
+      const second = await secondPromise;
+      Assert.equal(
+        second.requiresSearchHandoff,
+        false,
+        "The follow-up call searches again rather than handing off"
+      );
+      Assert.ok(
+        second.directAnswerStream,
+        "The follow-up answer is delivered to the user"
+      );
 
-    mockEngineManager.assertAllRequestsHandled();
-  } finally {
-    await mockEngineManager.cleanupMocks();
-    await SpecialPowers.popPrefEnv();
+      mockEngineManager.assertAllRequestsHandled();
+    } finally {
+      await mockEngineManager.cleanupMocks();
+      await SpecialPowers.popPrefEnv();
+    }
   }
-});
+);
 
 add_task(async function test_answers_request_failure_hands_off() {
   
