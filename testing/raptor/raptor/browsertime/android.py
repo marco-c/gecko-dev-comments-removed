@@ -164,9 +164,6 @@ class BrowsertimeAndroid(PerftestAndroid, Browsertime):
             
             
             args_list.extend(["--ignoreShutdownFailures", "true"])
-            
-            
-            args_list.extend(["--android.verifyForeground", "false"])
 
         if self.config["app"] == "fenix":
             
