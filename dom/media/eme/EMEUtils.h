@@ -5,6 +5,7 @@
 #ifndef EME_LOG_H_
 #define EME_LOG_H_
 
+#include "mozilla/DefineEnum.h"
 #include "mozilla/Logging.h"
 #include "mozilla/dom/BufferSourceBindingFwd.h"
 #include "mozilla/dom/MediaKeyStatusMapBinding.h"
@@ -58,6 +59,11 @@ bool IsClearkeyKeySystem(const nsAString& aKeySystem);
 
 bool IsWidevineKeySystem(const nsAString& aKeySystem);
 
+
+
+
+MOZ_DEFINE_ENUM_CLASS_WITH_TOSTRING(MFCDMStoreType, (Site, Throwaway));
+
 #ifdef MOZ_WMF_CDM
 bool IsMediaFoundationCDMPlaybackEnabled();
 
@@ -70,6 +76,16 @@ bool IsWidevineHardwareDecryptionEnabled();
 bool IsWidevineExperimentKeySystemAndSupported(const nsAString& aKeySystem);
 
 bool IsWMFClearKeySystemAndSupported(const nsAString& aKeySystem);
+
+
+
+
+nsString GetMFCDMNodeIdName(const nsAString& aKeySystem);
+
+
+
+MFCDMStoreType GetMFCDMStoreType(const nsAString& aOrigin,
+                                 const nsAString& aTopLevelOrigin);
 #endif
 
 

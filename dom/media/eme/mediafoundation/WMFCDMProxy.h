@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_MEDIA_EME_MEDIAFOUNDATION_WMFCDMPROXY_H_
 #define DOM_MEDIA_EME_MEDIAFOUNDATION_WMFCDMPROXY_H_
 
@@ -117,6 +115,9 @@ class WMFCDMProxy : public CDMProxy {
 
  private:
   virtual ~WMFCDMProxy();
+
+  void InitCDM(PromiseId aPromiseId, const nsAString& aOrigin,
+               const nsACString& aNodeId, MFCDMStoreType aStoreType);
 
   template <typename T>
   void ResolvePromiseWithResult(PromiseId aId, const T& aResult) {}

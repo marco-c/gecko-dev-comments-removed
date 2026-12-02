@@ -837,6 +837,8 @@ static bool FactorySupports(
           nsString(u"3000")};
       MFCDMInitParamsIPDL dummyParam{
           nsString(u"dummy"),
+          ""_ns ,
+          MFCDMStoreType::Throwaway,
           dummyInitDataType,
           KeySystemConfig::Requirement::Required ,
           KeySystemConfig::Requirement::Required ,
