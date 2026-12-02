@@ -36,6 +36,8 @@ user_pref("browser.safebrowsing.provider.mozilla.updateURL", "http://{server}/sa
 user_pref("browser.ipProtection.guardian.endpoint", "http://{server}/vpn-dummy");
 user_pref("browser.search.suggest.timeout", 10000); 
 user_pref("browser.shell.checkDefaultBrowser", false);
+
+user_pref("browser.smartwindow.endpoint", "http://localhost:0/v1");
 user_pref("browser.startup.page", 0); 
 
 user_pref("browser.tabs.delayHidingAudioPlayingIconMS", 0);

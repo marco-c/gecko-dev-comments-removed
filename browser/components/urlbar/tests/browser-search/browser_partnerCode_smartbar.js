@@ -30,7 +30,6 @@ add_setup(async function () {
       ["browser.search.suggest.enabled", false],
       ["browser.urlbar.suggest.searches", false],
       ["browser.smartwindow.enabled", true],
-      ["browser.smartwindow.endpoint", "http://localhost:0/v1"],
       ["browser.smartwindow.firstrun.hasCompleted", true],
       
       
