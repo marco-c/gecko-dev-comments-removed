@@ -6,10 +6,10 @@ use {
         app_memory::AppMemoryList,
         auxv::AuxvDumpInfo,
         crash_context_ext::CrashContextExt,
-        dso_debug,
+        dso_debug::{elf_addr_to_usize, write_dso_debug_stream},
         dumper_cpu_info::CpuInfoError,
         maps_reader::{MappingInfo, MappingList},
-        module_list,
+        module_list::{self, ModuleCandidate},
         process_inspection::{self, ProcessInspector, process_reader::CopyFromProcessError},
         remote_process_inspection,
         serializers::*,
@@ -67,6 +67,16 @@ pub const AT_SYSINFO_EHDR: u32 = 33;
 #[cfg(target_pointer_width = "64")]
 pub const AT_SYSINFO_EHDR: u64 = 33;
 
+
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum ModuleListSource {
+    #[default]
+    
+    ProcMaps,
+    
+    DebuggerRendezvous,
+}
+
 #[derive(Debug)]
 pub struct MinidumpWriterConfig {
     process_id: Pid,
@@ -84,6 +94,7 @@ pub struct MinidumpWriterConfig {
     stop_timeout: Duration,
     direct_auxv_dump_info: Option<DirectAuxvDumpInfo>,
     process_inspector: Box<dyn ProcessInspector>,
+    module_list_source: ModuleListSource,
 }
 
 #[derive(Debug)]
@@ -94,6 +105,7 @@ pub struct MinidumpWriter {
     pub auxv: AuxvDumpInfo,
     pub mappings: Vec<MappingInfo>,
     pub modules: Vec<ModuleInfo>,
+    module_list_source: ModuleListSource,
     pub page_size: usize,
     pub sanitize_stack: bool,
     pub minidump_size_limit: Option<u64>,
@@ -142,6 +154,7 @@ impl MinidumpWriterConfig {
             stop_timeout: STOP_TIMEOUT,
             direct_auxv_dump_info: Default::default(),
             process_inspector: process_inspection::local(process_id),
+            module_list_source: Default::default(),
         }
     }
 
@@ -217,6 +230,12 @@ impl MinidumpWriterConfig {
     }
 
     
+    pub fn set_module_list_source(&mut self, module_list_source: ModuleListSource) -> &mut Self {
+        self.module_list_source = module_list_source;
+        self
+    }
+
+    
     
     pub fn write(self, destination: &mut (impl Write + Seek)) -> Result<Vec<u8>, WriterError> {
         let mut soft_errors = ErrorList::default();
@@ -250,6 +269,7 @@ impl MinidumpWriterConfig {
             auxv,
             mappings: Default::default(),
             modules: Default::default(),
+            module_list_source: self.module_list_source,
             page_size: Default::default(),
             sanitize_stack: self.sanitize_stack,
             minidump_size_limit: self.minidump_size_limit,
@@ -298,11 +318,6 @@ impl MinidumpWriter {
             soft_errors.push(InitError::EnumerateThreadsFailed(Box::new(e)));
         }
 
-        
-        if let Err(e) = self.enumerate_mappings() {
-            soft_errors.push(InitError::EnumerateMappingsFailed(Box::new(e)));
-        }
-
         self.page_size = unsafe { libc::sysconf(libc::_SC_PAGESIZE).try_into().unwrap() };
         assert!(
             self.page_size > 0,
@@ -315,6 +330,11 @@ impl MinidumpWriter {
 
         if self.threads.is_empty() {
             soft_errors.push(InitError::SuspendNoThreadsLeft(threads_count));
+        }
+
+        
+        if let Err(e) = self.enumerate_mappings() {
+            soft_errors.push(InitError::EnumerateMappingsFailed(Box::new(e)));
         }
 
         
@@ -456,17 +476,14 @@ impl MinidumpWriter {
         file_entry!("auxv", LinuxAuxv, WriteEnvironmentFailed);
         file_entry!("maps", LinuxMaps, WriteMapsFailed);
 
-        let dirent = match dso_debug::write_dso_debug_stream(
-            self.process_inspector.as_ref(),
-            buffer,
-            &self.auxv,
-        ) {
-            Ok(dirent) => dirent,
-            Err(e) => {
-                soft_errors.push(WriterError::WriteDSODebugStreamFailed(e));
-                Default::default()
-            }
-        };
+        let dirent =
+            match write_dso_debug_stream(self.process_inspector.as_ref(), buffer, &self.auxv) {
+                Ok(dirent) => dirent,
+                Err(e) => {
+                    soft_errors.push(WriterError::WriteDSODebugStreamFailed(e));
+                    Default::default()
+                }
+            };
         dir_section.write_to_file(buffer, Some(dirent))?;
 
         file_entry!("limits", MozLinuxLimits, WriteLimitsFailed);
@@ -721,6 +738,12 @@ impl MinidumpWriter {
     }
 
     fn enumerate_mappings(&mut self) -> Result<(), InitError> {
+        if failspot!(EnumerateMappingsFromProc) {
+            return Err(InitError::AggregateMappingsFailed(
+                std::io::Error::other("fake I/O error reading maps file").into(),
+            ));
+        }
+
         
         
         
@@ -746,8 +769,18 @@ impl MinidumpWriter {
         &mut self,
         mut soft_errors: impl WriteErrorList<InitError>,
     ) -> Result<(), InitError> {
-        let mut candidates =
-            module_list::from_mappings(self.process_inspector.as_ref(), &self.mappings);
+        use ModuleListSource::*;
+        let (primary, fallback) = match self.module_list_source {
+            ProcMaps => (ProcMaps, DebuggerRendezvous),
+            DebuggerRendezvous => (DebuggerRendezvous, ProcMaps),
+        };
+        let mut candidates = self
+            .try_module_source(primary, &mut soft_errors)
+            .or_else(|e| {
+                soft_errors.push(e);
+                self.try_module_source(fallback, &mut soft_errors)
+            })?;
+
         candidates.append(&mut module_list::from_user_mappings(
             &self.user_mapping_list,
         ));
@@ -761,6 +794,61 @@ impl MinidumpWriter {
         );
 
         Ok(())
+    }
+
+    fn try_module_source(
+        &self,
+        source: ModuleListSource,
+        mut soft_errors: impl WriteErrorList<InitError>,
+    ) -> Result<Vec<ModuleCandidate>, InitError> {
+        use ModuleListSource::*;
+        match source {
+            ProcMaps => {
+                let candidates =
+                    module_list::from_mappings(self.process_inspector.as_ref(), &self.mappings);
+
+                
+                
+                if candidates.is_empty() {
+                    return Err(InitError::NoModulesInProcessMappings);
+                }
+
+                Ok(candidates)
+            }
+            DebuggerRendezvous => self.modules_via_debugger_rendezvous(
+                soft_errors.subwriter(InitError::DebuggerRendezvousErrors),
+            ),
+        }
+    }
+
+    fn modules_via_debugger_rendezvous(
+        &self,
+        soft_errors: impl WriteErrorList<module_list::FromRendezvousError>,
+    ) -> Result<Vec<ModuleCandidate>, InitError> {
+        
+        
+        let Some(program_header_table_address) = self
+            .auxv
+            .get_program_header_address()
+            .map(elf_addr_to_usize)
+        else {
+            return Err(InitError::MissingProgramHeaderTableAddress);
+        };
+
+        let Some(program_header_count) =
+            self.auxv.get_program_header_count().map(elf_addr_to_usize)
+        else {
+            return Err(InitError::MissingProgramHeaderCount);
+        };
+
+        module_list::from_debugger_rendezvous(
+            self.process_inspector.as_ref(),
+            self.process_id,
+            program_header_table_address,
+            program_header_count,
+            soft_errors,
+        )
+        .map_err(InitError::ModuleListFromDebuggerRendezvousFailed)
     }
 
     
@@ -890,6 +978,9 @@ impl MinidumpWriter {
         
         let offset =
             (sp_offset + std::mem::size_of::<usize>() - 1) & !(std::mem::size_of::<usize>() - 1);
+        
+        
+        let offset = offset.min(stack_copy.len());
         for x in &mut stack_copy[0..offset] {
             *x = 0;
         }

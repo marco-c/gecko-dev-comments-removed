@@ -41,9 +41,6 @@
 
 
 
-
-
-
 const CONTINUATION_BIT: u8 = 1 << 7;
 #[cfg(feature = "read-core")]
 const SIGN_BIT: u8 = 1 << 6;
@@ -64,7 +61,7 @@ fn low_bits_of_u64(val: u64) -> u8 {
 
 #[cfg(feature = "read-core")]
 pub mod read {
-    use super::{low_bits_of_byte, CONTINUATION_BIT, SIGN_BIT};
+    use super::{CONTINUATION_BIT, SIGN_BIT, low_bits_of_byte};
     use crate::read::{Error, Reader, Result};
 
     
@@ -80,8 +77,14 @@ pub mod read {
     
     
     pub fn unsigned<R: Reader>(r: &mut R) -> Result<u64> {
-        let mut result = 0;
-        let mut shift = 0;
+        
+        
+        let byte = r.read_u8()?;
+        if byte & CONTINUATION_BIT == 0 {
+            return Ok(u64::from(byte));
+        }
+        let mut result = u64::from(low_bits_of_byte(byte));
+        let mut shift = 7;
 
         loop {
             let byte = r.read_u8()?;
@@ -104,11 +107,11 @@ pub mod read {
     
     pub fn u16<R: Reader>(r: &mut R) -> Result<u16> {
         let byte = r.read_u8()?;
-        let mut result = u16::from(low_bits_of_byte(byte));
         if byte & CONTINUATION_BIT == 0 {
-            return Ok(result);
+            return Ok(u16::from(byte));
         }
 
+        let mut result = u16::from(low_bits_of_byte(byte));
         let byte = r.read_u8()?;
         result |= u16::from(low_bits_of_byte(byte)) << 7;
         if byte & CONTINUATION_BIT == 0 {
@@ -156,35 +159,103 @@ pub mod read {
 }
 
 
-#[cfg(feature = "write")]
 pub mod write {
-    use super::{low_bits_of_u64, CONTINUATION_BIT};
-    use std::io;
+    use super::{CONTINUATION_BIT, low_bits_of_u64};
 
     
     
     
-    pub fn unsigned<W>(w: &mut W, mut val: u64) -> Result<usize, io::Error>
-    where
-        W: io::Write,
-    {
-        let mut bytes_written = 0;
-        loop {
-            let mut byte = low_bits_of_u64(val);
-            val >>= 7;
-            if val != 0 {
-                
-                byte |= CONTINUATION_BIT;
-            }
+    #[derive(Debug, Clone, Copy)]
+    pub struct Leb128 {
+        bytes: [u8; 10],
+        len: u8,
+    }
 
-            let buf = [byte];
-            w.write_all(&buf)?;
-            bytes_written += 1;
+    impl Leb128 {
+        
+        pub fn bytes(&self) -> &[u8] {
+            &self.bytes[..self.len as usize]
+        }
 
-            if val == 0 {
-                return Ok(bytes_written);
+        
+        #[allow(clippy::len_without_is_empty)]
+        pub fn len(&self) -> usize {
+            self.len as usize
+        }
+
+        
+        pub fn unsigned(mut val: u64) -> Self {
+            let mut bytes = [0; 10];
+            let mut len = 0;
+            loop {
+                let mut byte = low_bits_of_u64(val);
+                val >>= 7;
+                if val != 0 {
+                    
+                    byte |= CONTINUATION_BIT;
+                }
+
+                bytes[len] = byte;
+                len += 1;
+
+                if val == 0 {
+                    return Leb128 {
+                        bytes,
+                        len: len as u8,
+                    };
+                }
             }
         }
+
+        
+        pub fn signed(mut val: i64) -> Self {
+            let mut bytes = [0; 10];
+            let mut len = 0;
+            loop {
+                let mut byte = val as u8;
+                
+                val >>= 6;
+                let done = val == 0 || val == -1;
+                if done {
+                    byte &= !CONTINUATION_BIT;
+                } else {
+                    
+                    val >>= 1;
+                    
+                    byte |= CONTINUATION_BIT;
+                }
+
+                bytes[len] = byte;
+                len += 1;
+
+                if done {
+                    return Leb128 {
+                        bytes,
+                        len: len as u8,
+                    };
+                }
+            }
+        }
+
+        
+        
+        
+        #[cfg(feature = "std")]
+        pub fn write<W: std::io::Write>(&self, w: &mut W) -> std::io::Result<usize> {
+            w.write_all(self.bytes())?;
+            Ok(self.len())
+        }
+    }
+
+    
+    
+    
+    #[cfg(feature = "std")]
+    pub fn unsigned<W>(w: &mut W, val: u64) -> Result<usize, std::io::Error>
+    where
+        W: std::io::Write,
+    {
+        Leb128::unsigned(val).write(w)
     }
 
     
@@ -202,33 +273,12 @@ pub mod write {
     
     
     
-    pub fn signed<W>(w: &mut W, mut val: i64) -> Result<usize, io::Error>
+    #[cfg(feature = "std")]
+    pub fn signed<W>(w: &mut W, val: i64) -> Result<usize, std::io::Error>
     where
-        W: io::Write,
+        W: std::io::Write,
     {
-        let mut bytes_written = 0;
-        loop {
-            let mut byte = val as u8;
-            
-            val >>= 6;
-            let done = val == 0 || val == -1;
-            if done {
-                byte &= !CONTINUATION_BIT;
-            } else {
-                
-                val >>= 1;
-                
-                byte |= CONTINUATION_BIT;
-            }
-
-            let buf = [byte];
-            w.write_all(&buf)?;
-            bytes_written += 1;
-
-            if done {
-                return Ok(bytes_written);
-            }
-        }
+        Leb128::signed(val).write(w)
     }
 
     
@@ -249,9 +299,10 @@ pub mod write {
 #[cfg(test)]
 #[cfg(all(feature = "read", feature = "write"))]
 mod tests {
-    use super::{low_bits_of_byte, low_bits_of_u64, read, write, CONTINUATION_BIT};
+    use super::{CONTINUATION_BIT, low_bits_of_byte, low_bits_of_u64, read, write};
     use crate::endianity::NativeEndian;
     use crate::read::{EndianSlice, Error, ReaderOffsetId};
+    use alloc::vec::Vec;
 
     trait ResultExt {
         fn map_eof(self, input: &[u8]) -> Self;
@@ -332,6 +383,14 @@ mod tests {
             12857,
             read::unsigned(&mut readable).expect("Should read number")
         );
+    }
+
+    #[test]
+    fn test_read_unsigned_invalid() {
+        let buf = &[0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 2][..];
+        let mut readable = EndianSlice::new(buf, NativeEndian);
+        let err = read::unsigned(&mut readable).unwrap_err();
+        assert!(matches!(err, Error::BadUnsignedLeb128), "{}", err);
     }
 
     
@@ -429,6 +488,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "std")]
     fn test_write_unsigned_not_enough_space() {
         let mut buf = [0; 1];
         let mut writable = &mut buf[..];
@@ -439,6 +499,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "std")]
     fn test_write_signed_not_enough_space() {
         let mut buf = [0; 1];
         let mut writable = &mut buf[..];
@@ -451,12 +512,9 @@ mod tests {
     #[test]
     fn dogfood_signed() {
         fn inner(i: i64) {
-            let mut buf = [0u8; 1024];
-
-            {
-                let mut writable = &mut buf[..];
-                write::signed(&mut writable, i).expect("Should write signed number");
-            }
+            let mut buf = Vec::new();
+            buf.extend(write::Leb128::signed(i).bytes());
+            buf.resize(1024, 0u8);
 
             let mut readable = EndianSlice::new(&buf[..], NativeEndian);
             let result = read::signed(&mut readable).expect("Should be able to read it back again");
@@ -471,12 +529,9 @@ mod tests {
     #[test]
     fn dogfood_unsigned() {
         for i in 0..1025 {
-            let mut buf = [0u8; 1024];
-
-            {
-                let mut writable = &mut buf[..];
-                write::unsigned(&mut writable, i).expect("Should write signed number");
-            }
+            let mut buf = Vec::new();
+            buf.extend(write::Leb128::unsigned(i).bytes());
+            buf.resize(1024, 0u8);
 
             let mut readable = EndianSlice::new(&buf[..], NativeEndian);
             let result =

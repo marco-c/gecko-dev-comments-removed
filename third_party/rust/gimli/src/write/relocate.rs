@@ -1,6 +1,6 @@
+use crate::SectionId;
 use crate::constants;
 use crate::write::{Address, Error, Result, Writer};
-use crate::SectionId;
 
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

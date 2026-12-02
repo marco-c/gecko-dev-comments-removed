@@ -19,6 +19,8 @@ macro_rules! elf_compression_header {
 
 pub const ELFCOMPRESS_ZLIB: u32 = 1;
 
+pub const ELFCOMPRESS_ZSTD: u32 = 2;
+
 pub const ELFCOMPRESS_LOOS: u32 = 0x6000_0000;
 
 pub const ELFCOMPRESS_HIOS: u32 = 0x6fff_ffff;

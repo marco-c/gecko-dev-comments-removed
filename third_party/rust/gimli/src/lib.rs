@@ -18,6 +18,12 @@
 
 
 
+
+
+
+
+
+
 #![deny(missing_docs)]
 #![deny(missing_debug_implementations)]
 
@@ -45,7 +51,7 @@
 #[macro_use]
 extern crate alloc;
 
-#[cfg(any(feature = "std", feature = "write"))]
+#[cfg(feature = "std")]
 #[macro_use]
 extern crate std;
 
@@ -66,6 +72,9 @@ mod endianity;
 pub use crate::endianity::*;
 
 pub mod leb128;
+
+mod case_fold;
+pub use crate::case_fold::*;
 
 #[cfg(feature = "read-core")]
 pub mod read;

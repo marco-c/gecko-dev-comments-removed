@@ -37,6 +37,7 @@ where
     let _last_sp = ctx.get_register(STACK_POINTER, args.valid())?;
 
     let mut stack_walker = CfiStackWalker::from_ctx_and_args(ctx, args, callee_forwarded_regs)?;
+    stack_walker.callee_lr_is_heuristic = args.callee_frame.trust == FrameTrust::FramePointer;
 
     args.symbol_provider
         .walk_frame(stack_walker.module, &mut stack_walker)
@@ -170,7 +171,6 @@ where
     
     
     
-    
     let last_fp = ctx.get_register(FRAME_POINTER, args.valid())?;
     let last_sp = ctx.get_register(STACK_POINTER, args.valid())?;
 
@@ -195,6 +195,14 @@ where
     };
     let caller_fp = ptr_auth_strip(args.modules, caller_fp);
     let caller_pc = ptr_auth_strip(args.modules, caller_pc);
+    let caller_lr = if caller_fp == 0 {
+        None
+    } else {
+        caller_fp
+            .checked_add(POINTER_WIDTH)
+            .and_then(|caller_lr_addr| args.stack_memory.get_memory_at_address(caller_lr_addr))
+            .map(|caller_lr| ptr_auth_strip(args.modules, caller_lr))
+    };
 
     
     if is_non_canonical(caller_pc) {
@@ -214,11 +222,17 @@ where
     caller_ctx.set_register(PROGRAM_COUNTER, caller_pc);
     caller_ctx.set_register(FRAME_POINTER, caller_fp);
     caller_ctx.set_register(STACK_POINTER, caller_sp);
+    if let Some(caller_lr) = caller_lr {
+        caller_ctx.set_register(LINK_REGISTER, caller_lr);
+    }
 
     let mut valid = HashSet::new();
     valid.insert(PROGRAM_COUNTER);
     valid.insert(FRAME_POINTER);
     valid.insert(STACK_POINTER);
+    if caller_lr.is_some() {
+        valid.insert(LINK_REGISTER);
+    }
 
     let context = MinidumpContext {
         raw: MinidumpRawContext::OldArm64(caller_ctx),
@@ -307,11 +321,14 @@ where
 
     
     
-    let scan_range = if let FrameTrust::Context = args.callee_frame.trust {
-        extended_scan_range
-    } else {
-        default_scan_range
-    };
+    
+    
+    let scan_range =
+        if let FrameTrust::Context | FrameTrust::CallFrameInfo = args.callee_frame.trust {
+            extended_scan_range
+        } else {
+            default_scan_range
+        };
 
     for i in 0..scan_range {
         let address_of_pc = last_sp.checked_add(i * POINTER_WIDTH)?;
@@ -448,15 +465,20 @@ where
 
     let sp = frame.context.get_stack_pointer();
     let last_sp = ctx.get_register_always("sp");
-    if sp <= last_sp {
+    if sp < last_sp {
+        trace!("stack pointer went backwards, assuming unwind complete");
+        return None;
+    }
+    if sp == last_sp {
         
         
         
-        
-        
-        let is_leaf = args.callee_frame.trust == FrameTrust::Context && sp == last_sp;
-        if !is_leaf {
-            trace!("stack pointer went backwards, assuming unwind complete");
+        let caller_pc = frame.context.get_instruction_pointer();
+        let callee_pc = ctx.get_register_always(PROGRAM_COUNTER);
+        let is_context_leaf = args.callee_frame.trust == FrameTrust::Context;
+        let is_cfi_entry = frame.trust == FrameTrust::CallFrameInfo;
+        if caller_pc == callee_pc || !(is_context_leaf || is_cfi_entry) {
+            trace!("stack pointer did not advance, assuming unwind complete");
             return None;
         }
     }

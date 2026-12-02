@@ -8,7 +8,7 @@ use scroll::{Pread, Pwrite, SizeWith};
 
 use crate::container::{self, Container};
 use crate::error;
-use crate::mach::constants::cputype::{CpuSubType, CpuType, CPU_SUBTYPE_MASK};
+use crate::mach::constants::cputype::{CPU_SUBTYPE_MASK, CpuSubType, CpuType};
 
 
 
@@ -142,6 +142,10 @@ pub const MH_KEXT_BUNDLE: u32 = 0xb;
 
 pub const MH_FILESET: u32 = 0xc;
 
+pub const MH_GPU_EXECUTE: u32 = 0xd;
+
+pub const MH_GPU_DYLIB: u32 = 0xe;
+
 pub fn filetype_to_str(filetype: u32) -> &'static str {
     match filetype {
         MH_OBJECT => "OBJECT",
@@ -156,6 +160,8 @@ pub fn filetype_to_str(filetype: u32) -> &'static str {
         MH_DSYM => "DSYM",
         MH_KEXT_BUNDLE => "KEXT_BUNDLE",
         MH_FILESET => "FILESET",
+        MH_GPU_EXECUTE => "GPU_EXECUTE",
+        MH_GPU_DYLIB => "GPU_DYLIB",
         _ => "UNKNOWN FILETYPE",
     }
 }

@@ -6,32 +6,6 @@ use crate::{elf, endian};
 use super::FileHeader;
 
 
-#[derive(Debug, Default, Clone, Copy)]
-pub struct VersionIndex(pub u16);
-
-impl VersionIndex {
-    
-    pub fn index(&self) -> u16 {
-        self.0 & elf::VERSYM_VERSION
-    }
-
-    
-    pub fn is_local(&self) -> bool {
-        self.index() == elf::VER_NDX_LOCAL
-    }
-
-    
-    pub fn is_global(&self) -> bool {
-        self.index() == elf::VER_NDX_GLOBAL
-    }
-
-    
-    pub fn is_hidden(&self) -> bool {
-        self.0 & elf::VERSYM_HIDDEN != 0
-    }
-}
-
-
 
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -98,21 +72,21 @@ impl<'data, Elf: FileHeader> VersionTable<'data, Elf> {
         let mut max_index = 0;
         if let Some(mut verdefs) = verdefs.clone() {
             while let Some((verdef, _)) = verdefs.next()? {
-                if verdef.vd_flags.get(endian) & elf::VER_FLG_BASE != 0 {
+                if verdef.vd_flags.get(endian).contains(elf::VER_FLG_BASE) {
                     continue;
                 }
-                let index = verdef.vd_ndx.get(endian) & elf::VERSYM_VERSION;
-                if max_index < index {
-                    max_index = index;
+                let index = verdef.vd_ndx.get(endian);
+                if max_index < index.0 {
+                    max_index = index.0;
                 }
             }
         }
         if let Some(mut verneeds) = verneeds.clone() {
             while let Some((_, mut vernauxs)) = verneeds.next()? {
                 while let Some(vernaux) = vernauxs.next()? {
-                    let index = vernaux.vna_other.get(endian) & elf::VERSYM_VERSION;
-                    if max_index < index {
-                        max_index = index;
+                    let index = vernaux.vna_other(endian).index();
+                    if max_index < index.0 {
+                        max_index = index.0;
                     }
                 }
             }
@@ -124,11 +98,11 @@ impl<'data, Elf: FileHeader> VersionTable<'data, Elf> {
 
         if let Some(mut verdefs) = verdefs {
             while let Some((verdef, mut verdauxs)) = verdefs.next()? {
-                if verdef.vd_flags.get(endian) & elf::VER_FLG_BASE != 0 {
+                if verdef.vd_flags.get(endian).contains(elf::VER_FLG_BASE) {
                     continue;
                 }
-                let index = verdef.vd_ndx.get(endian) & elf::VERSYM_VERSION;
-                if index <= elf::VER_NDX_GLOBAL {
+                let index = verdef.vd_ndx.get(endian);
+                if index.is_special() {
                     
                     continue;
                 }
@@ -145,8 +119,9 @@ impl<'data, Elf: FileHeader> VersionTable<'data, Elf> {
         if let Some(mut verneeds) = verneeds {
             while let Some((verneed, mut vernauxs)) = verneeds.next()? {
                 while let Some(vernaux) = vernauxs.next()? {
-                    let index = vernaux.vna_other.get(endian) & elf::VERSYM_VERSION;
-                    if index <= elf::VER_NDX_GLOBAL {
+                    
+                    let index = vernaux.vna_other(endian).index();
+                    if index.is_special() {
                         
                         continue;
                     }
@@ -172,26 +147,25 @@ impl<'data, Elf: FileHeader> VersionTable<'data, Elf> {
     }
 
     
-    pub fn version_index(&self, endian: Elf::Endian, index: SymbolIndex) -> VersionIndex {
-        let version_index = match self.symbols.get(index.0) {
-            Some(x) => x.0.get(endian),
+    pub fn version_index(&self, endian: Elf::Endian, index: SymbolIndex) -> elf::VersymIndex {
+        match self.symbols.get(index.0) {
+            Some(versym) => versym.0.get(endian),
             
             
-            None => elf::VER_NDX_GLOBAL,
-        };
-        VersionIndex(version_index)
+            None => elf::VER_NDX_GLOBAL.into(),
+        }
     }
 
     
     
     
     
-    pub fn version(&self, index: VersionIndex) -> Result<Option<&Version<'data>>> {
-        if index.index() <= elf::VER_NDX_GLOBAL {
+    pub fn version(&self, index: elf::VersionIndex) -> Result<Option<&Version<'data>>> {
+        if index.is_special() {
             return Ok(None);
         }
         self.versions
-            .get(usize::from(index.index()))
+            .get(usize::from(index))
             .filter(|version| version.valid)
             .read_error("Invalid ELF symbol version index")
             .map(Some)
@@ -209,7 +183,7 @@ impl<'data, Elf: FileHeader> VersionTable<'data, Elf> {
         need: Option<&Version<'_>>,
     ) -> bool {
         let version_index = self.version_index(endian, index);
-        let def = match self.version(version_index) {
+        let def = match self.version(version_index.index()) {
             Ok(def) => def,
             Err(_) => return false,
         };

@@ -603,6 +603,9 @@ pub trait FrameWalker {
     fn set_cfa(&mut self, val: u64) -> Option<()>;
     
     fn set_ra(&mut self, val: u64) -> Option<()>;
+    
+    
+    fn set_cfi_rules_start_address(&mut self, _addr: Option<u64>) {}
 }
 
 

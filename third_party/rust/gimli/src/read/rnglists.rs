@@ -5,8 +5,8 @@ use crate::common::{
 use crate::constants;
 use crate::endianity::Endianity;
 use crate::read::{
-    lists::ListsHeader, DebugAddr, EndianSlice, Error, Reader, ReaderAddress, ReaderOffset,
-    ReaderOffsetId, Result, Section,
+    DebugAddr, EndianSlice, Error, Reader, ReaderAddress, ReaderOffset, ReaderOffsetId, Result,
+    Section, lists::ListsHeader,
 };
 
 
@@ -213,9 +213,6 @@ impl<R: Reader> RangeLists<R> {
     
     
     
-    
-    
-    
     pub fn ranges(
         &self,
         offset: RangeListsOffset<R::Offset>,
@@ -232,9 +229,6 @@ impl<R: Reader> RangeLists<R> {
         ))
     }
 
-    
-    
-    
     
     
     
@@ -464,6 +458,14 @@ impl<R: Reader> fallible_iterator::FallibleIterator for RawRngListIter<R> {
     }
 }
 
+impl<R: Reader> Iterator for RawRngListIter<R> {
+    type Item = Result<RawRngListEntry<R::Offset>>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        RawRngListIter::next(self).transpose()
+    }
+}
+
 
 
 
@@ -590,6 +592,14 @@ impl<R: Reader> fallible_iterator::FallibleIterator for RngListIter<R> {
 
     fn next(&mut self) -> ::core::result::Result<Option<Self::Item>, Self::Error> {
         RngListIter::next(self)
+    }
+}
+
+impl<R: Reader> Iterator for RngListIter<R> {
+    type Item = Result<Range>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        RngListIter::next(self).transpose()
     }
 }
 

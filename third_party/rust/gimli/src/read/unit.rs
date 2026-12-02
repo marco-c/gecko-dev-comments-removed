@@ -1,6 +1,6 @@
 
 
-use core::cell::Cell;
+use alloc::vec::Vec;
 use core::ops::{Range, RangeFrom, RangeTo};
 
 use crate::common::{
@@ -15,44 +15,80 @@ use crate::endianity::Endianity;
 use crate::read::abbrev::get_attribute_size;
 use crate::read::{
     Abbreviation, Abbreviations, AttributeSpecification, DebugAbbrev, DebugStr, EndianSlice, Error,
-    Expression, Reader, ReaderOffset, Result, Section, UnitOffset,
+    Expression, Reader, ReaderAddress, ReaderOffset, Result, Section, UnitOffset,
 };
-
-impl<T: ReaderOffset> DebugTypesOffset<T> {
-    
-    
-    
-    pub fn to_unit_offset<R>(&self, unit: &UnitHeader<R>) -> Option<UnitOffset<T>>
-    where
-        R: Reader<Offset = T>,
-    {
-        let unit_offset = unit.offset().as_debug_types_offset()?;
-        let offset = UnitOffset(self.0.checked_sub(unit_offset.0)?);
-        if !unit.is_valid_offset(offset) {
-            return None;
-        }
-        Some(offset)
-    }
-}
 
 impl<T: ReaderOffset> DebugInfoOffset<T> {
     
     
     
+    
+    pub fn to_unit_section_offset<R>(&self, unit: &UnitHeader<R>) -> Option<UnitSectionOffset<T>>
+    where
+        R: Reader<Offset = T>,
+    {
+        if unit.section != SectionId::DebugInfo {
+            return None;
+        }
+        Some(UnitSectionOffset(self.0))
+    }
+
+    
+    
+    
+    
     pub fn to_unit_offset<R>(&self, unit: &UnitHeader<R>) -> Option<UnitOffset<T>>
     where
         R: Reader<Offset = T>,
     {
-        let unit_offset = unit.offset().as_debug_info_offset()?;
-        let offset = UnitOffset(self.0.checked_sub(unit_offset.0)?);
-        if !unit.is_valid_offset(offset) {
+        self.to_unit_section_offset(unit)?.to_unit_offset(unit)
+    }
+}
+
+impl<T: ReaderOffset> DebugTypesOffset<T> {
+    
+    
+    
+    
+    pub fn to_unit_section_offset<R>(&self, unit: &UnitHeader<R>) -> Option<UnitSectionOffset<T>>
+    where
+        R: Reader<Offset = T>,
+    {
+        if unit.section != SectionId::DebugTypes {
+            return None;
+        }
+        Some(UnitSectionOffset(self.0))
+    }
+
+    
+    
+    
+    
+    pub fn to_unit_offset<R>(&self, unit: &UnitHeader<R>) -> Option<UnitOffset<T>>
+    where
+        R: Reader<Offset = T>,
+    {
+        self.to_unit_section_offset(unit)?.to_unit_offset(unit)
+    }
+}
+
+impl<T: ReaderOffset> UnitSectionOffset<T> {
+    
+    
+    
+    
+    pub fn to_unit_offset<R>(&self, unit: &UnitHeader<R>) -> Option<UnitOffset<T>>
+    where
+        R: Reader<Offset = T>,
+    {
+        let offset = UnitOffset(self.0.checked_sub(unit.offset().0)?);
+        if !unit.is_in_bounds(offset) {
             return None;
         }
         Some(offset)
     }
-}
 
-impl<T: ReaderOffset> UnitOffset<T> {
+    
     
     
     
@@ -60,10 +96,13 @@ impl<T: ReaderOffset> UnitOffset<T> {
     where
         R: Reader<Offset = T>,
     {
-        let unit_offset = unit.offset().as_debug_info_offset()?;
-        Some(DebugInfoOffset(unit_offset.0 + self.0))
+        if unit.section != SectionId::DebugInfo {
+            return None;
+        }
+        Some(DebugInfoOffset(self.0))
     }
 
+    
     
     
     
@@ -71,8 +110,59 @@ impl<T: ReaderOffset> UnitOffset<T> {
     where
         R: Reader<Offset = T>,
     {
-        let unit_offset = unit.offset().as_debug_types_offset()?;
-        Some(DebugTypesOffset(unit_offset.0 + self.0))
+        if unit.section != SectionId::DebugTypes {
+            return None;
+        }
+        Some(DebugTypesOffset(self.0))
+    }
+}
+
+impl<T: ReaderOffset> UnitOffset<T> {
+    
+    
+    
+    
+    pub fn is_in_bounds<R>(&self, unit: &UnitHeader<R>) -> bool
+    where
+        R: Reader<Offset = T>,
+    {
+        unit.is_in_bounds(*self)
+    }
+
+    
+    
+    
+    
+    
+    
+    pub fn to_unit_section_offset<R>(&self, unit: &UnitHeader<R>) -> UnitSectionOffset<T>
+    where
+        R: Reader<Offset = T>,
+    {
+        UnitSectionOffset(unit.offset().0 + self.0)
+    }
+
+    
+    
+    
+    
+    pub fn to_debug_info_offset<R>(&self, unit: &UnitHeader<R>) -> Option<DebugInfoOffset<T>>
+    where
+        R: Reader<Offset = T>,
+    {
+        self.to_unit_section_offset(unit).to_debug_info_offset(unit)
+    }
+
+    
+    
+    
+    
+    pub fn to_debug_types_offset<R>(&self, unit: &UnitHeader<R>) -> Option<DebugTypesOffset<T>>
+    where
+        R: Reader<Offset = T>,
+    {
+        self.to_unit_section_offset(unit)
+            .to_debug_types_offset(unit)
     }
 }
 
@@ -121,13 +211,10 @@ impl<R: Reader> DebugInfo<R> {
     
     
     
-    
-    
-    
     pub fn units(&self) -> DebugInfoUnitHeadersIter<R> {
         DebugInfoUnitHeadersIter {
             input: self.debug_info_section.clone(),
-            offset: DebugInfoOffset(R::Offset::from_u8(0)),
+            offset: UnitSectionOffset(R::Offset::from_u8(0)),
         }
     }
 
@@ -137,7 +224,7 @@ impl<R: Reader> DebugInfo<R> {
     pub fn header_from_offset(&self, offset: DebugInfoOffset<R::Offset>) -> Result<UnitHeader<R>> {
         let input = &mut self.debug_info_section.clone();
         input.skip(offset.0)?;
-        parse_unit_header(input, offset.into())
+        parse_unit_header(input, SectionId::DebugInfo, UnitSectionOffset(offset.0))
     }
 }
 
@@ -178,7 +265,7 @@ impl<R> From<R> for DebugInfo<R> {
 #[derive(Clone, Debug)]
 pub struct DebugInfoUnitHeadersIter<R: Reader> {
     input: R,
-    offset: DebugInfoOffset<R::Offset>,
+    offset: UnitSectionOffset<R::Offset>,
 }
 
 impl<R: Reader> DebugInfoUnitHeadersIter<R> {
@@ -188,7 +275,7 @@ impl<R: Reader> DebugInfoUnitHeadersIter<R> {
             Ok(None)
         } else {
             let len = self.input.len();
-            match parse_unit_header(&mut self.input, self.offset.into()) {
+            match parse_unit_header(&mut self.input, SectionId::DebugInfo, self.offset) {
                 Ok(header) => {
                     self.offset.0 += len - self.input.len();
                     Ok(Some(header))
@@ -212,26 +299,12 @@ impl<R: Reader> fallible_iterator::FallibleIterator for DebugInfoUnitHeadersIter
     }
 }
 
+impl<R: Reader> Iterator for DebugInfoUnitHeadersIter<R> {
+    type Item = Result<UnitHeader<R>>;
 
-fn parse_unit_type<R: Reader>(input: &mut R) -> Result<constants::DwUt> {
-    let val = input.read_u8()?;
-    Ok(constants::DwUt(val))
-}
-
-
-fn parse_debug_abbrev_offset<R: Reader>(
-    input: &mut R,
-    format: Format,
-) -> Result<DebugAbbrevOffset<R::Offset>> {
-    input.read_offset(format).map(DebugAbbrevOffset)
-}
-
-
-pub(crate) fn parse_debug_info_offset<R: Reader>(
-    input: &mut R,
-    format: Format,
-) -> Result<DebugInfoOffset<R::Offset>> {
-    input.read_offset(format).map(DebugInfoOffset)
+    fn next(&mut self) -> Option<Self::Item> {
+        DebugInfoUnitHeadersIter::next(self).transpose()
+    }
 }
 
 
@@ -309,6 +382,7 @@ where
     unit_length: Offset,
     unit_type: UnitType<Offset>,
     debug_abbrev_offset: DebugAbbrevOffset<Offset>,
+    section: SectionId,
     unit_offset: UnitSectionOffset<Offset>,
     entries_buf: R,
 }
@@ -325,6 +399,7 @@ where
         unit_length: Offset,
         unit_type: UnitType<Offset>,
         debug_abbrev_offset: DebugAbbrevOffset<Offset>,
+        section: SectionId,
         unit_offset: UnitSectionOffset<Offset>,
         entries_buf: R,
     ) -> Self {
@@ -333,6 +408,7 @@ where
             unit_length,
             unit_type,
             debug_abbrev_offset,
+            section,
             unit_offset,
             entries_buf,
         }
@@ -346,8 +422,27 @@ where
     Offset: ReaderOffset,
 {
     
+    pub fn section(&self) -> SectionId {
+        self.section
+    }
+
+    
     pub fn offset(&self) -> UnitSectionOffset<Offset> {
         self.unit_offset
+    }
+
+    
+    
+    
+    pub fn debug_info_offset(&self) -> Option<DebugInfoOffset<Offset>> {
+        self.unit_offset.to_debug_info_offset(self)
+    }
+
+    
+    
+    
+    pub fn debug_types_offset(&self) -> Option<DebugTypesOffset<Offset>> {
+        self.unit_offset.to_debug_types_offset(self)
     }
 
     
@@ -424,7 +519,12 @@ where
         self.length_including_self() - self.entries_buf.len()
     }
 
-    pub(crate) fn is_valid_offset(&self, offset: UnitOffset<Offset>) -> bool {
+    
+    pub fn root_offset(&self) -> UnitOffset<Offset> {
+        UnitOffset(self.header_size())
+    }
+
+    pub(crate) fn is_in_bounds(&self, offset: UnitOffset<Offset>) -> bool {
         let size_of_header = self.header_size();
         if offset.0 < size_of_header {
             return false;
@@ -436,11 +536,11 @@ where
 
     
     pub fn range(&self, idx: Range<UnitOffset<Offset>>) -> Result<R> {
-        if !self.is_valid_offset(idx.start) {
-            return Err(Error::OffsetOutOfBounds);
+        if !self.is_in_bounds(idx.start) {
+            return Err(Error::OffsetOutOfBounds(idx.start.0.into_u64()));
         }
-        if !self.is_valid_offset(idx.end) {
-            return Err(Error::OffsetOutOfBounds);
+        if !self.is_in_bounds(idx.end) {
+            return Err(Error::OffsetOutOfBounds(idx.end.0.into_u64()));
         }
         assert!(idx.start <= idx.end);
         let size_of_header = self.header_size();
@@ -454,8 +554,8 @@ where
 
     
     pub fn range_from(&self, idx: RangeFrom<UnitOffset<Offset>>) -> Result<R> {
-        if !self.is_valid_offset(idx.start) {
-            return Err(Error::OffsetOutOfBounds);
+        if !self.is_in_bounds(idx.start) {
+            return Err(Error::OffsetOutOfBounds(idx.start.0.into_u64()));
         }
         let start = idx.start.0 - self.header_size();
         let mut input = self.entries_buf.clone();
@@ -465,8 +565,8 @@ where
 
     
     pub fn range_to(&self, idx: RangeTo<UnitOffset<Offset>>) -> Result<R> {
-        if !self.is_valid_offset(idx.end) {
-            return Err(Error::OffsetOutOfBounds);
+        if !self.is_in_bounds(idx.end) {
+            return Err(Error::OffsetOutOfBounds(idx.end.0.into_u64()));
         }
         let end = idx.end.0 - self.header_size();
         let mut input = self.entries_buf.clone();
@@ -475,88 +575,105 @@ where
     }
 
     
-    pub fn entry<'me, 'abbrev>(
-        &'me self,
+    
+    
+    
+    
+    pub fn entry<'abbrev>(
+        &self,
         abbreviations: &'abbrev Abbreviations,
         offset: UnitOffset<Offset>,
-    ) -> Result<DebuggingInformationEntry<'abbrev, 'me, R>> {
-        let mut input = self.range_from(offset..)?;
-        let entry = DebuggingInformationEntry::parse(&mut input, self, abbreviations)?;
-        entry.ok_or(Error::NoEntryAtGivenOffset)
-    }
-
-    
-    pub fn entries<'me, 'abbrev>(
-        &'me self,
-        abbreviations: &'abbrev Abbreviations,
-    ) -> EntriesCursor<'abbrev, 'me, R> {
-        EntriesCursor {
-            unit: self,
-            input: self.entries_buf.clone(),
-            abbreviations,
-            cached_current: None,
-            delta_depth: 0,
+    ) -> Result<DebuggingInformationEntry<R>> {
+        let mut entry = DebuggingInformationEntry::null();
+        let mut input = self.entries_raw(abbreviations, Some(offset))?;
+        input.read_entry(&mut entry)?;
+        if entry.is_null() {
+            Err(Error::NoEntryAtGivenOffset(offset.0.into_u64()))
+        } else {
+            Ok(entry)
         }
     }
 
     
+    pub fn entries<'abbrev>(
+        &self,
+        abbreviations: &'abbrev Abbreviations,
+    ) -> EntriesCursor<'abbrev, R> {
+        EntriesCursor::new(
+            self.entries_buf.clone(),
+            self.encoding,
+            abbreviations,
+            self.root_offset(),
+        )
+    }
+
     
-    pub fn entries_at_offset<'me, 'abbrev>(
-        &'me self,
+    
+    pub fn entries_at_offset<'abbrev>(
+        &self,
         abbreviations: &'abbrev Abbreviations,
         offset: UnitOffset<Offset>,
-    ) -> Result<EntriesCursor<'abbrev, 'me, R>> {
-        let input = self.range_from(offset..)?;
-        Ok(EntriesCursor {
-            unit: self,
-            input,
+    ) -> Result<EntriesCursor<'abbrev, R>> {
+        Ok(EntriesCursor::new(
+            self.range_from(offset..)?,
+            self.encoding,
             abbreviations,
-            cached_current: None,
-            delta_depth: 0,
-        })
+            offset,
+        ))
     }
 
     
     
-    pub fn entries_tree<'me, 'abbrev>(
-        &'me self,
+    pub fn entries_tree<'abbrev>(
+        &self,
         abbreviations: &'abbrev Abbreviations,
         offset: Option<UnitOffset<Offset>>,
-    ) -> Result<EntriesTree<'abbrev, 'me, R>> {
-        let input = match offset {
-            Some(offset) => self.range_from(offset..)?,
-            None => self.entries_buf.clone(),
-        };
-        Ok(EntriesTree::new(input, self, abbreviations))
+    ) -> Result<EntriesTree<'abbrev, R>> {
+        let offset = offset.unwrap_or_else(|| self.root_offset());
+        Ok(EntriesTree::new(
+            self.range_from(offset..)?,
+            self.encoding,
+            abbreviations,
+            offset,
+        ))
     }
 
     
-    pub fn entries_raw<'me, 'abbrev>(
-        &'me self,
+    pub fn entries_raw<'abbrev>(
+        &self,
         abbreviations: &'abbrev Abbreviations,
         offset: Option<UnitOffset<Offset>>,
-    ) -> Result<EntriesRaw<'abbrev, 'me, R>> {
-        let input = match offset {
-            Some(offset) => self.range_from(offset..)?,
-            None => self.entries_buf.clone(),
-        };
-        Ok(EntriesRaw {
-            input,
-            unit: self,
+    ) -> Result<EntriesRaw<'abbrev, R>> {
+        let offset = offset.unwrap_or_else(|| self.root_offset());
+        Ok(EntriesRaw::new(
+            self.range_from(offset..)?,
+            self.encoding,
             abbreviations,
-            depth: 0,
-        })
+            offset,
+        ))
     }
 
     
     pub fn abbreviations(&self, debug_abbrev: &DebugAbbrev<R>) -> Result<Abbreviations> {
         debug_abbrev.abbreviations(self.debug_abbrev_offset())
     }
+
+    
+    
+    
+    
+    
+    
+    
+    pub fn is_tombstone_address(&self, address: u64) -> bool {
+        address >= u64::min_tombstone(self.encoding.address_size)
+    }
 }
 
 
 fn parse_unit_header<R, Offset>(
     input: &mut R,
+    section: SectionId,
     unit_offset: UnitSectionOffset<Offset>,
 ) -> Result<UnitHeader<R>>
 where
@@ -573,18 +690,18 @@ where
     
     
     if 2 <= version && version <= 4 {
-        abbrev_offset = parse_debug_abbrev_offset(&mut rest, format)?;
+        abbrev_offset = rest.read_offset(format).map(DebugAbbrevOffset)?;
         address_size = rest.read_address_size()?;
         
         
-        unit_type = match unit_offset {
-            UnitSectionOffset::DebugInfoOffset(_) => constants::DW_UT_compile,
-            UnitSectionOffset::DebugTypesOffset(_) => constants::DW_UT_type,
+        unit_type = match section {
+            SectionId::DebugTypes => constants::DW_UT_type,
+            _ => constants::DW_UT_compile,
         };
     } else if version == 5 {
-        unit_type = parse_unit_type(&mut rest)?;
+        unit_type = rest.read_u8().map(constants::DwUt)?;
         address_size = rest.read_address_size()?;
-        abbrev_offset = parse_debug_abbrev_offset(&mut rest, format)?;
+        abbrev_offset = rest.read_offset(format).map(DebugAbbrevOffset)?;
     } else {
         return Err(Error::UnknownVersion(u64::from(version)));
     }
@@ -598,8 +715,8 @@ where
     let unit_type = match unit_type {
         constants::DW_UT_compile => UnitType::Compilation,
         constants::DW_UT_type => {
-            let type_signature = parse_type_signature(&mut rest)?;
-            let type_offset = parse_type_offset(&mut rest, format)?;
+            let type_signature = rest.read_u64().map(DebugTypeSignature)?;
+            let type_offset = rest.read_offset(format).map(UnitOffset)?;
             UnitType::Type {
                 type_signature,
                 type_offset,
@@ -607,22 +724,22 @@ where
         }
         constants::DW_UT_partial => UnitType::Partial,
         constants::DW_UT_skeleton => {
-            let dwo_id = parse_dwo_id(&mut rest)?;
+            let dwo_id = rest.read_u64().map(DwoId)?;
             UnitType::Skeleton(dwo_id)
         }
         constants::DW_UT_split_compile => {
-            let dwo_id = parse_dwo_id(&mut rest)?;
+            let dwo_id = rest.read_u64().map(DwoId)?;
             UnitType::SplitCompilation(dwo_id)
         }
         constants::DW_UT_split_type => {
-            let type_signature = parse_type_signature(&mut rest)?;
-            let type_offset = parse_type_offset(&mut rest, format)?;
+            let type_signature = rest.read_u64().map(DebugTypeSignature)?;
+            let type_offset = rest.read_offset(format).map(UnitOffset)?;
             UnitType::SplitType {
                 type_signature,
                 type_offset,
             }
         }
-        _ => return Err(Error::UnsupportedUnitType),
+        _ => return Err(Error::UnknownUnitType(unit_type)),
     };
 
     Ok(UnitHeader::new(
@@ -630,56 +747,97 @@ where
         unit_length,
         unit_type,
         abbrev_offset,
+        section,
         unit_offset,
         rest,
     ))
 }
 
 
-fn parse_dwo_id<R: Reader>(input: &mut R) -> Result<DwoId> {
-    Ok(DwoId(input.read_u64()?))
-}
+
 
 
 
 
 #[derive(Clone, Debug)]
-pub struct DebuggingInformationEntry<'abbrev, 'unit, R, Offset = <R as Reader>::Offset>
+pub struct DebuggingInformationEntry<R, Offset = <R as Reader>::Offset>
 where
     R: Reader<Offset = Offset>,
     Offset: ReaderOffset,
 {
-    offset: UnitOffset<Offset>,
-    attrs_slice: R,
-    attrs_len: Cell<Option<Offset>>,
-    abbrev: &'abbrev Abbreviation,
-    unit: &'unit UnitHeader<R, Offset>,
+    
+    pub tag: constants::DwTag,
+    
+    
+    
+    pub has_children: bool,
+    
+    pub attrs: Vec<Attribute<R>>,
+    
+    pub offset: UnitOffset<Offset>,
+    
+    pub depth: isize,
 }
 
-impl<'abbrev, 'unit, R, Offset> DebuggingInformationEntry<'abbrev, 'unit, R, Offset>
+impl<R, Offset> Default for DebuggingInformationEntry<R, Offset>
+where
+    R: Reader<Offset = Offset>,
+    Offset: ReaderOffset,
+{
+    fn default() -> Self {
+        Self::null()
+    }
+}
+
+impl<R, Offset> DebuggingInformationEntry<R, Offset>
 where
     R: Reader<Offset = Offset>,
     Offset: ReaderOffset,
 {
     
     pub fn new(
+        tag: constants::DwTag,
+        has_children: bool,
+        attrs: Vec<Attribute<R>>,
         offset: UnitOffset<Offset>,
-        attrs_slice: R,
-        abbrev: &'abbrev Abbreviation,
-        unit: &'unit UnitHeader<R, Offset>,
     ) -> Self {
         DebuggingInformationEntry {
+            tag,
+            has_children,
+            attrs,
             offset,
-            attrs_slice,
-            attrs_len: Cell::new(None),
-            abbrev,
-            unit,
+            depth: 0,
         }
     }
 
     
-    pub fn code(&self) -> u64 {
-        self.abbrev.code()
+    pub fn null() -> Self {
+        DebuggingInformationEntry {
+            tag: constants::DW_TAG_null,
+            has_children: false,
+            attrs: Vec::new(),
+            offset: UnitOffset(Offset::from_u8(0)),
+            depth: 0,
+        }
+    }
+
+    
+    pub fn is_null(&self) -> bool {
+        self.tag == constants::DW_TAG_null
+    }
+
+    
+    
+    
+    pub fn set_null(&mut self) {
+        self.tag = constants::DW_TAG_null;
+        self.has_children = false;
+        self.attrs.clear();
+    }
+
+    
+    pub fn depth(&self) -> isize {
+        self.depth
     }
 
     
@@ -688,239 +846,57 @@ where
     }
 
     
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
     pub fn tag(&self) -> constants::DwTag {
-        self.abbrev.tag()
+        self.tag
     }
 
     
     pub fn has_children(&self) -> bool {
-        self.abbrev.has_children()
+        self.has_children
+    }
+
+    
+    pub fn attrs(&self) -> &[Attribute<R>] {
+        &self.attrs
+    }
+
+    
+    pub fn has_attr(&self, name: constants::DwAt) -> bool {
+        self.attrs.iter().any(|attr| attr.name == name)
+    }
+
+    
+    
+    
+    pub fn attr(&self, name: constants::DwAt) -> Option<&Attribute<R>> {
+        self.attrs.iter().find(|attr| attr.name == name)
     }
 
     
     
     
     
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    pub fn attrs<'me>(&'me self) -> AttrsIter<'abbrev, 'me, 'unit, R> {
-        AttrsIter {
-            input: self.attrs_slice.clone(),
-            attributes: self.abbrev.attributes(),
-            entry: self,
-        }
-    }
-
-    
-    
-    pub fn attr(&self, name: constants::DwAt) -> Result<Option<Attribute<R>>> {
-        let mut attrs = self.attrs();
-        while let Some(attr) = attrs.next()? {
-            if attr.name() == name {
-                return Ok(Some(attr));
-            }
-        }
-        Ok(None)
-    }
-
-    
-    
-    pub fn attr_value_raw(&self, name: constants::DwAt) -> Result<Option<AttributeValue<R>>> {
-        self.attr(name)
-            .map(|attr| attr.map(|attr| attr.raw_value()))
+    pub fn attr_value_raw(&self, name: constants::DwAt) -> Option<AttributeValue<R>> {
+        self.attr(name).map(Attribute::raw_value)
     }
 
     
     
     
-    pub fn attr_value(&self, name: constants::DwAt) -> Result<Option<AttributeValue<R>>> {
-        self.attr(name).map(|attr| attr.map(|attr| attr.value()))
-    }
-
     
-    #[inline(always)]
-    fn after_attrs(&self) -> Result<R> {
-        if let Some(attrs_len) = self.attrs_len.get() {
-            let mut input = self.attrs_slice.clone();
-            input.skip(attrs_len)?;
-            Ok(input)
-        } else {
-            let mut attrs = self.attrs();
-            while attrs.next()?.is_some() {}
-            Ok(attrs.input)
-        }
+    pub fn attr_value(&self, name: constants::DwAt) -> Option<AttributeValue<R>> {
+        self.attr(name).map(Attribute::value)
     }
 
     
     
-    fn sibling(&self) -> Option<R> {
-        let attr = self.attr_value(constants::DW_AT_sibling);
-        if let Ok(Some(AttributeValue::UnitRef(offset))) = attr {
-            if offset.0 > self.offset.0 {
-                if let Ok(input) = self.unit.range_from(offset..) {
-                    return Some(input);
-                }
-            }
+    fn sibling(&self) -> Option<UnitOffset<R::Offset>> {
+        if let Some(AttributeValue::UnitRef(offset)) = self.attr_value(constants::DW_AT_sibling)
+            && offset.0 > self.offset.0
+        {
+            return Some(offset);
         }
         None
-    }
-
-    
-    #[inline(always)]
-    fn parse(
-        input: &mut R,
-        unit: &'unit UnitHeader<R>,
-        abbreviations: &'abbrev Abbreviations,
-    ) -> Result<Option<Self>> {
-        let offset = unit.header_size() + input.offset_from(&unit.entries_buf);
-        let code = input.read_uleb128()?;
-        if code == 0 {
-            return Ok(None);
-        };
-        let abbrev = abbreviations
-            .get(code)
-            .ok_or(Error::UnknownAbbreviation(code))?;
-        Ok(Some(DebuggingInformationEntry {
-            offset: UnitOffset(offset),
-            attrs_slice: input.clone(),
-            attrs_len: Cell::new(None),
-            abbrev,
-            unit,
-        }))
     }
 }
 
@@ -977,6 +953,16 @@ where
     
     
     Data8(u64),
+
+    
+    
+    
+    
+    
+    
+    
+    
+    Data16(u128),
 
     
     Sdata(i64),
@@ -1110,6 +1096,7 @@ where
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub struct Attribute<R: Reader> {
     name: constants::DwAt,
+    form: constants::DwForm,
     value: AttributeValue<R>,
 }
 
@@ -1117,6 +1104,11 @@ impl<R: Reader> Attribute<R> {
     
     pub fn name(&self) -> constants::DwAt {
         self.name
+    }
+
+    
+    pub fn form(&self) -> constants::DwForm {
+        self.form
     }
 
     
@@ -1802,22 +1794,12 @@ where
 {
     
     pub fn u8_value(&self) -> Option<u8> {
-        if let Some(value) = self.udata_value() {
-            if value <= u64::from(u8::MAX) {
-                return Some(value as u8);
-            }
-        }
-        None
+        self.udata_value().and_then(|val| u8::try_from(val).ok())
     }
 
     
     pub fn u16_value(&self) -> Option<u16> {
-        if let Some(value) = self.udata_value() {
-            if value <= u64::from(u16::MAX) {
-                return Some(value as u16);
-            }
-        }
-        None
+        self.udata_value().and_then(|val| u16::try_from(val).ok())
     }
 
     
@@ -1925,26 +1907,6 @@ where
     }
 }
 
-fn length_u8_value<R: Reader>(input: &mut R) -> Result<R> {
-    let len = input.read_u8().map(R::Offset::from_u8)?;
-    input.split(len)
-}
-
-fn length_u16_value<R: Reader>(input: &mut R) -> Result<R> {
-    let len = input.read_u16().map(R::Offset::from_u16)?;
-    input.split(len)
-}
-
-fn length_u32_value<R: Reader>(input: &mut R) -> Result<R> {
-    let len = input.read_u32().map(R::Offset::from_u32)?;
-    input.split(len)
-}
-
-fn length_uleb128_value<R: Reader>(input: &mut R) -> Result<R> {
-    let len = input.read_uleb128().and_then(R::Offset::from_u64)?;
-    input.split(len)
-}
-
 
 
 fn allow_section_offset(name: constants::DwAt, version: u16) -> bool {
@@ -1967,6 +1929,9 @@ fn allow_section_offset(name: constants::DwAt, version: u16) -> bool {
     }
 }
 
+
+
+#[inline(always)]
 pub(crate) fn parse_attribute<R: Reader>(
     input: &mut R,
     encoding: Encoding,
@@ -1985,19 +1950,23 @@ pub(crate) fn parse_attribute<R: Reader>(
                 AttributeValue::Addr(addr)
             }
             constants::DW_FORM_block1 => {
-                let block = length_u8_value(input)?;
+                let len = input.read_u8().map(R::Offset::from_u8)?;
+                let block = input.split(len)?;
                 AttributeValue::Block(block)
             }
             constants::DW_FORM_block2 => {
-                let block = length_u16_value(input)?;
+                let len = input.read_u16().map(R::Offset::from_u16)?;
+                let block = input.split(len)?;
                 AttributeValue::Block(block)
             }
             constants::DW_FORM_block4 => {
-                let block = length_u32_value(input)?;
+                let len = input.read_u32().map(R::Offset::from_u32)?;
+                let block = input.split(len)?;
                 AttributeValue::Block(block)
             }
             constants::DW_FORM_block => {
-                let block = length_uleb128_value(input)?;
+                let len = input.read_uleb128().and_then(R::Offset::from_u64)?;
+                let block = input.split(len)?;
                 AttributeValue::Block(block)
             }
             constants::DW_FORM_data1 => {
@@ -2035,8 +2004,8 @@ pub(crate) fn parse_attribute<R: Reader>(
                 }
             }
             constants::DW_FORM_data16 => {
-                let block = input.split(R::Offset::from_u8(16))?;
-                AttributeValue::Block(block)
+                let data = input.read_u128()?;
+                AttributeValue::Data16(data)
             }
             constants::DW_FORM_udata => {
                 let data = input.read_uleb128()?;
@@ -2047,7 +2016,8 @@ pub(crate) fn parse_attribute<R: Reader>(
                 AttributeValue::Sdata(data)
             }
             constants::DW_FORM_exprloc => {
-                let block = length_uleb128_value(input)?;
+                let len = input.read_uleb128().and_then(R::Offset::from_u64)?;
+                let block = input.split(len)?;
                 AttributeValue::Exprloc(Expression(block))
             }
             constants::DW_FORM_flag => {
@@ -2186,6 +2156,7 @@ pub(crate) fn parse_attribute<R: Reader>(
         };
         let attr = Attribute {
             name: spec.name(),
+            form: spec.form(),
             value,
         };
         return Ok(attr);
@@ -2268,68 +2239,6 @@ pub(crate) fn skip_attributes<R: Reader>(
 
 
 
-#[derive(Clone, Copy, Debug)]
-pub struct AttrsIter<'abbrev, 'entry, 'unit, R: Reader> {
-    input: R,
-    attributes: &'abbrev [AttributeSpecification],
-    entry: &'entry DebuggingInformationEntry<'abbrev, 'unit, R>,
-}
-
-impl<'abbrev, 'entry, 'unit, R: Reader> AttrsIter<'abbrev, 'entry, 'unit, R> {
-    
-    
-    
-    
-    
-    #[inline(always)]
-    pub fn next(&mut self) -> Result<Option<Attribute<R>>> {
-        if self.attributes.is_empty() {
-            
-            
-            
-            
-            if let Some(end) = self.entry.attrs_len.get() {
-                debug_assert_eq!(end, self.input.offset_from(&self.entry.attrs_slice));
-            } else {
-                self.entry
-                    .attrs_len
-                    .set(Some(self.input.offset_from(&self.entry.attrs_slice)));
-            }
-
-            return Ok(None);
-        }
-
-        let spec = self.attributes[0];
-        let rest_spec = &self.attributes[1..];
-        match parse_attribute(&mut self.input, self.entry.unit.encoding(), spec) {
-            Ok(attr) => {
-                self.attributes = rest_spec;
-                Ok(Some(attr))
-            }
-            Err(e) => {
-                self.input.empty();
-                Err(e)
-            }
-        }
-    }
-}
-
-#[cfg(feature = "fallible-iterator")]
-impl<'abbrev, 'entry, 'unit, R: Reader> fallible_iterator::FallibleIterator
-    for AttrsIter<'abbrev, 'entry, 'unit, R>
-{
-    type Item = Attribute<R>;
-    type Error = Error;
-
-    fn next(&mut self) -> ::core::result::Result<Option<Self::Item>, Self::Error> {
-        AttrsIter::next(self)
-    }
-}
-
-
-
-
-
 
 
 
@@ -2379,21 +2288,64 @@ impl<'abbrev, 'entry, 'unit, R: Reader> fallible_iterator::FallibleIterator
 
 
 #[derive(Clone, Debug)]
-pub struct EntriesRaw<'abbrev, 'unit, R>
+pub struct EntriesRaw<'abbrev, R>
 where
     R: Reader,
 {
     input: R,
-    unit: &'unit UnitHeader<R>,
+    encoding: Encoding,
     abbreviations: &'abbrev Abbreviations,
+    end_offset: UnitOffset<R::Offset>,
     depth: isize,
 }
 
-impl<'abbrev, 'unit, R: Reader> EntriesRaw<'abbrev, 'unit, R> {
+impl<'abbrev, R: Reader> EntriesRaw<'abbrev, R> {
+    
+    
+    
+    
+    
+    
+    
+    
+    pub fn new(
+        input: R,
+        encoding: Encoding,
+        abbreviations: &'abbrev Abbreviations,
+        offset: UnitOffset<R::Offset>,
+    ) -> Self {
+        let end_offset = UnitOffset(offset.0 + input.len());
+        EntriesRaw {
+            input,
+            encoding,
+            abbreviations,
+            end_offset,
+            depth: 0,
+        }
+    }
+
+    #[inline]
+    fn empty(&mut self) {
+        self.input.empty()
+    }
+
     
     #[inline]
     pub fn is_empty(&self) -> bool {
         self.input.is_empty()
+    }
+
+    fn seek_forward(&mut self, offset: UnitOffset<R::Offset>, depth: isize) -> bool {
+        if let Some(skip_len) = offset.0.checked_sub(self.next_offset().0) {
+            
+            let mut input = self.input.clone();
+            if input.skip(skip_len).is_ok() {
+                self.input = input;
+                self.depth = depth;
+                return true;
+            }
+        }
+        false
     }
 
     
@@ -2401,7 +2353,7 @@ impl<'abbrev, 'unit, R: Reader> EntriesRaw<'abbrev, 'unit, R> {
     
     
     pub fn next_offset(&self) -> UnitOffset<R::Offset> {
-        UnitOffset(self.unit.header_size() + self.input.offset_from(&self.unit.entries_buf))
+        UnitOffset(self.end_offset.0 - self.input.len())
     }
 
     
@@ -2416,6 +2368,31 @@ impl<'abbrev, 'unit, R: Reader> EntriesRaw<'abbrev, 'unit, R> {
     
     
     
+    
+    
+    
+    
+    
+    
+    
+    pub fn read_entry(&mut self, entry: &mut DebuggingInformationEntry<R>) -> Result<bool> {
+        entry.depth = self.next_depth();
+        entry.offset = self.next_offset();
+        let Some(abbrev) = self.read_abbreviation()? else {
+            entry.set_null();
+            return Ok(false);
+        };
+        entry.tag = abbrev.tag();
+        entry.has_children = abbrev.has_children();
+        self.read_attributes(abbrev.attributes(), &mut entry.attrs)?;
+        Ok(true)
+    }
+
+    
+    
+    
+    
+    
     #[inline]
     pub fn read_abbreviation(&mut self) -> Result<Option<&'abbrev Abbreviation>> {
         let code = self.input.read_uleb128()?;
@@ -2426,7 +2403,7 @@ impl<'abbrev, 'unit, R: Reader> EntriesRaw<'abbrev, 'unit, R> {
         let abbrev = self
             .abbreviations
             .get(code)
-            .ok_or(Error::UnknownAbbreviation(code))?;
+            .ok_or(Error::InvalidAbbreviationCode(code))?;
         if abbrev.has_children() {
             self.depth += 1;
         }
@@ -2434,20 +2411,47 @@ impl<'abbrev, 'unit, R: Reader> EntriesRaw<'abbrev, 'unit, R> {
     }
 
     
-    #[inline]
+    
+    
+    
+    #[inline(never)]
     pub fn read_attribute(&mut self, spec: AttributeSpecification) -> Result<Attribute<R>> {
-        parse_attribute(&mut self.input, self.unit.encoding(), spec)
+        parse_attribute(&mut self.input, self.encoding, spec)
+    }
+
+    
+    
+    
+    
+    #[inline(always)]
+    pub fn read_attribute_inline(&mut self, spec: AttributeSpecification) -> Result<Attribute<R>> {
+        parse_attribute(&mut self.input, self.encoding, spec)
+    }
+
+    
+    
+    
+    
+    
+    pub fn read_attributes(
+        &mut self,
+        specs: &[AttributeSpecification],
+        attrs: &mut Vec<Attribute<R>>,
+    ) -> Result<()> {
+        attrs.clear();
+        attrs.reserve(specs.len());
+        for spec in specs {
+            attrs.push(parse_attribute(&mut self.input, self.encoding, *spec)?);
+        }
+        Ok(())
     }
 
     
     #[inline]
     pub fn skip_attributes(&mut self, specs: &[AttributeSpecification]) -> Result<()> {
-        skip_attributes(&mut self.input, self.unit.encoding(), specs)
+        skip_attributes(&mut self.input, self.encoding, specs)
     }
 }
-
-
-
 
 
 
@@ -2460,57 +2464,79 @@ impl<'abbrev, 'unit, R: Reader> EntriesRaw<'abbrev, 'unit, R> {
 
 
 #[derive(Clone, Debug)]
-pub struct EntriesCursor<'abbrev, 'unit, R>
+pub struct EntriesCursor<'abbrev, R>
 where
     R: Reader,
 {
-    input: R,
-    unit: &'unit UnitHeader<R>,
-    abbreviations: &'abbrev Abbreviations,
-    cached_current: Option<DebuggingInformationEntry<'abbrev, 'unit, R>>,
-    delta_depth: isize,
+    input: EntriesRaw<'abbrev, R>,
+    cached_current: DebuggingInformationEntry<R>,
 }
 
-impl<'abbrev, 'unit, R: Reader> EntriesCursor<'abbrev, 'unit, R> {
-    
-    
-    
-    
-    #[inline]
-    pub fn current(&self) -> Option<&DebuggingInformationEntry<'abbrev, 'unit, R>> {
-        self.cached_current.as_ref()
+impl<'abbrev, R: Reader> EntriesCursor<'abbrev, R> {
+    fn new(
+        input: R,
+        encoding: Encoding,
+        abbreviations: &'abbrev Abbreviations,
+        offset: UnitOffset<R::Offset>,
+    ) -> Self {
+        EntriesCursor {
+            input: EntriesRaw::new(input, encoding, abbreviations, offset),
+            cached_current: DebuggingInformationEntry::null(),
+        }
     }
 
     
     
     
     
-    pub fn next_entry(&mut self) -> Result<Option<()>> {
-        if let Some(ref current) = self.cached_current {
-            self.input = current.after_attrs()?;
+    #[inline]
+    pub fn current(&self) -> Option<&DebuggingInformationEntry<R>> {
+        if self.cached_current.is_null() {
+            None
+        } else {
+            Some(&self.cached_current)
         }
+    }
 
+    
+    
+    
+    pub fn offset(&self) -> UnitOffset<R::Offset> {
+        self.cached_current.offset
+    }
+
+    
+    
+    
+    pub fn depth(&self) -> isize {
+        self.cached_current.depth
+    }
+
+    
+    pub fn next_offset(&self) -> UnitOffset<R::Offset> {
+        self.input.next_offset()
+    }
+
+    
+    pub fn next_depth(&self) -> isize {
+        self.input.next_depth()
+    }
+
+    
+    
+    
+    
+    pub fn next_entry(&mut self) -> Result<bool> {
         if self.input.is_empty() {
-            self.cached_current = None;
-            self.delta_depth = 0;
-            return Ok(None);
+            self.cached_current.set_null();
+            return Ok(false);
         }
 
-        match DebuggingInformationEntry::parse(&mut self.input, self.unit, self.abbreviations) {
-            Ok(Some(entry)) => {
-                self.delta_depth = entry.has_children() as isize;
-                self.cached_current = Some(entry);
-                Ok(Some(()))
-            }
-            Ok(None) => {
-                self.delta_depth = -1;
-                self.cached_current = None;
-                Ok(Some(()))
-            }
+        match self.input.read_entry(&mut self.cached_current) {
+            Ok(_) => Ok(true),
             Err(e) => {
                 self.input.empty();
-                self.delta_depth = 0;
-                self.cached_current = None;
+                self.cached_current.set_null();
                 Err(e)
             }
         }
@@ -2616,36 +2642,13 @@ impl<'abbrev, 'unit, R: Reader> EntriesCursor<'abbrev, 'unit, R> {
     
     
     
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    pub fn next_dfs(
-        &mut self,
-    ) -> Result<Option<(isize, &DebuggingInformationEntry<'abbrev, 'unit, R>)>> {
-        let mut delta_depth = self.delta_depth;
+    pub fn next_dfs(&mut self) -> Result<Option<&DebuggingInformationEntry<R>>> {
         loop {
             
-            if self.next_entry()?.is_some() {
-                if let Some(ref entry) = self.cached_current {
-                    return Ok(Some((delta_depth, entry)));
+            if self.next_entry()? {
+                if !self.cached_current.is_null() {
+                    return Ok(Some(&self.cached_current));
                 }
-
-                
-                delta_depth += self.delta_depth;
             } else {
                 return Ok(None);
             }
@@ -2758,53 +2761,38 @@ impl<'abbrev, 'unit, R: Reader> EntriesCursor<'abbrev, 'unit, R> {
     
     
     
-    pub fn next_sibling(
-        &mut self,
-    ) -> Result<Option<&DebuggingInformationEntry<'abbrev, 'unit, R>>> {
+    
+    pub fn next_sibling(&mut self) -> Result<Option<&DebuggingInformationEntry<R>>> {
         if self.current().is_none() {
             
             return Ok(None);
         }
 
         
-        let mut depth = 0;
+        let current_depth = self.cached_current.depth;
         loop {
-            
-            if self.current().is_some() && self.current().unwrap().has_children() {
-                if let Some(sibling_input) = self.current().unwrap().sibling() {
-                    
-                    
-                    
-                    self.input = sibling_input;
-                    self.cached_current = None;
-                } else {
-                    
-                    
-                    depth += 1;
-                }
+            if let Some(current) = self.current()
+                && current.has_children()
+                && let Some(sibling_offset) = current.sibling()
+            {
+                
+                
+                
+                self.input.seek_forward(sibling_offset, current.depth);
             }
 
-            if self.next_entry()?.is_none() {
+            if !self.next_entry()? {
                 
                 return Ok(None);
             }
 
-            if depth == 0 {
+            if self.cached_current.depth == current_depth {
                 
                 return Ok(self.current());
-            }
-
-            if self.current().is_none() {
-                
-                
-                depth -= 1;
             }
         }
     }
 }
-
-
-
 
 
 
@@ -2844,40 +2832,37 @@ impl<'abbrev, 'unit, R: Reader> EntriesCursor<'abbrev, 'unit, R> {
 
 
 #[derive(Clone, Debug)]
-pub struct EntriesTree<'abbrev, 'unit, R>
+pub struct EntriesTree<'abbrev, R>
 where
     R: Reader,
 {
     root: R,
-    unit: &'unit UnitHeader<R>,
-    abbreviations: &'abbrev Abbreviations,
-    input: R,
-    entry: Option<DebuggingInformationEntry<'abbrev, 'unit, R>>,
-    depth: isize,
+    input: EntriesRaw<'abbrev, R>,
+    entry: DebuggingInformationEntry<R>,
 }
 
-impl<'abbrev, 'unit, R: Reader> EntriesTree<'abbrev, 'unit, R> {
-    fn new(root: R, unit: &'unit UnitHeader<R>, abbreviations: &'abbrev Abbreviations) -> Self {
+impl<'abbrev, R: Reader> EntriesTree<'abbrev, R> {
+    fn new(
+        root: R,
+        encoding: Encoding,
+        abbreviations: &'abbrev Abbreviations,
+        offset: UnitOffset<R::Offset>,
+    ) -> Self {
         let input = root.clone();
         EntriesTree {
             root,
-            unit,
-            abbreviations,
-            input,
-            entry: None,
-            depth: 0,
+            input: EntriesRaw::new(input, encoding, abbreviations, offset),
+            entry: DebuggingInformationEntry::null(),
         }
     }
 
     
-    pub fn root<'me>(&'me mut self) -> Result<EntriesTreeNode<'abbrev, 'unit, 'me, R>> {
-        self.input = self.root.clone();
-        self.entry =
-            DebuggingInformationEntry::parse(&mut self.input, self.unit, self.abbreviations)?;
-        if self.entry.is_none() {
-            return Err(Error::UnexpectedNull);
+    pub fn root<'me>(&'me mut self) -> Result<EntriesTreeNode<'abbrev, 'me, R>> {
+        self.input.input = self.root.clone();
+        self.input.depth = 0;
+        if !self.input.read_entry(&mut self.entry)? {
+            return Err(Error::NoEntryAtGivenOffset(self.entry.offset.0.into_u64()));
         }
-        self.depth = 0;
         Ok(EntriesTreeNode::new(self, 1))
     }
 
@@ -2887,83 +2872,50 @@ impl<'abbrev, 'unit, R: Reader> EntriesTree<'abbrev, 'unit, R> {
     
     
     fn next(&mut self, depth: isize) -> Result<bool> {
-        if self.depth < depth {
-            debug_assert_eq!(self.depth + 1, depth);
+        if self.entry.depth < depth {
+            debug_assert_eq!(self.entry.depth + 1, depth);
 
-            match self.entry {
-                Some(ref entry) => {
-                    if !entry.has_children() {
-                        return Ok(false);
-                    }
-                    self.depth += 1;
-                    self.input = entry.after_attrs()?;
-                }
-                None => return Ok(false),
-            }
-
-            if self.input.is_empty() {
-                self.entry = None;
+            if !self.entry.has_children() {
                 return Ok(false);
             }
 
-            return match DebuggingInformationEntry::parse(
-                &mut self.input,
-                self.unit,
-                self.abbreviations,
-            ) {
-                Ok(entry) => {
-                    self.entry = entry;
-                    Ok(self.entry.is_some())
-                }
-                Err(e) => {
-                    self.input.empty();
-                    self.entry = None;
-                    Err(e)
-                }
-            };
+            if self.input.is_empty() {
+                self.entry.set_null();
+                return Ok(false);
+            }
+
+            let entry = self.input.read_entry(&mut self.entry);
+            if entry.is_err() {
+                self.input.empty();
+                self.entry.set_null();
+            }
+            return entry;
         }
 
         loop {
-            match self.entry {
-                Some(ref entry) => {
-                    if entry.has_children() {
-                        if let Some(sibling_input) = entry.sibling() {
-                            
-                            
-                            
-                            self.input = sibling_input;
-                        } else {
-                            
-                            
-                            self.depth += 1;
-                            self.input = entry.after_attrs()?;
-                        }
-                    } else {
-                        
-                        self.input = entry.after_attrs()?;
-                    }
-                }
-                None => {
-                    
-                    self.depth -= 1;
-                }
+            if self.entry.has_children()
+                && let Some(sibling_offset) = self.entry.sibling()
+            {
+                
+                
+                
+                self.input.seek_forward(sibling_offset, self.entry.depth);
             }
 
             if self.input.is_empty() {
-                self.entry = None;
+                self.entry.set_null();
                 return Ok(false);
             }
 
-            match DebuggingInformationEntry::parse(&mut self.input, self.unit, self.abbreviations) {
+            match self.input.read_entry(&mut self.entry) {
                 Ok(entry) => {
-                    self.entry = entry;
-                    if self.depth == depth {
-                        return Ok(self.entry.is_some());
+                    if self.entry.depth == depth {
+                        return Ok(entry);
                     }
                 }
                 Err(e) => {
                     self.input.empty();
-                    self.entry = None;
+                    self.entry.set_null();
                     return Err(e);
                 }
             }
@@ -2976,31 +2928,31 @@ impl<'abbrev, 'unit, R: Reader> EntriesTree<'abbrev, 'unit, R> {
 
 
 #[derive(Debug)]
-pub struct EntriesTreeNode<'abbrev, 'unit, 'tree, R: Reader> {
-    tree: &'tree mut EntriesTree<'abbrev, 'unit, R>,
+pub struct EntriesTreeNode<'abbrev, 'tree, R: Reader> {
+    tree: &'tree mut EntriesTree<'abbrev, R>,
     depth: isize,
 }
 
-impl<'abbrev, 'unit, 'tree, R: Reader> EntriesTreeNode<'abbrev, 'unit, 'tree, R> {
+impl<'abbrev, 'tree, R: Reader> EntriesTreeNode<'abbrev, 'tree, R> {
     fn new(
-        tree: &'tree mut EntriesTree<'abbrev, 'unit, R>,
+        tree: &'tree mut EntriesTree<'abbrev, R>,
         depth: isize,
-    ) -> EntriesTreeNode<'abbrev, 'unit, 'tree, R> {
-        debug_assert!(tree.entry.is_some());
+    ) -> EntriesTreeNode<'abbrev, 'tree, R> {
+        debug_assert!(!tree.entry.is_null());
         EntriesTreeNode { tree, depth }
     }
 
     
-    pub fn entry(&self) -> &DebuggingInformationEntry<'abbrev, 'unit, R> {
+    pub fn entry(&self) -> &DebuggingInformationEntry<R> {
         
-        self.tree.entry.as_ref().unwrap()
+        &self.tree.entry
     }
 
     
     
     
     
-    pub fn children(self) -> EntriesTreeIter<'abbrev, 'unit, 'tree, R> {
+    pub fn children(self) -> EntriesTreeIter<'abbrev, 'tree, R> {
         EntriesTreeIter::new(self.tree, self.depth)
     }
 }
@@ -3011,17 +2963,17 @@ impl<'abbrev, 'unit, 'tree, R: Reader> EntriesTreeNode<'abbrev, 'unit, 'tree, R>
 
 
 #[derive(Debug)]
-pub struct EntriesTreeIter<'abbrev, 'unit, 'tree, R: Reader> {
-    tree: &'tree mut EntriesTree<'abbrev, 'unit, R>,
+pub struct EntriesTreeIter<'abbrev, 'tree, R: Reader> {
+    tree: &'tree mut EntriesTree<'abbrev, R>,
     depth: isize,
     empty: bool,
 }
 
-impl<'abbrev, 'unit, 'tree, R: Reader> EntriesTreeIter<'abbrev, 'unit, 'tree, R> {
+impl<'abbrev, 'tree, R: Reader> EntriesTreeIter<'abbrev, 'tree, R> {
     fn new(
-        tree: &'tree mut EntriesTree<'abbrev, 'unit, R>,
+        tree: &'tree mut EntriesTree<'abbrev, R>,
         depth: isize,
-    ) -> EntriesTreeIter<'abbrev, 'unit, 'tree, R> {
+    ) -> EntriesTreeIter<'abbrev, 'tree, R> {
         EntriesTreeIter {
             tree,
             depth,
@@ -3032,7 +2984,7 @@ impl<'abbrev, 'unit, 'tree, R: Reader> EntriesTreeIter<'abbrev, 'unit, 'tree, R>
     
     
     
-    pub fn next<'me>(&'me mut self) -> Result<Option<EntriesTreeNode<'abbrev, 'unit, 'me, R>>> {
+    pub fn next<'me>(&'me mut self) -> Result<Option<EntriesTreeNode<'abbrev, 'me, R>>> {
         if self.empty {
             Ok(None)
         } else if self.tree.next(self.depth)? {
@@ -3042,17 +2994,6 @@ impl<'abbrev, 'unit, 'tree, R: Reader> EntriesTreeIter<'abbrev, 'unit, 'tree, R>
             Ok(None)
         }
     }
-}
-
-
-
-fn parse_type_signature<R: Reader>(input: &mut R) -> Result<DebugTypeSignature> {
-    input.read_u64().map(DebugTypeSignature)
-}
-
-
-fn parse_type_offset<R: Reader>(input: &mut R, format: Format) -> Result<UnitOffset<R::Offset>> {
-    input.read_offset(format).map(UnitOffset)
 }
 
 
@@ -3132,13 +3073,10 @@ impl<R: Reader> DebugTypes<R> {
     
     
     
-    
-    
-    
     pub fn units(&self) -> DebugTypesUnitHeadersIter<R> {
         DebugTypesUnitHeadersIter {
             input: self.debug_types_section.clone(),
-            offset: DebugTypesOffset(R::Offset::from_u8(0)),
+            offset: UnitSectionOffset(R::Offset::from_u8(0)),
         }
     }
 }
@@ -3151,7 +3089,7 @@ impl<R: Reader> DebugTypes<R> {
 #[derive(Clone, Debug)]
 pub struct DebugTypesUnitHeadersIter<R: Reader> {
     input: R,
-    offset: DebugTypesOffset<R::Offset>,
+    offset: UnitSectionOffset<R::Offset>,
 }
 
 impl<R: Reader> DebugTypesUnitHeadersIter<R> {
@@ -3161,7 +3099,7 @@ impl<R: Reader> DebugTypesUnitHeadersIter<R> {
             Ok(None)
         } else {
             let len = self.input.len();
-            match parse_unit_header(&mut self.input, self.offset.into()) {
+            match parse_unit_header(&mut self.input, SectionId::DebugTypes, self.offset) {
                 Ok(header) => {
                     self.offset.0 += len - self.input.len();
                     Ok(Some(header))
@@ -3185,6 +3123,14 @@ impl<R: Reader> fallible_iterator::FallibleIterator for DebugTypesUnitHeadersIte
     }
 }
 
+impl<R: Reader> Iterator for DebugTypesUnitHeadersIter<R> {
+    type Item = Result<UnitHeader<R>>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        DebugTypesUnitHeadersIter::next(self).transpose()
+    }
+}
+
 #[cfg(test)]
 
 #[cfg(feature = "write")]
@@ -3193,14 +3139,13 @@ mod tests {
     use crate::constants;
     use crate::constants::*;
     use crate::endianity::{Endianity, LittleEndian};
-    use crate::leb128;
+    use crate::leb128::write::Leb128;
     use crate::read::abbrev::tests::AbbrevSectionMethods;
     use crate::read::{
         Abbreviation, AttributeSpecification, DebugAbbrev, EndianSlice, Error, Result,
     };
     use crate::test_util::GimliSectionMethods;
     use alloc::vec::Vec;
-    use core::cell::Cell;
     use test_assembler::{Endian, Label, LabelMaker, Section};
 
     
@@ -3223,7 +3168,7 @@ mod tests {
         where
             E: Endianity,
         {
-            let size = self.size();
+            unit.unit_offset.0 = self.size() as usize;
             let length = Label::new();
             let start = Label::new();
             let end = Label::new();
@@ -3249,10 +3194,7 @@ mod tests {
             };
 
             let section = match unit.type_() {
-                UnitType::Compilation | UnitType::Partial => {
-                    unit.unit_offset = DebugInfoOffset(size as usize).into();
-                    section
-                }
+                UnitType::Compilation | UnitType::Partial => section,
                 UnitType::Type {
                     type_signature,
                     type_offset,
@@ -3260,18 +3202,10 @@ mod tests {
                 | UnitType::SplitType {
                     type_signature,
                     type_offset,
-                } => {
-                    if unit.version() == 5 {
-                        unit.unit_offset = DebugInfoOffset(size as usize).into();
-                    } else {
-                        unit.unit_offset = DebugTypesOffset(size as usize).into();
-                    }
-                    section
-                        .L64(type_signature.0)
-                        .offset(type_offset.0, unit.format())
-                }
+                } => section
+                    .L64(type_signature.0)
+                    .offset(type_offset.0, unit.format()),
                 UnitType::Skeleton(dwo_id) | UnitType::SplitCompilation(dwo_id) => {
-                    unit.unit_offset = DebugInfoOffset(size as usize).into();
                     section.L64(dwo_id.0)
                 }
             };
@@ -3324,100 +3258,6 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_debug_abbrev_offset_32() {
-        let section = Section::with_endian(Endian::Little).L32(0x0403_0201);
-        let buf = section.get_contents().unwrap();
-        let buf = &mut EndianSlice::new(&buf, LittleEndian);
-
-        match parse_debug_abbrev_offset(buf, Format::Dwarf32) {
-            Ok(val) => assert_eq!(val, DebugAbbrevOffset(0x0403_0201)),
-            otherwise => panic!("Unexpected result: {:?}", otherwise),
-        };
-    }
-
-    #[test]
-    fn test_parse_debug_abbrev_offset_32_incomplete() {
-        let buf = [0x01, 0x02];
-        let buf = &mut EndianSlice::new(&buf, LittleEndian);
-
-        match parse_debug_abbrev_offset(buf, Format::Dwarf32) {
-            Err(Error::UnexpectedEof(_)) => {}
-            otherwise => panic!("Unexpected result: {:?}", otherwise),
-        };
-    }
-
-    #[test]
-    #[cfg(target_pointer_width = "64")]
-    fn test_parse_debug_abbrev_offset_64() {
-        let section = Section::with_endian(Endian::Little).L64(0x0807_0605_0403_0201);
-        let buf = section.get_contents().unwrap();
-        let buf = &mut EndianSlice::new(&buf, LittleEndian);
-
-        match parse_debug_abbrev_offset(buf, Format::Dwarf64) {
-            Ok(val) => assert_eq!(val, DebugAbbrevOffset(0x0807_0605_0403_0201)),
-            otherwise => panic!("Unexpected result: {:?}", otherwise),
-        };
-    }
-
-    #[test]
-    fn test_parse_debug_abbrev_offset_64_incomplete() {
-        let buf = [0x01, 0x02];
-        let buf = &mut EndianSlice::new(&buf, LittleEndian);
-
-        match parse_debug_abbrev_offset(buf, Format::Dwarf64) {
-            Err(Error::UnexpectedEof(_)) => {}
-            otherwise => panic!("Unexpected result: {:?}", otherwise),
-        };
-    }
-
-    #[test]
-    fn test_parse_debug_info_offset_32() {
-        let section = Section::with_endian(Endian::Little).L32(0x0403_0201);
-        let buf = section.get_contents().unwrap();
-        let buf = &mut EndianSlice::new(&buf, LittleEndian);
-
-        match parse_debug_info_offset(buf, Format::Dwarf32) {
-            Ok(val) => assert_eq!(val, DebugInfoOffset(0x0403_0201)),
-            otherwise => panic!("Unexpected result: {:?}", otherwise),
-        };
-    }
-
-    #[test]
-    fn test_parse_debug_info_offset_32_incomplete() {
-        let buf = [0x01, 0x02];
-        let buf = &mut EndianSlice::new(&buf, LittleEndian);
-
-        match parse_debug_info_offset(buf, Format::Dwarf32) {
-            Err(Error::UnexpectedEof(_)) => {}
-            otherwise => panic!("Unexpected result: {:?}", otherwise),
-        };
-    }
-
-    #[test]
-    #[cfg(target_pointer_width = "64")]
-    fn test_parse_debug_info_offset_64() {
-        let section = Section::with_endian(Endian::Little).L64(0x0807_0605_0403_0201);
-        let buf = section.get_contents().unwrap();
-        let buf = &mut EndianSlice::new(&buf, LittleEndian);
-
-        match parse_debug_info_offset(buf, Format::Dwarf64) {
-            Ok(val) => assert_eq!(val, DebugInfoOffset(0x0807_0605_0403_0201)),
-            otherwise => panic!("Unexpected result: {:?}", otherwise),
-        };
-    }
-
-    #[test]
-    fn test_parse_debug_info_offset_64_incomplete() {
-        let buf = [0x01, 0x02];
-        let buf = &mut EndianSlice::new(&buf, LittleEndian);
-
-        match parse_debug_info_offset(buf, Format::Dwarf64) {
-            Err(Error::UnexpectedEof(_)) => {}
-            otherwise => panic!("Unexpected result: {:?}", otherwise),
-        };
-    }
-
-    #[test]
     #[cfg(target_pointer_width = "64")]
     fn test_units() {
         let expected_rest = &[1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -3430,7 +3270,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0x0102_0304_0506_0708),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let mut unit32 = UnitHeader {
@@ -3442,7 +3283,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0x0807_0605),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3463,7 +3305,7 @@ mod tests {
         let buf = [0x02, 0x00, 0x00, 0x00, 0xab, 0xcd];
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
-        match parse_unit_header(rest, DebugInfoOffset(0).into()) {
+        match parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)) {
             Err(Error::UnknownVersion(0xcdab)) => {}
             otherwise => panic!("Unexpected result: {:?}", otherwise),
         };
@@ -3471,7 +3313,7 @@ mod tests {
         let buf = [0x02, 0x00, 0x00, 0x00, 0x1, 0x0];
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
-        match parse_unit_header(rest, DebugInfoOffset(0).into()) {
+        match parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)) {
             Err(Error::UnknownVersion(1)) => {}
             otherwise => panic!("Unexpected result: {:?}", otherwise),
         };
@@ -3482,7 +3324,7 @@ mod tests {
         let buf = [0x01, 0x00, 0x00, 0x00, 0x04];
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
-        match parse_unit_header(rest, DebugInfoOffset(0).into()) {
+        match parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)) {
             Err(Error::UnexpectedEof(_)) => {}
             otherwise => panic!("Unexpected result: {:?}", otherwise),
         };
@@ -3501,7 +3343,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0x0807_0605),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3511,7 +3354,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3531,7 +3374,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0x0102_0304_0506_0708),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3541,7 +3385,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3560,7 +3404,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0x0807_0605),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3570,7 +3415,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3590,7 +3435,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0x0102_0304_0506_0708),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3600,7 +3446,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3619,7 +3465,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Partial,
             debug_abbrev_offset: DebugAbbrevOffset(0x0807_0605),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3629,7 +3476,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3649,7 +3496,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Partial,
             debug_abbrev_offset: DebugAbbrevOffset(0x0102_0304_0506_0708),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3659,7 +3507,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3678,7 +3526,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Skeleton(DwoId(0x0706_5040_0302_1000)),
             debug_abbrev_offset: DebugAbbrevOffset(0x0807_0605),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3688,7 +3537,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3708,7 +3557,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Skeleton(DwoId(0x0706_5040_0302_1000)),
             debug_abbrev_offset: DebugAbbrevOffset(0x0102_0304_0506_0708),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3718,7 +3568,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3737,7 +3587,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::SplitCompilation(DwoId(0x0706_5040_0302_1000)),
             debug_abbrev_offset: DebugAbbrevOffset(0x0807_0605),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3747,7 +3598,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3767,7 +3618,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::SplitCompilation(DwoId(0x0706_5040_0302_1000)),
             debug_abbrev_offset: DebugAbbrevOffset(0x0102_0304_0506_0708),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3777,51 +3629,10 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
-    }
-
-    #[test]
-    fn test_parse_type_offset_32_ok() {
-        let buf = [0x12, 0x34, 0x56, 0x78, 0x00];
-        let rest = &mut EndianSlice::new(&buf, LittleEndian);
-
-        match parse_type_offset(rest, Format::Dwarf32) {
-            Ok(offset) => {
-                assert_eq!(rest.len(), 1);
-                assert_eq!(UnitOffset(0x7856_3412), offset);
-            }
-            otherwise => panic!("Unexpected result: {:?}", otherwise),
-        }
-    }
-
-    #[test]
-    #[cfg(target_pointer_width = "64")]
-    fn test_parse_type_offset_64_ok() {
-        let buf = [0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xff, 0x00];
-        let rest = &mut EndianSlice::new(&buf, LittleEndian);
-
-        match parse_type_offset(rest, Format::Dwarf64) {
-            Ok(offset) => {
-                assert_eq!(rest.len(), 1);
-                assert_eq!(UnitOffset(0xffde_bc9a_7856_3412), offset);
-            }
-            otherwise => panic!("Unexpected result: {:?}", otherwise),
-        }
-    }
-
-    #[test]
-    fn test_parse_type_offset_incomplete() {
-        
-        let buf = [0xff, 0xff, 0xff];
-        let rest = &mut EndianSlice::new(&buf, LittleEndian);
-
-        match parse_type_offset(rest, Format::Dwarf32) {
-            Err(Error::UnexpectedEof(_)) => {}
-            otherwise => panic!("Unexpected result: {:?}", otherwise),
-        };
     }
 
     #[test]
@@ -3840,7 +3651,8 @@ mod tests {
                 type_offset: UnitOffset(0x7856_3412),
             },
             debug_abbrev_offset: DebugAbbrevOffset(0x0807_0605),
-            unit_offset: DebugTypesOffset(0).into(),
+            section: SectionId::DebugTypes,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3850,7 +3662,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugTypesOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugTypes, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3873,7 +3685,8 @@ mod tests {
                 type_offset: UnitOffset(0x7856_3412_7856_3412),
             },
             debug_abbrev_offset: DebugAbbrevOffset(0x0807_0605),
-            unit_offset: DebugTypesOffset(0).into(),
+            section: SectionId::DebugTypes,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3883,7 +3696,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugTypesOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugTypes, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3905,7 +3718,8 @@ mod tests {
                 type_offset: UnitOffset(0x7856_3412),
             },
             debug_abbrev_offset: DebugAbbrevOffset(0x0807_0605),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3915,7 +3729,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3938,7 +3752,8 @@ mod tests {
                 type_offset: UnitOffset(0x7856_3412_7856_3412),
             },
             debug_abbrev_offset: DebugAbbrevOffset(0x0807_0605),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3948,7 +3763,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -3970,7 +3785,8 @@ mod tests {
                 type_offset: UnitOffset(0x7856_3412),
             },
             debug_abbrev_offset: DebugAbbrevOffset(0x0807_0605),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -3980,7 +3796,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -4003,7 +3819,8 @@ mod tests {
                 type_offset: UnitOffset(0x7856_3412_7856_3412),
             },
             debug_abbrev_offset: DebugAbbrevOffset(0x0807_0605),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(expected_rest, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little)
@@ -4013,7 +3830,7 @@ mod tests {
         let rest = &mut EndianSlice::new(&buf, LittleEndian);
 
         assert_eq!(
-            parse_unit_header(rest, DebugInfoOffset(0).into()),
+            parse_unit_header(rest, SectionId::DebugInfo, UnitSectionOffset(0)),
             Ok(expected_unit)
         );
         assert_eq!(*rest, EndianSlice::new(expected_rest, LittleEndian));
@@ -4223,6 +4040,7 @@ mod tests {
             let (value, expect_udata, expect_sdata) = *test;
             let attribute = Attribute {
                 name: DW_AT_data_member_location,
+                form: constants::DW_FORM_null, 
                 value,
             };
             assert_eq!(attribute.udata_value(), expect_udata);
@@ -4248,7 +4066,8 @@ mod tests {
             7,
             UnitType::Compilation,
             DebugAbbrevOffset(0x0807_0605),
-            DebugInfoOffset(0).into(),
+            SectionId::DebugInfo,
+            UnitSectionOffset(0),
             EndianSlice::new(&[], endian),
         )
     }
@@ -4270,6 +4089,7 @@ mod tests {
 
         let expect = Attribute {
             name: constants::DW_AT_low_pc,
+            form,
             value,
         };
 
@@ -4383,13 +4203,23 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_attribute_udata() {
-        let mut buf = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    fn test_parse_attribute_data16() {
+        let buf = [
+            0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e,
+            0x0f, 0x10, 0x99, 0x99,
+        ];
+        let unit = test_parse_attribute_unit_default();
+        let form = constants::DW_FORM_data16;
+        let value = AttributeValue::Data16(0x100f_0e0d_0c0b_0a09_0807_0605_0403_0201);
+        test_parse_attribute(&buf, 16, &unit, form, value);
+    }
 
-        let bytes_written = {
-            let mut writable = &mut buf[..];
-            leb128::write::unsigned(&mut writable, 4097).expect("should write ok")
-        };
+    #[test]
+    fn test_parse_attribute_udata() {
+        let mut buf = Vec::new();
+        buf.extend_from_slice(Leb128::unsigned(4097).bytes());
+        let bytes_written = buf.len();
+        buf.extend_from_slice(&[0; 10]);
 
         let unit = test_parse_attribute_unit_default();
         let form = constants::DW_FORM_udata;
@@ -4399,12 +4229,10 @@ mod tests {
 
     #[test]
     fn test_parse_attribute_sdata() {
-        let mut buf = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-
-        let bytes_written = {
-            let mut writable = &mut buf[..];
-            leb128::write::signed(&mut writable, -4097).expect("should write ok")
-        };
+        let mut buf = Vec::new();
+        buf.extend_from_slice(Leb128::signed(-4097).bytes());
+        let bytes_written = buf.len();
+        buf.extend_from_slice(&[0; 10]);
 
         let unit = test_parse_attribute_unit_default();
         let form = constants::DW_FORM_sdata;
@@ -4527,12 +4355,10 @@ mod tests {
 
     #[test]
     fn test_parse_attribute_refudata() {
-        let mut buf = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-
-        let bytes_written = {
-            let mut writable = &mut buf[..];
-            leb128::write::unsigned(&mut writable, 4097).expect("should write ok")
-        };
+        let mut buf = Vec::new();
+        buf.extend_from_slice(Leb128::unsigned(4097).bytes());
+        let bytes_written = buf.len();
+        buf.extend_from_slice(&[0; 10]);
 
         let unit = test_parse_attribute_unit_default();
         let form = constants::DW_FORM_ref_udata;
@@ -4676,12 +4502,10 @@ mod tests {
 
     #[test]
     fn test_parse_attribute_strx() {
-        let mut buf = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-
-        let bytes_written = {
-            let mut writable = &mut buf[..];
-            leb128::write::unsigned(&mut writable, 4097).expect("should write ok")
-        };
+        let mut buf = Vec::new();
+        buf.extend_from_slice(Leb128::unsigned(4097).bytes());
+        let bytes_written = buf.len();
+        buf.extend_from_slice(&[0; 10]);
 
         let unit = test_parse_attribute_unit_default();
         let form = constants::DW_FORM_strx;
@@ -4727,12 +4551,10 @@ mod tests {
 
     #[test]
     fn test_parse_attribute_addrx() {
-        let mut buf = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-
-        let bytes_written = {
-            let mut writable = &mut buf[..];
-            leb128::write::unsigned(&mut writable, 4097).expect("should write ok")
-        };
+        let mut buf = Vec::new();
+        buf.extend_from_slice(Leb128::unsigned(4097).bytes());
+        let bytes_written = buf.len();
+        buf.extend_from_slice(&[0; 10]);
 
         let unit = test_parse_attribute_unit_default();
         let form = constants::DW_FORM_addrx;
@@ -4778,12 +4600,10 @@ mod tests {
 
     #[test]
     fn test_parse_attribute_loclistx() {
-        let mut buf = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-
-        let bytes_written = {
-            let mut writable = &mut buf[..];
-            leb128::write::unsigned(&mut writable, 4097).expect("should write ok")
-        };
+        let mut buf = Vec::new();
+        buf.extend_from_slice(Leb128::unsigned(4097).bytes());
+        let bytes_written = buf.len();
+        buf.extend_from_slice(&[0; 10]);
 
         let unit = test_parse_attribute_unit_default();
         let form = constants::DW_FORM_loclistx;
@@ -4793,12 +4613,10 @@ mod tests {
 
     #[test]
     fn test_parse_attribute_rnglistx() {
-        let mut buf = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-
-        let bytes_written = {
-            let mut writable = &mut buf[..];
-            leb128::write::unsigned(&mut writable, 4097).expect("should write ok")
-        };
+        let mut buf = Vec::new();
+        buf.extend_from_slice(Leb128::unsigned(4097).bytes());
+        let bytes_written = buf.len();
+        buf.extend_from_slice(&[0; 10]);
 
         let unit = test_parse_attribute_unit_default();
         let form = constants::DW_FORM_rnglistx;
@@ -4808,14 +4626,11 @@ mod tests {
 
     #[test]
     fn test_parse_attribute_indirect() {
-        let mut buf = [0; 100];
-
-        let bytes_written = {
-            let mut writable = &mut buf[..];
-            leb128::write::unsigned(&mut writable, constants::DW_FORM_udata.0.into())
-                .expect("should write udata")
-                + leb128::write::unsigned(&mut writable, 9_999_999).expect("should write value")
-        };
+        let mut buf = Vec::new();
+        buf.extend_from_slice(Leb128::unsigned(constants::DW_FORM_udata.0.into()).bytes());
+        buf.extend_from_slice(Leb128::unsigned(9_999_999).bytes());
+        let bytes_written = buf.len();
+        buf.extend_from_slice(&[0; 10]);
 
         let unit = test_parse_attribute_unit_default();
         let form = constants::DW_FORM_indirect;
@@ -4830,10 +4645,9 @@ mod tests {
             version: 4,
             address_size: 4,
         };
-        let mut buf = [0; 100];
-        let mut writable = &mut buf[..];
-        leb128::write::unsigned(&mut writable, constants::DW_FORM_implicit_const.0.into())
-            .expect("should write implicit_const");
+        let mut buf = Vec::new();
+        buf.extend_from_slice(Leb128::unsigned(constants::DW_FORM_implicit_const.0.into()).bytes());
+        buf.extend_from_slice(&[0; 10]);
 
         let input = &mut EndianSlice::new(&buf, LittleEndian);
         let spec =
@@ -4844,204 +4658,14 @@ mod tests {
         );
     }
 
-    #[test]
-    fn test_attrs_iter() {
-        let encoding = Encoding {
-            format: Format::Dwarf32,
-            version: 4,
-            address_size: 4,
-        };
-        let unit = UnitHeader::new(
-            encoding,
-            7,
-            UnitType::Compilation,
-            DebugAbbrevOffset(0x0807_0605),
-            DebugInfoOffset(0).into(),
-            EndianSlice::new(&[], LittleEndian),
-        );
-
-        let abbrev = Abbreviation::new(
-            42,
-            constants::DW_TAG_subprogram,
-            constants::DW_CHILDREN_yes,
-            vec![
-                AttributeSpecification::new(constants::DW_AT_name, constants::DW_FORM_string, None),
-                AttributeSpecification::new(constants::DW_AT_low_pc, constants::DW_FORM_addr, None),
-                AttributeSpecification::new(
-                    constants::DW_AT_high_pc,
-                    constants::DW_FORM_addr,
-                    None,
-                ),
-            ]
-            .into(),
-        );
-
-        
-        let buf = [
-            0x66, 0x6f, 0x6f, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x39, 0x05, 0x00, 0x00, 0xaa, 0xaa,
-            0xaa, 0xaa,
-        ];
-
-        let entry = DebuggingInformationEntry {
-            offset: UnitOffset(0),
-            attrs_slice: EndianSlice::new(&buf, LittleEndian),
-            attrs_len: Cell::new(None),
-            abbrev: &abbrev,
-            unit: &unit,
-        };
-
-        let mut attrs = AttrsIter {
-            input: EndianSlice::new(&buf, LittleEndian),
-            attributes: abbrev.attributes(),
-            entry: &entry,
-        };
-
-        match attrs.next() {
-            Ok(Some(attr)) => {
-                assert_eq!(
-                    attr,
-                    Attribute {
-                        name: constants::DW_AT_name,
-                        value: AttributeValue::String(EndianSlice::new(b"foo", LittleEndian)),
-                    }
-                );
-            }
-            otherwise => {
-                panic!("Unexpected parse result = {:#?}", otherwise);
-            }
-        }
-
-        assert!(entry.attrs_len.get().is_none());
-
-        match attrs.next() {
-            Ok(Some(attr)) => {
-                assert_eq!(
-                    attr,
-                    Attribute {
-                        name: constants::DW_AT_low_pc,
-                        value: AttributeValue::Addr(0x2a),
-                    }
-                );
-            }
-            otherwise => {
-                panic!("Unexpected parse result = {:#?}", otherwise);
-            }
-        }
-
-        assert!(entry.attrs_len.get().is_none());
-
-        match attrs.next() {
-            Ok(Some(attr)) => {
-                assert_eq!(
-                    attr,
-                    Attribute {
-                        name: constants::DW_AT_high_pc,
-                        value: AttributeValue::Addr(0x539),
-                    }
-                );
-            }
-            otherwise => {
-                panic!("Unexpected parse result = {:#?}", otherwise);
-            }
-        }
-
-        assert!(entry.attrs_len.get().is_none());
-
-        assert!(attrs.next().expect("should parse next").is_none());
-        assert!(entry.attrs_len.get().is_some());
-        assert_eq!(
-            entry.attrs_len.get().expect("should have entry.attrs_len"),
-            buf.len() - 4
-        )
-    }
-
-    #[test]
-    fn test_attrs_iter_incomplete() {
-        let encoding = Encoding {
-            format: Format::Dwarf32,
-            version: 4,
-            address_size: 4,
-        };
-        let unit = UnitHeader::new(
-            encoding,
-            7,
-            UnitType::Compilation,
-            DebugAbbrevOffset(0x0807_0605),
-            DebugInfoOffset(0).into(),
-            EndianSlice::new(&[], LittleEndian),
-        );
-
-        let abbrev = Abbreviation::new(
-            42,
-            constants::DW_TAG_subprogram,
-            constants::DW_CHILDREN_yes,
-            vec![
-                AttributeSpecification::new(constants::DW_AT_name, constants::DW_FORM_string, None),
-                AttributeSpecification::new(constants::DW_AT_low_pc, constants::DW_FORM_addr, None),
-                AttributeSpecification::new(
-                    constants::DW_AT_high_pc,
-                    constants::DW_FORM_addr,
-                    None,
-                ),
-            ]
-            .into(),
-        );
-
-        
-        let buf = [0x66, 0x6f, 0x6f, 0x00];
-
-        let entry = DebuggingInformationEntry {
-            offset: UnitOffset(0),
-            attrs_slice: EndianSlice::new(&buf, LittleEndian),
-            attrs_len: Cell::new(None),
-            abbrev: &abbrev,
-            unit: &unit,
-        };
-
-        let mut attrs = AttrsIter {
-            input: EndianSlice::new(&buf, LittleEndian),
-            attributes: abbrev.attributes(),
-            entry: &entry,
-        };
-
-        match attrs.next() {
-            Ok(Some(attr)) => {
-                assert_eq!(
-                    attr,
-                    Attribute {
-                        name: constants::DW_AT_name,
-                        value: AttributeValue::String(EndianSlice::new(b"foo", LittleEndian)),
-                    }
-                );
-            }
-            otherwise => {
-                panic!("Unexpected parse result = {:#?}", otherwise);
-            }
-        }
-
-        assert!(entry.attrs_len.get().is_none());
-
-        
-        assert!(attrs.next().is_err());
-        assert!(entry.attrs_len.get().is_none());
-
-        
-        assert!(attrs.next().is_err());
-        assert!(attrs.next().is_err());
-        assert!(attrs.next().is_err());
-        assert!(attrs.next().is_err());
-        assert!(entry.attrs_len.get().is_none());
-    }
-
     fn assert_entry_name<Endian>(
-        entry: &DebuggingInformationEntry<'_, '_, EndianSlice<'_, Endian>>,
+        entry: &DebuggingInformationEntry<EndianSlice<'_, Endian>>,
         name: &str,
     ) where
         Endian: Endianity,
     {
         let value = entry
             .attr_value(constants::DW_AT_name)
-            .expect("Should have parsed the name attribute")
             .expect("Should have found the name attribute");
 
         assert_eq!(
@@ -5050,10 +4674,8 @@ mod tests {
         );
     }
 
-    fn assert_current_name<Endian>(
-        cursor: &EntriesCursor<'_, '_, EndianSlice<'_, Endian>>,
-        name: &str,
-    ) where
+    fn assert_current_name<Endian>(cursor: &EntriesCursor<'_, EndianSlice<'_, Endian>>, name: &str)
+    where
         Endian: Endianity,
     {
         let entry = cursor.current().expect("Should have an entry result");
@@ -5061,50 +4683,45 @@ mod tests {
     }
 
     fn assert_next_entry<Endian>(
-        cursor: &mut EntriesCursor<'_, '_, EndianSlice<'_, Endian>>,
+        cursor: &mut EntriesCursor<'_, EndianSlice<'_, Endian>>,
         name: &str,
     ) where
         Endian: Endianity,
     {
-        cursor
-            .next_entry()
-            .expect("Should parse next entry")
-            .expect("Should have an entry");
+        assert!(cursor.next_entry().expect("Should parse next entry"));
         assert_current_name(cursor, name);
     }
 
-    fn assert_next_entry_null<Endian>(cursor: &mut EntriesCursor<'_, '_, EndianSlice<'_, Endian>>)
+    fn assert_next_entry_null<Endian>(cursor: &mut EntriesCursor<'_, EndianSlice<'_, Endian>>)
     where
         Endian: Endianity,
     {
-        cursor
-            .next_entry()
-            .expect("Should parse next entry")
-            .expect("Should have an entry");
+        assert!(cursor.next_entry().expect("Should parse next entry"));
         assert!(cursor.current().is_none());
     }
 
     fn assert_next_dfs<Endian>(
-        cursor: &mut EntriesCursor<'_, '_, EndianSlice<'_, Endian>>,
+        cursor: &mut EntriesCursor<'_, EndianSlice<'_, Endian>>,
         name: &str,
         depth: isize,
     ) where
         Endian: Endianity,
     {
         {
-            let (val, entry) = cursor
+            let entry = cursor
                 .next_dfs()
                 .expect("Should parse next dfs")
                 .expect("Should not be done with traversal");
-            assert_eq!(val, depth);
+            assert_eq!(entry.depth(), depth);
             assert_entry_name(entry, name);
         }
         assert_current_name(cursor, name);
     }
 
     fn assert_next_sibling<Endian>(
-        cursor: &mut EntriesCursor<'_, '_, EndianSlice<'_, Endian>>,
+        cursor: &mut EntriesCursor<'_, EndianSlice<'_, Endian>>,
         name: &str,
+        depth: isize,
     ) where
         Endian: Endianity,
     {
@@ -5113,28 +4730,10 @@ mod tests {
                 .next_sibling()
                 .expect("Should parse next sibling")
                 .expect("Should not be done with traversal");
+            assert_eq!(entry.depth(), depth);
             assert_entry_name(entry, name);
         }
         assert_current_name(cursor, name);
-    }
-
-    fn assert_valid_sibling_ptr<Endian>(cursor: &EntriesCursor<'_, '_, EndianSlice<'_, Endian>>)
-    where
-        Endian: Endianity,
-    {
-        let sibling_ptr = cursor
-            .current()
-            .expect("Should have current entry")
-            .attr_value(constants::DW_AT_sibling);
-        match sibling_ptr {
-            Ok(Some(AttributeValue::UnitRef(offset))) => {
-                cursor
-                    .unit
-                    .range_from(offset..)
-                    .expect("Sibling offset should be valid");
-            }
-            _ => panic!("Invalid sibling pointer {:?}", sibling_ptr),
-        }
     }
 
     fn entries_cursor_tests_abbrev_buf() -> Vec<u8> {
@@ -5182,7 +4781,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(&entries_buf, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little).unit(&mut unit);
@@ -5208,7 +4808,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(&entries_buf, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little).unit(&mut unit);
@@ -5233,18 +4834,11 @@ mod tests {
         assert_next_entry(&mut cursor, "001");
         assert_next_entry(&mut cursor, "002");
 
-        {
-            
-            cursor
-                .next_entry()
-                .expect("Should parse next entry")
-                .expect("Should have an entry");
-            let entry = cursor.current().expect("Should have an entry result");
-            assert!(entry.attrs().next().is_err());
-        }
+        
+        assert!(cursor.next_entry().is_err());
 
-        assert!(cursor.next_entry().is_err());
-        assert!(cursor.next_entry().is_err());
+        
+        assert!(!cursor.next_entry().expect("Should parse next entry"));
     }
 
     #[test]
@@ -5288,10 +4882,7 @@ mod tests {
         assert_next_entry_null(&mut cursor);
         assert_next_entry_null(&mut cursor);
 
-        assert!(cursor
-            .next_entry()
-            .expect("Should parse next entry")
-            .is_none());
+        assert!(!cursor.next_entry().expect("Should parse next entry"));
         assert!(cursor.current().is_none());
     }
 
@@ -5317,14 +4908,14 @@ mod tests {
 
         assert_next_dfs(&mut cursor, "001", 0);
         assert_next_dfs(&mut cursor, "002", 1);
-        assert_next_dfs(&mut cursor, "003", 1);
-        assert_next_dfs(&mut cursor, "004", -1);
-        assert_next_dfs(&mut cursor, "005", 1);
-        assert_next_dfs(&mut cursor, "006", 0);
-        assert_next_dfs(&mut cursor, "007", -1);
-        assert_next_dfs(&mut cursor, "008", 1);
-        assert_next_dfs(&mut cursor, "009", 1);
-        assert_next_dfs(&mut cursor, "010", -2);
+        assert_next_dfs(&mut cursor, "003", 2);
+        assert_next_dfs(&mut cursor, "004", 1);
+        assert_next_dfs(&mut cursor, "005", 2);
+        assert_next_dfs(&mut cursor, "006", 2);
+        assert_next_dfs(&mut cursor, "007", 1);
+        assert_next_dfs(&mut cursor, "008", 2);
+        assert_next_dfs(&mut cursor, "009", 3);
+        assert_next_dfs(&mut cursor, "010", 1);
 
         assert!(cursor.next_dfs().expect("Should parse next dfs").is_none());
         assert!(cursor.current().is_none());
@@ -5358,16 +4949,18 @@ mod tests {
 
         
 
-        assert_next_sibling(&mut cursor, "004");
-        assert_next_sibling(&mut cursor, "007");
-        assert_next_sibling(&mut cursor, "010");
+        assert_next_sibling(&mut cursor, "004", 1);
+        assert_next_sibling(&mut cursor, "007", 1);
+        assert_next_sibling(&mut cursor, "010", 1);
 
         
 
-        assert!(cursor
-            .next_sibling()
-            .expect("Should parse next sibling")
-            .is_none());
+        assert!(
+            cursor
+                .next_sibling()
+                .expect("Should parse next sibling")
+                .is_none()
+        );
         assert!(cursor.current().is_none());
     }
 
@@ -5399,37 +4992,47 @@ mod tests {
 
         
 
-        assert_next_sibling(&mut cursor, "004");
-        assert_next_dfs(&mut cursor, "005", 1);
-        assert_next_sibling(&mut cursor, "006");
-        assert!(cursor
-            .next_sibling()
-            .expect("Should parse next sibling")
-            .is_none());
-        assert!(cursor
-            .next_sibling()
-            .expect("Should parse next sibling")
-            .is_none());
-        assert!(cursor
-            .next_sibling()
-            .expect("Should parse next sibling")
-            .is_none());
-        assert!(cursor
-            .next_sibling()
-            .expect("Should parse next sibling")
-            .is_none());
+        assert_next_sibling(&mut cursor, "004", 1);
+        assert_next_dfs(&mut cursor, "005", 2);
+        assert_next_sibling(&mut cursor, "006", 2);
+        assert!(
+            cursor
+                .next_sibling()
+                .expect("Should parse next sibling")
+                .is_none()
+        );
+        assert!(
+            cursor
+                .next_sibling()
+                .expect("Should parse next sibling")
+                .is_none()
+        );
+        assert!(
+            cursor
+                .next_sibling()
+                .expect("Should parse next sibling")
+                .is_none()
+        );
+        assert!(
+            cursor
+                .next_sibling()
+                .expect("Should parse next sibling")
+                .is_none()
+        );
 
         
 
-        assert_next_dfs(&mut cursor, "007", -1);
-        assert_next_sibling(&mut cursor, "010");
+        assert_next_dfs(&mut cursor, "007", 1);
+        assert_next_sibling(&mut cursor, "010", 1);
 
         
 
-        assert!(cursor
-            .next_sibling()
-            .expect("Should parse next sibling")
-            .is_none());
+        assert!(
+            cursor
+                .next_sibling()
+                .expect("Should parse next sibling")
+                .is_none()
+        );
         assert!(cursor.current().is_none());
     }
 
@@ -5499,7 +5102,7 @@ mod tests {
     }
 
     fn test_cursor_next_sibling_with_ptr(
-        cursor: &mut EntriesCursor<'_, '_, EndianSlice<'_, LittleEndian>>,
+        cursor: &mut EntriesCursor<'_, EndianSlice<'_, LittleEndian>>,
     ) {
         assert_next_dfs(cursor, "001", 0);
 
@@ -5509,17 +5112,18 @@ mod tests {
 
         
 
-        assert_valid_sibling_ptr(cursor);
-        assert_next_sibling(cursor, "004");
-        assert_next_sibling(cursor, "006");
-        assert_next_sibling(cursor, "010");
+        assert_next_sibling(cursor, "004", 1);
+        assert_next_sibling(cursor, "006", 1);
+        assert_next_sibling(cursor, "010", 1);
 
         
 
-        assert!(cursor
-            .next_sibling()
-            .expect("Should parse next sibling")
-            .is_none());
+        assert!(
+            cursor
+                .next_sibling()
+                .expect("Should parse next sibling")
+                .is_none()
+        );
         assert!(cursor.current().is_none());
     }
 
@@ -5536,7 +5140,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(&[], LittleEndian),
         };
         let header_size = unit.size_of_header();
@@ -5578,7 +5183,8 @@ mod tests {
                 type_offset: UnitOffset(0),
             },
             debug_abbrev_offset: DebugAbbrevOffset(0),
-            unit_offset: DebugTypesOffset(0).into(),
+            section: SectionId::DebugTypes,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(&[], LittleEndian),
         };
         let header_size = unit.size_of_header();
@@ -5630,7 +5236,7 @@ mod tests {
 
         let cursor = unit.entries_at_offset(&abbrevs, UnitOffset(0));
         match cursor {
-            Err(Error::OffsetOutOfBounds) => {}
+            Err(Error::OffsetOutOfBounds(0)) => {}
             otherwise => {
                 panic!("Unexpected parse result = {:#?}", otherwise);
             }
@@ -5691,12 +5297,10 @@ mod tests {
 
     #[test]
     fn test_entries_tree() {
-        fn assert_entry<'input, 'abbrev, 'unit, 'tree, Endian>(
-            node: Result<
-                Option<EntriesTreeNode<'abbrev, 'unit, 'tree, EndianSlice<'input, Endian>>>,
-            >,
+        fn assert_entry<'input, 'abbrev, 'tree, Endian>(
+            node: Result<Option<EntriesTreeNode<'abbrev, 'tree, EndianSlice<'input, Endian>>>>,
             name: &str,
-        ) -> EntriesTreeIter<'abbrev, 'unit, 'tree, EndianSlice<'input, Endian>>
+        ) -> EntriesTreeIter<'abbrev, 'tree, EndianSlice<'input, Endian>>
         where
             Endian: Endianity,
         {
@@ -5708,7 +5312,7 @@ mod tests {
         }
 
         fn assert_null<E: Endianity>(
-            node: Result<Option<EntriesTreeNode<'_, '_, '_, EndianSlice<'_, E>>>>,
+            node: Result<Option<EntriesTreeNode<'_, '_, EndianSlice<'_, E>>>>,
         ) {
             match node {
                 Ok(None) => {}
@@ -5731,7 +5335,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(&[], LittleEndian),
         };
         let header_size = unit.size_of_header();
@@ -5818,7 +5423,7 @@ mod tests {
     #[test]
     fn test_entries_raw() {
         fn assert_abbrev<'abbrev, Endian>(
-            entries: &mut EntriesRaw<'abbrev, '_, EndianSlice<'_, Endian>>,
+            entries: &mut EntriesRaw<'abbrev, EndianSlice<'_, Endian>>,
             tag: DwTag,
         ) -> &'abbrev Abbreviation
         where
@@ -5832,7 +5437,7 @@ mod tests {
             abbrev
         }
 
-        fn assert_null<Endian>(entries: &mut EntriesRaw<'_, '_, EndianSlice<'_, Endian>>)
+        fn assert_null<Endian>(entries: &mut EntriesRaw<'_, EndianSlice<'_, Endian>>)
         where
             Endian: Endianity,
         {
@@ -5845,7 +5450,7 @@ mod tests {
         }
 
         fn assert_attr<Endian>(
-            entries: &mut EntriesRaw<'_, '_, EndianSlice<'_, Endian>>,
+            entries: &mut EntriesRaw<'_, EndianSlice<'_, Endian>>,
             spec: Option<AttributeSpecification>,
             name: DwAt,
             value: &str,
@@ -5896,7 +5501,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(&entries_buf, LittleEndian),
         };
         let section = Section::with_endian(Endian::Little).unit(&mut unit);
@@ -5967,7 +5573,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(entries, LittleEndian),
         };
         Section::with_endian(Endian::Little)
@@ -6019,7 +5626,8 @@ mod tests {
                 type_offset: UnitOffset(0),
             },
             debug_abbrev_offset: DebugAbbrevOffset(0),
-            unit_offset: DebugTypesOffset(0).into(),
+            section: SectionId::DebugTypes,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(entries, LittleEndian),
         };
         Section::with_endian(Endian::Little)
@@ -6069,7 +5677,8 @@ mod tests {
             unit_length: 0,
             unit_type: UnitType::Compilation,
             debug_abbrev_offset: DebugAbbrevOffset(0),
-            unit_offset: DebugInfoOffset(0).into(),
+            section: SectionId::DebugInfo,
+            unit_offset: UnitSectionOffset(0),
             entries_buf: EndianSlice::new(&[], LittleEndian),
         };
         unit.encoding.format = Format::Dwarf32;

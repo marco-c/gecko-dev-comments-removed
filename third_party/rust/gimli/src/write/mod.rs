@@ -58,11 +58,15 @@
 
 
 
-use std::error;
-use std::fmt;
-use std::result;
+
+use core::error;
+use core::fmt;
+use core::result;
 
 use crate::constants;
+
+type FnvIndexMap<T, V> = indexmap::IndexMap<T, V, fnv::FnvBuildHasher>;
+type FnvIndexSet<T> = indexmap::IndexSet<T, fnv::FnvBuildHasher>;
 
 mod endian_vec;
 pub use self::endian_vec::*;
@@ -283,20 +287,6 @@ pub enum Address {
 }
 
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Reference {
-    
-    
-    
-    
-    Symbol(usize),
-    
-    
-    
-    Entry(UnitId, UnitEntryId),
-}
-
-
 #[cfg(not(debug_assertions))]
 type BaseId = ();
 
@@ -307,7 +297,7 @@ struct BaseId(usize);
 #[cfg(debug_assertions)]
 impl Default for BaseId {
     fn default() -> Self {
-        use std::sync::atomic;
+        use core::sync::atomic;
         static BASE_ID: atomic::AtomicUsize = atomic::AtomicUsize::new(0);
         BaseId(BASE_ID.fetch_add(1, atomic::Ordering::Relaxed))
     }
@@ -318,13 +308,13 @@ mod convert {
     use super::*;
     use crate::read;
 
-    pub(crate) use super::unit::convert::*;
-
     
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum ConvertError {
         
         Read(read::Error),
+        
+        Write(Error),
         
         UnsupportedAttributeValue,
         
@@ -337,6 +327,12 @@ mod convert {
         UnsupportedLineInstruction,
         
         UnsupportedLineStringForm,
+        
+        MissingLineEndSequence,
+        
+        MissingCompilationName,
+        
+        MissingCompilationDirectory,
         
         InvalidFileIndex,
         
@@ -368,6 +364,7 @@ mod convert {
             use self::ConvertError::*;
             match *self {
                 Read(ref e) => e.fmt(f),
+                Write(ref e) => e.fmt(f),
                 UnsupportedAttributeValue => {
                     write!(f, "Writing of this attribute value is not implemented yet.")
                 }
@@ -388,6 +385,14 @@ mod convert {
                     f,
                     "Writing this form of line string is not implemented yet."
                 ),
+                MissingLineEndSequence => write!(
+                    f,
+                    "A `DW_LNE_end_sequence` instruction was missing at the end of a sequence."
+                ),
+                MissingCompilationName => write!(f, "The name of the compilation unit is missing."),
+                MissingCompilationDirectory => {
+                    write!(f, "The path of the compilation directory is missing.")
+                }
                 InvalidFileIndex => write!(f, "A `.debug_line` file index is invalid."),
                 InvalidDirectoryIndex => write!(f, "A `.debug_line` directory index is invalid."),
                 InvalidLineBase => write!(f, "A `.debug_line` line base is invalid."),
@@ -418,6 +423,12 @@ mod convert {
     impl From<read::Error> for ConvertError {
         fn from(e: read::Error) -> Self {
             ConvertError::Read(e)
+        }
+    }
+
+    impl From<Error> for ConvertError {
+        fn from(e: Error) -> Self {
+            ConvertError::Write(e)
         }
     }
 

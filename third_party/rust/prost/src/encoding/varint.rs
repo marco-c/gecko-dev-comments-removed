@@ -3,7 +3,7 @@ use core::num::NonZeroU64;
 
 use ::bytes::{Buf, BufMut};
 
-use crate::DecodeError;
+use crate::{error::DecodeErrorKind, DecodeError};
 
 
 
@@ -38,7 +38,7 @@ pub fn decode_varint(buf: &mut impl Buf) -> Result<u64, DecodeError> {
     let bytes = buf.chunk();
     let len = bytes.len();
     if len == 0 {
-        return Err(DecodeError::new("invalid varint"));
+        return Err(DecodeErrorKind::InvalidVarint.into());
     }
 
     let byte = bytes[0];
@@ -143,7 +143,7 @@ fn decode_varint_slice(bytes: &[u8]) -> Result<(u64, usize), DecodeError> {
 
     
     
-    Err(DecodeError::new("invalid varint"))
+    Err(DecodeErrorKind::InvalidVarint.into())
 }
 
 
@@ -163,14 +163,14 @@ fn decode_varint_slow(buf: &mut impl Buf) -> Result<u64, DecodeError> {
             
             
             if count == 9 && byte >= 0x02 {
-                return Err(DecodeError::new("invalid varint"));
+                return Err(DecodeErrorKind::InvalidVarint.into());
             } else {
                 return Ok(value);
             }
         }
     }
 
-    Err(DecodeError::new("invalid varint"))
+    Err(DecodeErrorKind::InvalidVarint.into())
 }
 
 #[cfg(test)]
@@ -196,6 +196,10 @@ mod test {
             let mut encoded_copy = encoded;
             let roundtrip_value = decode_varint(&mut encoded_copy).expect("decoding failed");
             assert_eq!(value, roundtrip_value);
+
+            let (roundtrip_value, advance) = decode_varint_slice(encoded).expect("decoding failed");
+            assert_eq!(value, roundtrip_value);
+            assert_eq!(encoded.len(), advance);
 
             let mut encoded_copy = encoded;
             let roundtrip_value =

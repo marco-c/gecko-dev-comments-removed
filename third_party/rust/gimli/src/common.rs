@@ -149,6 +149,10 @@ pub struct DebugMacinfoOffset<T = usize>(pub T);
 pub struct DebugMacroOffset<T = usize>(pub T);
 
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DebugNamesOffset<T = usize>(pub T);
+
+
 
 
 
@@ -212,45 +216,11 @@ impl<T> From<T> for EhFrameOffset<T> {
 }
 
 
+
+
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Ord, PartialOrd, Hash)]
-pub enum UnitSectionOffset<T = usize> {
-    
-    DebugInfoOffset(DebugInfoOffset<T>),
-    
-    DebugTypesOffset(DebugTypesOffset<T>),
-}
-
-impl<T> From<DebugInfoOffset<T>> for UnitSectionOffset<T> {
-    fn from(offset: DebugInfoOffset<T>) -> Self {
-        UnitSectionOffset::DebugInfoOffset(offset)
-    }
-}
-
-impl<T> From<DebugTypesOffset<T>> for UnitSectionOffset<T> {
-    fn from(offset: DebugTypesOffset<T>) -> Self {
-        UnitSectionOffset::DebugTypesOffset(offset)
-    }
-}
-
-impl<T> UnitSectionOffset<T>
-where
-    T: Clone,
-{
-    
-    pub fn as_debug_info_offset(&self) -> Option<DebugInfoOffset<T>> {
-        match self {
-            UnitSectionOffset::DebugInfoOffset(offset) => Some(offset.clone()),
-            UnitSectionOffset::DebugTypesOffset(_) => None,
-        }
-    }
-    
-    pub fn as_debug_types_offset(&self) -> Option<DebugTypesOffset<T>> {
-        match self {
-            UnitSectionOffset::DebugInfoOffset(_) => None,
-            UnitSectionOffset::DebugTypesOffset(offset) => Some(offset.clone()),
-        }
-    }
-}
+pub struct UnitSectionOffset<T = usize>(pub T);
 
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Ord, PartialOrd, Hash)]
@@ -283,6 +253,8 @@ pub enum SectionId {
     DebugMacinfo,
     
     DebugMacro,
+    
+    DebugNames,
     
     DebugPubNames,
     
@@ -319,6 +291,7 @@ impl SectionId {
             SectionId::DebugLocLists => ".debug_loclists",
             SectionId::DebugMacinfo => ".debug_macinfo",
             SectionId::DebugMacro => ".debug_macro",
+            SectionId::DebugNames => ".debug_names",
             SectionId::DebugPubNames => ".debug_pubnames",
             SectionId::DebugPubTypes => ".debug_pubtypes",
             SectionId::DebugRanges => ".debug_ranges",
@@ -385,17 +358,12 @@ pub struct DwoId(pub u64);
 
 
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DwarfFileType {
     
+    #[default]
     Main,
     
     Dwo,
     
-}
-
-impl Default for DwarfFileType {
-    fn default() -> Self {
-        DwarfFileType::Main
-    }
 }

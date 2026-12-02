@@ -35,17 +35,18 @@ impl Dwarf {
 
     
     pub fn write<W: Writer>(&mut self, sections: &mut Sections<W>) -> Result<()> {
-        let line_strings = self.line_strings.write(&mut sections.debug_line_str)?;
-        let strings = self.strings.write(&mut sections.debug_str)?;
-        self.units.write(sections, &line_strings, &strings)?;
+        self.units
+            .write(sections, &mut self.line_strings, &mut self.strings)?;
         for line_program in &self.line_programs {
             line_program.write(
                 &mut sections.debug_line,
                 line_program.encoding(),
-                &line_strings,
-                &strings,
+                &mut self.line_strings,
+                &mut self.strings,
             )?;
         }
+        self.line_strings.write(&mut sections.debug_line_str)?;
+        self.strings.write(&mut sections.debug_str)?;
         Ok(())
     }
 
@@ -86,9 +87,6 @@ impl DwarfUnit {
 
     
     pub fn write<W: Writer>(&mut self, sections: &mut Sections<W>) -> Result<()> {
-        let line_strings = self.line_strings.write(&mut sections.debug_line_str)?;
-        let strings = self.strings.write(&mut sections.debug_str)?;
-
         let abbrev_offset = sections.debug_abbrev.offset();
         let mut abbrevs = AbbreviationTable::default();
 
@@ -96,15 +94,17 @@ impl DwarfUnit {
             sections,
             abbrev_offset,
             &mut abbrevs,
-            &line_strings,
-            &strings,
+            &mut self.line_strings,
+            &mut self.strings,
         )?;
         
-        assert!(sections.debug_info_refs.is_empty());
-        assert!(sections.debug_loc_refs.is_empty());
-        assert!(sections.debug_loclists_refs.is_empty());
+        assert!(sections.debug_info_fixups.is_empty());
+        assert!(sections.debug_loc_fixups.is_empty());
+        assert!(sections.debug_loclists_fixups.is_empty());
 
         abbrevs.write(&mut sections.debug_abbrev)?;
+        self.line_strings.write(&mut sections.debug_line_str)?;
+        self.strings.write(&mut sections.debug_str)?;
         Ok(())
     }
 
@@ -117,8 +117,11 @@ impl DwarfUnit {
 #[cfg(feature = "read")]
 pub(crate) mod convert {
     use super::*;
+    use crate::common::LineEncoding;
     use crate::read::{self, Reader};
-    use crate::write::{Address, ConvertResult};
+    use crate::write::{
+        Address, ConvertLineProgram, ConvertResult, ConvertUnitSection, FilterUnitSection,
+    };
 
     impl Dwarf {
         
@@ -128,21 +131,147 @@ pub(crate) mod convert {
         
         
         
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
         pub fn from<R: Reader<Offset = usize>>(
-            dwarf: &read::Dwarf<R>,
+            from_dwarf: &read::Dwarf<R>,
             convert_address: &dyn Fn(u64) -> Option<Address>,
         ) -> ConvertResult<Dwarf> {
-            let mut line_strings = LineStringTable::default();
-            let mut strings = StringTable::default();
-            let units = UnitTable::from(dwarf, &mut line_strings, &mut strings, convert_address)?;
+            let mut dwarf = Dwarf::default();
+            let mut convert = dwarf.convert(from_dwarf)?;
+            while let Some((mut unit, root_entry)) = convert.read_unit()? {
+                unit.convert(root_entry, convert_address)?;
+            }
             
-            let line_programs = Vec::new();
-            Ok(Dwarf {
-                units,
-                line_programs,
-                line_strings,
-                strings,
-            })
+            Ok(dwarf)
+        }
+
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        pub fn convert<'a, R: Reader<Offset = usize>>(
+            &'a mut self,
+            dwarf: &'a read::Dwarf<R>,
+        ) -> ConvertResult<ConvertUnitSection<'a, R>> {
+            ConvertUnitSection::new(dwarf, self)
+        }
+
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        pub fn convert_with_filter<'a, R: Reader<Offset = usize>>(
+            &'a mut self,
+            filter: FilterUnitSection<'a, R>,
+        ) -> ConvertResult<ConvertUnitSection<'a, R>> {
+            ConvertUnitSection::new_with_filter(self, filter)
+        }
+
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        pub fn read_line_program<'a, R: Reader<Offset = usize>>(
+            &'a mut self,
+            dwarf: &'a read::Dwarf<R>,
+            program: read::IncompleteLineProgram<R>,
+            encoding: Option<Encoding>,
+            line_encoding: Option<LineEncoding>,
+        ) -> ConvertResult<ConvertLineProgram<'a, R>> {
+            ConvertLineProgram::new(
+                dwarf,
+                program,
+                None,
+                encoding,
+                line_encoding,
+                &mut self.line_strings,
+                &mut self.strings,
+            )
         }
     }
 }

@@ -2,7 +2,7 @@ use crate::error;
 use crate::strtab;
 use alloc::vec::Vec;
 use core::fmt::{self, Debug};
-use scroll::{ctx, IOread, IOwrite, Pread, Pwrite, SizeWith};
+use scroll::{IOread, IOwrite, Pread, Pwrite, SizeWith, ctx};
 
 
 pub const COFF_SYMBOL_SIZE: usize = 18;

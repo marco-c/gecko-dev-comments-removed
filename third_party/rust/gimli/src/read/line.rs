@@ -112,10 +112,6 @@ impl<R> From<R> for DebugLine<R> {
 }
 
 
-#[deprecated(note = "LineNumberProgram has been renamed to LineProgram, use that instead.")]
-pub type LineNumberProgram<R, Offset> = dyn LineProgram<R, Offset>;
-
-
 
 
 pub trait LineProgram<R, Offset = <R as Reader>::Offset>
@@ -154,10 +150,6 @@ where
         
     }
 }
-
-
-#[deprecated(note = "StateMachine has been renamed to LineRows, use that instead.")]
-pub type StateMachine<R, Program, Offset> = LineRows<R, Program, Offset>;
 
 
 
@@ -257,10 +249,6 @@ where
         }
     }
 }
-
-
-#[deprecated(note = "Opcode has been renamed to LineInstruction, use that instead.")]
-pub type Opcode<R> = LineInstruction<R, <R as Reader>::Offset>;
 
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -517,10 +505,6 @@ where
 }
 
 
-#[deprecated(note = "OpcodesIter has been renamed to LineInstructions, use that instead.")]
-pub type OpcodesIter<R> = LineInstructions<R>;
-
-
 
 
 
@@ -568,10 +552,6 @@ impl<R: Reader> LineInstructions<R> {
         }
     }
 }
-
-
-#[deprecated(note = "LineNumberRow has been renamed to LineRow, use that instead.")]
-pub type LineNumberRow = LineRow;
 
 
 
@@ -967,10 +947,6 @@ pub enum ColumnType {
 }
 
 
-#[deprecated(note = "LineNumberSequence has been renamed to LineSequence, use that instead.")]
-pub type LineNumberSequence<R> = LineSequence<R>;
-
-
 
 
 #[derive(Clone, Debug)]
@@ -983,12 +959,6 @@ pub struct LineSequence<R: Reader> {
     pub end: u64,
     instructions: LineInstructions<R>,
 }
-
-
-#[deprecated(
-    note = "LineNumberProgramHeader has been renamed to LineProgramHeader, use that instead."
-)]
-pub type LineNumberProgramHeader<R, Offset> = LineProgramHeader<R, Offset>;
 
 
 
@@ -1276,7 +1246,7 @@ where
             address_size = rest.read_address_size()?;
             let segment_selector_size = rest.read_u8()?;
             if segment_selector_size != 0 {
-                return Err(Error::UnsupportedSegmentSize);
+                return Err(Error::UnsupportedSegmentSize(segment_selector_size));
             }
         }
 
@@ -1401,12 +1371,6 @@ where
 }
 
 
-#[deprecated(
-    note = "IncompleteLineNumberProgram has been renamed to IncompleteLineProgram, use that instead."
-)]
-pub type IncompleteLineNumberProgram<R, Offset> = IncompleteLineProgram<R, Offset>;
-
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct IncompleteLineProgram<R, Offset = <R as Reader>::Offset>
 where
@@ -1492,12 +1456,6 @@ where
         Ok((program, sequences))
     }
 }
-
-
-#[deprecated(
-    note = "CompleteLineNumberProgram has been renamed to CompleteLineProgram, use that instead."
-)]
-pub type CompleteLineNumberProgram<R, Offset> = CompleteLineProgram<R, Offset>;
 
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1748,10 +1706,10 @@ fn parse_file_v5<R: Reader>(
                 }
             }
             constants::DW_LNCT_MD5 => {
-                if let AttributeValue::Block(mut value) = value {
-                    if value.len().into_u64() == 16 {
-                        md5 = value.read_u8_array()?;
-                    }
+                if let AttributeValue::Block(mut value) = value
+                    && value.len().into_u64() == 16
+                {
+                    md5 = value.read_u8_array()?;
                 }
             }
             constants::DW_LNCT_LLVM_source => {

@@ -19,6 +19,9 @@ type Result<T> = result::Result<T, ()>;
 
 
 
+
+
+
 pub unsafe trait Pod: Copy + 'static {}
 
 
@@ -116,9 +119,14 @@ pub fn slice_from_bytes_mut<T: Pod>(
 
 
 
+
+
+
+
+
 #[inline]
 pub fn slice_from_all_bytes<T: Pod>(data: &[u8]) -> Result<&[T]> {
-    let count = data.len() / mem::size_of::<T>();
+    let count = data.len() / const { size_of_nonzero::<T>() };
     let (slice, tail) = slice_from_bytes(data, count)?;
     if !tail.is_empty() {
         return Err(());
@@ -132,14 +140,25 @@ pub fn slice_from_all_bytes<T: Pod>(data: &[u8]) -> Result<&[T]> {
 
 
 
+
+
+
+
+
 #[inline]
 pub fn slice_from_all_bytes_mut<T: Pod>(data: &mut [u8]) -> Result<&mut [T]> {
-    let count = data.len() / mem::size_of::<T>();
+    let count = data.len() / const { size_of_nonzero::<T>() };
     let (slice, tail) = slice_from_bytes_mut(data, count)?;
     if !tail.is_empty() {
         return Err(());
     }
     Ok(slice)
+}
+
+const fn size_of_nonzero<T>() -> usize {
+    let size = mem::size_of::<T>();
+    assert!(size != 0, "T must not be a zero-sized type");
+    size
 }
 
 

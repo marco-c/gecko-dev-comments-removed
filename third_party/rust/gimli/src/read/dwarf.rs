@@ -4,21 +4,20 @@ use alloc::sync::Arc;
 use crate::common::{
     DebugAddrBase, DebugAddrIndex, DebugInfoOffset, DebugLineStrOffset, DebugLocListsBase,
     DebugLocListsIndex, DebugMacinfoOffset, DebugRngListsBase, DebugRngListsIndex, DebugStrOffset,
-    DebugStrOffsetsBase, DebugStrOffsetsIndex, DebugTypeSignature, DebugTypesOffset, DwarfFileType,
-    DwoId, Encoding, LocationListsOffset, RangeListsOffset, RawRangeListsOffset, SectionId,
-    UnitSectionOffset,
+    DebugStrOffsetsBase, DebugStrOffsetsIndex, DebugTypeSignature, DwarfFileType, DwoId, Encoding,
+    LocationListsOffset, RangeListsOffset, RawRangeListsOffset, SectionId,
 };
 use crate::read::{
     Abbreviations, AbbreviationsCache, AbbreviationsCacheStrategy, AttributeValue, DebugAbbrev,
     DebugAddr, DebugAranges, DebugCuIndex, DebugInfo, DebugInfoUnitHeadersIter, DebugLine,
-    DebugLineStr, DebugLoc, DebugLocLists, DebugMacinfo, DebugMacro, DebugRanges, DebugRngLists,
-    DebugStr, DebugStrOffsets, DebugTuIndex, DebugTypes, DebugTypesUnitHeadersIter,
+    DebugLineStr, DebugLoc, DebugLocLists, DebugMacinfo, DebugMacro, DebugNames, DebugRanges,
+    DebugRngLists, DebugStr, DebugStrOffsets, DebugTuIndex, DebugTypes, DebugTypesUnitHeadersIter,
     DebuggingInformationEntry, EntriesCursor, EntriesRaw, EntriesTree, Error,
     IncompleteLineProgram, IndexSectionId, LocListIter, LocationLists, MacroIter, Range,
     RangeLists, RawLocListIter, RawRngListIter, Reader, ReaderOffset, ReaderOffsetId, Result,
     RngListIter, Section, UnitHeader, UnitIndex, UnitIndexSectionIterator, UnitOffset, UnitType,
 };
-use crate::{constants, DebugMacroOffset};
+use crate::{DebugMacroOffset, constants};
 
 
 
@@ -66,6 +65,8 @@ pub struct DwarfSections<T> {
     
     pub debug_macro: DebugMacro<T>,
     
+    pub debug_names: DebugNames<T>,
+    
     pub debug_str: DebugStr<T>,
     
     pub debug_str_offsets: DebugStrOffsets<T>,
@@ -100,6 +101,7 @@ impl<T> DwarfSections<T> {
             debug_line_str: Section::load(&mut section)?,
             debug_macinfo: Section::load(&mut section)?,
             debug_macro: Section::load(&mut section)?,
+            debug_names: Section::load(&mut section)?,
             debug_str: Section::load(&mut section)?,
             debug_str_offsets: Section::load(&mut section)?,
             debug_types: Section::load(&mut section)?,
@@ -124,6 +126,7 @@ impl<T> DwarfSections<T> {
             debug_line_str: self.debug_line_str.borrow(&mut borrow),
             debug_macinfo: self.debug_macinfo.borrow(&mut borrow),
             debug_macro: self.debug_macro.borrow(&mut borrow),
+            debug_names: self.debug_names.borrow(&mut borrow),
             debug_str: self.debug_str.borrow(&mut borrow),
             debug_str_offsets: self.debug_str_offsets.borrow(&mut borrow),
             debug_types: self.debug_types.borrow(&mut borrow),
@@ -155,12 +158,14 @@ impl<T> DwarfSections<T> {
     
     
     
-    pub fn borrow_with_sup<'a, F, R>(&'a self, sup: &'a Self, mut borrow: F) -> Dwarf<R>
+    pub fn borrow_with_sup<'a, F, R>(&'a self, sup: Option<&'a Self>, mut borrow: F) -> Dwarf<R>
     where
         F: FnMut(&'a T) -> R,
     {
         let mut dwarf = self.borrow(&mut borrow);
-        dwarf.set_sup(sup.borrow(&mut borrow));
+        if let Some(sup) = sup {
+            dwarf.set_sup(sup.borrow(&mut borrow));
+        }
         dwarf
     }
 }
@@ -191,6 +196,9 @@ pub struct Dwarf<R> {
 
     
     pub debug_macro: DebugMacro<R>,
+
+    
+    pub debug_names: DebugNames<R>,
 
     
     pub debug_str: DebugStr<R>,
@@ -259,6 +267,7 @@ impl<T> Dwarf<T> {
             debug_line_str: sections.debug_line_str,
             debug_macinfo: sections.debug_macinfo,
             debug_macro: sections.debug_macro,
+            debug_names: sections.debug_names,
             debug_str: sections.debug_str,
             debug_str_offsets: sections.debug_str_offsets,
             debug_types: sections.debug_types,
@@ -311,6 +320,7 @@ impl<T> Dwarf<T> {
             debug_line_str: self.debug_line_str.borrow(&mut borrow),
             debug_macinfo: self.debug_macinfo.borrow(&mut borrow),
             debug_macro: self.debug_macro.borrow(&mut borrow),
+            debug_names: self.debug_names.borrow(&mut borrow),
             debug_str: self.debug_str.borrow(&mut borrow),
             debug_str_offsets: self.debug_str_offsets.borrow(&mut borrow),
             debug_types: self.debug_types.borrow(&mut borrow),
@@ -347,12 +357,15 @@ impl<R: Reader> Dwarf<R> {
     }
 
     
-    
-    
-    
     #[inline]
     pub fn units(&self) -> DebugInfoUnitHeadersIter<R> {
         self.debug_info.units()
+    }
+
+    
+    #[inline]
+    pub fn unit_header(&self, offset: DebugInfoOffset<R::Offset>) -> Result<UnitHeader<R>> {
+        self.debug_info.header_from_offset(offset)
     }
 
     
@@ -361,9 +374,6 @@ impl<R: Reader> Dwarf<R> {
         Unit::new(self, header)
     }
 
-    
-    
-    
     
     #[inline]
     pub fn type_units(&self) -> DebugTypesUnitHeadersIter<R> {
@@ -435,6 +445,31 @@ impl<R: Reader> Dwarf<R> {
                 let offset = self.string_offset(unit, index)?;
                 self.string(offset)
             }
+            _ => Err(Error::ExpectedStringAttributeValue),
+        }
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    pub fn attr_line_string(&self, attr: AttributeValue<R>) -> Result<R> {
+        match attr {
+            AttributeValue::String(string) => Ok(string),
+            AttributeValue::DebugStrRef(offset) => self.string(offset),
+            AttributeValue::DebugStrRefSup(offset) => self.sup_string(offset),
+            AttributeValue::DebugLineStrRef(offset) => self.line_string(offset),
             _ => Err(Error::ExpectedStringAttributeValue),
         }
     }
@@ -560,26 +595,25 @@ impl<R: Reader> Dwarf<R> {
     pub fn die_ranges(
         &self,
         unit: &Unit<R>,
-        entry: &DebuggingInformationEntry<'_, '_, R>,
+        entry: &DebuggingInformationEntry<R>,
     ) -> Result<RangeIter<R>> {
         let mut low_pc = None;
         let mut high_pc = None;
         let mut size = None;
-        let mut attrs = entry.attrs();
-        while let Some(attr) = attrs.next()? {
+        for attr in entry.attrs() {
             match attr.name() {
                 constants::DW_AT_low_pc => {
                     low_pc = Some(
                         self.attr_address(unit, attr.value())?
-                            .ok_or(Error::UnsupportedAttributeForm)?,
+                            .ok_or(Error::UnsupportedAttributeForm(attr.form()))?,
                     );
                 }
                 constants::DW_AT_high_pc => match attr.value() {
                     AttributeValue::Udata(val) => size = Some(val),
-                    attr => {
+                    value => {
                         high_pc = Some(
-                            self.attr_address(unit, attr)?
-                                .ok_or(Error::UnsupportedAttributeForm)?,
+                            self.attr_address(unit, value)?
+                                .ok_or(Error::UnsupportedAttributeForm(attr.form()))?,
                         );
                     }
                 },
@@ -742,7 +776,7 @@ impl<R: Reader> Dwarf<R> {
             },
             _ => {}
         }
-        err.description().into()
+        format!("{}", err)
     }
 
     
@@ -813,6 +847,12 @@ pub struct DwarfPackageSections<T> {
     
     pub debug_line: DebugLine<T>,
     
+    
+    
+    pub debug_macinfo: DebugMacinfo<T>,
+    
+    pub debug_macro: DebugMacro<T>,
+    
     pub debug_str: DebugStr<T>,
     
     pub debug_str_offsets: DebugStrOffsets<T>,
@@ -847,6 +887,8 @@ impl<T> DwarfPackageSections<T> {
             debug_abbrev: Section::load(&mut section)?,
             debug_info: Section::load(&mut section)?,
             debug_line: Section::load(&mut section)?,
+            debug_macinfo: Section::load(&mut section)?,
+            debug_macro: Section::load(&mut section)?,
             debug_str: Section::load(&mut section)?,
             debug_str_offsets: Section::load(&mut section)?,
             debug_loc: Section::load(&mut section)?,
@@ -869,6 +911,8 @@ impl<T> DwarfPackageSections<T> {
                 debug_abbrev: self.debug_abbrev.borrow(&mut borrow),
                 debug_info: self.debug_info.borrow(&mut borrow),
                 debug_line: self.debug_line.borrow(&mut borrow),
+                debug_macinfo: self.debug_macinfo.borrow(&mut borrow),
+                debug_macro: self.debug_macro.borrow(&mut borrow),
                 debug_str: self.debug_str.borrow(&mut borrow),
                 debug_str_offsets: self.debug_str_offsets.borrow(&mut borrow),
                 debug_loc: self.debug_loc.borrow(&mut borrow),
@@ -898,6 +942,12 @@ pub struct DwarfPackage<R: Reader> {
 
     
     pub debug_line: DebugLine<R>,
+
+    
+    pub debug_macinfo: DebugMacinfo<R>,
+
+    
+    pub debug_macro: DebugMacro<R>,
 
     
     pub debug_str: DebugStr<R>,
@@ -949,6 +999,8 @@ impl<R: Reader> DwarfPackage<R> {
             debug_abbrev: sections.debug_abbrev,
             debug_info: sections.debug_info,
             debug_line: sections.debug_line,
+            debug_macinfo: sections.debug_macinfo,
+            debug_macro: sections.debug_macro,
             debug_str: sections.debug_str,
             debug_str_offsets: sections.debug_str_offsets,
             debug_loc: sections.debug_loc,
@@ -1035,6 +1087,10 @@ impl<R: Reader> DwarfPackage<R> {
         let mut loc_size = 0;
         let mut loclists_offset = 0;
         let mut loclists_size = 0;
+        let mut macinfo_offset = 0;
+        let mut macinfo_size = 0;
+        let mut macro_offset = 0;
+        let mut macro_size = 0;
         let mut str_offsets_offset = 0;
         let mut str_offsets_size = 0;
         let mut rnglists_offset = 0;
@@ -1063,6 +1119,14 @@ impl<R: Reader> DwarfPackage<R> {
                     loclists_offset = section.offset;
                     loclists_size = section.size;
                 }
+                IndexSectionId::DebugMacinfo => {
+                    macinfo_offset = section.offset;
+                    macinfo_size = section.size;
+                }
+                IndexSectionId::DebugMacro => {
+                    macro_offset = section.offset;
+                    macro_size = section.size;
+                }
                 IndexSectionId::DebugStrOffsets => {
                     str_offsets_offset = section.offset;
                     str_offsets_size = section.size;
@@ -1075,9 +1139,6 @@ impl<R: Reader> DwarfPackage<R> {
                     types_offset = section.offset;
                     types_size = section.size;
                 }
-                IndexSectionId::DebugMacro | IndexSectionId::DebugMacinfo => {
-                    
-                }
             }
         }
 
@@ -1088,6 +1149,8 @@ impl<R: Reader> DwarfPackage<R> {
         let debug_loclists = self
             .debug_loclists
             .dwp_range(loclists_offset, loclists_size)?;
+        let debug_macinfo = self.debug_macinfo.dwp_range(macinfo_offset, macinfo_size)?;
+        let debug_macro = self.debug_macro.dwp_range(macro_offset, macro_size)?;
         let debug_str_offsets = self
             .debug_str_offsets
             .dwp_range(str_offsets_offset, str_offsets_size)?;
@@ -1103,8 +1166,7 @@ impl<R: Reader> DwarfPackage<R> {
 
         let debug_aranges = self.empty.clone().into();
         let debug_line_str = self.empty.clone().into();
-        let debug_macinfo = self.empty.clone().into();
-        let debug_macro = self.empty.clone().into();
+        let debug_names = self.empty.clone().into();
 
         Ok(Dwarf {
             debug_abbrev,
@@ -1115,6 +1177,7 @@ impl<R: Reader> DwarfPackage<R> {
             debug_line_str,
             debug_macinfo,
             debug_macro,
+            debug_names,
             debug_str,
             debug_str_offsets,
             debug_types,
@@ -1167,6 +1230,14 @@ where
 
     
     pub dwo_id: Option<DwoId>,
+}
+
+impl<R: Reader> core::ops::Deref for Unit<R> {
+    type Target = UnitHeader<R>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.header
+    }
 }
 
 impl<R: Reader> Unit<R> {
@@ -1223,8 +1294,7 @@ impl<R: Reader> Unit<R> {
             let mut cursor = unit.header.entries(&unit.abbreviations);
             cursor.next_dfs()?;
             let root = cursor.current().ok_or(Error::MissingUnitDie)?;
-            let mut attrs = root.attrs();
-            while let Some(attr) = attrs.next()? {
+            for attr in root.attrs() {
                 match attr.name() {
                     constants::DW_AT_name => {
                         name = Some(attr.value());
@@ -1261,10 +1331,10 @@ impl<R: Reader> Unit<R> {
                         }
                     }
                     constants::DW_AT_GNU_dwo_id => {
-                        if unit.dwo_id.is_none() {
-                            if let AttributeValue::DwoId(dwo_id) = attr.value() {
-                                unit.dwo_id = Some(dwo_id);
-                            }
+                        if unit.dwo_id.is_none()
+                            && let AttributeValue::DwoId(dwo_id) = attr.value()
+                        {
+                            unit.dwo_id = Some(dwo_id);
                         }
                     }
                     _ => {}
@@ -1289,10 +1359,10 @@ impl<R: Reader> Unit<R> {
             )?),
             None => None,
         };
-        if let Some(low_pc_attr) = low_pc_attr {
-            if let Some(addr) = dwarf.attr_address(&unit, low_pc_attr)? {
-                unit.low_pc = addr;
-            }
+        if let Some(low_pc_attr) = low_pc_attr
+            && let Some(addr) = dwarf.attr_address(&unit, low_pc_attr)?
+        {
+            unit.low_pc = addr;
         }
         Ok(unit)
     }
@@ -1309,26 +1379,20 @@ impl<R: Reader> Unit<R> {
     }
 
     
-    pub fn entry(
-        &self,
-        offset: UnitOffset<R::Offset>,
-    ) -> Result<DebuggingInformationEntry<'_, '_, R>> {
+    pub fn entry(&self, offset: UnitOffset<R::Offset>) -> Result<DebuggingInformationEntry<R>> {
         self.header.entry(&self.abbreviations, offset)
     }
 
     
     #[inline]
-    pub fn entries(&self) -> EntriesCursor<'_, '_, R> {
+    pub fn entries(&self) -> EntriesCursor<'_, R> {
         self.header.entries(&self.abbreviations)
     }
 
     
     
     #[inline]
-    pub fn entries_at_offset(
-        &self,
-        offset: UnitOffset<R::Offset>,
-    ) -> Result<EntriesCursor<'_, '_, R>> {
+    pub fn entries_at_offset(&self, offset: UnitOffset<R::Offset>) -> Result<EntriesCursor<'_, R>> {
         self.header.entries_at_offset(&self.abbreviations, offset)
     }
 
@@ -1338,16 +1402,13 @@ impl<R: Reader> Unit<R> {
     pub fn entries_tree(
         &self,
         offset: Option<UnitOffset<R::Offset>>,
-    ) -> Result<EntriesTree<'_, '_, R>> {
+    ) -> Result<EntriesTree<'_, R>> {
         self.header.entries_tree(&self.abbreviations, offset)
     }
 
     
     #[inline]
-    pub fn entries_raw(
-        &self,
-        offset: Option<UnitOffset<R::Offset>>,
-    ) -> Result<EntriesRaw<'_, '_, R>> {
+    pub fn entries_raw(&self, offset: Option<UnitOffset<R::Offset>>) -> Result<EntriesRaw<'_, R>> {
         self.header.entries_raw(&self.abbreviations, offset)
     }
 
@@ -1372,9 +1433,9 @@ impl<R: Reader> Unit<R> {
         entries.next_entry()?;
         let entry = entries.current().ok_or(Error::MissingUnitDie)?;
         if self.header.version() < 5 {
-            entry.attr_value(constants::DW_AT_GNU_dwo_name)
+            Ok(entry.attr_value(constants::DW_AT_GNU_dwo_name))
         } else {
-            entry.attr_value(constants::DW_AT_dwo_name)
+            Ok(entry.attr_value(constants::DW_AT_dwo_name))
         }
     }
 }
@@ -1403,10 +1464,10 @@ impl<'a, R: Reader> Clone for UnitRef<'a, R> {
 impl<'a, R: Reader> Copy for UnitRef<'a, R> {}
 
 impl<'a, R: Reader> core::ops::Deref for UnitRef<'a, R> {
-    type Target = Unit<R>;
+    type Target = &'a Unit<R>;
 
     fn deref(&self) -> &Self::Target {
-        self.unit
+        &self.unit
     }
 }
 
@@ -1511,7 +1572,7 @@ impl<'a, R: Reader> UnitRef<'a, R> {
     
     
     
-    pub fn die_ranges(&self, entry: &DebuggingInformationEntry<'_, '_, R>) -> Result<RangeIter<R>> {
+    pub fn die_ranges(&self, entry: &DebuggingInformationEntry<R>) -> Result<RangeIter<R>> {
         self.dwarf.die_ranges(self.unit, entry)
     }
 
@@ -1572,57 +1633,6 @@ impl<'a, R: Reader> UnitRef<'a, R> {
     }
 }
 
-impl<T: ReaderOffset> UnitSectionOffset<T> {
-    
-    
-    
-    
-    pub fn to_unit_offset<R>(&self, unit: &Unit<R>) -> Option<UnitOffset<T>>
-    where
-        R: Reader<Offset = T>,
-    {
-        let (offset, unit_offset) = match (self, unit.header.offset()) {
-            (
-                UnitSectionOffset::DebugInfoOffset(offset),
-                UnitSectionOffset::DebugInfoOffset(unit_offset),
-            ) => (offset.0, unit_offset.0),
-            (
-                UnitSectionOffset::DebugTypesOffset(offset),
-                UnitSectionOffset::DebugTypesOffset(unit_offset),
-            ) => (offset.0, unit_offset.0),
-            _ => return None,
-        };
-        let offset = match offset.checked_sub(unit_offset) {
-            Some(offset) => UnitOffset(offset),
-            None => return None,
-        };
-        if !unit.header.is_valid_offset(offset) {
-            return None;
-        }
-        Some(offset)
-    }
-}
-
-impl<T: ReaderOffset> UnitOffset<T> {
-    
-    
-    
-    
-    pub fn to_unit_section_offset<R>(&self, unit: &Unit<R>) -> UnitSectionOffset<T>
-    where
-        R: Reader<Offset = T>,
-    {
-        match unit.header.offset() {
-            UnitSectionOffset::DebugInfoOffset(unit_offset) => {
-                DebugInfoOffset(unit_offset.0 + self.0).into()
-            }
-            UnitSectionOffset::DebugTypesOffset(unit_offset) => {
-                DebugTypesOffset(unit_offset.0 + self.0).into()
-            }
-        }
-    }
-}
-
 
 
 
@@ -1662,6 +1672,15 @@ impl<R: Reader> fallible_iterator::FallibleIterator for RangeIter<R> {
     }
 }
 
+impl<R: Reader> Iterator for RangeIter<R> {
+    type Item = Result<Range>;
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        RangeIter::next(self).transpose()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1697,7 +1716,7 @@ mod tests {
     fn test_format_error() {
         let dwarf_sections = DwarfSections::load(|_| -> Result<_> { Ok(vec![1, 2]) }).unwrap();
         let sup_sections = DwarfSections::load(|_| -> Result<_> { Ok(vec![1, 2]) }).unwrap();
-        let dwarf = dwarf_sections.borrow_with_sup(&sup_sections, |section| {
+        let dwarf = dwarf_sections.borrow_with_sup(Some(&sup_sections), |section| {
             EndianSlice::new(section, LittleEndian)
         });
 
@@ -1706,7 +1725,7 @@ mod tests {
             Err(e) => {
                 assert_eq!(
                     dwarf.format_error(e),
-                    "Hit the end of input before it was expected at .debug_str+0x1"
+                    "unexpected end of input at .debug_str+0x1"
                 );
             }
         }
@@ -1715,10 +1734,10 @@ mod tests {
             Err(e) => {
                 assert_eq!(
                     dwarf.format_error(e),
-                    "Hit the end of input before it was expected at .debug_str(sup)+0x1"
+                    "unexpected end of input at .debug_str(sup)+0x1"
                 );
             }
         }
-        assert_eq!(dwarf.format_error(Error::Io), Error::Io.description());
+        assert_eq!(dwarf.format_error(Error::Io), format!("{}", Error::Io));
     }
 }

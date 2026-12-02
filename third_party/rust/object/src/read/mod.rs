@@ -42,7 +42,6 @@
 
 
 use alloc::borrow::Cow;
-use alloc::vec::Vec;
 use core::{fmt, result};
 
 #[cfg(not(feature = "std"))]
@@ -57,6 +56,9 @@ pub use read_ref::*;
 
 mod read_cache;
 pub use read_cache::*;
+
+mod symbol_map;
+pub use symbol_map::*;
 
 mod util;
 pub use util::*;
@@ -122,8 +124,7 @@ impl fmt::Display for Error {
     }
 }
 
-#[cfg(feature = "std")]
-impl std::error::Error for Error {}
+impl core::error::Error for Error {}
 
 
 pub type Result<T> = result::Result<T, Error>;
@@ -153,42 +154,27 @@ impl<T> ReadError<T> for Option<T> {
 
 #[cfg(all(
     unix,
-    not(target_os = "macos"),
-    target_pointer_width = "32",
+    not(target_vendor = "apple"),
+    not(target_os = "aix"),
     feature = "elf"
 ))]
-pub type NativeFile<'data, R = &'data [u8]> = elf::ElfFile32<'data, crate::endian::Endianness, R>;
+pub type NativeFile<'data, R = &'data [u8]> = elf::NativeElfFile<'data, R>;
 
 
-#[cfg(all(
-    unix,
-    not(target_os = "macos"),
-    target_pointer_width = "64",
-    feature = "elf"
-))]
-pub type NativeFile<'data, R = &'data [u8]> = elf::ElfFile64<'data, crate::endian::Endianness, R>;
+#[cfg(all(target_vendor = "apple", feature = "macho"))]
+pub type NativeFile<'data, R = &'data [u8]> = macho::NativeMachOFile<'data, R>;
 
 
-#[cfg(all(target_os = "macos", target_pointer_width = "32", feature = "macho"))]
-pub type NativeFile<'data, R = &'data [u8]> =
-    macho::MachOFile32<'data, crate::endian::Endianness, R>;
+#[cfg(all(target_os = "windows", feature = "pe"))]
+pub type NativeFile<'data, R = &'data [u8]> = pe::NativePeFile<'data, R>;
 
 
-#[cfg(all(target_os = "macos", target_pointer_width = "64", feature = "macho"))]
-pub type NativeFile<'data, R = &'data [u8]> =
-    macho::MachOFile64<'data, crate::endian::Endianness, R>;
-
-
-#[cfg(all(target_os = "windows", target_pointer_width = "32", feature = "pe"))]
-pub type NativeFile<'data, R = &'data [u8]> = pe::PeFile32<'data, R>;
-
-
-#[cfg(all(target_os = "windows", target_pointer_width = "64", feature = "pe"))]
-pub type NativeFile<'data, R = &'data [u8]> = pe::PeFile64<'data, R>;
-
-
-#[cfg(all(feature = "wasm", target_arch = "wasm32", feature = "wasm"))]
+#[cfg(all(target_family = "wasm", feature = "wasm"))]
 pub type NativeFile<'data, R = &'data [u8]> = wasm::WasmFile<'data, R>;
+
+
+#[cfg(all(target_os = "aix", feature = "xcoff"))]
+pub type NativeFile<'data, R = &'data [u8]> = xcoff::NativeXcoffFile<'data, R>;
 
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -337,6 +323,10 @@ impl FileKind {
             
             | [0x41, 0xa6, ..]
             
+            | [0xf0, 0x01, ..]
+            | [0xf1, 0x01, ..]
+            | [0xf2, 0x01, ..]
+            
             | [0x4c, 0x01, ..]
             
             | [0x64, 0x86, ..] => FileKind::Coff,
@@ -431,235 +421,561 @@ impl SymbolSection {
 }
 
 
-pub trait SymbolMapEntry {
-    
-    fn address(&self) -> u64;
-}
 
 
-
-
-
-
-#[derive(Debug, Default, Clone)]
-pub struct SymbolMap<T: SymbolMapEntry> {
-    symbols: Vec<T>,
-}
-
-impl<T: SymbolMapEntry> SymbolMap<T> {
-    
-    
-    
-    pub fn new(mut symbols: Vec<T>) -> Self {
-        symbols.sort_by_key(|s| s.address());
-        SymbolMap { symbols }
-    }
-
-    
-    pub fn get(&self, address: u64) -> Option<&T> {
-        let index = match self
-            .symbols
-            .binary_search_by_key(&address, |symbol| symbol.address())
-        {
-            Ok(index) => index,
-            Err(index) => index.checked_sub(1)?,
-        };
-        self.symbols.get(index)
-    }
-
-    
-    #[inline]
-    pub fn symbols(&self) -> &[T] {
-        &self.symbols
-    }
-}
-
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct SymbolMapName<'data> {
-    address: u64,
-    name: &'data str,
-}
-
-impl<'data> SymbolMapName<'data> {
-    
-    pub fn new(address: u64, name: &'data str) -> Self {
-        SymbolMapName { address, name }
-    }
-
-    
-    #[inline]
-    pub fn address(&self) -> u64 {
-        self.address
-    }
-
-    
-    #[inline]
-    pub fn name(&self) -> &'data str {
-        self.name
-    }
-}
-
-impl<'data> SymbolMapEntry for SymbolMapName<'data> {
-    #[inline]
-    fn address(&self) -> u64 {
-        self.address
-    }
-}
-
-
-
-
-
-
-#[derive(Debug, Default, Clone)]
-pub struct ObjectMap<'data> {
-    symbols: SymbolMap<ObjectMapEntry<'data>>,
-    objects: Vec<ObjectMapFile<'data>>,
-}
-
-impl<'data> ObjectMap<'data> {
-    
-    pub fn get(&self, address: u64) -> Option<&ObjectMapEntry<'data>> {
-        self.symbols
-            .get(address)
-            .filter(|entry| entry.size == 0 || address.wrapping_sub(entry.address) < entry.size)
-    }
-
-    
-    #[inline]
-    pub fn symbols(&self) -> &[ObjectMapEntry<'data>] {
-        self.symbols.symbols()
-    }
-
-    
-    #[inline]
-    pub fn objects(&self) -> &[ObjectMapFile<'data>] {
-        &self.objects
-    }
-}
-
-
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ObjectMapEntry<'data> {
-    address: u64,
-    size: u64,
-    name: &'data [u8],
-    object: usize,
-}
-
-impl<'data> ObjectMapEntry<'data> {
-    
-    #[inline]
-    pub fn address(&self) -> u64 {
-        self.address
-    }
-
-    
-    
-    
-    #[inline]
-    pub fn size(&self) -> u64 {
-        self.size
-    }
-
-    
-    #[inline]
-    pub fn name(&self) -> &'data [u8] {
-        self.name
-    }
-
-    
-    #[inline]
-    pub fn object_index(&self) -> usize {
-        self.object
-    }
-
-    
-    #[inline]
-    pub fn object<'a>(&self, map: &'a ObjectMap<'data>) -> &'a ObjectMapFile<'data> {
-        &map.objects[self.object]
-    }
-}
-
-impl<'data> SymbolMapEntry for ObjectMapEntry<'data> {
-    #[inline]
-    fn address(&self) -> u64 {
-        self.address
-    }
-}
-
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ObjectMapFile<'data> {
-    path: &'data [u8],
-    member: Option<&'data [u8]>,
-}
-
-impl<'data> ObjectMapFile<'data> {
-    #[cfg(feature = "macho")]
-    fn new(path: &'data [u8], member: Option<&'data [u8]>) -> Self {
-        ObjectMapFile { path, member }
-    }
-
-    
-    #[inline]
-    pub fn path(&self) -> &'data [u8] {
-        self.path
-    }
-
-    
-    #[inline]
-    pub fn member(&self) -> Option<&'data [u8]> {
-        self.member
-    }
-}
-
-
-
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Import<'data> {
-    library: ByteString<'data>,
-    
-    name: ByteString<'data>,
+    library: &'data [u8],
+    name: NameOrOrdinal<&'data [u8]>,
+    weak: bool,
+    flags: ImportFlags<'data>,
+}
+
+impl<'data> fmt::Debug for Import<'data> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut s = f.debug_struct("Import");
+        s.field("library", &ByteString(self.library));
+        match &self.name {
+            NameOrOrdinal::Name(name) => s.field("name", &ByteString(name)),
+            NameOrOrdinal::Ordinal(ordinal) => s.field("ordinal", ordinal),
+        };
+        if self.weak {
+            s.field("weak", &self.weak);
+        }
+        s.field("flags", &self.flags);
+        s.finish()
+    }
 }
 
 impl<'data> Import<'data> {
     
+    
+    
+    
+    
+    
     #[inline]
-    pub fn name(&self) -> &'data [u8] {
-        self.name.0
+    pub fn library(&self) -> &'data [u8] {
+        self.library
     }
 
     
     #[inline]
-    pub fn library(&self) -> &'data [u8] {
-        self.library.0
+    pub fn name(&self) -> NameOrOrdinal<&'data [u8]> {
+        self.name
+    }
+
+    
+    #[inline]
+    pub fn is_weak(&self) -> bool {
+        self.weak
+    }
+
+    
+    #[inline]
+    pub fn flags(&self) -> ImportFlags<'data> {
+        self.flags
+    }
+}
+
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ImportFlags<'data> {
+    
+    None,
+    
+    #[cfg(feature = "elf")]
+    Elf {
+        
+        st_info: crate::elf::SymbolInfo,
+        
+        st_other: crate::elf::SymbolOther,
+        
+        version: Option<&'data [u8]>,
+    },
+    
+    #[cfg(feature = "macho")]
+    MachO {
+        
+        n_type: crate::macho::SymbolFlags,
+        
+        
+        
+        n_desc: crate::macho::SymbolDesc,
+    },
+    
+    
+    
+    #[cfg(feature = "macho")]
+    MachOBind {
+        
+        dylib: crate::macho::BindDylib,
+        
+        flags: crate::macho::BindSymbolFlags,
+    },
+    
+    #[cfg(feature = "pe")]
+    Pe {
+        
+        delay: bool,
+    },
+    #[doc(hidden)]
+    #[cfg(not(feature = "elf"))]
+    _Phantom(
+        core::marker::PhantomData<&'data ()>,
+        core::convert::Infallible,
+    ),
+}
+
+impl<'data> fmt::Debug for ImportFlags<'data> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ImportFlags::None => f.write_str("None"),
+            #[cfg(feature = "elf")]
+            ImportFlags::Elf {
+                st_info,
+                st_other,
+                version,
+            } => {
+                let mut s = f.debug_struct("Elf");
+                s.field("st_info", st_info);
+                s.field("st_other", st_other);
+                if let Some(version) = version {
+                    s.field("version", &ByteString(version));
+                }
+                s.finish()
+            }
+            #[cfg(feature = "macho")]
+            ImportFlags::MachO { n_type, n_desc } => f
+                .debug_struct("MachO")
+                .field("n_type", n_type)
+                .field("n_desc", n_desc)
+                .finish(),
+            #[cfg(feature = "macho")]
+            ImportFlags::MachOBind { dylib, flags } => f
+                .debug_struct("MachOBind")
+                .field("dylib", dylib)
+                .field("flags", flags)
+                .finish(),
+            #[cfg(feature = "pe")]
+            ImportFlags::Pe { delay } => {
+                let mut s = f.debug_struct("Pe");
+                if *delay {
+                    s.field("delay", delay);
+                }
+                s.finish()
+            }
+            #[cfg(not(feature = "elf"))]
+            ImportFlags::_Phantom(_, i) => match *i {},
+        }
     }
 }
 
 
 
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Export<'data> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct ImportLibrary<'data> {
+    name: &'data [u8],
+    flags: ImportLibraryFlags,
+}
+
+impl<'data> fmt::Debug for ImportLibrary<'data> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ImportLibrary")
+            .field("name", &ByteString(self.name))
+            .field("flags", &self.flags)
+            .finish()
+    }
+}
+
+impl<'data> ImportLibrary<'data> {
     
-    name: ByteString<'data>,
-    address: u64,
+    #[inline]
+    pub fn name(&self) -> &'data [u8] {
+        self.name
+    }
+
+    
+    #[inline]
+    pub fn flags(&self) -> ImportLibraryFlags {
+        self.flags
+    }
+}
+
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ImportLibraryFlags {
+    
+    
+    
+    None,
+    
+    #[cfg(feature = "macho")]
+    MachO {
+        
+        ordinal: u32,
+        
+        
+        
+        
+        cmd: crate::macho::LoadCommandType,
+        
+        current_version: crate::macho::Version,
+        
+        compatibility_version: crate::macho::Version,
+        
+        use_flags: Option<crate::macho::DylibUseFlags>,
+    },
+    
+    #[cfg(feature = "pe")]
+    Pe {
+        
+        delay: bool,
+    },
+}
+
+impl fmt::Debug for ImportLibraryFlags {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ImportLibraryFlags::None => f.write_str("None"),
+            #[cfg(feature = "macho")]
+            ImportLibraryFlags::MachO {
+                ordinal,
+                cmd,
+                current_version,
+                compatibility_version,
+                use_flags,
+            } => {
+                let mut s = f.debug_struct("MachO");
+                s.field("ordinal", ordinal);
+                s.field("cmd", cmd);
+                s.field("current_version", current_version);
+                s.field("compatibility_version", compatibility_version);
+                if let Some(use_flags) = use_flags {
+                    s.field("use_flags", use_flags);
+                }
+                s.finish()
+            }
+            #[cfg(feature = "pe")]
+            ImportLibraryFlags::Pe { delay } => {
+                let mut s = f.debug_struct("Pe");
+                if *delay {
+                    s.field("delay", delay);
+                }
+                s.finish()
+            }
+        }
+    }
+}
+
+
+
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct Export<'data> {
+    name: NameOrOrdinal<Cow<'data, [u8]>>,
+    target: ExportTarget<'data>,
+    weak: bool,
+    flags: ExportFlags<'data>,
+}
+
+impl<'data> fmt::Debug for Export<'data> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut s = f.debug_struct("Export");
+        match &self.name {
+            NameOrOrdinal::Name(name) => s.field("name", &ByteString(name)),
+            NameOrOrdinal::Ordinal(ordinal) => s.field("ordinal", ordinal),
+        };
+        s.field("target", &self.target());
+        if self.weak {
+            s.field("weak", &self.weak);
+        }
+        s.field("flags", &self.flags);
+        s.finish()
+    }
 }
 
 impl<'data> Export<'data> {
     
     #[inline]
-    pub fn name(&self) -> &'data [u8] {
-        self.name.0
+    pub fn name(&self) -> NameOrOrdinal<&[u8]> {
+        self.name.as_ref()
+    }
+
+    
+    
+    
+    #[inline]
+    pub fn into_name(self) -> NameOrOrdinal<Cow<'data, [u8]>> {
+        self.name
     }
 
     
     #[inline]
-    pub fn address(&self) -> u64 {
-        self.address
+    pub fn target(&self) -> ExportTarget<'_> {
+        match self.target {
+            
+            ExportTarget::Reexport {
+                library,
+                name: NameOrOrdinal::Name(b""),
+            } => ExportTarget::Reexport {
+                library,
+                name: self.name.as_ref(),
+            },
+            target => target,
+        }
+    }
+
+    
+    #[inline]
+    pub fn is_weak(&self) -> bool {
+        self.weak
+    }
+
+    
+    #[inline]
+    pub fn flags(&self) -> ExportFlags<'data> {
+        self.flags
+    }
+}
+
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ExportTarget<'data> {
+    
+    Address {
+        
+        address: u64,
+    },
+    
+    
+    
+    Absolute {
+        
+        value: u64,
+    },
+    
+    
+    
+    Tls {
+        
+        offset: u64,
+    },
+    
+    
+    
+    TlvDescriptor {
+        
+        
+        
+        
+        address: u64,
+    },
+    
+    
+    
+    Resolver {
+        
+        resolver: u64,
+        
+        
+        
+        
+        
+        stub: Option<u64>,
+    },
+    
+    
+    
+    Reexport {
+        
+        
+        
+        library: &'data [u8],
+        
+        name: NameOrOrdinal<&'data [u8]>,
+    },
+}
+
+impl<'data> fmt::Debug for ExportTarget<'data> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ExportTarget::Address { address } => {
+                f.debug_struct("Address").field("address", address).finish()
+            }
+            ExportTarget::Absolute { value } => {
+                f.debug_struct("Absolute").field("value", value).finish()
+            }
+            ExportTarget::Tls { offset } => f.debug_struct("Tls").field("offset", offset).finish(),
+            ExportTarget::TlvDescriptor { address } => f
+                .debug_struct("TlvDescriptor")
+                .field("address", address)
+                .finish(),
+            ExportTarget::Resolver { resolver, stub } => f
+                .debug_struct("Resolver")
+                .field("resolver", resolver)
+                .field("stub", stub)
+                .finish(),
+            ExportTarget::Reexport { library, name } => {
+                let mut s = f.debug_struct("Reexport");
+                s.field("library", &ByteString(library));
+                match name {
+                    NameOrOrdinal::Name(name) => s.field("name", &ByteString(name)),
+                    NameOrOrdinal::Ordinal(ordinal) => s.field("ordinal", ordinal),
+                };
+                s.finish()
+            }
+        }
+    }
+}
+
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ExportFlags<'data> {
+    
+    None,
+    
+    #[cfg(feature = "elf")]
+    Elf {
+        
+        st_info: crate::elf::SymbolInfo,
+        
+        st_other: crate::elf::SymbolOther,
+        
+        version: Option<&'data [u8]>,
+        
+        version_hidden: bool,
+    },
+    
+    
+    
+    #[cfg(feature = "macho")]
+    MachO {
+        
+        n_type: crate::macho::SymbolFlags,
+        
+        n_desc: crate::macho::SymbolDesc,
+    },
+    
+    #[cfg(feature = "pe")]
+    Pe {
+        
+        ordinal: crate::read::pe::ExportOrdinal,
+    },
+    #[doc(hidden)]
+    #[cfg(not(feature = "elf"))]
+    _Phantom(
+        core::marker::PhantomData<&'data ()>,
+        core::convert::Infallible,
+    ),
+}
+
+impl<'data> fmt::Debug for ExportFlags<'data> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ExportFlags::None => f.write_str("None"),
+            #[cfg(feature = "elf")]
+            ExportFlags::Elf {
+                st_info,
+                st_other,
+                version,
+                version_hidden,
+            } => {
+                let mut s = f.debug_struct("Elf");
+                s.field("st_info", st_info);
+                s.field("st_other", st_other);
+                if let Some(version) = version {
+                    s.field("version", &ByteString(version));
+                }
+                if *version_hidden {
+                    s.field("version_hidden", version_hidden);
+                }
+                s.finish()
+            }
+            #[cfg(feature = "macho")]
+            ExportFlags::MachO { n_type, n_desc } => f
+                .debug_struct("MachO")
+                .field("n_type", n_type)
+                .field("n_desc", n_desc)
+                .finish(),
+            #[cfg(feature = "pe")]
+            ExportFlags::Pe { ordinal } => f.debug_struct("Pe").field("ordinal", ordinal).finish(),
+            #[cfg(not(feature = "elf"))]
+            ExportFlags::_Phantom(_, i) => match *i {},
+        }
+    }
+}
+
+
+
+
+
+
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum NameOrOrdinal<T> {
+    
+    Name(T),
+    
+    Ordinal(u16),
+}
+
+impl<T: AsRef<[u8]>> fmt::Debug for NameOrOrdinal<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            NameOrOrdinal::Name(name) => f
+                .debug_tuple("Name")
+                .field(&ByteString(name.as_ref()))
+                .finish(),
+            NameOrOrdinal::Ordinal(ordinal) => f.debug_tuple("Ordinal").field(ordinal).finish(),
+        }
+    }
+}
+
+impl<T> NameOrOrdinal<T> {
+    
+    
+    
+    #[inline]
+    pub fn into_name(self) -> Option<T> {
+        match self {
+            NameOrOrdinal::Name(name) => Some(name),
+            NameOrOrdinal::Ordinal(_) => None,
+        }
+    }
+
+    
+    #[inline]
+    pub fn ordinal(&self) -> Option<u16> {
+        match self {
+            NameOrOrdinal::Name(_) => None,
+            NameOrOrdinal::Ordinal(ordinal) => Some(*ordinal),
+        }
+    }
+}
+
+impl<T: AsRef<[u8]>> NameOrOrdinal<T> {
+    
+    #[inline]
+    pub fn name(&self) -> Option<&[u8]> {
+        match self {
+            NameOrOrdinal::Name(name) => Some(name.as_ref()),
+            NameOrOrdinal::Ordinal(_) => None,
+        }
+    }
+
+    
+    #[inline]
+    pub fn as_ref(&self) -> NameOrOrdinal<&[u8]> {
+        match self {
+            NameOrOrdinal::Name(name) => NameOrOrdinal::Name(name.as_ref()),
+            NameOrOrdinal::Ordinal(ordinal) => NameOrOrdinal::Ordinal(*ordinal),
+        }
     }
 }
 
@@ -706,15 +1022,32 @@ pub enum RelocationTarget {
 
 
 
-#[derive(Debug)]
 pub struct Relocation {
     kind: RelocationKind,
     encoding: RelocationEncoding,
     size: u8,
     target: RelocationTarget,
+    subtractor: Option<SymbolIndex>,
     addend: i64,
     implicit_addend: bool,
     flags: RelocationFlags,
+}
+
+impl fmt::Debug for Relocation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut s = f.debug_struct("Relocation");
+        s.field("kind", &self.kind)
+            .field("encoding", &self.encoding)
+            .field("size", &self.size)
+            .field("target", &self.target);
+        if let Some(subtractor) = self.subtractor {
+            s.field("subtractor", &subtractor);
+        }
+        s.field("addend", &self.addend)
+            .field("implicit_addend", &self.implicit_addend)
+            .field("flags", &self.flags)
+            .finish()
+    }
 }
 
 impl Relocation {
@@ -742,6 +1075,14 @@ impl Relocation {
     #[inline]
     pub fn target(&self) -> RelocationTarget {
         self.target
+    }
+
+    
+    
+    
+    #[inline]
+    pub fn subtractor(&self) -> Option<SymbolIndex> {
+        self.subtractor
     }
 
     
@@ -815,6 +1156,7 @@ impl RelocationMap {
             addend: relocation.addend() as u64,
         };
         match relocation.kind() {
+            RelocationKind::None => return Ok(()),
             RelocationKind::Absolute => match relocation.target() {
                 RelocationTarget::Symbol(symbol_idx) => {
                     let symbol = file
@@ -839,6 +1181,9 @@ impl RelocationMap {
             _ => {
                 return Err(Error("Unsupported relocation type"));
             }
+        }
+        if relocation.encoding() != RelocationEncoding::Generic {
+            return Err(Error("Unsupported relocation encoding"));
         }
         if self.0.insert(offset, entry).is_some() {
             return Err(Error("Multiple relocations for offset"));
@@ -963,13 +1308,20 @@ impl<'data> CompressedData<'data> {
     
     
     
+    
+    
+    
+    
+    
+    
+    
     pub fn decompress(self) -> Result<Cow<'data, [u8]>> {
         match self.format {
             CompressionFormat::None => Ok(Cow::Borrowed(self.data)),
             #[cfg(feature = "compression")]
             CompressionFormat::Zlib | CompressionFormat::Zstandard => {
+                use alloc::vec::Vec;
                 use core::convert::TryInto;
-                use std::io::Read;
                 let size = self
                     .uncompressed_size
                     .try_into()
@@ -994,11 +1346,9 @@ impl<'data> CompressedData<'data> {
                             .read_error("Invalid zlib compressed data")?;
                     }
                     CompressionFormat::Zstandard => {
-                        let mut decoder = ruzstd::StreamingDecoder::new(self.data)
-                            .ok()
-                            .read_error("Invalid zstd compressed data")?;
+                        let mut decoder = ruzstd::decoding::FrameDecoder::new();
                         decoder
-                            .read_to_end(&mut decompressed)
+                            .decode_all_to_vec(self.data, &mut decompressed)
                             .ok()
                             .read_error("Invalid zstd compressed data")?;
                     }

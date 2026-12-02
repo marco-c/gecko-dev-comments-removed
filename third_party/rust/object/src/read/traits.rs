@@ -1,12 +1,13 @@
 use alloc::borrow::Cow;
-use alloc::vec::Vec;
+use core::marker::PhantomData;
 
 use crate::endian::Endianness;
 use crate::read::{
     self, Architecture, CodeView, ComdatKind, CompressedData, CompressedFileRange, Export,
-    FileFlags, Import, ObjectKind, ObjectMap, Relocation, RelocationMap, Result, SectionFlags,
-    SectionIndex, SectionKind, SegmentFlags, SubArchitecture, SymbolFlags, SymbolIndex, SymbolKind,
-    SymbolMap, SymbolMapName, SymbolScope, SymbolSection,
+    FileFlags, Import, ImportLibrary, ObjectKind, ObjectMap, Permissions, Relocation,
+    RelocationMap, Result, SectionFlags, SectionIndex, SectionKind, SegmentFlags, SubArchitecture,
+    SymbolFlags, SymbolIndex, SymbolKind, SymbolMap, SymbolMapBuilder, SymbolMapName, SymbolScope,
+    SymbolSection,
 };
 
 
@@ -63,10 +64,10 @@ pub trait Object<'data>: read::private::Sealed {
 
     
     type SymbolTable<'file>: ObjectSymbolTable<
-        'data,
-        Symbol = Self::Symbol<'file>,
-        SymbolIterator = Self::SymbolIterator<'file>,
-    >
+            'data,
+            Symbol = Self::Symbol<'file>,
+            SymbolIterator = Self::SymbolIterator<'file>,
+        >
     where
         Self: 'file,
         'data: 'file;
@@ -76,6 +77,24 @@ pub trait Object<'data>: read::private::Sealed {
     
     
     type DynamicRelocationIterator<'file>: Iterator<Item = (u64, Relocation)>
+    where
+        Self: 'file,
+        'data: 'file;
+
+    
+    type ImportLibraryIterator<'file>: Iterator<Item = Result<ImportLibrary<'data>>>
+    where
+        Self: 'file,
+        'data: 'file;
+
+    
+    type ImportIterator<'file>: Iterator<Item = Result<Import<'data>>>
+    where
+        Self: 'file,
+        'data: 'file;
+
+    
+    type ExportIterator<'file>: Iterator<Item = Result<Export<'data>>>
     where
         Self: 'file,
         'data: 'file;
@@ -213,64 +232,8 @@ pub trait Object<'data>: read::private::Sealed {
     
     
     
-    
     fn symbol_map(&self) -> SymbolMap<SymbolMapName<'data>> {
-        let mut symbols = Vec::new();
-        if let Some(table) = self.symbol_table().or_else(|| self.dynamic_symbol_table()) {
-            
-            let mut all_symbols = Vec::new();
-            for symbol in table.symbols() {
-                
-                if !symbol.is_definition() {
-                    continue;
-                }
-                
-                let name = match symbol.name() {
-                    Ok(name) => name,
-                    _ => continue,
-                };
-                if name.is_empty() {
-                    continue;
-                }
-
-                
-                let mut priority = 0u32;
-
-                
-                match symbol.kind() {
-                    SymbolKind::Text | SymbolKind::Data => {}
-                    SymbolKind::Unknown => priority += 1,
-                    _ => continue,
-                }
-                priority *= 2;
-
-                
-                priority += match symbol.scope() {
-                    SymbolScope::Unknown => 3,
-                    SymbolScope::Compilation => 2,
-                    SymbolScope::Linkage => 1,
-                    SymbolScope::Dynamic => 0,
-                };
-                priority *= 4;
-
-                
-                let index = !0 - symbol.index().0;
-
-                
-                all_symbols.push((symbol.address(), priority, index, name));
-            }
-            
-            all_symbols.sort_unstable();
-
-            let mut previous_address = !0;
-            for (address, _priority, _index, name) in all_symbols {
-                if address != previous_address {
-                    symbols.push(SymbolMapName::new(address, name));
-                    previous_address = address;
-                }
-            }
-        }
-        SymbolMap::new(symbols)
+        SymbolMapBuilder::new().build(self)
     }
 
     
@@ -281,13 +244,35 @@ pub trait Object<'data>: read::private::Sealed {
     }
 
     
-    fn imports(&self) -> Result<Vec<Import<'data>>>;
+    
+    
+    
+    
+    
+    
+    
+    
+    fn import_libraries(&self) -> Result<Self::ImportLibraryIterator<'_>>;
 
     
     
     
     
-    fn exports(&self) -> Result<Vec<Export<'data>>>;
+    
+    
+    
+    
+    fn imports(&self) -> Result<Self::ImportIterator<'_>>;
+
+    
+    
+    
+    
+    
+    
+    
+    
+    fn exports(&self) -> Result<Self::ExportIterator<'_>>;
 
     
     fn has_debug_symbols(&self) -> bool;
@@ -371,6 +356,9 @@ pub trait ObjectSegment<'data>: read::private::Sealed {
 
     
     fn flags(&self) -> SegmentFlags;
+
+    
+    fn permissions(&self) -> Permissions;
 }
 
 
@@ -421,6 +409,11 @@ pub trait ObjectSection<'data>: read::private::Sealed {
     
     fn compressed_data(&self) -> Result<CompressedData<'data>>;
 
+    
+    
+    
+    
+    
     
     
     
@@ -525,6 +518,9 @@ pub trait ObjectSymbol<'data>: read::private::Sealed {
     fn name(&self) -> Result<&'data str>;
 
     
+    
+    
+    
     fn address(&self) -> u64;
 
     
@@ -553,8 +549,6 @@ pub trait ObjectSymbol<'data>: read::private::Sealed {
     fn is_definition(&self) -> bool;
 
     
-    
-    
     fn is_common(&self) -> bool;
 
     
@@ -581,6 +575,63 @@ pub struct NoDynamicRelocationIterator;
 
 impl Iterator for NoDynamicRelocationIterator {
     type Item = (u64, Relocation);
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        None
+    }
+}
+
+
+#[derive(Debug)]
+pub struct NoImportLibraryIterator<'data, 'file, R>(PhantomData<(&'data (), &'file (), R)>);
+
+impl<'data, 'file, R> Default for NoImportLibraryIterator<'data, 'file, R> {
+    fn default() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<'data, 'file, R> Iterator for NoImportLibraryIterator<'data, 'file, R> {
+    type Item = Result<ImportLibrary<'data>>;
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        None
+    }
+}
+
+
+#[derive(Debug)]
+pub struct NoImportIterator<'data, 'file, R>(PhantomData<(&'data (), &'file (), R)>);
+
+impl<'data, 'file, R> Default for NoImportIterator<'data, 'file, R> {
+    fn default() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<'data, 'file, R> Iterator for NoImportIterator<'data, 'file, R> {
+    type Item = Result<Import<'data>>;
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        None
+    }
+}
+
+
+#[derive(Debug)]
+pub struct NoExportIterator<'data, 'file, R>(PhantomData<(&'data (), &'file (), R)>);
+
+impl<'data, 'file, R> Default for NoExportIterator<'data, 'file, R> {
+    fn default() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<'data, 'file, R> Iterator for NoExportIterator<'data, 'file, R> {
+    type Item = Result<Export<'data>>;
 
     #[inline]
     fn next(&mut self) -> Option<Self::Item> {
