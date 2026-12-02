@@ -22,7 +22,9 @@ struct FutexImpl {
   
   
   [[nodiscard]] bool wait(T aExpected, const TimeDuration* aTimeout = nullptr);
-  void wake();
+  
+  
+  bool wake();
   void wakeAll();
 };
 
