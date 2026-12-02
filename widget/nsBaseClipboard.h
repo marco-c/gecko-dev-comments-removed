@@ -252,7 +252,8 @@ class nsBaseClipboard : public nsIClipboard {
 
   
   void OnCopyContentAnalysisResult(ClipboardType aWhichClipboard,
-                                   PendingCopy* aPendingCopy, bool aAllowed);
+                                   PendingCopy* aPendingCopy,
+                                   int32_t aSequenceNumber, bool aAllowed);
 
   
   
