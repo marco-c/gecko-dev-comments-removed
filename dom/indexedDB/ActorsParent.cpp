@@ -13191,6 +13191,33 @@ void DeleteFilesRunnable::DoDatabaseWork() {
   MOZ_ASSERT(mState == State_DatabaseWorkOpen);
 
   if (!mFileManager->Invalidated()) {
+    
+    
+    quota::WriteLease writeLease;
+    if (mFileManager->EnforcingQuota()) {
+      QuotaManager* const quotaManager = QuotaManager::Get();
+      MOZ_ASSERT(quotaManager);
+
+      auto leaseOrErr = quotaManager->AcquireWriteLeaseOnIOThread(
+          mFileManager->OriginMetadata());
+      if (leaseOrErr.isErr()) {
+        leaseOrErr = quotaManager->AcquireWriteLeaseOnIOThread(
+            mFileManager->OriginMetadata());
+      }
+      if (leaseOrErr.isErr()) {
+        
+        
+        
+        
+        
+        
+        NS_WARNING("Failed to acquire a write lease, not deleting files!");
+        Finish();
+        return;
+      }
+      writeLease = leaseOrErr.unwrap();
+    }
+
     for (int64_t fileId : mFileIds) {
       if (NS_FAILED(mFileManager->SyncDeleteFile(fileId))) {
         NS_WARNING("Failed to delete file!");
@@ -15728,6 +15755,12 @@ nsresult OpenDatabaseOp::DoDatabaseWork() {
     
     
     
+    quota::WriteLease writeLease;
+    if (mEnforcingQuota) {
+      QM_TRY_UNWRAP(writeLease,
+                    quotaManager->AcquireWriteLeaseOnIOThread(mOriginMetadata));
+    }
+
     QM_TRY(MOZ_TO_RESULT(RemoveDatabaseFilesAndDirectory(
         *dbDirectory, *mDatabaseFilenameBase,
         mEnforcingQuota ? quotaManager : nullptr, persistenceType,
@@ -17103,6 +17136,14 @@ nsresult DeleteDatabaseOp::VersionChangeOp::RunOnIOThread() {
   if (NS_WARN_IF(!directory)) {
     IDB_REPORT_INTERNAL_ERR();
     return NS_ERROR_DOM_INDEXEDDB_UNKNOWN_ERR;
+  }
+
+  
+  
+  quota::WriteLease writeLease;
+  if (quotaManager) {
+    QM_TRY_UNWRAP(writeLease, quotaManager->AcquireWriteLeaseOnIOThread(
+                                  mDeleteDatabaseOp->mOriginMetadata));
   }
 
   nsresult rv = RemoveDatabaseFilesAndDirectory(

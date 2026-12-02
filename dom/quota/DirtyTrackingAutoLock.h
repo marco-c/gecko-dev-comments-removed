@@ -24,6 +24,8 @@ class OriginInfo;
 
 
 
+
+
 class MOZ_RAII MOZ_SCOPED_CAPABILITY MOZ_CAPABILITY("dirty_tracking_autolock")
     DirtyTrackingAutoLock {
  public:
@@ -92,6 +94,8 @@ class MOZ_RAII MOZ_SCOPED_CAPABILITY MOZ_CAPABILITY("dirty_tracking_autolock")
 
   DirtyTrackingAutoLock(DirtyTrackingAutoLock&&) = default;
   DirtyTrackingAutoLock& operator=(DirtyTrackingAutoLock&&) = default;
+
+  void AssertDirtyOnDisk() const;
 
   static void* operator new(size_t) noexcept(true);
 

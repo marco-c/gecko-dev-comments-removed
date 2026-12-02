@@ -22,6 +22,8 @@ DirtyTrackingAutoLock::DirtyTrackingAutoLock(Mutex& aLock,
     Unlock<true>();
     return;
   }
+
+  AssertDirtyOnDisk();
 }
 
 DirtyTrackingAutoLock::DirtyTrackingAutoLock(
@@ -35,6 +37,33 @@ DirtyTrackingAutoLock::DirtyTrackingAutoLock(
     Unlock<true>();
     return;
   }
+
+  AssertDirtyOnDisk();
+}
+
+void DirtyTrackingAutoLock::AssertDirtyOnDisk() const {
+  MOZ_ASSERT(IsValid());
+
+  
+  
+  if (mOriginInfo->LockedDirtyOnDisk() || !mOriginInfo->GetGroupInfo()) {
+    return;
+  }
+
+  
+  
+  
+  if (mOriginInfo->IsPrivate() || !mOriginInfo->LockedDirectoryExists()) {
+    return;
+  }
+
+  
+  
+  
+  
+  
+  MOZ_DIAGNOSTIC_ASSERT(false,
+                        "OriginInfo mutation without dirty flag on disk");
 }
 
 DirtyTrackingAutoLock::~DirtyTrackingAutoLock() { Unlock<true>(); }
