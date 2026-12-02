@@ -1385,10 +1385,17 @@ pub trait Queue: WasmNotSendSync {
     
     
     
+    
+    
+    
+    
+    
+    
     unsafe fn present(
         &self,
         surface: &<Self::A as Api>::Surface,
         texture: <Self::A as Api>::SurfaceTexture,
+        damage_rects: &[wgt::Rect<u32>],
     ) -> Result<(), SurfaceError>;
     
     
@@ -2087,6 +2094,22 @@ bitflags!(
     }
 );
 
+#[cfg(any(metal, vulkan))]
+impl TextureFormatCapabilities {
+    
+    
+    
+    
+    
+    
+    
+    pub(crate) const VALID_FOR_MULTI_PLANAR: Self = Self::empty()
+        .union(Self::SAMPLED)
+        .union(Self::SAMPLED_LINEAR)
+        .union(Self::COLOR_ATTACHMENT)
+        .union(Self::COLOR_ATTACHMENT_BLEND);
+}
+
 bitflags!(
     /// Texture format capability flags.
     #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
@@ -2358,6 +2381,11 @@ pub struct TextureDescriptor<'a> {
     pub format: wgt::TextureFormat,
     pub usage: wgt::TextureUses,
     pub memory_flags: MemoryFlags,
+    
+    
+    
+    
+    pub texture_binding_view_dimension: Option<wgt::TextureViewDimension>,
     
     
     pub view_formats: Vec<wgt::TextureFormat>,

@@ -629,6 +629,11 @@ pub struct TextureDescriptor<L, V> {
     
     
     pub view_formats: V,
+    
+    
+    
+    
+    pub texture_binding_view_dimension: Option<TextureViewDimension>,
 }
 
 impl<L, V> TextureDescriptor<L, V> {
@@ -647,6 +652,7 @@ impl<L, V> TextureDescriptor<L, V> {
             format: self.format,
             usage: self.usage,
             view_formats: self.view_formats.clone(),
+            texture_binding_view_dimension: self.texture_binding_view_dimension,
         }
     }
 
@@ -666,9 +672,11 @@ impl<L, V> TextureDescriptor<L, V> {
             format: self.format,
             usage: self.usage,
             view_formats: v_fun(&self.view_formats),
+            texture_binding_view_dimension: self.texture_binding_view_dimension,
         }
     }
 
+    
     
     
     
@@ -762,6 +770,25 @@ impl<L, V> TextureDescriptor<L, V> {
                 ),
             )
         })
+    }
+
+    
+    
+    
+    
+    #[must_use]
+    pub fn default_view_dimension(&self) -> TextureViewDimension {
+        match self.dimension {
+            TextureDimension::D1 => TextureViewDimension::D1,
+            TextureDimension::D2 => {
+                if self.array_layer_count() == 1 {
+                    TextureViewDimension::D2
+                } else {
+                    TextureViewDimension::D2Array
+                }
+            }
+            TextureDimension::D3 => TextureViewDimension::D3,
+        }
     }
 }
 

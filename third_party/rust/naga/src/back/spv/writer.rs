@@ -2535,7 +2535,7 @@ impl Writer {
                         
                         
                         
-                        crate::TypeInner::Array { .. }
+                        crate::TypeInner::Array { .. } | crate::TypeInner::Struct { .. }
                             if self
                                 .write_std140_compat_type_declaration(module, member.ty)?
                                 .is_some() =>

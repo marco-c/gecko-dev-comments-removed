@@ -2212,6 +2212,72 @@ impl<W: Write> Writer<W> {
     
     
     
+    fn put_ballot_find_bit(
+        &mut self,
+        words: &[String; 4],
+        order: crate::BallotFindBitOrder,
+        priority: u32,
+    ) -> BackendResult {
+        let (word_index, base) = match (order, priority) {
+            (crate::BallotFindBitOrder::Lsb, 0) => (3, 96),
+            (crate::BallotFindBitOrder::Lsb, 1) => (2, 64),
+            (crate::BallotFindBitOrder::Lsb, 2) => (1, 32),
+            (crate::BallotFindBitOrder::Lsb, 3) => (0, 0),
+            (crate::BallotFindBitOrder::Msb, 0) => (0, 0),
+            (crate::BallotFindBitOrder::Msb, 1) => (1, 32),
+            (crate::BallotFindBitOrder::Msb, 2) => (2, 64),
+            (crate::BallotFindBitOrder::Msb, 3) => (3, 96),
+            (_, _) => unreachable!(),
+        };
+        let word = &words[word_index];
+
+        if priority == 0 {
+            self.put_ballot_find_bit_value(order, word, base)?;
+        } else {
+            write!(self.out, "({word} != 0u ? ")?;
+            self.put_ballot_find_bit_value(order, word, base)?;
+            write!(self.out, " : ")?;
+            self.put_ballot_find_bit(words, order, priority - 1)?;
+            write!(self.out, ")")?;
+        }
+        Ok(())
+    }
+
+    
+    
+    
+    
+    fn put_ballot_find_bit_value(
+        &mut self,
+        order: crate::BallotFindBitOrder,
+        word: &str,
+        base: u32,
+    ) -> BackendResult {
+        match order {
+            crate::BallotFindBitOrder::Lsb => {
+                write!(self.out, "((({NAMESPACE}::ctz({word}) + 1) % 33) - 1)")?;
+            }
+            crate::BallotFindBitOrder::Msb => {
+                write!(
+                    self.out,
+                    "{NAMESPACE}::select(31 - {NAMESPACE}::clz({word}), uint(-1), {word} == 0)"
+                )?;
+            }
+        }
+        if base != 0 {
+            write!(self.out, " + {base}u")?;
+        }
+        Ok(())
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
     
     
     
@@ -4503,16 +4569,18 @@ impl<W: Write> Writer<W> {
                 crate::Statement::SubgroupBallot { result, predicate } => {
                     write!(self.out, "{level}")?;
                     self.write_result_assignment(result, &context.expression)?;
+                    
+                    
                     write!(
                         self.out,
-                        "{NAMESPACE}::uint4((uint64_t){NAMESPACE}::simd_ballot("
+                        "{NAMESPACE}::uint4(as_type<{NAMESPACE}::uint2>((uint64_t){NAMESPACE}::simd_ballot("
                     )?;
                     if let Some(predicate) = predicate {
                         self.put_expression(predicate, &context.expression, true)?;
                     } else {
                         write!(self.out, "true")?;
                     }
-                    writeln!(self.out, "), 0, 0, 0);")?;
+                    writeln!(self.out, ")), 0, 0);")?;
                 }
                 crate::Statement::SubgroupCollectiveOperation {
                     op,
@@ -4632,6 +4700,30 @@ impl<W: Write> Writer<W> {
                         }
                     }
                     writeln!(self.out, ");")?;
+                }
+                crate::Statement::SubgroupBallotFindBit {
+                    order,
+                    argument,
+                    result,
+                } => {
+                    
+                    
+                    
+                    const COMPONENTS: [char; 4] = ['x', 'y', 'z', 'w'];
+                    let mut words: [String; 4] = core::array::from_fn(|_| String::new());
+                    for (word, &component) in words.iter_mut().zip(&COMPONENTS) {
+                        write!(self.out, "{level}uint ")?;
+                        let name = self.namer.call("");
+                        write!(self.out, "{name} = ")?;
+                        self.put_expression(argument, &context.expression, true)?;
+                        writeln!(self.out, ".{component};")?;
+                        *word = name;
+                    }
+
+                    write!(self.out, "{level}")?;
+                    self.write_result_assignment(result, &context.expression)?;
+                    self.put_ballot_find_bit(&words, order, 3)?;
+                    writeln!(self.out, ";")?;
                 }
                 crate::Statement::CooperativeStore { target, ref data } => {
                     write!(self.out, "{level}simdgroup_store(")?;
@@ -6195,6 +6287,8 @@ template <typename A>
                 
                 
                 
+                
+                
                 let (lp, rp) = if scalar.width < 4 {
                     (format!("{type_name}("), ")".to_string())
                 } else {
@@ -6202,10 +6296,10 @@ template <typename A>
                 };
                 match scalar.kind {
                     crate::ScalarKind::Sint => {
-                        let min_val = match scalar.width {
-                            2 => crate::Literal::I16(i16::MIN),
-                            4 => crate::Literal::I32(i32::MIN),
-                            8 => crate::Literal::I64(i64::MIN),
+                        let (min_val, suffix) = match scalar.width {
+                            2 => (crate::Literal::I16(i16::MIN), ""),
+                            4 => (crate::Literal::I32(i32::MIN), ""),
+                            8 => (crate::Literal::I64(i64::MIN), "L"),
                             _ => {
                                 return Err(Error::GenericValidation(format!(
                                     "Unexpected width for scalar {scalar:?}"
@@ -6214,13 +6308,20 @@ template <typename A>
                         };
                         write!(
                             self.out,
-                            "{level}return lhs / metal::select(rhs, {lp}1{rp}, (lhs == "
+                            "{level}return lhs / metal::select(rhs, {lp}1{suffix}{rp}, (lhs == "
                         )?;
                         self.put_literal(min_val)?;
-                        writeln!(self.out, " & rhs == {lp}-1{rp}) | (rhs == {lp}0{rp}));")?
+                        writeln!(
+                            self.out,
+                            " & rhs == {lp}-1{suffix}{rp}) | (rhs == {lp}0{suffix}{rp}));"
+                        )?
                     }
                     crate::ScalarKind::Uint => {
-                        let suffix = if scalar.width < 4 { "" } else { "u" };
+                        let suffix = match scalar.width {
+                            8 => "uL",
+                            4 => "u",
+                            _ => "",
+                        };
                         writeln!(
                             self.out,
                             "{level}return lhs / metal::select(rhs, {lp}1{suffix}{rp}, rhs == {lp}0{suffix}{rp});"
@@ -6282,6 +6383,9 @@ template <typename A>
                     "{type_name} {MOD_FUNCTION}({type_name} lhs, {type_name} rhs) {{"
                 )?;
                 let level = back::Level(1);
+                
+                
+                
                 let (lp, rp) = if scalar.width < 4 {
                     (format!("{type_name}("), ")".to_string())
                 } else {
@@ -6289,10 +6393,10 @@ template <typename A>
                 };
                 match scalar.kind {
                     crate::ScalarKind::Sint => {
-                        let min_val = match scalar.width {
-                            2 => crate::Literal::I16(i16::MIN),
-                            4 => crate::Literal::I32(i32::MIN),
-                            8 => crate::Literal::I64(i64::MIN),
+                        let (min_val, suffix) = match scalar.width {
+                            2 => (crate::Literal::I16(i16::MIN), ""),
+                            4 => (crate::Literal::I32(i32::MIN), ""),
+                            8 => (crate::Literal::I64(i64::MIN), "L"),
                             _ => {
                                 return Err(Error::GenericValidation(format!(
                                     "Unexpected width for scalar {scalar:?}"
@@ -6301,14 +6405,21 @@ template <typename A>
                         };
                         write!(
                             self.out,
-                            "{level}{rhs_type_name} divisor = metal::select(rhs, {lp}1{rp}, (lhs == "
+                            "{level}{rhs_type_name} divisor = metal::select(rhs, {lp}1{suffix}{rp}, (lhs == "
                         )?;
                         self.put_literal(min_val)?;
-                        writeln!(self.out, " & rhs == {lp}-1{rp}) | (rhs == {lp}0{rp}));")?;
+                        writeln!(
+                            self.out,
+                            " & rhs == {lp}-1{suffix}{rp}) | (rhs == {lp}0{suffix}{rp}));"
+                        )?;
                         writeln!(self.out, "{level}return lhs - (lhs / divisor) * divisor;")?
                     }
                     crate::ScalarKind::Uint => {
-                        let suffix = if scalar.width < 4 { "" } else { "u" };
+                        let suffix = match scalar.width {
+                            8 => "uL",
+                            4 => "u",
+                            _ => "",
+                        };
                         writeln!(
                             self.out,
                             "{level}return lhs % metal::select(rhs, {lp}1{suffix}{rp}, rhs == {lp}0{suffix}{rp});"

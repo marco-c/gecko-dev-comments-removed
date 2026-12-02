@@ -1946,7 +1946,13 @@ impl crate::Queue for super::Queue {
             
             
             
-            unsafe { self.reset_state(gl) };
+            
+            
+            
+            
+            if !cmd_buf.commands.is_empty() {
+                unsafe { self.reset_state(gl) };
+            }
             if let Some(ref label) = cmd_buf.label {
                 if self
                     .shared
@@ -1992,8 +1998,9 @@ impl crate::Queue for super::Queue {
         &self,
         surface: &super::Surface,
         texture: super::Texture,
+        damage_rects: &[wgt::Rect<u32>],
     ) -> Result<(), crate::SurfaceError> {
-        unsafe { surface.present(texture, &self.shared.context) }
+        unsafe { surface.present(texture, &self.shared.context, damage_rects) }
     }
 
     unsafe fn get_timestamp_period(&self) -> f32 {

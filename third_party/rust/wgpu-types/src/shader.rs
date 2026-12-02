@@ -62,29 +62,19 @@ impl ShaderRuntimeChecks {
     
     #[must_use]
     pub const fn checked() -> Self {
-        unsafe { Self::all(true) }
+        Self::all(true)
     }
 
-    
-    
-    
-    
-    
     
     #[must_use]
     pub const fn unchecked() -> Self {
-        unsafe { Self::all(false) }
+        Self::all(false)
     }
 
     
     
-    
-    
-    
-    
-    
     #[must_use]
-    pub const unsafe fn all(all_checks: bool) -> Self {
+    pub const fn all(all_checks: bool) -> Self {
         Self {
             bounds_checks: all_checks,
             force_loop_bounding: all_checks,

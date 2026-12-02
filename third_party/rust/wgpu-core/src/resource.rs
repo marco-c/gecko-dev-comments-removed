@@ -1682,12 +1682,116 @@ impl TextureInner {
     }
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+#[derive(Debug)]
+pub struct ClearViews {
+    views: SmallVec<[Box<dyn hal::DynTextureView>; 1]>,
+    mip_level_count: u32,
+    array_layer_count: u32,
+    aspects: &'static [wgt::TextureAspect],
+}
+
+impl ClearViews {
+    
+    
+    pub(crate) fn new<E>(
+        label: hal::Label<'_>,
+        usage: wgt::TextureUses,
+        format: wgt::TextureFormat,
+        mip_level_count: u32,
+        array_layer_count: u32,
+        mut create_view: impl FnMut(
+            &hal::TextureViewDescriptor,
+        ) -> Result<Box<dyn hal::DynTextureView>, E>,
+    ) -> Result<Self, E> {
+        const PLANES: [wgt::TextureAspect; 3] = [
+            wgt::TextureAspect::Plane0,
+            wgt::TextureAspect::Plane1,
+            wgt::TextureAspect::Plane2,
+        ];
+        let aspects = match format.planes() {
+            Some(planes) => &PLANES[..planes as usize],
+            None => &[wgt::TextureAspect::All],
+        };
+
+        let mut views = SmallVec::new();
+        for mip_level in 0..mip_level_count {
+            for array_layer in 0..array_layer_count {
+                for &aspect in aspects {
+                    let desc = hal::TextureViewDescriptor {
+                        label,
+                        format: format.aspect_specific_format(aspect).unwrap(),
+                        dimension: wgt::TextureViewDimension::D2,
+                        usage,
+                        range: wgt::ImageSubresourceRange {
+                            aspect,
+                            base_mip_level: mip_level,
+                            mip_level_count: Some(1),
+                            base_array_layer: array_layer,
+                            array_layer_count: Some(1),
+                        },
+                        swizzle: wgt::TextureComponentSwizzle::default(),
+                    };
+                    views.push(create_view(&desc)?);
+                }
+            }
+        }
+        Ok(Self {
+            views,
+            mip_level_count,
+            array_layer_count,
+            aspects,
+        })
+    }
+
+    
+    
+    
+    
+    fn views(
+        &self,
+        mip_level: u32,
+        array_layer: u32,
+    ) -> impl Iterator<Item = (wgt::TextureAspect, &dyn hal::DynTextureView)> {
+        assert!(mip_level < self.mip_level_count && array_layer < self.array_layer_count);
+        let start =
+            (mip_level * self.array_layer_count + array_layer) as usize * self.aspects.len();
+        self.aspects.iter().copied().zip(
+            self.views[start..start + self.aspects.len()]
+                .iter()
+                .map(|view| view.as_ref()),
+        )
+    }
+
+    
+    
+    
+    
+    
+    unsafe fn destroy(&mut self, device: &dyn hal::DynDevice) {
+        for view in self.views.drain(..) {
+            unsafe { device.destroy_texture_view(view) };
+        }
+    }
+}
+
 #[derive(Debug)]
 pub enum TextureClearMode {
     BufferCopy,
-    
     RenderPass {
-        clear_views: SmallVec<[ManuallyDrop<Box<dyn hal::DynTextureView>>; 1]>,
+        clear_views: ClearViews,
         is_color: bool,
     },
     Surface {
@@ -1696,6 +1800,36 @@ pub enum TextureClearMode {
     
     
     None,
+}
+
+impl TextureClearMode {
+    
+    
+    
+    
+    
+    
+    
+    pub(crate) fn render_pass_views(
+        &self,
+        mip_level: u32,
+        array_layer: u32,
+    ) -> SmallVec<[(wgt::TextureAspect, &dyn hal::DynTextureView); 2]> {
+        match *self {
+            TextureClearMode::BufferCopy => {
+                panic!("Given texture is cleared with buffer copies, not render passes")
+            }
+            TextureClearMode::None => {
+                panic!("Given texture can't be cleared")
+            }
+            TextureClearMode::Surface { ref clear_view } => {
+                SmallVec::from_iter([(wgt::TextureAspect::All, clear_view.as_ref())])
+            }
+            TextureClearMode::RenderPass {
+                ref clear_views, ..
+            } => clear_views.views(mip_level, array_layer).collect(),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -1717,6 +1851,7 @@ pub struct Texture {
     pub(crate) views: Mutex<WeakVec<TextureView>>,
     
     pub(crate) bind_groups: Mutex<WeakVec<BindGroup>>,
+    pub(crate) texture_binding_view_dimension: Option<wgt::TextureViewDimension>,
 }
 
 impl Texture {
@@ -1728,6 +1863,7 @@ impl Texture {
         format_features: wgt::TextureFormatFeatures,
         clear_mode: TextureClearMode,
         init: bool,
+        texture_binding_view_dimension: Option<wgt::TextureViewDimension>,
     ) -> Self {
         Texture {
             state: ResourceState::Valid(TextureState {
@@ -1753,6 +1889,7 @@ impl Texture {
             clear_mode: RwLock::new(rank::TEXTURE_CLEAR_MODE, clear_mode),
             views: Mutex::new(rank::TEXTURE_VIEWS, WeakVec::new()),
             bind_groups: Mutex::new(rank::TEXTURE_BIND_GROUPS, WeakVec::new()),
+            texture_binding_view_dimension,
         }
     }
 
@@ -1778,6 +1915,7 @@ impl Texture {
             clear_mode: RwLock::new(rank::TEXTURE_CLEAR_MODE, TextureClearMode::None),
             views: Mutex::new(rank::TEXTURE_VIEWS, WeakVec::new()),
             bind_groups: Mutex::new(rank::TEXTURE_BIND_GROUPS, WeakVec::new()),
+            texture_binding_view_dimension: None,
         })
     }
 
@@ -1796,6 +1934,11 @@ impl Texture {
                 expected,
             })
         }
+    }
+
+    
+    pub fn texture_binding_view_dimension(&self) -> Option<wgt::TextureViewDimension> {
+        self.texture_binding_view_dimension
     }
 }
 
@@ -1829,13 +1972,8 @@ impl Drop for Texture {
                 ref mut clear_views,
                 ..
             } => {
-                clear_views.iter_mut().for_each(|clear_view| {
-                    
-                    let raw = unsafe { ManuallyDrop::take(clear_view) };
-                    unsafe {
-                        self.device.raw().destroy_texture_view(raw);
-                    }
-                });
+                
+                unsafe { clear_views.destroy(self.device.raw()) };
             }
             _ => {}
         };
@@ -1897,35 +2035,6 @@ impl Texture {
             .inner
             .get(guard)
             .ok_or_else(|| DestroyedResourceError(self.error_ident()).into())
-    }
-
-    pub(crate) fn get_clear_view<'a>(
-        clear_mode: &'a TextureClearMode,
-        desc: &'a wgt::TextureDescriptor<String, Vec<wgt::TextureFormat>>,
-        mip_level: u32,
-        depth_or_layer: u32,
-    ) -> &'a dyn hal::DynTextureView {
-        match *clear_mode {
-            TextureClearMode::BufferCopy => {
-                panic!("Given texture is cleared with buffer copies, not render passes")
-            }
-            TextureClearMode::None => {
-                panic!("Given texture can't be cleared")
-            }
-            TextureClearMode::Surface { ref clear_view, .. } => clear_view.as_ref(),
-            TextureClearMode::RenderPass {
-                ref clear_views, ..
-            } => {
-                let index = if desc.dimension == wgt::TextureDimension::D3 {
-                    (0..mip_level).fold(0, |acc, mip| {
-                        acc + (desc.size.depth_or_array_layers >> mip).max(1)
-                    })
-                } else {
-                    mip_level * desc.size.depth_or_array_layers
-                } + depth_or_layer;
-                clear_views[index as usize].as_ref()
-            }
-        }
     }
 
     pub fn destroy(self: &Arc<Self>) {
@@ -2021,17 +2130,9 @@ impl Texture {
                 .unwrap_or(self.desc.format)
         });
 
-        let resolved_dimension = desc.dimension.unwrap_or_else(|| match self.desc.dimension {
-            wgt::TextureDimension::D1 => wgt::TextureViewDimension::D1,
-            wgt::TextureDimension::D2 => {
-                if self.desc.array_layer_count() == 1 {
-                    wgt::TextureViewDimension::D2
-                } else {
-                    wgt::TextureViewDimension::D2Array
-                }
-            }
-            wgt::TextureDimension::D3 => wgt::TextureViewDimension::D3,
-        });
+        let resolved_dimension = desc
+            .dimension
+            .unwrap_or_else(|| self.desc.default_view_dimension());
 
         let resolved_mip_level_count = desc.range.mip_level_count.unwrap_or_else(|| {
             self.desc
@@ -2416,6 +2517,18 @@ impl Texture {
     
     
     
+    pub fn mark_uninitialized(&self) {
+        let mut initialization_status = self.initialization_status.write();
+        *initialization_status =
+            TextureInitTracker::new(self.desc.mip_level_count, self.desc.array_layer_count());
+    }
+
+    
+    
+    
+    
+    
+    
     pub unsafe fn mark_externally_initialized(&self) {
         let mut initialization_status = self.initialization_status.write();
         for mip_tracker in initialization_status.mips.iter_mut() {
@@ -2453,11 +2566,10 @@ impl Drop for DestroyedTexture {
         drop(deferred);
 
         match mem::replace(&mut self.clear_mode, TextureClearMode::None) {
-            TextureClearMode::RenderPass { clear_views, .. } => {
-                for clear_view in clear_views {
-                    let raw = ManuallyDrop::into_inner(clear_view);
-                    unsafe { self.device.raw().destroy_texture_view(raw) };
-                }
+            TextureClearMode::RenderPass {
+                mut clear_views, ..
+            } => {
+                unsafe { clear_views.destroy(self.device.raw()) };
             }
             TextureClearMode::Surface { clear_view } => {
                 let raw = ManuallyDrop::into_inner(clear_view);
@@ -2579,6 +2691,28 @@ pub enum CreateTextureError {
     MissingFeatures(wgt::TextureFormat, #[source] MissingFeatures),
     #[error(transparent)]
     MissingDownlevelFlags(#[from] MissingDownlevelFlags),
+    #[error(transparent)]
+    InvalidTextureBindingViewDimension(#[from] TextureBindingViewDimensionError),
+}
+
+#[derive(Clone, Debug, Error)]
+#[non_exhaustive]
+pub enum TextureBindingViewDimensionError {
+    #[error(
+        "Texture binding view dimension {dimension:?} requires \
+         depth_or_array_layers to be {required}, but it is {actual}"
+    )]
+    InvalidLayerCount {
+        dimension: wgt::TextureViewDimension,
+        required: u32,
+        actual: u32,
+    },
+
+    #[error(
+        "Texture binding view dimension CubeArray requires \
+         depth_or_array_layers to be a multiple of 6, but it is {0}"
+    )]
+    InvalidCubeArrayLayerCount(u32),
 }
 
 crate::impl_resource_type!(Texture);
@@ -2620,6 +2754,7 @@ impl WebGpuError for CreateTextureError {
             | Self::InvalidTransientTextureMipLevelCount(_)
             | Self::InvalidTransientTextureLayerCount(_)
             | Self::InvalidTransientTextureViewFormats
+            | Self::InvalidTextureBindingViewDimension(_)
             | Self::MultisampledNotRenderAttachment => ErrorType::Validation,
         }
     }

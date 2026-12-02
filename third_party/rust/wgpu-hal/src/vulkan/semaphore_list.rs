@@ -74,6 +74,9 @@ impl SemaphoreList {
     
     
     
+    
+    
+    
     pub fn add_to_submit<'info, 'semaphores: 'info>(
         wait_semaphores: &'semaphores mut Self,
         signal_semaphores: &'semaphores mut Self,
@@ -87,6 +90,18 @@ impl SemaphoreList {
         assert!(matches!(signal_semaphores.mode, SemaphoreListMode::Signal));
 
         let timeline_info = timeline_info.write(vk::TimelineSemaphoreSubmitInfo::default());
+
+        
+        
+        
+        
+        
+        
+        
+        if !wait_semaphores.values.is_empty() || !signal_semaphores.values.is_empty() {
+            wait_semaphores.pad_values();
+            signal_semaphores.pad_values();
+        }
 
         let mut uses_timeline = false;
 
@@ -145,6 +160,29 @@ impl SemaphoreList {
         }
 
         self.check();
+    }
+
+    
+    
+    pub fn remove(&mut self, semaphore: vk::Semaphore) -> bool {
+        let mut removed = false;
+        let mut i = 0;
+        while i < self.semaphores.len() {
+            if self.semaphores[i] == semaphore {
+                self.semaphores.swap_remove(i);
+                if !self.values.is_empty() {
+                    self.values.swap_remove(i);
+                }
+                if !self.stage_masks.is_empty() {
+                    self.stage_masks.swap_remove(i);
+                }
+                removed = true;
+            } else {
+                i += 1;
+            }
+        }
+        self.check();
+        removed
     }
 
     

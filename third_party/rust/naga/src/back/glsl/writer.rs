@@ -947,6 +947,25 @@ impl<'a, W: Write> Writer<'a, W> {
                     self.need_bake_expressions.insert(right);
                 }
             }
+
+            if let Expression::Select {
+                condition,
+                accept,
+                reject,
+            } = *expr
+            {
+                
+                if !self.options.version.supports_integer_mix()
+                    && !matches!(inner.scalar_kind(), Some(crate::ScalarKind::Float))
+                {
+                    let cond_inner = info[condition].ty.inner_with(&self.module.types);
+                    if let TypeInner::Vector { .. } = *cond_inner {
+                        self.need_bake_expressions.insert(condition);
+                        self.need_bake_expressions.insert(accept);
+                        self.need_bake_expressions.insert(reject);
+                    }
+                }
+            }
         }
 
         for statement in func.body.iter() {
@@ -2281,6 +2300,29 @@ impl<'a, W: Write> Writer<'a, W> {
                 }
                 writeln!(self.out, ");")?;
             }
+            Statement::SubgroupBallotFindBit {
+                order,
+                argument,
+                result,
+            } => {
+                write!(self.out, "{level}")?;
+                let res_name = Baked(result).to_string();
+                let res_ty = ctx.info[result].ty.inner_with(&self.module.types);
+                self.write_value_type(res_ty)?;
+                write!(self.out, " {res_name} = ")?;
+                self.named_expressions.insert(result, res_name);
+
+                match order {
+                    crate::BallotFindBitOrder::Lsb => {
+                        write!(self.out, "subgroupBallotFindLSB(")?;
+                    }
+                    crate::BallotFindBitOrder::Msb => {
+                        write!(self.out, "subgroupBallotFindMSB(")?;
+                    }
+                }
+                self.write_expr(argument, ctx)?;
+                writeln!(self.out, ");")?;
+            }
             Statement::CooperativeStore { .. } => unimplemented!(),
             Statement::RayPipelineFunction(_) | Statement::HitObject { .. } => unimplemented!(),
             Statement::DebugPrintf { .. } => unimplemented!(),
@@ -3020,16 +3062,46 @@ impl<'a, W: Write> Writer<'a, W> {
                     false
                 };
 
-                
                 if vec_select {
-                    
-                    
-                    write!(self.out, "mix(")?;
-                    self.write_expr(reject, ctx)?;
-                    write!(self.out, ", ")?;
-                    self.write_expr(accept, ctx)?;
-                    write!(self.out, ", ")?;
-                    self.write_expr(condition, ctx)?;
+                    let result_ty = ctx.resolve_type(accept, &self.module.types);
+                    let size = match *result_ty {
+                        TypeInner::Vector { size, .. } => size,
+                        _ => unreachable!(),
+                    };
+                    let is_float =
+                        matches!(result_ty.scalar_kind(), Some(crate::ScalarKind::Float));
+
+                    if is_float || self.options.version.supports_integer_mix() {
+                        
+                        
+                        
+                        write!(self.out, "mix(")?;
+                        self.write_expr(reject, ctx)?;
+                        write!(self.out, ", ")?;
+                        self.write_expr(accept, ctx)?;
+                        write!(self.out, ", ")?;
+                        self.write_expr(condition, ctx)?;
+                        write!(self.out, ")")?;
+                    } else {
+                        
+                        self.write_value_type(result_ty)?;
+                        write!(self.out, "(")?;
+
+                        for i in 0..size as usize {
+                            if i != 0 {
+                                write!(self.out, ", ")?;
+                            }
+
+                            self.write_expr(condition, ctx)?;
+                            write!(self.out, ".{} ? ", back::COMPONENTS[i])?;
+                            self.write_expr(accept, ctx)?;
+                            write!(self.out, ".{} : ", back::COMPONENTS[i])?;
+                            self.write_expr(reject, ctx)?;
+                            write!(self.out, ".{}", back::COMPONENTS[i])?;
+                        }
+
+                        write!(self.out, ")")?;
+                    }
                 } else {
                     write!(self.out, "(")?;
                     self.write_expr(condition, ctx)?;
@@ -3037,9 +3109,8 @@ impl<'a, W: Write> Writer<'a, W> {
                     self.write_expr(accept, ctx)?;
                     write!(self.out, " : ")?;
                     self.write_expr(reject, ctx)?;
+                    write!(self.out, ")")?;
                 }
-
-                write!(self.out, ")")?
             }
             
             Expression::Derivative { axis, ctrl, expr } => {

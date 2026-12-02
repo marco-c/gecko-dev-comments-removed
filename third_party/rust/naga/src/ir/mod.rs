@@ -1570,6 +1570,20 @@ pub enum CollectiveOperation {
     ExclusiveScan = 2,
 }
 
+
+
+
+#[derive(Clone, Copy, Debug, Hash, Eq, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serialize", derive(Serialize))]
+#[cfg_attr(feature = "deserialize", derive(Deserialize))]
+#[cfg_attr(feature = "arbitrary", derive(Arbitrary))]
+pub enum BallotFindBitOrder {
+    
+    Lsb = 0,
+    
+    Msb = 1,
+}
+
 bitflags::bitflags! {
     /// Memory barrier flags.
     #[cfg_attr(feature = "serialize", derive(Serialize))]
@@ -2449,6 +2463,19 @@ pub enum Statement {
         op: SubgroupOperation,
         
         collective_op: CollectiveOperation,
+        
+        argument: Handle<Expression>,
+        
+        
+        
+        result: Handle<Expression>,
+    },
+    
+    SubgroupBallotFindBit {
+        
+        order: BallotFindBitOrder,
+        
+        
         
         argument: Handle<Expression>,
         

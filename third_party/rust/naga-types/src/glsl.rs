@@ -101,6 +101,11 @@ impl Version {
     }
 
     
+    pub fn supports_integer_mix(&self) -> bool {
+        *self >= Version::Desktop(450) || *self >= Version::new_gles(310)
+    }
+
+    
     
     
     

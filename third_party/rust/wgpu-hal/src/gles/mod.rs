@@ -86,6 +86,10 @@ mod command;
 mod conv;
 mod device;
 
+#[cfg(all(unix, native))]
+pub use device::ImportTextureError;
+
+
 #[cfg(all(not(webgl), any(not(windows), windows_angle)))]
 mod egl;
 #[cfg(all(not(webgl), any(not(windows), windows_angle)))]
@@ -109,7 +113,7 @@ pub use self::wgl::{AdapterContext, AdapterContextLock, Instance, Surface};
 
 pub use fence::Fence;
 
-use alloc::{boxed::Box, string::String, string::ToString as _, sync::Arc, vec::Vec};
+use alloc::{boxed::Box, string::String, sync::Arc, vec::Vec};
 use core::{fmt, ops::Range};
 use wgpu_sync::{
     atomic::{AtomicU32, AtomicU8},
@@ -244,6 +248,12 @@ bitflags::bitflags! {
         /// `GL_ARB_shader_image_load_store`; GLES needs `GL_NV_image_formats`
         /// (which itself depends on `GL_EXT_texture_norm16`).
         const TEXTURE_FORMAT_NORM16_STORAGE = 1 << 20;
+        /// Supports importing DMA-BUFs as EGL images via `EGL_EXT_image_dma_buf_import`.
+        #[cfg(all(unix, native))]
+        const EGL_IMAGE_DMA_BUF_IMPORT = 1 << 21;
+        /// Supports explicit DRM format modifiers via `EGL_EXT_image_dma_buf_import_modifiers`.
+        #[cfg(all(unix, native))]
+        const EGL_IMAGE_DMA_BUF_IMPORT_MODIFIERS = 1 << 22;
     }
 }
 
@@ -513,21 +523,10 @@ impl Texture {
 
     
     fn get_info_from_desc(desc: &TextureDescriptor) -> u32 {
-        match desc.dimension {
-            
-            
-            wgt::TextureDimension::D1 => glow::TEXTURE_2D,
-            wgt::TextureDimension::D2 => {
-                
-                match (desc.is_cube_compatible(), desc.size.depth_or_array_layers) {
-                    (false, 1) => glow::TEXTURE_2D,
-                    (false, _) => glow::TEXTURE_2D_ARRAY,
-                    (true, 6) => glow::TEXTURE_CUBE_MAP,
-                    (true, _) => glow::TEXTURE_CUBE_MAP_ARRAY,
-                }
-            }
-            wgt::TextureDimension::D3 => glow::TEXTURE_3D,
-        }
+        Self::target_for_view_dimension(
+            desc.texture_binding_view_dimension
+                .expect("GLES requires a texture binding view dimension"),
+        )
     }
 
     
@@ -542,49 +541,6 @@ impl Texture {
             wgt::TextureViewDimension::CubeArray => glow::TEXTURE_CUBE_MAP_ARRAY,
             wgt::TextureViewDimension::D3 => glow::TEXTURE_3D,
         }
-    }
-
-    
-    fn log_failing_target_heuristics(view_dimension: wgt::TextureViewDimension, target: u32) {
-        let expected_target = Self::target_for_view_dimension(view_dimension);
-
-        if expected_target == target {
-            return;
-        }
-
-        let buffer;
-        let got = match target {
-            glow::TEXTURE_2D => "D2",
-            glow::TEXTURE_2D_ARRAY => "D2Array",
-            glow::TEXTURE_CUBE_MAP => "Cube",
-            glow::TEXTURE_CUBE_MAP_ARRAY => "CubeArray",
-            glow::TEXTURE_3D => "D3",
-            target => {
-                buffer = target.to_string();
-                &buffer
-            }
-        };
-
-        log::error!(
-            concat!(
-                "wgpu-hal heuristics assumed that ",
-                "the view dimension will be equal to `{}` rather than `{:?}`.\n",
-                "`D2` textures with ",
-                "`depth_or_array_layers == 1` ",
-                "are assumed to have view dimension `D2`\n",
-                "`D2` textures with ",
-                "`depth_or_array_layers > 1` ",
-                "are assumed to have view dimension `D2Array`\n",
-                "`D2` textures with ",
-                "`depth_or_array_layers == 6` ",
-                "are assumed to have view dimension `Cube`\n",
-                "`D2` textures with ",
-                "`depth_or_array_layers > 6 && depth_or_array_layers % 6 == 0` ",
-                "are assumed to have view dimension `CubeArray`\n",
-            ),
-            got,
-            view_dimension,
-        );
     }
 }
 
@@ -1194,6 +1150,8 @@ fn gl_debug_message_callback(source: u32, gltype: u32, id: u32, severity: u32, m
 
     #[cfg(feature = "validation_canary")]
     if cfg!(debug_assertions) && log_severity == log::Level::Error {
+        use alloc::string::ToString as _;
+
         
         crate::VALIDATION_CANARY.add(message.to_string());
     }

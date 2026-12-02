@@ -83,6 +83,46 @@ impl core::fmt::Debug for Origin3d {
 }
 
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+pub struct Rect<T> {
+    
+    pub x: T,
+    
+    pub y: T,
+    
+    pub w: T,
+    
+    pub h: T,
+}
+
+impl Rect<u32> {
+    
+    #[must_use]
+    pub fn intersect(&self, other: &Self) -> Option<Self> {
+        let left = self.x.max(other.x);
+        let top = self.y.max(other.y);
+        let right = self
+            .x
+            .saturating_add(self.w)
+            .min(other.x.saturating_add(other.w));
+        let bottom = self
+            .y
+            .saturating_add(self.h)
+            .min(other.y.saturating_add(other.h));
+        if right <= left || bottom <= top {
+            return None;
+        }
+        Some(Self {
+            x: left,
+            y: top,
+            w: right - left,
+            h: bottom - top,
+        })
+    }
+}
+
+
 
 
 
@@ -177,16 +217,57 @@ impl Extent3d {
     #[must_use]
     pub fn mip_level_size(&self, level: u32, dim: TextureDimension) -> Self {
         Self {
-            width: u32::max(1, self.width >> level),
+            width: u32::max(1, self.width.unbounded_shr(level)),
             height: match dim {
                 TextureDimension::D1 => 1,
-                _ => u32::max(1, self.height >> level),
+                _ => u32::max(1, self.height.unbounded_shr(level)),
             },
             depth_or_array_layers: match dim {
                 TextureDimension::D1 => 1,
                 TextureDimension::D2 => self.depth_or_array_layers,
-                TextureDimension::D3 => u32::max(1, self.depth_or_array_layers >> level),
+                TextureDimension::D3 => {
+                    u32::max(1, self.depth_or_array_layers.unbounded_shr(level))
+                }
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rect(x: u32, y: u32, w: u32, h: u32) -> Rect<u32> {
+        Rect { x, y, w, h }
+    }
+
+    #[test]
+    fn intersect() {
+        let surface = rect(0, 0, 800, 600);
+        assert_eq!(
+            rect(10, 20, 100, 50).intersect(&surface),
+            Some(rect(10, 20, 100, 50))
+        );
+        assert_eq!(surface.intersect(&surface), Some(surface));
+        assert_eq!(
+            rect(750, 570, 100, 50).intersect(&surface),
+            Some(rect(750, 570, 50, 30))
+        );
+        assert_eq!(rect(900, 0, 100, 50).intersect(&surface), None);
+        assert_eq!(rect(0, 600, 100, 50).intersect(&surface), None);
+        assert_eq!(rect(10, 10, 0, 0).intersect(&surface), None);
+    }
+
+    #[test]
+    fn intersect_does_not_overflow() {
+        let surface = rect(0, 0, 800, 600);
+        assert_eq!(
+            rect(u32::MAX, u32::MAX, u32::MAX, u32::MAX).intersect(&surface),
+            None
+        );
+        assert_eq!(
+            rect(10, 10, u32::MAX, u32::MAX).intersect(&surface),
+            Some(rect(10, 10, 790, 590))
+        );
     }
 }

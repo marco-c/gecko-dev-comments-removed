@@ -1000,10 +1000,8 @@ impl TextureFormat {
             Self::Depth32Float =>         (        msaa, attachment),
             Self::Depth32FloatStencil8 => (        msaa, attachment),
 
-            
-            
-            Self::NV12 =>                 (        none,    binding),
-            Self::P010 =>                 (        none,    binding),
+            Self::NV12 =>                 (        none, attachment),
+            Self::P010 =>                 (        none,      basic),
 
             Self::R16Unorm =>             (        msaa | s_ro_wo,    storage),
             Self::R16Snorm =>             (        msaa | s_ro_wo,    storage),
@@ -1569,6 +1567,11 @@ impl TextureFormat {
     }
 
     
+    
+    
+    
+    
+    
     #[must_use]
     pub fn remove_srgb_suffix(&self) -> TextureFormat {
         match *self {
@@ -1592,6 +1595,10 @@ impl TextureFormat {
         }
     }
 
+    
+    
+    
+    
     
     #[must_use]
     pub fn add_srgb_suffix(&self) -> TextureFormat {
@@ -1617,8 +1624,13 @@ impl TextureFormat {
     }
 
     
+    
+    
+    
+    
+    
     #[must_use]
-    pub fn is_srgb(&self) -> bool {
+    pub fn has_srgb_suffix(&self) -> bool {
         *self != self.remove_srgb_suffix()
     }
 
