@@ -2,8 +2,6 @@
 
 
 
-
-
 #include "NotifyUtils.h"
 
 #include "mozilla/StaticPrefs_dom.h"
@@ -17,6 +15,12 @@ void NotifyDatabaseWorkStarted() {
   }
 
   quota::NotifyObserversOnMainThread("IndexedDB::DatabaseWorkStarted");
+}
+
+void NotifyIdleMaintenanceStarted() {
+  if (StaticPrefs::dom_indexedDB_testing()) {
+    quota::NotifyObserversOnMainThread("IndexedDB::IdleMaintenanceStarted");
+  }
 }
 
 }  
