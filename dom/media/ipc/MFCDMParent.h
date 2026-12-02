@@ -42,6 +42,10 @@ class MFCDMParent final : public PMFCDMParent {
   static void SetWidevineL1Path(const char* aPath);
 
   
+  
+  static void SetStoreRoot(const char* aPath);
+
+  
   static void Shutdown();
 
   
@@ -213,7 +217,10 @@ class MFCDMParent final : public PMFCDMParent {
   bool mIsInited = false;
   bool mIsHardwareDRM = false;
 
+  
+  
   static inline BSTR sWidevineL1Path;
+  static inline const char* sStoreRoot = nullptr;
 
   Microsoft::WRL::ComPtr<IMFContentDecryptionModuleFactory> mFactory;
   Microsoft::WRL::ComPtr<MFPMPHostWrapper> mPMPHostWrapper;
