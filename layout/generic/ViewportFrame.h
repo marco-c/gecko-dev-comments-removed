@@ -99,6 +99,8 @@ class ViewportFrame : public nsContainerFrame {
  private:
   nsDisplayWrapList* MaybeWrapTopLayerList(nsDisplayListBuilder*,
                                            uint16_t aIndex, nsDisplayList&);
+  
+  nsIFrame* GetTopLayerFrameFor(dom::Element* aElement) const;
 };
 
 }  
