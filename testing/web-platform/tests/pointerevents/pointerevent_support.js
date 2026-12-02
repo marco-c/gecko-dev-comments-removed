@@ -554,3 +554,13 @@ function preventDefaultPointerdownOnce(target, test) {
     }
   });
 }
+
+
+
+function getElementScrollbarWidth(element) {
+  const styles = window.getComputedStyle(element);
+  const borderLeft = parseFloat(styles.borderLeftWidth) || 0;
+  const borderRight = parseFloat(styles.borderRightWidth) || 0;
+
+  return element.offsetWidth - element.clientWidth - borderLeft - borderRight;
+}
