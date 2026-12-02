@@ -1358,6 +1358,13 @@ LocalAccessible* DocAccessible::GetAccessibleOrContainer(
     if (LocalAccessible* accessible = GetAccessible(currNode)) {
       return accessible;
     }
+
+    
+    
+    if (aNoContainerIfPruned &&
+        currNode->IsAnyOfXULElements(nsGkAtoms::tooltip, nsGkAtoms::panel)) {
+      return nullptr;
+    }
   }
 
   return nullptr;
