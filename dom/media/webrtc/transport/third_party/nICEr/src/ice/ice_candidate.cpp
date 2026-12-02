@@ -74,15 +74,11 @@ void nr_ice_candidate_compute_codeword(nr_ice_candidate *cand)
   {
     char as_string[1024];
 
-    
-
     snprintf(as_string,
              sizeof(as_string),
-             "%s(%s)%s/%d",
+             "%s(%s)",
              cand->addr.as_string,
-             cand->label,
-             cand->stream->label,
-             cand->component_id);
+             cand->label);
 
     nr_ice_compute_codeword(as_string,strlen(as_string),cand->codeword);
   }
