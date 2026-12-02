@@ -755,6 +755,7 @@ export class DevToolsStartup {
         type: "view",
         viewId: panelviewId,
         l10nId: "toolbar-button-developer",
+        l10nIdWithoutShortcut: "toolbar-button-developer-without-shortcut",
         shortcutId: "key_toggleToolbox",
         onViewShowing: event => {
           const doc = event.target.ownerDocument;
@@ -770,6 +771,10 @@ export class DevToolsStartup {
           this.onBeforeCreated(anchor.ownerDocument);
         },
         onBeforeCreated: doc => {
+          if (doc.documentElement.hasAttribute("mini-window")) {
+            return;
+          }
+
           // The developer toggle needs the "key_toggleToolbox" <key> element.
           // In DEV EDITION, the toggle is added before 1st paint and hookKeyShortcuts() is
           // not called yet when CustomizableUI creates the widget.
