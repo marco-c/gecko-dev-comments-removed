@@ -195,10 +195,7 @@ class CallbackObjectBase {
     mCreationStack = aCreationStack;
     if (aIncumbentGlobal) {
       mIncumbentGlobal = aIncumbentGlobal;
-      
-      
-      
-      mIncumbentJSGlobal = aIncumbentGlobal->GetGlobalJSObjectPreserveColor();
+      mIncumbentJSGlobal = aIncumbentGlobal->GetGlobalJSObject();
     }
   }
 
