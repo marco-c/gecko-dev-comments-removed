@@ -57,13 +57,16 @@ function get_support_url(test_type, file, policy, params = {}) {
 
 
 
-function load_frame(t, src) {
+
+
+function load_frame(t, src, {expected} = {}) {
   const frame = document.createElement('iframe');
   frame.src = src;
   t.add_cleanup(() => frame.remove());
   const result = new Promise(resolve => {
     window.onmessage = e => {
-      if (e.source === frame.contentWindow) {
+      if (e.source === frame.contentWindow &&
+          !(expected == "CSP_VIOLATION" && e.data == "LOAD_FAILED")) {
         resolve(e.data);
       }
     };
@@ -118,5 +121,21 @@ function url_string_test({name, csp, script_url, expected, frame = "iframe",
     const result = await load_frame(t, get_support_url(test_type, frame,
         with_nonce(await csp), params));
     assert_result(result, expected, {blocked_url});
+  }, name);
+}
+
+
+
+
+
+
+
+function url_string_worker_test({name, worker_type, csp, script_url,
+                                 expected}) {
+  promise_test(async t => {
+    const result = await load_frame(t, get_support_url(test_type, "worker",
+        with_nonce(await csp), {worker_type, script_url}),
+        {expected});
+    assert_result(result, expected, {directive: "worker-src"});
   }, name);
 }

@@ -22,6 +22,15 @@ const params = new URLSearchParams(location.search);
 
 
 
+function script_param_url() {
+  const url = new URL(params.get('script_url'), document.baseURI);
+  url.hash = '';
+  return url.href;
+}
+
+
+
+
 const ignoredDirective = params.get('ignored_violation_directive');
 
 window.addEventListener('securitypolicyviolation', e => {
@@ -33,7 +42,7 @@ window.addEventListener('securitypolicyviolation', e => {
     directive: e.effectiveDirective,
     blockedURI: e.blockedURI,
     urlHash: e.urlHash,
-    scriptURL: script ? test_script_url(script) : null,
+    scriptURL: script ? test_script_url(script) : script_param_url(),
   }, '*');
 });
 
