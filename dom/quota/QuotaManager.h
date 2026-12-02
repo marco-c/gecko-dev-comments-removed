@@ -459,6 +459,9 @@ class QuotaManager final : public BackgroundThreadObject {
 
   RefPtr<BoolPromise> TemporaryStorageInitialized();
 
+  
+  RefPtr<BoolPromise> FlushDirtyOriginInfosForTesting();
+
   using WriteLeasePromise = MozPromise<WriteLease, nsresult, true>;
 
   
