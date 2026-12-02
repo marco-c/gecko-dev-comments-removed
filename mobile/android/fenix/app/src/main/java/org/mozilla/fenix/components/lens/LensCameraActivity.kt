@@ -42,6 +42,7 @@ import mozilla.components.support.base.log.logger.Logger
 import org.mozilla.fenix.BuildConfig
 import org.mozilla.fenix.R
 import org.mozilla.fenix.ext.components
+import org.mozilla.gecko.search.SearchWidgetProvider
 
 internal const val LENS_IMAGES_DIR = "lens_images"
 
@@ -59,6 +60,9 @@ class LensCameraActivity : AppCompatActivity() {
     // The camera permission is requested at most once per activity instance: the result is
     // delivered before onResume, so without this onResume would re-request it after a denial.
     @VisibleForTesting internal var permissionRequested = false
+
+    /** Set when the user picks "Scan a QR code" on the opt-out sheet, keeping this activity QR-only. */
+    private var isQrOnlyForSession = false
 
     private val requestPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
@@ -112,7 +116,7 @@ class LensCameraActivity : AppCompatActivity() {
 
     @VisibleForTesting
     internal fun handleGalleryResult(uri: Uri?) {
-        if (uri == null) return
+        if (uri == null || isQrOnly) return
         uploadOverlay.start(
             uri,
             isPrivate = intent.getBooleanExtra(EXTRA_IS_PRIVATE, false),
@@ -131,7 +135,8 @@ class LensCameraActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_lens_camera)
         permissionRequested = savedInstanceState?.getBoolean(STATE_PERMISSION_REQUESTED, false) == true
-        if (savedInstanceState == null) {
+        isQrOnlyForSession = savedInstanceState?.getBoolean(STATE_QR_ONLY_FOR_SESSION, false) == true
+        if (savedInstanceState == null && !isQrOnly) {
             lifecycleScope.launch(Dispatchers.IO) { clearLensImageCache() }
         }
 
@@ -155,54 +160,61 @@ class LensCameraActivity : AppCompatActivity() {
             LensCameraFragment.RESULT_REQUEST_KEY,
             this,
         ) { _, bundle ->
-            // RESULT_QR_STRING must never be set to an empty string by the producer
-            // (LensCameraFragment.handleQrResult). An empty value falls through to the
-            // gallery/image branch below; downstream callers treat an empty extra as no scan.
-            val qrString = bundle.getString(LensCameraFragment.RESULT_QR_STRING)
-            if (!qrString.isNullOrEmpty()) {
+            handleCameraResult(bundle)
+        }
+
+        uploadOverlay.observe()
+    }
+
+    private fun handleCameraResult(bundle: Bundle) {
+        // RESULT_QR_STRING must never be set to an empty string by the producer
+        // (LensCameraFragment.handleQrResult). An empty value falls through to the
+        // gallery/image branch below; downstream callers treat an empty extra as no scan.
+        val qrString = bundle.getString(LensCameraFragment.RESULT_QR_STRING)
+        val imageUri: Uri? =
+            BundleCompat.getParcelable(
+                bundle,
+                LensCameraFragment.RESULT_IMAGE_URI,
+                Uri::class.java,
+            )
+        when {
+            !qrString.isNullOrEmpty() -> {
                 val resultIntent =
                     Intent().apply {
                         putExtra(EXTRA_SCAN_RESULT_DATA, qrString)
                     }
                 setResult(RESULT_OK, resultIntent)
                 finish()
-                return@setFragmentResultListener
             }
 
-            if (bundle.getBoolean(LensCameraFragment.RESULT_QR_GALLERY_REQUEST, false)) {
-                launchQrGalleryPicker()
-                return@setFragmentResultListener
+            bundle.getBoolean(LensCameraFragment.RESULT_QR_GALLERY_REQUEST, false) -> launchQrGalleryPicker()
+
+            // QR-only scans skip the Google Lens opt-out sheet, so nothing may be sent to Google.
+            isQrOnly -> {
+                setResult(RESULT_CANCELED)
+                finish()
             }
 
-            if (bundle.getBoolean(LensCameraFragment.RESULT_GALLERY_REQUEST, false)) {
-                launchGalleryPicker()
-                return@setFragmentResultListener
-            }
+            bundle.getBoolean(LensCameraFragment.RESULT_GALLERY_REQUEST, false) -> launchGalleryPicker()
 
-            val imageUri: Uri? =
-                BundleCompat.getParcelable(
-                    bundle,
-                    LensCameraFragment.RESULT_IMAGE_URI,
-                    Uri::class.java,
-                )
-            if (imageUri != null) {
+            imageUri != null ->
                 uploadOverlay.start(
                     imageUri,
                     isPrivate = intent.getBooleanExtra(EXTRA_IS_PRIVATE, false),
                     source = IMAGE_SOURCE_CAMERA,
                 )
-                return@setFragmentResultListener
-            }
-            setResult(RESULT_CANCELED)
-            finish()
-        }
 
-        uploadOverlay.observe()
+            else -> {
+                setResult(RESULT_CANCELED)
+                finish()
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_PERMISSION_REQUESTED, permissionRequested)
+        outState.putBoolean(STATE_QR_ONLY_FOR_SESSION, isQrOnlyForSession)
     }
 
     override fun onResume() {
@@ -212,8 +224,9 @@ class LensCameraActivity : AppCompatActivity() {
         if (isFinishing) return
 
         // The opt-out sheet gates everything else: while it is up neither the camera permission nor
-        // LensCameraFragment - and therefore the camera itself - is touched.
-        if (components.settings.hasAcceptedGoogleLensFirstRun) {
+        // LensCameraFragment - and therefore the camera itself - is touched. QR-only scans never reach
+        // Google, so they skip it.
+        if (isQrOnly || components.settings.hasAcceptedGoogleLensFirstRun) {
             // A granted permission brings the camera back even if it was requested here: an upload removes the camera
             // fragment, so an upload lost with the process leaves no fragment to restore.
             if (!permissionRequested || hasCameraPermission()) {
@@ -304,9 +317,20 @@ class LensCameraActivity : AppCompatActivity() {
     @VisibleForTesting
     internal fun handleOptOutResult(action: String?) {
         when (action) {
-            GoogleLensOptOutBottomSheetFragment.ACTION_TRY_IT_NOW -> {
+            GoogleLensOptOutBottomSheetFragment.ACTION_TRY_GOOGLE_LENS -> {
                 // Recorded even if the permission is subsequently denied: the user did opt in.
                 components.settings.hasAcceptedGoogleLensFirstRun = true
+                checkCameraPermission()
+            }
+            GoogleLensOptOutBottomSheetFragment.ACTION_SCAN_QR_CODE -> {
+                // Neither setting is touched, so the next Google Lens launch shows the sheet again.
+                isQrOnlyForSession = true
+                checkCameraPermission()
+            }
+            GoogleLensOptOutBottomSheetFragment.ACTION_ALWAYS_USE_QR_SCANNER -> {
+                // Turning the integration off is what keeps this activity in QR-only mode from here on.
+                components.settings.googleLensIntegrationUserEnabled = false
+                SearchWidgetProvider.updateAllWidgets(this)
                 checkCameraPermission()
             }
             GoogleLensOptOutBottomSheetFragment.ACTION_SETTINGS -> {
@@ -363,15 +387,35 @@ class LensCameraActivity : AppCompatActivity() {
             add(
                 R.id.lens_fragment_container_view,
                 LensCameraFragment::class.java,
-                Bundle().apply { putString(LensCameraFragment.ARG_INITIAL_MODE, resolveInitialMode().name) },
+                Bundle().apply {
+                    putString(LensCameraFragment.ARG_INITIAL_MODE, resolveInitialMode().name)
+                    putBoolean(LensCameraFragment.ARG_QR_ONLY, isQrOnly)
+                },
             )
         }
     }
 
-    /** The mode requested through [EXTRA_INITIAL_MODE], falling back to the one the user last selected. */
+    /**
+     * Whether nothing may be sent to Google: launched with [EXTRA_QR_ONLY], the user picked "Scan a QR code" on the
+     * opt-out sheet, or the user has turned the Google Lens integration off, including from the sheet's "Always use a
+     * QR code scanner".
+     */
+    private val isQrOnly: Boolean
+        get() =
+            intent.getBooleanExtra(EXTRA_QR_ONLY, false) ||
+                isQrOnlyForSession ||
+                !components.settings.googleLensIntegrationUserEnabled
+
+    /**
+     * [CameraMode.QR] in QR-only mode, otherwise the mode requested through [EXTRA_INITIAL_MODE], falling back to the
+     * one the user last selected.
+     */
     @VisibleForTesting
-    internal fun resolveInitialMode(): CameraMode =
-        CameraMode.fromNameOrNull(intent.getStringExtra(EXTRA_INITIAL_MODE)) ?: components.settings.lensCameraLastMode
+    internal fun resolveInitialMode(): CameraMode {
+        if (isQrOnly) return CameraMode.QR
+        return CameraMode.fromNameOrNull(intent.getStringExtra(EXTRA_INITIAL_MODE))
+            ?: components.settings.lensCameraLastMode
+    }
 
     private fun launchGalleryPicker() {
         galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -488,6 +532,8 @@ class LensCameraActivity : AppCompatActivity() {
 
         private const val STATE_PERMISSION_REQUESTED = "permission_requested"
 
+        private const val STATE_QR_ONLY_FOR_SESSION = "qr_only_for_session"
+
         internal const val IMAGE_SOURCE_CAMERA = "camera"
 
         internal const val IMAGE_SOURCE_PHOTO_PICKER = "photo_picker"
@@ -506,6 +552,8 @@ class LensCameraActivity : AppCompatActivity() {
 
         @VisibleForTesting internal const val EXTRA_INITIAL_MODE = "lens_initial_mode"
 
+        @VisibleForTesting internal const val EXTRA_QR_ONLY = "lens_qr_only"
+
         /**
          * Creates an intent to launch [LensCameraActivity].
          *
@@ -518,6 +566,16 @@ class LensCameraActivity : AppCompatActivity() {
                 putExtra(EXTRA_IS_PRIVATE, isPrivate)
                 initialMode?.let { putExtra(EXTRA_INITIAL_MODE, it.name) }
             }
+        }
+
+        /**
+         * Creates an intent to launch [LensCameraActivity] as a QR code scanner only: the camera opens in
+         * [CameraMode.QR], the mode toggle is hidden and the Google Lens opt-out sheet is skipped.
+         *
+         * @param context The context to launch the activity from.
+         */
+        fun newQrScannerIntent(context: Context): Intent {
+            return Intent(context, LensCameraActivity::class.java).putExtra(EXTRA_QR_ONLY, true)
         }
     }
 }
