@@ -213,7 +213,7 @@ class CanonicalBrowsingContext final : public BrowsingContext {
   
   
   
-  bool ValidateSessionHistoryInfo(SessionHistoryInfo* aInfo) const;
+  bool ValidateSessionHistoryInfo(SessionHistoryInfo* aInfo);
 
   
   
