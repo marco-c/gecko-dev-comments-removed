@@ -533,7 +533,6 @@ var SidebarController = {
       attributes: true,
       attributeFilter: ["fullscreenNavToolboxHidden"],
     });
-    window.addEventListener("shortcutchange", this);
     this._state.navToolboxCollapsed = document.documentElement.hasAttribute(
       "fullscreenNavToolboxHidden"
     );
@@ -690,7 +689,6 @@ var SidebarController = {
   uninit() {
     
     this._uninitializing = true;
-    window.removeEventListener("shortcutchange", this);
     if (this._fullscreenObserver) {
       this._fullscreenObserver.disconnect();
       this._fullscreenObserver = null;
@@ -1477,18 +1475,6 @@ var SidebarController = {
   },
 
   
-  toolbarButtonL10nIdsWithoutShortcut: {
-    "sidebar-widget-expand-sidebar2":
-      "sidebar-widget-expand-sidebar-without-shortcut",
-    "sidebar-widget-collapse-sidebar2":
-      "sidebar-widget-collapse-sidebar-without-shortcut",
-    "sidebar-widget-show-sidebar2":
-      "sidebar-widget-show-sidebar-without-shortcut",
-    "sidebar-widget-hide-sidebar2":
-      "sidebar-widget-hide-sidebar-without-shortcut",
-  },
-
-  
 
 
   updateToolbarButton(toolbarButton = this.toolbarButton) {
@@ -1500,10 +1486,7 @@ var SidebarController = {
       toolbarButton.checked = this.isOpen;
     } else {
       let sidebarToggleKey = document.getElementById("toggleSidebarKb");
-      const hasShortcut = ShortcutUtils.hasShortcut(sidebarToggleKey);
-      const shortcut = hasShortcut
-        ? ShortcutUtils.prettifyShortcut(sidebarToggleKey)
-        : "";
+      const shortcut = ShortcutUtils.prettifyShortcut(sidebarToggleKey);
       toolbarButton.dataset.l10nArgs = JSON.stringify({ shortcut });
       
       
@@ -1555,12 +1538,6 @@ var SidebarController = {
             : "sidebar-widget-show-sidebar2";
           break;
         }
-      }
-      if (!hasShortcut) {
-        toolbarButton.dataset.l10nId =
-          this.toolbarButtonL10nIdsWithoutShortcut[
-            toolbarButton.dataset.l10nId
-          ];
       }
     }
   },
@@ -2799,11 +2776,6 @@ var SidebarController = {
         break;
       case "uidensitychanged":
         this.refreshLauncherCollapsedWidth();
-        break;
-      case "shortcutchange":
-        if (e.target.id == "toggleSidebarKb") {
-          this.updateToolbarButton();
-        }
         break;
       default:
         break;
