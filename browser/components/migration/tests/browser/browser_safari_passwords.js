@@ -109,7 +109,7 @@ async function testSafariPasswordHelper(
 
   
   sandbox
-    .stub(SafariProfileMigrator.prototype, "getImportableMigrateData")
+    .stub(SafariProfileMigrator.prototype, "getMigrateData")
     .resolves(MigrationUtils.resourceTypes.BOOKMARKS);
 
   let migrateStub;
@@ -491,7 +491,7 @@ add_task(async function test_launch_macos_passwords_app() {
 
     
     sandbox
-      .stub(SafariProfileMigrator.prototype, "getImportableMigrateData")
+      .stub(SafariProfileMigrator.prototype, "getMigrateData")
       .resolves(MigrationUtils.resourceTypes.BOOKMARKS);
 
     
