@@ -27,6 +27,8 @@ class nsWindow;
 namespace mozilla {
 namespace widget {
 
+class GtkIMContextProxy;
+
 
 
 
@@ -83,6 +85,8 @@ class IMContextWrapper final : public TextEventDispatcherListener {
   void OnFocusChangeInGecko(bool aFocus);
   
   
+  
+  MOZ_CAN_RUN_SCRIPT_BOUNDARY
   void OnSelectionChange(nsWindow* aCaller,
                          const IMENotification& aIMENotification);
   
@@ -106,6 +110,9 @@ class IMContextWrapper final : public TextEventDispatcherListener {
 
 
 
+
+
+  MOZ_CAN_RUN_SCRIPT_BOUNDARY
   KeyHandlingState OnKeyEvent(nsWindow* aWindow, GdkEventKey* aEvent,
                               bool aKeyboardEventWasDispatched = false);
 
@@ -227,23 +234,23 @@ class IMContextWrapper final : public TextEventDispatcherListener {
   nsWindow* mLastFocusedWindow;
 
   
-  GtkIMContext* mContext;
+  RefPtr<GtkIMContextProxy> mMultiContext;
 
   
   
   
   
-  GtkIMContext* mSimpleContext;
+  RefPtr<GtkIMContextProxy> mSimpleContext;
 
   
   
   
-  GtkIMContext* mDummyContext;
+  RefPtr<GtkIMContextProxy> mDummyContext;
 
   
   
   
-  GtkIMContext* mComposingContext;
+  RefPtr<const GtkIMContextProxy> mComposingContext;
 
   
   
@@ -295,9 +302,9 @@ class IMContextWrapper final : public TextEventDispatcherListener {
 
   class ResettingIMContextData {
    public:
-    ResettingIMContextData(GtkIMContext* aContext, ResetIMEReason aReason)
-        : mContext(aContext), mReason(aReason) {}
-    bool operator==(const GtkIMContext* aContext) const {
+    ResettingIMContextData(const GtkIMContextProxy& aContext,
+                           ResetIMEReason aReason);
+    bool operator==(const GtkIMContextProxy* aContext) const {
       return mContext == aContext;
     }
 
@@ -309,7 +316,7 @@ class IMContextWrapper final : public TextEventDispatcherListener {
     }
 
    private:
-    const RefPtr<GtkIMContext> mContext;
+    const OwningNonNull<const GtkIMContextProxy> mContext;
     ResetIMEReason mReason;
   };
   nsTArray<ResettingIMContextData> mResettingIMContexts;
@@ -640,12 +647,13 @@ class IMContextWrapper final : public TextEventDispatcherListener {
     return (mCompositionState != eCompositionState_NotComposing);
   }
 
-  bool IsComposingOn(GtkIMContext* aContext) const {
-    return IsComposing() && mComposingContext == aContext;
+  bool IsComposingOn(const GtkIMContextProxy& aContext) const {
+    return IsComposing() && mComposingContext == &aContext;
   }
 
   bool IsComposingOnCurrentContext() const {
-    return IsComposingOn(GetCurrentContext());
+    const GtkIMContextProxy* currentContext = GetCurrentContext();
+    return currentContext && IsComposingOn(*currentContext);
   }
 
   bool EditorHasCompositionString() {
@@ -661,7 +669,7 @@ class IMContextWrapper final : public TextEventDispatcherListener {
 
 
 
-  bool IsValidContext(GtkIMContext* aContext) const;
+  bool IsValidContext(const GtkIMContextProxy& aContext) const;
 
   const char* GetCompositionStateName() {
     switch (mCompositionState) {
@@ -802,30 +810,19 @@ class IMContextWrapper final : public TextEventDispatcherListener {
   static bool sUseSimpleContext;
 
   
-  
-  static gboolean OnRetrieveSurroundingCallback(GtkIMContext* aContext,
-                                                IMContextWrapper* aModule);
-  static gboolean OnDeleteSurroundingCallback(GtkIMContext* aContext,
-                                              gint aOffset, gint aNChars,
-                                              IMContextWrapper* aModule);
-  static void OnCommitCompositionCallback(GtkIMContext* aContext,
-                                          const gchar* aString,
-                                          IMContextWrapper* aModule);
-  static void OnChangeCompositionCallback(GtkIMContext* aContext,
-                                          IMContextWrapper* aModule);
-  static void OnStartCompositionCallback(GtkIMContext* aContext,
-                                         IMContextWrapper* aModule);
-  static void OnEndCompositionCallback(GtkIMContext* aContext,
-                                       IMContextWrapper* aModule);
-
-  
-  gboolean OnRetrieveSurroundingNative(GtkIMContext* aContext);
-  gboolean OnDeleteSurroundingNative(GtkIMContext* aContext, gint aOffset,
-                                     gint aNChars);
-  void OnCommitCompositionNative(GtkIMContext*, const gchar*);
-  void OnChangeCompositionNative(GtkIMContext* aContext);
-  void OnStartCompositionNative(GtkIMContext* aContext);
-  void OnEndCompositionNative(GtkIMContext* aContext);
+  MOZ_CAN_RUN_SCRIPT [[nodiscard]]
+  bool OnRetrieveSurroundingNative(const GtkIMContextProxy& aContext);
+  MOZ_CAN_RUN_SCRIPT [[nodiscard]]
+  bool OnDeleteSurroundingNative(const GtkIMContextProxy& aContext, int aOffset,
+                                 int aNChars);
+  MOZ_CAN_RUN_SCRIPT
+  void OnCommitCompositionNative(const GtkIMContextProxy&, const char*);
+  MOZ_CAN_RUN_SCRIPT
+  void OnChangeCompositionNative(const GtkIMContextProxy& aContext);
+  MOZ_CAN_RUN_SCRIPT
+  void OnStartCompositionNative(const GtkIMContextProxy& aContext);
+  MOZ_CAN_RUN_SCRIPT
+  void OnEndCompositionNative(const GtkIMContextProxy& aContext);
 
   
 
@@ -835,18 +832,20 @@ class IMContextWrapper final : public TextEventDispatcherListener {
 
 
 
-  GtkIMContext* GetCurrentContext() const;
+  const GtkIMContextProxy* GetCurrentContext() const;
 
   
 
 
-  GtkIMContext* GetActiveContext() const {
-    return mComposingContext ? mComposingContext : GetCurrentContext();
+  const GtkIMContextProxy* GetActiveContext() const {
+    return mComposingContext ? mComposingContext.get() : GetCurrentContext();
   }
 
   
   bool IsDestroyed() { return !mOwnerWindow; }
 
+  
+  MOZ_CAN_RUN_SCRIPT_BOUNDARY
   void NotifyIMEOfFocusChange(IMEFocusState aIMEFocusState);
 
   
@@ -857,10 +856,13 @@ class IMContextWrapper final : public TextEventDispatcherListener {
 
 
 
+
+
+  MOZ_CAN_RUN_SCRIPT_BOUNDARY
   void MaybeResetIME(ResetIMEReason);
 
   
-  void GetCompositionString(GtkIMContext* aContext,
+  void GetCompositionString(const GtkIMContextProxy& aContext,
                             nsAString& aCompositionString);
 
   
@@ -871,7 +873,7 @@ class IMContextWrapper final : public TextEventDispatcherListener {
 
 
   already_AddRefed<TextRangeArray> CreateTextRangeArray(
-      GtkIMContext* aContext, const nsAString& aCompositionString);
+      const GtkIMContextProxy& aContext, const nsAString& aCompositionString);
 
   
 
@@ -886,7 +888,7 @@ class IMContextWrapper final : public TextEventDispatcherListener {
 
 
   bool SetTextRange(PangoAttrIterator* aPangoAttrIter,
-                    const gchar* aUTF8CompositionString,
+                    const nsACString& aUTF8CompositionString,
                     uint32_t aUTF16CaretOffset, TextRange& aTextRange) const;
 
   
@@ -899,7 +901,7 @@ class IMContextWrapper final : public TextEventDispatcherListener {
 
 
 
-  void SetCursorPosition(GtkIMContext* aContext);
+  void SetCursorPosition(const GtkIMContextProxy& aContext);
 
   
   uint32_t GetSelectionOffset(nsWindow* aWindow);
@@ -915,11 +917,11 @@ class IMContextWrapper final : public TextEventDispatcherListener {
 
 
 
-  nsresult DeleteText(GtkIMContext* aContext, int32_t aOffset,
+  nsresult DeleteText(const GtkIMContextProxy& aContext, int32_t aOffset,
                       uint32_t aNChars);
 
   
-  void PrepareToDestroyContext(GtkIMContext* aContext);
+  void PrepareToDestroyContext();
 
   
 
@@ -969,7 +971,7 @@ class IMContextWrapper final : public TextEventDispatcherListener {
 
 
 
-  bool DispatchCompositionStart(GtkIMContext* aContext);
+  bool DispatchCompositionStart(const GtkIMContextProxy& aContext);
 
   
 
@@ -979,7 +981,7 @@ class IMContextWrapper final : public TextEventDispatcherListener {
 
 
 
-  bool DispatchCompositionChangeEvent(GtkIMContext* aContext,
+  bool DispatchCompositionChangeEvent(const GtkIMContextProxy& aContext,
                                       const nsAString& aCompositionString);
 
   
@@ -993,8 +995,10 @@ class IMContextWrapper final : public TextEventDispatcherListener {
 
 
 
-  bool DispatchCompositionCommitEvent(GtkIMContext* aContext,
+  bool DispatchCompositionCommitEvent(const GtkIMContextProxy& aContext,
                                       const nsAString* aCommitString = nullptr);
+
+  friend class GtkIMContextProxy;  
 };
 
 }  
