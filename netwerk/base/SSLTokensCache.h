@@ -108,6 +108,14 @@ class SSLTokensCache : public nsIMemoryReporter,
 
   
   
+  static uint32_t RecordSize(const nsACString& aKey,
+                             Span<const uint8_t> aCompressedPayload,
+                             const CertHashChain& aSucceededHashes,
+                             const CertHashChain& aHandshakeHashes);
+  static uint32_t CertSize(Span<const uint8_t> aDER);
+
+  
+  
   
   static bool DecodeCompressedPayload(const SSLTokensCacheRecordInfo& aRec,
                                       const CertDERByFingerprint& aCerts,
