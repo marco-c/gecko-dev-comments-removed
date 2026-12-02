@@ -901,6 +901,18 @@ AnchorPositioningUtils::GetNearestScrollFrame(const nsIFrame* aFrame) {
   return {nullptr, {}};
 }
 
+
+
+
+
+static bool FollowsTransforms(const nsIFrame* aFrame,
+                              const nsIFrame* aContainingBlock) {
+  return StaticPrefs::
+             layout_css_anchor_positioning_follows_transforms_enabled() &&
+         nsLayoutUtils::IsProperAncestorFrame(aContainingBlock, aFrame) &&
+         nsLayoutUtils::IsTransformed(aFrame, aContainingBlock);
+}
+
 nsPoint AnchorPositioningUtils::GetScrollOffsetFor(
     PhysicalAxes aAxes, const nsIFrame* aPositioned,
     const AnchorPosDefaultAnchorCache& aDefaultAnchorCache) {
@@ -914,7 +926,27 @@ nsPoint AnchorPositioningUtils::GetScrollOffsetFor(
   
   
   const auto* absCB = aPositioned->GetParent();
-  const nsPoint offset = anchor->GetScrollOffsetTo(absCB);
+  const nsPoint offset = [&]() {
+    if (!FollowsTransforms(anchor, absCB)) {
+      return anchor->GetScrollOffsetTo(absCB);
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    const nsRect rect = anchor->GetRectRelativeToSelf();
+    const nsRect ignoringScroll = nsLayoutUtils::TransformFrameRectToAncestor(
+        anchor, rect, absCB, nullptr, nullptr,
+        TransformMatrixFlag::IgnoreScrolling);
+    const nsRect actual =
+        nsLayoutUtils::TransformFrameRectToAncestor(anchor, rect, absCB);
+    return ignoringScroll.TopLeft() - actual.TopLeft();
+  }();
   return nsPoint(aAxes.contains(PhysicalAxis::Horizontal) ? offset.x : 0,
                  aAxes.contains(PhysicalAxis::Vertical) ? offset.y : 0);
 }
@@ -1474,11 +1506,8 @@ auto AnchorPositioningUtils::GetCombinedFragmentRects(
 
   bool isPaginated = aFrame->PresContext()->IsPaginated();
 
-  const bool applyTransform =
-      StaticPrefs::layout_css_anchor_positioning_follows_transforms_enabled() &&
-      aApplyTransform == ApplyTransform::Yes &&
-      nsLayoutUtils::IsProperAncestorFrame(aContainingBlock, aFrame) &&
-      nsLayoutUtils::IsTransformed(aFrame, aContainingBlock);
+  const bool applyTransform = aApplyTransform == ApplyTransform::Yes &&
+                              FollowsTransforms(aFrame, aContainingBlock);
 
   
   Maybe<const nsIFrame*> maybePageFrame;
