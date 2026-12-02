@@ -492,13 +492,15 @@ Result<Ok, mozilla::ipc::LaunchError> SandboxBroker::LaunchApp(
   
   
   
-  if (sRunningFromNetworkDrive) {
+  
+  if (sRunningFromNetworkDrive || mAllowRemoteImageLoads) {
     sandbox::MitigationFlags mitigations = config->GetProcessMitigations();
     mitigations &= ~(sandbox::MITIGATION_IMAGE_LOAD_NO_REMOTE |
                      sandbox::MITIGATION_IMAGE_LOAD_NO_LOW_LABEL);
-    MOZ_RELEASE_ASSERT(
-        config->SetProcessMitigations(mitigations) == sandbox::SBOX_ALL_OK,
-        "Setting the reduced set of flags should always succeed");
+    if (config->SetProcessMitigations(mitigations) != sandbox::SBOX_ALL_OK) {
+      NS_ERROR("Failed to remove the remote image load mitigations.");
+      LOG_E("Failed to remove the remote image load mitigations.");
+    }
   }
 
   sandbox::MitigationFlags delayedMitigations =

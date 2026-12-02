@@ -210,9 +210,13 @@ bool GMPProcessParent::Launch(int32_t aTimeoutMs) {
   
   
   wchar_t volPath[MAX_PATH];
-  if (::GetVolumePathNameW(wGMPPath.c_str(), volPath, MAX_PATH) &&
-      ::GetDriveTypeW(volPath) == DRIVE_REMOTE &&
-      wGMPPath.compare(0, 2, L"\\\\") == 0) {
+  mAllowRemoteImageLoads =
+      ::GetVolumePathNameW(wGMPPath.c_str(), volPath, MAX_PATH) &&
+      ::GetDriveTypeW(volPath) == DRIVE_REMOTE;
+
+  
+  
+  if (mAllowRemoteImageLoads && wGMPPath.compare(0, 2, L"\\\\") == 0) {
     std::wstring sandboxGMPPath(wGMPPath);
     sandboxGMPPath.insert(1, L"??\\UNC");
     mAllowedFilesRead.push_back(sandboxGMPPath + L"\\*");

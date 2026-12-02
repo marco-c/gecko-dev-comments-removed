@@ -266,6 +266,9 @@ class GeckoChildProcessHost
 #  ifdef MOZ_SANDBOX
   UniquePtr<SandboxBroker> mSandboxBroker;
   std::vector<std::wstring> mAllowedFilesRead;
+  
+  
+  bool mAllowRemoteImageLoads = false;
   bool mEnableSandboxLogging;
   int32_t mSandboxLevel;
 #  endif

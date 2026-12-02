@@ -38,7 +38,7 @@ class SandboxBroker {
 
 
 
-  static void GeckoDependentInitialize();
+  static void CacheGeckoDirs();
 
   Result<Ok, mozilla::ipc::LaunchError> LaunchApp(
       const wchar_t* aPath, const wchar_t* aArguments,
@@ -61,6 +61,10 @@ class SandboxBroker {
   bool AllowReadFile(wchar_t const* file);
 
   
+  
+  void AllowRemoteImageLoads() { mAllowRemoteImageLoads = true; }
+
+  
 
 
 
@@ -76,6 +80,7 @@ class SandboxBroker {
  private:
   static bool sRunningFromNetworkDrive;
   std::unique_ptr<sandbox::TargetPolicy> mPolicy;
+  bool mAllowRemoteImageLoads = false;
 };
 
 }  
