@@ -873,8 +873,10 @@ class VendorManifest(MozbuildObject):
         header_suffixes = (".h", ".hpp")
         tracked_suffixes = source_suffixes + header_suffixes
 
-        files_removed = self.repository.get_changed_files(diff_filter="D")
-        files_added = self.repository.get_changed_files(diff_filter="A")
+        
+        
+        files_removed = self.repository.get_changed_files("D", mode="staged")
+        files_added = self.repository.get_changed_files("A", mode="staged")
 
         
         files_added = [f for f in files_added if f.endswith(source_suffixes)]
