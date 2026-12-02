@@ -9,10 +9,9 @@ const { RemoteSettings } = ChromeUtils.importESModule(
 const { AITabStore } = ChromeUtils.importESModule(
   "moz-src:///browser/components/aiwindow/ui/modules/AITabStore.sys.mjs"
 );
-const { HEADING_FONT_RECORD_NAME, resetHeadingFontForTesting } =
-  ChromeUtils.importESModule(
-    "moz-src:///browser/components/aiwindow/ui/modules/AITabHeadingFont.sys.mjs"
-  );
+const { HEADING_FONT_RECORD_NAME } = ChromeUtils.importESModule(
+  "moz-src:///browser/components/aiwindow/ui/modules/AITabHeadingFont.sys.mjs"
+);
 const { sinon } = ChromeUtils.importESModule(
   "resource://testing-common/Sinon.sys.mjs"
 );
@@ -25,8 +24,18 @@ const { createAITab } = ChromeUtils.importESModule(
 
 const AITAB_PREF = "browser.smartwindow.aitab.enabled";
 
-const TEST_FONT_URL =
-  "resource://pdf.js/web/standard_fonts/LiberationSans-Regular.ttf";
+
+const TEST_FONT_BASE64 =
+  "AAEAAAAKAIAAAwAgT1MvMkXIRHIAAAEoAAAAYGNtYXAAEADTAAABkAAAAChnbHlmW9EkagAA" +
+  "AcAAAAAaaGVhZC+UsoQAAACsAAAANmhoZWEFegHEAAAA5AAAACRobXR4AooAAAAAAYgAAAAG" +
+  "bG9jYQANAAAAAAG4AAAABm1heHAABAAGAAABCAAAACBuYW1lAAYAAAAAAdwAAAAGcG9zdAAD" +
+  "AAAAAAHkAAAAIAABAAAAAQAA8uBh018PPPUAAwPoAAAAAOcTN3QAAAAA5xM3dAAyAAACJgK8" +
+  "AAAAAwACAAAAAAAAAAEAAAMg/zgAAAJYADIAMgImAAEAAAAAAAAAAAAAAAAAAAABAAEAAAAC" +
+  "AAQAAQAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwJYAlgABQAEAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAPz8/PwAAACAAfgMg/zgAAAMgAMgAAAAA" +
+  "AAAAAAAAAAAAAAAgAAACWAAAADIAAAAAAAEAAwAKAAAADAANAAAAAAAcAAAAAAAAAAEAAAAg" +
+  "AAAAfgAAAAEAAAAAAA0AAAABADIAAAImArwAAwAAMxEhETIB9AK8/UQAAAAAAAAAAAYAAAAD" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 const client = RemoteSettings("ai-window-aitab");
 
@@ -36,7 +45,7 @@ let pageSlug;
 
 add_setup(async function () {
   await SpecialPowers.pushPrefEnv({ set: [[AITAB_PREF, true]] });
-  fontBytes = await (await fetch(TEST_FONT_URL)).arrayBuffer();
+  fontBytes = Uint8Array.fromBase64(TEST_FONT_BASE64).buffer;
 
   
   const digest = await crypto.subtle.digest("SHA-256", fontBytes);
@@ -76,9 +85,17 @@ add_setup(async function () {
     await AITabStore.deleteBySlug(pageSlug);
     await client.db.clear();
     await client.attachments.deleteDownloaded(RECORD);
-    resetHeadingFontForTesting();
+    await syncHeadingFont();
   });
 });
+
+
+
+
+
+async function syncHeadingFont() {
+  await client.emit("sync", { data: {} });
+}
 
 
 
@@ -151,7 +168,7 @@ describe("AI Tab heading font", () => {
   let download;
 
   beforeEach(async () => {
-    resetHeadingFontForTesting();
+    await syncHeadingFont();
     await seedCollection(true);
     await client.attachments.deleteDownloaded(RECORD);
     
@@ -334,7 +351,7 @@ describe("AI Tab heading font", () => {
       );
 
       
-      resetHeadingFontForTesting();
+      await syncHeadingFont();
       download.resetHistory();
       download.callsFake(async () => {
         throw new Error("Simulated network failure");

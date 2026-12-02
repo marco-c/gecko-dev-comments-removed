@@ -2571,6 +2571,9 @@ pref("browser.smartwindow.searchTheWebAnswers", false);
 pref("browser.smartwindow.location.enabled", true);
 
 
+pref("browser.smartwindow.telemetry.clientErrorCap", 20);
+
+
 pref("browser.smartwindow.agentUI.logLevel", "Error");
 pref("browser.smartwindow.aiTabHistory.logLevel", "Error");
 pref("browser.smartwindow.aiTabStore.logLevel", "Error");

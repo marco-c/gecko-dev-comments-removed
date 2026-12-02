@@ -10,9 +10,6 @@ const { _clearModelsDataCacheForTesting, FALLBACK_MODELS } =
   ChromeUtils.importESModule(
     "moz-src:///browser/components/aiwindow/models/Utils.sys.mjs"
   );
-const { SmartWindowTelemetry } = ChromeUtils.importESModule(
-  "moz-src:///browser/components/aiwindow/ui/modules/SmartWindowTelemetry.sys.mjs"
-);
 
 const ROUTED_MODEL = MOCK_AUTO_RS_RECORD.inference_model;
 const PRESET_MODEL = FALLBACK_MODELS[3].model;
@@ -26,6 +23,14 @@ const REQUEST_EVENTS = [
   "timeToFirstCharacter",
   "timeToTurnComplete",
 ];
+
+add_setup(async function () {
+  
+  
+  await SpecialPowers.pushPrefEnv({
+    set: [["browser.smartwindow.telemetry.clientErrorCap", 1000]],
+  });
+});
 
 
 
@@ -56,7 +61,6 @@ async function runTurnAndCollectModels(modelChoice, tabModelChoice) {
       await switchSmartbarModel(browser, tabModelChoice);
     }
     Services.fog.testResetFOG();
-    SmartWindowTelemetry._resetClientErrorDedupForTests();
 
     await typeInSmartbar(browser, "testing auto model telemetry");
     await submitSmartbar(browser);
