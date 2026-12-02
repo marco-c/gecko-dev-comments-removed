@@ -176,6 +176,25 @@ enum : uint32_t {
 
 
 
+
+
+#define NODE_OBSERVERS_MAY_WANT_ATTRIBUTES (1 << 0)
+#define NODE_OBSERVERS_MAY_WANT_CHARACTER_DATA_WILL_CHANGE (1 << 1)
+#ifdef HAVE_64BIT_BUILD
+#  define NODE_OBSERVERS_MAY_WANT_CHILD_INSERTIONS (1 << 2)
+#  define NODE_OBSERVER_BITS_MASK                         \
+    (NODE_OBSERVERS_MAY_WANT_ATTRIBUTES |                 \
+     NODE_OBSERVERS_MAY_WANT_CHARACTER_DATA_WILL_CHANGE | \
+     NODE_OBSERVERS_MAY_WANT_CHILD_INSERTIONS)
+#else
+#  define NODE_OBSERVER_BITS_MASK         \
+    (NODE_OBSERVERS_MAY_WANT_ATTRIBUTES | \
+     NODE_OBSERVERS_MAY_WANT_CHARACTER_DATA_WILL_CHANGE)
+#endif
+
+
+
+
 enum class NodeStyleFlags : uint32_t {
   
   
@@ -1568,7 +1587,7 @@ class nsINode : public mozilla::dom::EventTarget {
 #ifdef DEBUG
     AssertSubtreeRootIsInSync();
 #endif
-    return mSubtreeRoot;
+    return SubtreeRootPointer();
   }
 
   
@@ -1624,6 +1643,7 @@ class nsINode : public mozilla::dom::EventTarget {
 
       s->mMutationObservers.pushBack(aMutationObserver);
       ForgetObserverChain();
+      AddMutationObserverCallbackBits(aMutationObserver);
     }
   }
 
@@ -1642,11 +1662,56 @@ class nsINode : public mozilla::dom::EventTarget {
         !s->mMutationObservers.contains(aMutationObserver)) {
       s->mMutationObservers.pushBack(aMutationObserver);
       ForgetObserverChain();
+      AddMutationObserverCallbackBits(aMutationObserver);
     }
   }
 
   void AddMutationObserverUnlessExists(
       nsMultiMutationObserver* aMultiMutationObserver);
+
+  
+
+
+
+
+  void AddMutationObserverCallbackBits(nsIMutationObserver* aObserver) {
+    mSubtreeRootAndObserverBits |=
+        ObserverBitsForCallbacks(aObserver->EnabledCallbacks());
+    ++sMutationObserverCallbackBitsGeneration;
+  }
+
+  
+
+
+
+  bool MutationObserversMayWant(uint32_t aCallback) const {
+    const uintptr_t bits = ObserverBitsForCallbacks(aCallback);
+    return !bits || (mSubtreeRootAndObserverBits & bits);
+  }
+
+  
+
+
+
+  void SetMutationObserverCallbackBits(uint32_t aCallbacks,
+                                       uint32_t aGeneration) {
+    if (aGeneration != sMutationObserverCallbackBitsGeneration) {
+      return;
+    }
+    const uintptr_t newValue =
+        (mSubtreeRootAndObserverBits & ~uintptr_t(NODE_OBSERVER_BITS_MASK)) |
+        ObserverBitsForCallbacks(aCallbacks);
+    
+    if (newValue != mSubtreeRootAndObserverBits) {
+      mSubtreeRootAndObserverBits = newValue;
+    }
+  }
+
+  
+  static uint32_t MutationObserverCallbackBitsGeneration() {
+    return sMutationObserverCallbackBitsGeneration;
+  }
+
   
 
 
@@ -2013,9 +2078,9 @@ class nsINode : public mozilla::dom::EventTarget {
 
 
   mozilla::dom::ShadowRoot* GetContainingShadow() const {
-    return IsInShadowTree()
-               ? reinterpret_cast<mozilla::dom::ShadowRoot*>(mSubtreeRoot)
-               : nullptr;
+    return IsInShadowTree() ? reinterpret_cast<mozilla::dom::ShadowRoot*>(
+                                  SubtreeRootPointer())
+                            : nullptr;
   }
 
   
@@ -2937,7 +3002,9 @@ class nsINode : public mozilla::dom::EventTarget {
 
   void SetSubtreeRootPointer(nsINode* aSubtreeRoot) {
     MOZ_ASSERT(aSubtreeRoot, "aSubtreeRoot can never be null!");
-    mSubtreeRoot = aSubtreeRoot;
+    mSubtreeRootAndObserverBits =
+        reinterpret_cast<uintptr_t>(aSubtreeRoot) |
+        (mSubtreeRootAndObserverBits & NODE_OBSERVER_BITS_MASK);
   }
 
  public:
@@ -3299,7 +3366,14 @@ class nsINode : public mozilla::dom::EventTarget {
   
   
   
-  nsINode* MOZ_NON_OWNING_REF mSubtreeRoot;
+  
+  
+  uintptr_t mSubtreeRootAndObserverBits;
+
+  nsINode* SubtreeRootPointer() const {
+    return reinterpret_cast<nsINode*>(mSubtreeRootAndObserverBits &
+                                      ~uintptr_t(NODE_OBSERVER_BITS_MASK));
+  }
 
   
   nsIFrame* mPrimaryFrame = nullptr;
@@ -3331,6 +3405,30 @@ class nsINode : public mozilla::dom::EventTarget {
   
   static const nsINode* sObserverChainStart;
   static nsINode* sObserverChainSkipTo;
+
+ public:
+  static constexpr uintptr_t ObserverBitsForCallbacks(uint32_t aCallbacks) {
+    uintptr_t bits = 0;
+    if (aCallbacks & (nsIMutationObserver::kAttributeWillChange |
+                      nsIMutationObserver::kAttributeChanged |
+                      nsIMutationObserver::kAttributeSetToCurrentValue)) {
+      bits |= NODE_OBSERVERS_MAY_WANT_ATTRIBUTES;
+    }
+    if (aCallbacks & nsIMutationObserver::kCharacterDataWillChange) {
+      bits |= NODE_OBSERVERS_MAY_WANT_CHARACTER_DATA_WILL_CHANGE;
+    }
+#ifdef HAVE_64BIT_BUILD
+    if (aCallbacks & (nsIMutationObserver::kContentAppended |
+                      nsIMutationObserver::kContentInserted)) {
+      bits |= NODE_OBSERVERS_MAY_WANT_CHILD_INSERTIONS;
+    }
+#endif
+    return bits;
+  }
+
+ private:
+  
+  static uint32_t sMutationObserverCallbackBitsGeneration;
 };
 
 NON_VIRTUAL_ADDREF_RELEASE(nsINode)
