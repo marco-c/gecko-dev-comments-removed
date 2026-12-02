@@ -4344,6 +4344,11 @@ interface ParentProcInfoDictionary {
     type?: WebIDLProcType;
 }
 
+interface ParseHTMLUnsafeOptions {
+    
+    sanitizer?: Sanitizer | SanitizerConfig | SanitizerPresets;
+}
+
 interface PartitionKeyPatternDictionary {
     
     baseDomain?: string;
@@ -6511,6 +6516,8 @@ interface SetHTMLOptions {
 }
 
 interface SetHTMLUnsafeOptions {
+    
+    runScripts?: boolean;
     
     sanitizer?: Sanitizer | SanitizerConfig | SanitizerPresets;
 }
@@ -15103,7 +15110,7 @@ declare var Document: {
     
     parseHTML(html: string, options?: SetHTMLOptions): Document;
     
-    parseHTMLUnsafe(html: TrustedHTML | string, options?: SetHTMLUnsafeOptions): Document;
+    parseHTMLUnsafe(html: TrustedHTML | string, options?: ParseHTMLUnsafeOptions): Document;
 };
 
 
@@ -20550,6 +20557,8 @@ interface HTMLOptGroupElement extends HTMLElement {
     disabled: boolean;
     
     label: string;
+    
+    readonly renderedLabel: string;
     addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLOptGroupElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
     addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
     removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLOptGroupElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;

@@ -13400,6 +13400,8 @@ interface nsISVCBRecord extends nsISupports {
   
   readonly ODoHConfig: string;
   
+  readonly dohPath: string;
+  
   readonly hasIPHintAddress: boolean;
   
   readonly values: nsISVCParam[];
@@ -13419,6 +13421,8 @@ interface nsIDNSHTTPSSVCRecord extends nsISupports {
   readonly allRecordsExcluded: boolean;
   
   readonly ttl: u32;
+  
+  readonly resolverAddrs: string[];
   
   IsTRR(): boolean;
   
@@ -13481,6 +13485,8 @@ declare enum nsIDNSService_ResolveType {
   RESOLVE_TYPE_DEFAULT = 0,
   
   RESOLVE_TYPE_TXT = 16,
+  
+  RESOLVE_TYPE_SVCB = 64,
   
   RESOLVE_TYPE_HTTPSSVC = 65,
 }
@@ -13598,6 +13604,10 @@ interface nsIDNSService extends nsISupports, Enums<typeof nsIDNSService_ResolveT
   readonly lastConfirmationSkipReason: nsITRRSkipReason.value;
   
   readonly currentTrrURI: string;
+  
+  readonly nativeHTTPSEnabled: boolean;
+  
+  isDesignatedResolverCert(aCert: nsIX509Cert, aResolverAddrs: string[]): boolean;
   
   readonly currentTrrMode: nsIDNSService.ResolverMode;
   
