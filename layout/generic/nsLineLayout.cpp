@@ -1254,8 +1254,8 @@ bool nsLineLayout::CanPlaceFrame(PerFrameData* pfd, bool aNotSafeToBreak,
 
   
   
-  bool outside =
-      pfd->mBounds.IEnd(lineWM) - mTrimmableISize + endMargin > psd->mIEnd;
+  bool outside = pfd->mBounds.IEnd(lineWM) - mTrimmableISize + endMargin >
+                 psd->mIEnd - psd->mInset;
   if (!outside) {
     
 #ifdef NOISY_CAN_PLACE_FRAME
