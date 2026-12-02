@@ -166,12 +166,12 @@ int nr_ice_candidate_pair_create(nr_ice_peer_ctx *pctx, nr_ice_candidate *lcand,
     return(_status);
   }
 
-int nr_ice_candidate_pair_destroy(nr_ice_cand_pair **pairp)
+void nr_ice_candidate_pair_destroy(nr_ice_cand_pair **pairp)
   {
     nr_ice_cand_pair *pair;
 
     if(!pairp || !*pairp)
-      return(0);
+      return;
 
     pair=*pairp;
     *pairp=0;
@@ -195,7 +195,6 @@ int nr_ice_candidate_pair_destroy(nr_ice_cand_pair **pairp)
     NR_async_timer_cancel(pair->restart_nominated_cb_timer);
 
     free(pair);
-    return(0);
   }
 
 int nr_ice_candidate_pair_unfreeze(nr_ice_peer_ctx *pctx, nr_ice_cand_pair *pair)
@@ -293,7 +292,11 @@ static void nr_ice_candidate_pair_stun_cb(NR_SOCKET s, int how, void *cb_arg)
           nr_ice_candidate_pair_set_state(pair->pctx,pair,NR_ICE_PAIR_STATE_FAILED);
           break;
         }
-        else if(!nr_transport_addr_cmp(&pair->local->addr,&pair->stun_client->results.ice_binding_response.mapped_addr,NR_TRANSPORT_ADDR_CMP_MODE_ALL)){
+        
+
+        else if(!nr_transport_addr_cmp(&pair->local->addr,&pair->stun_client->results.ice_binding_response.mapped_addr,
+                  pair->local->tcp_type == TCP_TYPE_ACTIVE ?
+                    NR_TRANSPORT_ADDR_CMP_MODE_ADDR : NR_TRANSPORT_ADDR_CMP_MODE_ALL)){
           nr_ice_candidate_pair_set_state(pair->pctx,pair,NR_ICE_PAIR_STATE_SUCCEEDED);
         }
         else if(pair->stun_client->state == NR_STUN_CLIENT_STATE_DONE) {
