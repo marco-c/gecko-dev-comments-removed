@@ -12,6 +12,7 @@
 #include "mozilla/RefPtr.h"
 #include "mozilla/dom/FileSystemTypes.h"
 #include "mozilla/dom/quota/ForwardDecls.h"
+#include "mozilla/dom/quota/WriteLease.h"
 #include "nsISupportsImpl.h"
 #include "nsString.h"
 
@@ -89,9 +90,15 @@ class FileSystemAccessHandle : public FileSystemStreamCallbacks {
                   true>;
   RefPtr<InitPromise> BeginInit();
 
+  RefPtr<InitPromise> FinishInit();
+
   const fs::EntryId mEntryId;
   RefPtr<fs::data::FileSystemDataManager> mDataManager;
   const NotNull<RefPtr<TaskQueue>> mIOTaskQueue;
+  
+  
+  
+  quota::WriteLease mWriteLease;
   FileSystemAccessHandleParent* mActor;
   FileSystemAccessHandleControlParent* mControlActor;
   Atomic<uint32_t, ReleaseAcquire> mRegCount;

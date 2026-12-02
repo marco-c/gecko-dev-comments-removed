@@ -128,6 +128,9 @@ class FileSystemFileManager {
 
   Result<nsCOMPtr<nsIFile>, QMResult> GetFile(const FileId& aFileId) const;
 
+  nsresult GetExistingFile(const FileId& aFileId,
+                           nsCOMPtr<nsIFile>& aFile) const;
+
   
 
 

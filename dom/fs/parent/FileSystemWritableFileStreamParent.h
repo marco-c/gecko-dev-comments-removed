@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_FS_PARENT_FILESYSTEMWRITABLEFILESTREAM_H_
 #define DOM_FS_PARENT_FILESYSTEMWRITABLEFILESTREAM_H_
 
@@ -11,6 +9,7 @@
 #include "mozilla/dom/FileSystemTypes.h"
 #include "mozilla/dom/FlippedOnce.h"
 #include "mozilla/dom/PFileSystemWritableFileStreamParent.h"
+#include "mozilla/dom/quota/WriteLease.h"
 
 class nsIInterfaceRequestor;
 
@@ -21,10 +20,13 @@ class FileSystemManagerParent;
 class FileSystemWritableFileStreamParent
     : public PFileSystemWritableFileStreamParent {
  public:
+  
+  
   FileSystemWritableFileStreamParent(RefPtr<FileSystemManagerParent> aManager,
                                      const fs::EntryId& aEntryId,
                                      const fs::FileId& aTemporaryFileId,
-                                     bool aIsExclusive);
+                                     bool aIsExclusive,
+                                     quota::WriteLease aWriteLease);
 
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(FileSystemWritableFileStreamParent,
                                         override)
@@ -51,6 +53,8 @@ class FileSystemWritableFileStreamParent
   const fs::EntryId mEntryId;
 
   const fs::FileId mTemporaryFileId;
+
+  quota::WriteLease mWriteLease;
 
   const bool mIsExclusive;
 
