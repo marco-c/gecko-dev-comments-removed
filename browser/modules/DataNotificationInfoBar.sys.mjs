@@ -1,11 +1,23 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+/**
+ * Represents an info bar that shows a data submission notification. Each
+ * window has its own instance, created by `init`.
+ */
+export class DataNotificationInfoBar {
+  static #instances = new WeakMap();
 
+  /**
+   * @param {Window} window
+   */
+  static init(window) {
+    let instance = new DataNotificationInfoBar(window);
+    DataNotificationInfoBar.#instances.set(window, instance);
+    instance.init();
+  }
 
-
-
-
-
-class DataNotificationInfoBar {
   #window;
 
   static #OBSERVERS = [
@@ -17,9 +29,9 @@ class DataNotificationInfoBar {
 
   #logger = null;
 
-  
-
-
+  /**
+   * @param {Window} window The browser window that shows the info bar.
+   */
   constructor(window) {
     this.#window = window;
   }
@@ -89,10 +101,10 @@ class DataNotificationInfoBar {
       },
       buttons
     );
-    
-    
-    
-    
+    // It is important to defer calling onUserNotifyComplete() until we're
+    // actually sure the notification was displayed. If we ever called
+    // onUserNotifyComplete() without showing anything to the user, that
+    // would be very good for user choice. It may also have legal impact.
     request.onUserNotifyComplete();
   }
 
@@ -117,8 +129,8 @@ class DataNotificationInfoBar {
       }
 
       case "datareporting:notify-data-policy:close":
-        
-        
+        // If this observer fires, it means something else took care of
+        // responding. Therefore, we only need to clear state.
         this.#clearPolicyNotification();
         break;
 
@@ -131,5 +143,3 @@ class DataNotificationInfoBar {
     "nsISupportsWeakReference",
   ]);
 }
-
-var gDataNotificationInfoBar = new DataNotificationInfoBar(window);
