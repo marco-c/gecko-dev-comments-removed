@@ -942,6 +942,8 @@ class nsTextFrame : public nsIFrame {
   void InvalidateSelectionState() { mIsSelected = SelectionState::Unknown; }
 
   mozilla::UniquePtr<SelectionDetails> GetSelectionDetails();
+  mozilla::UniquePtr<SelectionDetails> GetSelectionDetails(
+      int32_t aContentLength);
 
   
   
@@ -956,9 +958,12 @@ class nsTextFrame : public nsIFrame {
   bool SelectionMayDrawDecorations(mozilla::SelectionType aSelectionType,
                                    nsAtom* aHighlightName);
 
+  
+  
+  
   void UnionAdditionalOverflow(nsPresContext* aPresContext, nsIFrame* aBlock,
                                PropertyProvider& aProvider,
-                               nsRect* aInkOverflowRect,
+                               int32_t aContentLength, nsRect* aInkOverflowRect,
                                bool aIncludeTextDecorations,
                                bool aIncludeShadows);
 
@@ -1051,8 +1056,9 @@ class nsTextFrame : public nsIFrame {
 
   
   
+  
   bool CombineSelectionUnderlineRect(nsPresContext* aPresContext,
-                                     nsRect& aRect);
+                                     int32_t aContentLength, nsRect& aRect);
 
   
   
