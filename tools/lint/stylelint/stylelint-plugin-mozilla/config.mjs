@@ -239,6 +239,7 @@ const Fill = {
     "white",
     "black",
   ],
+  allowAlias: [...SYSTEM_COLORS],
   allowedTokens: [...versatileColorTokens],
   allowFunctions: ["url"],
   tokenTypes: ["icon-color"],
@@ -250,6 +251,8 @@ const Fill = {
     "outline",
   ],
   customFixes: customColorFixes,
+  customSuggestions: systemColorSuggestions,
+  warnSystemColors: true,
 };
 
 /** @type {PropertyTypeConfig} */
@@ -453,6 +456,7 @@ const Stroke = {
     "white",
     "black",
   ],
+  allowAlias: [...SYSTEM_COLORS],
   allowFunctions: ["url"],
   allowedTokens: [...versatileColorTokens],
   tokenTypes: ["icon-color"],
@@ -464,6 +468,38 @@ const Stroke = {
     "outline",
   ],
   customFixes: customColorFixes,
+  customSuggestions: systemColorSuggestions,
+  warnSystemColors: true,
+};
+
+/**
+ * Every property type, keyed by the name the generated docs page uses for it.
+ *
+ * @type {Record<string, PropertyTypeConfig>}
+ */
+export const propertyTypes = {
+  BackgroundColor,
+  BackgroundAttachment,
+  BackgroundImage,
+  BackgroundPosition,
+  BackgroundSize,
+  BackgroundRepeat,
+  BackgroundClip,
+  BoxShadow,
+  Fill,
+  FontSize,
+  FontWeight,
+  BorderColor,
+  BorderStyle,
+  BorderWidth,
+  BorderRadius,
+  FlexBasis,
+  FlexShorthand,
+  Opacity,
+  TextColor,
+  Space,
+  Size,
+  Stroke,
 };
 
 /**
