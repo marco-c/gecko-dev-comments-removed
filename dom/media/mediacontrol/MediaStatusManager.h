@@ -187,6 +187,7 @@ class MediaStatusManager : public IMediaInfoUpdater {
 
   
   
+  
   Maybe<PositionState> GetCurrentPositionState() const;
 
   virtual void NotifyBrowsingContextDiscarded(uint64_t aBrowsingContextId);
