@@ -30,6 +30,7 @@
 #include "mozilla/layers/NativeLayerCA.h"
 #include "mozilla/layers/SurfacePool.h"
 #include "mozilla/widget/CompositorWidget.h"
+#include "nsAppRunner.h"
 #include "nsAppShell.h"
 #include "nsArrayUtils.h"
 #include "nsCOMPtr.h"
@@ -694,8 +695,9 @@ void nsCocoaWindow::PostHandleKeyEvent(mozilla::WidgetKeyboardEvent* aEvent) {
   
   
   
+  
   Document* doc = GetDocument();
-  if (StaticPrefs::browser_fullscreen_exit_on_escape() &&
+  if (!gKioskMode && StaticPrefs::browser_fullscreen_exit_on_escape() &&
       [cocoaEvent keyCode] == kVK_Escape &&
       [[mChildView window] styleMask] & NSWindowStyleMaskFullScreen &&
       !(doc && doc->HasFullscreenKeyboardLockEnabled())) {
@@ -3675,7 +3677,9 @@ static gfx::IntPoint GetIntegerDeltaForEvent(NSEvent* aEvent) {
       ([theEvent modifierFlags] &
        NSEventModifierFlagDeviceIndependentFlagsMask) ==
           NSEventModifierFlagFunction) {
-    [[self window] toggleFullScreen:nil];
+    if (!gKioskMode) {
+      [[self window] toggleFullScreen:nil];
+    }
     return;
   }
 
