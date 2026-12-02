@@ -209,8 +209,9 @@ class Http2StreamBase : public nsISupports,
 
  protected:
   virtual ~Http2StreamBase();
-  friend class DeleteHttp2StreamBase;
-  void DeleteSelfOnSocketThread();
+  
+  
+  bool DispatchRelease();
   virtual void HandleResponseHeaders(nsACString& aHeadersOut,
                                      int32_t httpResponseCode) {}
   virtual nsresult CallToWriteData(uint32_t count, uint32_t* countRead) = 0;
