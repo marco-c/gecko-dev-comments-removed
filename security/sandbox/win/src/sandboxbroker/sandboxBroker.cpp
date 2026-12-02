@@ -13,6 +13,7 @@
 #include <string>
 
 #include "ConfigHelpers.h"
+#include "FontFileValidator.h"
 #include "GfxDriverInfo.h"
 #include "WinUtils.h"
 #include "base/win/sid.h"
@@ -33,9 +34,11 @@
 #include "mozilla/UniquePtr.h"
 #include "mozilla/WinDllServices.h"
 #include "mozilla/WindowsVersion.h"
+#include "mozilla/gfx/FontPathSet.h"
 #include "mozilla/glean/SecuritySandboxMetrics.h"
 #include "mozilla/ipc/LaunchError.h"
 #include "mozilla/ipc/UtilityProcessSandboxing.h"
+#include "mozilla/sandboxing/BrokerGeckoServices.h"
 #include "nsAppDirectoryServiceDefs.h"
 #include "nsCOMPtr.h"
 #include "nsDirectoryServiceDefs.h"
@@ -60,6 +63,10 @@
 namespace mozilla {
 
 constexpr wchar_t kLpacFirefoxInstallFiles[] = L"lpacFirefoxInstallFiles";
+
+
+static constexpr auto kUserFontsDirContents =
+    u"\\Microsoft\\Windows\\Fonts\\*"_ns;
 
 sandbox::BrokerServices* sBrokerService = nullptr;
 
@@ -92,6 +99,14 @@ LazyLogModule sSandboxBrokerLog("SandboxBroker");
 
 
 static StaticAutoPtr<nsTHashtable<nsCStringHashKey>> sLaunchErrors;
+
+
+
+static bool sFontFileValidatorRegistered = false;
+
+static bool UseFontFileRule() {
+  return sFontFileValidatorRegistered && gfx::FontPathSet::IsEnabled();
+}
 
 
 
@@ -139,6 +154,19 @@ void SandboxBroker::Initialize(sandbox::BrokerServices* aBrokerServices,
 
   if (!aBinDir.IsEmpty()) {
     CacheAndStandardizeDir(aBinDir, sBinDir);
+  }
+
+  
+  
+  auto setBrokerGeckoServices =
+      reinterpret_cast<sandboxing::SetBrokerGeckoServicesFn>(
+          ::GetProcAddress(::GetModuleHandleW(nullptr),
+                           sandboxing::kSetBrokerGeckoServicesName));
+  if (setBrokerGeckoServices) {
+    sandboxing::BrokerGeckoServices services;
+    services.validateFontFile = sandboxing::ValidateFontFile;
+    setBrokerGeckoServices(&services);
+    sFontFileValidatorRegistered = true;
   }
 
   
@@ -281,8 +309,9 @@ static void AddCachedWindowsDirRule(
 }
 
 
-void SandboxBroker::GeckoDependentInitialize() {
+void SandboxBroker::CacheGeckoDirs() {
   MOZ_ASSERT(NS_IsMainThread());
+  MOZ_ASSERT(!sProfileDir, "CacheGeckoDirs should only be called once.");
 
   
   
@@ -1025,8 +1054,6 @@ void SandboxBroker::SetSecurityLevelForContentProcess(int32_t aSandboxLevel,
   
   
   
-  MOZ_RELEASE_ASSERT(aSandboxLevel >= 1,
-                     "Should not be called with aSandboxLevel < 1");
   if (aSandboxLevel >= 20) {
     jobLevel = sandbox::JobLevel::kLockdown;
     accessTokenLevel = sandbox::USER_LOCKDOWN;
@@ -1047,28 +1074,13 @@ void SandboxBroker::SetSecurityLevelForContentProcess(int32_t aSandboxLevel,
     accessTokenLevel = sandbox::USER_LIMITED;
     initialIntegrityLevel = sandbox::INTEGRITY_LEVEL_LOW;
     delayedIntegrityLevel = sandbox::INTEGRITY_LEVEL_UNTRUSTED;
-  } else if (aSandboxLevel >= 4) {
+  } else if (aSandboxLevel >= 6) {
     jobLevel = sandbox::JobLevel::kLockdown;
     accessTokenLevel = sandbox::USER_LIMITED;
-    initialIntegrityLevel = sandbox::INTEGRITY_LEVEL_LOW;
-    delayedIntegrityLevel = sandbox::INTEGRITY_LEVEL_LOW;
-  } else if (aSandboxLevel >= 3) {
-    jobLevel = sandbox::JobLevel::kLockdown;
-    accessTokenLevel = sandbox::USER_LIMITED;
-    initialIntegrityLevel = sandbox::INTEGRITY_LEVEL_LOW;
-    delayedIntegrityLevel = sandbox::INTEGRITY_LEVEL_LOW;
-  } else if (aSandboxLevel == 2) {
-    jobLevel = sandbox::JobLevel::kInteractive;
-    accessTokenLevel = sandbox::USER_INTERACTIVE;
     initialIntegrityLevel = sandbox::INTEGRITY_LEVEL_LOW;
     delayedIntegrityLevel = sandbox::INTEGRITY_LEVEL_LOW;
   } else {
-    MOZ_ASSERT(aSandboxLevel == 1);
-
-    jobLevel = sandbox::JobLevel::kUnprotected;
-    accessTokenLevel = sandbox::USER_RESTRICTED_NON_ADMIN;
-    initialIntegrityLevel = sandbox::INTEGRITY_LEVEL_LOW;
-    delayedIntegrityLevel = sandbox::INTEGRITY_LEVEL_LOW;
+    MOZ_CRASH("Should not be called with aSandboxLevel < 6");
   }
 
   
@@ -1105,31 +1117,9 @@ void SandboxBroker::SetSecurityLevelForContentProcess(int32_t aSandboxLevel,
                      "SetIntegrityLevel should never fail, what happened?");
   config->SetDelayedIntegrityLevel(delayedIntegrityLevel);
 
-  if (aSandboxLevel > 5) {
-    config->SetLockdownDefaultDacl();
-    config->AddRestrictingRandomSid();
-  }
-
-  if (aSandboxLevel > 4) {
-    config->SetDesktop(sandbox::Desktop::kAlternateWinstation);
-  }
-
-  if (StaticPrefs::security_sandbox_content_close_ksecdd_handle()) {
-    
-    
-    bool isTrellixDllLoaded;
-#if defined(_M_X64)
-    isTrellixDllLoaded = !!::GetModuleHandleW(L"fcagff64.dll") ||
-                         !!::GetModuleHandleW(L"fcagff64hc.dll");
-#elif defined(_M_ARM64)
-    isTrellixDllLoaded = !!::GetModuleHandleW(L"fcagffarm64hc.dll");
-#else
-    isTrellixDllLoaded = !!::GetModuleHandleW(L"fcagff.dll");
-#endif
-    if (!isTrellixDllLoaded) {
-      config->AddKernelObjectToClose(sandbox::HandleToClose::kKsecDD);
-    }
-  }
+  config->SetLockdownDefaultDacl();
+  config->AddRestrictingRandomSid();
+  config->SetDesktop(sandbox::Desktop::kAlternateWinstation);
 
   sandbox::MitigationFlags mitigations =
       sandbox::MITIGATION_BOTTOM_UP_ASLR | sandbox::MITIGATION_HEAP_TERMINATE |
@@ -1175,7 +1165,7 @@ void SandboxBroker::SetSecurityLevelForContentProcess(int32_t aSandboxLevel,
 
   
   
-  if (aSandboxLevel == 1 || aIsFileProcess) {
+  if (aIsFileProcess) {
     result =
         config->AllowFileAccess(sandbox::FileSemantics::kAllowReadonly, L"*");
     MOZ_RELEASE_ASSERT(sandbox::SBOX_ALL_OK == result,
@@ -1184,8 +1174,7 @@ void SandboxBroker::SetSecurityLevelForContentProcess(int32_t aSandboxLevel,
   } else {
     
     AddCachedWindowsDirRule(config, sandbox::FileSemantics::kAllowReadonly,
-                            FOLDERID_LocalAppData,
-                            u"\\Microsoft\\Windows\\Fonts\\*"_ns);
+                            FOLDERID_LocalAppData, kUserFontsDirContents);
 
     
     AddCachedDirRule(config, sandbox::FileSemantics::kAllowReadonly, sBinDir,
@@ -1330,6 +1319,16 @@ void SandboxBroker::SetSecurityLevelForContentProcess(int32_t aSandboxLevel,
             result);
     }
   }
+
+  
+  
+  
+  
+  if (UseFontFileRule() && !aIsFileProcess) {
+    result = config->AllowFontFileAccess();
+    MOZ_RELEASE_ASSERT(sandbox::SBOX_ALL_OK == result,
+                       "Failed to add font file rules.");
+  }
 }
 
 void SandboxBroker::SetSecurityLevelForGPUProcess(int32_t aSandboxLevel) {
@@ -1405,23 +1404,40 @@ void SandboxBroker::SetSecurityLevelForGPUProcess(int32_t aSandboxLevel) {
   AddShaderCachesToPolicy(&trackingConfig, aSandboxLevel);
 
   if (aSandboxLevel >= 2) {
-    
-    
-    EnsureWindowsDirCached(FOLDERID_Profile, sWindowsProfileDir,
-                           "Failed to get Windows Profile folder");
-    EnsureWindowsDirCached(FOLDERID_LocalAppData, sLocalAppDataDir,
-                           "Failed to get Windows LocalAppData folder");
-    EnsureWindowsDirCached(FOLDERID_RoamingAppData, sRoamingAppDataDir,
-                           "Failed to get Windows RoamingAppData folder");
-    if (sWindowsProfileDir && sLocalAppDataDir && sRoamingAppDataDir) {
-      sandboxing::UserFontConfigHelper configHelper(
-          LR"(Software\Microsoft\Windows NT\CurrentVersion\Fonts)",
-          *sWindowsProfileDir, *sLocalAppDataDir, *sRoamingAppDataDir);
-      if (!configHelper.AddRules(trackingConfig)) {
-        
-        
-        SANDBOX_SUCCEED_OR_CRASH(config->SetTokenLevel(
-            initialTokenLevel, sandbox::USER_INTERACTIVE));
+    if (UseFontFileRule()) {
+      
+      
+      AddCachedWindowsDirRule(&trackingConfig,
+                              sandbox::FileSemantics::kAllowReadonly,
+                              FOLDERID_LocalAppData, kUserFontsDirContents);
+
+      
+      
+      
+      sandbox::ResultCode result = trackingConfig.AllowFontFileAccess();
+      if (result != sandbox::SBOX_ALL_OK) {
+        NS_ERROR("Failed to add font file rules.");
+        LOG_E("Failed (ResultCode %d) to add font file rules.", result);
+      }
+    } else {
+      
+      
+      EnsureWindowsDirCached(FOLDERID_Profile, sWindowsProfileDir,
+                             "Failed to get Windows Profile folder");
+      EnsureWindowsDirCached(FOLDERID_LocalAppData, sLocalAppDataDir,
+                             "Failed to get Windows LocalAppData folder");
+      EnsureWindowsDirCached(FOLDERID_RoamingAppData, sRoamingAppDataDir,
+                             "Failed to get Windows RoamingAppData folder");
+      if (sWindowsProfileDir && sLocalAppDataDir && sRoamingAppDataDir) {
+        sandboxing::UserFontConfigHelper configHelper(
+            LR"(Software\Microsoft\Windows NT\CurrentVersion\Fonts)",
+            *sWindowsProfileDir, *sLocalAppDataDir, *sRoamingAppDataDir);
+        if (!configHelper.AddRules(trackingConfig)) {
+          
+          
+          SANDBOX_SUCCEED_OR_CRASH(config->SetTokenLevel(
+              initialTokenLevel, sandbox::USER_INTERACTIVE));
+        }
       }
     }
   }
