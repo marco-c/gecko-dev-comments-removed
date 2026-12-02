@@ -42,7 +42,6 @@ function createPlacesSemanticHistoryManager(options = {}) {
 
 class MockMLEngine {
   #embeddingSize;
-  #isStatic;
   #entries;
   
 
@@ -50,16 +49,13 @@ class MockMLEngine {
 
 
 
-
-
-  constructor(embedder, entries = []) {
-    this.#embeddingSize = embedder.embeddingSize;
-    this.#isStatic = embedder.options.backend == "static-embeddings";
+  constructor(embeddingSize, entries = []) {
+    this.#embeddingSize = embeddingSize;
     this.#entries = entries;
   }
 
   async run(request) {
-    const texts = this.#isStatic ? request.args : [request.args[0]].flat();
+    const texts = request.args;
     
     await new Promise(resolve => do_timeout(10, resolve));
     return texts.map(text => {
@@ -487,7 +483,7 @@ add_task(async function test_chunksTelemetry() {
   });
   await semanticManager.getConnection();
   semanticManager.embedder.setEngine(
-    new MockMLEngine(semanticManager.embedder)
+    new MockMLEngine(semanticManager.embedder.embeddingSize)
   );
   await TestUtils.topicObserved(
     "places-semantichistorymanager-update-complete"
@@ -543,7 +539,7 @@ add_task(async function test_duplicate_urlhash() {
   });
   let conn = await semanticManager.getConnection();
   semanticManager.embedder.setEngine(
-    new MockMLEngine(semanticManager.embedder)
+    new MockMLEngine(semanticManager.embedder.embeddingSize)
   );
   await TestUtils.topicObserved(
     "places-semantichistorymanager-update-complete"
@@ -588,9 +584,7 @@ add_task(async function test_rowid_relations() {
   
   await semanticManager.semanticDB.removeDatabaseFiles();
   let conn = await semanticManager.getConnection();
-  semanticManager.embedder.setEngine(
-    new MockMLEngine(semanticManager.embedder, entries)
-  );
+  semanticManager.embedder.setEngine(new MockMLEngine(embeddingSize, entries));
   await TestUtils.topicObserved(
     "places-semantichistorymanager-update-complete"
   );
@@ -660,9 +654,7 @@ add_task(async function test_rowid_conflict() {
   
   await semanticManager.semanticDB.removeDatabaseFiles();
   let conn = await semanticManager.getConnection();
-  semanticManager.embedder.setEngine(
-    new MockMLEngine(semanticManager.embedder, [entry])
-  );
+  semanticManager.embedder.setEngine(new MockMLEngine(embeddingSize, [entry]));
   
   
   await conn.execute(
@@ -743,7 +735,7 @@ add_task(async function test_infer_respects_distance_threshold() {
     }
     await manager.getConnection();
     manager.embedder.setEngine(
-      new MockMLEngine(manager.embedder, [
+      new MockMLEngine(embeddingSize, [
         ...entries,
         { title: searchString, vector: queryVector },
       ])
@@ -834,7 +826,7 @@ add_task(async function test_infer_domain_scoped_search() {
   await manager.semanticDB.removeDatabaseFiles();
   await manager.getConnection();
   manager.embedder.setEngine(
-    new MockMLEngine(manager.embedder, [
+    new MockMLEngine(embeddingSize, [
       ...entries,
       { title: searchString, vector: queryVector },
       { title: "firefox bugs", vector: queryVector },
@@ -910,7 +902,7 @@ add_task(async function test_failsafe_blocks_indexing() {
   });
   let conn = await semanticManager.getConnection();
   semanticManager.embedder.setEngine(
-    new MockMLEngine(semanticManager.embedder)
+    new MockMLEngine(semanticManager.embedder.embeddingSize)
   );
 
   await TestUtils.waitForCondition(
@@ -985,7 +977,7 @@ add_task(async function test_soft_threshold_gated_by_min_entries() {
     changeThresholdCount: 1,
     deferredTaskInterval: 100,
   });
-  manager.embedder.setEngine(new MockMLEngine(manager.embedder));
+  manager.embedder.setEngine(new MockMLEngine(manager.embedder.embeddingSize));
   await manager.semanticDB.removeDatabaseFiles();
   let conn = await manager.getConnection();
 
@@ -1018,7 +1010,7 @@ add_task(async function test_soft_threshold_gated_by_min_entries() {
     changeThresholdCount: 1,
     deferredTaskInterval: 100,
   });
-  manager.embedder.setEngine(new MockMLEngine(manager.embedder));
+  manager.embedder.setEngine(new MockMLEngine(manager.embedder.embeddingSize));
   await manager.semanticDB.removeDatabaseFiles();
   conn = await manager.getConnection();
 
