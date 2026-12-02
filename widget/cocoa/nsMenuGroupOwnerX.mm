@@ -272,12 +272,6 @@ void nsMenuGroupOwnerX::InstallOrUninstallRootMutationObserver() {
 
 
 
-void nsMenuGroupOwnerX::CharacterDataWillChange(
-    nsIContent* aContent, const CharacterDataChangeInfo&) {}
-
-void nsMenuGroupOwnerX::CharacterDataChanged(nsIContent* aContent,
-                                             const CharacterDataChangeInfo&) {}
-
 void nsMenuGroupOwnerX::ContentAppended(nsIContent* aFirstNewContent,
                                         const ContentAppendInfo& aInfo) {
   nsCOMPtr<nsIMutationObserver> kungFuDeathGrip(this);
@@ -285,11 +279,6 @@ void nsMenuGroupOwnerX::ContentAppended(nsIContent* aFirstNewContent,
     ContentInserted(cur, aInfo);
   }
 }
-
-void nsMenuGroupOwnerX::NodeWillBeDestroyed(nsINode* aNode) {}
-
-void nsMenuGroupOwnerX::AttributeWillChange(dom::Element*, int32_t, nsAtom*,
-                                            AttrModType) {}
 
 void nsMenuGroupOwnerX::AttributeChanged(dom::Element* aElement, int32_t,
                                          nsAtom* aAttribute, AttrModType,
@@ -350,8 +339,6 @@ void nsMenuGroupOwnerX::ContentInserted(nsIContent* aChild,
     }
   }
 }
-
-void nsMenuGroupOwnerX::ParentChainChanged(nsIContent* aContent) {}
 
 
 
