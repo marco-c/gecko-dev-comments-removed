@@ -82,6 +82,18 @@ class GeckoMediaPluginServiceParent final
 
   void SendFlushFOGData(nsTArray<RefPtr<FlushFOGDataPromise>>& promises);
 
+#ifdef MOZ_WMF_CDM
+  
+  
+  
+  void RemoveMFCDMThrowawayStorage();
+
+  
+  
+  
+  RefPtr<GenericPromise> EnsureMFCDMThrowawayStorage();
+#endif
+
 #if defined(XP_WIN)
   using GetUntrustedModulesDataPromise =
       PGMPParent::GetUntrustedModulesDataPromise;
@@ -119,6 +131,20 @@ class GeckoMediaPluginServiceParent final
 
   nsresult GetNodeId(const nsAString& aOrigin, const nsAString& aTopLevelOrigin,
                      const nsAString& aGMPName, nsACString& aOutId);
+
+#ifdef MOZ_WMF_CDM
+  
+  
+  nsresult EnsureMFCDMStorageDir(const nsAString& aGMPName,
+                                 const nsACString& aNodeId);
+
+  already_AddRefed<nsIFile> GetMFCDMThrowawayDir();
+  void CreateMFCDMThrowawayStorage();
+
+  
+  
+  bool mMFCDMProcessNeedsThrowawayStorage = false;
+#endif
 
   void UnloadPlugins();
   void CrashPlugins();

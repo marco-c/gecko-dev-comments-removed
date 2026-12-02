@@ -12,6 +12,7 @@
 #include "mozilla/UniquePtr.h"
 #include "nsCOMPtr.h"
 #include "nsClassHashtable.h"
+#include "nsLiteralString.h"
 #include "nsStringFwd.h"
 #include "nsTArray.h"
 
@@ -88,6 +89,21 @@ bool AdjustOpenH264NALUSequence(uint8_t* aBuffer, uint32_t aSize,
 bool AdjustOpenH264NALUSequence(GMPVideoEncodedFrame* aEncodedFrame);
 
 MediaResult ToMediaResult(GMPErr aErr, const nsACString& aMessage);
+
+inline constexpr uint32_t kGMPNodeIdSaltLength = 32;
+
+#ifdef MOZ_WMF_CDM
+
+
+inline constexpr nsLiteralCString kMFCDMThrowawayDirName = "mfcdm-throwaway"_ns;
+
+
+
+bool IsMFCDMGMPName(const nsAString& aGMPName);
+
+
+bool IsValidGMPNodeIdSalt(const nsACString& aNodeId);
+#endif
 
 }  
 
