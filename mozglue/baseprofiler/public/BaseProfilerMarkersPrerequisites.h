@@ -852,7 +852,22 @@ class MarkerSchema {
     
     
     
-    TerminatingFlow
+    TerminatingFlow,
+
+    
+    
+
+    
+    
+    CausalFlow,
+    
+    
+    
+    CausalFlowTerminating,
+    
+    
+    
+    CausalFlowNonterminating
   };
 
   template <typename T>
