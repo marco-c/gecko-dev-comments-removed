@@ -271,17 +271,19 @@ upgrade-vpn-button = Try { -mozilla-vpn-brand-name }
 
 ## Messages and errors
 
-ipprotection-connection-status-generic-error-title-1 = Couldn’t connect to VPN
-  .aria-label = Couldn’t connect to VPN
-ipprotection-connection-status-generic-error-description = Try again in a few minutes.
-ipprotection-connection-status-generic-error-try-again = Please try again later.
+ipprotection-connection-status-try-again-button = Try again
+# Label for button that causes the VPN to deactivate the VPN (but any site inclusions continue to use the VPN)
+ipprotection-connection-error-continue-without-vpn-1 = Turn off VPN
+# Shown in place of the error title while the VPN tries to connect again
+ipprotection-connection-status-trying-again-title-1 = Connecting…
+  .aria-label = Connecting…
 
 ipprotection-connection-status-network-error-title-1 = Check your internet connection
   .aria-label = Check your internet connection
 ipprotection-connection-status-network-error-description = Connect to the internet, then try turning VPN on.
 
-ipprotection-connection-status-blocked-error-title-1 = VPN is unavailable
-  .aria-label = VPN is unavailable
+ipprotection-connection-status-blocked-error-title-2 = Couldn’t connect to VPN
+  .aria-label = Couldn’t connect to VPN
 # "Where" refers to the user's location. It does not refer to apps or devices because the built-in VPN only protects a user's browsing in Firefox
 ipprotection-connection-status-blocked-error-description-1 = Local laws and restrictions limit where you can use VPN. <a data-l10n-name="learn-more-link">Learn more</a>
 
@@ -531,8 +533,5 @@ vpn-error-page-new-session = Start a new session
 
 vpn-paused-alert-close-tabs-button = Close all tabs
 vpn-paused-alert-continue-wo-vpn-button = Continue without VPN
-
-vpn-error-alert-title-1 = VPN and rules aren’t working right now.
-vpn-error-alert-body-1 = Turning VPN on and off may fix the issue.
 
 ##
