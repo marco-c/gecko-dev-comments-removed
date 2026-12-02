@@ -129,7 +129,6 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
         class="subviewbutton"
         data-l10n-id="tab-group-editor-action-ungroup">
       </toolbarbutton>
-      <toolbarseparator class="tab-group-edit-mode-only" />
       <toolbarbutton
         tabindex="0"
         id="tabGroupEditor_deleteGroup"
@@ -238,7 +237,7 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
 
       ${this.headerSection}
 
-      <toolbarseparator />
+      <html:div id="tab-group-editor-swatches-placeholder" />
 
       <html:div
         class="tab-group-editor-name">
@@ -257,14 +256,6 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
 
       <html:div id="tab-group-main" class="panel-subview-body">
         <html:div id="tab-group-properties-and-actions">
-          <html:moz-visual-picker
-            name="tab-group-color"
-            class="tab-group-editor-swatches"
-            data-l10n-id="tab-group-editor-color-selector"
-          />
-
-          <toolbarseparator class="tab-group-edit-mode-only"/>
-
           ${this.editActions}
 
           <toolbarseparator id="tab-group-suggestions-separator" hidden="true"/>
@@ -330,7 +321,6 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
   #createButton;
   #createMode;
   #keepNewlyCreatedGroup;
-  #nameContainer;
   #nameField;
   #panel;
   #swatchesContainer;
@@ -421,13 +411,11 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
     this.#createButton = this.querySelector("#tab-group-editor-button-create");
     this.#panel = this.querySelector("panel");
     this.#nameField = this.querySelector("#tab-group-name");
-    this.#nameContainer = this.querySelector(".tab-group-editor-name");
     this.#panel.addEventListener("click", e => {
       if (e.target !== this.#nameField) {
         this.#nameField.blur();
       }
     });
-    this.#swatchesContainer = this.querySelector(".tab-group-editor-swatches");
     this.#createTabGroupHeading = this.querySelector(
       "#tab-group-editor-title-create"
     );
@@ -440,8 +428,6 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
       "#tab-group-properties-and-actions"
     );
     this.#initSuggestions();
-
-    this.#populateSwatches();
 
     this.#cancelButton.addEventListener("click", () => {
       this.#handleMlTelemetry("cancel");
@@ -553,7 +539,6 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
     this.panel.addEventListener("popupshown", this);
     this.panel.addEventListener("popuphidden", this);
     this.panel.addEventListener("keypress", this);
-    this.#swatchesContainer.addEventListener("change", this);
     Glean.tabgroup.smartTabEnabled.set(this.smartTabGroupsPrefEnabled);
   }
 
@@ -757,6 +742,25 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
     this.#smartTabGroupsInitiated = true;
   }
 
+  #initSwatches() {
+    if (this.#swatchesContainer) {
+      return;
+    }
+    let picker = /** @type {MozVisualPicker} */ (
+      document.createElement("moz-visual-picker")
+    );
+
+    picker.name = "tab-group-color";
+    picker.classList.add("tab-group-editor-swatches");
+    picker.setAttribute("data-l10n-id", "tab-group-editor-color-selector");
+    picker.addEventListener("change", this);
+    this.querySelector("#tab-group-editor-swatches-placeholder").replaceWith(
+      picker
+    );
+    this.#swatchesContainer = picker;
+    this.#populateSwatches();
+  }
+
   #populateSwatches() {
     this.#clearSwatches();
     for (let colorCode of MozTabbrowserTabGroupMenu.COLORS) {
@@ -812,6 +816,7 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
   }
 
   set activeGroup(group) {
+    this.#initSwatches();
     this.#activeGroup = group;
     this.#nameField.value = group ? group.label : "";
     this.#swatchesContainer.value = group ? group.color : null;
@@ -842,8 +847,8 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
   get #panelPosition() {
     if (gBrowser.tabContainer.verticalMode) {
       return SidebarController._positionStart
-        ? "topleft topright"
-        : "topright topleft";
+        ? "topright topleft"
+        : "topleft topright";
     }
     return "bottomleft topleft";
   }
@@ -900,8 +905,6 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
       ? MozTabbrowserTabGroupMenu.State.CREATE_AI_INITIAL
       : MozTabbrowserTabGroupMenu.State.CREATE_STANDARD_INITIAL;
 
-    this.#maybeUpdateLayoutForNova();
-
     this.#panel.openPopup(group.firstChild, {
       position: this.#panelPosition,
     });
@@ -945,8 +948,6 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
       ? MozTabbrowserTabGroupMenu.State.EDIT_AI_INITIAL
       : MozTabbrowserTabGroupMenu.State.EDIT_STANDARD_INITIAL;
 
-    this.#maybeUpdateLayoutForNova();
-
     this.#panel.openPopup(group.firstChild, {
       position: this.#panelPosition,
     });
@@ -961,18 +962,6 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
     );
     this.#commandButtons.copyAllLinks.disabled = !linkCount;
     this.#maybeDisableOrHideSaveButton();
-  }
-
-  #maybeUpdateLayoutForNova() {
-    const isNovaEnabled = Services.prefs.getBoolPref(
-      "browser.nova.enabled",
-      false
-    );
-    if (isNovaEnabled) {
-      this.#nameContainer.before(this.#swatchesContainer);
-    } else {
-      this.#tabGroupPropertiesActions.prepend(this.#swatchesContainer);
-    }
   }
 
   #maybeDisableOrHideSaveButton() {
