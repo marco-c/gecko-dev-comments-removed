@@ -491,7 +491,7 @@ Json::String ToCompactString(const Json::Value& aJsonValue) {
   return Json::writeString(builder, aJsonValue);
 }
 
-MOZ_RUNINIT  mozilla::baseprofiler::detail::BaseProfilerMutex
+MOZ_GLOBINIT  mozilla::baseprofiler::detail::BaseProfilerMutex
     ProfilingLog::gMutex;
 constinit  mozilla::UniquePtr<Json::Value> ProfilingLog::gLog;
 
@@ -545,7 +545,7 @@ class MOZ_RAII PSAutoLock {
   mozilla::baseprofiler::detail::BaseProfilerAutoLock mLock;
 };
 
-MOZ_RUNINIT  mozilla::baseprofiler::detail::BaseProfilerMutex
+MOZ_GLOBINIT  mozilla::baseprofiler::detail::BaseProfilerMutex
     PSAutoLock::gPSMutex{"Gecko Profiler mutex"};
 
 
@@ -2082,7 +2082,7 @@ using ProfilerStateChangeMutex =
     mozilla::baseprofiler::detail::BaseProfilerMutex;
 using ProfilerStateChangeLock =
     mozilla::baseprofiler::detail::BaseProfilerAutoLock;
-MOZ_RUNINIT static ProfilerStateChangeMutex gProfilerStateChangeMutex;
+MOZ_GLOBINIT static ProfilerStateChangeMutex gProfilerStateChangeMutex;
 
 struct IdentifiedProfilingStateChangeCallback {
   ProfilingStateSet mProfilingStateSet;
