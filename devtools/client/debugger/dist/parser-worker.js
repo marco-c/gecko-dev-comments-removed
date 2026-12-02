@@ -40587,20 +40587,6 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
       let isMapped = false;
       let shouldUpdate = true;
 
-      
-      
-      
-      const localDeclarations = new Set(bindings);
-      for (const node of ast.program.body) {
-        if (libExports$2.isVariableDeclaration(node) && node.kind !== "var") {
-          for (const id of Object.keys(libExports$2.getBindingIdentifiers(node))) {
-            localDeclarations.add(id);
-          }
-        } else if (libExports$2.isClassDeclaration(node) && node.id) {
-          localDeclarations.add(node.id.name);
-        }
-      }
-
       libExports$2.traverse(ast, (node, ancestors) => {
         const parent = ancestors[ancestors.length - 1];
 
@@ -40615,17 +40601,9 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
 
         if (libExports$2.isAssignmentExpression(node)) {
           if (libExports$2.isIdentifier(node.left) || libExports$2.isPattern(node.left)) {
-            
-            const nodeClone = libExports$2.cloneNode(node);
-            const newNode = globalizeAssignment(nodeClone, Array.from(localDeclarations));
-            
-            
-            
-            
-            if (!libExports$2.isNodesEquivalent(newNode, node)) {
-              isMapped = true;
-              replaceNode$1(ancestors, newNode);
-            }
+            const newNode = globalizeAssignment(node, bindings);
+            isMapped = true;
+            replaceNode$1(ancestors, newNode);
             return;
           }
 
@@ -40644,7 +40622,7 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
         }
 
         if (!libExports$2.isForStatement(parent.node)) {
-          const newNodes = globalizeDeclaration(node, Array.from(localDeclarations));
+          const newNodes = globalizeDeclaration(node, bindings);
           isMapped = true;
           replaceNode$1(ancestors, newNodes);
         }
