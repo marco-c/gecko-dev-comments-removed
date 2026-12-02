@@ -268,7 +268,7 @@ class ArenaCollection {
       return false;
     }
 
-    mDefaultArena = CreateArena( false, &params);
+    mDefaultArena = CreateArena(ArenaType::DEFAULT, &params);
     if (!mDefaultArena) {
       return false;
     }
@@ -298,9 +298,10 @@ class ArenaCollection {
   }
 
   
-  inline arena_t* GetPrivateArena(arena_id_t aArenaId);
+  inline arena_t* GetPrivateArena(arena_id_t aArenaId) MOZ_EXCLUDES(mLock);
 
-  arena_t* CreateArena(bool aIsPrivate, arena_params_t* aParams)
+  enum ArenaType { DEFAULT, THREAD_LOCAL, PRIVATE };
+  arena_t* CreateArena(ArenaType aArenaType, arena_params_t* aParams)
       MOZ_EXCLUDES(mLock);
 
   void DisposeArena(arena_t* aArena) MOZ_EXCLUDES(mLock) {
@@ -559,7 +560,6 @@ class ArenaCollection {
   }
 
   arena_t* mDefaultArena = nullptr;
-  arena_id_t mLastPublicArenaId MOZ_GUARDED_BY(mLock) = 0;
 
   
   Tree mArenas MOZ_GUARDED_BY(mLock);
@@ -690,7 +690,8 @@ static inline arena_t* thread_local_arena(bool enabled) {
     
     arena_params_t params;
     params.mLabel = "Thread local";
-    arena = gArenas.CreateArena( false, &params);
+    arena =
+        gArenas.CreateArena(ArenaCollection::ArenaType::THREAD_LOCAL, &params);
   }
 
   if (!arena) {
@@ -3188,10 +3189,9 @@ arena_t::~arena_t() {
   mId = 0;
 }
 
-arena_t* ArenaCollection::CreateArena(bool aIsPrivate,
+arena_t* ArenaCollection::CreateArena(ArenaType aArenaType,
                                       arena_params_t* aParams) {
-  if (!mArenaIdKey && mDefaultArena) {
-    
+  if (!mArenaIdKey && aArenaType != ArenaType::DEFAULT) {
     
     
     
@@ -3201,7 +3201,8 @@ arena_t* ArenaCollection::CreateArena(bool aIsPrivate,
 
   
   
-  arena_t* ret = new (fallible) arena_t(aParams, aIsPrivate);
+  arena_t* ret =
+      new (fallible) arena_t(aParams, aArenaType == ArenaType::PRIVATE);
   if (!ret) {
     
     _malloc_message(_getprogname(), ": (malloc) Error initializing arena\n");
@@ -3222,21 +3223,27 @@ arena_t* ArenaCollection::CreateArena(bool aIsPrivate,
     ret->mIsDeferredPurgeEnabled = mIsDeferredPurgeEnabled;
   }
 
-  
-  if (!aIsPrivate) {
-    ret->mId = mLastPublicArenaId++;
-    mArenas.Insert(ret);
-    return ret;
+  if (aArenaType == ArenaType::DEFAULT) {
+    MOZ_ASSERT(!mDefaultArena);
+    
+    
+    MOZ_ASSERT(!mArenaIdKey);
+    ret->mId = 0;
+  } else {
+    
+    
+    ret->mId = std::rotr(reinterpret_cast<arena_id_t>(ret) ^ mArenaIdKey,
+                         mArenaIdRotation);
+    
+    MOZ_ASSERT(ret->mId != 0);
   }
 
-  
-  
-  MOZ_ASSERT(mArenaIdKey);
-  ret->mId = std::rotr(reinterpret_cast<arena_id_t>(ret) ^ mArenaIdKey,
-                       mArenaIdRotation);
-  
-  MOZ_ASSERT(ret->mId != 0);
-  mPrivateArenas.Insert(ret);
+  if (aArenaType == ArenaType::PRIVATE) {
+    mPrivateArenas.Insert(ret);
+  } else {
+    mArenas.Insert(ret);
+  }
+
   return ret;
 }
 
@@ -4078,21 +4085,33 @@ inline arena_t* ArenaCollection::GetPrivateArena(arena_id_t aArenaId) {
   }
 
   
+  MOZ_ASSERT(aArenaId != 0);
+
+  
   
   
   MOZ_RELEASE_ASSERT(mArenaIdKey);
+
   arena_t* result = reinterpret_cast<arena_t*>(
       std::rotl(aArenaId, mArenaIdRotation) ^ mArenaIdKey);
   MOZ_RELEASE_ASSERT(result);
   MOZ_DIAGNOSTIC_ASSERT(result->mMagic == ARENA_MAGIC);
   MOZ_RELEASE_ASSERT(result->mId == aArenaId);
+  
+  MOZ_RELEASE_ASSERT(result->mIsPrivate);
+#ifdef MOZ_DEBUG
+  MutexAutoLock lock(mLock);
+  MOZ_ASSERT(mPrivateArenas.Search(aArenaId));
+#endif
+
   return result;
 }
 
 inline arena_id_t MozJemalloc::moz_create_arena_with_params(
     arena_params_t* aParams) {
   if (malloc_init()) {
-    arena_t* arena = gArenas.CreateArena( true, aParams);
+    arena_t* arena =
+        gArenas.CreateArena(ArenaCollection::ArenaType::PRIVATE, aParams);
     if (arena) {
       return arena->mId;
     }
