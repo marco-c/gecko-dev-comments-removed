@@ -961,6 +961,15 @@ TestNrSocket::PortMapping::PortMapping(
   nr_transport_addr_copy(&remote_address_, &remote_address);
 }
 
+TestNrSocket::PortMapping::~PortMapping() {
+  
+  
+  
+  external_socket_->cancel(NR_ASYNC_WAIT_READ);
+  external_socket_->cancel(NR_ASYNC_WAIT_WRITE);
+  external_socket_->close();
+}
+
 int TestNrSocket::PortMapping::send_from_queue() {
   MOZ_RELEASE_ASSERT(remote_address_.protocol != IPPROTO_TCP);
   int r = 0;
