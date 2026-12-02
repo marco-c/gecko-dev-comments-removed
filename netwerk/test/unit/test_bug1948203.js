@@ -22,10 +22,17 @@ add_setup(async function setup() {
   host = `https://alt1.example.com:${h3Port}/`;
 
   Services.prefs.setIntPref("network.trr.mode", Ci.nsIDNSService.MODE_TRRFIRST);
+  
+  
+  Services.prefs.setBoolPref("network.http.happy_eyeballs_enabled", false);
 });
 
 registerCleanupFunction(async () => {
   trr_clear_prefs();
+  Services.prefs.clearUserPref("network.http.happy_eyeballs_enabled");
+  Services.prefs.clearUserPref(
+    "network.http.skip_alt_svc_validation_on_https_rr"
+  );
   if (trrServer) {
     await trrServer.stop();
   }
