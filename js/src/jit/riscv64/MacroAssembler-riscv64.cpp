@@ -2768,6 +2768,14 @@ bool MacroAssembler::convertUInt64ToDoubleNeedsTemp() { return false; }
 CodeOffset MacroAssembler::call(Label* label) { return BranchAndLink(label); }
 
 CodeOffset MacroAssembler::call(Register reg) {
+  
+  
+  if (reg == t0) {
+    UseScratchRegisterScope temps(this);
+    temps.Acquire(CallReg);
+    movePtr(reg, CallReg);
+    return call(CallReg);
+  }
   jalr(reg);
   return CodeOffset(currentOffset());
 }

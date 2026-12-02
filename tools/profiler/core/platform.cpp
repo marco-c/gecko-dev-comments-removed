@@ -2192,8 +2192,10 @@ static const char* const kMainThreadName = "GeckoMain";
     defined(GP_PLAT_arm64_freebsd) || defined(GP_ARCH_arm64) ||         \
     defined(__aarch64__)
 #  define UNWINDING_REGS_HAVE_LR_R11
-#elif defined(GP_PLAT_loongarch64_linux) || defined(GP_PLAT_riscv64_linux)
+#elif defined(GP_PLAT_loongarch64_linux)
 #  define UNWINDING_REGS_HAVE_RA_T3
+#elif defined(GP_PLAT_riscv64_linux)
+#  define UNWINDING_REGS_HAVE_RA_T0
 #endif
 
 
@@ -2225,6 +2227,9 @@ class Registers {
 #elif defined(UNWINDING_REGS_HAVE_RA_T3)
   Address mRA{nullptr};  
   Address mT3{nullptr};  
+#elif defined(UNWINDING_REGS_HAVE_RA_T0)
+  Address mRA{nullptr};  
+  Address mT0{nullptr};  
 #endif
 
 #if defined(GP_OS_linux) || defined(GP_OS_android) || defined(GP_OS_freebsd)
@@ -2375,6 +2380,9 @@ static uint32_t ExtractJsFrames(
 #elif defined(UNWINDING_REGS_HAVE_RA_T3)
       registerState.tempRA = aRegs.mRA;
       registerState.tempFP = aRegs.mT3;
+#elif defined(UNWINDING_REGS_HAVE_RA_T0)
+      registerState.tempRA = aRegs.mRA;
+      registerState.tempFP = aRegs.mT0;
 #endif
 
       
@@ -3198,6 +3206,7 @@ static inline bool DoPeriodicSample(
 #undef UNWINDING_REGS_HAVE_LR_R7
 #undef UNWINDING_REGS_HAVE_LR_R11
 #undef UNWINDING_REGS_HAVE_RA_T3
+#undef UNWINDING_REGS_HAVE_RA_T0
 
 
 

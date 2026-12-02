@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef jit_riscv64_SharedICRegisters_riscv64_h
 #define jit_riscv64_SharedICRegisters_riscv64_h
 
@@ -24,7 +22,8 @@ static constexpr ValueOperand R2(a0);
 
 
 static constexpr Register ICTailCallReg = ra;
-static constexpr Register ICStubReg = t0;
+
+static constexpr Register ICStubReg = t3;
 
 
 static constexpr FloatRegister FloatReg0 = fa0;

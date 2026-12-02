@@ -110,14 +110,22 @@ static constexpr FloatRegister ScratchDoubleReg2{FloatRegisters::fs11};
 
 static constexpr Register OsrFrameReg{Registers::a3};
 static constexpr Register PreBarrierReg{Registers::a1};
-static constexpr Register InterpreterPCReg{Registers::t0};
-static constexpr Register CallTempReg0{Registers::t0};
+
+
+
+
+
+
+
+
+static constexpr Register InterpreterPCReg{Registers::t3};
+static constexpr Register CallTempReg0{Registers::t3};
 static constexpr Register CallTempReg1{Registers::t1};
 static constexpr Register CallTempReg2{Registers::t2};
-static constexpr Register CallTempReg3{Registers::t3};
+static constexpr Register CallTempReg3{Registers::t0};
 static constexpr Register CallTempReg4{Registers::a6};
 static constexpr Register CallTempReg5{Registers::a7};
-static constexpr Register CallTempNonArgRegs[] = {t0, t1, t2, t3};
+static constexpr Register CallTempNonArgRegs[] = {t3, t1, t2, t0};
 static const uint32_t NumCallTempNonArgRegs = std::size(CallTempNonArgRegs);
 
 static constexpr Register IntArgReg0{Registers::a0};
@@ -154,18 +162,18 @@ static constexpr Register JSReturnReg{Registers::a2};
 static constexpr ValueOperand JSReturnOperand = ValueOperand(JSReturnReg);
 
 
-static constexpr Register ABINonArgReg0{Registers::t0};
+static constexpr Register ABINonArgReg0{Registers::t3};
 static constexpr Register ABINonArgReg1{Registers::t1};
 static constexpr Register ABINonArgReg2{Registers::t2};
-static constexpr Register ABINonArgReg3{Registers::t3};
+static constexpr Register ABINonArgReg3{Registers::t0};
 
 
-static constexpr Register ABINonArgReturnReg0{Registers::t0};
+static constexpr Register ABINonArgReturnReg0{Registers::t3};
 static constexpr Register ABINonArgReturnReg1{Registers::t1};
 static constexpr Register ABINonVolatileReg{Registers::s1};
 
 
-static constexpr Register ABINonArgReturnVolatileReg{Registers::t0};
+static constexpr Register ABINonArgReturnVolatileReg{Registers::t3};
 
 
 
