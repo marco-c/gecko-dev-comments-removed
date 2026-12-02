@@ -660,7 +660,7 @@ void jemalloc_set_profiler_callbacks(
 
 
 static inline arena_t* thread_local_arena(bool enabled) {
-  arena_t* arena;
+  arena_t* arena = nullptr;
 
   if (enabled) {
     
@@ -670,9 +670,12 @@ static inline arena_t* thread_local_arena(bool enabled) {
     arena_params_t params;
     params.mLabel = "Thread local";
     arena = gArenas.CreateArena( false, &params);
-  } else {
+  }
+
+  if (!arena) {
     arena = gArenas.GetDefault();
   }
+
   thread_arena.set(arena);
   return arena;
 }
@@ -3171,14 +3174,9 @@ arena_t* ArenaCollection::CreateArena(bool aIsPrivate,
   arena_t* ret = new (fallible) arena_t(aParams, aIsPrivate);
   if (!ret) {
     
-
-    
-    
-    
-    
     _malloc_message(_getprogname(), ": (malloc) Error initializing arena\n");
 
-    return mDefaultArena;
+    return nullptr;
   }
 
   MutexAutoLock lock(mLock);
@@ -4069,8 +4067,11 @@ inline arena_id_t MozJemalloc::moz_create_arena_with_params(
     arena_params_t* aParams) {
   if (malloc_init()) {
     arena_t* arena = gArenas.CreateArena( true, aParams);
-    return arena->mId;
+    if (arena) {
+      return arena->mId;
+    }
   }
+
   return 0;
 }
 
