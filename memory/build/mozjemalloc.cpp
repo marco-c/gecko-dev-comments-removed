@@ -277,6 +277,22 @@ class ArenaCollection {
   }
 
   
+  
+  
+  
+  
+  void InitCrypt() MOZ_REQUIRES(gInitLock) {
+    MOZ_ASSERT(!mArenaIdKey);
+
+    mozilla::Maybe<uint64_t> maybeRandom = mozilla::RandomUint64();
+    MOZ_RELEASE_ASSERT(maybeRandom.isSome());
+    mArenaIdKey = maybeRandom.value() | 1;  
+    maybeRandom = mozilla::RandomUint64();
+    MOZ_RELEASE_ASSERT(maybeRandom.isSome());
+    mArenaIdRotation = maybeRandom.value() & (sizeof(void*) * 8 - 1);
+  }
+
+  
   inline arena_t* GetPrivateArena(arena_id_t aArenaId) MOZ_EXCLUDES(mLock);
 
   arena_t* CreateArena(bool aIsPrivate, arena_params_t* aParams)
@@ -3169,6 +3185,15 @@ arena_t::~arena_t() {
 
 arena_t* ArenaCollection::CreateArena(bool aIsPrivate,
                                       arena_params_t* aParams) {
+  if (!mArenaIdKey && mDefaultArena) {
+    
+    
+    
+    
+    
+    return nullptr;
+  }
+
   
   
   arena_t* ret = new (fallible) arena_t(aParams, aIsPrivate);
@@ -3201,14 +3226,7 @@ arena_t* ArenaCollection::CreateArena(bool aIsPrivate,
 
   
   
-  if (mArenaIdKey == 0) {
-    mozilla::Maybe<uint64_t> maybeRandom = mozilla::RandomUint64();
-    MOZ_RELEASE_ASSERT(maybeRandom.isSome());
-    mArenaIdKey = maybeRandom.value();
-    maybeRandom = mozilla::RandomUint64();
-    MOZ_RELEASE_ASSERT(maybeRandom.isSome());
-    mArenaIdRotation = maybeRandom.value() & (sizeof(void*) * 8 - 1);
-  }
+  MOZ_ASSERT(mArenaIdKey);
   arena_id_t id = reinterpret_cast<arena_id_t>(ret) ^ mArenaIdKey;
   ret->mId =
       (id >> mArenaIdRotation) | (id << (sizeof(void*) * 8 - mArenaIdRotation));
@@ -3582,6 +3600,9 @@ static bool malloc_init_hard() {
   
   phc_init();
 #endif
+
+  
+  gArenas.InitCrypt();
 
   return true;
 }
