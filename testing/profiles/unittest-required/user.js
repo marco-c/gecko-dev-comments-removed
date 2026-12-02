@@ -7,8 +7,6 @@
 
 
 
-user_pref("app.normandy.api_url", "");
-
 user_pref("app.support.baseURL", "http://{server}/support-dummy/");
 user_pref("app.update.staging.enabled", false);
 
@@ -42,6 +40,11 @@ user_pref("browser.startup.page", 0);
 
 user_pref("browser.tabs.delayHidingAudioPlayingIconMS", 0);
 
+
+
+user_pref("browser.tabs.groups.removedHintShown", true);
+user_pref("browser.toolbarbuttons.introduced.tab-groups-button", true);
+
 user_pref("browser.uitour.url", "http://{server}/uitour-dummy/tour");
 
 
@@ -56,6 +59,7 @@ user_pref("browser.urlbar.suggest.searches", false);
 user_pref("browser.fixup.domainsuffixwhitelist.test", true);
 user_pref("browser.warnOnQuit", false);
 user_pref("captivedetect.canonicalURL", "http://{server}/captive-detect/success.txt");
+user_pref("captivedetect.httpsCheck.url", "http://{server}/captive-detect/https-check");
 
 user_pref("consoleservice.logcat", true);
 

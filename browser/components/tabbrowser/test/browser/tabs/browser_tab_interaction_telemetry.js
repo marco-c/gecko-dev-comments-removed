@@ -1152,14 +1152,6 @@ let closeToolbarTabGroupsList = async () => {
 
 
 add_task(async function test_detach_group_to_new_window_toolbar() {
-  
-  
-  CustomizableUI.createWidget({
-    id: "tab-groups-button",
-    type: "view",
-    viewId: "toolbar-tabGroupsListView",
-    label: "Tab groups",
-  });
   CustomizableUI.addWidgetToArea(
     "tab-groups-button",
     CustomizableUI.AREA_NAVBAR
@@ -1191,7 +1183,6 @@ add_task(async function test_detach_group_to_new_window_toolbar() {
 
   await closeToolbarTabGroupsList();
   await BrowserTestUtils.closeWindow(newWin);
-  CustomizableUI.destroyWidget("tab-groups-button");
   CustomizableUI.reset();
   await resetTelemetry();
 });
