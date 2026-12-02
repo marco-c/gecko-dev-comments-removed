@@ -35,10 +35,6 @@ ChromeUtils.defineESModuleGetters(lazy, {
 const { setTimeout, clearTimeout } = ChromeUtils.importESModule(
   "resource://gre/modules/Timer.sys.mjs"
 );
-// eslint-disable-next-line mozilla/use-static-import
-const { AppConstants } = ChromeUtils.importESModule(
-  "resource://gre/modules/AppConstants.sys.mjs"
-);
 import {
   actionTypes as at,
   actionCreators as ac,
@@ -126,6 +122,12 @@ const PREF_UNIFIED_ADS_SPOCS_ENABLED = "unifiedAds.spocs.enabled";
 const PREF_UNIFIED_ADS_ADSFEED_ENABLED = "unifiedAds.adsFeed.enabled";
 const PREF_UNIFIED_ADS_ENDPOINT = "unifiedAds.endpoint";
 const PREF_UNIFIED_ADS_OHTTP = "unifiedAds.ohttp.enabled";
+const PREF_OHTTP_CONFIG = "discoverystream.ohttp.configURL";
+const PREF_OHTTP_RELAY = "discoverystream.ohttp.relayURL";
+const STAGING_ADS_ENDPOINT = "https://ads.allizom.org/";
+const STAGING_OHTTP_CONFIG =
+  "https://stage.ohttp-gateway.nonprod.webservices.mozgcp.net/ohttp-configs";
+const STAGING_OHTTP_RELAY = "https://mozilla-ohttp-relay-test.edgecompute.app/";
 const PREF_SHOW_SPONSORED = "showSponsored";
 const PREF_SYSTEM_SHOW_SPONSORED = "system.showSponsored";
 const PREF_SPOC_IMPRESSIONS = "discoverystream.spoc.impressions";
@@ -238,6 +240,29 @@ export class DiscoveryStreamFeed {
     this._prefCache.config.enabled = DISCOVERY_STREAM_ENABLED;
 
     return this._prefCache.config;
+  }
+
+  setStagingAds(enabled) {
+    if (enabled) {
+      const endpoints = this.store.getState().Prefs.values[PREF_ENDPOINTS];
+      this.store.dispatch(
+        ac.SetPref(PREF_UNIFIED_ADS_ENDPOINT, STAGING_ADS_ENDPOINT)
+      );
+      this.store.dispatch(
+        ac.SetPref(PREF_ENDPOINTS, `${endpoints},${STAGING_ADS_ENDPOINT}`)
+      );
+      this.store.dispatch(ac.SetPref(PREF_OHTTP_CONFIG, STAGING_OHTTP_CONFIG));
+      this.store.dispatch(ac.SetPref(PREF_OHTTP_RELAY, STAGING_OHTTP_RELAY));
+      return;
+    }
+    for (const name of [
+      PREF_UNIFIED_ADS_ENDPOINT,
+      PREF_ENDPOINTS,
+      PREF_OHTTP_CONFIG,
+      PREF_OHTTP_RELAY,
+    ]) {
+      this.store.dispatch({ type: at.CLEAR_PREF, data: { name } });
+    }
   }
 
   resetConfigDefauts() {
@@ -700,17 +725,21 @@ export class DiscoveryStreamFeed {
     const requests = [];
     for (let { placement: placementId, count, content } of placements) {
       let iabContent = null;
-      if (content) {
-        iabContent = new lazy.MozAdsIabContent({
-          categoryIds: content.categories,
-          taxonomy:
-            lazy.MozAdsIabContentTaxonomy[
-              // js-style enum strings (eg. "IAB-3.0") must be converted to
-              // rust-style enum names (eg. "IAB3_0") before looking up
-              // the actual enum value (eg. 4)
-              content.taxonomy.replace("-", "").replace(".", "_")
-            ],
-        });
+      if (typeof content?.taxonomy === "string") {
+        // js-style enum strings (eg. "IAB-3.0") must be converted to
+        // rust-style enum names (eg. "IAB3_0") before looking up
+        // the actual enum value (eg. 4)
+        const taxonomy = content.taxonomy.replace("-", "").replace(".", "_");
+        if (Object.hasOwn(lazy.MozAdsIabContentTaxonomy, taxonomy)) {
+          iabContent = new lazy.MozAdsIabContent({
+            categoryIds: Array.isArray(content.categories)
+              ? content.categories
+              : [],
+            taxonomy: lazy.MozAdsIabContentTaxonomy[taxonomy],
+          });
+        } else {
+          console.error("Spoc taxonomy not recognized: ", taxonomy);
+        }
       }
 
       requests.push(
@@ -722,20 +751,7 @@ export class DiscoveryStreamFeed {
       );
     }
 
-    /**
-     * @backward-compat { version 161 }
-     * `requestSpocOrImageAds` can return images and spocs (with similar structures) unlike `requestSpocAds`
-     * which invalidly drops would-be images returned from MARS. This requires a vendor of A-S
-     * for the function to exist, and another for it to behave correctly (using the latter).
-     */
-    const adsClientUpdated =
-      Services.vc.compare(AppConstants.MOZ_APP_VERSION, "161.0a1") >= 0;
-    let spocs;
-    if (adsClientUpdated) {
-      spocs = await this.adsClient.requestSpocOrImageAds(requests, options);
-    } else {
-      spocs = await this.adsClient.requestSpocAds(requests, options);
-    }
+    const spocs = await this.adsClient.requestSpocOrImageAds(requests, options);
 
     // The ads-client omits placements it has no ads for; MARS returns them as
     // empty arrays, and loadSpocs concats by placement, so a missing key folds
@@ -747,12 +763,7 @@ export class DiscoveryStreamFeed {
         spocs.entries().map(([placementId, placementSpocs]) => [
           placementId,
           placementSpocs
-            .map(spocWrapped => {
-              if (adsClientUpdated) {
-                return spocWrapped.v0;
-              }
-              return spocWrapped;
-            })
+            .map(spocWrapped => spocWrapped.v0)
             .filter(Boolean)
             .map(spoc => ({
               alt_text: spoc.altText,
@@ -2961,6 +2972,9 @@ export class DiscoveryStreamFeed {
         await this.onSpocsOnDemandUpdate();
         break;
       }
+      case at.DISCOVERY_STREAM_DEV_STAGING_ADS:
+        this.setStagingAds(action.data.enabled);
+        break;
       case at.DISCOVERY_STREAM_DEV_SYNC_RS:
         lazy.RemoteSettings.pollChanges();
         break;

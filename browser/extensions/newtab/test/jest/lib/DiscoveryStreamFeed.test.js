@@ -1942,8 +1942,6 @@ describe("DiscoveryStreamFeed", () => {
           values: {
             "unifiedAds.blockedAds": "",
             "unifiedAds.spocs.enabled": true,
-            "discoverystream.placements.spocs": "newtab_stories_1",
-            "discoverystream.placements.spocs.counts": "1",
           },
         },
       });
@@ -1993,7 +1991,6 @@ describe("DiscoveryStreamFeed", () => {
         getClient: jest.fn().mockReturnValue(ADS_CLIENT),
         requestOptions: jest.fn().mockReturnValue(REQUEST_OPTIONS),
       };
-
       globalThis.AdsClient = AdsClient;
 
       await feed.onAction({
@@ -2001,15 +1998,6 @@ describe("DiscoveryStreamFeed", () => {
       });
       expect(AdsClient.isEnabled).toHaveBeenCalledTimes(1);
       expect(AdsClient.getClient).toHaveBeenCalledTimes(1);
-
-      
-
-
-
-
-
-
-      jest.spyOn(Services.vc, "compare").mockReturnValue(0);
 
       await feed.loadSpocs(feed.store.dispatch);
 
@@ -2024,14 +2012,7 @@ describe("DiscoveryStreamFeed", () => {
       );
     });
 
-    
-
-
-
-
-
-
-    it("should use requestSpocAds if version is before 161", async () => {
+    it("Bad categories or MozAdsIabContextTaxonomy should not result in an error", async () => {
       expectConsoleError();
 
       jest.spyOn(feed.cache, "get").mockReturnValue(Promise.resolve());
@@ -2048,37 +2029,9 @@ describe("DiscoveryStreamFeed", () => {
         },
       });
 
+      
       const ADS_CLIENT = {
-        requestSpocAds: jest.fn().mockResolvedValue(
-          new Map([
-            [
-              "newtab_stories_1",
-              [
-                {
-                  format: "spoc",
-                  url: "https://spoc.example/",
-                  imageUrl: "https://spoc.example/img.png",
-                  callbacks: { click: "https://spoc.example/click" },
-                  title: "Spoc 1",
-                  domain: "spoc.example",
-                  excerpt: "Excerpt",
-                  sponsor: "Sponsor",
-                  sponsoredByOverride: null,
-                  blockKey: "spocblock1",
-                  caps: { capKey: "cap1", day: 5 },
-                  ranking: {
-                    itemScore: 0.5,
-                    personalizationModels: new Map([
-                      ["arts_and_entertainment", 1],
-                      ["travel", 1],
-                    ]),
-                    priority: 2,
-                  },
-                },
-              ],
-            ],
-          ])
-        ),
+        requestSpocOrImageAds: jest.fn().mockResolvedValue(new Map([])),
       };
 
       const REQUEST_OPTIONS = {
@@ -2091,20 +2044,39 @@ describe("DiscoveryStreamFeed", () => {
         getClient: jest.fn().mockReturnValue(ADS_CLIENT),
         requestOptions: jest.fn().mockReturnValue(REQUEST_OPTIONS),
       };
-
       globalThis.AdsClient = AdsClient;
-
-      
-      jest.spyOn(Services.vc, "compare").mockReturnValue(-1);
 
       await feed.onAction({
         type: at.INIT,
       });
-      await feed.loadSpocs(feed.store.dispatch);
 
-      expect(ADS_CLIENT.requestSpocAds).toHaveBeenCalledTimes(1);
-      expect(ADS_CLIENT.requestSpocAds).toHaveBeenCalledWith(
-        [expect.anything()],
+      
+      
+      await feed._fetchSpocsWithAdsClient([
+        {
+          content: "test_bad_content",
+          placement: "dummy_placement",
+          count: 4,
+        },
+        {
+          content: {},
+          placement: "dummy_placement",
+          count: 4,
+        },
+
+        {
+          content: {
+            categories: ["test_category"],
+            taxonomy: "something_wrong",
+          },
+          placement: "dummy_placement",
+          count: 4,
+        },
+      ]);
+
+      expect(ADS_CLIENT.requestSpocOrImageAds).toHaveBeenCalledTimes(1);
+      expect(ADS_CLIENT.requestSpocOrImageAds).toHaveBeenCalledWith(
+        [expect.anything(), expect.anything(), expect.anything()],
         REQUEST_OPTIONS
       );
     });
