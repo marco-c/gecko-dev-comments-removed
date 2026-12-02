@@ -33,7 +33,31 @@ These prefs can be accessed at prefValues.trainhopConfig.smartShortcuts
 * refre_weight: weight of re-done frecency. divided by 100
 * open_weight: weight of is_open. divided by 100
 * unid_weight: weight of unique days visited. divided by 100
+* freq2_weight: weight of frequency with redirects scored by their source's
+*          visit type. divided by 100
+* ptyped_weight, plink_weight, pbmark_weight, pother_weight: weights of the
+*          smoothed share of typed, link, bookmark and other visits. divided
+*          by 100
+* visit_prop_prior: pseudo-visits shrinking the visit type shares toward the
+*          candidates' pooled shares
+* follow_on_rate_weight: weight of follow_on_rate, the fraction of the 10 most
+*          recent visits, excluding downloads, framed links, reloads, and
+*          visits that redirect onward, with a link, typed, or bookmark
+*          follow-on to a different URL. divided by 100
+* redirect_dead_end_rate_weight: weight of redirect_dead_end_rate, the fraction
+*          of the 10 most recent visits, excluding downloads, framed links,
+*          reloads, and visits that redirect onward, that arrived by redirect
+*          and had no follow-on. divided by 100
 * ctr_weight: weight of ctr. divided by 100
+* ctr2_weight: weight of ctr2. divided by 100
+* ctr2_decay: ctr2 per-day exponential decay rate for clicks and impressions
+* ctr2_positive_prior: ctr2 alpha
+* ctr2_negative_prior: ctr2 beta
+* ctr2_empirical_priors: derive ctr2 alpha/beta from the median decayed ctr
+*          and impressions of the current shortcut candidates with at least
+*          one click
+* ctr2_prior_full_clicks: decayed clicks at which the ctr2 prior is fully
+*          empirical; below this it blends linearly from the default prior
 * bias_weight: weight of bias. divided by 100
 
 */
@@ -59,7 +83,15 @@ const FEATURE_META = {
   refre: { pref: "refre_weight", def: 0 },
   open: { pref: "open_weight", def: 0 },
   unid: { pref: "unid_weight", def: 0 },
+  freq2: { pref: "freq2_weight", def: 0 },
+  ptyped: { pref: "ptyped_weight", def: 0 },
+  plink: { pref: "plink_weight", def: 0 },
+  pbmark: { pref: "pbmark_weight", def: 0 },
+  pother: { pref: "pother_weight", def: 0 },
+  follow_on_rate: { pref: "follow_on_rate_weight", def: 0 },
+  redirect_dead_end_rate: { pref: "redirect_dead_end_rate_weight", def: 0 },
   ctr: { pref: "ctr_weight", def: 954 },
+  ctr2: { pref: "ctr2_weight", def: 954 },
   bias: { pref: "bias_weight", def: 0 },
 };
 
@@ -84,10 +116,44 @@ const SCORE_KEYS = ["training", "ranking"];
 const SHORTCUT_POSITIVE_PRIOR = 1;
 const SHORTCUT_NEGATIVE_PRIOR = 1000;
 const SHORTCUT_TAU = 100;
+const CTR2_DECAY = 0.05;
+const CTR2_POSITIVE_PRIOR = 1;
+const CTR2_NEGATIVE_PRIOR = 1000;
+const CTR2_EMPIRICAL_PRIORS = false;
+const VISIT_PROP_PRIOR = 10;
+const REFRE_FEATURES = [
+  "rece",
+  "freq",
+  "refre",
+  "unid",
+  "freq2",
+  "ptyped",
+  "plink",
+  "pbmark",
+  "pother",
+];
+const CTR2_MIN_PRIOR = 1e-3;
+const CTR2_PRIOR_FULL_CLICKS = 100;
 const SMART_SHORTCUTS_TICK_INTERVAL = 0;
 const SMART_TELEM = false;
 const MIN_EXP_IMPRESSIONS = 1000;
 const MIN_EXP_CLICKS = 10;
+const INTERACTION_LOOKBACK_DAYS = 61;
+const INTERACTION_PRUNE_MARGIN_DAYS = 1;
+const SECONDS_PER_DAY = 24 * 60 * 60;
+
+/**
+ * Start of the interaction lookback window, in seconds.
+ *
+ * @param {number} now Current time in milliseconds
+ * @param {number} [extraDays] Days to extend the window by
+ */
+function interactionCutoffS(now, extraDays = 0) {
+  return (
+    Math.round(now / 1000) -
+    (INTERACTION_LOOKBACK_DAYS + extraDays) * SECONDS_PER_DAY
+  );
+}
 
 const lazy = {};
 
@@ -406,7 +472,7 @@ export async function fetchVisitCountsByGuid(topsites, placeTable) {
  * @param {object[]} topsites Array of objects with a `guid` field (moz_places.guid)
  * @param {string} [table='moz_historyvisits'] Table name for history
  * @param {string} [placeTable='moz_places'] Table name for places
- * @returns {Promise<object>} Map of guid -> {visit_time, visit_type}
+ * @returns {Promise<object>} Map of guid -> {visit_time, visit_type, resolved_type}
  */
 export async function fetchLast10VisitsByGuid(topsites, table, placeTable) {
   if (!topsites?.length) {
@@ -425,7 +491,8 @@ export async function fetchLast10VisitsByGuid(topsites, table, placeTable) {
     SELECT
       i.guid,
       v.visit_date AS visit_date_us,
-      v.visit_type
+      v.visit_type,
+      IFNULL(s.visit_type, v.visit_type) AS resolved_type
     FROM input i
     JOIN ${placeTable} h ON h.guid = i.guid
     JOIN ${table} v ON v.id IN (
@@ -435,23 +502,95 @@ export async function fetchLast10VisitsByGuid(topsites, table, placeTable) {
       ORDER BY vv.visit_date DESC
       LIMIT 10  /* limit to the last 10 visits */
     )
+    /* as in frecency, a redirect target takes its source's visit type */
+    LEFT JOIN ${table} s ON s.id = v.from_visit AND v.visit_type IN (5, 6)
     ORDER BY i.guid, v.visit_date DESC;
   `;
 
   const { activityStreamProvider } = lazy.NewTabUtils;
   const rows = await activityStreamProvider.executePlacesQuery(sql);
   // `guids` is the array you queried with
-  // `rows` is the result from runQuery(sql) -> Array<[guid, visit_date_us, visit_type]>
+  // `rows` is the result from runQuery(sql) -> Array<[guid, visit_date_us, visit_type, resolved_type]>
 
   const out = Object.fromEntries(guids.map(g => [g, []]));
 
-  for (const [guid, visit_date_us, visit_type] of rows) {
+  for (const [guid, visit_date_us, visit_type, resolved_type] of rows) {
     // rows are already ordered by guid, visit_date DESC per your SQL
-    out[guid].push({ visit_date_us, visit_type });
+    out[guid].push({ visit_date_us, visit_type, resolved_type });
   }
 
-  // `out` is: { [guid]: [ { visit_date_us, visit_type }, ... ] }
+  // `out` is: { [guid]: [ { visit_date_us, visit_type, resolved_type }, ... ] }
   return out;
+}
+
+/**
+ * Fetch raw visit rates from the 10 most recent eligible visits per Places
+ * GUID. Eligible visits exclude downloads, framed links, reloads, and visits
+ * that redirect onward. Places links each recorded follow-on to its source
+ * visit through from_visit.
+ *
+ * @param {object[]} topsites Array of objects with a Places GUID
+ * @returns {Promise<object>} A GUID-keyed score map for each rate, with missing
+ *   or non-finite rates set to zero before normalization.
+ */
+export async function fetchVisitRatesByGuid(topsites) {
+  const scores = {
+    follow_on_rate: Object.create(null),
+    redirect_dead_end_rate: Object.create(null),
+  };
+  if (!topsites.length) {
+    return scores;
+  }
+
+  const guids = topsites.map(site => site.guid);
+  const sql = `
+    WITH eligible_visits AS (
+      SELECT
+        p.guid,
+        v.visit_type,
+        EXISTS (
+          SELECT 1 FROM ${VISITS_TABLE} AS follow
+          WHERE follow.from_visit = v.id
+            AND follow.place_id <> v.place_id
+            AND follow.visit_type IN (1, 2, 3)
+        ) AS has_follow_on
+      FROM json_each(:guids) AS input
+      JOIN ${PLACES_TABLE} AS p ON p.guid = input.value
+      JOIN ${VISITS_TABLE} AS v ON v.id IN (
+        SELECT recent.id
+        FROM ${VISITS_TABLE} AS recent
+        WHERE recent.place_id = p.id
+          AND recent.visit_type NOT IN (7, 8, 9)
+          AND NOT EXISTS (
+            SELECT 1 FROM ${VISITS_TABLE} AS redirect
+            WHERE redirect.from_visit = recent.id AND redirect.visit_type IN (5, 6)
+          )
+        ORDER BY recent.visit_date DESC, recent.id DESC
+        LIMIT 10
+      )
+    )
+    SELECT guid, AVG(has_follow_on),
+      AVG(visit_type IN (5, 6) AND NOT has_follow_on)
+    FROM eligible_visits
+    GROUP BY guid;
+  `;
+
+  const { activityStreamProvider } = lazy.NewTabUtils;
+  const rows = await activityStreamProvider.executePlacesQuery(sql, {
+    params: { guids: JSON.stringify(guids) },
+  });
+  const ratesByGuid = new Map(rows.map(([guid, ...rates]) => [guid, rates]));
+  for (const guid of guids) {
+    // With no eligible visits, both rates default to 0.
+    const [followOnRate, redirectDeadEndRate] = ratesByGuid.get(guid) ?? [];
+    scores.follow_on_rate[guid] = Number.isFinite(followOnRate)
+      ? followOnRate
+      : 0;
+    scores.redirect_dead_end_rate[guid] = Number.isFinite(redirectDeadEndRate)
+      ? redirectDeadEndRate
+      : 0;
+  }
+  return scores;
 }
 
 /**
@@ -532,13 +671,9 @@ export async function fetchDailyVisitsSpecific(topsites, table, placeTable) {
   }
   const guidList = topsites.map(site => site.guid);
 
-  const valuesClause = guidList
-    .map(guid => `('${guid.replace(/'/g, "''")}')`)
-    .join(", ");
-
   const sql = `
       WITH input_keys(guid) AS (
-        VALUES ${valuesClause}
+        SELECT value FROM json_each(:guids)
       ),
       place_ids AS (
         SELECT input_keys.guid, pTable.id AS place_id
@@ -552,12 +687,17 @@ export async function fetchDailyVisitsSpecific(topsites, table, placeTable) {
       FROM place_ids
       LEFT JOIN ${table} as dTable
         ON dTable.place_id = place_ids.place_id
-        AND dTable.visit_date >= 1e6 * strftime('%s', 'now', '-2 months')
+        AND dTable.visit_date >= :cutoff
       GROUP BY place_ids.guid, day_of_week
       ORDER BY place_ids.guid, day_of_week;
       `;
   const { activityStreamProvider } = lazy.NewTabUtils;
-  const rows = await activityStreamProvider.executePlacesQuery(sql);
+  const rows = await activityStreamProvider.executePlacesQuery(sql, {
+    params: {
+      cutoff: interactionCutoffS(Date.now()) * 1e6,
+      guids: JSON.stringify(guidList),
+    },
+  });
   const histograms = {};
   for (const [key, day_of_week, visit_count] of rows) {
     if (!histograms[key]) {
@@ -616,13 +756,9 @@ export async function fetchHourlyVisitsSpecific(topsites, table, placeTable) {
   }
   const guidList = topsites.map(site => site.guid);
 
-  const valuesClause = guidList
-    .map(guid => `('${guid.replace(/'/g, "''")}')`)
-    .join(", ");
-
   const sql = `
       WITH input_keys(guid) AS (
-        VALUES ${valuesClause}
+        SELECT value FROM json_each(:guids)
       ),
       place_ids AS (
         SELECT input_keys.guid, pTable.id AS place_id
@@ -636,12 +772,17 @@ export async function fetchHourlyVisitsSpecific(topsites, table, placeTable) {
       FROM place_ids
       LEFT JOIN ${table} as hTable
         ON hTable.place_id = place_ids.place_id
-        AND hTable.visit_date >= 1e6 * strftime('%s', 'now', '-2 months')
+        AND hTable.visit_date >= :cutoff
       GROUP BY place_ids.guid, hour_of_day
       ORDER BY place_ids.guid, hour_of_day;
       `;
   const { activityStreamProvider } = lazy.NewTabUtils;
-  const rows = await activityStreamProvider.executePlacesQuery(sql);
+  const rows = await activityStreamProvider.executePlacesQuery(sql, {
+    params: {
+      cutoff: interactionCutoffS(Date.now()) * 1e6,
+      guids: JSON.stringify(guidList),
+    },
+  });
   const histograms = {};
   for (const [key, hour_of_day, visit_count] of rows) {
     if (!histograms[key]) {
@@ -753,7 +894,7 @@ function checkWeights(all_weights, features) {
  * @param {string} placeTable moz_places table
  * @returns {Promise<Array>} Clicks and impressions for each site in topsites
  */
-async function fetchShortcutInteractions(topsites, table, placeTable) {
+export async function fetchShortcutInteractions(topsites, table, placeTable) {
   if (!topsites.length) {
     // Return empty clicks and impressions arrays
     return [[], []];
@@ -761,15 +902,11 @@ async function fetchShortcutInteractions(topsites, table, placeTable) {
 
   const guidList = topsites.map(site => site.guid);
 
-  const valuesClause = guidList
-    .map(guid => `('${guid.replace(/'/g, "''")}')`)
-    .join(", ");
-
-  // Only get records in the last 2 months!
+  // Only get records within the lookback window!
   // Join no places table to map guid to place_id
   const sql = `
     WITH input_keys(guid) AS (
-      VALUES ${valuesClause}
+      SELECT value FROM json_each(:guids)
     ),
     place_ids AS (
       SELECT input_keys.guid, ${placeTable}.id AS place_id
@@ -782,12 +919,17 @@ async function fetchShortcutInteractions(topsites, table, placeTable) {
       COALESCE(SUM(1 - ${table}.event_type), 0) AS total_impressions
     FROM place_ids
     LEFT JOIN ${table} ON ${table}.place_id = place_ids.place_id
-      AND ${table}.timestamp_s >= strftime('%s', 'now', '-2 months')
+      AND ${table}.timestamp_s >= :cutoff
     GROUP BY place_ids.guid;
   `;
 
   const { activityStreamProvider } = lazy.NewTabUtils;
-  const interactions = await activityStreamProvider.executePlacesQuery(sql);
+  const interactions = await activityStreamProvider.executePlacesQuery(sql, {
+    params: {
+      cutoff: interactionCutoffS(Date.now()),
+      guids: JSON.stringify(guidList),
+    },
+  });
   const interactionMap = new Map(
     interactions.map(row => {
       // Destructure the array into variables
@@ -805,6 +947,137 @@ async function fetchShortcutInteractions(topsites, table, placeTable) {
     interactionMap.has(guid) ? interactionMap.get(guid).impressions : 0
   );
   return [clicks, impressions];
+}
+
+/**
+ * Deletes interactions older than the lookback window.
+ *
+ * @param {number} now Current time in milliseconds
+ */
+export async function pruneShortcutInteractions(now) {
+  const cutoff = interactionCutoffS(now, INTERACTION_PRUNE_MARGIN_DAYS);
+  try {
+    await lazy.PlacesUtils.withConnectionWrapper(
+      "newtab/lib/SmartShortcutsRanker/RankShortcuts.mjs: pruneShortcutInteractions",
+      async db => {
+        await db.execute(
+          `DELETE FROM ${SHORTCUT_TABLE} WHERE timestamp_s < :cutoff`,
+          { cutoff }
+        );
+      }
+    );
+  } catch (ex) {
+    console.error(`Error pruning shortcut interactions ${ex}`);
+  }
+}
+
+export function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * CTR with clicks and impressions exponentially decayed by age in days
+ *
+ * @param {object[]} topsites Array of topsites objects
+ * @param {string} table Table for shortcuts interactions
+ * @param {string} placeTable moz_places table
+ * @param {object} [cfg] trainhopConfig.smartShortcuts, for ctr2_decay,
+ *   ctr2_positive_prior, ctr2_negative_prior, ctr2_empirical_priors and
+ *   ctr2_prior_full_clicks
+ * @returns {Promise<object>} CTR2 scores keyed by Places GUID
+ */
+export async function computeCtr2(topsites, table, placeTable, cfg = {}) {
+  if (!topsites.length) {
+    return {};
+  }
+  const decay = cfg.ctr2_decay ?? CTR2_DECAY;
+  let alpha = Math.max(
+    cfg.ctr2_positive_prior ?? CTR2_POSITIVE_PRIOR,
+    CTR2_MIN_PRIOR
+  );
+  let beta = Math.max(
+    cfg.ctr2_negative_prior ?? CTR2_NEGATIVE_PRIOR,
+    CTR2_MIN_PRIOR
+  );
+  const guidList = topsites.map(site => site.guid);
+  const now = Date.now();
+
+  // the exponential decay is applied in the query
+  const sql = `
+    WITH input_keys(guid) AS (
+      SELECT value FROM json_each(:guids)
+    ),
+    place_ids AS (
+      SELECT input_keys.guid, ${placeTable}.id AS place_id
+      FROM input_keys
+      JOIN ${placeTable} ON ${placeTable}.guid = input_keys.guid
+    ),
+    decayed AS (
+      SELECT place_ids.guid AS guid, ${table}.event_type AS event_type,
+        exp(-:decay * (:now_s - ${table}.timestamp_s) / ${SECONDS_PER_DAY}.0) AS w
+      FROM place_ids
+      LEFT JOIN ${table} ON ${table}.place_id = place_ids.place_id
+        AND ${table}.timestamp_s >= :cutoff
+    )
+    SELECT
+      guid,
+      COALESCE(SUM(event_type * w), 0) AS clicks,
+      COALESCE(SUM((1 - event_type) * w), 0) AS impressions
+    FROM decayed
+    GROUP BY guid;
+  `;
+
+  const { activityStreamProvider } = lazy.NewTabUtils;
+  const rows = await activityStreamProvider.executePlacesQuery(sql, {
+    params: {
+      decay,
+      now_s: Math.round(now / 1000),
+      cutoff: interactionCutoffS(now),
+      guids: JSON.stringify(guidList),
+    },
+  });
+  const counts = new Map(rows.map(([guid, c, i]) => [guid, [c, i]]));
+
+  if (cfg.ctr2_empirical_priors ?? CTR2_EMPIRICAL_PRIORS) {
+    // empirical prior from the current candidates the user has clicked on:
+    // mean is their median ctr, strength is their median impressions
+    const clicked = [...counts.values()].filter(([c]) => c > 0);
+    const ctrs = clicked
+      .filter(([, i]) => i > 0)
+      .map(([c, i]) => Math.min(c / i, 1));
+    const strength = clicked.length ? median(clicked.map(([, i]) => i)) : 0;
+    if (ctrs.length && strength >= CTR2_MIN_PRIOR) {
+      // trust the empirical prior more as decayed clicks accumulate, blending
+      // mean and strength separately so the stronger prior doesn't swamp the
+      // mean
+      const clicks = clicked.reduce((sum, [c]) => sum + c, 0);
+      // at fullClicks, we only use empirical, before that, its a blend
+      const fullClicks = cfg.ctr2_prior_full_clicks ?? CTR2_PRIOR_FULL_CLICKS;
+      // weight on the blend between empirical and constant prior
+      const w = fullClicks > 0 ? Math.min(clicks / fullClicks, 1) : 1;
+      // mean of the beta distribution, this is a blend
+      const mean = w * median(ctrs) + (1 - w) * (alpha / (alpha + beta));
+      // strength of the prior in the CTR calc
+      const blendedStrength = w * strength + (1 - w) * (alpha + beta);
+      // the final priors
+      alpha = mean * blendedStrength;
+      beta = (1 - mean) * blendedStrength;
+    }
+  }
+  // guard against negatives and tiny values
+  alpha = Math.max(alpha, CTR2_MIN_PRIOR);
+  beta = Math.max(beta, CTR2_MIN_PRIOR);
+
+  return Object.fromEntries(
+    guidList.map(guid => {
+      const [c, i] = counts.get(guid) ?? [0, 0];
+      // apply prior
+      const ctr = (c + alpha) / (i + alpha + beta);
+      return [guid, Number.isFinite(ctr) ? ctr : 0];
+    })
+  );
 }
 
 export class RankShortcutsProvider {
@@ -975,9 +1248,10 @@ export class RankShortcutsProvider {
    * Get "frecency" features: frequency, recency, re-frecency, unique days visited
    *
    * @param {Array<object>} withGuid topsites we are building features for
-   * @returns {Promise<{[feature in "refre" | "rece" | "freq" | "unid"]: {[guid: string]: number}}>} guid -> rece, freq, and refre features
+   * @param {object} [config] smart shortcuts trainhop config
+   * @returns {Promise<{[feature in "refre" | "rece" | "freq" | "unid" | "freq2" | "ptyped" | "plink" | "pbmark" | "pother"]: {[guid: string]: number}}>} guid -> feature value
    */
-  async fetchRefreFeatures(withGuid) {
+  async fetchRefreFeatures(withGuid, config) {
     const raw_frec = await fetchLast10VisitsByGuid(
       withGuid,
       VISITS_TABLE,
@@ -986,7 +1260,13 @@ export class RankShortcutsProvider {
     const visit_totals = await fetchVisitCountsByGuid(withGuid, PLACES_TABLE);
     const output = await this.rankShortcutsWorker.post(
       "buildFrecencyFeatures",
-      [raw_frec, visit_totals]
+      [
+        raw_frec,
+        visit_totals,
+        {
+          propPriorStrength: config?.visit_prop_prior ?? VISIT_PROP_PRIOR,
+        },
+      ]
     );
 
     return output;
@@ -1156,14 +1436,20 @@ export class RankShortcutsProvider {
     const daily_seasonality = allFeatures.has("daily")
       ? await this.getDailySeasonalityData(withGuid, sc_cache, options)
       : null;
+    const ctr2_scores = allFeatures.has("ctr2")
+      ? await computeCtr2(withGuid, SHORTCUT_TABLE, PLACES_TABLE, config)
+      : null;
     const bmark_scores = allFeatures.has("bmark")
       ? await fetchBookmarkedFlags(withGuid, BOOKMARK_TABLE, PLACES_TABLE)
       : null;
-    const refrec_scores = ["rece", "freq", "refre", "unid"].some(f =>
-      allFeatures.has(f)
-    )
-      ? await this.fetchRefreFeatures(withGuid)
-      : { rece: null, freq: null, refre: null, unid: null };
+    const refrec_scores = REFRE_FEATURES.some(f => allFeatures.has(f))
+      ? await this.fetchRefreFeatures(withGuid, config)
+      : {};
+    const visit_rates =
+      allFeatures.has("follow_on_rate") ||
+      allFeatures.has("redirect_dead_end_rate")
+        ? await fetchVisitRatesByGuid(withGuid)
+        : {};
     const open_scores = allFeatures.has("open")
       ? await getIsOpen(
           withGuid.map(t => t.guid),
@@ -1199,10 +1485,18 @@ export class RankShortcutsProvider {
           daily_seasonality,
           bmark_scores,
           open_scores,
-          rece_scores: refrec_scores?.rece,
-          freq_scores: refrec_scores?.freq,
-          refre_scores: refrec_scores?.refre,
-          unid_scores: refrec_scores?.unid,
+          rece_scores: refrec_scores.rece,
+          freq_scores: refrec_scores.freq,
+          refre_scores: refrec_scores.refre,
+          unid_scores: refrec_scores.unid,
+          freq2_scores: refrec_scores.freq2,
+          ptyped_scores: refrec_scores.ptyped,
+          plink_scores: refrec_scores.plink,
+          pbmark_scores: refrec_scores.pbmark,
+          pother_scores: refrec_scores.pother,
+          follow_on_rate_scores: visit_rates.follow_on_rate,
+          redirect_dead_end_rate_scores: visit_rates.redirect_dead_end_rate,
+          ctr2_scores,
         },
       ]
     );
