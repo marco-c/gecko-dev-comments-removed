@@ -1399,6 +1399,9 @@ class QuotaManager final : public BackgroundThreadObject {
   
   
   uint32_t mTemporaryStorageUsageUnderflowCount = 0;
+  
+  
+  int64_t mTemporaryStorageReservedUsage = 0;
 
   int64_t mNextDirectoryLockId;
   bool mStorageInitialized;

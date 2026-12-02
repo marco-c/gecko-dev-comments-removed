@@ -41,6 +41,12 @@ class OriginInfo final : public SupportsThreadSafeWeakPtr<OriginInfo> {
 
   int64_t LockedUsage() const;
 
+  int64_t LockedReservedUsage() const {
+    AssertCurrentThreadOwnsQuotaMutex();
+
+    return mReservedUsage;
+  }
+
   int64_t LockedAccessTime() const {
     AssertCurrentThreadOwnsQuotaMutex();
 
@@ -182,6 +188,20 @@ class OriginInfo final : public SupportsThreadSafeWeakPtr<OriginInfo> {
   bool LockedUpdateUsagesForEviction(Client::Type aClientType, int64_t aDelta,
                                      DirtyTrackingAutoLock& aProofOfLock);
 
+  
+  
+  
+  Maybe<bool> LockedReserve(uint64_t aDelta);
+
+  bool LockedReserveForEviction(uint64_t aDelta);
+
+  void LockedUnreserve(int64_t aDelta);
+
+  
+  void LockedCommitReservation(Client::Type aClientType, int64_t aDelta,
+                               int64_t aReservationDelta,
+                               DirtyTrackingAutoLock& aProofOfLock);
+
   constexpr TimeStamp GetLastModifiedTime() const { return mLastModifiedTime; }
 
   bool CheckIfUsageIsConsistent(const nsACString& context) const;
@@ -233,6 +253,12 @@ class OriginInfo final : public SupportsThreadSafeWeakPtr<OriginInfo> {
 
   void LockedReleaseWriteLease();
 
+  void LockedAdjustReservedUsage(int64_t aDelta);
+
+  
+  
+  int64_t LockedGroupUsageWithReservations() const;
+
   ClientUsageArray mClientUsages;
   
   
@@ -244,6 +270,8 @@ class OriginInfo final : public SupportsThreadSafeWeakPtr<OriginInfo> {
   
   
   int64_t mUsage;
+  
+  int64_t mReservedUsage = 0;
   TimeStamp mLastModifiedTime;
   bool mMetadataDirty = false;
   

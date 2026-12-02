@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_QUOTA_QUOTAOBJECT_H_
 #define DOM_QUOTA_QUOTAOBJECT_H_
 
@@ -52,6 +50,16 @@ class QuotaObject {
   [[nodiscard]] virtual bool MaybeUpdateSize(int64_t aSize, bool aTruncate) = 0;
 
   virtual bool IncreaseSize(int64_t aDelta) = 0;
+
+  
+  
+  
+  
+  
+  [[nodiscard]] virtual bool MaybeSetReservation(int64_t aSize) = 0;
+
+  virtual void CommitReservation(int64_t aDelta,
+                                 int64_t aRemainingReservation) = 0;
 
   virtual void DisableQuotaCheck() = 0;
 

@@ -56,6 +56,9 @@ class GroupInfo final {
 
   void LockedAdjustUsageForRemovedOriginInfo(const OriginInfo& aOriginInfo);
 
+  void LockedAdjustReservedUsageForRemovedOriginInfo(
+      const OriginInfo& aOriginInfo);
+
   void LockedRemoveOriginInfo(const nsACString& aOrigin);
 
   void LockedRemoveOriginInfos();
@@ -77,6 +80,9 @@ class GroupInfo final {
   
   
   int64_t mUsage;
+  
+  
+  int64_t mReservedUsage = 0;
 };
 
 }  

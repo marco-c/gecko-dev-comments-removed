@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_QUOTA_REMOTEQUOTAOBJECT_H_
 #define DOM_QUOTA_REMOTEQUOTAOBJECT_H_
 
@@ -31,6 +29,14 @@ class RemoteQuotaObject final : public QuotaObject {
   [[nodiscard]] bool MaybeUpdateSize(int64_t aSize, bool aTruncate) override;
 
   bool IncreaseSize(int64_t aDelta) override { return false; }
+
+  
+  [[nodiscard]] bool MaybeSetReservation(int64_t aSize) override {
+    return false;
+  }
+
+  void CommitReservation(int64_t aDelta,
+                         int64_t aRemainingReservation) override {}
 
   void DisableQuotaCheck() override {}
 

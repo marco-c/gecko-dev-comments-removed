@@ -55,6 +55,12 @@ class LSWriteOptimizerBase {
     return mTruncateInfo || !mWriteInfos.IsEmpty();
   }
 
+  int64_t TotalDelta() const {
+    AssertIsOnOwningThread();
+
+    return mTotalDelta;
+  }
+
   void Reset();
 
  protected:
@@ -133,6 +139,15 @@ class LSWriteOptimizer : public LSWriteOptimizerBase {
   void InsertItem(const nsAString& aKey, const T& aValue, int64_t aDelta = 0);
 
   void UpdateItem(const nsAString& aKey, const T& aValue, int64_t aDelta = 0);
+
+  
+  
+  
+  
+  
+  
+  
+  void MergeFrom(LSWriteOptimizer&& aOlder);
 };
 
 
