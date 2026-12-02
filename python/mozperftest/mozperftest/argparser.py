@@ -2,8 +2,8 @@
 
 
 import copy
+import inspect
 import os
-import sys
 from argparse import ArgumentParser, Namespace
 
 import mozlog
@@ -200,8 +200,11 @@ class PerftestArgumentParser(ArgumentParser):
 
         
         
-        if sys.version_info.minor >= 13 or (
-            sys.version_info.minor == 12 and sys.version_info.micro > 7
+        
+        
+        if (
+            "intermixed"
+            in inspect.signature(ArgumentParser._parse_known_args).parameters
         ):
             user_namespace, extras = super()._parse_known_args(
                 arg_strings, Namespace(), intermixed=intermixed
@@ -217,12 +220,8 @@ class PerftestArgumentParser(ArgumentParser):
 
         return namespace, extras
 
-    def parse_args(self, args=None, namespace=None, intermixed=False):
+    def parse_args(self, args=None, namespace=None):
         self.parse_helper(args)
-        if sys.version_info.minor >= 13 or (
-            sys.version_info.minor == 12 and sys.version_info.micro > 7
-        ):
-            return super().parse_args(args, namespace, intermixed=intermixed)
         return super().parse_args(args, namespace)
 
     def parse_known_args(self, args=None, namespace=None):
