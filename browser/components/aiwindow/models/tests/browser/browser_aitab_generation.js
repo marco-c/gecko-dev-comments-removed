@@ -27,6 +27,8 @@ ChromeUtils.defineESModuleGetters(lazy, {
   newConversation: "resource://testing-common/AIWindowTestUtils.sys.mjs",
   PlacesTestUtils: "resource://testing-common/PlacesTestUtils.sys.mjs",
   GENERATE_AITAB: "moz-src:///browser/components/aiwindow/models/Tools.sys.mjs",
+  getLocalIsoTime:
+    "moz-src:///browser/components/aiwindow/models/ChatUtils.sys.mjs",
   expandUrlTokens:
     "moz-src:///browser/components/aiwindow/ui/modules/UrlTokenizer.sys.mjs",
   UrlTokenizer:
@@ -230,6 +232,52 @@ add_task(async function test_generateAITab_success() {
   }
 });
 
+add_task(async function test_generateAITab_renders_environment_placeholders() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [
+        "browser.smartwindow.customPrompts",
+        JSON.stringify({
+          [lazy.MODEL_FEATURES.AITAB]:
+            "Write the page in {locale} for {timezone} on {todayDate}.\n{pageContent}",
+        }),
+      ],
+    ],
+  });
+  const mockEngine = new lazy.MockEngineManager();
+  const { url: GEN_URL, cleanup: stopServing } = servePage();
+  try {
+    const call = generatePage(mockEngine, await lazy.newChatConversation(), {
+      url_list: [GEN_URL],
+    });
+    const { request, respond } = await mockEngine.captureRequest({
+      purpose: lazy.MODEL_FEATURES.AITAB,
+    });
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const todayDate = lazy.getLocalIsoTime().split("T")[0];
+    const expected = `Write the page in ${Services.locale.appLocaleAsBCP47} for ${timezone} on ${todayDate}.`;
+    for (const role of ["system", "user"]) {
+      const content = request.args.find(m => m.role === role)?.content ?? "";
+      Assert.ok(
+        content.includes(expected),
+        `the ${role} prompt has the locale, timezone and date substituted`
+      );
+      Assert.ok(
+        !/\{(locale|timezone|todayDate)\}/.test(content),
+        `no environment placeholder is left in the ${role} prompt`
+      );
+    }
+    respond(JSON.stringify(GENERATED_SURFACE));
+    await storedPage(await call);
+  } finally {
+    await mockEngine.rejectAllRequests();
+    await stopServing();
+    mockEngine.cleanupMocks();
+    await lazy.AITabStore.destroyDatabase();
+    await SpecialPowers.popPrefEnv();
+  }
+});
+
 add_task(async function test_generateAITab_telemetry_success() {
   Services.fog.testResetFOG();
   const mockEngine = new lazy.MockEngineManager();
@@ -270,6 +318,11 @@ add_task(async function test_generateAITab_telemetry_success() {
       ["Page", "Header", "TextBlock"],
       "components are listed in render order"
     );
+    Assert.equal(
+      complete.extra.components_converted,
+      "[]",
+      "no conversions when every block renders as sent"
+    );
     Assert.greater(
       Number(complete.extra.num_chars_read),
       "some notes".length,
@@ -308,6 +361,59 @@ add_task(async function test_generateAITab_telemetry_failure() {
     "[]",
     "no components on failure"
   );
+  Assert.equal(
+    complete.extra.components_converted,
+    "[]",
+    "no conversions on failure"
+  );
+});
+
+add_task(async function test_generateAITab_telemetry_conversions() {
+  Services.fog.testResetFOG();
+  const mockEngine = new lazy.MockEngineManager();
+  const { url: GEN_URL, cleanup: stopServing } = servePage();
+  try {
+    const conversation = await lazy.newChatConversation();
+    const call = generatePage(mockEngine, conversation, {
+      url_list: [GEN_URL],
+    });
+    
+    const surface = structuredClone(GENERATED_SURFACE);
+    surface.components[0].children.push("verdict");
+    surface.components.push({
+      id: "verdict",
+      component: "Highlights",
+      title: "Verdict",
+      items: [
+        {
+          title: "Budget Central Hostel is the pick.",
+          body: "It is $72 / night and has free breakfast.",
+        },
+      ],
+    });
+    await mockEngine.respondTo({
+      purpose: lazy.MODEL_FEATURES.AITAB,
+      response: JSON.stringify(surface),
+    });
+    await storedPage(await call);
+
+    const [complete] = Glean.smartWindow.aitabCreateComplete.testGetValue();
+    Assert.deepEqual(
+      JSON.parse(complete.extra.components_used),
+      ["Page", "Header", "TextBlock", "Highlights"],
+      "components_used lists the types that the model sent"
+    );
+    Assert.deepEqual(
+      JSON.parse(complete.extra.components_converted),
+      ["Highlights>TextBlock"],
+      "components_converted lists the block that renders as another type"
+    );
+  } finally {
+    await mockEngine.rejectAllRequests();
+    await stopServing();
+    mockEngine.cleanupMocks();
+    await lazy.AITabStore.destroyDatabase();
+  }
 });
 
 add_task(async function test_generateAITab_includes_page_image() {
@@ -553,6 +659,9 @@ add_task(async function test_generateAITab_hydrates_favicon_for_denied_url() {
     conversation.securityProperties.setUntrustedInput();
     conversation.securityProperties.commit();
     conversation.addSerpUrlsForAnonymousFetch([ALLOWED_URL]);
+    
+    
+    conversation.addSeenUrls([DENIED_URL]);
     const call = generatePage(mockEngine, conversation, {
       url_list: [DENIED_URL, ALLOWED_URL],
     });
