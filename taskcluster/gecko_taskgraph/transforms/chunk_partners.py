@@ -13,6 +13,7 @@ from taskgraph.util.dependencies import get_primary_dependency
 
 from gecko_taskgraph.util.partners import (
     apply_partner_priority,
+    get_partner_treeherder,
     get_repack_ids_by_platform,
 )
 
@@ -40,8 +41,6 @@ def chunk_partners(config, jobs):
             platform_repack_ids = get_repack_ids_by_platform(config, build_platform)
             
             if config.kind in (
-                "release-partner-repack-signing",
-                "release-eme-free-repack-signing",
                 "release-eme-free-repack-mac-signing",
                 "release-partner-repack-mac-signing",
             ):
@@ -61,6 +60,10 @@ def chunk_partners(config, jobs):
                     partner_job = copy.deepcopy(job)  
                     partner_job.setdefault("extra", {})
                     partner_job["extra"]["repack_id"] = repack_id
+                    if config.kind == "release-partner-repack-chunking-dummy":
+                        partner_job["treeherder"] = get_partner_treeherder(
+                            config, partner_job, dep_job, "Rel", "c"
+                        )
                     yield partner_job
         
         elif repack_ids:
