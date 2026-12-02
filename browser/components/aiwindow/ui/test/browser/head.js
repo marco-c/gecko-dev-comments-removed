@@ -1722,28 +1722,6 @@ const RENDER_TIMEOUT_MS = 15000;
 
 
 
-function getAIChatBrowser(browser) {
-  return BrowserTestUtils.waitForMutationCondition(
-    browser.contentDocument.documentElement,
-    { childList: true, subtree: true },
-    () =>
-      browser.contentDocument
-        ?.querySelector("ai-window")
-        ?.shadowRoot?.querySelector("#aichat-browser"),
-    { msg: "ai-window #aichat-browser", timeout: RENDER_TIMEOUT_MS }
-  );
-}
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -1788,7 +1766,7 @@ async function checkForElementInChatMessage(
   selector,
   nthElement = -1
 ) {
-  const aiChatBrowser = await getAIChatBrowser(browser);
+  const aiChatBrowser = await getAichatBrowser(browser);
 
   return spawnBounded(
     aiChatBrowser,
@@ -1828,7 +1806,7 @@ async function checkForNumberOfElementsInChatMessage(
   amount,
   nthElement = -1
 ) {
-  const aiChatBrowser = await getAIChatBrowser(browser);
+  const aiChatBrowser = await getAichatBrowser(browser);
 
   return spawnBounded(
     aiChatBrowser,
