@@ -1477,6 +1477,18 @@ var SidebarController = {
   },
 
   
+  toolbarButtonL10nIdsWithoutShortcut: {
+    "sidebar-widget-expand-sidebar2":
+      "sidebar-widget-expand-sidebar-without-shortcut",
+    "sidebar-widget-collapse-sidebar2":
+      "sidebar-widget-collapse-sidebar-without-shortcut",
+    "sidebar-widget-show-sidebar2":
+      "sidebar-widget-show-sidebar-without-shortcut",
+    "sidebar-widget-hide-sidebar2":
+      "sidebar-widget-hide-sidebar-without-shortcut",
+  },
+
+  
 
 
   updateToolbarButton(toolbarButton = this.toolbarButton) {
@@ -1488,7 +1500,10 @@ var SidebarController = {
       toolbarButton.checked = this.isOpen;
     } else {
       let sidebarToggleKey = document.getElementById("toggleSidebarKb");
-      const shortcut = ShortcutUtils.prettifyShortcut(sidebarToggleKey);
+      const hasShortcut = ShortcutUtils.hasShortcut(sidebarToggleKey);
+      const shortcut = hasShortcut
+        ? ShortcutUtils.prettifyShortcut(sidebarToggleKey)
+        : "";
       toolbarButton.dataset.l10nArgs = JSON.stringify({ shortcut });
       
       
@@ -1540,6 +1555,12 @@ var SidebarController = {
             : "sidebar-widget-show-sidebar2";
           break;
         }
+      }
+      if (!hasShortcut) {
+        toolbarButton.dataset.l10nId =
+          this.toolbarButtonL10nIdsWithoutShortcut[
+            toolbarButton.dataset.l10nId
+          ];
       }
     }
   },
