@@ -982,10 +982,13 @@ class Manager::CachePutAllAction final : public DBAction {
       return;
     }
 
-    mozStorageTransaction trans(mConn, false,
-                                mozIStorageConnection::TRANSACTION_IMMEDIATE);
+    
+    
+    
+    const nsresult rv = [this]() -> nsresult {
+      mozStorageTransaction trans(mConn, false,
+                                  mozIStorageConnection::TRANSACTION_IMMEDIATE);
 
-    const nsresult rv = [this, &trans]() -> nsresult {
       QM_TRY(MOZ_TO_RESULT(trans.Start()));
 
       QM_TRY(CollectEachInRange(mList, [this](Entry& e) -> nsresult {
