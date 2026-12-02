@@ -140,6 +140,10 @@ class FileSystemDataManager
 
   RefPtr<BoolPromise> OnClose();
 
+  
+  
+  Result<quota::WriteLease, nsresult> AcquireWriteLease();
+
   Result<bool, QMResult> IsLocked(const FileId& aFileId) const;
 
   Result<bool, QMResult> IsLocked(const EntryId& aEntryId) const;

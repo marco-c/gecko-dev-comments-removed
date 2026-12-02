@@ -7,13 +7,11 @@
 
 #include "ErrorList.h"
 #include "mozilla/Maybe.h"
-#include "mozilla/MoveOnlyFunction.h"
 #include "mozilla/Result.h"
 #include "mozilla/dom/FileSystemParentTypes.h"
 #include "mozilla/dom/FlippedOnce.h"
 #include "mozilla/dom/PFileSystemManagerParent.h"
 #include "mozilla/dom/quota/ConditionalCompilation.h"
-#include "mozilla/dom/quota/WriteLease.h"
 #include "nsCOMPtr.h"
 #include "nsISupports.h"
 
@@ -83,17 +81,6 @@ class FileSystemManagerParent : public PFileSystemManagerParent {
   virtual ~FileSystemManagerParent();
 
  private:
-  
-  
-  void WithWriteLease(
-      MoveOnlyFunction<void(mozilla::Result<quota::WriteLease, nsresult>)>
-          aBody);
-
-  void FinishGetWritable(
-      const FileSystemGetWritableRequest& aRequest,
-      GetWritableResolver& aResolver, fs::FileMode aMode,
-      mozilla::Result<quota::WriteLease, nsresult> aWriteLease);
-
   
   mozilla::Result<Maybe<FileSystemFileProperties>, nsresult> GetFileProperties(
       const fs::EntryId& aEntryId, bool aCreate);

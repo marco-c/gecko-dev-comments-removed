@@ -496,6 +496,17 @@ class QuotaManager final : public BackgroundThreadObject {
   Result<WriteLease, nsresult> AcquireWriteLeaseOnIOThread(
       const OriginMetadata& aOriginMetadata);
 
+  
+  
+  
+  
+  
+  
+  
+  
+  Result<WriteLease, nsresult> AcquireWriteLeaseSync(
+      const OriginMetadata& aOriginMetadata);
+
   void FlushDirtyOriginInfos();
 
  private:
