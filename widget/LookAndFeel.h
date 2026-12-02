@@ -111,6 +111,9 @@ class LookAndFeel {
     WindowsMicaPopups,
 
     
+    Windows11,
+
+    
 
 
 
