@@ -204,7 +204,6 @@ class VideoFrame final : public nsISupports,
     ~Format() = default;
     const VideoPixelFormat& PixelFormat() const;
     gfx::SurfaceFormat ToSurfaceFormat() const;
-    void MakeOpaque();
 
     
     
@@ -217,7 +216,9 @@ class VideoFrame final : public nsISupports,
     Result<size_t, MediaResult> ByteCount(const gfx::IntSize& aSize) const;
 
    private:
+    friend class Resource;
     bool IsYUV() const;
+    void MakeOpaque();
     VideoPixelFormat mFormat;
   };
 
@@ -247,8 +248,10 @@ class VideoFrame final : public nsISupports,
   
   void AssertIsOnOwningThread() const { NS_ASSERT_OWNINGTHREAD(VideoFrame); }
 
+  
   already_AddRefed<VideoFrame> ConvertToRGBFrame(
-      const VideoPixelFormat& aFormat, const PredefinedColorSpace& aColorSpace);
+      const VideoPixelFormat& aFormat, const PredefinedColorSpace& aColorSpace,
+      const gfx::IntRect& aRect);
 
   VideoFrameData GetVideoFrameData() const;
 
