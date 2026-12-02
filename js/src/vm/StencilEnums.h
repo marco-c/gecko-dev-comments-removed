@@ -322,7 +322,6 @@ enum class MutableScriptFlagsEnum : uint32_t {
   HadLICMInvalidation = 1 << 22,
 
   
-  HadReorderingBailout = 1 << 23,
 
   
   HadEagerTruncationBailout = 1 << 24,

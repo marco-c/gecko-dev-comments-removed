@@ -2823,7 +2823,7 @@ void JSScript::assertValidJumpTargets() const {
     
     
     if (loc.is(JSOp::InitialYield) || loc.is(JSOp::Yield) ||
-        loc.is(JSOp::Await)) {
+        loc.is(JSOp::AwaitThenYield) || loc.is(JSOp::Await)) {
       MOZ_ASSERT(numSuspends < resumeOffsets().size());
       MOZ_ASSERT(loc.getResumeIndex() == numSuspends);
       MOZ_ASSERT(resumeOffsets()[numSuspends] ==
@@ -3666,9 +3666,6 @@ static void DumpMutableScriptFlags(js::JSONPrinter& json,
           break;
         case MutableScriptFlagsEnum::HadLICMInvalidation:
           json.value("HadLICMInvalidation");
-          break;
-        case MutableScriptFlagsEnum::HadReorderingBailout:
-          json.value("HadReorderingBailout");
           break;
         case MutableScriptFlagsEnum::HadEagerTruncationBailout:
           json.value("HadEagerTruncationBailout");

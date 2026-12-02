@@ -96,9 +96,6 @@ DefaultJitOptions::DefaultJitOptions() {
   SET_DEFAULT(disableIteratorIndices, false);
 
   
-  SET_DEFAULT(disableInstructionReordering, false);
-
-  
   SET_DEFAULT(disableMarkLoadsUsedAsPropertyKeys, false);
 
   

@@ -67,9 +67,6 @@ class OptimizationInfo {
   bool rangeAnalysis_;
 
   
-  bool reordering_;
-
-  
   bool autoTruncate_;
 
   
@@ -91,7 +88,6 @@ class OptimizationInfo {
         gvn_(false),
         licm_(false),
         rangeAnalysis_(false),
-        reordering_(false),
         autoTruncate_(false),
         scalarReplacement_(false),
         registerAllocator_(RegisterAllocator_Backtracking) {}
@@ -110,7 +106,6 @@ class OptimizationInfo {
     licm_ = true;
     gvn_ = true;
     rangeAnalysis_ = true;
-    reordering_ = true;
     scalarReplacement_ = true;
 
     registerAllocator_ = RegisterAllocator_Backtracking;
@@ -152,10 +147,6 @@ class OptimizationInfo {
 
   bool rangeAnalysisEnabled() const {
     return rangeAnalysis_ && !JitOptions.disableRangeAnalysis;
-  }
-
-  bool instructionReorderingEnabled() const {
-    return reordering_ && !JitOptions.disableInstructionReordering;
   }
 
   bool autoTruncateEnabled() const {

@@ -1,5 +1,3 @@
-
-
 function inner(o) {
   return o.x;
 }
