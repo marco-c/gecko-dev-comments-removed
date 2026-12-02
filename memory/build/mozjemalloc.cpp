@@ -263,10 +263,17 @@ class ArenaCollection {
     
     params.mMaxDirty = opt_dirty_max;
     params.mLabel = "Default";
-    mDefaultArena =
-        mLock.Init() ? CreateArena( false, &params) : nullptr;
-    mPurgeListLock.Init();
-    return bool(mDefaultArena);
+
+    if (!mLock.Init() || !mPurgeListLock.Init()) {
+      return false;
+    }
+
+    mDefaultArena = CreateArena( false, &params);
+    if (!mDefaultArena) {
+      return false;
+    }
+
+    return true;
   }
 
   
