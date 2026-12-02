@@ -58,6 +58,16 @@ nsresult ConnectionAttemptPool::StartConnectionEstablishment(
     return rv;
   }
 
+  
+  
+  if (connAttempt->IsDone()) {
+    LOG(
+        ("ConnectionAttemptPool::StartConnectionEstablishment %p attempt %p "
+         "done during Init",
+         this, connAttempt.get()));
+    return NS_OK;
+  }
+
   InsertIntoConnectionAttempts(connAttempt);
 
   if (pendingTransInfo) {
