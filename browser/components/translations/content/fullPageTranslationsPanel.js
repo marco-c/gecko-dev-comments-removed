@@ -203,6 +203,13 @@ class CheckboxPageAction {
 
 
 var FullPageTranslationsPanel = new (class {
+  #lazy = XPCOMUtils.declareLazy({
+    companionButtonEnabled: {
+      pref: "browser.translations.companionButton.enabled",
+      default: true,
+    },
+  });
+
   
   #console;
 
@@ -455,6 +462,19 @@ var FullPageTranslationsPanel = new (class {
   }
 
   /**
+   * Whether the companion button is enabled for the given tab.
+   *
+   * @param {MozTabbrowserTab} tab
+   * @returns {boolean}
+   */
+  #canShowCompanionButton(tab) {
+    return (
+      this.#lazy.companionButtonEnabled &&
+      TranslationsParent.canOpenAboutTranslationsInSplitView(tab)
+    );
+  }
+
+  /**
    * Reactively sets the views based on the async state changes of the engine, and
    * other component state changes.
    *
@@ -501,9 +521,7 @@ var FullPageTranslationsPanel = new (class {
 
     companionButton.hidden =
       isTranslationLoading ||
-      !TranslationsParent.canOpenAboutTranslationsInSplitView(
-        gBrowser.selectedTab
-      );
+      !this.#canShowCompanionButton(gBrowser.selectedTab);
 
     if (isTranslationLoading) {
       
@@ -1224,11 +1242,7 @@ var FullPageTranslationsPanel = new (class {
     });
 
     this.#panelWindowGlobal = sourceWindowGlobal;
-    if (
-      !TranslationsParent.canOpenAboutTranslationsInSplitView(
-        gBrowser.selectedTab
-      )
-    ) {
+    if (!this.#canShowCompanionButton(gBrowser.selectedTab)) {
       this.elements.companionButton.hidden = true;
     }
 
@@ -1665,7 +1679,7 @@ var FullPageTranslationsPanel = new (class {
     });
     const targetButton = button.hidden ? this.elements.appMenuButton : button;
 
-    
+    // Re-open the menu on an error.
     await this.#openPanelPopup(targetButton, sourceWindowGlobal, {
       autoShow: true,
       viewName: "errorView",
@@ -1673,12 +1687,12 @@ var FullPageTranslationsPanel = new (class {
     });
   }
 
-  
-
-
-
-
-
+  /**
+   * Handle a command from a panel language menu.
+   *
+   * @param {Event} event
+   * @param {string} id - The control identifier.
+   */
   #handleCommandEvent(event, id) {
     switch (id) {
       case "full-page-translations-panel-from-menupopup": {
@@ -1692,12 +1706,12 @@ var FullPageTranslationsPanel = new (class {
     }
   }
 
-  
-
-
-
-
-
+  /**
+   * Handle a click on a panel button or link.
+   *
+   * @param {Event} event
+   * @param {string} id - The control identifier.
+   */
   #handleClickEvent(event, id) {
     switch (id) {
       case "translations-panel-settings": {
@@ -1786,7 +1800,7 @@ var FullPageTranslationsPanel = new (class {
       }
       case "TranslationsParent:OfferTranslation": {
         if (Services.wm.getMostRecentBrowserWindow()?.gBrowser === gBrowser) {
-          this.open(event,  true);
+          this.open(event, /* reportAsAutoShow */ true);
         }
         break;
       }
@@ -1804,14 +1818,14 @@ var FullPageTranslationsPanel = new (class {
         });
 
         if (innerWindowId !== actor.innerWindowId) {
-          
-          
-          
-          
-          
-          
-          
-          
+          // The id of the currently active tab does not match the id of the tab that was active when the event was dispatched.
+          // This likely means that the tab was changed after the event was dispatched, but before it was received by this class.
+          //
+          // Keep in mind that there is only one instance of this class (FullPageTranslationsPanel) for each open Firefox window,
+          // but there is one instance of the TranslationsParent actor for each open tab within a Firefox window. As such, it is
+          // possible for a tab-specific actor to fire an event that is received by the window-global panel after switching tabs.
+          //
+          // Since the dispatched event did not originate in the currently active tab, we should not react to it any further.
           return;
         }
 
@@ -1831,10 +1845,10 @@ var FullPageTranslationsPanel = new (class {
           detectedLanguages?.isDocLangTagSupported;
 
         if (detectedLanguages) {
-          
-          
+          // Ensure the cached detected languages are up to date, for instance whenever
+          // the user switches tabs.
           FullPageTranslationsPanel.detectedLanguages = detectedLanguages;
-          
+          // Reset the manually selected language when the user switches tabs.
           this.#manuallySelectedToLanguage = null;
         }
 
@@ -1842,35 +1856,35 @@ var FullPageTranslationsPanel = new (class {
           this.#panelWindowGlobal &&
           actor.manager === this.#panelWindowGlobal
         ) {
-          
-          
-          
+          // Make sure to use the language state that is passed by the event.detail, and
+          // don't read it from the actor here, as it's possible the actor isn't available
+          // via the gBrowser.selectedBrowser.
           this.#updateViewFromTranslationStatus(actor.languageState);
         }
 
         if (
-          
+          // Only show the button if the Translations feature is enabled.
           TranslationsFeature.isEnabled &&
-          
+          // Full-Page Translations is allowed for this page.
           !TranslationsParent.isFullPageTranslationsRestrictedForPage(
             gBrowser.selectedBrowser
           ) &&
-          
+          // We've already requested to translate this page, so always show the icon.
           (requestedLanguagePair ||
-            
-            
-            
+            // There was an error translating, so always show the icon. This can happen
+            // when a user manually invokes the translation and we wouldn't normally show
+            // the icon.
             error ||
-            
+            // Finally check that we can translate this language.
             (hasSupportedLanguage &&
               TranslationsParent.getIsTranslationsEngineSupported()))
         ) {
-          
+          // Keep track if the button was originally hidden, because it will be shown now.
           const wasButtonHidden = button.hidden;
 
           button.hidden = false;
           if (requestedLanguagePair) {
-            
+            // The translation is active, update the urlbar button.
             button.setAttribute("translationsactive", true);
             if (isEngineReady) {
               const languageDisplayNames =
@@ -1888,7 +1902,7 @@ var FullPageTranslationsPanel = new (class {
                   ),
                 }
               );
-              
+              // Show the language tag of translated the page in the button.
               buttonLocale.hidden = false;
               buttonCircleArrows.hidden = true;
               buttonLocale.innerText =
@@ -1898,19 +1912,19 @@ var FullPageTranslationsPanel = new (class {
                 button,
                 "urlbar-translations-button-loading"
               );
-              
-              
+              // Show the spinning circle arrows to indicate that the engine is
+              // still loading.
               buttonCircleArrows.hidden = false;
               buttonLocale.hidden = true;
             }
           } else {
-            
+            // The translation is not active, update the urlbar button.
             button.removeAttribute("translationsactive");
             buttonLocale.hidden = true;
             buttonCircleArrows.hidden = true;
 
-            
-            
+            // Follow the same rules for displaying the first-run intro text for the
+            // button's accessible tooltip label.
             if (TranslationsParent.hasUserEverTranslated()) {
               document.l10n.setAttributes(
                 button,
@@ -1924,12 +1938,12 @@ var FullPageTranslationsPanel = new (class {
             }
           }
 
-          
+          // The button was hidden, but now it is shown.
           if (wasButtonHidden) {
             PageActions.sendPlacedInUrlbarTrigger(button);
           }
         } else if (!button.hidden) {
-          
+          // There are no translations visible, hide the button.
           button.hidden = true;
         }
 

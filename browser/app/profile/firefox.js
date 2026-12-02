@@ -2733,6 +2733,9 @@ pref("browser.translations.enable", true);
 pref("browser.translations.select.enable", true);
 
 
+pref("browser.translations.companionButton.enabled", true);
+
+
 pref("browser.translations.quickAction.enabled", true);
 
 
