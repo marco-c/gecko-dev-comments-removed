@@ -413,8 +413,10 @@ class nsTextFrame : public nsIFrame {
 
 
 
+
   void SelectionStateChanged(uint32_t aStart, uint32_t aEnd, bool aSelected,
-                             SelectionType aSelectionType);
+                             SelectionType aSelectionType,
+                             nsAtom* aHighlightName);
 
   FrameSearchResult PeekOffsetNoAmount(bool aForward, int32_t* aOffset) final;
   FrameSearchResult PeekOffsetCharacter(
@@ -940,6 +942,19 @@ class nsTextFrame : public nsIFrame {
   void InvalidateSelectionState() { mIsSelected = SelectionState::Unknown; }
 
   mozilla::UniquePtr<SelectionDetails> GetSelectionDetails();
+
+  
+  
+  
+  
+  already_AddRefed<ComputedStyle> ComputeSelectionPseudoStyle(
+      mozilla::SelectionType aSelectionType, nsAtom* aHighlightName);
+
+  
+  
+  
+  bool SelectionMayDrawDecorations(mozilla::SelectionType aSelectionType,
+                                   nsAtom* aHighlightName);
 
   void UnionAdditionalOverflow(nsPresContext* aPresContext, nsIFrame* aBlock,
                                PropertyProvider& aProvider,
