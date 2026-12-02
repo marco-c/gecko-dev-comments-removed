@@ -18612,6 +18612,23 @@ void Document::ReportTrustedTypesReadiness() {
     return;
   }
 
+  
+  
+  const bool initial = IsInitialDocument();
+  const bool excluded =
+      initial || IsSyntheticDocument() ||
+      (IsHTMLOrXHTML() &&
+       (AsHTMLDocument()->IsPlainText() || AsHTMLDocument()->IsViewSource())) ||
+      (mDocumentURI->SchemeIs("about") && !NS_IsAboutSrcdoc(mDocumentURI));
+  if (excluded) {
+    glean::security::trusted_types_readiness
+        .Get(nsPrintfCString("excluded-%s_%s",
+                             IsTopLevelContentDocument() ? "top" : "sub",
+                             initial ? "initial" : "other"))
+        .Add();
+    return;
+  }
+
   const char* ttcsp = "none";
   const char* strict = "none";
   if (nsIContentSecurityPolicy* policy =
