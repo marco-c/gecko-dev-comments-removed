@@ -1,6 +1,6 @@
-
-
-
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/dom/cache/TypeUtils.h"
 
@@ -70,7 +70,7 @@ nsTArray<HeadersEntry> ToHeadersEntryList(InternalHeaders* aHeaders) {
   return result;
 }
 
-}  
+}  // namespace
 
 SafeRefPtr<InternalRequest> TypeUtils::ToInternalRequest(
     JSContext* aCx, const RequestOrUTF8String& aIn, BodyAction aBodyAction,
@@ -78,8 +78,8 @@ SafeRefPtr<InternalRequest> TypeUtils::ToInternalRequest(
   if (aIn.IsRequest()) {
     Request& request = aIn.GetAsRequest();
 
-    
-    
+    // Check and set bodyUsed flag immediately because its on Request
+    // instead of InternalRequest.
     CheckAndSetBodyUsed(aCx, request, aBodyAction, aRv);
     if (aRv.Failed()) {
       return nullptr;
@@ -97,8 +97,8 @@ SafeRefPtr<InternalRequest> TypeUtils::ToInternalRequest(
   if (aIn.IsRequest()) {
     Request& request = aIn.GetAsRequest();
 
-    
-    
+    // Check and set bodyUsed flag immediately because its on Request
+    // instead of InternalRequest.
     CheckAndSetBodyUsed(aCx, request, aBodyAction, aRv);
     if (aRv.Failed()) {
       return nullptr;
@@ -176,7 +176,7 @@ void TypeUtils::ToCacheRequest(CacheRequest& aOut, const InternalRequest& aIn,
     return;
   }
 
-  
+  // BodyUsed flag is checked and set previously in ToInternalRequest()
 
   nsCOMPtr<nsIInputStream> stream;
   aIn.GetBody(getter_AddRefs(stream));
@@ -191,8 +191,8 @@ void TypeUtils::ToCacheResponseWithoutBody(CacheResponse& aOut,
                                            ErrorResult& aRv) {
   aOut.type() = aIn.Type();
 
-  
-  
+  // Pass all Response URL schemes through... The spec only requires we take
+  // action on invalid schemes for Request objects.
   aOut.urlList().Assign(aIn.GetUnfilteredURLList());
 
   aOut.status() = aIn.GetUnfilteredStatus();
@@ -222,7 +222,7 @@ void TypeUtils::ToCacheResponseWithoutBody(CacheResponse& aOut,
   aOut.paddingInfo() = aIn.GetPaddingInfo();
   aOut.paddingSize() = aIn.GetPaddingSize();
 
-  
+  // Record the credentials mode of the fetch that produced this response.
   aOut.credentials() = aIn.GetCredentialsMode();
 }
 
@@ -254,7 +254,7 @@ void TypeUtils::ToCacheResponse(JSContext* aCx, CacheResponse& aOut,
   }
 }
 
-
+// static
 void TypeUtils::ToCacheQueryParams(CacheQueryParams& aOut,
                                    const CacheQueryOptions& aIn) {
   aOut.ignoreSearch() = aIn.mIgnoreSearch;
@@ -262,7 +262,7 @@ void TypeUtils::ToCacheQueryParams(CacheQueryParams& aOut,
   aOut.ignoreVary() = aIn.mIgnoreVary;
 }
 
-
+// static
 void TypeUtils::ToCacheQueryParams(CacheQueryParams& aOut,
                                    const MultiCacheQueryOptions& aIn) {
   ToCacheQueryParams(aOut, static_cast<const CacheQueryOptions&>(aIn));
@@ -276,23 +276,23 @@ void TypeUtils::ToCacheQueryParams(CacheQueryParams& aOut,
 
 already_AddRefed<Response> TypeUtils::ToResponse(const CacheResponse& aIn) {
   if (aIn.type() == ResponseType::Error) {
-    
+    // We don't bother tracking the internal error code for cached responses...
     RefPtr<Response> r =
         new Response(GetGlobalObject(),
                      InternalResponse::NetworkError(NS_ERROR_FAILURE), nullptr);
     return r.forget();
   }
 
-  SafeRefPtr<InternalResponse> ir =
-      MakeSafeRefPtr<InternalResponse>(aIn.status(), aIn.statusText());
+  SafeRefPtr<InternalResponse> ir = MakeSafeRefPtr<InternalResponse>(
+      aIn.status(), aIn.statusText(), aIn.credentials());
   ir->SetURLList(aIn.urlList());
 
   RefPtr<InternalHeaders> internalHeaders =
       ToInternalHeaders(aIn.headers(), aIn.headersGuard());
   ErrorResult result;
 
-  
-  
+  // Be careful to fill the headers before setting the guard in order to
+  // correctly re-create the original headers.
   ir->Headers()->Fill(*internalHeaders, result);
   MOZ_DIAGNOSTIC_ASSERT(!result.Failed());
   ir->Headers()->SetGuard(aIn.headersGuard(), result);
@@ -357,8 +357,8 @@ SafeRefPtr<InternalRequest> TypeUtils::ToInternalRequest(
       ToInternalHeaders(aIn.headers(), aIn.headersGuard());
   ErrorResult result;
 
-  
-  
+  // Be careful to fill the headers before setting the guard in order to
+  // correctly re-create the original headers.
   internalRequest->Headers()->Fill(*internalHeaders, result);
   MOZ_DIAGNOSTIC_ASSERT(!result.Failed());
 
@@ -377,7 +377,7 @@ SafeRefPtr<Request> TypeUtils::ToRequest(const CacheRequest& aIn) {
                                  nullptr);
 }
 
-
+// static
 already_AddRefed<InternalHeaders> TypeUtils::ToInternalHeaders(
     const nsTArray<HeadersEntry>& aHeadersEntryList, HeadersGuardEnum aGuard) {
   nsTArray<InternalHeaders::Entry> entryList;
@@ -425,7 +425,7 @@ SafeRefPtr<InternalRequest> TypeUtils::ToInternalRequest(const nsACString& aIn,
   RequestOrUTF8String requestOrString;
   requestOrString.SetAsUTF8String() = aIn;
 
-  
+  // Re-create a GlobalObject stack object so we can use webidl Constructors.
   AutoJSAPI jsapi;
   if (NS_WARN_IF(!jsapi.Init(GetGlobalObject()))) {
     aRv.Throw(NS_ERROR_UNEXPECTED);
@@ -466,7 +466,7 @@ void TypeUtils::SerializeCacheStream(nsIInputStream* aStream,
 
   MOZ_ALWAYS_TRUE(mozilla::ipc::SerializeIPCStream(do_AddRef(aStream),
                                                    cacheStream.stream(),
-                                                    false));
+                                                   /* aAllowLazy */ false));
 }
 
-}  
+}  // namespace mozilla::dom::cache
