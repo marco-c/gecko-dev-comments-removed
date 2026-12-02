@@ -239,11 +239,9 @@ static bool SyncLockstoreWithPrimaryPassword() {
               
               
               
-              rv = lockstore->DoMigrateDeks(kProfileLocalKek,
-                                            kProfilePasswordKek);
-              if (NS_SUCCEEDED(rv)) {
-                rv = lockstore->DoDeleteKek(kProfileLocalKek);
-              } else {
+              rv = lockstore->DoMigrateDeksAndDeleteKek(kProfileLocalKek,
+                                                        kProfilePasswordKek);
+              if (NS_FAILED(rv)) {
                 
                 
                 (void)lockstore->DoDeleteKek(kProfilePasswordKek);

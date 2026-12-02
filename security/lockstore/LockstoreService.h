@@ -70,6 +70,12 @@ class LockstoreService final : public nsILockstore, public nsIObserver {
                        const nsACString& aNewKekRef);
   nsresult DoMigrateDeks(const nsACString& aFromKekRef,
                          const nsACString& aToKekRef);
+  
+  
+  
+  
+  nsresult DoMigrateDeksAndDeleteKek(const nsACString& aFromKekRef,
+                                     const nsACString& aToKekRef);
   Result<nsTArray<nsCString>, nsresult> DoListDeks();
   Result<nsTArray<nsCString>, nsresult> DoListKeks(const nsACString& aDekName);
   Result<nsTArray<uint8_t>, nsresult> DoEncrypt(const nsACString& aDekName,
