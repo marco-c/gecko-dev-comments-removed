@@ -1400,11 +1400,9 @@ const PanelUI = {
       if (!key) {
         continue;
       }
-      
-      let shortcut =
-        key.hasAttribute("key") || key.hasAttribute("keycode")
-          ? ShortcutUtils.prettifyShortcut(key)
-          : "";
+      let shortcut = ShortcutUtils.hasShortcut(key)
+        ? ShortcutUtils.prettifyShortcut(key)
+        : "";
       if (button.getAttribute("shortcut") != shortcut) {
         button.setAttribute("shortcut", shortcut);
       }
