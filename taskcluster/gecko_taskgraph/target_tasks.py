@@ -1809,7 +1809,9 @@ def target_tasks_perftest_fenix_startup(full_task_graph, parameters, graph_confi
     Select perftest tasks we want to run daily for fenix startup
     """
     
+    
     FENIX_STARTUP_EXCLUDED_LABELS = {
+        "perftest-android-hw-a55-aarch64-shippable-startup-fenix-shopify-applink-startup",
         "perftest-android-hw-p6-aarch64-shippable-startup-fenix-shopify-applink-startup",
         "perftest-android-hw-s24-aarch64-shippable-startup-fenix-shopify-applink-startup",
     }
