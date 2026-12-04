@@ -117,12 +117,6 @@ interface nsICocoaAppShellTestUtils extends nsISupports {
 
 
 
-interface nsIAppBundleLaunchOptions extends nsISupports {
-  
-  readonly addsToRecentItems: boolean;
-}
-
-
 interface nsIMacDockSupport extends nsISupports {
   
   dockMenu: nsIStandaloneNativeMenu;
@@ -137,7 +131,7 @@ interface nsIMacDockSupport extends nsISupports {
   
   ensureAppIsPinnedToDock(aAppPath?: string, aAppToReplacePath?: string): boolean;
   
-  launchAppBundle(aAppBundle: nsIFile, aArgs: string[], aLaunchOptions?: nsIAppBundleLaunchOptions): void;
+  launchAppBundle(aAppBundle: nsIFile, aArgs: string[]): void;
 }
 
 
@@ -349,7 +343,6 @@ interface nsIXPCComponents_Interfaces {
   nsIMacShellService: nsJSIID<nsIMacShellService>;
   nsIASWebAuthSessionRequest: nsJSIID<nsIASWebAuthSessionRequest>;
   nsICocoaAppShellTestUtils: nsJSIID<nsICocoaAppShellTestUtils>;
-  nsIAppBundleLaunchOptions: nsJSIID<nsIAppBundleLaunchOptions>;
   nsIMacDockSupport: nsJSIID<nsIMacDockSupport>;
   nsIMacFinderProgressCanceledCallback: nsJSIID<nsIMacFinderProgressCanceledCallback>;
   nsIMacFinderProgress: nsJSIID<nsIMacFinderProgress>;

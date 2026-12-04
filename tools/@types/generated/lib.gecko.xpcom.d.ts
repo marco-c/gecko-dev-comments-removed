@@ -21175,6 +21175,8 @@ interface nsIAppStartup extends nsISupports, Enums<typeof nsIAppStartup_IDLShutd
   
   createInstanceWithProfile(aProfile: nsIToolkitProfile, aArgs?: string[]): void;
   
+  launchNewInstance(aArgs: string[]): void;
+  
   trackStartupCrashBegin(): boolean;
   
   trackStartupCrashEnd(): void;
