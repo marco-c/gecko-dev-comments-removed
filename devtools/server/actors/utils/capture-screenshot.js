@@ -6,7 +6,7 @@
 
 const { LocalizationHelper } = require("resource://devtools/shared/l10n.js");
 const { clampDimensionsIfNeeded } = ChromeUtils.importESModule(
-  "moz-src:///browser/components/screenshots/ScreenshotsUtils.sys.mjs",
+  "moz-src:///toolkit/modules/ScreenshotDimensions.sys.mjs",
   { global: "shared" }
 );
 
@@ -116,7 +116,7 @@ async function captureScreenshot(args, browsingContext) {
         rect,
         actualRatio,
         "rgb(255,255,255)",
-        args.fullpage
+        { resetScrollPosition: args.fullpage }
       );
 
       const fileScale = args.fileScale || actualRatio;
