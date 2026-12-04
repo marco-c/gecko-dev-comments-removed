@@ -7,7 +7,6 @@ import os
 import re
 from collections import defaultdict, namedtuple
 from functools import reduce
-from io import StringIO
 from itertools import chain
 from operator import itemgetter
 from textwrap import dedent
@@ -1403,7 +1402,6 @@ class RecursiveMakeBackend(MakeBackend):
         modules = manager.modules
         xpt_modules = sorted(modules.keys())
 
-        mk = Makefile()
         all_directories = set()
 
         for module_name in xpt_modules:
@@ -1412,36 +1410,79 @@ class RecursiveMakeBackend(MakeBackend):
 
             build_files.add_optional_exists("%s.xpt" % module_name)
 
-        mk.add_statement("all_idl_dirs := %s" % " ".join(sorted(all_directories)))
-
-        rules = StringIO()
-        mk.dump(rules, removal_guard=False)
-
-        xpidl_dir = "config/makefiles/xpidl"
+        xpidl_dir = manager.relobjdir
+        xpidl_objdir = mozpath.join(self.environment.topobjdir, xpidl_dir)
         self._traversal.add("", dirs=[xpidl_dir])
         self._traversal.add(xpidl_dir)
         self._no_skip["export"].add(xpidl_dir)
 
-        
-        
-        
-        
+        backend_file = BackendMakeFile(
+            mozpath.join(self.environment.topsrcdir, xpidl_dir),
+            xpidl_objdir,
+            self.environment,
+            self.environment.topsrcdir,
+            self.environment.topobjdir,
+            self.dry_run,
+        )
+        self._backend_files[xpidl_objdir] = backend_file
 
-        obj = self.Substitution()
-        obj.output_path = mozpath.join(
-            self.environment.topobjdir, xpidl_dir, "Makefile"
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        includes = " ".join(f"-I {d}" for d in sorted(all_directories))
+        process_py = "$(topsrcdir)/python/mozbuild/mozbuild/action/xpidl-process.py"
+        code_gen_py = "$(topsrcdir)/xpcom/reflect/xptinfo/xptcodegen.py"
+        generated_files = (
+            "$(topobjdir)/xpcom/reflect/xptinfo/xptdata.cpp $(DIST)/include/xptdata.h"
         )
-        obj.input_path = mozpath.join(
-            self.environment.topsrcdir, xpidl_dir, "Makefile.in"
+        backend_file.write(
+            f"xpt_files := {' '.join(f'{m}.xpt' for m in xpt_modules)}\n"
         )
-        obj.topsrcdir = self.environment.topsrcdir
-        obj.topobjdir = self.environment.topobjdir
-        obj.config = self.environment
-        self._create_makefile(
-            obj,
-            extra=dict(
-                xpidl_rules=rules.getvalue(), xpidl_modules=" ".join(xpt_modules)
-            ),
+        
+        
+        
+        
+        
+        
+        backend_file.write(
+            "%.xpt: %.idls.txt\n"
+            "\t$(REPORT_BUILD)\n"
+            "\t$(call py_action,xpidl-process $@,--depsdir .deps"
+            " --bindings-conf $(topsrcdir)/dom/bindings/Bindings.conf"
+            f" {includes}"
+            " $(DIST)/include $(DIST)/xpcrs $(@D)"
+            " $(basename $(notdir $@)) @$<)\n"
+        )
+        backend_file.write(
+            "EXPORT_TARGETS += xpidl\n"
+            f"xpidl:: {generated_files}\n"
+            
+            f"{generated_files} : xptdata.stub ;\n"
+            f"$(xpt_files): {process_py} .deps/.mkdir.done"
+            " $(DIST)/include/.mkdir.done $(DIST)/xpcrs/.mkdir.done\n"
+            f"xptdata.stub : $(xpt_files) {code_gen_py}"
+            " $(topsrcdir)/xpcom/ds/tools/perfecthash.py\n"
+            "\t$(REPORT_BUILD)\n"
+            "\t$(call BUILDSTATUS,START_xpt xptdata.cpp xptdata.h)\n"
+            f"\t$(PYTHON3) {code_gen_py} {generated_files} $(xpt_files)\n"
+            "\t@touch $@\n"
+            "\t$(call BUILDSTATUS,END_xpt xptdata.cpp xptdata.h)\n"
+            
+            f"-include {' '.join(f'.deps/{m}.pp' for m in xpt_modules)}\n"
+            ".PHONY: xpidl\n"
         )
 
     def _process_program(self, obj, backend_file):
@@ -2317,7 +2358,7 @@ class RecursiveMakeBackend(MakeBackend):
 
         __slots__ = ("input_path", "output_path", "topsrcdir", "topobjdir", "config")
 
-    def _create_makefile(self, obj, stub=False, extra=None):
+    def _create_makefile(self, obj, stub=False):
         """Creates the given makefile. Makefiles are treated the same as
         config files, but some additional header and footer is added to the
         output.
@@ -2326,8 +2367,6 @@ class RecursiveMakeBackend(MakeBackend):
         makefile with the default header and footer only is created.
         """
         with self._get_preprocessor(obj) as pp:
-            if extra:
-                pp.context.update(extra)
             pp.handleLine(
                 "# THIS FILE WAS AUTOMATICALLY GENERATED. DO NOT MODIFY BY HAND.\n"
             )
