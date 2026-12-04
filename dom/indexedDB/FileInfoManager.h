@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_INDEXEDDB_FILEINFOMANAGER_H_
 #define DOM_INDEXEDDB_FILEINFOMANAGER_H_
 
@@ -116,15 +114,15 @@ class FileInfoManager : public FileInfoManagerBase {
   template <typename FileInfoTableOp>
   [[nodiscard]] SafeRefPtr<FileInfoType> AcquireFileInfo(
       const FileInfoTableOp& aFileInfoTableOp) const {
-    if (!AssertValid()) {
-      
-      return nullptr;
-    }
-
     
     
-    auto fileInfo = [&aFileInfoTableOp]() -> RefPtr<FileInfoType> {
+    auto fileInfo = [this, &aFileInfoTableOp]() -> RefPtr<FileInfoType> {
       AutoLockType lock(Mutex());
+
+      if (!AssertValid()) {
+        
+        return nullptr;
+      }
 
       const auto maybeFileInfo = aFileInfoTableOp();
       if (maybeFileInfo) {
