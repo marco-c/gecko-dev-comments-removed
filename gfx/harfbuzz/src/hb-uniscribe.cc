@@ -379,7 +379,13 @@ _hb_rename_font (hb_blob_t *blob_in, wchar_t *new_name)
   }
 
   
-  const OT::OpenTypeFontFile &file = * (OT::OpenTypeFontFile *) (new_sfnt_data);
+
+
+
+
+
+
+  const OT::OpenTypeFontFile &file = *blob->as<OT::OpenTypeFontFile> ();
   unsigned int face_count = file.get_face_count ();
   for (unsigned int face_index = 0; face_index < face_count; face_index++)
   {
@@ -389,7 +395,8 @@ _hb_rename_font (hb_blob_t *blob_in, wchar_t *new_name)
     unsigned int index;
     if (face.find_table_index (HB_OT_TAG_name, &index))
     {
-      OT::TableRecord &record = const_cast<OT::TableRecord &> (face.get_table (index));
+      unsigned int record_offset = (const char *) &face.get_table (index) - orig_sfnt_data;
+      OT::TableRecord &record = StructAtOffset<OT::TableRecord> (new_sfnt_data, record_offset);
       record.checkSum.set_for_data (&name, padded_name_table_length);
       record.offset = name_table_offset;
       record.length = name_table_length;
@@ -484,6 +491,11 @@ populate_log_font (LOGFONTW  *lf,
 hb_uniscribe_font_data_t *
 _hb_uniscribe_shaper_font_data_create (hb_font_t *font)
 {
+  
+
+  if (unlikely (!font->face->data.uniscribe))
+    return nullptr;
+
   hb_uniscribe_font_data_t *data = (hb_uniscribe_font_data_t *) hb_calloc (1, sizeof (hb_uniscribe_font_data_t));
   if (unlikely (!data))
     return nullptr;
@@ -679,7 +691,10 @@ retry:
 
   
   
-  *(uint32_t*)&bidi_control |= 1u<<24;
+  uint32_t bidi_control_bits;
+  hb_memcpy (&bidi_control_bits, &bidi_control, sizeof (bidi_control_bits));
+  bidi_control_bits |= 1u<<24;
+  hb_memcpy (&bidi_control, &bidi_control_bits, sizeof (bidi_control_bits));
 
   bidi_state.uBidiLevel = HB_DIRECTION_IS_FORWARD (buffer->props.direction) ? 0 : 1;
   bidi_state.fOverrideDirection = 1;

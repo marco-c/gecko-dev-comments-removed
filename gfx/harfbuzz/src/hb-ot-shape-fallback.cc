@@ -346,7 +346,7 @@ position_around_base (const hb_ot_shape_plan_t *plan,
   
 
 
-  base_extents.x_bearing = 0;
+  base_extents.x_bearing = buffer->pos[base].x_offset;
   base_extents.width = font->get_glyph_h_advance (buffer->info[base].codepoint);
 
   unsigned int lig_id = _hb_glyph_info_get_lig_id (&buffer->info[base]);

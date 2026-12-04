@@ -29,7 +29,7 @@
 
 
 #ifndef HB_BUFFER_MAX_LEN_FACTOR
-#define HB_BUFFER_MAX_LEN_FACTOR 256
+#define HB_BUFFER_MAX_LEN_FACTOR 512
 #endif
 #ifndef HB_BUFFER_MAX_LEN_MIN
 #define HB_BUFFER_MAX_LEN_MIN 65536
@@ -39,13 +39,17 @@
 #endif
 
 #ifndef HB_BUFFER_MAX_OPS_FACTOR
-#define HB_BUFFER_MAX_OPS_FACTOR 4096
+
+
+#define HB_BUFFER_MAX_OPS_FACTOR 65536
 #endif
 #ifndef HB_BUFFER_MAX_OPS_MIN
-#define HB_BUFFER_MAX_OPS_MIN 65536
+
+
+#define HB_BUFFER_MAX_OPS_MIN 524288
 #endif
 #ifndef HB_BUFFER_MAX_OPS_DEFAULT
-#define HB_BUFFER_MAX_OPS_DEFAULT 0x1FFFFFFF /* Shaping more than a billion operations? Let us know! */
+#define HB_BUFFER_MAX_OPS_DEFAULT 0x3FFFFFFF /* Shaping more than a billion operations? Let us know! */
 #endif
 
 
@@ -69,7 +73,7 @@
 
 
 
-#define HB_CLOSURE_MAX_STAGES 12
+#define HB_CLOSURE_MAX_STAGES 16
 #endif
 
 #ifndef HB_MAX_SCRIPTS
@@ -92,12 +96,57 @@
 #define HB_MAX_LOOKUP_VISIT_COUNT 35000
 #endif
 
+
+
+
+
+#ifndef HB_MAX_DEPEND_RECURSE_PATHS
+#define HB_MAX_DEPEND_RECURSE_PATHS 35000
+#endif
+
+
+
+
+#ifndef HB_AAT_MAX_SUBTABLES
+#define HB_AAT_MAX_SUBTABLES 1024
+#endif
+
 #ifndef HB_MAX_GRAPH_EDGE_COUNT
 #define HB_MAX_GRAPH_EDGE_COUNT 16384
 #endif
 
+
+
+
+
+#ifndef HB_DEPEND_MAX_EDGES
+#define HB_DEPEND_MAX_EDGES (1u << 25)
+#endif
+
 #ifndef HB_VAR_COMPOSITE_MAX_AXES
 #define HB_VAR_COMPOSITE_MAX_AXES 4096
+#endif
+
+
+
+
+
+#ifndef HB_VARSTORE_MAX_TUPLE_AXES
+#define HB_VARSTORE_MAX_TUPLE_AXES (1u << 20)
+#endif
+
+
+
+
+
+
+
+
+#ifndef HB_AVAR2_MAX_DELTAS_FACTOR
+#define HB_AVAR2_MAX_DELTAS_FACTOR 128
+#endif
+#ifndef HB_AVAR2_MAX_DELTAS_MIN
+#define HB_AVAR2_MAX_DELTAS_MIN 65536
 #endif
 
 #ifndef HB_GLYF_MAX_POINTS
@@ -112,12 +161,41 @@
 #define HB_MAX_COMPOSITE_OPERATIONS_PER_GLYPH 64
 #endif
 
-#ifndef HB_SVG_MAX_PATH_SEGMENTS
-#define HB_SVG_MAX_PATH_SEGMENTS 262144
+
+
+
+#ifndef HB_SUBSET_MAX_TABLE_SIZE_FACTOR
+#define HB_SUBSET_MAX_TABLE_SIZE_FACTOR 256
+#endif
+#ifndef HB_SUBSET_MAX_TABLE_SIZE_MIN
+#define HB_SUBSET_MAX_TABLE_SIZE_MIN ((uint64_t) 1 << 20)
+#endif
+
+
+
+
+
+#ifndef HB_SUBSET_GLYF_MAX_BYTES_FACTOR
+#define HB_SUBSET_GLYF_MAX_BYTES_FACTOR 16
 #endif
 
 #ifndef HB_GPU_DRAW_MAX_CURVES
 #define HB_GPU_DRAW_MAX_CURVES 65536
+#endif
+
+
+
+
+
+#ifndef HB_SUBSET_CBDT_MAX_COPY_FACTOR
+#define HB_SUBSET_CBDT_MAX_COPY_FACTOR 64
+#endif
+
+
+
+
+#ifndef HB_CBLC_MAX_STRIKES
+#define HB_CBLC_MAX_STRIKES 256
 #endif
 
 
@@ -144,14 +222,14 @@
 
 
 
-
 #ifndef HB_VECTOR_MAX_DOCUMENT_SIZE
-#define HB_VECTOR_MAX_DOCUMENT_SIZE ((unsigned) 16 << 20)
+#define HB_VECTOR_MAX_DOCUMENT_SIZE ((unsigned) 40 << 20)
 #endif
 
 #ifndef HB_RASTER_MAX_BUFFER_SIZE
 #define HB_RASTER_MAX_BUFFER_SIZE ((size_t) 1 << 30)
 #endif
+
 
 
 
@@ -192,7 +270,7 @@
 
 
 #ifndef HB_BUDGET_GLYPH
-#define HB_BUDGET_GLYPH ((int64_t) 1 << 24)
+#define HB_BUDGET_GLYPH ((int64_t) 1 << 25)
 #endif
 
 
@@ -207,18 +285,175 @@ hb_budget_spend (int64_t &budget, unsigned int cost, unsigned int mult = 1)
 
 
 
+
+
+
+
+
+#ifndef HB_BUDGET_SUBSET_GLYF
+#define HB_BUDGET_SUBSET_GLYF ((int64_t) 1 << 33)
+#endif
+
+
+
+
+#ifndef HB_BUDGET_SUBSET_LAYOUT
+#define HB_BUDGET_SUBSET_LAYOUT ((int64_t) 1 << 28)
+#endif
+
+
+
+
+
+
+
+#ifndef HB_BUDGET_SUBSET_CFF
+#define HB_BUDGET_SUBSET_CFF ((int64_t) 1 << 25)
+#endif
+
+
+
+#ifndef HB_BUDGET_SUBSET_CFF_PER_BYTE
+#define HB_BUDGET_SUBSET_CFF_PER_BYTE 96
+#endif
+
+
+
+
+
+#ifndef HB_BUDGET_SUBSET_CFF2_CELLS
+#define HB_BUDGET_SUBSET_CFF2_CELLS ((int64_t) 1 << 24)
+#endif
+
+
+
+
+
+
+
+
+
+
 #ifndef HB_BUDGET_RASTER_PIXELS
 #define HB_BUDGET_RASTER_PIXELS ((int64_t) 1 << 26)
 #endif
 
 
+
+
+
+
+
 #ifndef HB_BUDGET_RASTER_PAINT_PASSES
-#define HB_BUDGET_RASTER_PAINT_PASSES 4
+#define HB_BUDGET_RASTER_PAINT_PASSES 512
+#endif
+
+
+
+
+#ifndef HB_BUDGET_RASTER_DRAW_PASSES
+#define HB_BUDGET_RASTER_DRAW_PASSES 4
 #endif
 
 
 #ifndef HB_RASTER_MAX_DRAW_EDGES
 #define HB_RASTER_MAX_DRAW_EDGES ((int64_t) 1 << 20)
+#endif
+
+
+
+
+
+
+
+
+#ifndef HB_BUDGET_AAT_MAP
+#define HB_BUDGET_AAT_MAP ((int64_t) 1 << 24)
+#endif
+
+
+
+
+
+
+#ifndef HB_BUDGET_DEPEND
+#define HB_BUDGET_DEPEND ((int64_t) 1 << 26)
+#endif
+
+
+
+
+
+
+#ifndef HB_BUDGET_LAYOUT_CLOSURE
+#define HB_BUDGET_LAYOUT_CLOSURE ((int64_t) 1 << 28)
+#endif
+
+
+
+
+
+
+
+#ifndef HB_BUDGET_INSTANCER_FACTOR
+#define HB_BUDGET_INSTANCER_FACTOR 128
+#endif
+#ifndef HB_BUDGET_INSTANCER_MIN
+#define HB_BUDGET_INSTANCER_MIN ((int64_t) 1 << 22)
+#endif
+
+
+
+
+
+
+
+
+
+#ifndef HB_BUDGET_SUBSET_TUPLE_POINTS_FACTOR
+#define HB_BUDGET_SUBSET_TUPLE_POINTS_FACTOR 64
+#endif
+#ifndef HB_BUDGET_SUBSET_TUPLE_POINTS_MIN
+#define HB_BUDGET_SUBSET_TUPLE_POINTS_MIN ((int64_t) 1 << 20)
+#endif
+
+
+
+
+
+
+#ifndef HB_BUDGET_SUBSET_CONTOUR_POINTS
+#define HB_BUDGET_SUBSET_CONTOUR_POINTS ((int64_t) 1 << 23)
+#endif
+
+
+
+
+
+
+
+
+
+
+
+#ifndef HB_BUDGET_SUBSET_AVAR2_RANGES
+#define HB_BUDGET_SUBSET_AVAR2_RANGES ((int64_t) 1 << 26)
+#endif
+
+
+
+
+
+
+
+
+
+#ifndef HB_SUBSET_MAX_VARSTORE_ROWS
+#define HB_SUBSET_MAX_VARSTORE_ROWS (1u << 21)
+#endif
+
+#ifndef HB_SUBSET_MAX_VARSTORE_DELTAS
+#define HB_SUBSET_MAX_VARSTORE_DELTAS ((uint64_t) 1 << 26)
 #endif
 
 

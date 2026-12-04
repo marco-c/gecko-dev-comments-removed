@@ -267,7 +267,7 @@ struct hb_bit_set_t
 	last_g = g;
 
         if (g != INVALID && (v || page)) 
-	  page->add (g);
+	  page->set (g, v);
 
 	array = &StructAtOffsetUnaligned<T> (array, stride);
 	count--;
@@ -327,7 +327,6 @@ struct hb_bit_set_t
 	  page_map.arrayZ[write_index++] = page_map.arrayZ[i];
       }
       compact (compact_workspace, write_index);
-      resize (write_index);
     }
   }
 
@@ -511,6 +510,9 @@ struct hb_bit_set_t
 
 
 
+
+
+
   void compact (hb_vector_t<unsigned>& workspace,
                 unsigned int length)
   {
@@ -522,6 +524,9 @@ struct hb_bit_set_t
       old_index_to_page_map_index[page_map[i].index] =  i;
 
     compact_pages (old_index_to_page_map_index);
+
+    page_map.shrink (length, false);
+    pages.shrink (length, false);
   }
   void compact_pages (const hb_vector_t<unsigned>& old_index_to_page_map_index)
   {
@@ -748,7 +753,7 @@ struct hb_bit_set_t
     unsigned int elt = 0;
     if (likely (*codepoint != INVALID))
     {
-      hb_codepoint_t base = *codepoint & -page_t::ELT_BITS;
+      hb_codepoint_t base = *codepoint & ~page_t::ELT_MASK;
       if (unlikely (base >= INVALID - page_t::ELT_BITS + 1))
         goto done;
       base += page_t::ELT_BITS;
@@ -970,12 +975,15 @@ struct hb_bit_set_t
 	  return 0;  
       }
       start_page = i;
-      start_page_value = page_remainder (codepoint + 1);
-      if (unlikely (start_page_value == 0))
+      if (page_map_array[i].major == major)
       {
-        
-        start_page++;
-        start_page_value = 0;
+        start_page_value = page_remainder (codepoint + 1);
+        if (unlikely (start_page_value == 0))
+        {
+          
+          start_page++;
+          start_page_value = 0;
+        }
       }
     }
 
@@ -1019,12 +1027,15 @@ struct hb_bit_set_t
         }
       }
       start_page = i;
-      start_page_value = page_remainder (codepoint + 1);
-      if (unlikely (start_page_value == 0))
+      if (page_map_array[i].major == major)
       {
-        
-        start_page++;
-        start_page_value = 0;
+        start_page_value = page_remainder (codepoint + 1);
+        if (unlikely (start_page_value == 0))
+        {
+          
+          start_page++;
+          start_page_value = 0;
+        }
       }
     }
 
@@ -1045,6 +1056,7 @@ struct hb_bit_set_t
   }
 
   bool has_population () const { return population != UINT_MAX; }
+  unsigned int get_page_count () const { return pages.length; }
   unsigned int get_population () const
   {
     if (has_population ())

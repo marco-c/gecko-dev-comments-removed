@@ -22,7 +22,7 @@ namespace CFF {
 static inline bool
 is_zero (const number_t &n)
 {
-  return n.to_int () == 0;
+  return n.to_real () == 0.;
 }
 
 
@@ -134,9 +134,40 @@ generalize_commands (hb_vector_t<cs_command_t> &commands)
   }
 
   
-  commands.resize (0);
+  commands.clear ();
   for (unsigned i = 0; i < result.length; i++)
     commands.push (result[i]);
+}
+
+
+
+
+
+template <typename Pred>
+static void
+combine_commands (hb_vector_t<cs_command_t> &commands, Pred can_combine)
+{
+  unsigned count = commands.length;
+  unsigned done = count; 
+  for (unsigned i = count; i-- > 0;)
+  {
+    auto &prev = commands.arrayZ[i];
+    while (done < count && can_combine (prev, commands.arrayZ[done]))
+    {
+      
+      for (const auto &arg : commands.arrayZ[done].args)
+        prev.args.push (arg);
+      done++;
+    }
+    done--;
+    if (done != i)
+      commands.arrayZ[done] = std::move (prev);
+  }
+
+  if (!done) return;
+  for (unsigned i = done; i < count; i++)
+    commands.arrayZ[i - done] = std::move (commands.arrayZ[i]);
+  commands.shrink (count - done);
 }
 
 
@@ -190,51 +221,29 @@ specialize_commands (hb_vector_t<cs_command_t> &commands,
   
 
 
-  for (int i = (int)commands.length - 1; i > 0; i--)
+  combine_commands (commands, [maxstack] (const cs_command_t &prev, const cs_command_t &cmd)
   {
-    auto &cmd = commands[i];
-    auto &prev = commands[i-1];
-
     
-    if ((prev.op == OpCode_hlineto && cmd.op == OpCode_vlineto) ||
-        (prev.op == OpCode_vlineto && cmd.op == OpCode_hlineto))
-    {
-      
-      unsigned combined_args = prev.args.length + cmd.args.length;
-      if (combined_args < maxstack)
-      {
-        
-        for (unsigned j = 0; j < cmd.args.length; j++)
-          prev.args.push (cmd.args[j]);
-        commands.remove_ordered (i);
-        i++;  
-      }
-    }
-  }
+
+    return ((prev.op == OpCode_hlineto && cmd.op == OpCode_vlineto) ||
+            (prev.op == OpCode_vlineto && cmd.op == OpCode_hlineto)) &&
+           (prev.args.length & 1) &&
+           
+           prev.args.length + cmd.args.length < maxstack;
+  });
 
   
-  for (int i = (int)commands.length - 1; i > 0; i--)
+  combine_commands (commands, [maxstack] (const cs_command_t &prev, const cs_command_t &cmd)
   {
-    auto &cmd = commands[i];
-    auto &prev = commands[i-1];
-
     
-    if (prev.op == cmd.op &&
-        (cmd.op == OpCode_rlineto || cmd.op == OpCode_hlineto ||
-         cmd.op == OpCode_vlineto || cmd.op == OpCode_rrcurveto))
-    {
-      
-      unsigned combined_args = prev.args.length + cmd.args.length;
-      if (combined_args < maxstack)
-      {
-        
-        for (unsigned j = 0; j < cmd.args.length; j++)
-          prev.args.push (cmd.args[j]);
-        commands.remove_ordered (i);
-        i++;  
-      }
-    }
-  }
+
+    return prev.op == cmd.op &&
+           (cmd.op == OpCode_rlineto || cmd.op == OpCode_rrcurveto ||
+            ((cmd.op == OpCode_hlineto || cmd.op == OpCode_vlineto) &&
+             !(prev.args.length & 1))) &&
+           
+           prev.args.length + cmd.args.length < maxstack;
+  });
 }
 
 

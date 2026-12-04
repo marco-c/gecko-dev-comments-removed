@@ -504,6 +504,9 @@ hb_set_symmetric_difference (hb_set_t       *set,
 
 
 
+
+
+
 void
 hb_set_invert (hb_set_t *set)
 {

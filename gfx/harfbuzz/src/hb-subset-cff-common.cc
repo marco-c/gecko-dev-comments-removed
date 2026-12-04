@@ -29,6 +29,7 @@
 #ifndef HB_NO_SUBSET_CFF
 
 #include "hb-ot-cff-common.hh"
+#include "hb-ot-cff1-table.hh"
 #include "hb-ot-cff2-table.hh"
 #include "hb-subset-cff-common.hh"
 
@@ -45,10 +46,12 @@ using namespace CFF;
 
 
 
+template <typename FDSELECT>
 bool
 hb_plan_subset_cff_fdselect (const hb_subset_plan_t *plan,
 			     unsigned int fdCount,
-			     const FDSelect &src, 
+			     const FDSELECT &src, 
+			     unsigned int src_num_glyphs,
 			     unsigned int &subset_fd_count ,
 			     unsigned int &subset_fdselect_size ,
 			     unsigned int &subset_fdselect_format ,
@@ -83,7 +86,13 @@ hb_plan_subset_cff_fdselect (const hb_subset_plan_t *plan,
 	
 	old_glyph = gid;
       }
-      auto fd_range = src.get_fd_range (old_glyph);
+      
+      hb_pair_t<unsigned, hb_codepoint_t> fd_range =
+	likely (old_glyph < src_num_glyphs) ?
+	src.get_fd_range (old_glyph) :
+	hb_pair_t<unsigned, hb_codepoint_t> {0, HB_CODEPOINT_INVALID};
+      if (old_glyph < src_num_glyphs)
+	fd_range.second = hb_min (fd_range.second, src_num_glyphs);
       unsigned fd = fd_range.first;
 
       if (fd != prev_fd)
@@ -152,6 +161,28 @@ hb_plan_subset_cff_fdselect (const hb_subset_plan_t *plan,
 
   return true;
 }
+
+template bool
+hb_plan_subset_cff_fdselect<CFF1FDSelect> (const hb_subset_plan_t *plan,
+					   unsigned int fdCount,
+					   const CFF1FDSelect &src, 
+					   unsigned int src_num_glyphs,
+					   unsigned int &subset_fd_count ,
+					   unsigned int &subset_fdselect_size ,
+					   unsigned int &subset_fdselect_format ,
+					   hb_vector_t<code_pair_t> &fdselect_ranges ,
+					   hb_inc_bimap_t &fdmap );
+
+template bool
+hb_plan_subset_cff_fdselect<CFF2FDSelect> (const hb_subset_plan_t *plan,
+					   unsigned int fdCount,
+					   const CFF2FDSelect &src, 
+					   unsigned int src_num_glyphs,
+					   unsigned int &subset_fd_count ,
+					   unsigned int &subset_fdselect_size ,
+					   unsigned int &subset_fdselect_format ,
+					   hb_vector_t<code_pair_t> &fdselect_ranges ,
+					   hb_inc_bimap_t &fdmap );
 
 template <typename FDSELECT3_4>
 static inline bool

@@ -71,6 +71,18 @@ struct ltag
 				    range.length);
   }
 
+  
+
+
+
+
+  bool matches_language (unsigned int i, hb_language_t specific) const
+  {
+    const FTStringRange &range = tagRanges[i];
+    return hb_language_matches_string ((const char *) (this+range.tag).arrayZ,
+				       range.length, specific);
+  }
+
   bool sanitize (hb_sanitize_context_t *c) const
   {
     TRACE_SANITIZE (this);

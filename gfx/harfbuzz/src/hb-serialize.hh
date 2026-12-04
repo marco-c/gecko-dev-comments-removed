@@ -130,13 +130,22 @@ struct hb_serialize_context_t
 	  && 0 == hb_memcmp (head, o.head, tail - head)
 	  && real_links.as_bytes () == o.real_links.as_bytes ();
     }
-    uint32_t hash () const
+    
+    
+    
+    
+    
+    
+    
+    
+    uint32_t hash_with_seed (uint32_t seed)
     {
-      
-      
-      return hb_bytes_t (head, hb_min (128, tail - head)).hash () ^
-          real_links.as_bytes ().hash ();
+      hb_bytes_t links = real_links.as_bytes ();
+      hash_v = fasthash32 (head, hb_min ((size_t) 128, (size_t) (tail - head)), seed) ^
+               fasthash32 (links.arrayZ, links.length, seed);
+      return hash_v;
     }
+    uint32_t hash () const { return hash_v; }
 
     struct link_t
     {
@@ -173,6 +182,7 @@ struct hb_serialize_context_t
     hb_vector_t<link_t> real_links;
     hb_vector_t<link_t> virtual_links;
     object_t *next;
+    uint32_t hash_v = 0; 
 
     auto all_links () const HB_AUTO_RETURN
         (( hb_concat (real_links, virtual_links) ));
@@ -254,6 +264,26 @@ struct hb_serialize_context_t
     fini ();
     this->packed.push (nullptr);
     this->packed_map.init ();
+
+    
+
+    this->hash_seed = calculate_hash_seed ();
+  }
+
+  
+
+
+
+
+
+
+
+  uint32_t calculate_hash_seed () const
+  {
+    uint64_t s = (uint64_t) (uintptr_t) this;
+    s ^= (uint64_t) (uintptr_t) &s * 0x9E3779B97F4A7C15ull;
+    s ^= s >> 32; s *= 0xD6E8FEB86659FD93ull; s ^= s >> 32;
+    return (uint32_t) s | 1u;
   }
 
   bool check_success (bool success,
@@ -332,11 +362,13 @@ struct hb_serialize_context_t
   __attribute__((returns_nonnull))
   Type *push ()
   {
-    if (unlikely (in_error ())) return start_embed<Type> ();
+    
+    
+    if (unlikely (in_error () && !only_overflow ())) return start_embed<Type> ();
 
     object_t *obj = object_pool.alloc ();
     if (unlikely (!obj))
-      check_success (false);
+      err (HB_SERIALIZE_ERROR_OTHER);
     else
     {
       obj->head = head;
@@ -393,7 +425,7 @@ struct hb_serialize_context_t
     uint32_t hash = 0;
     if (share)
     {
-      hash = hb_hash (obj);
+      hash = obj->hash_with_seed (hash_seed);
       objidx = packed_map.get_with_hash (obj, hash);
       if (objidx)
       {
@@ -831,6 +863,7 @@ struct hb_serialize_context_t
 
   
   hb_hashmap_t<const object_t *, objidx_t> packed_map;
+  uint32_t hash_seed = 0; 
 };
 
 #endif 

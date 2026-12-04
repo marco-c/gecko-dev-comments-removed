@@ -71,38 +71,87 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
   graph_result_t<hb_vector_t<unsigned>> split_subtables (gsubgpos_graph_context_t& c,
                                                          unsigned this_index)
   {
-    TRY_ASSIGN (auto split_points, compute_split_points(c, this_index));
+    
+    
+    
+    TRY_ASSIGN (auto liga_set_ids, liga_set_index_to_object_id (c, this_index));
+
+    TRY_ASSIGN (auto split_points, compute_split_points(c, liga_set_ids));
     if (!split_points)
       return Ok(hb_vector_t<unsigned> ());
 
-    TRY_ASSIGN (unsigned total_ligas, total_number_ligas(c, this_index));
-    TRY_ASSIGN (hb_vector_t<unsigned> counts, liga_counts(c, this_index));
+    TRY_ASSIGN (unsigned total_ligas, total_number_ligas(c, liga_set_ids));
+    TRY_ASSIGN (hb_vector_t<unsigned> counts, liga_counts(c, liga_set_ids));
+
+    
+    
+    
+    
+    
+    
+    TRY (duplicate_shared_liga_sets(c, this_index));
+    TRY_ASSIGN (liga_set_ids, liga_set_index_to_object_id (c, this_index));
+
     split_context_t split_context {
       c,
       this,
       this_index,
       total_ligas,
       std::move (counts),
+      std::move (liga_set_ids),
+      0,
+      0,
     };
+    
+    
     return actuate_subtable_split<split_context_t> (split_context, split_points);
   }
 
  private:
-  graph_result_t<unsigned> total_number_ligas(gsubgpos_graph_context_t& c, unsigned this_index) const {
+  
+  
+  graph_result_t<void> duplicate_shared_liga_sets(gsubgpos_graph_context_t& c, unsigned this_index) const {
+    const unsigned base_size = OT::Layout::GSUB_impl::LigatureSubstFormat1_2<SmallTypes>::min_size;
+    return c.graph.unshare_duplicate_children (this_index, base_size);
+  }
+
+  
+  
+  graph_result_t<hb_vector_t<unsigned>> liga_set_index_to_object_id(gsubgpos_graph_context_t& c, unsigned this_index) const {
+    hb_vector_t<unsigned> map;
+    if (!map.resize_exact(ligatureSet.len)) return Err(ALLOCATION_FAILURE);
+
+    for (unsigned i = 0; i < map.length; i++)
+      map[i] = HB_GRAPH_INVALID;
+
+    const unsigned base_size = OT::Layout::GSUB_impl::LigatureSubstFormat1_2<SmallTypes>::min_size;
+    for (const auto& l : c.graph.vertices_[this_index].obj ().real_links) {
+      if (l.position < base_size) continue;
+      unsigned array_index = (l.position - base_size) / SmallTypes::size;
+      if (unlikely (l.width != SmallTypes::size ||
+                    (l.position - base_size) % SmallTypes::size ||
+                    array_index >= map.length))
+        return Err(INVALID_ARGUMENT);
+      map[array_index] = l.objidx;
+    }
+    return map;
+  }
+
+  graph_result_t<unsigned> total_number_ligas(gsubgpos_graph_context_t& c, const hb_vector_t<unsigned>& liga_set_ids) const {
     unsigned total = 0;
     for (unsigned i = 0; i < ligatureSet.len; i++)
     {
-      TRY_ASSIGN (auto liga_set, c.graph.as_table<LigatureSet>(this_index, &ligatureSet[i]));
+      TRY_ASSIGN (auto liga_set, c.graph.as_table_from_index<LigatureSet, graph_t::Immutable>(liga_set_ids[i]));
       total += liga_set.table->ligature.len;
     }
     return Ok(total);
   }
 
-  graph_result_t<hb_vector_t<unsigned>> liga_counts(gsubgpos_graph_context_t& c, unsigned this_index) const {
+  graph_result_t<hb_vector_t<unsigned>> liga_counts(gsubgpos_graph_context_t& c, const hb_vector_t<unsigned>& liga_set_ids) const {
     hb_vector_t<unsigned> result;
     for (unsigned i = 0; i < ligatureSet.len; i++)
     {
-      TRY_ASSIGN (auto liga_set, c.graph.as_table<LigatureSet>(this_index, &ligatureSet[i]));
+      TRY_ASSIGN (auto liga_set, c.graph.as_table_from_index<LigatureSet, graph_t::Immutable>(liga_set_ids[i]));
       result.push(!liga_set.table ? 0 : liga_set.table->ligature.len);
     }
     return graph_result_t<hb_vector_t<unsigned>>::from(std::move(result), ALLOCATION_FAILURE);
@@ -119,14 +168,18 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
 
     for (const auto& l : liga_set.vertex->obj ().real_links) {
       if (l.position < 2) continue;
-      unsigned array_index = (l.position - 2) / 2;
+      unsigned array_index = (l.position - 2) / SmallTypes::size;
+      if (unlikely (l.width != SmallTypes::size ||
+                    (l.position - 2) % SmallTypes::size ||
+                    array_index >= map.length))
+        return Err(INVALID_ARGUMENT);
       map[array_index] = l.objidx;
     }
     return map;
   }
 
   graph_result_t<hb_vector_t<unsigned>> compute_split_points(gsubgpos_graph_context_t& c,
-                                                             unsigned this_index) const
+                                                             const hb_vector_t<unsigned>& liga_set_ids) const
   {
     
     
@@ -142,14 +195,16 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
       accumulated += OT::HBUINT16::static_size; 
       accumulated += OT::Layout::GSUB_impl::LigatureSet<SmallTypes>::min_size; 
 
-      TRY_ASSIGN (auto liga_set, c.graph.as_table<LigatureSet>(this_index, &ligatureSet[i]));
+      TRY_ASSIGN (auto liga_set, c.graph.as_table_from_index<LigatureSet, graph_t::Immutable>(liga_set_ids[i]));
 
       
       
       
       TRY_ASSIGN (auto index_to_id, ligature_index_to_object_id (liga_set));
 
-      for (unsigned j = 0; j < liga_set.table->ligature.len; j++)
+      
+      
+      for (unsigned j = 0; j < liga_set.table->ligature.len; j++, ligature_index++)
       {
         const unsigned liga_id = index_to_id[j];
         if (liga_id == HB_GRAPH_INVALID) continue; 
@@ -168,8 +223,6 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
             OT::Layout::GSUB_impl::LigatureSet<SmallTypes>::min_size + 
             liga_size; 
         }
-
-        ligature_index++;
       }
     }
 
@@ -183,6 +236,9 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
     unsigned this_index;
     unsigned original_count_;
     hb_vector_t<unsigned> liga_counts;
+    hb_vector_t<unsigned> liga_set_ids;
+    unsigned first_set;
+    unsigned first_liga;
 
     unsigned original_count ()
     {
@@ -191,12 +247,18 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
 
     graph_result_t<unsigned> clone_range (unsigned start, unsigned end)
     {
-      return thiz->clone_range (c, this_index, liga_counts, start, end);
+      
+      
+      while (first_set < liga_counts.length &&
+             first_liga + liga_counts[first_set] <= start)
+        first_liga += liga_counts[first_set++];
+      return thiz->clone_range (c, this_index, liga_counts, liga_set_ids,
+                                first_set, first_liga, start, end);
     }
 
     graph_result_t<void> shrink (unsigned count)
     {
-      return thiz->shrink (c, this_index, original_count(), liga_counts, count);
+      return thiz->shrink (c, this_index, original_count(), liga_counts, liga_set_ids, count);
     }
   };
 
@@ -268,7 +330,9 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
 
   graph_result_t<unsigned> clone_range (gsubgpos_graph_context_t& c,
                                         unsigned this_index,
-                                        hb_vector_t<unsigned> liga_counts,
+                                        const hb_vector_t<unsigned>& liga_counts,
+                                        hb_vector_t<unsigned>& liga_set_ids,
+                                        unsigned first_set, unsigned first_liga,
                                         unsigned start, unsigned end) const
   {
     DEBUG_MSG (SUBSET_REPACK, nullptr,
@@ -277,14 +341,15 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
     
     
     
+    unsigned capacity = hb_min ((unsigned) ligatureSet.len, end - start);
     unsigned prime_size = OT::Layout::GSUB_impl::LigatureSubstFormat1_2<SmallTypes>::min_size
-                          + ligatureSet.get_size() - ligatureSet.len.get_size();
+                          + capacity * SmallTypes::size;
 
     TRY_ASSIGN (unsigned liga_subst_prime_id, c.create_node (prime_size));
 
     LigatureSubstFormat1* liga_subst_prime = (LigatureSubstFormat1*) c.graph.object (liga_subst_prime_id).head;
     liga_subst_prime->format = this->format;
-    liga_subst_prime->ligatureSet.len = this->ligatureSet.len;
+    liga_subst_prime->ligatureSet.len = capacity;
 
     
     
@@ -297,11 +362,12 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
 
     
     
-    unsigned count = 0;
+    unsigned count = first_liga;
     unsigned liga_set_count = 0;
     unsigned liga_set_start = HB_GRAPH_INVALID;
     unsigned liga_set_end = 0; 
-    for (unsigned i = 0; i < liga_counts.length; i++)
+    unsigned moved_end = 0; 
+    for (unsigned i = first_set; i < liga_counts.length && count < end; i++)
     {
       unsigned num_ligas = liga_counts[i];
 
@@ -314,7 +380,33 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
         continue;
       }
 
-      TRY_ASSIGN (auto liga_set, c.graph.as_mutable_table<LigatureSet>(this_index, &ligatureSet[i]));
+      if (i >= moved_end && current_start >= start && current_end <= end) {
+        
+        
+        
+        
+        unsigned run_end = current_end;
+        moved_end = i + 1;
+        while (moved_end < liga_counts.length &&
+               run_end < end && run_end + liga_counts[moved_end] <= end)
+          run_end += liga_counts[moved_end++];
+
+        const unsigned base_size = OT::Layout::GSUB_impl::LigatureSubstFormat1_2<SmallTypes>::min_size;
+        TRY (c.graph.move_children<OT::Offset16>(
+          this_index,
+          base_size + i * SmallTypes::size,
+          base_size + moved_end * SmallTypes::size,
+          liga_subst_prime_id,
+          base_size + liga_set_count * SmallTypes::size));
+      }
+
+      
+      
+      bool moved = i < moved_end;
+      TRY_ASSIGN (unsigned mutable_id, c.graph.mutable_index_for_child (
+        moved ? liga_subst_prime_id : this_index, liga_set_ids[i]));
+      if (!moved) liga_set_ids[i] = mutable_id;
+      TRY_ASSIGN (auto liga_set, c.graph.as_table_from_index<LigatureSet> (mutable_id));
 
       unsigned liga_set_index = liga_set.index;
       
@@ -323,15 +415,18 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
       current_end = hb_min(count + liga_bounds.second, current_end);
 
       unsigned liga_set_prime_id;
-      if (current_start >= start && current_end <= end) {
+      if (moved || (current_start >= start && current_end <= end)) {
         
         
         liga_set_end = i;
         if (i < liga_set_start) liga_set_start = i;
-        TRY_ASSIGN (liga_set_prime_id, c.graph.move_child<> (this_index,
-                              &ligatureSet[i],
-                              liga_subst_prime_id,
-                              &liga_subst_prime->ligatureSet[liga_set_count++]));
+        liga_set_prime_id = liga_set_index;
+        if (!moved)
+          TRY (c.graph.move_child<> (this_index,
+                                     &ligatureSet[i],
+                                     liga_subst_prime_id,
+                                     &liga_subst_prime->ligatureSet[liga_set_count]));
+        liga_set_count++;
         compact_liga_set (c, liga_set.table, liga_set.vertex);
       }
       else
@@ -340,6 +435,9 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
         
         unsigned start_index = hb_max(start, current_start) - count;
         unsigned end_index = hb_min(end, current_end) - count;
+        
+        if (unlikely (end_index < start_index))
+          return Err(INVALID_ARGUMENT);
         unsigned liga_count = end_index - start_index;
         TRY_ASSIGN (auto result, new_liga_set(c, liga_count));
         liga_set_prime_id = result.first;
@@ -368,6 +466,9 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
       count += num_ligas;
     }
 
+    
+    
+    c.graph.vertices_[liga_subst_prime_id].sort_real_links ();
     c.graph.vertices_[liga_subst_prime_id].shrink_buffer ((liga_subst_prime->ligatureSet.len - liga_set_count) * SmallTypes::size);
     liga_subst_prime->ligatureSet.len = liga_set_count;
 
@@ -381,7 +482,8 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
   graph_result_t<void> shrink (gsubgpos_graph_context_t& c,
                                unsigned this_index,
                                unsigned old_count,
-                               hb_vector_t<unsigned> liga_counts,
+                               const hb_vector_t<unsigned>& liga_counts,
+                               const hb_vector_t<unsigned>& liga_set_ids,
                                unsigned count)
   {
     DEBUG_MSG (SUBSET_REPACK, nullptr,
@@ -395,7 +497,8 @@ struct LigatureSubstFormat1 : public OT::Layout::GSUB_impl::LigatureSubstFormat1
     unsigned new_liga_set_count = 0;
     for (unsigned i = 0; i < liga_counts.length; i++)
     {
-      TRY_ASSIGN (auto liga_set, c.graph.as_mutable_table<LigatureSet>(this_index, &ligatureSet[i]));
+      TRY_ASSIGN (unsigned mutable_id, c.graph.mutable_index_for_child (this_index, liga_set_ids[i]));
+      TRY_ASSIGN (auto liga_set, c.graph.as_table_from_index<LigatureSet> (mutable_id));
 
       
       

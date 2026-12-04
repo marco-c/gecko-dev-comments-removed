@@ -80,8 +80,6 @@ hb_depend_data_builder_t::compile (hb_face_t *face)
 
 
 
-
-
   if (hb_ot_layout_has_substitution (face))
     face->table.GSUB.get_relaxed ()->depend (this, face);
 #ifndef HB_NO_MATH

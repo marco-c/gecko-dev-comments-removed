@@ -55,10 +55,19 @@ struct hb_subset_context_t :
   dispatch (const T &obj, Ts&&... ds) HB_AUTO_RETURN
   ( _dispatch (obj, hb_prioritize, std::forward<Ts> (ds)...) )
 
+  
+
+  bool check_ops (unsigned count)
+  { return serializer->check_success (hb_budget_spend (budget_remaining, count)); }
+
   hb_blob_t *source_blob;
   hb_subset_plan_t *plan;
   hb_serialize_context_t *serializer;
   hb_tag_t table_tag;
+  
+
+
+  int64_t budget_remaining;
 
   hb_subset_context_t (hb_blob_t *source_blob_,
 		       hb_subset_plan_t *plan_,
@@ -67,7 +76,10 @@ struct hb_subset_context_t :
 		        source_blob (source_blob_),
 			plan (plan_),
 			serializer (serializer_),
-			table_tag (table_tag_) {}
+			table_tag (table_tag_),
+			budget_remaining (table_tag_ == HB_TAG ('g','l','y','f') ||
+					  table_tag_ == HB_TAG ('G','L','Y','F') ?
+					  HB_BUDGET_SUBSET_GLYF : HB_BUDGET_SUBSET_LAYOUT) {}
 };
 
 #endif 

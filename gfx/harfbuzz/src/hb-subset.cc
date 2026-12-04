@@ -62,6 +62,8 @@
 
 
 
+
+
 hb_user_data_key_t _hb_subset_accelerator_user_data_key = {};
 
 
@@ -284,6 +286,7 @@ _dependencies_satisfied (hb_subset_plan_t *plan, hb_tag_t tag,
   case HB_TAG('O','S','/','2'):
     return !plan->normalized_coords || !outline_pending;
   case HB_TAG('G','P','O','S'):
+  case HB_TAG('G','S','U','B'):
     return plan->all_axes_pinned || !pending_subset_tags.has (HB_TAG('G','D','E','F'));
   
   case HB_TAG('g','v','a','r'):
@@ -379,7 +382,7 @@ static void _attach_accelerator_data (hb_subset_plan_t* plan,
 
   
   hb_blob_ptr_t<OT::cmap> cmap_ptr (hb_sanitize_context_t ().reference_table<OT::cmap> (face));
-  accel->cmap_cache = OT::cmap::create_filled_cache (cmap_ptr);
+  accel->cmap_cache = OT::cmap::create_filled_cache (cmap_ptr, face->get_num_glyphs ());
   accel->destroy_cmap_cache = OT::SubtableUnicodesCache::destroy;
 
   if (!hb_face_set_user_data(face,

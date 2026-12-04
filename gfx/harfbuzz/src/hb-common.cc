@@ -175,6 +175,9 @@ static const char canon_map[256] = {
   'p', 'q', 'r', 's', 't', 'u', 'v', 'w',  'x', 'y', 'z',  0,   0,   0,   0,   0
 };
 
+
+#define LANG_MAX_LEN 63
+
 static bool
 lang_equal (hb_language_t  v1,
 	    const void    *v2)
@@ -238,9 +241,16 @@ struct hb_language_item_t {
 
 static hb_atomic_t<hb_language_item_t *> langs;
 
+
+
+
+
+static hb_atomic_t<hb_language_item_t *> last_found_lang;
+
 static inline void
 free_langs ()
 {
+  last_found_lang.set_relaxed (nullptr);
 retry:
   hb_language_item_t *first_lang = langs;
   if (unlikely (!langs.cmpexch (first_lang, nullptr)))
@@ -257,12 +267,21 @@ retry:
 static hb_language_item_t *
 lang_find_or_insert (const char *key)
 {
+  
+
+  hb_language_item_t *cached = last_found_lang.get_acquire ();
+  if (cached && *cached == key)
+    return cached;
+
 retry:
   hb_language_item_t *first_lang = langs;
 
   for (hb_language_item_t *lang = first_lang; lang; lang = lang->next)
     if (*lang == key)
+    {
+      last_found_lang.set_release (lang);
       return lang;
+    }
 
   
   hb_language_item_t *lang = (hb_language_item_t *) hb_calloc (1, sizeof (hb_language_item_t));
@@ -286,6 +305,7 @@ retry:
   if (!first_lang)
     hb_atexit (free_langs); 
 
+  last_found_lang.set_release (lang);
   return lang;
 }
 
@@ -314,7 +334,7 @@ hb_language_from_string (const char *str, int len)
   if (len >= 0)
   {
     
-    char strbuf[64];
+    char strbuf[LANG_MAX_LEN + 1];
     len = hb_min (len, (int) sizeof (strbuf) - 1);
     hb_memcpy (strbuf, str, len);
     strbuf[len] = '\0';
@@ -408,6 +428,27 @@ hb_language_matches (hb_language_t language,
 
   return strncmp (l, s, ll) == 0 &&
 	 (s[ll] == '\0' || s[ll] == '-');
+}
+
+
+
+
+bool
+hb_language_matches_string (const char    *str,
+			    unsigned int   len,
+			    hb_language_t  specific)
+{
+  if (!str || !len || !*str) return specific == HB_LANGUAGE_INVALID;
+  if (!specific) return false;
+
+  const unsigned char *p1 = (const unsigned char *) str;
+  const char *s = specific->s;
+  len = hb_min (len, (unsigned) LANG_MAX_LEN);
+  unsigned l = 0;
+  for (; l < len && canon_map[p1[l]]; l++)
+    if (canon_map[p1[l]] != s[l]) return false;
+
+  return s[l] == '\0' || s[l] == '-';
 }
 
 

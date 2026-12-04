@@ -41,13 +41,13 @@ HB_BEGIN_DECLS
 
 
 
-#define HB_VERSION_MAJOR 14
+#define HB_VERSION_MAJOR 15
 
 
 
 
 
-#define HB_VERSION_MINOR 6
+#define HB_VERSION_MINOR 2
 
 
 
@@ -60,7 +60,7 @@ HB_BEGIN_DECLS
 
 
 
-#define HB_VERSION_STRING "14.6.0"
+#define HB_VERSION_STRING "15.2.0"
 
 
 

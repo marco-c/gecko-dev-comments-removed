@@ -2124,6 +2124,20 @@ _hb_font_create (hb_face_t *face)
   return font;
 }
 
+static void
+_hb_font_init_variations (hb_font_t *font HB_UNUSED, hb_face_t *face HB_UNUSED)
+{
+#ifndef HB_NO_VAR
+  if (likely (face))
+  {
+    if (face->index >> 16)
+      hb_font_set_var_named_instance (font, (face->index >> 16) - 1);
+    else
+      hb_font_set_variations (font, nullptr, 0);
+  }
+#endif
+}
+
 
 
 
@@ -2148,14 +2162,25 @@ hb_font_create (hb_face_t *face)
 
   hb_font_set_funcs_using (font, nullptr);
 
+  _hb_font_init_variations (font, face);
+
+  return font;
+}
+
+hb_font_t *
+hb_font_create_without_funcs_or_fail (hb_face_t *face)
+{
+  hb_font_t *font = _hb_font_create (face);
+  if (unlikely (font == hb_font_get_empty ()))
+    return nullptr;
+
+  _hb_font_init_variations (font, face);
+
 #ifndef HB_NO_VAR
-  
-  if (likely (face))
+  if (unlikely (font->num_coords != hb_ot_var_get_axis_count (font->face)))
   {
-    if (face->index >> 16)
-      hb_font_set_var_named_instance (font, (face->index >> 16) - 1);
-    else
-      hb_font_set_variations (font, nullptr, 0);
+    hb_font_destroy (font);
+    return nullptr;
   }
 #endif
 
@@ -2469,6 +2494,9 @@ hb_font_get_parent (hb_font_t *font)
   return font->parent;
 }
 
+#ifndef HB_DISABLE_DEPRECATED
+
+
 
 
 
@@ -2479,29 +2507,11 @@ hb_font_get_parent (hb_font_t *font)
 
 
 void
-hb_font_set_face (hb_font_t *font,
-		  hb_face_t *face)
+hb_font_set_face (hb_font_t *font HB_UNUSED,
+		  hb_face_t *face HB_UNUSED)
 {
-  if (hb_object_is_immutable (font))
-    return;
-
-  if (face == font->face)
-    return;
-
-  if (unlikely (!face))
-    face = hb_face_get_empty ();
-
-  hb_face_t *old = font->face;
-
-  hb_face_make_immutable (face);
-  font->face = hb_face_reference (face);
-  font->changed ();
-
-  hb_face_destroy (old);
-
-  font->changed ();
-  font->serial_coords = font->serial;
 }
+#endif
 
 
 
@@ -2615,19 +2625,49 @@ static const struct supported_font_funcs_t {
 #endif
 };
 
+#ifndef HB_NO_GETENV
+static inline void free_static_funcs_name ();
+
+static struct hb_funcs_name_lazy_loader_t : hb_lazy_loader_t<char,
+							  hb_funcs_name_lazy_loader_t>
+{
+  static char *create ()
+  {
+    const char *env = getenv ("HB_FONT_FUNCS");
+    if (!env || !env[0])
+      return nullptr;
+
+    
+
+    size_t len = strlen (env) + 1;
+    char *name = (char *) hb_malloc (len);
+    if (unlikely (!name))
+      return nullptr;
+    hb_memcpy (name, env, len);
+
+    hb_atexit (free_static_funcs_name);
+
+    return name;
+  }
+  static void destroy (char *p)
+  { hb_free (p); }
+  static const char *get_null ()
+  { return ""; }
+} static_funcs_name;
+
+static inline void free_static_funcs_name ()
+{
+  static_funcs_name.free_instance ();
+}
+#endif
+
 static const char *get_default_funcs_name ()
 {
-  static hb_atomic_t<const char *> static_funcs_name;
-  const char *name = static_funcs_name.get_acquire ();
-  if (!name)
-  {
-    name = getenv ("HB_FONT_FUNCS");
-    if (!name)
-      name = "";
-    if (!static_funcs_name.cmpexch (nullptr, name))
-      name = static_funcs_name.get_acquire ();
-  }
-  return name;
+#ifndef HB_NO_GETENV
+  return static_funcs_name.get ();
+#else
+  return "";
+#endif
 }
 
 
@@ -3140,9 +3180,8 @@ hb_font_set_variation (hb_font_t *font,
   }
 
   
-  if (font->design_coords)
+  if (font->design_coords && font->num_coords == coords_length)
   {
-    assert (coords_length == font->num_coords);
     for (unsigned int i = 0; i < coords_length; i++)
       design_coords[i] = font->design_coords[i];
   }

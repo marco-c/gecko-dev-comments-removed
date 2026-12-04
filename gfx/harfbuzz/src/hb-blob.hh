@@ -216,6 +216,7 @@ struct hb_blob_t
 
 
 
+
   static inline void
   recycle_stash (hb_blob_t **slot, hb_blob_t *blob)
   {
@@ -223,6 +224,11 @@ struct hb_blob_t
     *slot = nullptr;
     if (!blob || blob == hb_blob_get_empty ())
       return;
+    if (hb_blob_is_immutable (blob))
+    {
+      hb_blob_destroy (blob);
+      return;
+    }
     *slot = blob;
   }
 };

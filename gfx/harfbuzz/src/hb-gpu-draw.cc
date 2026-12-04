@@ -1163,6 +1163,12 @@ hb_gpu_draw_reset (hb_gpu_draw_t *draw)
 
 
 
+
+
+
+
+
+
 void
 hb_gpu_draw_recycle_blob (hb_gpu_draw_t *draw,
 			    hb_blob_t      *blob)

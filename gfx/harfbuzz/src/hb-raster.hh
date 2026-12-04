@@ -45,11 +45,13 @@ hb_raster_draw_set_clip_box (hb_raster_draw_t *draw,
 
 
 HB_INTERNAL int64_t
-hb_raster_draw_get_pixel_work (const hb_raster_draw_t *draw,
-			       unsigned int max_rows,
-			       unsigned int max_cols);
+hb_raster_draw_get_pixel_work (const hb_raster_draw_t *draw);
 
 
+
+
+
+using hb_raster_pixel_t = HBInt<false, uint32_t>;
 
 static HB_ALWAYS_INLINE uint8_t
 hb_raster_div255 (unsigned a)

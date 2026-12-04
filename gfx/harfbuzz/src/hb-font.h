@@ -1116,6 +1116,28 @@ hb_font_paint_glyph (hb_font_t *font,
 HB_EXTERN hb_font_t *
 hb_font_create (hb_face_t *face);
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+HB_EXTERN hb_font_t *
+hb_font_create_without_funcs_or_fail (hb_face_t *face);
+
 HB_EXTERN hb_font_t *
 hb_font_create_sub_font (hb_font_t *parent);
 
@@ -1158,10 +1180,6 @@ hb_font_set_parent (hb_font_t *font,
 
 HB_EXTERN hb_font_t *
 hb_font_get_parent (hb_font_t *font);
-
-HB_EXTERN void
-hb_font_set_face (hb_font_t *font,
-		  hb_face_t *face);
 
 HB_EXTERN hb_face_t *
 hb_font_get_face (hb_font_t *font);
