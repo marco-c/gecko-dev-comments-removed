@@ -199,6 +199,7 @@ nsresult nsChromeRegistry::Canonify(nsCOMPtr<nsIURI>& aChromeURL) {
   }
 
   
+  
   const char* pos = path.BeginReading();
   const char* end = path.EndReading();
   
@@ -207,21 +208,19 @@ nsresult nsChromeRegistry::Canonify(nsCOMPtr<nsIURI>& aChromeURL) {
     return NS_ERROR_DOM_BAD_URI;
   }
   while (pos < end) {
-    char c = *pos;
-    if (('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') ||
-        ('0' <= c && c <= '9')) {
-      ++pos;
-      continue;
-    }
-    switch (c) {
-      case '/':
-      case '-':
-      case '_':
-      case '@':
-        break;
+    switch (*pos) {
+      case ':':
+        return NS_ERROR_DOM_BAD_URI;
       case '.':
-        
         if (pos[1] == '.') {
+          return NS_ERROR_DOM_BAD_URI;
+        }
+        break;
+      case '%':
+        
+        
+        if (pos[1] == '2' &&
+            (pos[2] == 'e' || pos[2] == 'E' || pos[2] == '5')) {
           return NS_ERROR_DOM_BAD_URI;
         }
         break;
@@ -229,8 +228,6 @@ nsresult nsChromeRegistry::Canonify(nsCOMPtr<nsIURI>& aChromeURL) {
       case '#':
         pos = end;
         continue;
-      default:
-        return NS_ERROR_DOM_BAD_URI;
     }
     ++pos;
   }
