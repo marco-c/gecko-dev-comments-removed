@@ -364,6 +364,45 @@ bool CrossCompartmentWrapper::boxedValue_unbox(JSContext* cx,
          cx->compartment()->wrap(cx, vp));
 }
 
+
+
+
+
+
+
+
+
+static bool HasBuiltinHasInstance(JSObject* target) {
+  return target->is<JSFunction>() &&
+         target->staticPrototype() ==
+             target->nonCCWGlobal().maybeGetPrototype(JSProto_Function) &&
+         !target->as<NativeObject>().hasInterestingSymbol();
+}
+
+
+
+
+
+bool CrossCompartmentWrapper::instanceOf(JSContext* cx, HandleObject wrapper,
+                                         HandleValue v, bool* bp) const {
+  
+  
+  if (this != &singleton) {
+    return Wrapper::instanceOf(cx, wrapper, v, bp);
+  }
+
+  JSObject* target = wrappedObject(wrapper);
+  if (!HasBuiltinHasInstance(target)) {
+    return Wrapper::instanceOf(cx, wrapper, v, bp);
+  }
+
+  Rooted<JSFunction*> fun(cx, &target->as<JSFunction>());
+  RootedValue wrappedValue(cx, v);
+  AutoRealm call(cx, fun);
+  return cx->compartment()->wrap(cx, &wrappedValue) &&
+         JS::OrdinaryHasInstance(cx, fun, wrappedValue, bp);
+}
+
 const CrossCompartmentWrapper CrossCompartmentWrapper::singleton(0u);
 
 void js::NukeCrossCompartmentWrapper(JSContext* cx, JSObject* wrapper) {
