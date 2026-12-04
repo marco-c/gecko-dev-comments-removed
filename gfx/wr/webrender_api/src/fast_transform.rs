@@ -17,6 +17,38 @@ const NEARLY_ZERO: f32 = 1.0 / 4096.0;
 
 
 
+
+
+
+
+
+
+#[inline(always)]
+pub fn is_2d_scale_translation<F, T>(m: &Transform3D<f32, F, T>) -> bool {
+    let x_tolerance = NEARLY_ZERO * m.m11.abs().min(1.0);
+    let y_tolerance = NEARLY_ZERO * m.m22.abs().min(1.0);
+
+    m.m12.abs() <= x_tolerance &&
+        m.m21.abs() <= y_tolerance &&
+        m.m13.abs() <= NEARLY_ZERO &&
+        m.m14.abs() <= x_tolerance &&
+        m.m23.abs() <= NEARLY_ZERO &&
+        m.m24.abs() <= y_tolerance &&
+        m.m31.abs() <= NEARLY_ZERO &&
+        m.m32.abs() <= NEARLY_ZERO &&
+        (m.m33 - 1.0).abs() <= NEARLY_ZERO &&
+        m.m34.abs() <= NEARLY_ZERO &&
+        m.m43.abs() <= NEARLY_ZERO &&
+        (m.m44 - 1.0).abs() <= NEARLY_ZERO
+}
+
+
+
+
+
+
+
+
 #[repr(C)]
 #[derive(Debug, Clone, Copy, MallocSizeOf, PartialEq)]
 #[cfg_attr(feature = "serialize", derive(Serialize))]
@@ -46,23 +78,7 @@ impl ScaleOffset {
     pub fn from_transform<F, T>(
         m: &Transform3D<f32, F, T>,
     ) -> Option<ScaleOffset> {
-        
-        
-        
-        
-
-        if m.m12.abs() > NEARLY_ZERO ||
-           m.m13.abs() > NEARLY_ZERO ||
-           m.m14.abs() > NEARLY_ZERO ||
-           m.m21.abs() > NEARLY_ZERO ||
-           m.m23.abs() > NEARLY_ZERO ||
-           m.m24.abs() > NEARLY_ZERO ||
-           m.m31.abs() > NEARLY_ZERO ||
-           m.m32.abs() > NEARLY_ZERO ||
-           (m.m33 - 1.0).abs() > NEARLY_ZERO ||
-           m.m34.abs() > NEARLY_ZERO ||
-           m.m43.abs() > NEARLY_ZERO ||
-           (m.m44 - 1.0).abs() > NEARLY_ZERO {
+        if !is_2d_scale_translation(m) {
             return None;
         }
 
