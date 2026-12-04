@@ -299,8 +299,17 @@ class ArenaCollection {
     mArenaIdRotation = maybeRandom.value() & (sizeof(void*) * 8 - 1);
   }
 
+ private:
+  inline arena_t* GetArenaInternal(arena_id_t aArenaId);
+
+ public:
   
   inline arena_t* GetPrivateArena(arena_id_t aArenaId) MOZ_EXCLUDES(mLock);
+
+  
+  
+  
+  arena_t* GetAnyArena(arena_id_t aArenaId);
 
   enum ArenaType { DEFAULT, THREAD_LOCAL, PRIVATE };
   arena_t* CreateArena(ArenaType aArenaType, arena_params_t* aParams)
@@ -3757,14 +3766,6 @@ static void* realloc_maybe_phc(void* aPtr, size_t aNewSize,
     
     MOZ_ASSERT(from_arena_id == info.arenaId);
 
-    
-    
-    
-    
-    
-    
-    
-    
     if (aMaybeArena) {
       to_arena = aMaybeArena;
       
@@ -3772,7 +3773,18 @@ static void* realloc_maybe_phc(void* aPtr, size_t aNewSize,
       
       MOZ_RELEASE_ASSERT(to_arena->mId == from_arena_id);
     } else {
-      to_arena = choose_arena(aNewSize);
+      
+      
+      arena_t* from_arena = gArenas.GetAnyArena(from_arena_id);
+      if (from_arena->mIsPrivate) {
+        to_arena = from_arena;
+      } else {
+        
+        
+        
+        
+        to_arena = choose_arena(aNewSize);
+      }
     }
   } else {
     auto info = AllocInfo::Get(aPtr);
@@ -4221,13 +4233,10 @@ inline void MozJemalloc::jemalloc_free_excess_dirty_pages(void) {
   }
 }
 
-inline arena_t* ArenaCollection::GetPrivateArena(arena_id_t aArenaId) {
+inline arena_t* ArenaCollection::GetArenaInternal(arena_id_t aArenaId) {
   if (!malloc_initialized) {
     return nullptr;
   }
-
-  
-  MOZ_ASSERT(aArenaId != 0);
 
   
   
@@ -4239,14 +4248,39 @@ inline arena_t* ArenaCollection::GetPrivateArena(arena_id_t aArenaId) {
   MOZ_RELEASE_ASSERT(result);
   MOZ_DIAGNOSTIC_ASSERT(result->mMagic == ARENA_MAGIC);
   MOZ_RELEASE_ASSERT(result->mId == aArenaId);
-  
-  MOZ_RELEASE_ASSERT(result->mIsPrivate);
+
 #ifdef MOZ_DEBUG
+  
+  
   MutexAutoLock lock(mLock);
-  MOZ_ASSERT(mPrivateArenas.Search(aArenaId));
+  if (result->mIsPrivate) {
+    MOZ_ASSERT(mPrivateArenas.Search(aArenaId));
+  } else {
+    MOZ_ASSERT(mArenas.Search(aArenaId));
+  }
 #endif
 
   return result;
+}
+
+inline arena_t* ArenaCollection::GetPrivateArena(arena_id_t aArenaId) {
+  
+  MOZ_ASSERT(aArenaId != 0);
+
+  arena_t* result = GetArenaInternal(aArenaId);
+
+  
+  MOZ_RELEASE_ASSERT(result->mIsPrivate);
+
+  return result;
+};
+
+arena_t* ArenaCollection::GetAnyArena(arena_id_t aArenaId) {
+  if (aArenaId == 0) {
+    return mDefaultArena;
+  }
+
+  return GetArenaInternal(aArenaId);
 }
 
 inline arena_id_t MozJemalloc::moz_create_arena_with_params(
