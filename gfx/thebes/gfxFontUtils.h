@@ -5,8 +5,10 @@
 #ifndef GFX_FONT_UTILS_H
 #define GFX_FONT_UTILS_H
 
+#include "gfxFontVariations.h"
 #include "gfxPlatform.h"
 #include "harfbuzz/hb.h"
+#include "mozilla/AlreadyAddRefed.h"
 #include "mozilla/Attributes.h"
 #include "mozilla/EndianUtils.h"
 #include "nsStringFwd.h"
@@ -14,6 +16,7 @@
 #include "nscore.h"
 
 class PickleIterator;
+class FontData;
 class gfxFontEntry;
 struct gfxFontVariationAxis;
 struct gfxFontVariationInstance;
@@ -580,6 +583,35 @@ class gfxFontUtils {
   static nsresult RenameFont(const nsAString& aName, const uint8_t* aFontData,
                              uint32_t aFontDataLength,
                              FallibleTArray<uint8_t>* aNewFont);
+
+  
+  
+  static bool FontHasAvar2(const uint8_t* aFontData);
+
+  
+  
+  
+  
+  
+  
+  
+  
+  static already_AddRefed<FontData> BuildAvar2PolyfillFont(
+      const uint8_t* aFontData, uint32_t aLength);
+
+  
+  
+  static void ComputeAvar2NormalizedCoords(
+      hb_face_t* aFace, const nsTArray<gfxFontVariation>& aVariations,
+      nsTArray<int>& aCoords);
+
+  
+  
+  
+  
+  static void GetAvar2NormalizedVariations(
+      const FontData* aFontData, const nsTArray<gfxFontVariation>& aVariations,
+      nsTArray<gfxFontVariation>& aNormalized);
 
   
   static nsresult ReadNames(const char* aNameData, uint32_t aDataLen,
