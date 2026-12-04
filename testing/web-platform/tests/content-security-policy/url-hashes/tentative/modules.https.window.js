@@ -17,7 +17,6 @@
 
 
 
-
 const { ORIGIN } = get_host_info();
 
 const DIR = new URL("support/", location.href).pathname;
