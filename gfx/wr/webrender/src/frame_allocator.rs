@@ -359,12 +359,25 @@ impl FrameMemory {
     pub fn assert_memory_reusable(&self) {
         if let Some(ptr) = self.allocator {
             unsafe {
+                let inner = ptr.as_ref();
                 
-                assert_eq!(ptr.as_ref().live_alloc_count.load(Ordering::Acquire), 0);
+                
+                
+                let (bump_live, bump_allocs, bump_deallocs) = inner.bump.allocation_counts();
+                
+                assert_eq!(
+                    inner.live_alloc_count.load(Ordering::Acquire), 0,
+                    "Live frame allocations (bump: {} live, {} allocs, {} deallocs)",
+                    bump_live, bump_allocs, bump_deallocs,
+                );
                 
                 
                 let references_created = *self.references_created.get();
-                assert_eq!(ptr.as_ref().references_dropped.load(Ordering::Acquire), references_created);
+                assert_eq!(
+                    inner.references_dropped.load(Ordering::Acquire), references_created,
+                    "Live frame allocators (dropped vs created, bump: {} live, {} allocs, {} deallocs)",
+                    bump_live, bump_allocs, bump_deallocs,
+                );
             }
         }
     }

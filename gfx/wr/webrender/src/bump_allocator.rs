@@ -44,6 +44,12 @@ impl BumpAllocator {
         }
     }
 
+    
+    
+    pub fn allocation_counts(&self) -> (i32, u32, u32) {
+        (self.allocation_count, self.stats.allocations, self.stats.deallocations)
+    }
+
     pub fn get_stats(&mut self) -> Stats {
         self.stats.chunk_utilization = self.stats.chunks as f32 - 1.0 + Chunk::utilization(self.current_chunk);
         self.stats
