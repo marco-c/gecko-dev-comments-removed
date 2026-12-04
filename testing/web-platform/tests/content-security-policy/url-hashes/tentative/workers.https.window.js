@@ -11,6 +11,7 @@
 
 
 
+
 const { ORIGIN } = get_host_info();
 
 const DIR = new URL("support/", location.href).pathname;
@@ -49,5 +50,34 @@ for (const worker_type of ["dedicated", "shared", "service"]) {
     csp: policy`script-src; worker-src ${url_hash(`${ORIGIN}${DIR}workerScript.js`)}`,
     script_url: `${ORIGIN}${DIR}workerScript.js`,
     expected: 'SCRIPT_RAN',
+  });
+
+  
+  
+  url_string_worker_test({
+    name: `url hashes should allow script imported by a ${worker_type} worker with an absolute URL string by its URL string`,
+    worker_type,
+    imported_with: "importScripts",
+    csp: policy`script-src ${url_hash(`${ORIGIN}${DIR}workerScript.js`)}`,
+    script_url: `${ORIGIN}${DIR}workerScript.js`,
+    expected: 'SCRIPT_RAN',
+  });
+
+  url_string_worker_test({
+    name: `url hashes should allow script imported by a ${worker_type} worker with a single-dot segment in its URL string by its URL string`,
+    worker_type,
+    imported_with: "importScripts",
+    csp: policy`script-src ${url_hash("./workerScript.js")}`,
+    script_url: "./workerScript.js",
+    expected: 'SCRIPT_RAN',
+  });
+
+  url_string_worker_test({
+    name: `url hashes should not allow script imported by a ${worker_type} worker with a single-dot segment in its URL string by the URL string without it`,
+    worker_type,
+    imported_with: "importScripts",
+    csp: policy`script-src ${url_hash("workerScript.js")}`,
+    script_url: "./workerScript.js",
+    expected: 'CSP_VIOLATION',
   });
 }

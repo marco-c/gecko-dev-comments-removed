@@ -7,31 +7,68 @@
 
 
 
-function create_worker(worker_type, script_url, {name} = {}) {
+
+
+
+
+
+
+function create_worker(worker_type, script_url,
+                       {name, reply = false, expected} = {}) {
   return new Promise(resolve => {
     const load_failed = () => resolve('LOAD_FAILED');
+    
+    
+    const send_port = (target, on_reply = resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = e => {
+        if (expected == "CSP_VIOLATION" && e.data == "LOAD_FAILED") {
+          return;
+        }
+        channel.port1.close();
+        on_reply(e.data);
+      };
+      target.postMessage(null, [channel.port2]);
+    };
     switch (worker_type) {
       case 'dedicated': {
         const worker = new Worker(script_url);
-        worker.onmessage = e => resolve(e.data);
+        if (reply) {
+          send_port(worker);
+        } else {
+          worker.onmessage = e => resolve(e.data);
+        }
         worker.onerror = load_failed;
         break;
       }
       case 'shared': {
         const worker = new SharedWorker(script_url, name);
-        worker.port.onmessage = e => resolve(e.data);
+        if (reply) {
+          send_port(worker.port);
+        } else {
+          worker.port.onmessage = e => resolve(e.data);
+        }
         worker.onerror = load_failed;
         break;
       }
       case 'service': {
-        
-        
         const registration = navigator.serviceWorker.register(script_url);
-        navigator.serviceWorker.addEventListener('message', async e => {
+        const done = async message => {
           await (await registration).unregister();
-          resolve(e.data);
-        }, {once: true});
-        registration.catch(load_failed);
+          resolve(message);
+        };
+        if (reply) {
+          
+          
+          registration.then(r => send_port(r.installing, done))
+              .catch(load_failed);
+        } else {
+          
+          
+          navigator.serviceWorker.addEventListener(
+              'message', e => done(e.data), {once: true});
+          registration.catch(load_failed);
+        }
         break;
       }
     }
