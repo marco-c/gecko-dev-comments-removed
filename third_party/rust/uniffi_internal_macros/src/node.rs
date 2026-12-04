@@ -2,8 +2,7 @@
 
 
 
-use std::collections::HashSet;
-
+use indexmap::IndexSet;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::{Data, DataEnum, DataStruct, DeriveInput, Ident, Result};
@@ -19,11 +18,13 @@ pub fn expand_derive(input: DeriveInput) -> Result<TokenStream> {
 fn render_struct(ident: Ident, st: DataStruct) -> Result<TokenStream> {
     let type_name = ident.to_string();
     let members = st.fields.members();
+    
+    
     let unique_field_types = st
         .fields
         .iter()
         .map(|f| &f.ty)
-        .collect::<HashSet<_>>()
+        .collect::<IndexSet<_>>()
         .into_iter();
 
     Ok(quote! {
@@ -88,7 +89,7 @@ fn render_enum(ident: Ident, en: DataEnum) -> Result<TokenStream> {
         .variants
         .iter()
         .flat_map(|v| v.fields.iter().map(|f| &f.ty))
-        .collect::<HashSet<_>>()
+        .collect::<IndexSet<_>>()
         .into_iter();
 
     Ok(quote! {
