@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_SVGANIMATEDNUMBER_H_
 #define DOM_SVG_SVGANIMATEDNUMBER_H_
 
@@ -54,6 +52,9 @@ class SVGAnimatedNumber {
   already_AddRefed<dom::DOMSVGAnimatedNumber> ToDOMAnimatedNumber(
       SVGElement* aSVGElement);
   std::unique_ptr<SMILAttr> ToSMILAttr(SVGElement* aSVGElement);
+
+  static bool GetValueFromString(const nsAString& aString,
+                                 bool aPercentagesAllowed, float& aValue);
 
  private:
   float mAnimVal;
