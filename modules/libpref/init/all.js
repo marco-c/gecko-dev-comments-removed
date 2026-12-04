@@ -877,8 +877,11 @@ pref("javascript.options.discardSystemSource", false);
 pref("javascript.options.mem.max", -1);
 
 
+
 pref("javascript.options.mem.nursery.min_kb", 256);
 pref("javascript.options.mem.nursery.max_kb", 65536);
+pref("javascript.options.mem.worker.nursery.min_kb", 256);
+pref("javascript.options.mem.worker.nursery.max_kb", 65536);
 
 
 pref("javascript.options.mem.gc_per_zone", true);
