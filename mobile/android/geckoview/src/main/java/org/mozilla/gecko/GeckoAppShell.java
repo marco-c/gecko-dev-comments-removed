@@ -857,7 +857,8 @@ public class GeckoAppShell {
 
   
   
-  @WrapForJNI(calledFrom = "gecko", exceptionMode = "nsresult")
+  
+  @WrapForJNI(calledFrom = "any", exceptionMode = "nsresult")
   private static String[] getDNSServers() {
     ensureConnectivityManager();
     final Network net = sConnectivityManager.getActiveNetwork();

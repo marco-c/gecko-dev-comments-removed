@@ -37,6 +37,8 @@ user_pref("browser.search.region", "US");
 
 user_pref("doh-rollout.enabled", false);
 
+user_pref("network.trr.ddr.enabled", false);
+
 
 
 
