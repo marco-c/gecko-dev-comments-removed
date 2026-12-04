@@ -16,6 +16,11 @@ AddonTestUtils.usePrivilegedSignatures = false;
 ExtensionTestUtils.init(this);
 
 add_setup(async function setup() {
+  
+  Services.prefs.setStringPref("extensions.guards.fxa", "");
+  registerCleanupFunction(() =>
+    Services.prefs.clearUserPref("extensions.guards.fxa")
+  );
   await AddonTestUtils.promiseStartupManager();
 });
 
