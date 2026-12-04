@@ -996,6 +996,16 @@ nsresult BrowserChild::UpdateRemotePrintSettings(
 
   bc->PreOrderWalk([&](BrowsingContext* aBc) {
     if (nsCOMPtr<nsIDocShell> inProcess = aBc->GetDocShell()) {
+      if (aBc != bc) {
+        
+        
+        Element* embedder = aBc->GetEmbedderElement();
+        nsIFrame* frame = embedder ? embedder->GetPrimaryFrame() : nullptr;
+        if (!frame || !frame->IsSubDocumentFrame() ||
+            !frame->StyleVisibility()->IsVisible()) {
+          return BrowsingContext::WalkFlag::Skip;
+        }
+      }
       nsCOMPtr<nsIDocumentViewer> viewer;
       inProcess->GetDocViewer(getter_AddRefs(viewer));
       if (NS_WARN_IF(!viewer)) {
