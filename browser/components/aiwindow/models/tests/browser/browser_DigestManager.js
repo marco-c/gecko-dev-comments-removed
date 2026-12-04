@@ -72,6 +72,10 @@ async function resetStore() {
 }
 
 add_setup(async function setup() {
+  
+  await SpecialPowers.pushPrefEnv({
+    set: [["browser.smartwindow.aitab.enabled", true]],
+  });
   registerCleanupFunction(resetStore);
   await resetStore();
 });
