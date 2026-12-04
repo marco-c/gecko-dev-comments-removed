@@ -107,7 +107,9 @@ async function startPortalMock(aInterfaceName) {
   }, "waiting for dbusmock");
 
   registerCleanupFunction(async function () {
-    await DBUS_MOCK.kill();
+    
+    
+    await DBUS_MOCK.kill(0);
     
     
     
