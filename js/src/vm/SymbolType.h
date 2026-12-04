@@ -139,10 +139,12 @@ class Symbol : public js::gc::CellWithTenuredGCPointer<js::gc::TenuredCell,
   
   
   
+  
   bool isInterestingSymbol() const {
     return code_ == SymbolCode::toStringTag ||
            code_ == SymbolCode::toPrimitive ||
-           code_ == SymbolCode::isConcatSpreadable;
+           code_ == SymbolCode::isConcatSpreadable ||
+           code_ == SymbolCode::hasInstance;
   }
 
   
