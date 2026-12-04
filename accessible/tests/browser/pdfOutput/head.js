@@ -84,6 +84,8 @@ async function assertPdfUsesTestFont(pdf) {
 
 
 
+
+
 function simplifyStructTree(root, contentItems, annotations) {
   const structIds = new Map();
   const nodesWithHeaders = [];
@@ -91,7 +93,7 @@ function simplifyStructTree(root, contentItems, annotations) {
     if (node.type == "content") {
       
       
-      node.content = [];
+      node.content = "";
       let inMarked = false;
       for (const item of contentItems) {
         if (item.type == "beginMarkedContentProps" && item.id == node.id) {
@@ -102,13 +104,14 @@ function simplifyStructTree(root, contentItems, annotations) {
           continue;
         }
         if (item.str) {
-          node.content.push(item.str);
+          node.content += item.str;
           continue;
         }
         if (item.type == "endMarkedContent") {
           break;
         }
       }
+      node.content = node.content.trim();
       delete node.type;
       delete node.id;
     } else if (node.type == "annotation") {

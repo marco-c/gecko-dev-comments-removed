@@ -245,19 +245,28 @@ async function getSpanBox(browser, text, pageNumber = 1) {
         "The text layer must be displayed"
       );
 
-      let targetSpan = null;
-      for (const span of document.querySelectorAll(
-        `.page[data-page-number='${number}'] .textLayer span`
-      )) {
-        if (span.innerText.includes(text)) {
-          targetSpan = span;
+      
+      
+      const walker = document.createTreeWalker(
+        document.querySelector(
+          `.page[data-page-number='${number}'] .textLayer`
+        ),
+        content.NodeFilter.SHOW_TEXT
+      );
+      let range = null;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const start = node.data.indexOf(text);
+        if (start !== -1) {
+          range = document.createRange();
+          range.setStart(node, start);
+          range.setEnd(node, start + text.length);
           break;
         }
       }
 
-      Assert.ok(!!targetSpan, `document must have a span containing '${text}'`);
+      Assert.ok(!!range, `document must have a span containing '${text}'`);
 
-      const { x, y, width, height } = targetSpan.getBoundingClientRect();
+      const { x, y, width, height } = range.getBoundingClientRect();
       return { x, y, width, height };
     }
   );
