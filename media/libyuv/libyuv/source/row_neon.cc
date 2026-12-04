@@ -17,6 +17,13 @@ extern "C" {
 #endif
 
 
+
+
+
+
+
+
+
 #if !defined(LIBYUV_DISABLE_NEON) && defined(__ARM_NEON__) && \
     !defined(__aarch64__)
 
@@ -1670,8 +1677,8 @@ void YUY2ToNVUVRow_NEON(const uint8_t* src_yuy2,
         "+r"(dst_uv),       // %2
         "+r"(width)         // %3
       :
-      : "cc", "memory", "d0", "d1", "d2", "d3", "d4", "d5", "d6",
-        "d7"  // Clobber List
+      : "memory", "cc", "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8",
+        "d9"  // Clobber List
   );
 }
 
@@ -2981,8 +2988,8 @@ void ARGBSepiaRow_NEON(uint8_t* dst_argb, int width) {
       : "+r"(dst_argb),  // %0
         "+r"(width)      // %1
       :
-      : "cc", "memory", "q0", "q1", "q2", "q3", "q10", "q11", "q12", "q13",
-        "q14", "q15");
+      : "memory", "cc", "q0", "q1", "q2", "q3", "q8", "q10", "q11", "q12",
+        "q13", "q14", "q15");
 }
 
 
@@ -3366,16 +3373,21 @@ void HalfFloatRow_NEON(const uint16_t* src,
       "vmul.f32    q9, q9, %y3                   \n"
       "vmul.f32    q10, q10, %y3                 \n"
       "vmul.f32    q11, q11, %y3                 \n"
+      "vmul.f32    q8, q8, %y4                   \n"  
+      "vmul.f32    q9, q9, %y4                   \n"
+      "vmul.f32    q10, q10, %y4                 \n"
+      "vmul.f32    q11, q11, %y4                 \n"
       "vqshrn.u32  d0, q8, #13                   \n"  
       "vqshrn.u32  d1, q9, #13                   \n"
       "vqshrn.u32  d2, q10, #13                  \n"
       "vqshrn.u32  d3, q11, #13                  \n"
       "vst1.16     {q0, q1}, [%1]!               \n"  
       "bgt         1b                            \n"
-      : "+r"(src),                      // %0
-        "+r"(dst),                      // %1
-        "+r"(width)                     // %2
-      : "w"(scale * 1.9259299444e-34f)  // %3
+      : "+r"(src),              // %0
+        "+r"(dst),              // %1
+        "+r"(width)             // %2
+      : "w"(scale),             // %3
+        "w"(1.9259299444e-34f)  // %4  2^-112, see HalfFloatRow_C
       : "cc", "memory", "q0", "q1", "q8", "q9", "q10", "q11");
 }
 

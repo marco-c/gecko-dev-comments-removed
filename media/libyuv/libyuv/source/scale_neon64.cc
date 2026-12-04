@@ -18,6 +18,13 @@ extern "C" {
 #endif
 
 
+
+
+
+
+
+
+
 #if !defined(LIBYUV_DISABLE_NEON) && defined(__aarch64__)
 
 
@@ -431,8 +438,8 @@ void ScaleRowDown38_3_Box_NEON(const uint8_t* src_ptr,
         [tblArray2] "r"(kScaleRowDown38_3_BoxIndices2),  
         [tblArray3] "r"(kScaleRowDown38_3_BoxIndices3),  
         [tblArray4] "r"(kScaleRowDown38_NarrowIndices)   
-      : "memory", "cc", "v0", "v1", "v2", "v3", "v4", "v20", "v21", "22", "23",
-        "24", "v27", "v28", "v29", "v30", "v31");
+      : "memory", "cc", "v0", "v1", "v2", "v3", "v4", "v20", "v21", "v22",
+        "v23", "v24", "v25", "v27", "v28", "v29", "v30", "v31");
 }
 
 static const uvec8 kScaleRowDown38_2_BoxIndices1[] = {
@@ -721,7 +728,7 @@ void ScaleRowUp2_Linear_16_NEON(const uint16_t* src_ptr,
         "+r"(dst_ptr),   // %2
         "+r"(dst_width)  // %3
       :
-      : "memory", "cc", "v0", "v1", "v2", "v31"  // Clobber List
+      : "memory", "cc", "v0", "v1", "v2", "v3", "v4", "v5", "v31"  // Clobber List
   );
 }
 
@@ -1006,9 +1013,9 @@ void ScaleAddRow_NEON(const uint8_t* src_ptr,
 }
 
 #define SCALE_FILTER_COLS_STEP_ADDR                         \
-  "lsr        %[tmp_offset], %x[x], #16                 \n" \
+  "sbfx       %[tmp_offset], %x[x], #16, #16            \n" \
   "add        %[tmp_ptr], %[src_ptr], %[tmp_offset]     \n" \
-  "add        %x[x], %x[x], %x[dx]                      \n"
+  "add        %w[x], %w[x], %w[dx]                      \n"
 
 
 
@@ -1544,7 +1551,39 @@ void ScaleUVRowDownEven_NEON(const uint8_t* src_ptr,
       : "memory", "cc", "v0", "v1", "v2", "v3");
 }
 
-#endif  
+
+
+void ScaleUVAddCols3_NEON(int dst_width,
+                          int scaleval,
+                          const uint16_t* src_uv,
+                          uint8_t* dst_uv) {
+  asm volatile(
+      "dup         v6.8h, %w[scaleval]           \n"
+      "1:                                        \n"
+      "ld3         {v0.4s, v1.4s, v2.4s}, [%[src_uv]], #48 \n"
+      "ld3         {v3.4s, v4.4s, v5.4s}, [%[src_uv]], #48 \n"
+      "subs        %w[dst_width], %w[dst_width], #8 \n"
+      "add         v0.8h, v0.8h, v1.8h           \n"
+      "add         v3.8h, v3.8h, v4.8h           \n"
+      "add         v0.8h, v0.8h, v2.8h           \n"
+      "add         v3.8h, v3.8h, v5.8h           \n"
+      "umull       v1.4s, v0.4h, v6.4h           \n"
+      "umull2      v2.4s, v0.8h, v6.8h           \n"
+      "umull       v4.4s, v3.4h, v6.4h           \n"
+      "umull2      v5.4s, v3.8h, v6.8h           \n"
+      "uzp2        v0.8h, v1.8h, v2.8h           \n"
+      "uzp2        v3.8h, v4.8h, v5.8h           \n"
+      "uzp1        v0.16b, v0.16b, v3.16b        \n"
+      "st1         {v0.16b}, [%[dst_uv]], #16    \n"
+      "b.gt        1b                            \n"
+      : [src_uv] "+r"(src_uv),       
+        [dst_uv] "+r"(dst_uv),       
+        [dst_width] "+r"(dst_width)  
+      : [scaleval] "r"(scaleval)     
+      : "memory", "cc", "v0", "v1", "v2", "v3", "v4", "v5", "v6");
+}
+
+#endif
 
 #ifdef __cplusplus
 }  

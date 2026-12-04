@@ -80,9 +80,7 @@ MJpegDecoder::MJpegDecoder()
   decompress_struct_->err = jpeg_std_error(&error_mgr_->base);
   
   error_mgr_->base.error_exit = &ErrorHandler;
-#ifndef DEBUG_MJPEG
   error_mgr_->base.output_message = &OutputHandler;
-#endif
 #endif
   decompress_struct_->client_data = NULL;
   source_mgr_->init_source = &init_source;
@@ -129,7 +127,11 @@ bool MJpegDecoder::LoadFrame(const uint8_t* src, size_t src_len) {
   AllocOutputBuffers(GetNumComponents());
   for (int i = 0; i < num_outbufs_; ++i) {
     int scanlines_size = GetComponentScanlinesPerImcuRow(i);
-    if (scanlines_sizes_[i] != scanlines_size) {
+    
+    
+    
+    bool scanlines_changed = scanlines_sizes_[i] != scanlines_size;
+    if (scanlines_changed) {
       free(scanlines_[i]);
       scanlines_[i] =
           static_cast<uint8_t**>(malloc(scanlines_size * sizeof(uint8_t*)));
@@ -149,7 +151,7 @@ bool MJpegDecoder::LoadFrame(const uint8_t* src, size_t src_len) {
     
     
     int databuf_size = scanlines_size * databuf_stride;
-    if (databuf_strides_[i] != databuf_stride) {
+    if (scanlines_changed || databuf_strides_[i] != databuf_stride) {
       free(databuf_[i]);
       databuf_[i] = static_cast<uint8_t*>(malloc(databuf_size));
       databuf_strides_[i] = databuf_stride;
@@ -272,7 +274,9 @@ bool MJpegDecoder::DecodeToBuffers(uint8_t** planes,
   
   
   
+  
   int skip = (GetHeight() - dst_height) / 2;
+  skip -= skip % decompress_struct_->max_v_samp_factor;
   if (skip > 0) {
     
     
@@ -290,19 +294,23 @@ bool MJpegDecoder::DecodeToBuffers(uint8_t** planes,
         FinishDecode();
         return false;
       }
+      
+      int image_lines_to_copy = GetImageScanlinesPerImcuRow() - skip;
+      if (image_lines_to_copy > lines_left) {
+        image_lines_to_copy = lines_left;
+      }
       for (int i = 0; i < num_outbufs_; ++i) {
-        
         assert(skip % GetVertSubSampFactor(i) == 0);
         int rows_to_skip = DivideAndRoundDown(skip, GetVertSubSampFactor(i));
         int scanlines_to_copy =
-            GetComponentScanlinesPerImcuRow(i) - rows_to_skip;
+            DivideAndRoundUp(image_lines_to_copy, GetVertSubSampFactor(i));
         int data_to_skip = rows_to_skip * GetComponentStride(i);
         CopyPlane(databuf_[i] + data_to_skip, GetComponentStride(i), planes[i],
                   GetComponentWidth(i), GetComponentWidth(i),
                   scanlines_to_copy);
         planes[i] += scanlines_to_copy * GetComponentWidth(i);
       }
-      lines_left -= (GetImageScanlinesPerImcuRow() - skip);
+      lines_left -= image_lines_to_copy;
     }
   }
 
@@ -360,7 +368,11 @@ bool MJpegDecoder::DecodeToCallback(CallbackFunction fn,
   SetScanlinePointers(databuf_);
   int lines_left = dst_height;
   
+  
+  
+  
   int skip = (GetHeight() - dst_height) / 2;
+  skip -= skip % decompress_struct_->max_v_samp_factor;
   if (skip > 0) {
     while (skip >= GetImageScanlinesPerImcuRow()) {
       if (!DecodeImcuRow()) {
@@ -376,7 +388,6 @@ bool MJpegDecoder::DecodeToCallback(CallbackFunction fn,
         return false;
       }
       for (int i = 0; i < num_outbufs_; ++i) {
-        
         assert(skip % GetVertSubSampFactor(i) == 0);
         int rows_to_skip = DivideAndRoundDown(skip, GetVertSubSampFactor(i));
         int data_to_skip = rows_to_skip * GetComponentStride(i);
@@ -384,7 +395,11 @@ bool MJpegDecoder::DecodeToCallback(CallbackFunction fn,
         
         databuf_[i] += data_to_skip;
       }
+      
       int scanlines_to_copy = GetImageScanlinesPerImcuRow() - skip;
+      if (scanlines_to_copy > lines_left) {
+        scanlines_to_copy = lines_left;
+      }
       (*fn)(opaque, databuf_, databuf_strides_, scanlines_to_copy);
       
       for (int i = 0; i < num_outbufs_; ++i) {
@@ -468,12 +483,11 @@ void ErrorHandler(j_common_ptr cinfo) {
   longjmp(mgr->setjmp_buffer, 1);
 }
 
-#ifndef DEBUG_MJPEG
 
 void OutputHandler(j_common_ptr cinfo) {
   (void)cinfo;
 }
-#endif
+
 #endif  
 
 void MJpegDecoder::AllocOutputBuffers(int num_outbufs) {

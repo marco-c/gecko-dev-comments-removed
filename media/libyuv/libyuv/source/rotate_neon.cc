@@ -16,6 +16,13 @@ namespace libyuv {
 extern "C" {
 #endif
 
+
+
+
+
+
+
+
 #if !defined(LIBYUV_DISABLE_NEON) && defined(__ARM_NEON__) && \
     !defined(__aarch64__)
 
@@ -171,45 +178,306 @@ void TransposeUVWx8_NEON(const uint8_t* src,
 }
 
 
-void Transpose4x4_32_NEON(const uint8_t* src,
+
+void TransposeWx4_32_NEON(const uint8_t* src,
                           int src_stride,
                           uint8_t* dst,
                           int dst_stride,
                           int width) {
-  const uint8_t* src1 = src + src_stride;
-  const uint8_t* src2 = src1 + src_stride;
-  const uint8_t* src3 = src2 + src_stride;
-  uint8_t* dst1 = dst + dst_stride;
-  uint8_t* dst2 = dst1 + dst_stride;
-  uint8_t* dst3 = dst2 + dst_stride;
+  const ptrdiff_t s = src_stride;
+  const uint8_t* src1 = src + s;
+  const uint8_t* src2 = src1 + s;
+  const uint8_t* src3 = src2 + s;
+  const ptrdiff_t d = dst_stride;
+  uint8_t* dst1 = dst + d;
+  uint8_t* dst2 = dst1 + d;
+  uint8_t* dst3 = dst2 + d;
   asm volatile(
+      "subs        %8, %8, #4                    \n"
+      "blt         2f                            \n"
+
       
-      "1:          \n"
+      "1:                                        \n"
       "vld4.32     {d0[0], d2[0], d4[0], d6[0]}, [%0], %9 \n"
       "vld4.32     {d0[1], d2[1], d4[1], d6[1]}, [%1], %9 \n"
       "vld4.32     {d1[0], d3[0], d5[0], d7[0]}, [%2], %9 \n"
       "vld4.32     {d1[1], d3[1], d5[1], d7[1]}, [%3], %9 \n"
-      "subs        %8, %8, #4                    \n"  
+      "subs        %8, %8, #4                    \n"
       "vst1.8      {q0}, [%4]!                   \n"
       "vst1.8      {q1}, [%5]!                   \n"
       "vst1.8      {q2}, [%6]!                   \n"
       "vst1.8      {q3}, [%7]!                   \n"
-      "bgt         1b                            \n"
+      "bge         1b                            \n"
 
-      : "+r"(src),                      // %0
-        "+r"(src1),                     // %1
-        "+r"(src2),                     // %2
-        "+r"(src3),                     // %3
-        "+r"(dst),                      // %4
-        "+r"(dst1),                     // %5
-        "+r"(dst2),                     // %6
-        "+r"(dst3),                     // %7
-        "+r"(width)                     // %8
-      : "r"((ptrdiff_t)src_stride * 4)  // %9
+      "2:                                        \n"
+      "adds        %8, %8, #4                    \n"
+      "beq         5f                            \n"
+
+      
+      "vld4.32     {d0[0], d2[0], d4[0], d6[0]}, [%0] \n"
+      "cmp         %8, #2                        \n"
+      "blt         4f                            \n"
+      "vld4.32     {d0[1], d2[1], d4[1], d6[1]}, [%1] \n"
+      "bgt         3f                            \n"
+      "vst1.32     {d0}, [%4]                    \n"
+      "vst1.32     {d2}, [%5]                    \n"
+      "vst1.32     {d4}, [%6]                    \n"
+      "vst1.32     {d6}, [%7]                    \n"
+      "b           5f                            \n"
+
+      "3:                                        \n"
+      "vld4.32     {d1[0], d3[0], d5[0], d7[0]}, [%2] \n"
+      "vst1.32     {d0}, [%4]!                   \n"
+      "vst1.32     {d2}, [%5]!                   \n"
+      "vst1.32     {d4}, [%6]!                   \n"
+      "vst1.32     {d6}, [%7]!                   \n"
+      "vst1.32     {d1[0]}, [%4]                 \n"
+      "vst1.32     {d3[0]}, [%5]                 \n"
+      "vst1.32     {d5[0]}, [%6]                 \n"
+      "vst1.32     {d7[0]}, [%7]                 \n"
+      "b           5f                            \n"
+
+      "4:                                        \n"
+      "vst1.32     {d0[0]}, [%4]                 \n"
+      "vst1.32     {d2[0]}, [%5]                 \n"
+      "vst1.32     {d4[0]}, [%6]                 \n"
+      "vst1.32     {d6[0]}, [%7]                 \n"
+      "5:                                        \n"
+      : "+r"(src),   // %0
+        "+r"(src1),  // %1
+        "+r"(src2),  // %2
+        "+r"(src3),  // %3
+        "+r"(dst),   // %4
+        "+r"(dst1),  // %5
+        "+r"(dst2),  // %6
+        "+r"(dst3),  // %7
+        "+r"(width)  // %8
+      : "r"(s * 4)   // %9
       : "memory", "cc", "q0", "q1", "q2", "q3");
 }
 
-#endif  
+void TransposeWxH_32_NEON(const uint8_t* src,
+                          int src_stride,
+                          uint8_t* dst,
+                          int dst_stride,
+                          int width,
+                          int height) {
+  const ptrdiff_t d = dst_stride;
+  while (width >= 4) {
+    TransposeWx4_32_NEON(src, src_stride, dst, dst_stride, height);
+    src += 16;
+    dst += 4 * d;
+    width -= 4;
+  }
+  if (width == 3) {
+    const ptrdiff_t s = src_stride;
+    const uint8_t* src1 = src + s;
+    const uint8_t* src2 = src1 + s;
+    const uint8_t* src3 = src2 + s;
+    uint8_t* dst1 = dst + d;
+    uint8_t* dst2 = dst1 + d;
+    asm volatile(
+        "subs        %7, %7, #4                    \n"
+        "blt         2f                            \n"
+        "1:                                        \n"
+        "vld3.32     {d0[0], d2[0], d4[0]}, [%0], %8 \n"
+        "vld3.32     {d0[1], d2[1], d4[1]}, [%1], %8 \n"
+        "vld3.32     {d1[0], d3[0], d5[0]}, [%2], %8 \n"
+        "vld3.32     {d1[1], d3[1], d5[1]}, [%3], %8 \n"
+        "subs        %7, %7, #4                    \n"
+        "vst1.8      {q0}, [%4]!                   \n"
+        "vst1.8      {q1}, [%5]!                   \n"
+        "vst1.8      {q2}, [%6]!                   \n"
+        "bge         1b                            \n"
+        "2:                                        \n"
+        "adds        %7, %7, #4                    \n"
+        "beq         5f                            \n"
+        "vld3.32     {d0[0], d2[0], d4[0]}, [%0]   \n"
+        "cmp         %7, #2                        \n"
+        "blt         4f                            \n"
+        "vld3.32     {d0[1], d2[1], d4[1]}, [%1]   \n"
+        "bgt         3f                            \n"
+        "vst1.32     {d0}, [%4]                    \n"
+        "vst1.32     {d2}, [%5]                    \n"
+        "vst1.32     {d4}, [%6]                    \n"
+        "b           5f                            \n"
+        "3:                                        \n"
+        "vld3.32     {d1[0], d3[0], d5[0]}, [%2]   \n"
+        "vst1.32     {d0}, [%4]!                   \n"
+        "vst1.32     {d2}, [%5]!                   \n"
+        "vst1.32     {d4}, [%6]!                   \n"
+        "vst1.32     {d1[0]}, [%4]                 \n"
+        "vst1.32     {d3[0]}, [%5]                 \n"
+        "vst1.32     {d5[0]}, [%6]                 \n"
+        "b           5f                            \n"
+        "4:                                        \n"
+        "vst1.32     {d0[0]}, [%4]                 \n"
+        "vst1.32     {d2[0]}, [%5]                 \n"
+        "vst1.32     {d4[0]}, [%6]                 \n"
+        "5:                                        \n"
+        : "+r"(src),    // %0
+          "+r"(src1),   // %1
+          "+r"(src2),   // %2
+          "+r"(src3),   // %3
+          "+r"(dst),    // %4
+          "+r"(dst1),   // %5
+          "+r"(dst2),   // %6
+          "+r"(height)  // %7
+        : "r"(s * 4)    // %8
+        : "memory", "cc", "q0", "q1", "q2");
+  } else if (width == 2) {
+    const ptrdiff_t s = src_stride;
+    const uint8_t* src1 = src + s;
+    const uint8_t* src2 = src1 + s;
+    const uint8_t* src3 = src2 + s;
+    uint8_t* dst1 = dst + d;
+    asm volatile(
+        "subs        %6, %6, #4                    \n"
+        "blt         2f                            \n"
+        "1:                                        \n"
+        "vld2.32     {d0[0], d2[0]}, [%0], %7      \n"
+        "vld2.32     {d0[1], d2[1]}, [%1], %7      \n"
+        "vld2.32     {d1[0], d3[0]}, [%2], %7      \n"
+        "vld2.32     {d1[1], d3[1]}, [%3], %7      \n"
+        "subs        %6, %6, #4                    \n"
+        "vst1.8      {q0}, [%4]!                   \n"
+        "vst1.8      {q1}, [%5]!                   \n"
+        "bge         1b                            \n"
+        "2:                                        \n"
+        "adds        %6, %6, #4                    \n"
+        "beq         5f                            \n"
+        "vld2.32     {d0[0], d2[0]}, [%0]          \n"
+        "cmp         %6, #2                        \n"
+        "blt         4f                            \n"
+        "vld2.32     {d0[1], d2[1]}, [%1]          \n"
+        "bgt         3f                            \n"
+        "vst1.32     {d0}, [%4]                    \n"
+        "vst1.32     {d2}, [%5]                    \n"
+        "b           5f                            \n"
+        "3:                                        \n"
+        "vld2.32     {d1[0], d3[0]}, [%2]          \n"
+        "vst1.32     {d0}, [%4]!                   \n"
+        "vst1.32     {d2}, [%5]!                   \n"
+        "vst1.32     {d1[0]}, [%4]                 \n"
+        "vst1.32     {d3[0]}, [%5]                 \n"
+        "b           5f                            \n"
+        "4:                                        \n"
+        "vst1.32     {d0[0]}, [%4]                 \n"
+        "vst1.32     {d2[0]}, [%5]                 \n"
+        "5:                                        \n"
+        : "+r"(src),    // %0
+          "+r"(src1),   // %1
+          "+r"(src2),   // %2
+          "+r"(src3),   // %3
+          "+r"(dst),    // %4
+          "+r"(dst1),   // %5
+          "+r"(height)  // %6
+        : "r"(s * 4)    // %7
+        : "memory", "cc", "q0", "q1");
+  } else if (width == 1) {
+    const ptrdiff_t s = src_stride;
+    const uint8_t* src1 = src + s;
+    const uint8_t* src2 = src1 + s;
+    const uint8_t* src3 = src2 + s;
+    asm volatile(
+        "subs        %5, %5, #4                    \n"
+        "blt         2f                            \n"
+        "1:                                        \n"
+        "vld1.32     {d0[0]}, [%0], %6             \n"
+        "vld1.32     {d0[1]}, [%1], %6             \n"
+        "vld1.32     {d1[0]}, [%2], %6             \n"
+        "vld1.32     {d1[1]}, [%3], %6             \n"
+        "subs        %5, %5, #4                    \n"
+        "vst1.8      {q0}, [%4]!                   \n"
+        "bge         1b                            \n"
+        "2:                                        \n"
+        "adds        %5, %5, #4                    \n"
+        "beq         5f                            \n"
+        "vld1.32     {d0[0]}, [%0]                 \n"
+        "cmp         %5, #2                        \n"
+        "blt         4f                            \n"
+        "vld1.32     {d0[1]}, [%1]                 \n"
+        "bgt         3f                            \n"
+        "vst1.32     {d0}, [%4]                    \n"
+        "b           5f                            \n"
+        "3:                                        \n"
+        "vld1.32     {d1[0]}, [%2]                 \n"
+        "vst1.32     {d0}, [%4]!                   \n"
+        "vst1.32     {d1[0]}, [%4]                 \n"
+        "b           5f                            \n"
+        "4:                                        \n"
+        "vst1.32     {d0[0]}, [%4]                 \n"
+        "5:                                        \n"
+        : "+r"(src),    // %0
+          "+r"(src1),   // %1
+          "+r"(src2),   // %2
+          "+r"(src3),   // %3
+          "+r"(dst),    // %4
+          "+r"(height)  // %5
+        : "r"(s * 4)    // %6
+        : "memory", "cc", "q0");
+  }
+}
+
+void TransposeWx8_16_NEON(const uint16_t* src,
+                          int src_stride,
+                          uint16_t* dst,
+                          int dst_stride,
+                          int width) {
+  const ptrdiff_t s = (ptrdiff_t)src_stride * 2;
+  const ptrdiff_t d = (ptrdiff_t)dst_stride * 2;
+  const uint8_t* temp;
+  asm volatile(
+      "1:                                          \n"
+      "mov         %[temp], %[src]                 \n"
+      "vld1.8      {q0}, [%[temp]], %[s]           \n"
+      "vld1.8      {q1}, [%[temp]], %[s]           \n"
+      "vld1.8      {q2}, [%[temp]], %[s]           \n"
+      "vld1.8      {q3}, [%[temp]], %[s]           \n"
+      "vld1.8      {q8}, [%[temp]], %[s]           \n"
+      "vld1.8      {q9}, [%[temp]], %[s]           \n"
+      "vld1.8      {q10}, [%[temp]], %[s]          \n"
+      "vld1.8      {q11}, [%[temp]]                \n"
+      "add         %[src], %[src], #16             \n"
+
+      
+      "vtrn.16     q0, q1                          \n"
+      "vtrn.16     q2, q3                          \n"
+      "vtrn.16     q8, q9                          \n"
+      "vtrn.16     q10, q11                        \n"
+
+      
+      "vtrn.32     q0, q2                          \n"
+      "vtrn.32     q1, q3                          \n"
+      "vtrn.32     q8, q10                         \n"
+      "vtrn.32     q9, q11                         \n"
+
+      
+      "vswp        d1, d16                         \n"
+      "vswp        d3, d18                         \n"
+      "vswp        d5, d20                         \n"
+      "vswp        d7, d22                         \n"
+
+      "subs        %[w], %[w], #8                  \n"
+      "vst1.8      {q0}, [%[dst]], %[d]            \n"
+      "vst1.8      {q1}, [%[dst]], %[d]            \n"
+      "vst1.8      {q2}, [%[dst]], %[d]            \n"
+      "vst1.8      {q3}, [%[dst]], %[d]            \n"
+      "vst1.8      {q8}, [%[dst]], %[d]            \n"
+      "vst1.8      {q9}, [%[dst]], %[d]            \n"
+      "vst1.8      {q10}, [%[dst]], %[d]           \n"
+      "vst1.8      {q11}, [%[dst]], %[d]           \n"
+      "bgt         1b                              \n"
+      : [src] "+r"(src),    
+        [dst] "+r"(dst),    
+        [w] "+r"(width),    
+        [temp] "=&r"(temp)  
+      : [s] "r"(s),         
+        [d] "r"(d)          
+      : "memory", "cc", "q0", "q1", "q2", "q3", "q8", "q9", "q10", "q11");
+}
+
+#endif
 
 #ifdef __cplusplus
 }  

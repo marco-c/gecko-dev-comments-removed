@@ -74,6 +74,10 @@ static const int kCpuHasWASM = 0x40;
 static const int kCpuHasWASMSIMD = 0x100;
 
 
+static const int kCpuHasHexagon = 0x80;
+static const int kCpuHasHVX = 0x100;
+
+
 
 LIBYUV_API
 int InitCpuFlags(void);

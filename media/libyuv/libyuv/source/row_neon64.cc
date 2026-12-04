@@ -21,6 +21,13 @@ extern "C" {
 
 
 
+
+
+
+
+
+
+
 #if !defined(LIBYUV_DISABLE_NEON) && defined(__aarch64__)
 
 
@@ -2148,7 +2155,7 @@ void ARGB1555ToARGBRow_NEON(const uint8_t* src_argb1555,
         "+r"(dst_argb),      // %1
         "+r"(width)          // %2
       :
-      : "cc", "memory", "v0", "v1", "v2", "v3", "v29"  // Clobber List
+      : "memory", "cc", "v0", "v1", "v2", "v3", "v4", "v29"  // Clobber List
   );
 }
 
@@ -3489,7 +3496,8 @@ void ARGB4444ToYRow_NEON(const uint8_t* src_argb4444,
         "+r"(dst_y),         // %1
         "+r"(width)          // %2
       :
-      : "cc", "memory", "v0", "v1", "v2", "v3", "v24", "v25", "v26", "v27");
+      : "memory", "cc", "v0", "v1", "v2", "v3", "v16", "v17", "v24", "v25",
+        "v26", "v27");
 }
 
 
@@ -4763,16 +4771,21 @@ void HalfFloatRow_NEON(const uint16_t* src,
       "fmul        v4.4s, v4.4s, %3.s[0]         \n"
       "fmul        v3.4s, v3.4s, %3.s[0]         \n"
       "fmul        v5.4s, v5.4s, %3.s[0]         \n"
+      "fmul        v2.4s, v2.4s, %4.s[0]         \n"  
+      "fmul        v4.4s, v4.4s, %4.s[0]         \n"
+      "fmul        v3.4s, v3.4s, %4.s[0]         \n"
+      "fmul        v5.4s, v5.4s, %4.s[0]         \n"
       "uqshrn      v0.4h, v2.4s, #13             \n"  
       "uqshrn      v1.4h, v4.4s, #13             \n"
       "uqshrn2     v0.8h, v3.4s, #13             \n"
       "uqshrn2     v1.8h, v5.4s, #13             \n"
       "stp         q0, q1, [%1], #32             \n"  
       "b.gt        1b                            \n"
-      : "+r"(src),                      // %0
-        "+r"(dst),                      // %1
-        "+r"(width)                     // %2
-      : "w"(scale * 1.9259299444e-34f)  // %3
+      : "+r"(src),              // %0
+        "+r"(dst),              // %1
+        "+r"(width)             // %2
+      : "w"(scale),             // %3
+        "w"(1.9259299444e-34f)  // %4  2^-112, see HalfFloatRow_C
       : "cc", "memory", "v0", "v1", "v2", "v3", "v4", "v5");
 }
 
@@ -4828,8 +4841,8 @@ void ConvertFP16ToFP32Column_NEON(const uint16_t* src,
                                   float* dst,
                                   int width) {
   asm volatile(
-      "cmp         %w2, #8                       \n"  
-      "b.lo        2f                            \n"
+      "subs        %w2, %w2, #8                  \n"  
+      "b.lt        2f                            \n"
       "1:          \n"
       "ld1         {v0.h}[0], [%0], %3           \n"  
       "ld1         {v0.h}[1], [%0], %3           \n"
@@ -4844,15 +4857,16 @@ void ConvertFP16ToFP32Column_NEON(const uint16_t* src,
       "fcvtl       v2.4s, v0.4h                  \n"  
       "fcvtl       v3.4s, v1.4h                  \n"  
       "stp         q2, q3, [%1], #32             \n"  
-      "b.gt        1b                            \n"
-      "cmp         %w2, #1                       \n"  
-      "b.lo        3f                            \n"
+      "b.ge        1b                            \n"
       "2:          \n"
+      "adds        %w2, %w2, #8                  \n"  
+      "b.eq        3f                            \n"
+      "4:          \n"
       "ld1         {v1.h}[0], [%0], %3           \n"  
       "subs        %w2, %w2, #1                  \n"  
       "fcvtl       v2.4s, v1.4h                  \n"  
       "str         s2, [%1], #4                  \n"  
-      "b.gt        2b                            \n"
+      "b.gt        4b                            \n"
       "3:          \n"
       : "+r"(src),                      // %0
         "+r"(dst),                      // %1

@@ -8,6 +8,7 @@
 
 
 
+#include "libyuv/compare_row.h"
 #include "libyuv/row.h"
 #include "libyuv/row_sve.h"
 
@@ -15,6 +16,13 @@
 namespace libyuv {
 extern "C" {
 #endif
+
+
+
+
+
+
+
 
 #if !defined(LIBYUV_DISABLE_SME) && defined(CLANG_HAS_SME) && \
     defined(__aarch64__)
@@ -1114,6 +1122,25 @@ __arm_locally_streaming void ARGBToYMatrixRow_SME(
     const struct ArgbConstants* c) {
   ARGBToYMatrixRow_SVE_SC(src_argb, dst_y, width, c);
 }
+
+#ifdef HAS_SSIM4X4ROW_SME
+__arm_locally_streaming void Ssim4x4Row_SME(const uint8_t* src_a,
+                                            int stride_a,
+                                            const uint8_t* src_b,
+                                            int stride_b,
+                                            uint32_t* dst,
+                                            int width) {
+  Ssim4x4Row_SVE_SC(src_a, stride_a, src_b, stride_b, dst, width);
+}
+#endif  
+
+#ifdef HAS_SSIMWINDOWROW_SME
+__arm_locally_streaming float SsimWindowRow_SME(const uint32_t* row0,
+                                                const uint32_t* row1,
+                                                int num_windows) {
+  return SsimWindowRow_SVE_SC(row0, row1, num_windows);
+}
+#endif  
 
 #endif  
         
