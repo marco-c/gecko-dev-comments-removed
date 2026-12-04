@@ -3653,9 +3653,17 @@ static TextRenderedRun::GeometryFlags TextRenderedRunFlagsForBBoxContribution(
   if (aBBoxFlags.contains(SVGBBoxFlag::IncludeFillGeometry)) {
     flags += TextRenderedRun::GeometryFlag::IncludeFill;
   }
-  if (aBBoxFlags.contains(SVGBBoxFlag::IncludeStrokeGeometry) ||
-      (aBBoxFlags.contains(SVGBBoxFlag::IncludeStroke) &&
-       SVGUtils::HasStroke(aRun.mFrame))) {
+  if ((aBBoxFlags.contains(SVGBBoxFlag::IncludeStrokeGeometry) ||
+       (aBBoxFlags.contains(SVGBBoxFlag::IncludeStroke) &&
+        SVGUtils::HasStroke(aRun.mFrame))) &&
+      
+      
+      
+      
+      
+      
+      !(aBBoxFlags.contains(SVGBBoxFlag::AvoidCycleIfNonScalingStroke) &&
+        aRun.mFrame->GetParent()->StyleSVGReset()->HasNonScalingStroke())) {
     flags += TextRenderedRun::GeometryFlag::IncludeStroke;
   }
   return flags;
