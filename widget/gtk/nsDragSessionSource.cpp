@@ -384,34 +384,32 @@ nsresult nsDragSessionSource::InvokeDragSessionImpl(
   GdkDragContext* context = gtk_drag_begin_with_coordinates(
       mHiddenWidget, sourceList, action, 1,
       existingEvent ? existingEvent : &fakeEvent, -1, -1);
+  gtk_target_list_unref(sourceList);
+  if (!context) {
+    LOGDRAGSERVICE("  gtk_drag_begin_with_coordinates() failed");
+    return NS_ERROR_FAILURE;
+  }
 
+  mSourceDragContext = context;
   if (originGdkWindow) {
     mSourceWindow = nsWindow::GetWindow(originGdkWindow);
     if (mSourceWindow) {
-      mSourceWindow->SetDragSource(context);
+      mSourceWindow->SetIsDragSource(true);
     }
   }
 
   LOGDRAGSERVICE("  GdkDragContext [%p] nsWindow [%p]", context,
                  mSourceWindow.get());
 
-  nsresult rv;
-  if (context) {
-    sGrabWidget = gtk_window_group_get_current_grab(window_group);
-    if (sGrabWidget) {
-      g_object_ref(sGrabWidget);
-      g_signal_connect(sGrabWidget, "event-after",
-                       G_CALLBACK(OnSourceGrabEventAfter), this);
-    }
-    mEndDragPoint = LayoutDeviceIntPoint(-1, -1);
-    rv = NS_OK;
-  } else {
-    rv = NS_ERROR_FAILURE;
+  sGrabWidget = gtk_window_group_get_current_grab(window_group);
+  if (sGrabWidget) {
+    g_object_ref(sGrabWidget);
+    g_signal_connect(sGrabWidget, "event-after",
+                     G_CALLBACK(OnSourceGrabEventAfter), this);
   }
+  mEndDragPoint = LayoutDeviceIntPoint(-1, -1);
 
-  gtk_target_list_unref(sourceList);
-
-  return rv;
+  return NS_OK;
 }
 
 nsresult nsDragSessionSource::EndDragSessionImpl(bool aDoneDrag,
@@ -444,11 +442,58 @@ nsresult nsDragSessionSource::EndDragSessionImpl(bool aDoneDrag,
 
   
   if (mSourceWindow) {
-    mSourceWindow->SetDragSource(nullptr);
+    mSourceWindow->SetIsDragSource(false);
     mSourceWindow = nullptr;
   }
 
-  return nsDragSession::EndDragSessionImpl(aDoneDrag, aKeyModifiers);
+  nsresult rv = nsDragSession::EndDragSessionImpl(aDoneDrag, aKeyModifiers);
+
+  
+  
+  
+  
+  
+  if (mGtkSourceEnding) {
+    mSourceDragContext = nullptr;
+  } else if (mSourceDragContext) {
+    LOGDRAGSERVICE("  GTK drag is still running, cancel it");
+    
+    
+    mSourceDataItems = nullptr;
+    CancelGtkDrag();
+  }
+
+  return rv;
+}
+
+void nsDragSessionSource::CancelGtkDrag() {
+  RefPtr<GdkDragContext> context = std::move(mSourceDragContext);
+  if (!context) {
+    return;
+  }
+  
+  static auto sGtkDragCancel =
+      (void (*)(GdkDragContext*))dlsym(RTLD_DEFAULT, "gtk_drag_cancel");
+  if (sGtkDragCancel) {
+    sGtkDragCancel(context);
+  }
+}
+
+
+already_AddRefed<nsDragSessionSource> nsDragSessionSource::GetForSourceWindow(
+    nsWindow* aWindow) {
+  RefPtr<nsDragService> dragService = nsDragService::GetInstance();
+  if (!dragService) {
+    return nullptr;
+  }
+  
+  RefPtr<nsDragSessionSource> session = static_cast<nsDragSessionSource*>(
+      dragService->GetCurrentSession(aWindow));
+  if (!session || !session->mSourceDragContext ||
+      session->mSourceWindow != aWindow) {
+    return nullptr;
+  }
+  return session.forget();
 }
 
 void nsDragSessionSource::EndDragSessionMainThread() {
@@ -489,10 +534,9 @@ void nsDragSessionSource::SourceEndDragSession(GdkDragContext* aContext,
 
   
   
-  
-  
+  mSourceDragContext = nullptr;
   if (mSourceWindow) {
-    mSourceWindow->SetDragSource(nullptr);
+    mSourceWindow->SetIsDragSource(false);
   }
 
   mSourceDataItems = nullptr;

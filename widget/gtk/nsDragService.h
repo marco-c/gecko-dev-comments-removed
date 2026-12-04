@@ -207,6 +207,10 @@ class nsDragSession : public nsBaseDragSession {
   bool mDragTaskSourceFinished = false;
 
   
+  
+  bool mGtkSourceEnding = false;
+
+  
   RefPtr<nsWindow> mSourceWindow;
 
   

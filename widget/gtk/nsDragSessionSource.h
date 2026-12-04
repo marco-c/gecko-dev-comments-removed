@@ -5,6 +5,7 @@
 #ifndef nsDragSessionSource_h_
 #define nsDragSessionSource_h_
 
+#include "GRefPtr.h"
 #include "nsDragService.h"
 
 class nsICookieJarSettings;
@@ -63,6 +64,18 @@ class nsDragSessionSource : public nsDragSession {
   void MarkAsActive() { mActive = true; }
   bool IsActive() const { return mActive; }
 
+  
+  
+  static already_AddRefed<nsDragSessionSource> GetForSourceWindow(
+      nsWindow* aWindow);
+  static bool IsSourceWindow(nsWindow* aWindow) {
+    return !!RefPtr<nsDragSessionSource>(GetForSourceWindow(aWindow));
+  }
+
+  
+  
+  void CancelGtkDrag();
+
  protected:
   virtual ~nsDragSessionSource();
 
@@ -80,6 +93,8 @@ class nsDragSessionSource : public nsDragSession {
 
   
   GtkWidget* mHiddenWidget;
+  
+  RefPtr<GdkDragContext> mSourceDragContext;
   
   
   bool mActive = false;

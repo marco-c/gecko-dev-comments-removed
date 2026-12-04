@@ -11,6 +11,7 @@
 #include "mozilla/gfx/Logging.h"
 #include "mozilla/webrender/WebRenderTypes.h"
 #include "nsAppShell.h"
+#include "nsDragSessionSource.h"
 #include "nsGtkKeyUtils.h"
 #include "nsGtkUtils.h"
 #include "nsMenuPopupFrame.h"
@@ -132,7 +133,7 @@ void nsWindowWaylandToplevelGtk::FocusWaylandWindow(const char* aTokenID) {
 
 void nsWindowWaylandToplevelGtk::MaybeCreatePipResources() {
   LOG("MaybeCreatePipResources()");
-  if (!IsPipWindow()) {
+  if (!IsNativePipWindow()) {
     return;
   }
 
@@ -191,7 +192,7 @@ void nsWindowWaylandToplevelGtk::ClearPipResources() {
   MozClearPointer(mPipResources.mXdgSurface, xdg_surface_destroy);
 }
 
-bool nsWindowWaylandToplevelGtk::PIPMove() {
+bool nsWindowWaylandToplevelGtk::MovePIP() {
   if (!mPipResources.mPipSurface) {
     return false;
   }
@@ -201,7 +202,7 @@ bool nsWindowWaylandToplevelGtk::PIPMove() {
   return true;
 }
 
-bool nsWindowWaylandToplevelGtk::PIPResize(GdkWindowEdge aEdge) {
+bool nsWindowWaylandToplevelGtk::ResizePIP(GdkWindowEdge aEdge) {
   if (!mPipResources.mPipSurface) {
     return false;
   }
@@ -241,7 +242,7 @@ void nsWindowWaylandToplevelGtk::CreateNative() {
 
   mSurfaceProvider.Initialize(this);
 
-  if (IsPipWindow()) {
+  if (IsNativePipWindow()) {
     
     
     gdk_wayland_window_set_use_custom_surface(GetToplevelGdkWindow());
@@ -250,6 +251,7 @@ void nsWindowWaylandToplevelGtk::CreateNative() {
   mWaitingToSessionRestore =
       IsTopLevelWidget() &&
       nsAppShell::UpdateAndGetSessionState() == eSessionRestoring;
+  mWaitingToFocusRestore = mWaitingToSessionRestore;
 
   LOGVERBOSE("  mWaitingToSessionRestore %d", mWaitingToSessionRestore);
 }
@@ -319,13 +321,17 @@ void nsWindowWaylandToplevelGtk::NativeShow(bool aAction) {
     LOG("nsWindowWaylandToplevelGtk::NativeShow show\n");
 
     gtk_widget_show(mShell);
-    SetUserTimeAndStartupTokenForActivatedWindow();
-
-    auto token = std::move(mWindowActivationTokenFromEnv);
-    if (!token.IsEmpty()) {
-      FocusWaylandWindow(token.get());
+    if (mWaitingToFocusRestore) {
+      LOG("  waiting to focus restore, not activated");
     } else {
-      TransferFocusTo();
+      SetUserTimeAndStartupTokenForActivatedWindow();
+
+      auto token = std::move(mWindowActivationTokenFromEnv);
+      if (!token.IsEmpty()) {
+        FocusWaylandWindow(token.get());
+      } else {
+        TransferFocusTo();
+      }
     }
     mNeedsShow = false;
   } else {
@@ -382,6 +388,36 @@ void nsWindowWaylandToplevelGtk::HideAndRemoveAppPopups() {
                             true);
     popup = prev;
   }
+}
+
+bool nsWindowWaylandToplevelGtk::IsFullscreenSupported() {
+  return !IsNativePipWindow();
+}
+
+void nsWindowWaylandToplevelGtk::StartWindowDrag(int aX, int aY, int aTime) {
+  if (IsNativePipWindow()) {
+    if (MovePIP()) {
+      
+      
+      
+      GdkSeatUngrab(GdkDeviceGetSeat(GdkGetPointer()));
+    }
+    return;
+  }
+  gdk_window_begin_move_drag(GetToplevelGdkWindow(), 1, aX, aY, aTime);
+}
+
+void nsWindowWaylandToplevelGtk::ResizeWindowDrag(GdkWindowEdge aEdge,
+                                                  GdkEventButton* aEvent) {
+  if (ResizePIP(aEdge)) {
+    
+    
+    
+    GdkSeatUngrab(GdkDeviceGetSeat(GdkGetPointer()));
+    return;
+  }
+  gdk_window_begin_resize_drag(GetToplevelGdkWindow(), aEdge, aEvent->button,
+                               aEvent->x_root, aEvent->y_root, aEvent->time);
 }
 
 
@@ -1043,7 +1079,7 @@ void nsWindowWaylandPopupGtk::WaylandPopupHierarchyHideByLayout(
   while (popup) {
     
     if (!popup->mPopupClosed && popup->mPopupType != PopupType::Tooltip &&
-        !popup->mSourceDragContext) {
+        !nsDragSessionSource::IsSourceWindow(popup)) {
       if (!popup->IsPopupInLayoutPopupChain(aLayoutWidgetHierarchy,
                                              false)) {
         LOG("  hidding popup [%p]", popup);
