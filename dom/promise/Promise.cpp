@@ -895,14 +895,13 @@ void Promise::MaybeRejectWithClone(JSContext* aCx,
 
 
 
-class PromiseWorkerProxyRunnable final : public WorkerThreadRunnable {
+class PromiseWorkerProxyRunnable final : public MainThreadWorkerRunnable {
  public:
   PromiseWorkerProxyRunnable(PromiseWorkerProxy* aPromiseWorkerProxy,
                              PromiseWorkerProxy::RunCallbackFunc aFunc)
-      : WorkerThreadRunnable("PromiseWorkerProxyRunnable"),
+      : MainThreadWorkerRunnable("PromiseWorkerProxyRunnable"),
         mPromiseWorkerProxy(aPromiseWorkerProxy),
         mFunc(aFunc) {
-    MOZ_ASSERT(NS_IsMainThread());
     MOZ_ASSERT(mPromiseWorkerProxy);
   }
 
