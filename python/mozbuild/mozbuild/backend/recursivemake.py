@@ -1388,6 +1388,7 @@ class RecursiveMakeBackend(MakeBackend):
             backend_file.write("NO_DIST_INSTALL := 1\n")
 
     def _handle_idl_manager(self, manager):
+        self._write_xpidl_list_files(manager)
         build_files = self._install_manifests["xpidl"]
 
         for p in ("Makefile", "backend.mk", ".deps/.mkdir.done"):
@@ -1408,20 +1409,6 @@ class RecursiveMakeBackend(MakeBackend):
         for module_name in xpt_modules:
             module = manager.modules[module_name]
             all_directories |= module.directories
-            deps = sorted(module.idl_files)
-
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-
-            mk.add_statement("%s_deps := %s" % (module_name, " ".join(deps)))
 
             build_files.add_optional_exists("%s.xpt" % module_name)
 
