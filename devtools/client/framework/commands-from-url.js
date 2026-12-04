@@ -17,6 +17,8 @@ const {
   CommandsFactory,
 } = require("resource://devtools/shared/commands/commands-factory.js");
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+
 
 
 
@@ -148,6 +150,8 @@ async function _commandsFromURL(client, id, type) {
 
 
 
+
+
 async function clientFromURL(url) {
   const params = url.searchParams;
 
@@ -167,6 +171,14 @@ async function clientFromURL(url) {
 
   let transport;
   if (port) {
+    if (
+      Services.prefs.getBoolPref("devtools.debugger.force-local", true) &&
+      !LOOPBACK_HOSTS.has(host?.toLowerCase())
+    ) {
+      throw new Error(
+        `clientFromURL, host '${host}' is not a loopback address`
+      );
+    }
     transport = await DevToolsClient.socketConnect({ host, port, webSocket });
   } else {
     
