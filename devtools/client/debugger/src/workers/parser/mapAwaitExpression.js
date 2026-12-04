@@ -28,14 +28,14 @@ function translateDeclarationIntoAssignment(node) {
 
 
 
-function addReturnNode(ast) {
+function addReturnNode(ast, wrapAwaitResult) {
   const statements = ast.program.body;
   const lastStatement = statements.pop();
 
   
   
   
-  if (t.isAwaitExpression(lastStatement.expression)) {
+  if (!wrapAwaitResult && t.isAwaitExpression(lastStatement.expression)) {
     lastStatement.expression = lastStatement.expression.argument;
   }
 
@@ -43,11 +43,31 @@ function addReturnNode(ast) {
   
   
   
-  statements.push(
-    t.isExpressionStatement(lastStatement)
-      ? t.returnStatement(lastStatement.expression)
-      : lastStatement
-  );
+  if (wrapAwaitResult && t.isExpressionStatement(lastStatement)) {
+    
+    
+    
+    
+    statements.push(
+      t.returnStatement(
+        t.objectExpression([
+          
+          
+          t.objectProperty(t.identifier("__proto__"), t.nullLiteral()),
+          t.objectProperty(
+            t.identifier("devtoolsWrappedAwaitResultValue"),
+            lastStatement.expression
+          ),
+        ])
+      )
+    );
+  } else {
+    statements.push(
+      t.isExpressionStatement(lastStatement)
+        ? t.returnStatement(lastStatement.expression)
+        : lastStatement
+    );
+  }
   return statements;
 }
 
@@ -157,11 +177,11 @@ function translateDeclarationsIntoAssignment(ast) {
 
 
 
-function wrapExpressionFromAst(ast) {
+function wrapExpressionFromAst(ast, wrapAwaitResult) {
   
   
   let { newAst, declarations } = translateDeclarationsIntoAssignment(ast);
-  const body = addReturnNode(newAst);
+  const body = addReturnNode(newAst, wrapAwaitResult);
 
   
   newAst = t.expressionStatement(
@@ -177,7 +197,7 @@ function wrapExpressionFromAst(ast) {
   return generate(newAst).code;
 }
 
-export default function mapTopLevelAwait(expression, ast) {
+export default function mapTopLevelAwait(expression, ast, wrapAwaitResult) {
   if (!ast) {
     
     
@@ -196,5 +216,5 @@ export default function mapTopLevelAwait(expression, ast) {
     return expression;
   }
 
-  return wrapExpressionFromAst(ast);
+  return wrapExpressionFromAst(ast, wrapAwaitResult);
 }

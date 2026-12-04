@@ -40587,6 +40587,20 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
       let isMapped = false;
       let shouldUpdate = true;
 
+      
+      
+      
+      const localDeclarations = new Set(bindings);
+      for (const node of ast.program.body) {
+        if (libExports$2.isVariableDeclaration(node) && node.kind !== "var") {
+          for (const id of Object.keys(libExports$2.getBindingIdentifiers(node))) {
+            localDeclarations.add(id);
+          }
+        } else if (libExports$2.isClassDeclaration(node) && node.id) {
+          localDeclarations.add(node.id.name);
+        }
+      }
+
       libExports$2.traverse(ast, (node, ancestors) => {
         const parent = ancestors[ancestors.length - 1];
 
@@ -40601,9 +40615,20 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
 
         if (libExports$2.isAssignmentExpression(node)) {
           if (libExports$2.isIdentifier(node.left) || libExports$2.isPattern(node.left)) {
-            const newNode = globalizeAssignment(node, bindings);
-            isMapped = true;
-            replaceNode$1(ancestors, newNode);
+            
+            const nodeClone = libExports$2.cloneNode(node);
+            const newNode = globalizeAssignment(
+              nodeClone,
+              Array.from(localDeclarations)
+            );
+            
+            
+            
+            
+            if (!libExports$2.isNodesEquivalent(newNode, node)) {
+              isMapped = true;
+              replaceNode$1(ancestors, newNode);
+            }
             return;
           }
 
@@ -40622,7 +40647,10 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
         }
 
         if (!libExports$2.isForStatement(parent.node)) {
-          const newNodes = globalizeDeclaration(node, bindings);
+          const newNodes = globalizeDeclaration(
+            node,
+            Array.from(localDeclarations)
+          );
           isMapped = true;
           replaceNode$1(ancestors, newNodes);
         }
@@ -40655,14 +40683,14 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
 
 
 
-    function addReturnNode(ast) {
+    function addReturnNode(ast, wrapAwaitResult) {
       const statements = ast.program.body;
       const lastStatement = statements.pop();
 
       
       
       
-      if (libExports$2.isAwaitExpression(lastStatement.expression)) {
+      if (!wrapAwaitResult && libExports$2.isAwaitExpression(lastStatement.expression)) {
         lastStatement.expression = lastStatement.expression.argument;
       }
 
@@ -40670,11 +40698,31 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
       
       
       
-      statements.push(
-        libExports$2.isExpressionStatement(lastStatement)
-          ? libExports$2.returnStatement(lastStatement.expression)
-          : lastStatement
-      );
+      if (wrapAwaitResult && libExports$2.isExpressionStatement(lastStatement)) {
+        
+        
+        
+        
+        statements.push(
+          libExports$2.returnStatement(
+            libExports$2.objectExpression([
+              
+              
+              libExports$2.objectProperty(libExports$2.identifier("__proto__"), libExports$2.nullLiteral()),
+              libExports$2.objectProperty(
+                libExports$2.identifier("devtoolsWrappedAwaitResultValue"),
+                lastStatement.expression
+              ),
+            ])
+          )
+        );
+      } else {
+        statements.push(
+          libExports$2.isExpressionStatement(lastStatement)
+            ? libExports$2.returnStatement(lastStatement.expression)
+            : lastStatement
+        );
+      }
       return statements;
     }
 
@@ -40784,11 +40832,11 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
 
 
 
-    function wrapExpressionFromAst(ast) {
+    function wrapExpressionFromAst(ast, wrapAwaitResult) {
       
       
       let { newAst, declarations } = translateDeclarationsIntoAssignment(ast);
-      const body = addReturnNode(newAst);
+      const body = addReturnNode(newAst, wrapAwaitResult);
 
       
       newAst = libExports$2.expressionStatement(
@@ -40804,7 +40852,7 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
       return generate(newAst).code;
     }
 
-    function mapTopLevelAwait(expression, ast) {
+    function mapTopLevelAwait(expression, ast, wrapAwaitResult) {
       if (!ast) {
         
         
@@ -40823,7 +40871,7 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
         return expression;
       }
 
-      return wrapExpressionFromAst(ast);
+      return wrapExpressionFromAst(ast, wrapAwaitResult);
     }
 
     function mapExpression(
@@ -40831,7 +40879,8 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
       mappings,
       bindings,
       shouldMapBindings = true,
-      shouldMapAwait = true
+      shouldMapAwait = true,
+      wrapAwaitResult = false
     ) {
       const mapped = {
         await: false,
@@ -40855,8 +40904,13 @@ Please specify the "importAttributesKeyword" generator option, whose value can b
 
         if (shouldMapAwait) {
           const beforeAwait = expression;
-          expression = mapTopLevelAwait(expression, ast);
+          expression = mapTopLevelAwait(expression, ast, wrapAwaitResult);
           mapped.await = beforeAwait !== expression;
+          if (mapped.await && wrapAwaitResult && ast) {
+            
+            
+            mapped.awaitResultWrapped = true;
+          }
         }
       } catch (e) {
         console.warn(`Error when mapping ${expression} expression:`, e);

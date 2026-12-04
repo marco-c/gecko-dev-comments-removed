@@ -291,7 +291,9 @@ class WebConsole extends EventEmitter {
 
 
 
-  getMappedExpression(expression) {
+
+
+  getMappedExpression(expression, wrapAwaitResult = false) {
     const { toolbox } = this;
 
     
@@ -299,7 +301,7 @@ class WebConsole extends EventEmitter {
     
     const panel = toolbox && toolbox.getPanel("jsdebugger");
     if (panel) {
-      return panel.getMappedExpression(expression);
+      return panel.getMappedExpression(expression, wrapAwaitResult);
     }
 
     if (expression.includes("await ")) {
@@ -310,7 +312,8 @@ class WebConsole extends EventEmitter {
         null,
         null,
         shouldMapBindings,
-        shouldMapAwait
+        shouldMapAwait,
+        wrapAwaitResult
       );
       return res;
     }

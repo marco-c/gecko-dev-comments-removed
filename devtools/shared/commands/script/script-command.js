@@ -51,6 +51,9 @@ class ScriptCommand {
 
 
 
+
+
+
   async execute(expression, options = {}) {
     const {
       selectedObjectActor,

@@ -788,7 +788,11 @@ class WebConsoleActor extends Actor {
         
         let response = await this.evaluateJS(request);
         
-        response = await this._maybeWaitForResponseResult(response);
+        response = await this._maybeWaitForResponseResult(
+          response,
+          request.mapped?.awaitResultWrapped,
+          request.eager
+        );
 
         
         
@@ -823,9 +827,51 @@ class WebConsoleActor extends Actor {
 
 
 
+  _unwrapAwaitResult(result) {
+    
+    
+    if (result === undefined) {
+      return undefined;
+    }
+
+    
+    
+    
+    const dbgWrapper = this.makeDebuggeeValue(result);
+    if (!dbgWrapper || typeof dbgWrapper !== "object") {
+      throw new Error("Expected a wrapped top-level await result");
+    }
+    const descriptor = dbgWrapper.getOwnPropertyDescriptor(
+      "devtoolsWrappedAwaitResultValue"
+    );
+    if (!descriptor || !("value" in descriptor)) {
+      throw new Error(
+        "Expected devtoolsWrappedAwaitResultValue to be a data property in the top-level await result"
+      );
+    }
+    return descriptor.value;
+  }
+
+  
 
 
-  async _maybeWaitForResponseResult(response) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  async _maybeWaitForResponseResult(response, awaitResultWrapped, eager) {
     if (!response?.awaitResult) {
       return response;
     }
@@ -833,15 +879,25 @@ class WebConsoleActor extends Actor {
     let result;
     try {
       result = await response.awaitResult;
-
-      
-      
-      const dbgResult = this.makeDebuggeeValue(result);
-      response.result = this.createValueGrip(dbgResult);
     } catch (e) {
       
       
       response.topLevelAwaitRejected = true;
+    }
+
+    if (!response.topLevelAwaitRejected) {
+      try {
+        const dbgResult = awaitResultWrapped
+          ? this._unwrapAwaitResult(result)
+          : this.makeDebuggeeValue(result);
+        response.result = this.createValueGrip(dbgResult);
+        if (!eager) {
+          this._lastConsoleInputEvaluation = dbgResult;
+        }
+      } catch (e) {
+        response.error = "awaitResultError";
+        response.message = String(e);
+      }
     }
 
     
@@ -1082,10 +1138,10 @@ class WebConsoleActor extends Actor {
         
         
         
+        
+        
 
-        const p = awaitResult.then(res => {
-          this._lastConsoleInputEvaluation = this.makeDebuggeeValue(res);
-        });
+        const p = awaitResult.then(() => {});
 
         
         

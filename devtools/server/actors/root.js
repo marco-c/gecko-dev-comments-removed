@@ -130,6 +130,9 @@ class RootActor extends Actor {
       resources: supportedResources,
       
       
+      supportsWrappedAwaitResult: true,
+      
+      
       workerConsoleApiMessagesDispatchedToMainThread: Services.prefs
         ? Services.prefs.getBoolPref(
             "dom.worker.console.dispatch_events_to_main_thread"

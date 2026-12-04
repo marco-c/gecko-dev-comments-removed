@@ -67,10 +67,10 @@ loader.lazyRequireGetter(
   true
 );
 
-async function getMappedExpression(hud, expression) {
+async function getMappedExpression(hud, expression, wrapAwaitResult = false) {
   let mapResult;
   try {
-    mapResult = await hud.getMappedExpression(expression);
+    mapResult = await hud.getMappedExpression(expression, wrapAwaitResult);
   } catch (e) {
     console.warn("Error when calling getMappedExpression", e);
   }
@@ -110,24 +110,33 @@ function evaluateExpression(expression, from = "input") {
 
     WebConsoleUtils.usageCount++;
 
-    let mapped;
-    ({ expression, mapped } = await getMappedExpression(hud, expression));
+    const options = {
+      frameActor: hud.getSelectedFrameActorID(),
+      selectedNodeActor: webConsoleUI.getSelectedNodeActorID(),
+      selectedTargetFront: getSelectedTarget(
+        webConsoleUI.hud.commands.targetCommand.store.getState()
+      ),
+      
+      disableBreaks: false,
+    };
+    let wrapAwaitResult = false;
+    if (expression.includes("await")) {
+      const rootFront = commands.targetCommand.targetFront.client.mainRoot;
+      wrapAwaitResult = rootFront?.traits?.supportsWrappedAwaitResult === true;
+    }
 
+    let mapped;
+    ({ expression, mapped } = await getMappedExpression(
+      hud,
+      expression,
+      wrapAwaitResult
+    ));
     
     
     const onSettled = res => res;
 
     const response = await commands.scriptCommand
-      .execute(expression, {
-        frameActor: hud.getSelectedFrameActorID(),
-        selectedNodeActor: webConsoleUI.getSelectedNodeActorID(),
-        selectedTargetFront: getSelectedTarget(
-          webConsoleUI.hud.commands.targetCommand.store.getState()
-        ),
-        mapped,
-        
-        disableBreaks: false,
-      })
+      .execute(expression, { ...options, mapped })
       .then(onSettled, onSettled);
 
     const serverConsoleCommandTimestamp = response.startTime;
