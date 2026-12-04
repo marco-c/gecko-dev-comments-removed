@@ -8,41 +8,25 @@
 #include "BackgroundChildImpl.h"
 #include "BackgroundParentImpl.h"
 #include "MainThreadUtils.h"
-#include "base/process_util.h"
-#include "base/task.h"
-#include "FileDescriptor.h"
-#include "GeckoProfiler.h"
-#include "InputStreamUtils.h"
 #include "mozilla/Assertions.h"
-#include "mozilla/Atomics.h"
-#include "mozilla/ClearOnShutdown.h"
 #include "mozilla/DebugOnly.h"
-#include "mozilla/MozPromise.h"
 #include "mozilla/Services.h"
-#include "mozilla/SpinEventLoopUntil.h"
 #include "mozilla/StaticPtr.h"
 #include "mozilla/dom/ContentChild.h"
 #include "mozilla/dom/ContentParent.h"
-#include "mozilla/dom/File.h"
 #include "mozilla/dom/ProcessIsolation.h"
-#include "mozilla/dom/WorkerPrivate.h"
-#include "mozilla/dom/WorkerRef.h"
 #include "mozilla/ipc/BackgroundStarterChild.h"
 #include "mozilla/ipc/BackgroundStarterParent.h"
 #include "mozilla/ipc/Endpoint.h"
 #include "mozilla/ipc/PBackgroundStarter.h"
-#include "mozilla/ipc/ProtocolTypes.h"
 #include "nsCOMPtr.h"
 #include "nsIEventTarget.h"
 #include "nsIObserver.h"
 #include "nsIObserverService.h"
-#include "nsIRunnable.h"
 #include "nsISupportsImpl.h"
 #include "nsIThread.h"
-#include "nsITimer.h"
 #include "nsTArray.h"
 #include "nsThreadUtils.h"
-#include "nsTraceRefcnt.h"
 #include "nsXULAppAPI.h"
 #include "nsXPCOMPrivate.h"
 #include "prthread.h"
@@ -94,40 +78,9 @@ class ParentImpl final : public BackgroundParentImpl {
  private:
   class ShutdownObserver;
 
-  struct MOZ_STACK_CLASS TimerCallbackClosure {
-    nsIThread* mThread;
-    nsTArray<IToplevelProtocol*>* mLiveActors;
-
-    TimerCallbackClosure(nsIThread* aThread,
-                         nsTArray<IToplevelProtocol*>* aLiveActors)
-        : mThread(aThread), mLiveActors(aLiveActors) {
-      AssertIsInMainProcess();
-      AssertIsOnMainThread();
-      MOZ_ASSERT(aThread);
-      MOZ_ASSERT(aLiveActors);
-    }
-  };
-
-  
-  
-  static const uint32_t kShutdownTimerDelayMS = 10000;
-
   
   
   static StaticRefPtr<nsIThread> sBackgroundThread;
-
-  
-  
-  static nsTArray<IToplevelProtocol*>* sLiveActorsForBackgroundThread;
-
-  
-  static StaticRefPtr<nsITimer> sShutdownTimer;
-
-  
-  
-  
-  
-  static Atomic<uint64_t> sLiveActorCount;
 
   
   
@@ -142,16 +95,8 @@ class ParentImpl final : public BackgroundParentImpl {
 
   
   
-  nsTArray<IToplevelProtocol*>* mLiveActorArray;
-
-  
-  
   
   const bool mIsOtherProcessActor;
-
-  
-  
-  bool mActorDestroyed;
 
  public:
   static already_AddRefed<nsISerialEventTarget> GetBackgroundThread() {
@@ -174,8 +119,6 @@ class ParentImpl final : public BackgroundParentImpl {
   
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING_WITH_DELETE_ON_MAIN_THREAD(ParentImpl,
                                                                    override)
-
-  void Destroy();
 
  private:
   
@@ -201,18 +144,13 @@ class ParentImpl final : public BackgroundParentImpl {
 
   static void ShutdownBackgroundThread();
 
-  static void ShutdownTimerCallback(nsITimer* aTimer, void* aClosure);
-
   
   
   
   
   explicit ParentImpl(ThreadsafeContentParentHandle* aContent,
                       bool aIsOtherProcessActor)
-      : mContent(aContent),
-        mLiveActorArray(nullptr),
-        mIsOtherProcessActor(aIsOtherProcessActor),
-        mActorDestroyed(false) {
+      : mContent(aContent), mIsOtherProcessActor(aIsOtherProcessActor) {
     AssertIsInMainProcess();
     MOZ_ASSERT_IF(!aIsOtherProcessActor, XRE_IsParentProcess());
   }
@@ -221,23 +159,6 @@ class ParentImpl final : public BackgroundParentImpl {
     AssertIsInMainProcess();
     AssertIsOnMainThread();
   }
-
-  void MainThreadActorDestroy();
-
-  void SetLiveActorArray(nsTArray<IToplevelProtocol*>* aLiveActorArray) {
-    AssertIsInMainProcess();
-    AssertIsOnBackgroundThread();
-    MOZ_ASSERT(aLiveActorArray);
-    MOZ_ASSERT(!aLiveActorArray->Contains(this));
-    MOZ_ASSERT(!mLiveActorArray);
-    MOZ_ASSERT(mIsOtherProcessActor);
-
-    mLiveActorArray = aLiveActorArray;
-    mLiveActorArray->AppendElement(this);
-  }
-
-  
-  virtual void ActorDestroy(ActorDestroyReason aWhy) override;
 };
 
 
@@ -466,7 +387,6 @@ class ChildImpl final : public BackgroundChildImpl {
         CRASH_IN_CHILD_PROCESS("Failed to bind ChildImpl!");
         return nullptr;
       }
-      strongActor->SetActorAlive();
       threadLocalInfo->mActor = strongActor.forget();
 
       
@@ -514,11 +434,6 @@ class ChildImpl final : public BackgroundChildImpl {
   nsISerialEventTarget* mOwningEventTarget;
 #endif
 
-#ifdef DEBUG
-  bool mActorWasAlive;
-  bool mActorDestroyed;
-#endif
-
  public:
   static void Shutdown();
 
@@ -535,31 +450,12 @@ class ChildImpl final : public BackgroundChildImpl {
     THREADSAFETY_ASSERT(current);
   }
 
-  void AssertActorDestroyed() {
-    MOZ_ASSERT(mActorDestroyed, "ChildImpl::ActorDestroy not called in time");
-  }
-
   explicit ChildImpl()
 #if defined(DEBUG) || !defined(RELEASE_OR_BETA)
       : mOwningEventTarget(GetCurrentSerialEventTarget())
 #endif
-#ifdef DEBUG
-        ,
-        mActorWasAlive(false),
-        mActorDestroyed(false)
-#endif
   {
     AssertIsOnOwningThread();
-  }
-
-  void SetActorAlive() {
-    AssertIsOnOwningThread();
-    MOZ_ASSERT(!mActorWasAlive);
-    MOZ_ASSERT(!mActorDestroyed);
-
-#ifdef DEBUG
-    mActorWasAlive = true;
-#endif
   }
 
   
@@ -590,10 +486,7 @@ class ChildImpl final : public BackgroundChildImpl {
   static void ThreadLocalDestructor(void* aThreadLocal);
 
   
-  ~ChildImpl() { MOZ_ASSERT_IF(mActorWasAlive, mActorDestroyed); }
-
-  
-  virtual void ActorDestroy(ActorDestroyReason aWhy) override;
+  ~ChildImpl() = default;
 };
 
 
@@ -707,6 +600,15 @@ bool BackgroundParent::ValidatePrincipalInfo(
 }
 
 
+Maybe<PrincipalInfo&> BackgroundParent::ValidatePrincipalInfo(
+    PBackgroundParent* aBackgroundActor, Tainted<PrincipalInfo>& aPrincipalInfo,
+    const EnumSet<ValidatePrincipalOptions>& aOptions) {
+  return aPrincipalInfo.ValidateRef([&](const PrincipalInfo& aValue) {
+    return ValidatePrincipalInfo(aBackgroundActor, aValue, aOptions);
+  });
+}
+
+
 void BackgroundParent::KillHardAsync(PBackgroundParent* aBackgroundActor,
                                      const nsACString& aReason) {
   ParentImpl::KillHardAsync(aBackgroundActor, aReason);
@@ -781,12 +683,6 @@ BackgroundChildImpl::GetThreadLocalForCurrentThread() {
 
 
 StaticRefPtr<nsIThread> ParentImpl::sBackgroundThread;
-
-nsTArray<IToplevelProtocol*>* ParentImpl::sLiveActorsForBackgroundThread;
-
-StaticRefPtr<nsITimer> ParentImpl::sShutdownTimer;
-
-Atomic<uint64_t> ParentImpl::sLiveActorCount;
 
 bool ParentImpl::sShutdownObserverRegistered = false;
 
@@ -882,23 +778,19 @@ bool ParentImpl::AllocStarter(ContentParent* aContent,
     return false;
   }
 
-  sLiveActorCount++;
-
   RefPtr actor = MakeRefPtr<BackgroundStarterParent>(
       aContent ? aContent->ThreadsafeHandle() : nullptr, aCrossProcess);
 
-  if (NS_FAILED(sBackgroundThread->Dispatch(NS_NewRunnableFunction(
-          "BackgroundStarterParent::ConnectActorRunnable",
-          [actor = std::move(actor), endpoint = std::move(aEndpoint),
-           liveActorArray = sLiveActorsForBackgroundThread]() mutable {
-            MOZ_ASSERT(endpoint.IsValid());
-            MOZ_ALWAYS_TRUE(endpoint.Bind(actor));
-            actor->SetLiveActorArray(liveActorArray);
-          })))) {
+  if (NS_FAILED(sBackgroundThread->Dispatch(
+          NS_NewRunnableFunction(
+              "BackgroundStarterParent::ConnectActorRunnable",
+              [actor = std::move(actor),
+               endpoint = std::move(aEndpoint)]() mutable {
+                MOZ_ASSERT(endpoint.IsValid());
+                MOZ_ALWAYS_TRUE(endpoint.Bind(actor));
+              }),
+          NS_DISPATCH_FALLIBLE))) {
     NS_WARNING("Failed to dispatch connect runnable!");
-
-    MOZ_ASSERT(sLiveActorCount);
-    sLiveActorCount--;
   }
 
   return true;
@@ -909,22 +801,12 @@ bool ParentImpl::CreateBackgroundThread() {
   AssertIsInMainProcess();
   AssertIsOnMainThread();
   MOZ_ASSERT(!sBackgroundThread);
-  MOZ_ASSERT(!sLiveActorsForBackgroundThread);
 
   if (sShutdownHasStarted) {
     NS_WARNING(
         "Trying to create background thread after shutdown has "
         "already begun!");
     return false;
-  }
-
-  nsCOMPtr<nsITimer> newShutdownTimer;
-
-  if (!sShutdownTimer) {
-    newShutdownTimer = NS_NewTimer();
-    if (!newShutdownTimer) {
-      return false;
-    }
   }
 
   if (!sShutdownObserverRegistered) {
@@ -958,13 +840,6 @@ bool ParentImpl::CreateBackgroundThread() {
 
   sBackgroundThread = thread.forget();
 
-  sLiveActorsForBackgroundThread = new nsTArray<IToplevelProtocol*>(1);
-
-  if (!sShutdownTimer) {
-    MOZ_ASSERT(newShutdownTimer);
-    sShutdownTimer = newShutdownTimer;
-  }
-
   return true;
 }
 
@@ -973,126 +848,11 @@ void ParentImpl::ShutdownBackgroundThread() {
   AssertIsInMainProcess();
   AssertIsOnMainThread();
   MOZ_ASSERT(sShutdownHasStarted);
-  MOZ_ASSERT_IF(!sBackgroundThread, !sLiveActorCount);
-  MOZ_ASSERT_IF(sBackgroundThread, sShutdownTimer);
 
-  nsCOMPtr<nsITimer> shutdownTimer = sShutdownTimer.get();
-  sShutdownTimer = nullptr;
-
-  if (sBackgroundThread) {
-    nsCOMPtr<nsIThread> thread = sBackgroundThread.get();
-    sBackgroundThread = nullptr;
-
-    UniquePtr<nsTArray<IToplevelProtocol*>> liveActors(
-        sLiveActorsForBackgroundThread);
-    sLiveActorsForBackgroundThread = nullptr;
-
-    MOZ_ASSERT_IF(!sShutdownHasStarted, !sLiveActorCount);
-
-    if (sLiveActorCount) {
-      
-      
-      TimerCallbackClosure closure(thread, liveActors.get());
-
-      MOZ_ALWAYS_SUCCEEDS(shutdownTimer->InitWithNamedFuncCallback(
-          &ShutdownTimerCallback, &closure, kShutdownTimerDelayMS,
-          nsITimer::TYPE_ONE_SHOT, "ParentImpl::ShutdownTimerCallback"_ns));
-
-      SpinEventLoopUntil("ParentImpl::ShutdownBackgroundThread"_ns,
-                         [&]() { return !sLiveActorCount; });
-
-      MOZ_ASSERT(liveActors->IsEmpty());
-
-      MOZ_ALWAYS_SUCCEEDS(shutdownTimer->Cancel());
-    }
-
+  if (nsCOMPtr<nsIThread> thread = sBackgroundThread.forget()) {
     
     MOZ_ALWAYS_SUCCEEDS(thread->Shutdown());
   }
-}
-
-
-void ParentImpl::ShutdownTimerCallback(nsITimer* , void* aClosure) {
-  AssertIsInMainProcess();
-  AssertIsOnMainThread();
-  MOZ_ASSERT(sShutdownHasStarted);
-  MOZ_ASSERT(sLiveActorCount);
-
-  auto closure = static_cast<TimerCallbackClosure*>(aClosure);
-  MOZ_ASSERT(closure);
-
-  
-  
-  sLiveActorCount++;
-
-  InvokeAsync(
-      closure->mThread, __func__,
-      [liveActors = closure->mLiveActors]() {
-        MOZ_ASSERT(liveActors);
-
-        if (!liveActors->IsEmpty()) {
-          
-          
-          nsTArray<IToplevelProtocol*> actorsToClose(liveActors->Clone());
-          for (IToplevelProtocol* actor : actorsToClose) {
-            actor->Close();
-          }
-        }
-        return GenericPromise::CreateAndResolve(true, __func__);
-      })
-      ->Then(GetCurrentSerialEventTarget(), __func__, []() {
-        MOZ_ASSERT(sLiveActorCount);
-        sLiveActorCount--;
-      });
-}
-
-void ParentImpl::Destroy() {
-  
-
-  AssertIsInMainProcess();
-
-  MOZ_ALWAYS_SUCCEEDS(NS_DispatchToMainThread(
-      NewNonOwningRunnableMethod("ParentImpl::MainThreadActorDestroy", this,
-                                 &ParentImpl::MainThreadActorDestroy)));
-}
-
-void ParentImpl::MainThreadActorDestroy() {
-  AssertIsInMainProcess();
-  AssertIsOnMainThread();
-  MOZ_ASSERT_IF(!mIsOtherProcessActor, !mContent);
-
-  MOZ_ASSERT(sLiveActorCount);
-  sLiveActorCount--;
-
-  
-  Release();
-}
-
-void ParentImpl::ActorDestroy(ActorDestroyReason aWhy) {
-  AssertIsInMainProcess();
-  AssertIsOnBackgroundThread();
-  MOZ_ASSERT(!mActorDestroyed);
-  MOZ_ASSERT_IF(mIsOtherProcessActor, mLiveActorArray);
-
-  BackgroundParentImpl::ActorDestroy(aWhy);
-
-  mActorDestroyed = true;
-
-  if (mLiveActorArray) {
-    MOZ_ALWAYS_TRUE(mLiveActorArray->RemoveElement(this));
-    mLiveActorArray = nullptr;
-  }
-
-  
-  
-  
-  
-  
-  
-  
-
-  MOZ_ALWAYS_SUCCEEDS(NS_DispatchToCurrentThread(NewNonOwningRunnableMethod(
-      "ParentImpl::Destroy", this, &ParentImpl::Destroy)));
 }
 
 NS_IMPL_ISUPPORTS(ParentImpl::ShutdownObserver, nsIObserver)
@@ -1126,19 +886,6 @@ BackgroundStarterParent::BackgroundStarterParent(
   MOZ_ASSERT_IF(!mCrossProcess, XRE_IsParentProcess());
 }
 
-void BackgroundStarterParent::SetLiveActorArray(
-    nsTArray<IToplevelProtocol*>* aLiveActorArray) {
-  AssertIsInMainProcess();
-  AssertIsOnBackgroundThread();
-  MOZ_ASSERT(aLiveActorArray);
-  MOZ_ASSERT(!aLiveActorArray->Contains(this));
-  MOZ_ASSERT(!mLiveActorArray);
-  MOZ_ASSERT_IF(!mCrossProcess, OtherPid() == base::GetCurrentProcId());
-
-  mLiveActorArray = aLiveActorArray;
-  mLiveActorArray->AppendElement(this);
-}
-
 IPCResult BackgroundStarterParent::RecvInitBackground(
     Endpoint<PBackgroundParent>&& aEndpoint) {
   AssertIsOnBackgroundThread();
@@ -1148,37 +895,10 @@ IPCResult BackgroundStarterParent::RecvInitBackground(
                     "Cannot initialize PBackground with invalid endpoint");
   }
 
-  ParentImpl* actor = new ParentImpl(mContent, mCrossProcess);
+  RefPtr<ParentImpl> actor = new ParentImpl(mContent, mCrossProcess);
 
-  
-  
-  NS_ADDREF(actor);
-
-  ParentImpl::sLiveActorCount++;
-
-  if (!aEndpoint.Bind(actor)) {
-    actor->Destroy();
-    return IPC_OK();
-  }
-
-  if (mCrossProcess) {
-    actor->SetLiveActorArray(mLiveActorArray);
-  }
+  (void)aEndpoint.Bind(actor);
   return IPC_OK();
-}
-
-void BackgroundStarterParent::ActorDestroy(ActorDestroyReason ) {
-  AssertIsOnBackgroundThread();
-
-  if (mLiveActorArray) {
-    MOZ_ALWAYS_TRUE(mLiveActorArray->RemoveElement(this));
-    mLiveActorArray = nullptr;
-  }
-
-  
-  MOZ_ALWAYS_SUCCEEDS(NS_DispatchToMainThread(
-      NS_NewRunnableFunction("BackgroundStarterParent::MainThreadDestroy",
-                             [] { ParentImpl::sLiveActorCount--; })));
 }
 
 
@@ -1249,8 +969,7 @@ PBackgroundChild* ChildImpl::GetForCurrentThread() {
 PBackgroundChild* ChildImpl::GetOrCreateForCurrentThread() {
   MOZ_ASSERT(!ParentImpl::IsOnBackgroundThread(),
              "Creating a PBackgroundChild on the PBackground thread makes a "
-             "same-thread connection that "
-             "ParentImpl::ShutdownBackgroundThread waits on forever");
+             "same-thread connection, which can cause hangs");
   return sParentAndContentProcessThreadInfo.GetOrCreateForCurrentThread();
 }
 
@@ -1301,22 +1020,12 @@ void ChildImpl::ThreadLocalDestructor(void* aThreadLocal) {
 
     if (threadLocalInfo->mActor) {
       threadLocalInfo->mActor->Close();
-      threadLocalInfo->mActor->AssertActorDestroyed();
+      MOZ_ASSERT(!threadLocalInfo->mActor->CanSend(),
+                 "Actor should be destroyed");
     }
 
     delete threadLocalInfo;
   }
-}
-
-void ChildImpl::ActorDestroy(ActorDestroyReason aWhy) {
-  AssertIsOnOwningThread();
-
-#ifdef DEBUG
-  MOZ_ASSERT(!mActorDestroyed);
-  mActorDestroyed = true;
-#endif
-
-  BackgroundChildImpl::ActorDestroy(aWhy);
 }
 
 NS_IMPL_ISUPPORTS(ChildImpl::ShutdownObserver, nsIObserver)

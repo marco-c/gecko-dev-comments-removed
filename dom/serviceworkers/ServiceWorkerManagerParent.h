@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef mozilla_dom_ServiceWorkerManagerParent_h
 #define mozilla_dom_ServiceWorkerManagerParent_h
 
@@ -33,11 +31,11 @@ class ServiceWorkerManagerParent final : public PServiceWorkerManagerParent {
   mozilla::ipc::IPCResult RecvRegister(
       const ServiceWorkerRegistrationData& aData);
 
-  mozilla::ipc::IPCResult RecvUnregister(const PrincipalInfo& aPrincipalInfo,
-                                         const nsString& aScope);
+  mozilla::ipc::IPCResult RecvUnregister(
+      Tainted<PrincipalInfo>&& aPrincipalInfo, const nsString& aScope);
 
   mozilla::ipc::IPCResult RecvPropagateUnregister(
-      const PrincipalInfo& aPrincipalInfo, const nsString& aScope);
+      Tainted<PrincipalInfo>&& aPrincipalInfo, const nsString& aScope);
 
   virtual void ActorDestroy(ActorDestroyReason aWhy) override;
 };
