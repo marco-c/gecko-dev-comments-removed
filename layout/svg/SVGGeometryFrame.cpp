@@ -9,7 +9,6 @@
 #include "SVGAnimatedTransformList.h"
 #include "SVGGradientFrame.h"
 #include "SVGMarkerFrame.h"
-#include "WrPathRecorder.h"
 #include "gfx2DGlue.h"
 #include "gfxContext.h"
 #include "gfxPlatform.h"
@@ -716,11 +715,34 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
   SVGGeometryElement::SimpleShape shape;
   element->GetAsSimpleShape(&shape);
 
+  if (!shape.IsRoundedRect()) {
+    return Err("shape is not a rect or an ellipse");
+  }
+
   
   
   
   const Matrix transform = aTransform * aSc.GetInheritedTransform();
   const bool axisAligned = !transform.HasNonAxisAlignedTransform();
+
+  
+  
+  if (!axisAligned && HasSkew(transform)) {
+    return Err("shape under a skew");
+  }
+
+  if (!shape.IsRect()) {
+    if (!StaticPrefs::gfx_webrender_svg_shapes_ellipses()) {
+      return Err("shape is not a simple rect");
+    }
+    
+    if (HasCrispEdges()) {
+      return Err("rounded shape with shape-rendering: crispEdges");
+    }
+    if (!axisAligned) {
+      return Err("rounded shape under a rotation or skew");
+    }
+  }
 
   const nsStyleSVG* style = StyleSVG();
   MOZ_ASSERT(style);
@@ -729,64 +751,6 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
       SVGContextPaint::GetContextPaint(GetContent());
 
   const bool hasFill = !style->mFill.kind.IsNone();
-
-  
-  
-  
-  
-  auto canFillWithPath = [&]() {
-    if (shape.IsLine() || !hasFill || SVGUtils::HasStroke(this, contextPaint) ||
-        !SVGUtils::UseWebRenderPaths()) {
-      return false;
-    }
-    const bool solidFastPath = style->mFill.kind.IsColor() && axisAligned;
-    return solidFastPath ? StaticPrefs::gfx_webrender_svg_path_solid()
-                         : StaticPrefs::gfx_webrender_svg_path();
-  };
-
-  
-  
-  auto simpleShapeError = [&]() -> const char* {
-    if (!shape.IsRoundedRect()) {
-      return "shape is not a rect or an ellipse";
-    }
-    
-    
-    if (!axisAligned && HasSkew(transform)) {
-      return "shape under a skew";
-    }
-    if (!shape.IsRect()) {
-      if (!StaticPrefs::gfx_webrender_svg_shapes_ellipses()) {
-        return "shape is not a simple rect";
-      }
-      
-      if (HasCrispEdges()) {
-        return "rounded shape with shape-rendering: crispEdges";
-      }
-      if (!axisAligned) {
-        return "rounded shape under a rotation or skew";
-      }
-    }
-    return nullptr;
-  };
-
-  
-  
-  
-  const char* shapeError = simpleShapeError();
-  const bool usePath = shapeError != nullptr;
-  if (usePath) {
-    const bool roundedShape = shape.IsRoundedRect() && !shape.IsRect();
-    if (!canFillWithPath() ||
-        (roundedShape && !StaticPrefs::gfx_webrender_svg_shapes_ellipses())) {
-      return Err(shapeError);
-    }
-    
-    if (HasCrispEdges()) {
-      return Err("path with shape-rendering: crispEdges");
-    }
-  }
-
   SVGGradientFrame* fillGradient = nullptr;
   if (hasFill && !style->mFill.kind.IsColor()) {
     if (!StaticPrefs::gfx_webrender_svg_shapes_gradients() ||
@@ -893,37 +857,9 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
   const bool antialias = ShouldAntiAlias();
 
   
-  wr::LayoutRect pathRect{};
-  Maybe<wr::SpaceAndClipChainHelper> pathClipHelper;
-  if (usePath) {
-    RefPtr<WrPathRecorder> recorder = MakeRefPtr<WrPathRecorder>();
-    RefPtr<Path> unused = element->BuildPath(recorder);
-    unused = recorder->Finish();
-    recorder->Transform(Matrix::Scaling(cssToDev.scale, cssToDev.scale)
-                            .PostTranslate(offset.x, offset.y));
-    if (recorder->IsEmptyOrNonFinite()) {
-      return Ok();
-    }
-    pathRect = recorder->ClipRect();
-    wr::WrClipId clipId = recorder->DefineClip(
-        aBuilder, style->mFillRule == StyleFillRule::Nonzero
-                      ? wr::FillRule::Nonzero
-                      : wr::FillRule::Evenodd);
-    wr::WrClipChainId chain = aBuilder.DefineClipChain(
-        {&clipId, 1}, aBuilder.CurrentClipChainIdIfNotRoot());
-    pathClipHelper.emplace(aBuilder, chain);
-  }
-
-  
-  
   
   
   auto pushSolidFill = [&](wr::ColorF aColor) {
-    if (usePath) {
-      aBuilder.PushRect(pathRect, pathRect, backfaceVisible, false, false,
-                        aColor);
-      return;
-    }
     wr::LayoutRect wrRect = toDevice(shape.AsRect());
     if (shape.IsRect()) {
       aBuilder.PushRect(wrRect, wrRect, backfaceVisible, antialias, false,
@@ -938,9 +874,9 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
   
   
   auto pushGradientFill = [&](const SVGGradientFrame::WebRenderGradient& aG) {
-    wr::LayoutRect wrRect = usePath ? pathRect : toDevice(shape.AsRect());
+    wr::LayoutRect wrRect = toDevice(shape.AsRect());
     Maybe<wr::SpaceAndClipChainHelper> clipHelper;
-    if (!usePath && !shape.IsRect()) {
+    if (!shape.IsRect()) {
       wr::ComplexClipRegion region;
       region.rect = wrRect;
       region.radii = wr::EmptyBorderRadius();
@@ -958,9 +894,9 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
     }
 
     
-    const LayoutDevicePoint itemOrigin(wrRect.min.x, wrRect.min.y);
+    CSSPoint origin = shape.AsRect().TopLeft();
     auto toItemVector = [&](const CSSPoint& aPoint) {
-      return wr::ToLayoutVector2D(aPoint * cssToDev + offset - itemOrigin);
+      return wr::ToLayoutVector2D((aPoint - origin) * cssToDev);
     };
     wr::LayoutSize tileSize{wrRect.width(), wrRect.height()};
     wr::LayoutSize tileSpacing{0.0f, 0.0f};
