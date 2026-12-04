@@ -39,74 +39,91 @@ void PermissionsPolicy::InheritPolicy(PermissionsPolicy* aParentPolicy) {
   RefPtr<PermissionsPolicy> dest = this;
   RefPtr<PermissionsPolicy> src = aParentPolicy;
 
+  const bool parentIsDocument = aParentPolicy->mPolicyOwnerNode &&
+                                aParentPolicy->mPolicyOwnerNode->IsDocument();
+
+  if (parentIsDocument) {
+    
+    dest->mEmbedderInheritedDeniedFeatureNames =
+        src->mInheritedDeniedFeatureNames.Clone();
+    dest->mEmbedderDeclaredString = src->mDeclaredString;
+    dest->mSelfOrigin = src->mDefaultOrigin;
+  } else {
+    
+    MOZ_ASSERT(aParentPolicy->mSelfOrigin);
+    src = new PermissionsPolicy(nullptr);
+    src->SetDefaultOrigin(aParentPolicy->mSelfOrigin);
+    src->SetInheritedDeniedFeatureNames(
+        aParentPolicy->mEmbedderInheritedDeniedFeatureNames);
+    if (!aParentPolicy->mEmbedderDeclaredString.IsEmpty()) {
+      src->SetDeclaredHeaderPolicy(nullptr,
+                                   aParentPolicy->mEmbedderDeclaredString,
+                                   aParentPolicy->mSelfOrigin);
+    }
+  }
+
   
   for (const Feature& featureInChain :
        aParentPolicy->mDeclaredFeaturesInAncestorChain) {
     dest->AppendToDeclaredAllowInAncestorChain(featureInChain);
   }
 
-  PermissionsPolicyUtils::ForEachFeature([dest, src](const char* aFeatureName) {
-    nsString featureName;
-    featureName.AppendASCII(aFeatureName);
-    
-    if (src->HasFeatureUnsafeAllowsAll(featureName)) {
-      dest->mParentAllowedAllFeatures.AppendElement(featureName);
-    }
-
-    
-    
-    if (!src->mPolicyOwnerNode || !src->mPolicyOwnerNode->IsDocument()) {
-      
-      if (!src->AllowsFeatureInternal(featureName, dest->mDefaultOrigin)) {
-        dest->SetInheritedDeniedFeature(featureName);
-      }
-      return;
-    }
-
-    
-    if (!src->GetFeatureValueForOrigin(featureName, src->mDefaultOrigin)) {
-      dest->SetInheritedDeniedFeature(featureName);
-      return;
-    }
-
-    
-    if (!src->GetFeatureValueForOrigin(featureName, dest->mDefaultOrigin)) {
-      dest->SetInheritedDeniedFeature(featureName);
-      return;
-    }
-
-    
-
-    
-    for (const Feature& feature : dest->mFeatures) {
-      if (feature.Name().Equals(featureName)) {
-        if (!feature.Allows(dest->mDefaultOrigin)) {
-          dest->SetInheritedDeniedFeature(featureName);
+  PermissionsPolicyUtils::ForEachFeature(
+      [dest, src, aParentPolicy, parentIsDocument](const char* aFeatureName) {
+        nsString featureName;
+        featureName.AppendASCII(aFeatureName);
+        
+        if (aParentPolicy->HasFeatureUnsafeAllowsAll(featureName)) {
+          dest->mParentAllowedAllFeatures.AppendElement(featureName);
         }
-        return;
-      }
-    }
 
-    const auto defaultAllowList =
-        PermissionsPolicyUtils::DefaultAllowListFeature(featureName);
-    
-    if (defaultAllowList ==
-        PermissionsPolicyUtils::PermissionsPolicyValue::eAll) {
-      return;
-    }
+        
+        if (!src->GetFeatureValueForOrigin(featureName, src->mDefaultOrigin)) {
+          dest->SetInheritedDeniedFeature(featureName);
+          return;
+        }
 
-    
-    bool isSameOrigin = false;
-    dest->mDefaultOrigin->Equals(src->mDefaultOrigin, &isSameOrigin);
-    if (defaultAllowList ==
-            PermissionsPolicyUtils::PermissionsPolicyValue::eSelf &&
-        isSameOrigin) {
-      return;
-    }
+        
+        if (!src->GetFeatureValueForOrigin(featureName, dest->mDefaultOrigin)) {
+          dest->SetInheritedDeniedFeature(featureName);
+          return;
+        }
 
-    
-    dest->SetInheritedDeniedFeature(featureName);
-  });
+        
+
+        
+        const nsTArray<Feature>& allowAttributeFeatures =
+            parentIsDocument ? dest->mFeatures : aParentPolicy->mFeatures;
+
+        for (const Feature& feature : allowAttributeFeatures) {
+          if (feature.Name().Equals(featureName)) {
+            if (!feature.Allows(dest->mDefaultOrigin)) {
+              dest->SetInheritedDeniedFeature(featureName);
+            }
+            return;
+          }
+        }
+
+        const auto defaultAllowList =
+            PermissionsPolicyUtils::DefaultAllowListFeature(featureName);
+        
+        if (defaultAllowList ==
+            PermissionsPolicyUtils::PermissionsPolicyValue::eAll) {
+          return;
+        }
+
+        
+        bool isSameOrigin = false;
+        dest->mDefaultOrigin->Equals(src->mDefaultOrigin, &isSameOrigin);
+        if (defaultAllowList ==
+                PermissionsPolicyUtils::PermissionsPolicyValue::eSelf &&
+            isSameOrigin) {
+          return;
+        }
+
+        
+        dest->SetInheritedDeniedFeature(featureName);
+      });
 }
 
 void PermissionsPolicy::InheritPolicy(
@@ -119,6 +136,11 @@ void PermissionsPolicy::InheritPolicy(
       aContainerPermissionsPolicyInfo.mDefaultOrigin);
   permissionsPolicy->SetInheritedDeniedFeatureNames(
       aContainerPermissionsPolicyInfo.mInheritedDeniedFeatureNames);
+  permissionsPolicy->mEmbedderInheritedDeniedFeatureNames =
+      aContainerPermissionsPolicyInfo.mEmbedderInheritedDeniedFeatureNames
+          .Clone();
+  permissionsPolicy->mEmbedderDeclaredString =
+      aContainerPermissionsPolicyInfo.mEmbedderDeclaredString;
 
   const auto& declaredString = aContainerPermissionsPolicyInfo.mDeclaredString;
   if (aContainerPermissionsPolicyInfo.mSelfOrigin &&
@@ -127,6 +149,7 @@ void PermissionsPolicy::InheritPolicy(
         nullptr, declaredString, aContainerPermissionsPolicyInfo.mSelfOrigin,
         aContainerPermissionsPolicyInfo.mSrcOrigin);
   }
+  permissionsPolicy->mSelfOrigin = aContainerPermissionsPolicyInfo.mSelfOrigin;
 
   for (const auto& featureName :
        aContainerPermissionsPolicyInfo.mAttributeEnabledFeatureNames) {
@@ -229,7 +252,6 @@ void PermissionsPolicy::SetDeclaredAttributePolicy(
   ResetDeclaredPolicy();
 
   mDeclaredString = aPolicyString;
-  mSelfOrigin = aSelfOrigin;
   mSrcOrigin = aSrcOrigin;
 
   (void)NS_WARN_IF(!PermissionsPolicyParser::ParsePolicyFromAttribute(
@@ -247,7 +269,6 @@ void PermissionsPolicy::SetDeclaredHeaderPolicy(Document* aDocument,
                                                 const nsAString& aPolicyString,
                                                 nsIPrincipal* aSelfOrigin) {
   mDeclaredString = aPolicyString;
-  mSelfOrigin = aSelfOrigin;
 
   (void)NS_WARN_IF(!PermissionsPolicyParser::ParsePolicyFromHeader(
       NS_ConvertUTF16toUTF8(aPolicyString), aDocument, aSelfOrigin, mFeatures));
@@ -446,7 +467,9 @@ PermissionsPolicyInfo PermissionsPolicy::ToPermissionsPolicyInfo() const {
           mDeclaredString,
           mDefaultOrigin,
           mSelfOrigin,
-          mSrcOrigin};
+          mSrcOrigin,
+          mEmbedderInheritedDeniedFeatureNames.Clone(),
+          mEmbedderDeclaredString};
 }
 
 }  
