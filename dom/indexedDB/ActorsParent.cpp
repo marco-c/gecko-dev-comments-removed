@@ -9979,6 +9979,12 @@ PBackgroundIDBDatabaseFileParent*
 Database::AllocPBackgroundIDBDatabaseFileParent(const IPCBlob& aIPCBlob) {
   AssertIsOnBackgroundThread();
 
+  
+  
+  if (IsInvalidated()) {
+    return nullptr;
+  }
+
   SafeRefPtr<DatabaseFileInfo> fileInfo = GetBlob(aIPCBlob);
   RefPtr<DatabaseFile> actor;
 
