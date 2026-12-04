@@ -290,6 +290,7 @@
     
     
     
+    
 
     shift = 8 * sizeof ( FT_Pos ) - 5 - FT_MSB( ULABS( q1 ) |
                                                 ULABS( q2 ) |
@@ -314,9 +315,7 @@
       q4 >>= -shift;
     }
 
-    
-    
-    while ( q2 > 0 || q3 > 0 )
+    do
     {
       
       if ( q1 + q2 > q3 + q4 ) 
@@ -343,17 +342,20 @@
       }
 
       
-      if ( q1 == q2 && q1 >= q3 )
+      if ( q2 == q1 && q2 > 0 )
       {
-        peak = q1;
+        peak = q2;
         break;
       }
-      if ( q3 == q4 && q2 <= q4 )
+      if ( q3 == q4 && q3 > 0 )
       {
-        peak = q4;
+        peak = q3;
         break;
       }
-    }
+
+    
+    
+    } while ( q2 > 0 || q3 > 0 );
 
     if ( shift > 0 )
       peak >>=  shift;
