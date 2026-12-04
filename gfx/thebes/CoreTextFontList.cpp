@@ -618,6 +618,13 @@ class FontTableRec {
 }
 
 hb_blob_t* CTFontEntry::GetFontTableInternal(uint32_t aTag) {
+  if (mAvar2Polyfilled && (aTag == TRUETYPE_TAG('a', 'v', 'a', 'r') ||
+                           aTag == TRUETYPE_TAG('f', 'v', 'a', 'r'))) {
+    MOZ_ASSERT(mUserFontData && mUserFontData->mFontData);
+    
+    return gfxFontUtils::GetTableFromFontData(mUserFontData->mFontData->Data(),
+                                              aTag);
+  }
   mLock.ReadLock();
   AutoCFTypeRef<CGFontRef> fontRef(CreateOrCopyFontRef());
   mLock.ReadUnlock();
@@ -1581,9 +1588,24 @@ already_AddRefed<gfxFontEntry> CoreTextFontList::MakePlatformFont(
   
   
   
-  aFontData->AddRef();
+  RefPtr<FontData> fontData = aFontData;
+  bool avar2Polyfilled = false;
+  if (!gfxPlatform::HasNativeAvar2Support() &&
+      gfxFontUtils::FontHasAvar2(aFontData->Data())) {
+    if (RefPtr<FontData> transformed = gfxFontUtils::BuildAvar2PolyfillFont(
+            aFontData->Data(), aFontData->Length())) {
+      fontData = std::move(transformed);
+      avar2Polyfilled = true;
+    }
+  }
+
+  
+  
+  
+  FontData* data = fontData.get();
+  data->AddRef();
   AutoCFTypeRef<CGDataProviderRef> provider(::CGDataProviderCreateWithData(
-      aFontData, aFontData->Data(), aFontData->Length(), ReleaseFontData));
+      data, data->Data(), data->Length(), ReleaseFontData));
 
   AutoCFTypeRef<CGFontRef> fontRef(::CGFontCreateWithDataProvider(provider));
   if (!fontRef) {
@@ -1593,6 +1615,7 @@ already_AddRefed<gfxFontEntry> CoreTextFontList::MakePlatformFont(
   RefPtr newFontEntry =
       MakeRefPtr<CTFontEntry>(uniqueName, fontRef, aWeightForEntry,
                               aWidthForEntry, aStyleForEntry, true, false);
+  newFontEntry->mAvar2Polyfilled = avar2Polyfilled;
 
   return newFontEntry.forget();
 }
