@@ -2299,7 +2299,7 @@ def set_task_and_artifact_expiry(config, jobs):
 
     These values are read from ci/config.yml
     """
-    now = datetime.datetime.utcnow()
+    now = datetime.datetime.now(datetime.timezone.utc)
     
     
     cap = "28 days" if config.params["level"] == "1" else None
