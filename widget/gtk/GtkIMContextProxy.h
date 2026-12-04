@@ -15,12 +15,11 @@ struct _GtkIMContext;
 using GtkIMContext = _GtkIMContext;
 struct _GdkEventKey;
 using GdkEventKey = _GdkEventKey;
-struct _PangoAttrList;
-using PangoAttrList = _PangoAttrList;
 
 namespace mozilla::widget {
 
 class IMContextWrapper;
+class PangoAttrListProxy;
 
 
 
@@ -53,7 +52,7 @@ class GtkIMContextProxy final {
   [[nodiscard]] const char* GetContextId() const;
   
   void GetPreeditString(nsACString& aPreeditString,
-                        PangoAttrList** aAttrs = nullptr,
+                        PangoAttrListProxy* aAttrs = nullptr,
                         int32_t* aCursorPos = nullptr) const;
   
   void SetCursorLocation(const GdkRectangle& aCursorRect) const;
