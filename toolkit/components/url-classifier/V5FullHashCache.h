@@ -6,7 +6,10 @@
 #define V5FullHashCache_h_
 
 #include "Entries.h"
+#include "FullHashCache.h"
+#include "mozilla/Maybe.h"
 #include "mozilla/Result.h"
+#include "nsISupportsImpl.h"
 #include "nsString.h"
 #include "nsTArray.h"
 
@@ -32,6 +35,56 @@ Result<ParsedSearchHashesResponse, nsresult> ParseSearchHashesResponse(
 
 
 uint32_t ThreatTypeBitForTable(const nsACString& aTable);
+
+
+
+
+
+class V5FullHashCache final : private FullHashCache {
+ public:
+  NS_INLINE_DECL_THREADSAFE_REFCOUNTING(V5FullHashCache)
+
+  
+  
+  
+  
+  
+  
+  void Store(const nsTArray<Prefix>& aQueriedPrefixes,
+             const ParsedSearchHashesResponse& aResponse);
+
+  
+  
+  
+  
+  void Check(const Completion& aCompletion, uint32_t aThreatBit, bool* aHas,
+             bool* aConfirmed);
+
+  void InvalidateExpiredEntries();
+
+  void Clear();
+
+  void AssertOnOwningThread() const { NS_ASSERT_OWNINGTHREAD(V5FullHashCache); }
+
+  
+  void ExpireAll();
+  void SetNowSecForTesting(int64_t aNowSec) {
+    mNowSecForTesting = Some(aNowSec);
+  }
+
+  
+  void GetCacheInfo(const nsACString& aTable, uint32_t aThreatBit,
+                    nsIUrlClassifierCacheInfo** aCache) const;
+
+ private:
+  ~V5FullHashCache() = default;
+
+  int64_t NowSec() const;
+
+  Maybe<int64_t> mNowSecForTesting;
+
+  NS_DECL_OWNINGTHREAD
+};
 
 }  
 }  

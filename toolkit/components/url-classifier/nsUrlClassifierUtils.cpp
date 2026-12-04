@@ -435,23 +435,6 @@ nsUrlClassifierUtils::ConvertLocalListNameToServerListNameV5(
   return NS_ERROR_FAILURE;
 }
 
-NS_IMETHODIMP
-nsUrlClassifierUtils::ConvertThreatTypeToListNamesV5(uint32_t aThreatType,
-                                                     nsACString& aListNames) {
-  bool found = false;
-  for (auto entry : THREAT_TYPE_CONV_TABLE_V5) {
-    if (aThreatType == entry.mThreatType) {
-      if (!aListNames.IsEmpty()) {
-        aListNames.AppendLiteral(",");
-      }
-      aListNames += entry.mListName;
-      found = true;
-    }
-  }
-
-  return found ? NS_OK : NS_ERROR_FAILURE;
-}
-
 
 nsresult nsUrlClassifierUtils::ConvertListNameToThreatTypeV5(
     const nsACString& aListName, uint32_t* aThreatType) {
@@ -978,49 +961,6 @@ nsUrlClassifierUtils::ParseFindFullHashResponseV4(
 
   glean::urlclassifier::completion_error.AccumulateSingleSample(
       hasUnknownThreatType ? UNKNOWN_THREAT_TYPE : SUCCESS);
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-nsUrlClassifierUtils::ParseFindFullHashResponseV5(
-    const nsACString& aResponse,
-    nsIUrlClassifierParseFindFullHashCallback* aCallback) {
-  v5::SearchHashesResponse response;
-
-  if (!response.ParseFromArray(aResponse.BeginReading(), aResponse.Length())) {
-    NS_WARNING("Invalid V5 find full hash response");
-    return NS_ERROR_FAILURE;
-  }
-
-  auto cacheDurationSec = response.cache_duration().seconds();
-
-  for (auto& fullHash : response.full_hashes()) {
-    auto& hash = fullHash.full_hash();
-
-    nsAutoCString tableNames;
-
-    for (auto& fullHashDetail : fullHash.full_hash_details()) {
-      const auto& threatType = fullHashDetail.threat_type();
-
-      nsresult rv = ConvertThreatTypeToListNamesV5(threatType, tableNames);
-      
-      if (NS_FAILED(rv)) {
-        continue;
-      }
-    }
-
-    aCallback->OnCompleteHashFound(
-        nsDependentCString(hash.c_str(), hash.length()), tableNames,
-        cacheDurationSec);
-  }
-
-  
-  
-  
-  
-  
-  aCallback->OnResponseParsed(0, cacheDurationSec);
-
   return NS_OK;
 }
 

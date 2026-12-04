@@ -279,6 +279,11 @@ typedef nsCStringHashKey FullHashString;
 
 typedef nsTHashMap<FullHashString, int64_t> FullHashExpiryCache;
 
+typedef nsTHashMap<FullHashString, uint32_t> FullHashThreatTypes;
+
+
+#define MAXIMUM_NEGATIVE_CACHE_DURATION_SEC (30 * 60 * 1000)
+
 struct CachedFullHashResponse {
   int64_t negativeCacheExpirySec;
 
@@ -286,21 +291,32 @@ struct CachedFullHashResponse {
   
   FullHashExpiryCache fullHashes;
 
+  
+  
+  FullHashThreatTypes threatTypes;
+
   CachedFullHashResponse& operator=(const CachedFullHashResponse& aOther) {
     negativeCacheExpirySec = aOther.negativeCacheExpirySec;
 
     fullHashes = aOther.fullHashes.Clone();
+    threatTypes = aOther.threatTypes.Clone();
 
     return *this;
   }
 
   bool operator==(const CachedFullHashResponse& aOther) const {
     if (negativeCacheExpirySec != aOther.negativeCacheExpirySec ||
-        fullHashes.Count() != aOther.fullHashes.Count()) {
+        fullHashes.Count() != aOther.fullHashes.Count() ||
+        threatTypes.Count() != aOther.threatTypes.Count()) {
       return false;
     }
     for (const auto& entry : fullHashes) {
       if (entry.GetData() != aOther.fullHashes.Get(entry.GetKey())) {
+        return false;
+      }
+    }
+    for (const auto& entry : threatTypes) {
+      if (entry.GetData() != aOther.threatTypes.Get(entry.GetKey())) {
         return false;
       }
     }
