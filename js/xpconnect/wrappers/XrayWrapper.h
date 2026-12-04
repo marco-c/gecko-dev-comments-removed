@@ -5,17 +5,17 @@
 #ifndef XrayWrapper_h
 #define XrayWrapper_h
 
+#include "mozilla/dom/ScriptSettings.h"
 #include "mozilla/Maybe.h"
-
-#include "WrapperFactory.h"
 
 #include "jsapi.h"
 #include "jsfriendapi.h"
+#include "WrapperFactory.h"
+
 #include "js/friend/XrayJitInfo.h"  
 #include "js/Object.h"              
 #include "js/Proxy.h"
 #include "js/Wrapper.h"
-#include "mozilla/dom/ScriptSettings.h"
 
 
 
@@ -438,6 +438,8 @@ class XrayWrapper : public Base {
                                js::ESClass* cls) const override;
   virtual const char* className(JSContext* cx,
                                 JS::HandleObject proxy) const override;
+  virtual bool instanceOf(JSContext* cx, JS::HandleObject wrapper,
+                          JS::HandleValue v, bool* bp) const override;
 
   static const XrayWrapper singleton;
 

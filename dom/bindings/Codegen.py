@@ -292,15 +292,8 @@ def idlTypeNeedsCallContext(type, descriptor=None, allowTreatNonCallableAsNull=F
 
 
 
-
 def wantsPreservedWrapper(desc):
     return desc.concrete and desc.wrapperCache and not desc.isGlobal()
-
-
-def wantsGetWrapperCache(desc):
-    return (
-        desc.concrete and desc.wrapperCache and not desc.isGlobal() and not desc.proxy
-    )
 
 
 def indent(s, indentLevel=2):
@@ -638,7 +631,7 @@ def DOMClass(descriptor):
     else:
         serializer = "nullptr"
 
-    if wantsGetWrapperCache(descriptor):
+    if wantsPreservedWrapper(descriptor):
         wrapperCacheGetter = (
             "NativeTypeHelpers<%s>::GetWrapperCache" % descriptor.nativeType
         )
@@ -807,9 +800,14 @@ class CGDOMProxyJSClass(CGThing):
         return ""
 
     def define(self):
+        assert wantsPreservedWrapper(self.descriptor)
         slotCount = InstanceReservedSlots(self.descriptor)
         
-        flags = ["JSCLASS_IS_DOMJSCLASS", "JSCLASS_HAS_RESERVED_SLOTS(%d)" % slotCount]
+        flags = [
+            "JSCLASS_IS_DOMJSCLASS",
+            "JSCLASS_HAS_RESERVED_SLOTS(%d)" % slotCount,
+            "JSCLASS_PRESERVES_WRAPPER",
+        ]
         
         
         
@@ -2081,27 +2079,6 @@ class CGAbstractClassHook(CGAbstractStaticMethod):
         assert False  
 
 
-class CGGetWrapperCacheHook(CGAbstractClassHook):
-    """
-    A hook for GetWrapperCache, used by HasReleasedWrapper to get the
-    nsWrapperCache pointer for a non-nsISupports object.
-    """
-
-    def __init__(self, descriptor):
-        args = [Argument("JS::Handle<JSObject*>", "obj")]
-        CGAbstractClassHook.__init__(
-            self, descriptor, GETWRAPPERCACHE_HOOK_NAME, "nsWrapperCache*", args
-        )
-
-    def generate_code(self):
-        assert self.descriptor.wrapperCache
-        return dedent(
-            """
-            return self;
-            """
-        )
-
-
 class CGDefineHTMLAttributeSlots(CGThing):
     """
     Function to get the slots object for reflected HTML attributes that return
@@ -2999,6 +2976,14 @@ class MethodDefiner(PropertyDefiner):
     @staticmethod
     def formatSpec(fields):
         if fields[0].startswith("@@"):
+            
+            
+            
+            if fields[0] == "@@hasInstance":
+                raise TypeError(
+                    "Can't define @@hasInstance on an interface or interface "
+                    "prototype object"
+                )
             fields = (fields[0][2:],) + fields[1:]
             return "  JS_SYM_FNSPEC(%s, %s, %s, %s, %s, %s)" % fields
         return '  JS_FNSPEC("%s", %s, %s, %s, %s, %s)' % fields

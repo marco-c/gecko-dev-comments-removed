@@ -1388,6 +1388,13 @@ JSObject* XrayTraits::attachExpandoObject(JSContext* cx, HandleObject target,
                                           nsIPrincipal* origin) {
   
   MOZ_ASSERT(js::IsObjectInContextCompartment(target, cx));
+  
+  
+  MOZ_ASSERT(JS::GetCurrentRealmOrNull(cx) == js::GetNonCCWObjectRealm(target));
+  if (IsInterfaceObject(target) ||
+      target == JS::GetRealmFunctionPrototype(cx)) {
+    RealmPrivate::Get(target)->hasInterfaceChainExpando = true;
+  }
   if (exclusiveWrapper) {
     MOZ_ASSERT(!js::IsObjectInContextCompartment(exclusiveWrapper, cx));
     MOZ_ASSERT(JS_IsGlobalObject(exclusiveWrapperGlobal));
@@ -2164,6 +2171,78 @@ const char* XrayWrapper<Base, Traits>::className(JSContext* cx,
   return Traits::className(cx, wrapper, Base::singleton);
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+static bool TryDOMInterfaceXrayInstanceOf(JSObject* wrapper, const JS::Value& v,
+                                          bool* bp) {
+  JSObject* target = DOMXrayTraits::getTargetObject(wrapper);
+  if (!IsInterfaceObject(target)) {
+    return false;
+  }
+
+  RealmPrivate* realmPrivate = RealmPrivate::Get(target);
+  if (realmPrivate->hasInterfaceChainExpando ||
+      realmPrivate->hasXrayPrototypeOverride) {
+    return false;
+  }
+
+  const DOMInterfaceInfo* interfaceInfo = InterfaceInfoFromObject(target);
+  if (interfaceInfo->mPrototypeID == prototypes::id::_ID_Count) {
+    return false;
+  }
+
+  if (!v.isObject()) {
+    *bp = false;
+    return true;
+  }
+
+  JSObject* obj = &v.toObject();
+  if (!js::IsProxy(obj) ||
+      js::GetProxyHandler(obj) != &PermissiveXrayDOM::singleton) {
+    return false;
+  }
+
+  JSObject* instance =
+      js::UncheckedUnwrap(obj,  false);
+  if (js::GetNonCCWObjectRealm(instance) != js::GetNonCCWObjectRealm(target)) {
+    return false;
+  }
+
+  const DOMJSClass* domClass = GetDOMClass(instance);
+  if (!domClass) {
+    return false;
+  }
+
+  *bp = domClass->mInterfaceChain[interfaceInfo->mDepth] ==
+        interfaceInfo->mPrototypeID;
+  return true;
+}
+
+template <typename Base, typename Traits>
+bool XrayWrapper<Base, Traits>::instanceOf(JSContext* cx,
+                                           JS::HandleObject wrapper,
+                                           JS::HandleValue v, bool* bp) const {
+  if constexpr (std::is_same_v<Traits, DOMXrayTraits>) {
+    if (this == &singleton && TryDOMInterfaceXrayInstanceOf(wrapper, v, bp)) {
+      return true;
+    }
+  }
+  return Base::instanceOf(cx, wrapper, v, bp);
+}
+
 template <typename Base, typename Traits>
 bool XrayWrapper<Base, Traits>::getPrototype(
     JSContext* cx, JS::HandleObject wrapper,
@@ -2244,6 +2323,7 @@ bool XrayWrapper<Base, Traits>::setPrototype(JSContext* cx,
     return false;
   }
   JS_SetReservedSlot(expando, JSSLOT_EXPANDO_PROTOTYPE, v);
+  RealmPrivate::Get(target)->hasXrayPrototypeOverride = true;
   return result.succeed();
 }
 

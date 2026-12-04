@@ -2672,6 +2672,19 @@ class RealmPrivate {
   
   bool wrapperDenialWarnings[WrapperDenialTypeCount];
 
+  
+  
+  
+  bool hasXrayPrototypeOverride = false;
+
+  
+  
+  
+  
+  
+  
+  bool hasInterfaceChainExpando = false;
+
   const nsACString& GetLocation() {
     if (location.IsEmpty() && locationURI) {
       nsCOMPtr<nsIXPConnectWrappedJS> jsLocationURI =
