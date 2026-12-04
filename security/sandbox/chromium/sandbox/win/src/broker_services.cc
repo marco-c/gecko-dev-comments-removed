@@ -612,10 +612,8 @@ ResultCode BrokerServicesBase::FinishSpawnTargetImpl(
     
     
     
-    ::SetLastError(ERROR_SUCCESS);
     ResultCode result = policy_base->DropActiveProcessLimit();
     if (result != SBOX_ALL_OK) {
-      *last_error = ::GetLastError();
       target->Terminate();
       return result;
     }
@@ -623,13 +621,10 @@ ResultCode BrokerServicesBase::FinishSpawnTargetImpl(
 
   
   
-  
-  ::SetLastError(ERROR_SUCCESS);
   ResultCode result = policy_base->ApplyToTarget(std::move(target));
 
   if (result != SBOX_ALL_OK) {
     *last_error = ::GetLastError();
-    target.reset();
     return result;
   }
 

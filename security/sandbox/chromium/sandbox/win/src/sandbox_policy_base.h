@@ -204,9 +204,7 @@ class PolicyBase final : public TargetPolicy {
 
   
   
-  
-  
-  ResultCode ApplyToTarget(std::unique_ptr<TargetProcess>&& target);
+  ResultCode ApplyToTarget(std::unique_ptr<TargetProcess> target);
 
   EvalResult EvalPolicy(IpcTag service, CountedParameterSetBase* params);
 
