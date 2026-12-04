@@ -3,29 +3,53 @@
 
 
 use crate::{
-    config::{Application, LabeledDistributionMetric, ReleaseChannel, TeamConfig},
-    schema::{
-        DashboardBuilder, Datasource, FieldConfig, FieldConfigCustom, FieldConfigDefaults, GridPos,
-        Panel, ScaleDistribution, Target, TimeSeriesPanel, Transformation,
-    },
+    config::{Application, ReleaseChannel, Unit},
+    schema::{DashboardBuilder, Panel, TimeSeriesPanel},
     sql::Query,
     Result,
 };
 
-pub fn add_to_dashboard(
-    builder: &mut DashboardBuilder,
-    _config: &TeamConfig,
-    metric: &LabeledDistributionMetric,
-) -> Result<()> {
-    builder.add_panel_title(metric.display_name);
-    for app in metric.applications.iter().cloned() {
-        for channel in ReleaseChannel::all() {
-            builder.add_panel_third(count_panel(app, channel, metric, "q05", "5th percentile"));
-            builder.add_panel_third(count_panel(app, channel, metric, "q50", "50th percentile"));
-            builder.add_panel_third(count_panel(app, channel, metric, "q95", "95th percentile"));
+
+
+
+
+pub struct LabeledDistributionMetric {
+    
+    pub display_name: &'static str,
+    
+    pub axis_label: &'static str,
+    
+    pub unit: Option<Unit>,
+    
+    pub ping: &'static str,
+    
+    pub category: &'static str,
+    
+    pub metric: &'static str,
+    
+    pub applications: Vec<Application>,
+    
+    
+    
+    
+    
+    
+    
+    pub value_divisor: Option<u64>,
+}
+
+impl LabeledDistributionMetric {
+    pub fn build_dashboard(self, builder: &mut DashboardBuilder) -> Result<()> {
+        builder.add_panel_title(self.display_name);
+        for app in self.applications.iter().cloned() {
+            for channel in ReleaseChannel::all() {
+                builder.add_panel_third(count_panel(app, channel, &self, "q05", "5th percentile"));
+                builder.add_panel_third(count_panel(app, channel, &self, "q50", "50th percentile"));
+                builder.add_panel_third(count_panel(app, channel, &self, "q95", "95th percentile"));
+            }
         }
+        Ok(())
     }
-    Ok(())
 }
 
 fn count_panel(
@@ -64,39 +88,17 @@ fn count_panel(
         ..Query::default()
     };
 
-    TimeSeriesPanel {
-        title: format!("{application} - {channel} ({quantile_label})"),
-        grid_pos: GridPos::height(8),
-        datasource: Datasource::bigquery(),
-        interval: "1d".into(),
-        targets: vec![Target::table(query.sql())],
-        field_config: FieldConfig {
-            defaults: FieldConfigDefaults {
-                links: vec![],
-                custom: FieldConfigCustom {
-                    axis_label: axis_label.into(),
-                    scale_distribution: ScaleDistribution {
-                        type_: "log".into(),
-                        log: Some(10),
-                    },
-                    ..FieldConfigCustom::default()
-                },
-                unit,
-            },
-            ..FieldConfig::default()
-        },
-        transformations: vec![
-            Transformation::PartitionByValues {
-                fields: vec!["label".into()],
-                keep_fields: true,
-            },
-            // Fixup the field names for better legend labels
-            Transformation::RenameByRegex {
-                regex: "amount (.*)".into(),
-                rename_pattern: "$1".into(),
-            },
-        ],
-        ..TimeSeriesPanel::default()
+    let mut p = TimeSeriesPanel::new_grouped(
+        format!("{application} - {channel} ({quantile_label})"),
+        query.sql(),
+        "amount",
+        "label",
+    )
+    .with_axis_label(axis_label)
+    .with_log_distribution(10);
+
+    if let Some(unit) = unit {
+        p = p.with_unit(unit);
     }
-    .into()
+    p.into()
 }

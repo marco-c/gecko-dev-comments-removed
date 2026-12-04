@@ -2,6 +2,8 @@
 
 
 
+use error_support::{ErrorHandling, ExpectedFailure};
+
 pub type Result<T, E = ViaductError> = std::result::Result<T, E>;
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
@@ -9,13 +11,20 @@ pub enum ViaductError {
     #[error("[no-sentry] Illegal characters in request header '{0}'")]
     RequestHeaderError(String),
 
-    #[error("[no-sentry] Backend error: {0}")]
-    BackendError(String),
-
     #[error("[no-sentry] Network error: {0}")]
     NetworkError(String),
 
-    #[error("The rust-components network backend only be initialized once!")]
+    #[error("[no-sentry] Network timeout error")]
+    NetworkTimeoutError,
+
+    
+    
+    
+    
+    #[error("[no-sentry] Backend error: {0}")]
+    BackendError(String),
+
+    #[error("The rust-components network backend must only be initialized once!")]
     BackendAlreadyInitialized,
 
     #[error("The rust-components network backend must be initialized before use!")]
@@ -40,6 +49,9 @@ pub enum ViaductError {
 
     #[error("OHTTP request error: {0}")]
     OhttpRequestError(String),
+
+    #[error("OHTTP relay returned HTTP {status}")]
+    OhttpResponseHttpError { status: u16 },
 
     #[error("OHTTP response error: {0}")]
     OhttpResponseError(String),
@@ -95,5 +107,37 @@ impl<T, E: ToString> MapBackendError for std::result::Result<T, E> {
 impl From<uniffi::UnexpectedUniFFICallbackError> for ViaductError {
     fn from(error: uniffi::UnexpectedUniFFICallbackError) -> Self {
         ViaductError::BackendError(error.to_string())
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+pub fn handle_error<E>(
+    component_name: &str,
+    e: &ViaductError,
+    converted_err: E,
+) -> ErrorHandling<E> {
+    match e {
+        
+        ViaductError::NetworkError(_) => {
+            ExpectedFailure::Network.increment(component_name);
+            ErrorHandling::convert(converted_err).log_warning()
+        }
+        ViaductError::NetworkTimeoutError => {
+            ExpectedFailure::NetworkTimeout.increment(component_name);
+            ErrorHandling::convert(converted_err).log_warning()
+        }
+        
+        _ => ErrorHandling::convert(converted_err)
+            .report_error(format!("{component_name}-viaduct-unexpected")),
     }
 }

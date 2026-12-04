@@ -89,14 +89,16 @@ impl GetErrorHandling for Error {
     
     fn get_error_handling(&self) -> ErrorHandling<Self::ExternalError> {
         match self {
-            Self::RequestError(viaduct::ViaductError::NetworkError(e)) => {
+            
+            Self::RequestError(e) => viaduct::handle_error(
                 
-                ErrorHandling::convert(ApiError::Network {
+                
+                "example",
+                e,
+                ApiError::Network {
                     reason: e.to_string(),
-                })
-                
-                .log_warning()
-            }
+                },
+            ),
             
             
             

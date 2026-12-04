@@ -122,13 +122,13 @@ impl GetErrorHandling for Error {
 
     fn get_error_handling(&self) -> ErrorHandling<Self::ExternalError> {
         match self {
-            
-            Self::RequestError(viaduct::ViaductError::NetworkError(e)) => {
-                ErrorHandling::convert(RemoteSettingsError::Network {
+            Self::RequestError(e) => viaduct::handle_error(
+                "remote-settings",
+                e,
+                RemoteSettingsError::Network {
                     reason: e.to_string(),
-                })
-                .log_warning()
-            }
+                },
+            ),
             
             
             

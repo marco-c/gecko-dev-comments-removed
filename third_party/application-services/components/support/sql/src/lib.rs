@@ -39,10 +39,24 @@ pub fn escape_string_for_pragma(s: &str) -> String {
 
 
 
+
+
+
+
+pub fn setup_temp_store(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
+    if cfg!(any(target_os = "android", target_pointer_width = "64")) {
+        conn.execute_batch("PRAGMA temp_store = 2;")?;
+    }
+    Ok(())
+}
+
+
+
+
 pub fn setup_sqlite_defaults(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
+    setup_temp_store(conn)?;
     conn.execute_batch(
         "
-        PRAGMA temp_store = 2;
         PRAGMA journal_mode = WAL;
         ",
     )?;

@@ -23,6 +23,7 @@
 
 
 use crate::error::*;
+use crate::glean_metrics;
 use crate::login::*;
 use crate::schema;
 use crate::sync::SyncStatus;
@@ -49,11 +50,6 @@ pub struct LoginDb {
     interrupt_handle: Arc<SqlInterruptHandle>,
 }
 
-pub struct LoginsDeletionMetrics {
-    pub local_deleted: u64,
-    pub mirror_deleted: u64,
-}
-
 impl LoginDb {
     pub fn with_connection(db: Connection, encdec: Arc<dyn EncryptorDecryptor>) -> Result<Self> {
         #[cfg(test)]
@@ -61,11 +57,7 @@ impl LoginDb {
             util::init_test_logging();
         }
 
-        
-        
-        
-        
-        db.set_pragma("temp_store", 2)?;
+        sql_support::setup_temp_store(&db)?;
 
         let mut logins = Self {
             interrupt_handle: Arc::new(SqlInterruptHandle::new(&db)),
@@ -1088,9 +1080,7 @@ impl LoginDb {
         Ok(result)
     }
 
-    pub fn delete_undecryptable_records_for_remote_replacement(
-        &self,
-    ) -> Result<LoginsDeletionMetrics> {
+    pub fn delete_undecryptable_records_for_remote_replacement(&self) -> Result<()> {
         
         let corrupted_logins = self
             .get_all()?
@@ -1105,10 +1095,7 @@ impl LoginDb {
         self.delete_local_records_for_remote_replacement(ids)
     }
 
-    pub fn delete_local_records_for_remote_replacement(
-        &self,
-        ids: Vec<&str>,
-    ) -> Result<LoginsDeletionMetrics> {
+    pub fn delete_local_records_for_remote_replacement(&self, ids: Vec<&str>) -> Result<()> {
         let tx = self.unchecked_transaction_imm()?;
         let mut local_deleted = 0;
         let mut mirror_deleted = 0;
@@ -1138,10 +1125,9 @@ impl LoginDb {
         })?;
 
         tx.commit()?;
-        Ok(LoginsDeletionMetrics {
-            local_deleted: local_deleted as u64,
-            mirror_deleted: mirror_deleted as u64,
-        })
+        glean_metrics::logins_store::local_undecryptable_deleted.add(local_deleted as i32);
+        glean_metrics::logins_store::mirror_undecryptable_deleted.add(mirror_deleted as i32);
+        Ok(())
     }
 
     fn mark_mirror_overridden(&self, guid: &str) -> Result<()> {
@@ -2736,8 +2722,7 @@ mod tests {
             })
             .unwrap();
 
-        let result = db
-            .delete_local_records_for_remote_replacement(vec![login.guid_str()])
+        db.delete_local_records_for_remote_replacement(vec![login.guid_str()])
             .unwrap();
 
         let local_guids = get_local_guids(&db);
@@ -2745,8 +2730,6 @@ mod tests {
 
         let mirror_guids = get_mirror_guids(&db);
         assert_eq!(mirror_guids.len(), 0);
-
-        assert_eq!(result.local_deleted, 1);
     }
 
     mod test_find_login_to_update {

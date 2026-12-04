@@ -3,29 +3,54 @@
 
 
 use crate::{
-    config::{Application, DistributionMetric, TeamConfig},
-    schema::{
-        DashboardBuilder, DataLink, Datasource, FieldConfig, FieldConfigCustom,
-        FieldConfigDefaults, GridPos, Panel, ScaleDistribution, Target, TimeSeriesPanel,
-        Transformation,
-    },
+    config::{Application, Unit},
+    schema::{DashboardBuilder, Panel, TimeSeriesPanel},
     sql::Query,
-    util::{slug, UrlBuilder},
+    util::UrlBuilder,
     Result,
 };
 
-pub fn add_to_dashboard(
-    builder: &mut DashboardBuilder,
-    _config: &TeamConfig,
-    metric: &DistributionMetric,
-) -> Result<()> {
-    builder.add_panel_title(metric.display_name);
-    for app in metric.applications.iter().cloned() {
-        builder.add_panel_third(count_panel(app, metric, "q05", "5th percentile"));
-        builder.add_panel_third(count_panel(app, metric, "q50", "50th percentile"));
-        builder.add_panel_third(count_panel(app, metric, "q95", "95th percentile"));
+
+
+
+pub struct DistributionMetric {
+    
+    pub display_name: &'static str,
+    
+    pub axis_label: &'static str,
+    
+    pub unit: Option<Unit>,
+    
+    pub ping: &'static str,
+    
+    pub category: &'static str,
+    
+    pub metric: &'static str,
+    
+    pub applications: Vec<Application>,
+    
+    
+    
+    
+    
+    
+    
+    pub value_divisor: Option<u64>,
+    
+    
+    pub link_to: Option<String>,
+}
+
+impl DistributionMetric {
+    pub fn build_dashboard(self, builder: &mut DashboardBuilder) -> Result<()> {
+        builder.add_panel_title(self.display_name);
+        for app in self.applications.iter().cloned() {
+            builder.add_panel_third(count_panel(app, &self, "q05", "5th percentile"));
+            builder.add_panel_third(count_panel(app, &self, "q50", "50th percentile"));
+            builder.add_panel_third(count_panel(app, &self, "q95", "95th percentile"));
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 fn count_panel(
@@ -40,7 +65,7 @@ fn count_panel(
         metric,
         value_divisor,
         axis_label,
-        link_to,
+        ref link_to,
         unit,
         ..
     } = *metric;
@@ -63,51 +88,25 @@ fn count_panel(
         ..Query::default()
     };
 
-    let mut links = vec![];
+    let mut p = TimeSeriesPanel::new_grouped(
+        format!("{application} ({quantile_label})"),
+        query.sql(),
+        "amount",
+        "channel",
+    )
+    .with_log_distribution(10)
+    .with_axis_label(axis_label);
+
     if let Some(link_to) = link_to {
-        links.push(DataLink {
-            url: UrlBuilder::new_dashboard(slug(link_to))
+        p = p.with_link(
+            "Details",
+            UrlBuilder::new_dashboard(link_to)
                 .with_time_range_param()
                 .build(),
-            target_blank: true,
-            one_click: true,
-            title: "Details".into(),
-        });
+        )
     }
-
-    TimeSeriesPanel {
-        title: format!("{application} ({quantile_label})"),
-        grid_pos: GridPos::height(8),
-        datasource: Datasource::bigquery(),
-        interval: "1d".into(),
-        targets: vec![Target::table(query.sql())],
-        field_config: FieldConfig {
-            defaults: FieldConfigDefaults {
-                links,
-                custom: FieldConfigCustom {
-                    axis_label: axis_label.into(),
-                    scale_distribution: ScaleDistribution {
-                        type_: "log".into(),
-                        log: Some(10),
-                    },
-                    ..FieldConfigCustom::default()
-                },
-                unit,
-            },
-            ..FieldConfig::default()
-        },
-        transformations: vec![
-            Transformation::PartitionByValues {
-                fields: vec!["channel".into()],
-                keep_fields: true,
-            },
-            // Fixup the field names for better legend labels
-            Transformation::RenameByRegex {
-                regex: "amount (.*)".into(),
-                rename_pattern: "$1".into(),
-            },
-        ],
-        ..TimeSeriesPanel::default()
+    if let Some(unit) = unit {
+        p = p.with_unit(unit)
     }
-    .into()
+    p.into()
 }

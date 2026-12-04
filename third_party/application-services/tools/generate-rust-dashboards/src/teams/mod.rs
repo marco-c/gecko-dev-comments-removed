@@ -1,0 +1,26 @@
+
+
+
+
+
+
+
+
+
+
+
+mod credential_management;
+mod disco;
+mod sync;
+
+use anyhow::Result;
+
+use crate::schema::TeamDashboards;
+
+pub fn all_dashboards() -> Result<Vec<TeamDashboards>> {
+    Ok(vec![
+        sync::dashboards()?,
+        disco::dashboards()?,
+        credential_management::dashboards()?,
+    ])
+}

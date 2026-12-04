@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::time::SystemTime;
-use sync15::DeviceType;
+use sync15::{DeviceType, EngineChoicesModel};
 
 #[derive(Debug, uniffi::Record)]
 pub struct SyncParams {
@@ -13,9 +13,7 @@ pub struct SyncParams {
     
     pub engines: SyncEngineSelection,
     
-    
-    
-    pub enabled_changes: HashMap<String, bool>,
+    pub engine_choices_model: EngineChoicesModel,
     
     
     pub local_encryption_keys: HashMap<String, String>,
@@ -42,9 +40,10 @@ pub enum SyncReason {
     Backgrounded,
 }
 
+
+
 #[derive(Debug, uniffi::Enum)]
 pub enum SyncEngineSelection {
-    All,
     Some { engines: Vec<String> },
 }
 
@@ -61,6 +60,10 @@ pub struct DeviceSettings {
     pub fxa_device_id: String,
     pub name: String,
     pub kind: DeviceType,
+    
+    
+    #[uniffi(default)]
+    pub enabled_engines: Vec<String>,
 }
 
 #[derive(Debug, uniffi::Record)]
@@ -74,6 +77,9 @@ pub struct SyncResult {
     
     
     pub persisted_state: String,
+    
+    
+    
     
     
     

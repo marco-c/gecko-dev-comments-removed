@@ -10,41 +10,33 @@ mod error;
 mod login;
 
 mod db;
+mod key_regeneration;
 mod schema;
 mod store;
 mod sync;
 mod util;
 
-use db_crypto::{EncryptorDecryptor, KeyManager, ManagedEncryptorDecryptor, StaticKeyManager};
+use db_crypto::{EncryptorDecryptor, ManagedEncryptorDecryptor, StaticKeyManager};
 uniffi::include_scaffolding!("logins");
 
 #[cfg(feature = "keydb")]
 pub use db_crypto::{NSSKeyManager, PrimaryPasswordAuthenticator};
 
-pub use crate::db::{LoginDb, LoginsDeletionMetrics};
+pub use crate::db::LoginDb;
 pub use crate::error::*;
+pub use crate::key_regeneration::*;
 pub use crate::login::*;
 pub use crate::store::*;
 pub use crate::sync::{LoginsBridgedEngine, LoginsSyncEngine};
 use std::sync::Arc;
 
+mod glean_metrics {
+    pub use metrics_support::logins_store;
+}
+
 
 #[cfg(feature = "keydb")]
 static KEY_NAME: &str = "as-logins-key";
-
-
-
-
-
-pub fn create_static_key_manager(key: String) -> Arc<StaticKeyManager> {
-    Arc::new(StaticKeyManager::new(key))
-}
-
-
-
-pub fn create_managed_encdec(key_manager: Arc<dyn KeyManager>) -> Arc<ManagedEncryptorDecryptor> {
-    Arc::new(ManagedEncryptorDecryptor::new(key_manager))
-}
 
 
 

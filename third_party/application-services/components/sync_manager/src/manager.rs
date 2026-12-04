@@ -154,16 +154,11 @@ impl SyncManager {
             access_token: params.auth_info.fxa_access_token.clone(),
             tokenserver_url,
         };
-        let engines_to_change = if params.enabled_changes.is_empty() {
-            None
-        } else {
-            Some(&params.enabled_changes)
-        };
-
         let settings = Settings {
             fxa_device_id: params.device_settings.fxa_device_id,
             device_name: params.device_settings.name,
             device_type: params.device_settings.kind,
+            enabled_engines: params.device_settings.enabled_engines,
         };
         let c = SyncClient::new(settings);
         let result = sync_multiple_with_command_processor(
@@ -175,7 +170,7 @@ impl SyncManager {
             &key_bundle,
             &interruptee,
             Some(SyncRequestInfo {
-                engines_to_state_change: engines_to_change,
+                engine_choices_model: params.engine_choices_model,
                 is_user_action: matches!(params.reason, SyncReason::User),
             }),
         );
@@ -229,22 +224,20 @@ impl SyncManager {
                 .map(|engine_id| engine_id.name())
                 .collect::<Vec<_>>(),
         );
-        if let SyncEngineSelection::Some {
+        let SyncEngineSelection::Some {
             engines: engine_names,
-        } = selection
-        {
-            
-            let mut selected_engine_ids: HashSet<SyncEngineId> = HashSet::new();
-            for name in engine_names {
-                let engine_id = Self::get_engine_id(name)?;
-                if !engine_map.contains_key(&engine_id) {
-                    return Err(SyncManagerError::UnsupportedFeature(name.to_string()));
-                }
-                selected_engine_ids.insert(engine_id);
+        } = selection;
+        
+        let mut selected_engine_ids: HashSet<SyncEngineId> = HashSet::new();
+        for name in engine_names {
+            let engine_id = Self::get_engine_id(name)?;
+            if !engine_map.contains_key(&engine_id) {
+                return Err(SyncManagerError::UnsupportedFeature(name.to_string()));
             }
-            
-            engine_map.retain(|engine_id, _| selected_engine_ids.contains(engine_id))
+            selected_engine_ids.insert(engine_id);
         }
+        
+        engine_map.retain(|engine_id, _| selected_engine_ids.contains(engine_id));
         Ok(engine_map.into_values().collect())
     }
 }
@@ -259,7 +252,7 @@ fn backoff_in_effect(next_sync_after: Option<SystemTime>, p: &SyncParams) -> boo
                     p.reason
                 );
                 false
-            } else if !p.enabled_changes.is_empty() {
+            } else if p.engine_choices_model.enabled_changes().is_some() {
                 info!("Still under backoff, but syncing because we have enabled state changes.");
                 false
             } else {
@@ -324,6 +317,7 @@ impl CommandProcessor for SyncClient {
 mod test {
     use super::*;
     use crate::types::{DeviceSettings, SyncAuthInfo};
+    use sync15::EngineChoicesModel;
 
     #[test]
     fn test_engine_id_sanity() {
@@ -335,8 +329,8 @@ mod test {
     fn dummy_sync_params() -> SyncParams {
         SyncParams {
             reason: SyncReason::Scheduled,
-            engines: SyncEngineSelection::All,
-            enabled_changes: HashMap::new(),
+            engines: SyncEngineSelection::Some { engines: vec![] },
+            engine_choices_model: EngineChoicesModel::default(),
             local_encryption_keys: HashMap::new(),
             auth_info: SyncAuthInfo {
                 kid: "kid".to_string(),
@@ -349,6 +343,7 @@ mod test {
                 fxa_device_id: "device-id".to_string(),
                 name: "Test Device".to_string(),
                 kind: sync15::DeviceType::Mobile,
+                enabled_engines: vec![],
             },
         }
     }

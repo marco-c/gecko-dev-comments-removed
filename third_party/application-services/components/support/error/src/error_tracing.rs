@@ -12,6 +12,13 @@ use parking_lot::Mutex;
 
 static GLOBALS: Mutex<Globals> = Mutex::new(Globals::new());
 
+
+
+
+
+
+
+
 #[uniffi::export]
 pub fn report_error(type_name: String, message: String) {
     

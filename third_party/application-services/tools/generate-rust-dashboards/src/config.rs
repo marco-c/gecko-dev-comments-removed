@@ -2,9 +2,8 @@
 
 
 
-use std::{collections::BTreeSet, fmt};
+use std::fmt;
 
-pub use crate::component_config::Component;
 pub use crate::schema::Unit;
 use crate::util::slug;
 
@@ -14,182 +13,6 @@ pub struct TeamConfig {
     
     
     pub team_name: &'static str,
-
-    
-    pub components: Vec<Component>,
-
-    
-    
-    
-    
-    pub component_errors: bool,
-
-    
-    
-    
-    
-    pub sync_metrics: bool,
-
-    
-    pub main_dashboard_metrics: Vec<Metric>,
-
-    
-    pub extra_dashboards: Vec<ExtraDashboard>,
-}
-
-
-pub struct ExtraDashboard {
-    pub name: &'static str,
-    
-    pub metrics: Vec<Metric>,
-}
-
-
-
-
-pub enum Metric {
-    Counter(CounterMetric),
-    LabeledCounter(LabeledCounterMetric),
-    Distribution(DistributionMetric),
-    LabeledDistribution(LabeledDistributionMetric),
-    Events(EventsMetric),
-}
-
-
-
-
-pub struct CounterMetric {
-    
-    pub display_name: &'static str,
-    
-    pub ping: &'static str,
-    
-    pub category: &'static str,
-    
-    pub metric: &'static str,
-    
-    pub applications: Vec<Application>,
-    pub options: CounterOptions,
-}
-
-#[derive(Default)]
-pub struct CounterOptions {
-    pub unique_user_counts: bool,
-}
-
-
-
-
-pub struct LabeledCounterMetric {
-    
-    pub display_name: &'static str,
-    
-    pub ping: &'static str,
-    
-    pub category: &'static str,
-    
-    pub metric: &'static str,
-    
-    pub applications: Vec<Application>,
-    pub options: LabeledCounterOptions,
-}
-
-#[derive(Default)]
-pub struct LabeledCounterOptions {
-    pub unique_user_counts: bool,
-    
-    
-    pub labels: Option<Vec<String>>,
-}
-
-
-
-
-pub struct DistributionMetric {
-    pub kind: DistributionMetricKind,
-    
-    pub display_name: &'static str,
-    
-    pub axis_label: &'static str,
-    
-    pub unit: Option<Unit>,
-    
-    pub ping: &'static str,
-    
-    pub category: &'static str,
-    
-    pub metric: &'static str,
-    
-    pub applications: Vec<Application>,
-    
-    
-    
-    
-    
-    
-    
-    pub value_divisor: Option<u64>,
-    
-    pub link_to: Option<&'static str>,
-}
-
-
-
-
-
-pub struct LabeledDistributionMetric {
-    pub kind: DistributionMetricKind,
-    
-    pub display_name: &'static str,
-    
-    pub axis_label: &'static str,
-    
-    pub unit: Option<Unit>,
-    
-    pub ping: &'static str,
-    
-    pub category: &'static str,
-    
-    pub metric: &'static str,
-    
-    pub applications: Vec<Application>,
-    
-    
-    
-    
-    
-    
-    
-    pub value_divisor: Option<u64>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum DistributionMetricKind {
-    Memory,
-    Timing,
-    Custom,
-}
-
-
-
-
-pub struct EventsMetric {
-    
-    pub display_name: &'static str,
-    
-    pub ping: &'static str,
-    
-    pub category: &'static str,
-    
-    pub metrics: Vec<&'static str>,
-    
-    pub applications: Vec<Application>,
-    pub options: EventsOptions,
-}
-
-#[derive(Default)]
-pub struct EventsOptions {
-    pub unique_user_counts: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -207,20 +30,20 @@ pub enum ReleaseChannel {
 }
 
 impl TeamConfig {
-    pub fn applications(&self) -> BTreeSet<Application> {
-        self.components
-            .iter()
-            .flat_map(Component::applications)
-            .cloned()
-            .collect()
-    }
-
     pub fn team_slug(&self) -> String {
         slug(self.team_name)
+    }
+
+    pub fn dashboard_slug(&self, dashboard_slug: &str) -> String {
+        format!("{}-{dashboard_slug}", self.team_slug())
     }
 }
 
 impl Application {
+    pub fn all() -> impl Iterator<Item = Self> {
+        [Self::Desktop, Self::Android, Self::Ios].into_iter()
+    }
+
     pub fn slug(&self) -> &'static str {
         match self {
             Self::Android => "firefox_android",
@@ -275,35 +98,5 @@ impl fmt::Display for ReleaseChannel {
             Self::Beta => write!(f, "beta"),
             Self::Release => write!(f, "release"),
         }
-    }
-}
-
-impl From<CounterMetric> for Metric {
-    fn from(m: CounterMetric) -> Self {
-        Self::Counter(m)
-    }
-}
-
-impl From<LabeledCounterMetric> for Metric {
-    fn from(m: LabeledCounterMetric) -> Self {
-        Self::LabeledCounter(m)
-    }
-}
-
-impl From<DistributionMetric> for Metric {
-    fn from(m: DistributionMetric) -> Self {
-        Self::Distribution(m)
-    }
-}
-
-impl From<LabeledDistributionMetric> for Metric {
-    fn from(m: LabeledDistributionMetric) -> Self {
-        Self::LabeledDistribution(m)
-    }
-}
-
-impl From<EventsMetric> for Metric {
-    fn from(m: EventsMetric) -> Self {
-        Self::Events(m)
     }
 }
