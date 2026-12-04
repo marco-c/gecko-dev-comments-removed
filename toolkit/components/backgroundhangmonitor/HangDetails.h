@@ -53,6 +53,8 @@ class nsHangDetails : public nsIHangDetails {
 Result<Ok, nsresult> WriteHangDetailsToFile(HangDetails& aDetails,
                                             nsIFile* aFile);
 
+Result<HangDetails, nsresult> ReadHangDetailsFromFile(nsIFile* aFile);
+
 
 
 
