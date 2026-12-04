@@ -89,8 +89,6 @@ class TalosOutputParser(OutputParser):
         )
 
     def parse_single_line(self, line):
-        """In Talos land, every line that starts with RETURN: needs to be
-        printed with a TinderboxPrint:"""
         if line.startswith("RETURN:"):
             line.replace("RETURN:", "TinderboxPrint:")
         m = self.minidump_regex.search(line)
@@ -352,10 +350,6 @@ class Talos(TestingMixin, MercurialScript, TooltoolMixin, CodeCoverageMixin):
         self.benchmark_zip = None
         self.webextensions_zip = None
 
-    
-    
-    
-    
     def query_gecko_profile_options(self):
         gecko_results = []
         

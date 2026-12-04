@@ -57,7 +57,7 @@ def stop(xperf_path, debug=False):
 
 
 def stop_from_config(config_file=None, debug=False, **kwargs):
-    """start from a YAML config file"""
+    """stop xperf and parse its output, using a JSON config file"""
 
     
     required = {

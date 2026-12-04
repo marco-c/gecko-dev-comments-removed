@@ -40,7 +40,7 @@ _PDH_MORE_DATA = -2147481646
 def _getExpandedCounterPaths(processName, counterName):
     """
     Get list of expanded counter paths given a counter name. Returns a
-    list of strings or None, if no counter paths can be created
+    list of strings, or an empty list if no counter paths can be created
     """
     pcchPathListLength = DWORD(0)
     szWildCardPath = LPSTR(b"\\process(%s)\\%s" % (processName, counterName))

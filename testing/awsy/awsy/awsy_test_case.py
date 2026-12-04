@@ -244,7 +244,6 @@ class AwsyTestCase(MarionetteTestCase):
         
         
         
-        
         dmd_script = rf"""
             let dumper =
             Cc["@mozilla.org/memory-info-dumper;1"].getService(

@@ -47,7 +47,7 @@ class PerftestOutput(metaclass=ABCMeta):
         self, results, supporting_data, subtest_alert_on, app, extra_summary_methods=[]
     ):
         """
-        - results : list of RaptorTestResult instances
+        - results : list of result dicts built by the results handler
         """
         self.app = app
         self.results = results
@@ -1666,9 +1666,9 @@ class BrowsertimeOutput(PerftestOutput):
         Now we must process this further and prepare the result for output suitable for perfherder
         ingestion.
 
-        Note: For the overall subtest values/results (i.e. for each measurement type) we will use
-        the Browsertime-provided statistics, instead of calcuating our own geomeans from the
-        replicates.
+        Note: The overall subtest values/results (i.e. for each measurement type) are computed
+        from the replicates (geomean by default); the Browsertime-provided statistics are not
+        used.
         """
 
         def _filter_data(data, method, subtest_name):

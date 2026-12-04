@@ -73,7 +73,6 @@ MozillaFileLogger.getLogCallback = function () {
   };
 };
 
-
 MozillaFileLogger.log = function (msg) {
   try {
     if (MozillaFileLogger._foStream) {

@@ -47,7 +47,7 @@ def start(
 
 
 def start_from_config(config_file=None, debug=False, **kwargs):
-    """start from a YAML config file"""
+    """start from a JSON config file"""
 
     
     required = {

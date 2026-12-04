@@ -559,7 +559,7 @@ def etlparser(
 
 
 def etlparser_from_config(config_file, **kwargs):
-    """start from a YAML config file"""
+    """start from a JSON config file"""
 
     
     args = {

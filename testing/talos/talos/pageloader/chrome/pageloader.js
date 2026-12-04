@@ -125,8 +125,6 @@ async function plInit() {
 
 
 
-
-
     var manifestURI = Services.prefs.getCharPref("talos.tpmanifest", null);
     if (manifestURI.length == null) {
       dumpLine("tp abort: talos.tpmanifest browser pref is not set");
@@ -147,6 +145,20 @@ async function plInit() {
     scrollTest = Services.prefs.getBoolPref("talos.tpscrolltest", false);
     useBrowserChrome = Services.prefs.getBoolPref("talos.tpchrome", false);
     useA11y = Services.prefs.getBoolPref("talos.a11y", false);
+
+    if (usePDFPaint) {
+      const workerRendering = !Services.prefs.getBoolPref(
+        "pdfjs.disableWorkerRendering",
+        true
+      );
+      const enableHWA = Services.prefs.getBoolPref("pdfjs.enableHWA", false);
+      const { usingAcceleratedCanvas } = Cc[
+        "@mozilla.org/gfx/info;1"
+      ].getService(Ci.nsIGfxInfo);
+      dumpLine(
+        `pdfpaint: worker rendering ${workerRendering}, enableHWA ${enableHWA}, accelerated canvas ${usingAcceleratedCanvas}`
+      );
+    }
 
     
     
@@ -420,6 +432,10 @@ function getCurrentPageShortName() {
   
   
   var pageName = pages[pageIndex].url.spec;
+  if (usePDFPaint) {
+    
+    return new URL(pageName).searchParams.get("file").split("/").pop();
+  }
   let parts = pageName.split("/");
   if (parts.length > 5) {
     
@@ -794,7 +810,6 @@ function _loadHandler(paint_time = 0) {
 
   var duration;
   if (usePDFPaint) {
-    
     
     duration = end_time;
   } else {

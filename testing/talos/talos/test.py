@@ -163,9 +163,9 @@ class TsBase(Test):
 @register_test()
 class ts_paint(TsBase):
     """
-    Launches tspaint_test.html with the current timestamp in the url,
-    waits for [MozAfterPaint and onLoad] to fire, then records the end
-    time and calculates the time to startup.
+    Launches tspaint_test.html, waits for MozAfterPaint to fire, then
+    reports firstPaint2 - process start from the startup info as the time
+    to startup.
     """
 
     cycles = 20
@@ -299,7 +299,6 @@ class sessionrestore_many_windows(sessionrestore):
     """
 
     profile_path = "${talos}/startup_test/sessionrestore/profile-manywindows"
-
 
 
 
@@ -1011,7 +1010,7 @@ class tp5n(PageloaderTest):
 @register_test()
 class tp5o(PageloaderTest):
     """
-    Derived from the tp5n pageset, this is the 49 most reliable webpages.
+    Derived from the tp5n pageset, this is the 51 most reliable webpages.
     """
 
     tpcycles = 1

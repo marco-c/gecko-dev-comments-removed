@@ -14,9 +14,6 @@ const {
 } = require("damp-test/tests/head");
 
 module.exports = async function () {
-  let tab = await testSetup(SIMPLE_URL);
-  let messageManager = tab.linkedBrowser.messageManager;
-
   
   let sidebarTab = Services.prefs.getCharPref(
     "devtools.inspector.activeSidebar"
@@ -25,21 +22,40 @@ module.exports = async function () {
   
   Services.prefs.setCharPref("devtools.inspector.activeSidebar", "layoutview");
 
+  let tab = await testSetup(SIMPLE_URL);
+  await testLayoutPanel(tab, {
+    nodes: 5000,
+    gridNodes: 10,
+    label: "inspector.layout.open",
+  });
+
+  await testLayoutPanel(tab, {
+    nodes: 500,
+    gridNodes: 2000,
+    label: "inspector.layout.many-grid-containers.open",
+  });
+
   
+  Services.prefs.setCharPref("devtools.inspector.activeSidebar", sidebarTab);
+
+  await testTeardown();
+};
+
+async function testLayoutPanel(tab, { nodes, gridNodes, label }) {
+  let messageManager = tab.linkedBrowser.messageManager;
+
   
   await new Promise(resolve => {
     messageManager.addMessageListener("setup-test-done", resolve);
 
-    const NODES = 5000;
-    const GRID_NODES = 10;
     messageManager.loadFrameScript(
       "data:,(" +
         encodeURIComponent(
           `function () {
         let div = content.document.createElement("div");
         div.innerHTML =
-          new Array(${NODES}).join("<div></div>") +
-          new Array(${GRID_NODES}).join("<div style='display:grid'></div>");
+          new Array(${nodes}).join("<div></div>") +
+          new Array(${gridNodes}).join("<div style='display:grid'></div>");
         content.document.body.appendChild(div);
         sendSyncMessage("setup-test-done");
       }`
@@ -50,14 +66,16 @@ module.exports = async function () {
   });
 
   
-  let test = runTest("inspector.layout.open");
-  await openToolbox("inspector");
+  
+  
+  let test = runTest(label);
+  await openToolbox("inspector", async (_toolbox, inspector) => {
+    
+    
+    await inspector.getPanel("boxmodel").initialized;
+    await inspector.getPanel("layoutview").gridInspector.initialized;
+  });
   test.done();
 
   await closeToolbox();
-
-  
-  Services.prefs.setCharPref("devtools.inspector.activeSidebar", sidebarTab);
-
-  await testTeardown();
-};
+}

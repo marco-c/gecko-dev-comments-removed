@@ -164,8 +164,6 @@ class Allowlist:
 
     
     
-    
-    
     def load_dependent_libs(self):
         filename = f"{self.paths[KEY_XRE]}{os.path.sep}dependentlibs.list"
         try:

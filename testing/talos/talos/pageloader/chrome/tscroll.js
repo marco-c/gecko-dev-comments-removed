@@ -184,8 +184,6 @@ function testScroll(target, stepSize, opt_reportFunc, opt_numSteps) {
   }
 
   
-  
-  
   function P_syncScrollTest() {
     return new Promise(function (resolve) {
       

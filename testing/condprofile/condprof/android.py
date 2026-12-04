@@ -85,9 +85,6 @@ class AndroidDevice:
     def prepare(self, profile, logfile):
         self._set_adb_logger(logfile)
         try:
-            
-            
-            
             self.device = ADBDeviceFactory(
                 verbose=self.verbose, logger_name="adb", test_root=self.remote_test_root
             )

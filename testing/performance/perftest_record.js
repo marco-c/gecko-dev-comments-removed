@@ -157,6 +157,7 @@ async function get_login_type(context, commands) {
 
 
 
+
 async function single_page_login(login_info, context, commands, prefix = "") {
   
   
@@ -559,5 +560,5 @@ module.exports = {
       websites provided in *_sites.json and for each one opens a browser and 
       records all the associated HTTP traffic`,
   usage:
-    "mach perftest --proxy --hooks testing/raptor/recorder/hooks.py testing/raptor/recorder/perftest_record.js",
+    "mach perftest --proxy --hooks testing/performance/hooks_recording.py testing/performance/perftest_record.js",
 };

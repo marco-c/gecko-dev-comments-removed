@@ -156,7 +156,6 @@ def main(argv):
         return 1
 
     
-    
     errors = wl.check(data, TUPLE_FILENAME_INDEX, TUPLE_EVENT_SOURCE_INDEX)
     if errors:
         strs = wl.get_error_strings(errors)

@@ -359,6 +359,7 @@ class Browsertime(Perftest, metaclass=ABCMeta):
             
             "--timeouts.pageLoad",
             str(timeout),
+            
             "--timeouts.script",
             str(timeout * int(page_cycles)),
             "--browsertime.page_cycles",
@@ -995,7 +996,6 @@ class Browsertime(Perftest, metaclass=ABCMeta):
         output_timeout = BROWSERTIME_PAGELOAD_OUTPUT_TIMEOUT
         if test.get("type", "") == "scenario":
             
-            
             output_timeout = timeout
         elif test.get("type", "") == "benchmark":
             output_timeout = BROWSERTIME_BENCHMARK_OUTPUT_TIMEOUT
@@ -1094,10 +1094,12 @@ class Browsertime(Perftest, metaclass=ABCMeta):
                     that is not needed, and outputs them appropriately based
                     on the level that is found. (Debug and info all go to info).
 
-                    For errors, we set an attribute (self.browsertime_failure) to
-                    it, then raise a generic exception. When we return, we check
-                    if self.browsertime_failure, and raise an Exception if necessary
-                    to stop Raptor execution (preventing the results processing).
+                    Outside debug mode, errors that require stopping browsertime
+                    are stored in self.browsertime_failure and the process is
+                    killed. run_test allows up to BROWSERTIME_MAX_ATTEMPTS
+                    attempts for a nonzero exit, then raises, which stops Raptor
+                    execution (preventing the results processing). Timeouts and
+                    fatal setup errors raise immediately.
                     """
 
                     

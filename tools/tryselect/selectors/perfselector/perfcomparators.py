@@ -191,8 +191,7 @@ class BenchmarkComparator(BasePerfComparator):
             base-branch=main
             base-revision=17c7350cc37a4a85cea140a7ce54e9fd037b5365
 
-        Otherwise, we'll use the default mach try perf
-        base behaviour.
+        If neither is provided, BadComparatorArgs is raised.
 
         TODO: Get the information automatically from a commit link. Github
         API doesn't provide the branch name from a link like that.
