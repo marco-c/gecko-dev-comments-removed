@@ -33,6 +33,9 @@ struct AImageReader_ImageListener;
 struct ANativeWindow;
 
 namespace mozilla {
+
+class TaskQueue;
+
 namespace layers {
 
 class AndroidImageConsumer;
@@ -124,12 +127,44 @@ class AndroidImageReaderImage final : public Image {
 
 
 
+
+
+
+
+class AImageReaderHandle final {
+ public:
+  NS_INLINE_DECL_THREADSAFE_REFCOUNTING(AImageReaderHandle)
+
+  AImageReaderHandle(AImageReader* aReader, AndroidImageReader* aOwner);
+
+  bool StartListening() MOZ_EXCLUDES(mMutex);
+  
+  void DetachOwner() MOZ_EXCLUDES(mMutex);
+
+  AImageReader* const mAImageReader;
+  mozilla::Atomic<int32_t> mAcquiredImageCount{0};
+
+ private:
+  
+  
+  ~AImageReaderHandle();
+
+  static void OnFrameAvailable(void* aContext, AImageReader* aReader);
+
+  Mutex mMutex;
+  AndroidImageReader* mOwner MOZ_GUARDED_BY(mMutex);
+};
+
+
+
+
+
 class AndroidImageWrapper {
  public:
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(AndroidImageWrapper);
 
-  explicit AndroidImageWrapper(AndroidImageReader* aImageReader, AImage* aImage,
-                               AHardwareBuffer* aHardwareBuffer,
+  explicit AndroidImageWrapper(AImageReaderHandle* aReaderHandle,
+                               AImage* aImage, AHardwareBuffer* aHardwareBuffer,
                                const gfx::IntSize aSize,
                                const gfx::SurfaceFormat aFormat,
                                mozilla::UniqueFileHandle&& aWriteFenceFd,
@@ -159,7 +194,7 @@ class AndroidImageWrapper {
 
   Mutex mMutex;
 
-  const RefPtr<AndroidImageReader> mImageReader;
+  const RefPtr<AImageReaderHandle> mReaderHandle;
   AImage* mImage;
   const mozilla::UniqueFileHandle mWriteFenceFd MOZ_GUARDED_BY(mMutex);
   mozilla::UniqueFileHandle mReadFenceFd MOZ_GUARDED_BY(mMutex);
@@ -222,8 +257,6 @@ class AndroidImageReader final
   const GpuProcessAndroidImageReaderId mImageReaderId;
 
  protected:
-  friend class AndroidImageWrapper;
-
   enum class AcquireImageResult { Success, NoBufferAvailable, Failure };
   AcquireImageResult AcquirePendingImage() MOZ_REQUIRES(mMonitor);
 
@@ -233,8 +266,6 @@ class AndroidImageReader final
 
   bool Init();
   void ReleaseResources();
-
-  static void OnFrameAvailable(void* aContext, AImageReader* aReader);
 
   
   
@@ -277,7 +308,7 @@ class AndroidImageReader final
 
   bool mRegistered = false;
   bool mInited MOZ_GUARDED_BY(mMonitor) = false;
-  AImageReader* mAImageReader MOZ_GUARDED_BY(mMonitor) = nullptr;
+  RefPtr<AImageReaderHandle> mReaderHandle MOZ_GUARDED_BY(mMonitor);
   ANativeWindow* mNativeWindow MOZ_GUARDED_BY(mMonitor) = nullptr;
   AndroidMediaCodecFrameId mCurrentFrameId MOZ_GUARDED_BY(mMonitor);
   RefPtr<AndroidImageWrapper> mCurrentImage MOZ_GUARDED_BY(mMonitor);
@@ -288,8 +319,6 @@ class AndroidImageReader final
   bool mWaitingFrameAvailable MOZ_GUARDED_BY(mMonitor) = false;
   bool mIsPendingNextImage MOZ_GUARDED_BY(mMonitor) = false;
   bool mShuttingDown MOZ_GUARDED_BY(mMonitor) = false;
-
-  mozilla::Atomic<int32_t> mAcquiredImageCount{0};
 
  private:
   enum class CachePolicy {
@@ -337,7 +366,9 @@ class GpuProcessAndroidImageReaderMap final {
   void UnregisterImageConsumer(GpuProcessAndroidImageReaderId aImageReaderId);
 
  private:
-  ~GpuProcessAndroidImageReaderMap() = default;
+  friend class AndroidImageReader;
+
+  ~GpuProcessAndroidImageReaderMap();
 
   struct ImageReaderHolder {
     explicit ImageReaderHolder(AndroidImageReader* aImageReader);
@@ -347,6 +378,7 @@ class GpuProcessAndroidImageReaderMap final {
     AndroidImageConsumer* mImageConsumer = nullptr;
   };
 
+  const RefPtr<TaskQueue> mRemoteFrameTimeoutQueue;
   Monitor mMonitor;
   std::unordered_map<GpuProcessAndroidImageReaderId,
                      UniquePtr<ImageReaderHolder>,
