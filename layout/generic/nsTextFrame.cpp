@@ -8112,6 +8112,10 @@ static void DrawTextRun(const gfxTextRun* aTextRun,
     aTextRun->Draw(aRange, aTextBaselinePt, params, aImgParams);
     aParams.callbacks->NotifyAfterText();
   } else {
+    
+    
+    
+    params.foregroundColor = Some(sRGBColor::FromABGR(aParams.textColor));
     auto* textDrawer = aParams.context->GetTextDrawer();
     if (NS_GET_A(aParams.textColor) != 0 || textDrawer ||
         aParams.textStrokeWidth == 0.0f) {
