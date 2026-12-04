@@ -424,6 +424,30 @@ class AbstractRange : public nsISupports,
   static bool sHasShutDown;
 };
 
+
+
+
+
+
+
+struct ClosestCommonInclusiveAncestorSelectionData {
+  void AddRangeOf(Selection& aSelection);
+  void RemoveRangeOf(const Selection& aSelection);
+#ifdef DEBUG
+  void AssertRegisteredRangeCountsAreValid() const;
+#endif
+
+  LinkedList<AbstractRange> mRanges;
+
+  struct SelectionEntry {
+    WeakPtr<Selection> mSelection;
+    
+    
+    uint32_t mRegisteredRangeCount;
+  };
+  AutoTArray<SelectionEntry, 1> mSelections;
+};
+
 }  
 }  
 
