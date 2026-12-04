@@ -22,7 +22,7 @@ import { ContentToggle } from "./ContentToggle";
 import { TextBoxTile } from "./TextBoxTile";
 import { LinkParagraph } from "./LinkParagraph";
 
-const HEADER_STYLES = [
+export const HEADER_STYLES = [
   "backgroundColor",
   "border",
   "padding",
@@ -40,7 +40,7 @@ const TILE_STYLES = [
   "paddingInline",
 ];
 
-const CONTAINER_STYLES = [
+export const CONTAINER_STYLES = [
   "padding",
   "margin",
   "marginBlock",
@@ -302,7 +302,7 @@ export const ContentTiles = props => {
             {title && (
               <Localized text={title}>
                 {/* H1 content is provided by Localized */}
-                {/* eslint-disable-next-line jsx-a11y/heading-has-content */}
+                {/* eslint-disable-next-line jsx-a11y-x/heading-has-content */}
                 <h1 className="tile-title" id={`content-tile-title-${index}`} />
               </Localized>
             )}

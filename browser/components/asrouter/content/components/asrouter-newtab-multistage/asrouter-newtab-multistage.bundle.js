@@ -5464,9 +5464,20 @@ class ProtonScreen extends (external_React_default()).PureComponent {
     })));
   }
 }
-const localizableThingPropTypes = prop_types_default().oneOfType([(prop_types_default()).string, prop_types_default().exact({
+const localizableThingShape = {
   
-  raw: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).object]),
+  
+  raw: prop_types_default().oneOfType([(prop_types_default()).string, prop_types_default().exact({
+    $l10n: prop_types_default().exact({
+      
+      
+      id: (prop_types_default()).string,
+      
+      text: (prop_types_default()).string,
+      
+      comment: (prop_types_default()).string
+    })
+  })]),
   
   string_id: (prop_types_default()).string,
   
@@ -5474,8 +5485,16 @@ const localizableThingPropTypes = prop_types_default().oneOfType([(prop_types_de
   
   aria_label: (prop_types_default()).string,
   
+  useLangPack: (prop_types_default()).bool,
+  
+  
+  inline_icons: (prop_types_default()).object,
+  
+  zap: prop_types_default().oneOfType([(prop_types_default()).bool, (prop_types_default()).string]),
+  
   ...Object.fromEntries(CONFIGURABLE_STYLES.map(key => [key, prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number])]))
-})]);
+};
+const localizableThingPropTypes = prop_types_default().oneOfType([(prop_types_default()).string, prop_types_default().exact(localizableThingShape)]);
 const actionPropTypes = prop_types_default().exact({
   
   type: (prop_types_default()).string,
@@ -5489,7 +5508,7 @@ const actionPropTypes = prop_types_default().exact({
   dismiss: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).bool]),
   
   
-  needsAwait: (prop_types_default()).bool,
+  needsAwait: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).bool]),
   
   navigate: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).bool]),
   
@@ -5497,13 +5516,13 @@ const actionPropTypes = prop_types_default().exact({
   
   
   
-  collectSelect: (prop_types_default()).bool,
+  collectSelect: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).bool]),
   
-  collectTextInput: (prop_types_default()).bool,
+  collectTextInput: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).bool]),
   
-  collectContentToggleState: (prop_types_default()).bool,
+  collectContentToggleState: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).bool]),
   
-  advance_screens: prop_types_default().shape({
+  advance_screens: prop_types_default().exact({
     
     behavior: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).bool]),
     
@@ -5512,15 +5531,35 @@ const actionPropTypes = prop_types_default().exact({
     
     
     id: (prop_types_default()).string
-  })
+  }),
+  
+  addFlowParams: (prop_types_default()).bool,
+  
+  sendDismissTelemetry: (prop_types_default()).bool,
+  
+  reposition: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).bool]),
+  
+  once: (prop_types_default()).bool,
+  
+  
+  theme: (prop_types_default()).string,
+  
+  
+  picker: (prop_types_default()).string,
+  
+  
+  persistActiveTheme: (prop_types_default()).bool
 });
 const buttonPropTypes = prop_types_default().exact({
   
+  
   label: localizableThingPropTypes,
+  
   
   targeting: (prop_types_default()).string,
   
   action: actionPropTypes,
+  
   
   has_arrow_icon: (prop_types_default()).bool,
   
@@ -5529,7 +5568,10 @@ const buttonPropTypes = prop_types_default().exact({
   
   
   
-  disabled: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).bool]),
+  
+  
+  disabled: prop_types_default().oneOfType([prop_types_default().oneOf(["hasActiveMultiSelect", "hasTextInput", "hasActiveSingleSelect", "hasPinnedSite"]), (prop_types_default()).bool]),
+  
   
   style: prop_types_default().oneOf(["primary", "secondary", "link"]),
   
@@ -5554,6 +5596,515 @@ const buttonPropTypes = prop_types_default().exact({
   
   marginInline: (prop_types_default()).string
 });
+const textPropTypes = prop_types_default().oneOfType([localizableThingPropTypes, prop_types_default().arrayOf(prop_types_default().oneOfType([
+
+(prop_types_default()).string, prop_types_default().exact({
+  
+  href: (prop_types_default()).string,
+  
+  
+  where: (prop_types_default()).string,
+  
+  
+  
+  link_key: (prop_types_default()).string,
+  
+  
+  
+  
+  
+  
+  action: actionPropTypes,
+  
+  
+  
+  id: (prop_types_default()).string,
+  ...localizableThingShape
+}), prop_types_default().shape({
+  
+  imageURL: (prop_types_default()).string,
+  
+  rtlImageURL: (prop_types_default()).string,
+  
+  
+  alt: (prop_types_default()).string
+})]))]);
+const sharedContentTilesProps = {
+  
+  
+  style: (prop_types_default()).object,
+  
+  id: (prop_types_default()).string,
+  
+  header: prop_types_default().exact({
+    
+    title: localizableThingPropTypes,
+    
+    subtitle: localizableThingPropTypes,
+    
+    
+    alternateTitle: localizableThingPropTypes,
+    
+    style: prop_types_default().exact({
+      ...Object.fromEntries(HEADER_STYLES.map(key => [key, prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number])]))
+    }),
+    
+    linkStyle: (prop_types_default()).bool
+  }),
+  
+  title: localizableThingPropTypes,
+  
+  subtitle: localizableThingPropTypes
+};
+const addonsPickerDataPropTypes = prop_types_default().exact({
+  
+  id: (prop_types_default()).string,
+  
+  name: localizableThingPropTypes,
+  
+  type: (prop_types_default()).string,
+  
+  description: localizableThingPropTypes,
+  
+  icon: (prop_types_default()).string,
+  
+  author: prop_types_default().exact({
+    byLine: localizableThingPropTypes,
+    id: (prop_types_default()).string,
+    name: (prop_types_default()).string
+  }),
+  
+  install_label: localizableThingPropTypes,
+  
+  install_complete_label: localizableThingPropTypes,
+  
+  action: actionPropTypes,
+  
+  
+  source_id: (prop_types_default()).string
+});
+const singleSelectDataPropTypes = prop_types_default().exact({
+  
+  description: localizableThingPropTypes,
+  
+  inert: (prop_types_default()).bool,
+  
+  icon: prop_types_default().shape({
+    background: (prop_types_default()).string
+  }),
+  
+  id: (prop_types_default()).string,
+  
+  label: localizableThingPropTypes,
+  
+  body: prop_types_default().oneOfType([localizableThingPropTypes, prop_types_default().exact({
+    items: prop_types_default().arrayOf(prop_types_default().exact({
+      icon: (prop_types_default()).object,
+      text: localizableThingPropTypes,
+      style: (prop_types_default()).object
+    }))
+  })]),
+  
+  
+  subtitle: localizableThingPropTypes,
+  
+  theme: (prop_types_default()).string,
+  
+  tooltip: localizableThingPropTypes,
+  
+  type: (prop_types_default()).string,
+  
+  flair: prop_types_default().shape({
+    centered: (prop_types_default()).bool,
+    spacer: (prop_types_default()).bool,
+    text: localizableThingPropTypes
+  }),
+  
+  style: (prop_types_default()).object,
+  
+  tilebutton: prop_types_default().shape({
+    label: localizableThingPropTypes,
+    style: prop_types_default().oneOf(["primary", "secondary"]),
+    action: actionPropTypes
+  }),
+  
+  
+  targeting: (prop_types_default()).string,
+  
+  
+  pill: prop_types_default().exact({
+    label: localizableThingPropTypes,
+    icon: (prop_types_default()).string
+  })
+});
+const multiSelectDataPropTypes = prop_types_default().exact({
+  
+  id: (prop_types_default()).string,
+  
+  type: prop_types_default().oneOf(["checkbox", "radio"]),
+  
+  
+  group: (prop_types_default()).string,
+  
+  defaultValue: (prop_types_default()).bool,
+  
+  
+  targeting: (prop_types_default()).string,
+  
+  label: localizableThingPropTypes,
+  
+  
+  
+  
+  description: localizableThingPropTypes,
+  
+  
+  action: actionPropTypes,
+  
+  
+  
+  randomize: (prop_types_default()).bool,
+  
+  style: (prop_types_default()).object,
+  
+  
+  icon: prop_types_default().exact({
+    style: (prop_types_default()).object
+  }),
+  
+  
+  
+  
+  
+  
+  
+  
+  uncheckedNotice: prop_types_default().exact({
+    title: localizableThingPropTypes,
+    subtitle: localizableThingPropTypes,
+    iconURL: (prop_types_default()).string
+  })
+});
+const actionChecklistDataPropTypes = prop_types_default().exact({
+  
+  id: (prop_types_default()).string,
+  
+  source_id: (prop_types_default()).string,
+  
+  
+  targeting: (prop_types_default()).string,
+  
+  label: localizableThingPropTypes,
+  
+  
+  action: actionPropTypes,
+  
+  showExternalLinkIcon: (prop_types_default()).bool
+});
+const pinnableSitesDataPropTypes = prop_types_default().exact({
+  
+  id: (prop_types_default()).string,
+  
+  name: localizableThingPropTypes,
+  
+  description: localizableThingPropTypes,
+  
+  iconUrl: (prop_types_default()).string,
+  
+  url: (prop_types_default()).string,
+  
+  personalized: (prop_types_default()).bool,
+  
+  title: localizableThingPropTypes
+});
+const tilePropType = prop_types_default().oneOfType([prop_types_default().exact({
+  
+  type: prop_types_default().oneOf(["link"]).isRequired,
+  
+  action: actionPropTypes,
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  type: prop_types_default().oneOf(["addons-picker"]).isRequired,
+  
+  data: prop_types_default().oneOfType([addonsPickerDataPropTypes, prop_types_default().arrayOf(addonsPickerDataPropTypes)]),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  type: prop_types_default().oneOf(["theme", "single-select"]).isRequired,
+  category: prop_types_default().exact({
+    type: prop_types_default().oneOf(["theme", "single-select"])
+  }),
+  
+  action: actionPropTypes,
+  
+  
+  selected: (prop_types_default()).string,
+  
+  
+  autoTrigger: (prop_types_default()).bool,
+  
+  
+  layout: prop_types_default().oneOf(["carousel"]),
+  
+  
+  pill_nav_label: localizableThingPropTypes,
+  
+  data: prop_types_default().oneOfType([singleSelectDataPropTypes, prop_types_default().arrayOf(singleSelectDataPropTypes)]),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  type: prop_types_default().oneOf(["mobile_downloads"]).isRequired,
+  
+  data: prop_types_default().exact({
+    
+    
+    QR_code: prop_types_default().exact({
+      image_url: (prop_types_default()).string,
+      alt_text: localizableThingPropTypes
+    }),
+    
+    
+    email: prop_types_default().exact({
+      link_text: (prop_types_default()).string
+    })
+  }),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  type: prop_types_default().oneOf(["multiselect"]).isRequired,
+  
+  multiSelectItemDesign: prop_types_default().oneOf(["picker", "select-card", "grouped-card"]),
+  
+  label: localizableThingPropTypes,
+  
+  footer: prop_types_default().exact({
+    checkedLabel: localizableThingPropTypes,
+    unCheckAllLabel: localizableThingPropTypes
+  }),
+  
+  data: prop_types_default().oneOfType([multiSelectDataPropTypes, prop_types_default().arrayOf(multiSelectDataPropTypes)]),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  type: prop_types_default().oneOf(["textarea"]).isRequired,
+  
+  
+  
+  data: prop_types_default().exact({
+    
+    id: (prop_types_default()).string,
+    
+    character_limit: (prop_types_default()).number,
+    
+    container_style: (prop_types_default()).object,
+    
+    char_counter_style: (prop_types_default()).object,
+    
+    textarea_style: (prop_types_default()).object,
+    
+    rows: (prop_types_default()).number,
+    
+    column: (prop_types_default()).number,
+    
+    placeholder: (prop_types_default()).string
+  }),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  
+  type: prop_types_default().oneOf(["migration-wizard"]).isRequired,
+  
+  migration_wizard_options: prop_types_default().exact({
+    
+    force_show_import_all: (prop_types_default()).bool,
+    
+    option_expander_title_string: (prop_types_default()).string,
+    
+    hide_option_expander_subtitle: (prop_types_default()).bool,
+    
+    data_import_complete_success_string: (prop_types_default()).string,
+    
+    selection_header_string: (prop_types_default()).string,
+    
+    selection_subheader_string: (prop_types_default()).string,
+    
+    hide_select_all: (prop_types_default()).bool,
+    
+    checkbox_margin_inline: (prop_types_default()).string,
+    
+    checkbox_margin_block: (prop_types_default()).string,
+    
+    import_button_string: (prop_types_default()).string,
+    
+    import_button_class: (prop_types_default()).string,
+    
+    header_font_size: (prop_types_default()).string,
+    
+    header_font_weight: (prop_types_default()).string,
+    
+    header_margin_block: (prop_types_default()).string,
+    
+    subheader_font_size: (prop_types_default()).string,
+    
+    subheader_font_weight: (prop_types_default()).string,
+    
+    subheader_margin_block: (prop_types_default()).string
+  }),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  
+  type: prop_types_default().oneOf(["theme-picker"]).isRequired,
+  
+  data: prop_types_default().exact({
+    
+    installSource: (prop_types_default()).string
+  }),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  type: prop_types_default().oneOf(["action_checklist"]).isRequired,
+  
+  data: prop_types_default().oneOfType([actionChecklistDataPropTypes, prop_types_default().arrayOf(actionChecklistDataPropTypes)]),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  type: prop_types_default().oneOf(["embedded_browser"]).isRequired,
+  
+  data: prop_types_default().exact({
+    
+    url: (prop_types_default()).string,
+    
+    style: (prop_types_default()).object
+  }),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  
+  type: prop_types_default().oneOf(["backup_restore"]).isRequired,
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  
+  type: prop_types_default().oneOf(["fx_backup_file_path", "fx_backup_password"]).isRequired,
+  
+  options: prop_types_default().exact({
+    
+    hide_password_input: (prop_types_default()).bool,
+    
+    hide_secondary_button: (prop_types_default()).bool,
+    
+    file_path_label: (prop_types_default()).string,
+    
+    turn_on_backup_header: (prop_types_default()).string,
+    
+    create_password_label: (prop_types_default()).string,
+    
+    turn_on_backup_confirm_btn_label: (prop_types_default()).string,
+    
+    turn_on_backup_cancel_btn_label: (prop_types_default()).string
+  }),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  
+  type: prop_types_default().oneOf(["confirmation-checklist"]).isRequired,
+  
+  data: prop_types_default().exact({
+    
+    style: (prop_types_default()).object,
+    
+    items: prop_types_default().arrayOf(prop_types_default().exact({
+      
+      icon: prop_types_default().shape({
+        background: (prop_types_default()).string
+      }),
+      
+      text: localizableThingPropTypes,
+      
+      
+      
+      subtext: localizableThingPropTypes,
+      
+      
+      link_keys: prop_types_default().arrayOf((prop_types_default()).string)
+    }))
+  }),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  type: prop_types_default().oneOf(["pinnable_sites"]).isRequired,
+  
+  
+  
+  
+  source: prop_types_default().oneOf(["curated", "topFrecentSites"]),
+  
+  slots: (prop_types_default()).number,
+  
+  
+  
+  
+  
+  
+  minPersonalized: (prop_types_default()).number,
+  
+  
+  
+  backfill: (prop_types_default()).bool,
+  
+  pinButtonLabel: localizableThingPropTypes,
+  
+  
+  alwaysShowPinButton: (prop_types_default()).bool,
+  
+  data: prop_types_default().oneOfType([pinnableSitesDataPropTypes, prop_types_default().arrayOf(pinnableSitesDataPropTypes)]),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  type: prop_types_default().oneOf(["content-toggle"]).isRequired,
+  
+  data: prop_types_default().exact({
+    
+    id: (prop_types_default()).string,
+    
+    label: localizableThingPropTypes,
+    
+    visible: (prop_types_default()).bool
+  }),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  type: prop_types_default().oneOf(["textbox"]).isRequired,
+  
+  data: prop_types_default().exact({
+    
+    id: (prop_types_default()).string,
+    
+    content: (prop_types_default()).string,
+    
+    
+    alternateContent: (prop_types_default()).string,
+    
+    style: prop_types_default().exact({
+      backgroundColor: (prop_types_default()).string,
+      maxHeight: (prop_types_default()).string
+    })
+  }),
+  ...sharedContentTilesProps
+}), prop_types_default().exact({
+  
+  type: prop_types_default().oneOf(["text"]).isRequired,
+  
+  text: textPropTypes,
+  
+  font_styles: (prop_types_default()).string,
+  
+  
+  link_keys: prop_types_default().arrayOf((prop_types_default()).string),
+  ...sharedContentTilesProps
+})]);
 const screenContentShape = {
   
   position: prop_types_default().oneOf(["center", "center-large", "split", "callout", "card-stack"]),
@@ -5567,18 +6118,18 @@ const screenContentShape = {
   
   background_static: (prop_types_default()).string,
   
-  hero_image: prop_types_default().shape({
+  hero_image: prop_types_default().exact({
     
-    static_url: (prop_types_default()).string,
+    url: (prop_types_default()).string,
     
     
-    url: (prop_types_default()).string
+    static_url: (prop_types_default()).string
   }),
   
   
   
   
-  card_stack_image: prop_types_default().shape({
+  card_stack_image: prop_types_default().exact({
     
     
     
@@ -5594,7 +6145,7 @@ const screenContentShape = {
     background_small: (prop_types_default()).string
   }),
   
-  checkbox: prop_types_default().shape({
+  checkbox: prop_types_default().exact({
     
     label: localizableThingPropTypes,
     
@@ -5608,13 +6159,13 @@ const screenContentShape = {
   secondary_button: buttonPropTypes,
   
   
-  secondary_button_top: prop_types_default().oneOfType([(prop_types_default()).object, (prop_types_default()).array]),
+  secondary_button_top: prop_types_default().oneOfType([buttonPropTypes, prop_types_default().arrayOf(buttonPropTypes)]),
   
   additional_button: buttonPropTypes,
   
   dismiss_button: buttonPropTypes,
   
-  submenu_button: prop_types_default().shape({
+  submenu_button: prop_types_default().exact({
     
     
     label: localizableThingPropTypes,
@@ -5622,9 +6173,9 @@ const screenContentShape = {
     
     style: prop_types_default().oneOf(["primary", "secondary"]),
     
-    submenu: prop_types_default().arrayOf(prop_types_default().shape({
+    submenu: prop_types_default().arrayOf(prop_types_default().exact({
       
-      type: prop_types_default().oneOf(["action", "menu", "separator"]),
+      type: prop_types_default().oneOf(["action", "menu", "separator"]).isRequired,
       
       id: (prop_types_default()).string,
       
@@ -5654,7 +6205,7 @@ const screenContentShape = {
   
   
   
-  layout: (prop_types_default()).string,
+  layout: prop_types_default().oneOf(["inline", "last-card", "survey"]),
   
   
   
@@ -5670,7 +6221,7 @@ const screenContentShape = {
   zap_border_gradient: (prop_types_default()).string,
   
   
-  logo: prop_types_default().shape({
+  logo: prop_types_default().exact({
     
     imageURL: (prop_types_default()).string,
     
@@ -5681,11 +6232,10 @@ const screenContentShape = {
     darkModeReducedMotionImageURL: (prop_types_default()).string,
     
     
-    
     videoURL: (prop_types_default()).string,
     
     
-    rtl: prop_types_default().shape({
+    rtl: prop_types_default().exact({
       imageURL: (prop_types_default()).string,
       darkModeImageURL: (prop_types_default()).string,
       reducedMotionImageURL: (prop_types_default()).string,
@@ -5693,16 +6243,24 @@ const screenContentShape = {
       videoURL: (prop_types_default()).string
     }),
     
-    alt: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).object]),
+    alt: localizableThingPropTypes,
     
-    width: (prop_types_default()).string,
+    width: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
     
-    height: (prop_types_default()).string
+    height: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    
+    marginBlock: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    
+    marginInline: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    
+    style: (prop_types_default()).object,
+    
+    imgStyle: (prop_types_default()).object
   }),
   
   
   
-  corner_image: prop_types_default().shape({
+  corner_image: prop_types_default().exact({
     
     imageURL: (prop_types_default()).string,
     
@@ -5713,7 +6271,7 @@ const screenContentShape = {
     darkModeReducedMotionImageURL: (prop_types_default()).string,
     
     
-    rtl: prop_types_default().shape({
+    rtl: prop_types_default().exact({
       imageURL: (prop_types_default()).string,
       darkModeImageURL: (prop_types_default()).string,
       reducedMotionImageURL: (prop_types_default()).string,
@@ -5725,13 +6283,13 @@ const screenContentShape = {
     
     position: prop_types_default().oneOf(["bottom-left", "bottom-right", "top-left", "top-right", "bottom-start", "bottom-end", "top-start", "top-end"]),
     
-    width: (prop_types_default()).string,
+    width: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
     
-    height: (prop_types_default()).string,
+    height: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
     
-    marginBlock: (prop_types_default()).string,
+    marginBlock: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
     
-    marginInline: (prop_types_default()).string,
+    marginInline: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
     
     
     
@@ -5740,7 +6298,7 @@ const screenContentShape = {
     
     
     
-    entrance_animation: prop_types_default().shape({
+    entrance_animation: prop_types_default().exact({
       
       type: prop_types_default().oneOf(["none", "fade", "slide-block", "slide-inline", "slide-corner", "zoom"]),
       
@@ -5754,7 +6312,7 @@ const screenContentShape = {
   }),
   
   
-  center_image: prop_types_default().shape({
+  center_image: prop_types_default().exact({
     
     imageURL: (prop_types_default()).string,
     
@@ -5765,31 +6323,38 @@ const screenContentShape = {
     darkModeReducedMotionImageURL: (prop_types_default()).string,
     
     
-    rtl: prop_types_default().shape({
+    rtl: prop_types_default().exact({
       imageURL: (prop_types_default()).string,
       darkModeImageURL: (prop_types_default()).string,
       reducedMotionImageURL: (prop_types_default()).string,
       darkModeReducedMotionImageURL: (prop_types_default()).string
     }),
     
-    alt: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).object]),
+    alt: localizableThingPropTypes,
     
     
-    width: (prop_types_default()).string,
-    
-    height: (prop_types_default()).string,
+    videoURL: (prop_types_default()).string,
     
     
+    width: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
     
-    marginBlock: (prop_types_default()).string,
+    height: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
     
     
-    marginInline: (prop_types_default()).string
+    
+    marginBlock: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    
+    
+    marginInline: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    
+    style: (prop_types_default()).object,
+    
+    imgStyle: (prop_types_default()).object
   }),
   
   title: localizableThingPropTypes,
   
-  title_logo: prop_types_default().shape({
+  title_logo: prop_types_default().exact({
     
     imageURL: (prop_types_default()).string,
     
@@ -5799,16 +6364,35 @@ const screenContentShape = {
     
     darkModeReducedMotionImageURL: (prop_types_default()).string,
     
-    alt: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).object]),
     
-    width: (prop_types_default()).string,
+    rtl: prop_types_default().exact({
+      imageURL: (prop_types_default()).string,
+      darkModeImageURL: (prop_types_default()).string,
+      reducedMotionImageURL: (prop_types_default()).string,
+      darkModeReducedMotionImageURL: (prop_types_default()).string
+    }),
     
-    height: (prop_types_default()).string,
+    alt: localizableThingPropTypes,
     
-    alignment: prop_types_default().oneOf(["top", "center", "bottom"])
+    
+    videoURL: (prop_types_default()).string,
+    
+    width: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    
+    height: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    
+    marginBlock: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    
+    marginInline: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    
+    alignment: prop_types_default().oneOf(["top", "center", "bottom"]),
+    
+    style: (prop_types_default()).object,
+    
+    imgStyle: (prop_types_default()).object
   }),
   
-  title_style: (prop_types_default()).string,
+  title_style: prop_types_default().oneOf(["fancy", "shine", "fancy shine"]),
   
   subtitle: localizableThingPropTypes,
   
@@ -5821,48 +6405,36 @@ const screenContentShape = {
     
     
     
-    text: prop_types_default().oneOfType([localizableThingPropTypes, (prop_types_default()).array]),
+    text: textPropTypes,
     
     
     
     
     link_keys: prop_types_default().arrayOf((prop_types_default()).string),
     
-    font_styles: (prop_types_default()).string
+    font_styles: prop_types_default().oneOf(["legal"])
   })),
   
   
-  steps_indicator: prop_types_default().shape({
+  steps_indicator: prop_types_default().exact({
     string_id: (prop_types_default()).string
   }),
   
-  tiles: prop_types_default().oneOfType([(prop_types_default()).array, prop_types_default().shape({
-    
-    type: prop_types_default().oneOf(["link", "textbox", "multiselect", "single-select", "theme", "backup_restore", "addons-picker", "migration-wizard", "mobile_downloads", "textarea", "theme-picker", "embedded_browser", "fx_backup_file_path", "fx_backup_password", "confirmation-checklist", "pinnable_sites", "content-toggle", "action_checklist"]).isRequired,
-    
-    
-    style: (prop_types_default()).object,
-    
-    
-    layout: prop_types_default().oneOf(["carousel"]),
-    
-    
-    pill_nav_label: localizableThingPropTypes,
-    
-    data: prop_types_default().oneOfType([(prop_types_default()).array, (prop_types_default()).object])
-  })]),
+  tiles: prop_types_default().oneOfType([prop_types_default().arrayOf(tilePropType), tilePropType]),
   
-  tiles_container: prop_types_default().shape({
+  tiles_container: prop_types_default().exact({
     
     
     
-    position: (prop_types_default()).string,
+    position: prop_types_default().oneOf(["after_supporting_content"]),
     
-    style: (prop_types_default()).object
+    style: prop_types_default().exact({
+      ...Object.fromEntries(CONTAINER_STYLES.map(key => [key, prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number])]))
+    })
   }),
   
   tiles_header: prop_types_default().exact({
-    title: localizableThingPropTypes
+    title: localizableThingPropTypes.isRequired
   }),
   
   
@@ -5870,7 +6442,7 @@ const screenContentShape = {
   
   image_alt_text: localizableThingPropTypes,
   
-  hero_text: prop_types_default().oneOfType([localizableThingPropTypes, prop_types_default().shape({
+  hero_text: prop_types_default().oneOfType([localizableThingPropTypes, prop_types_default().exact({
     title: localizableThingPropTypes,
     subtitle: localizableThingPropTypes
   })]),
@@ -5900,7 +6472,12 @@ const screenContentShape = {
     action: actionPropTypes
   }),
   
-  video_container: (prop_types_default()).object,
+  video_container: prop_types_default().exact({
+    
+    video_url: (prop_types_default()).string,
+    
+    autoPlay: (prop_types_default()).bool
+  }),
   
   text_color: prop_types_default().oneOf(["light", "dark"]),
   
@@ -5908,21 +6485,23 @@ const screenContentShape = {
   isSystemPromptStyleSpotlight: (prop_types_default()).bool,
   
   screen_style: prop_types_default().exact({
-    overflow: (prop_types_default()).string,
-    display: (prop_types_default()).string,
-    height: (prop_types_default()).string,
-    width: (prop_types_default()).string,
-    padding: (prop_types_default()).string
+    overflow: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    display: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    height: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    width: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    padding: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
+    justifyContent: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number])
   }),
   
   
   no_rdm: (prop_types_default()).bool,
   
-  split_content_padding_block: (prop_types_default()).string,
+  split_content_padding_block: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
   
-  split_content_padding_inline: (prop_types_default()).string,
+  split_content_padding_inline: prop_types_default().oneOfType([(prop_types_default()).string, (prop_types_default()).number]),
   
-  cta_paragraph: prop_types_default().shape({
+  cta_paragraph: prop_types_default().exact({
+    
     text: prop_types_default().shape({
       
       string_id: (prop_types_default()).string,
@@ -5931,7 +6510,15 @@ const screenContentShape = {
       string_name: (prop_types_default()).string
     }),
     
-    action: actionPropTypes
+    action: actionPropTypes,
+    
+    style: (prop_types_default()).object,
+    
+    icon: prop_types_default().shape({
+      iconURL: (prop_types_default()).string
+    }),
+    
+    info_tile: (prop_types_default()).bool
   }),
   
   info_text: localizableThingPropTypes,
@@ -5940,18 +6527,18 @@ const screenContentShape = {
   isEncryptedBackup: (prop_types_default()).bool,
   
   
-  migrate_start: prop_types_default().shape({
-    action: actionPropTypes
+  migrate_start: prop_types_default().exact({
+    action: actionPropTypes.isRequired
   }),
   
   
-  migrate_close: prop_types_default().shape({
-    action: actionPropTypes
+  migrate_close: prop_types_default().exact({
+    action: actionPropTypes.isRequired
   }),
   
   action_checklist_subtitle: localizableThingPropTypes,
   
-  remove_checklist_button: prop_types_default().shape({
+  remove_checklist_button: prop_types_default().exact({
     
     label: localizableThingPropTypes,
     
@@ -5960,33 +6547,40 @@ const screenContentShape = {
     action: actionPropTypes
   }),
   
-  more_button: prop_types_default().shape({
+  more_button: prop_types_default().exact({
+    submenu: prop_types_default().arrayOf(prop_types_default().exact({
+      
+      type: prop_types_default().oneOf(["action", "menu", "separator"]),
+      
+      id: (prop_types_default()).string,
+      
+      label: localizableThingPropTypes,
+      
+      
+      action: actionPropTypes,
+      
+      icon: (prop_types_default()).string,
+      
+      
+      submenu: prop_types_default().arrayOf((prop_types_default()).object)
+    })),
     
-    type: prop_types_default().oneOf(["action", "menu", "separator"]),
-    
-    id: (prop_types_default()).string,
-    
-    label: localizableThingPropTypes,
-    
-    
-    action: actionPropTypes,
-    
-    icon: (prop_types_default()).string,
-    
-    
-    submenu: prop_types_default().arrayOf((prop_types_default()).object)
+    style: prop_types_default().oneOf(["primary", "secondary"])
   }),
   
+  skip_button: buttonPropTypes,
   
-  page_event_listeners: prop_types_default().arrayOf(prop_types_default().shape({
-    params: prop_types_default().shape({
+  
+  page_event_listeners: prop_types_default().arrayOf(prop_types_default().exact({
+    params: prop_types_default().exact({
       
       
       
       type: (prop_types_default()).string,
       
       selector: (prop_types_default()).string,
-      options: prop_types_default().shape({
+      
+      options: prop_types_default().exact({
         
         capture: (prop_types_default()).bool,
         
@@ -6000,8 +6594,28 @@ const screenContentShape = {
         every_window: (prop_types_default()).bool
       })
     }),
+    
     action: actionPropTypes
   })),
+  
+  
+  impression_action: actionPropTypes,
+  
+  
+  
+  dismiss_action: actionPropTypes,
+  
+  
+  
+  
+  ignorekeys: (prop_types_default()).bool,
+  
+  isRtamo: (prop_types_default()).bool,
+  
+  backdrop: (prop_types_default()).string,
+  backup_show_filepicker: prop_types_default().shape({
+    action: actionPropTypes
+  }),
   
   
   
