@@ -282,9 +282,6 @@ class gfxTextRun : public gfxShapedText {
     gfxContext* context;
     DrawMode drawMode = DrawMode::GLYPH_FILL;
     nscolor textStrokeColor = 0;
-    
-    
-    mozilla::Maybe<mozilla::gfx::sRGBColor> foregroundColor;
     nsAtom* fontPalette = nullptr;
     mozilla::gfx::FontPaletteValueSet* paletteValueSet = nullptr;
     gfxPattern* textStrokePattern = nullptr;
