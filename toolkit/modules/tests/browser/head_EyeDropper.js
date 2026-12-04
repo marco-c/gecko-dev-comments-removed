@@ -26,15 +26,27 @@ const PAGE_URL =
     <div style="background:rgb(255, 200, 0)"></div>
   </body>`);
 
+
+
+
+
+
+
+
 async function waitForEyeDropperOpen(aDoc) {
-  let eyeDropperHost = null;
+  let eyeDropper = null;
   await TestUtils.waitForCondition(() => {
-    eyeDropperHost = aDoc.querySelector(".eyedropper-host");
-    return eyeDropperHost?.matches(":popover-open");
-  }, "Wait for EyeDropper open");
-  return eyeDropperHost?.openOrClosedShadowRoot?.querySelector(
-    ".eye-dropper-root"
-  );
+    const eyeDropperHost = aDoc.querySelector(".eyedropper-host");
+    if (!eyeDropperHost?.matches(":popover-open")) {
+      return false;
+    }
+    eyeDropper =
+      eyeDropperHost.openOrClosedShadowRoot?.querySelector(".eye-dropper-root");
+    return (
+      eyeDropper && !eyeDropper.hidden && !eyeDropper.hasAttribute("disabled")
+    );
+  }, "Wait for EyeDropper open with a color shown");
+  return eyeDropper;
 }
 
 
@@ -101,4 +113,71 @@ function watchPageInput(aBrowser) {
 
 function readPageInput(aBrowser) {
   return SpecialPowers.spawn(aBrowser, [], () => content.__seen.slice());
+}
+
+
+
+
+
+
+
+
+
+
+
+
+async function checkMagnifierPosition(
+  aEyeDropper,
+  aBrowser,
+  aOffsetX,
+  aOffsetY
+) {
+  let magnifierCenter = await getMagnifierCenter(aEyeDropper);
+  const browserRect = aBrowser.getBoundingClientRect();
+  aOffsetX ??= browserRect.width / 2;
+  aOffsetY ??= browserRect.height / 2;
+  
+  Assert.lessOrEqual(
+    Math.abs(magnifierCenter.x - (browserRect.left + aOffsetX)),
+    1,
+    "The magnifier is horizontally centered on the cursor"
+  );
+  Assert.lessOrEqual(
+    Math.abs(magnifierCenter.y - (browserRect.top + aOffsetY)),
+    1,
+    "The magnifier is vertically centered on the cursor"
+  );
+}
+
+
+
+
+
+
+
+
+
+async function checkEyeDropperDisplayedColor(aEyeDropper, aColor) {
+  const toHexString = ({ r, g, b }) => {
+    return "#" + [r, g, b].map(c => c.toString(16).padStart(2, "0")).join("");
+  };
+  const toRGBString = ({ r, g, b }) => {
+    return `rgb(${r}, ${g}, ${b})`;
+  };
+  await TestUtils.waitForCondition(
+    () => !aEyeDropper.hidden,
+    "Wait for the magnifier to be shown"
+  );
+  const colorValue = aEyeDropper.querySelector(".eye-dropper-color-value");
+  is(
+    colorValue.textContent,
+    toHexString(aColor),
+    `The label shows the color on the cursor`
+  );
+  const colorPreview = aEyeDropper.querySelector(".eye-dropper-color-preview");
+  is(
+    colorPreview.style.backgroundColor,
+    toRGBString(aColor),
+    `The magnifier shows the color on the cursor`
+  );
 }
