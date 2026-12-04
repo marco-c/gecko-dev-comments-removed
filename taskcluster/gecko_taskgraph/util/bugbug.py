@@ -36,7 +36,7 @@ RESULT_POLL_INTERVAL = 0.2
 
 
 
-SUPPORTED_PROJECTS = frozenset({"autoland", "try", "try-comm-central"})
+SUPPORTED_PROJECTS = frozenset({"autoland", "try"})
 
 
 CT_VERY_LOW = 0.3
