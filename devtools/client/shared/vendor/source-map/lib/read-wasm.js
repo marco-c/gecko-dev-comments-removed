@@ -58,14 +58,20 @@ if (isNode) {
         ? fetch(mappingsWasm).then(response => response.arrayBuffer())
         : Promise.resolve(mappingsWasm);
     cachedGlue = Promise.all([gluePromise, bytesPromise])
-      .then(([glue, bytes]) =>
+      .then(([glue, bytes]) => {
         
         
         
-        glue
-          .default(isMainThread ? bytes : { module_or_path: bytes })
-          .then(() => glue)
-      )
+        if (isMainThread) {
+          return glue.default(bytes).then(() => glue);
+        }
+        
+        
+        
+        
+        glue.initSync({ module: bytes });
+        return glue;
+      })
       .catch(e => {
         cachedGlue = null;
         throw e;
