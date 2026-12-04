@@ -61,6 +61,20 @@ class AbstractRange : public nsISupports,
 
   static void Shutdown();
 
+  
+
+
+
+
+
+
+
+
+
+  static void MarkInsertedContent(nsIContent& aFirstNewContent,
+                                  const nsIContent* aEndOfNewContent);
+  static void UnmarkContentWillBeRemoved(nsIContent& aChild);
+
   NS_DECL_CYCLE_COLLECTING_ISUPPORTS
   NS_DECL_CYCLE_COLLECTION_WRAPPERCACHE_CLASS(AbstractRange)
 
@@ -408,6 +422,30 @@ class AbstractRange : public nsISupports,
   const bool mIsRange;
 
   static bool sHasShutDown;
+};
+
+
+
+
+
+
+
+struct ClosestCommonInclusiveAncestorSelectionData {
+  void AddRangeOf(Selection& aSelection);
+  void RemoveRangeOf(const Selection& aSelection);
+#ifdef DEBUG
+  void AssertRegisteredRangeCountsAreValid() const;
+#endif
+
+  LinkedList<AbstractRange> mRanges;
+
+  struct SelectionEntry {
+    WeakPtr<Selection> mSelection;
+    
+    
+    uint32_t mRegisteredRangeCount;
+  };
+  AutoTArray<SelectionEntry, 1> mSelections;
 };
 
 }  
