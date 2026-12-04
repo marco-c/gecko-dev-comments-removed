@@ -246,14 +246,22 @@ class AndroidImageReader final
 
   
   
+  RefPtr<AndroidImageConsumer> GetOrCreateImageConsumer(gl::GLContext* aGL);
+
+  
+  
   static constexpr int32_t kMaxImageCount = 2;
   const GpuProcessAndroidImageReaderId mImageReaderId;
 
  protected:
   friend class AImageReaderHandle;
+  friend class AndroidImageConsumer;
 
   AndroidImageReader(GpuProcessAndroidImageReaderId aId,
                      AImageReaderHandle* aReaderHandle);
+
+  
+  void ForgetImageConsumer(AndroidImageConsumer* aConsumer);
 
   enum class AcquireImageResult { Success, NoBufferAvailable, Failure };
   AcquireImageResult AcquirePendingImage() MOZ_REQUIRES(mMonitor);
@@ -307,6 +315,10 @@ class AndroidImageReader final
   Maybe<RemoteState> mRemoteState MOZ_GUARDED_BY(mMonitor);
 
   const RefPtr<AImageReaderHandle> mReaderHandle;
+  
+  
+  
+  AndroidImageConsumer* mImageConsumer = nullptr;
   AndroidMediaCodecFrameId mCurrentFrameId MOZ_GUARDED_BY(mMonitor);
   RefPtr<AndroidImageWrapper> mCurrentImage MOZ_GUARDED_BY(mMonitor);
   
@@ -353,28 +365,21 @@ class GpuProcessAndroidImageReaderMap final {
   RefPtr<AndroidImageReader> GetImageReader(
       GpuProcessAndroidImageReaderId aImageReaderId);
 
+  
   RefPtr<AndroidImageConsumer> GetImageConsumer(
       const GpuProcessAndroidImageReaderId aImageReaderId, gl::GLContext* aGL);
-
-  void UnregisterImageConsumer(GpuProcessAndroidImageReaderId aImageReaderId);
 
  private:
   friend class AndroidImageReader;
 
   ~GpuProcessAndroidImageReaderMap();
 
-  struct ImageReaderHolder {
-    explicit ImageReaderHolder(AndroidImageReader* aImageReader);
-    ~ImageReaderHolder();
-
-    ThreadSafeWeakPtr<AndroidImageReader> mImageReader;
-    AndroidImageConsumer* mImageConsumer = nullptr;
-  };
-
   const RefPtr<TaskQueue> mRemoteFrameTimeoutQueue;
+  
+  
   Monitor mMonitor;
   std::unordered_map<GpuProcessAndroidImageReaderId,
-                     UniquePtr<ImageReaderHolder>,
+                     ThreadSafeWeakPtr<AndroidImageReader>,
                      GpuProcessAndroidImageReaderId::HashFn>
       mImageReaders MOZ_GUARDED_BY(mMonitor);
 };
