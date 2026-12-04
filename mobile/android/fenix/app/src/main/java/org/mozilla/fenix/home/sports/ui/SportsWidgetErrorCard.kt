@@ -24,6 +24,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import mozilla.components.compose.base.button.FilledButton
 import org.mozilla.fenix.R
+import org.mozilla.fenix.home.sports.LiveMatchRefreshSource
 import org.mozilla.fenix.home.sports.SportCardErrorState
 import org.mozilla.fenix.home.sports.messageResId
 import org.mozilla.fenix.home.sports.titleResId
@@ -39,17 +40,24 @@ import org.mozilla.fenix.theme.FirefoxTheme
 @Composable
 fun SportsWidgetErrorCard(
     state: SportCardErrorState,
-    onRefresh: () -> Unit,
+    onRefresh: (LiveMatchRefreshSource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxWidth().padding(horizontal = FirefoxTheme.layout.space.static200)) {
+    Box(modifier = modifier.fillMaxWidth()) {
         Image(
             painter = painterResource(R.drawable.fox_expressive_face_tail),
             contentDescription = null,
             modifier = Modifier.align(Alignment.BottomEnd),
         )
 
-        Column(modifier = Modifier.padding(bottom = FirefoxTheme.layout.space.static300)) {
+        Column(
+            modifier =
+                Modifier.padding(
+                    start = FirefoxTheme.layout.space.static200,
+                    end = FirefoxTheme.layout.space.static200,
+                    bottom = FirefoxTheme.layout.space.static300,
+                )
+        ) {
             Text(
                 text = stringResource(state.titleResId),
                 style = FirefoxTheme.typography.headline8,
@@ -66,7 +74,7 @@ fun SportsWidgetErrorCard(
 
             FilledButton(
                 text = stringResource(R.string.wrex_widget_error_refresh),
-                onClick = onRefresh,
+                onClick = { onRefresh(LiveMatchRefreshSource.LIVE_MATCH_CARD_ERROR_BUTTON) },
             )
         }
     }
