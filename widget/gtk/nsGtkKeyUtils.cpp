@@ -63,6 +63,7 @@ KeymapWrapper::RepeatState KeymapWrapper::sRepeatState =
 
 #ifdef MOZ_WAYLAND
 uint32_t KeymapWrapper::sLastRepeatableSerial = 0;
+guint KeymapWrapper::sLockedOnlyModifiers = 0;
 #endif
 
 static const char* GetStatusName(nsEventStatus aStatus) {
@@ -909,6 +910,19 @@ GdkFilterReturn KeymapWrapper::FilterEvents(GdkXEvent* aXEvent,
 
 #ifdef MOZ_WAYLAND
 
+void KeymapWrapper::SetWaylandModifierState(uint32_t aDepressed,
+                                            uint32_t aLatched,
+                                            uint32_t aLocked) {
+  
+  
+  sLockedOnlyModifiers = aLocked & ~(aDepressed | aLatched) & 0xFF;
+  MOZ_LOG(gKeyLog, LogLevel::Info,
+          ("KeymapWrapper::SetWaylandModifierState(aDepressed=0x%X, "
+           "aLatched=0x%X, aLocked=0x%X), sLockedOnlyModifiers=0x%X",
+           aDepressed, aLatched, aLocked, sLockedOnlyModifiers));
+}
+
+
 void KeymapWrapper::KeyboardHandlerForWayland(uint32_t aSerial,
                                               uint32_t aHardwareKeycode,
                                               uint32_t aState) {
@@ -1104,8 +1118,27 @@ uint32_t KeymapWrapper::ComputeKeyModifiers(guint aGdkModifierState) {
       keymapWrapper->AreModifiersActive(META, aGdkModifierState)) {
     keyModifiers |= MODIFIER_META;
   }
-  if (keymapWrapper->AreModifiersActive(LEVEL3, aGdkModifierState) ||
-      keymapWrapper->AreModifiersActive(LEVEL5, aGdkModifierState)) {
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  guint altGraphState = aGdkModifierState;
+#ifdef MOZ_WAYLAND
+  altGraphState &= ~sLockedOnlyModifiers;
+#endif
+  if (keymapWrapper->AreModifiersActive(LEVEL3, altGraphState) ||
+      keymapWrapper->AreModifiersActive(LEVEL5, altGraphState)) {
     keyModifiers |= MODIFIER_ALTGRAPH;
   }
   if (keymapWrapper->AreModifiersActive(CAPS_LOCK, aGdkModifierState)) {

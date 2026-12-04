@@ -413,7 +413,10 @@ static void keyboard_handle_key(void* data, struct wl_keyboard* keyboard,
 static void keyboard_handle_modifiers(void* data, struct wl_keyboard* keyboard,
                                       uint32_t serial, uint32_t mods_depressed,
                                       uint32_t mods_latched,
-                                      uint32_t mods_locked, uint32_t group) {}
+                                      uint32_t mods_locked, uint32_t group) {
+  KeymapWrapper::SetWaylandModifierState(mods_depressed, mods_latched,
+                                         mods_locked);
+}
 static void keyboard_handle_repeat_info(void* data,
                                         struct wl_keyboard* keyboard,
                                         int32_t rate, int32_t delay) {}
@@ -1147,6 +1150,28 @@ MOZ_NEVER_INLINE static void WlLogHandler_InvalidDisplayObject(
 
 
 
+
+
+
+
+
+MOZ_NEVER_INLINE static void WlLogHandler_DmabufImportFailed_EGLImageBind(
+    const char* error) {
+  MOZ_CRASH_UNSAFE_PRINTF("(%s) %s Proxy: %s",
+                          GetDesktopEnvironmentIdentifier().get(), error,
+                          WaylandProxy::GetState());
+}
+
+
+
+MOZ_NEVER_INLINE static void WlLogHandler_DmabufImportFailed_EGLAlloc(
+    const char* error) {
+  MOZ_CRASH_UNSAFE_PRINTF("(%s) %s Proxy: %s",
+                          GetDesktopEnvironmentIdentifier().get(), error,
+                          WaylandProxy::GetState());
+}
+
+
 MOZ_NEVER_INLINE static void WlLogHandler_DmabufImportFailed(
     const char* error) {
   MOZ_CRASH_UNSAFE_PRINTF("(%s) %s Proxy: %s",
@@ -1266,6 +1291,12 @@ static void WlLogHandler(const char* format, va_list args) {
   
   if (strstr(error, "dmabuf") && strstr(error, "failed") &&
       strstr(error, "EGL")) {
+    if (strstr(error, "Could not bind the given EGLImage")) {
+      WlLogHandler_DmabufImportFailed_EGLImageBind(error);
+    }
+    if (strstr(error, "EGL failed to allocate resources")) {
+      WlLogHandler_DmabufImportFailed_EGLAlloc(error);
+    }
     WlLogHandler_DmabufImportFailed(error);
   }
 

@@ -260,6 +260,17 @@ class KeymapWrapper {
   static void KeyboardHandlerForWayland(uint32_t aSerial,
                                         uint32_t aHardwareKeycode,
                                         uint32_t aState);
+
+  
+
+
+
+
+
+
+
+  static void SetWaylandModifierState(uint32_t aDepressed, uint32_t aLatched,
+                                      uint32_t aLocked);
   static void ClearKeymap();
 
   
@@ -404,6 +415,9 @@ class KeymapWrapper {
 #ifdef MOZ_WAYLAND
   xkb_keymap* mXkbKeymap = nullptr;
   static uint32_t sLastRepeatableSerial;
+  
+  
+  static guint sLockedOnlyModifiers;
 #endif
 
   
