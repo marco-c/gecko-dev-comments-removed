@@ -14,6 +14,7 @@
 #include "mozilla/FileUtils.h"
 #include "mozilla/SchedulerGroup.h"
 #include "mozilla/GfxMessageUtils.h"  
+#include "mozilla/LateWriteChecks.h"
 #include "mozilla/ResultExtensions.h"
 #include "mozilla/SharedLibraries.h"
 #include "mozilla/Try.h"
@@ -584,7 +585,7 @@ Result<HangDetails, nsresult> ReadHangDetailsFromFile(nsIFile* aFile) {
 
   HangDetails result;
   uint32_t duration = MOZ_TRY(ReadUint(fd));
-  result.duration() = TimeDuration::FromMilliseconds(double(duration));
+  result.duration() = TimeDuration::FromMilliseconds(duration);
   result.threadName() = MOZ_TRY(ReadTString<char>(fd));
   result.runnableName() = MOZ_TRY(ReadTString<char>(fd));
   result.process() = MOZ_TRY(ReadTString<char>(fd));
@@ -638,6 +639,8 @@ Result<Ok, nsresult> WriteHangDetailsToFile(HangDetails& aDetails,
   if (NS_WARN_IF(!aFile)) {
     return Err(NS_ERROR_INVALID_POINTER);
   }
+
+  AutoSuspendLateWriteChecks suspendLateWriteChecks;
 
   AutoFDClose raiiFd;
   nsresult rv = aFile->OpenNSPRFileDesc(
