@@ -651,14 +651,18 @@ void Http2Session::SwapTransaction(nsAHttpTransaction* aOld,
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
   MOZ_ASSERT(aOld && aNew);
   RefPtr<Http2StreamBase> stream = mStreamTransactionHash.Get(aOld);
+  
+  
   if (!stream) {
     LOG3(("Http2Session::SwapTransaction %p aOld=%p not in hash", this, aOld));
+    MOZ_DIAGNOSTIC_ASSERT(false, "SwapTransaction: no stream for aOld");
     return;
   }
   Http2Stream* http2Stream = stream->GetHttp2Stream();
   if (!http2Stream) {
     LOG3(("Http2Session::SwapTransaction %p aOld=%p not a plain Http2Stream",
           this, aOld));
+    MOZ_DIAGNOSTIC_ASSERT(false, "SwapTransaction: not a plain Http2Stream");
     return;
   }
   LOG3(("Http2Session::SwapTransaction %p aOld=%p -> aNew=%p stream=%p", this,
@@ -1074,7 +1078,7 @@ void Http2Session::SendHello() {
   
   
   
-  static const uint32_t maxSettings = 6;
+  static const uint32_t maxSettings = 7;
   static const uint32_t prioritySize =
       kPriorityGroupCount * (kFrameHeaderBytes + 5);
   static const uint32_t maxDataLen =
@@ -1140,6 +1144,19 @@ void Http2Session::SendHello() {
   NetworkEndian::writeUint32(
       packet + kFrameHeaderBytes + (6 * numberOfEntries) + 2, kMaxFrameData);
   numberOfEntries++;
+
+  uint32_t maxHeaderListSize =
+      StaticPrefs::network_http_http2_max_header_list_size();
+  if (maxHeaderListSize &&
+      StaticPrefs::network_http_http2_send_max_header_list_size()) {
+    NetworkEndian::writeUint16(
+        packet + kFrameHeaderBytes + (6 * numberOfEntries),
+        SETTINGS_TYPE_MAX_HEADER_LIST);
+    NetworkEndian::writeUint32(
+        packet + kFrameHeaderBytes + (6 * numberOfEntries) + 2,
+        maxHeaderListSize);
+    numberOfEntries++;
+  }
 
   bool disableRFC7540Priorities =
       !StaticPrefs::network_http_http2_enabled_deps() ||

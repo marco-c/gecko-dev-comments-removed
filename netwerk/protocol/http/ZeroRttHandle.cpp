@@ -34,8 +34,11 @@ ZeroRttHandle::ZeroRttHandle(HappyEyeballsConnectionAttempt* aHet)
 
 ZeroRttHandle::~ZeroRttHandle() = default;
 
+
+
+
 static bool IsUsableRealTxn(nsHttpTransaction* aRealTxn) {
-  return aRealTxn && !aRealTxn->Closed();
+  return aRealTxn && !aRealTxn->Closed() && !aRealTxn->Connection();
 }
 
 
@@ -202,6 +205,18 @@ nsresult ZeroRttHandle::Finish0RTT(HappyEyeballsTransaction* aCaller,
 
   
   
+
+  
+  
+  
+#ifdef MOZ_DIAGNOSTIC_ASSERT_ENABLED
+  if (RefPtr<HappyEyeballsConnectionAttempt> het = do_QueryReferent(mHet)) {
+    nsHttpTransaction* realTxn = het->RealHttpTransaction();
+    MOZ_DIAGNOSTIC_ASSERT(!realTxn || !realTxn->Connection(),
+                          "0-RTT winner for a transaction already on a "
+                          "connection");
+  }
+#endif
 
   
   

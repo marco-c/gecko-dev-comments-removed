@@ -1071,6 +1071,16 @@ nsresult nsHttpTransaction::WriteSegments(nsAHttpSegmentWriter* writer,
     return NS_SUCCEEDED(mStatus) ? NS_BASE_STREAM_CLOSED : mStatus;
   }
 
+  
+  
+  
+  if (!mConnection) {
+    LOG(("nsHttpTransaction::WriteSegments %p has no connection", this));
+    MOZ_DIAGNOSTIC_ASSERT(
+        false, "WriteSegments on a transaction without a connection");
+    return NS_BINDING_RETARGETED;
+  }
+
   if (ShouldThrottle()) {
     if (mThrottlingReadAllowance == THROTTLE_NO_LIMIT) {  
       
@@ -2441,11 +2451,15 @@ nsresult nsHttpTransaction::ParseLineSegment(char* segment, uint32_t len) {
       LOG(("ignoring 1xx response except 101 and 103\n"));
       mHaveStatusLine = false;
       mHttpResponseMatched = false;
-      mConnection->SetLastTransactionExpectedNoContent(true);
+      
+      
+      if (mConnection) {
+        mConnection->SetLastTransactionExpectedNoContent(true);
+      }
       mResponseHead->Reset();
       return NS_OK;
     }
-    if (!mConnection->IsProxyConnectInProgress()) {
+    if (!mConnection || !mConnection->IsProxyConnectInProgress()) {
       MutexAutoLock lock(mLock);
       mEarlyHintObserver = nullptr;
     }
