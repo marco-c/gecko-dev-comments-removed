@@ -7,9 +7,26 @@
 ChromeUtils.defineESModuleGetters(this, {
   TaskbarTabsRegistry:
     "moz-src:///browser/components/taskbartabs/TaskbarTabsRegistry.sys.mjs",
+  TaskbarTabsUtils:
+    "moz-src:///browser/components/taskbartabs/TaskbarTabsUtils.sys.mjs",
   TaskbarTabsWindowManager:
     "moz-src:///browser/components/taskbartabs/TaskbarTabsWindowManager.sys.mjs",
 });
+
+
+
+
+
+
+
+
+
+
+async function saveTaskbarTabIconFile(aTaskbarTab) {
+  let iconFile = TaskbarTabsUtils.getTaskbarTabIconFile(aTaskbarTab.id);
+  await IOUtils.makeDirectory(iconFile.parent.path);
+  await IOUtils.writeUTF8(iconFile.path, "");
+}
 
 
 

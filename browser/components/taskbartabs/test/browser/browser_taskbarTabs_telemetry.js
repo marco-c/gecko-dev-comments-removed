@@ -93,10 +93,8 @@ async function testPinMetricCustom(aPinResult, aPinMessage = null) {
 
   gShortcutPinResult = aPinResult;
 
-  await TaskbarTabsPin.pinTaskbarTab(
-    taskbarTab,
-    await TaskbarTabsUtils.getDefaultIcon()
-  );
+  await saveTaskbarTabIconFile(taskbarTab);
+  await TaskbarTabsPin.pinTaskbarTab(taskbarTab);
 
   snapshot = Glean.webApp.pin.testGetValue();
   is(snapshot.length, 1, "A single pin event was recorded");
@@ -306,3 +304,37 @@ add_task(async function testUsageTimeMetricSingleWindow() {
 
   gRegistry.removeTaskbarTab(taskbarTab.id);
 });
+
+add_task(async function testUsageTimeMetricIgnoresRaisedWindows() {
+  const taskbarTab = createTaskbarTab(gRegistry, PARSED_URL, 0);
+
+  const winExisting = await gWindowManager.openWindow(taskbarTab);
+  await SimpleTest.promiseFocus(window);
+  Services.fog.testResetFOG();
+
+  const winNew = await gWindowManager.openWindow(taskbarTab);
+  is(
+    Services.focus.activeWindow,
+    winNew,
+    "The new window should be the active window."
+  );
+  Assert.deepEqual(
+    BrowserWindowTracker.getOrderedWindows().slice(0, 2),
+    [winNew, winExisting],
+    "The existing window should have been raised below the new window."
+  );
+
+  
+  await BrowserTestUtils.closeWindow(winExisting);
+  await BrowserTestUtils.closeWindow(winNew);
+  await SimpleTest.promiseFocus(window);
+
+  const snapshot = Glean.webApp.usageTime.testGetValue();
+  is(
+    snapshot.count,
+    1,
+    "Only the new window should record usage time, not the raised one"
+  );
+
+  gRegistry.removeTaskbarTab(taskbarTab.id);
+}).skip(AppConstants.platform !== "win"); 
