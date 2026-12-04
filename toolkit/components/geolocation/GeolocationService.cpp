@@ -92,19 +92,12 @@ nsresult GeolocationService::Init(bool aIsOverride) {
   }
 
   if (!mProvider && StaticPrefs::geo_provider_use_geoclue()) {
-    nsCOMPtr<nsIGeolocationProvider> gcProvider = new GeoclueLocationProvider();
-    MOZ_LOG(gGeolocationLog, LogLevel::Debug,
-            ("Checking GeoclueLocationProvider"));
     
-    if (NS_SUCCEEDED(gcProvider->Startup())) {
-      gcProvider->Shutdown();
-      mProvider = std::move(gcProvider);
-      MOZ_LOG(gGeolocationLog, LogLevel::Debug,
-              ("Selected GeoclueLocationProvider"));
-      glean::geolocation::linux_provider
-          .EnumGet(glean::geolocation::LinuxProviderLabel::eGeoclue)
-          .Set(true);
-    }
+    
+    
+    mProvider = new GeoclueLocationProvider();
+    MOZ_LOG(gGeolocationLog, LogLevel::Debug,
+            ("Selected GeoclueLocationProvider"));
   }
 #  endif
 #endif
