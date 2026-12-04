@@ -12,11 +12,10 @@ partials_transforms = TransformSequence()
 
 
 
-
-
-
 ZUCCHINI_PARTIALS_PROJECTS = {
     "mozilla-central",
+    "mozilla-beta",
+    "mozilla-release",
 }
 
 
@@ -39,8 +38,7 @@ def filter_partials_by_project(config, tasks):
 
     This transform manages the gradual transition from the legacy "partials" implementation
     to the new "partials-zucchini" implementation. It ensures that partials-zucchini is only
-    used on nightly builds, allowing thorough testing before the implementation rides the
-    train to beta, release, and ESR channels.
+    used on ZUCCHINI_PARTIALS_PROJECTS.
 
     The transform filters tasks based on their primary dependency (partials or partials-zucchini)
     and the current project/channel, ensuring the appropriate implementation is used for each
