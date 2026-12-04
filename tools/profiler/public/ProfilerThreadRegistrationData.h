@@ -473,7 +473,7 @@ class ThreadRegistrationLockedRWFromAnyThread
     return mThread;
   }
 
-  void ResetMainThread(nsIThread* aThread) { mThread = aThread; }
+  void SetThread(nsIThread* aThread) { mThread = aThread; }
 
   
   
