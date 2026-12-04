@@ -43,7 +43,7 @@ function engineRunEvents() {
   );
 }
 
-const ENGINE_RUN_OUTCOMES = ["success", "error"];
+const ENGINE_RUN_OUTCOMES = ["success", "error", "aborted", "limited"];
 
 
 
@@ -80,6 +80,14 @@ function assertEngineRunIsSane(run, elapsed) {
       /^[A-Za-z][A-Za-z0-9_]*$/.test(run.error),
       `error is an error name (${run.error})`
     );
+  }
+  if (run.http_status !== undefined) {
+    Assert.ok(
+      ["error", "limited"].includes(run.outcome),
+      "Only a run a service refused has an HTTP status"
+    );
+    Assert.greaterOrEqual(count("http_status"), 400, "It is an error status");
+    Assert.less(count("http_status"), 600, "It is an HTTP status");
   }
 
   const wall = count("wall_milliseconds");
@@ -121,6 +129,19 @@ function assertEngineRunIsSane(run, elapsed) {
 
 
 
+async function waitForEngineStatus(engineInstance, status) {
+  await TestUtils.waitForCondition(async () => {
+    let statusByEngineId = new Map(
+      await engineInstance.mlEngineParent.getStatusByEngineId()
+    );
+    return statusByEngineId.get(engineInstance.engineId)?.status == status;
+  }, `Engine is ${status}`);
+}
+
+
+
+
+
 
 
 
@@ -150,6 +171,90 @@ async function recordEngineRunOf(task) {
   Assert.equal(recorded.length, 1, "The run recorded one engine_run event");
   assertEngineRunIsSane(recorded[0], ChromeUtils.now() - start);
   return { run: recorded[0], result, error, elapsed };
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function startScriptedOpenAI({
+  chunks = ["Hello", " world"],
+  chunkDelayMs = 0,
+  usage = null,
+  status = 200,
+} = {}) {
+  const server = new HttpServer();
+  server.registerPathHandler("/v1/chat/completions", (request, response) => {
+    if (status !== 200) {
+      response.setStatusLine(request.httpVersion, status, "");
+      response.setHeader("Content-Type", "application/json", false);
+      response.write(
+        JSON.stringify({ error: { message: "scripted", type: "scripted" } })
+      );
+      return;
+    }
+
+    const body = JSON.parse(readRequestBody(request) || "{}");
+    const completion = (extra = {}) => ({
+      id: "chatcmpl-scripted",
+      object: body.stream ? "chat.completion.chunk" : "chat.completion",
+      created: 0,
+      model: body.model,
+      ...extra,
+    });
+
+    if (!body.stream) {
+      response.setHeader("Content-Type", "application/json", false);
+      response.write(
+        JSON.stringify(
+          completion({
+            choices: [
+              {
+                index: 0,
+                finish_reason: "stop",
+                message: { role: "assistant", content: chunks.join("") },
+              },
+            ],
+            ...(usage ? { usage } : {}),
+          })
+        )
+      );
+      return;
+    }
+
+    response.setHeader("Content-Type", "text/event-stream", false);
+    response.processAsync();
+    const send = data => response.write(`data: ${JSON.stringify(data)}\n\n`);
+    const delta = (content, finish_reason = null) =>
+      completion({ choices: [{ index: 0, delta: content, finish_reason }] });
+
+    (async () => {
+      for (const content of chunks) {
+        
+        await new Promise(resolve => setTimeout(resolve, chunkDelayMs));
+        send(delta({ role: "assistant", content }));
+      }
+      send(delta({}, "stop"));
+      if (usage) {
+        send(completion({ choices: [], usage }));
+      }
+      response.write("data: [DONE]\n\n");
+      response.finish();
+    })().catch(() => {
+      
+    });
+  });
+  server.start(-1);
+  return { server, port: server.identity.primaryPort };
 }
 
 const IndexedDBCache = TestIndexedDBCache;
