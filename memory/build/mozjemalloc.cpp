@@ -2634,6 +2634,14 @@ inline void MozJemalloc::jemalloc_ptr_info(const void* aPtr,
     return;
   }
 
+#ifdef MOZ_PHC
+  
+  
+  if (phc::FastIsPHCPtr(aPtr) && phc::JemallocPtrInfo(aPtr, aInfo, nullptr)) {
+    return;
+  }
+#endif
+
   
   
   
@@ -3661,8 +3669,17 @@ inline void* BaseAllocator::malloc(size_t aSize) {
   
   MOZ_DIAGNOSTIC_ASSERT_IF(mArena, (size_t)mArena >= gPageSize);
   arena_t* arena = mArena ? mArena : choose_arena(aSize);
-  void* ret = arena->Malloc(aSize,  false);
 
+#ifdef MOZ_PHC
+  if (MOZ_UNLIKELY(phc::ShouldAllocHot(aSize))) {
+    void* ret = phc::MaybeAlloc(arena->mId, aSize);
+    if (ret) {
+      return ret;
+    }
+  }
+#endif
+
+  void* ret = arena->Malloc(aSize,  false);
   if (MOZ_UNLIKELY(!ret)) {
     errno = ENOMEM;
   }
@@ -3683,6 +3700,16 @@ inline void* BaseAllocator::memalign(size_t aAlignment, size_t aSize) {
 
   aAlignment = aAlignment < sizeof(void*) ? sizeof(void*) : aAlignment;
   arena_t* arena = mArena ? mArena : choose_arena(aSize);
+
+#ifdef MOZ_PHC
+  if (MOZ_UNLIKELY(phc::ShouldAllocHot(aSize))) {
+    void* ret = phc::MaybeAlloc(arena->mId, aSize, aAlignment);
+    if (ret) {
+      return ret;
+    }
+  }
+#endif
+
   return arena->Palloc(aAlignment, aSize);
 }
 
@@ -3712,6 +3739,90 @@ inline void* BaseAllocator::calloc(size_t aNum, size_t aSize) {
   return ret;
 }
 
+#ifdef MOZ_PHC
+static void* realloc_maybe_phc(void* aPtr, size_t aNewSize,
+                               arena_t* aMaybeArena, bool aFromPHC,
+                               bool aToPHC) {
+  
+  size_t old_size;
+  arena_id_t from_arena_id;
+  arena_t* to_arena;
+  if (aFromPHC) {
+    jemalloc_ptr_info_t info;
+    phc::JemallocPtrInfo(aPtr, &info, &from_arena_id);
+    old_size = info.size;
+    
+    
+    MOZ_ASSERT(from_arena_id == info.arenaId);
+
+    
+    
+    
+    
+    
+    
+    
+    
+    if (aMaybeArena) {
+      to_arena = aMaybeArena;
+      
+      
+      
+      MOZ_RELEASE_ASSERT(to_arena->mId == from_arena_id);
+    } else {
+      to_arena = choose_arena(aNewSize);
+    }
+  } else {
+    auto info = AllocInfo::Get(aPtr);
+    old_size = info.Size();
+    to_arena = info.Arena();
+    from_arena_id = to_arena->mId;
+
+    
+    
+    MOZ_RELEASE_ASSERT(!aMaybeArena || to_arena == aMaybeArena);
+  }
+
+  
+  
+  void* to_ptr = nullptr;
+  if (aToPHC) {
+    to_ptr = phc::MaybeAlloc(to_arena->mId, aNewSize);
+  }
+  if (!to_ptr) {
+    if (!aFromPHC) {
+      
+      
+      
+      
+      
+      void* to_ptr = to_arena->Ralloc(aPtr, aNewSize, old_size);
+      if (MOZ_LIKELY(to_ptr)) {
+        return to_ptr;
+      }
+    } else {
+      to_ptr = to_arena->Malloc(aNewSize,  false);
+    }
+  }
+
+  if (to_ptr) {
+    memcpy(to_ptr, aPtr, std::min(aNewSize, old_size));
+
+    if (aFromPHC) {
+      phc::Free(aPtr);
+    } else {
+      
+      
+      idalloc(aPtr, to_arena);
+    }
+
+    return to_ptr;
+  }
+
+  return nullptr;
+}
+#endif
+
 inline void* BaseAllocator::realloc(void* aPtr, size_t aSize) {
   if (aSize == 0) {
     aSize = 1;
@@ -3720,10 +3831,30 @@ inline void* BaseAllocator::realloc(void* aPtr, size_t aSize) {
   if (aPtr) {
     MOZ_RELEASE_ASSERT(malloc_initialized);
 
-    auto info = AllocInfo::Get(aPtr);
-    auto arena = info.Arena();
-    MOZ_RELEASE_ASSERT(!mArena || arena == mArena);
-    void* ret = arena->Ralloc(aPtr, aSize, info.Size());
+    void* ret;
+#ifdef MOZ_PHC
+    
+    bool from_phc = phc::FastIsPHCPtr(aPtr);
+
+    
+    bool to_phc = phc::ShouldAllocHot(aSize);
+
+    if (MOZ_UNLIKELY(from_phc || to_phc)) {
+      
+      
+      ret = realloc_maybe_phc(aPtr, aSize, mArena, from_phc, to_phc);
+    } else {
+#endif
+      auto info = AllocInfo::Get(aPtr);
+      arena_t* arena = info.Arena();
+      MOZ_RELEASE_ASSERT(!mArena || arena == mArena);
+
+      
+      ret = arena->Ralloc(aPtr, aSize, info.Size());
+#ifdef MOZ_PHC
+    }
+#endif
+
     if (MOZ_LIKELY(ret)) {
       return ret;
     }
@@ -3735,10 +3866,17 @@ inline void* BaseAllocator::realloc(void* aPtr, size_t aSize) {
 }
 
 inline void BaseAllocator::free(void* aPtr) {
-  size_t offset;
-
   
-  offset = GetChunkOffsetForPtr(aPtr);
+  MOZ_RELEASE_ASSERT(malloc_initialized);
+
+#ifdef MOZ_PHC
+  if (MOZ_UNLIKELY(phc::FastIsPHCPtr(aPtr))) {
+    phc::Free(aPtr);
+    return;
+  }
+#endif
+
+  size_t offset = GetChunkOffsetForPtr(aPtr);
   if (offset != 0) {
     MOZ_RELEASE_ASSERT(malloc_initialized);
     arena_dalloc(aPtr, offset, mArena);
@@ -3783,6 +3921,12 @@ inline size_t MozJemalloc::malloc_good_size(size_t aSize) {
 }
 
 inline size_t MozJemalloc::malloc_usable_size(usable_ptr_t aPtr) {
+#ifdef MOZ_PHC
+  if (phc::FastIsPHCPtr(aPtr)) {
+    return phc::JemallocUsableSize(aPtr);
+  }
+#endif
+
   return AllocInfo::GetValidated(aPtr).Size();
 }
 
@@ -3945,6 +4089,10 @@ inline void MozJemalloc::jemalloc_stats_internal(
 
   MOZ_ASSERT(aStats->mapped >= aStats->allocated + aStats->waste +
                                    aStats->pages_dirty + aStats->bookkeeping);
+
+#ifdef MOZ_PHC
+  phc::JemallocStats(aStats, aBinStats);
+#endif
 }
 
 inline void MozJemalloc::jemalloc_stats_lite(jemalloc_stats_lite_t* aStats) {
@@ -3976,6 +4124,9 @@ inline void MozJemalloc::jemalloc_stats_lite(jemalloc_stats_lite_t* aStats) {
     }
     aStats->num_operations += gArenas.OperationsDisposedArenas();
   }
+
+  
+  
 }
 
 inline size_t MozJemalloc::jemalloc_stats_num_bins() {

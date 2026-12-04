@@ -117,7 +117,6 @@
 #include "mozilla/Assertions.h"
 #include "mozilla/Atomics.h"
 #include "mozilla/Attributes.h"
-#include "mozilla/CheckedInt.h"
 #include "mozilla/Maybe.h"
 #include "mozilla/StackWalk.h"
 #include "mozilla/ThreadLocal.h"
@@ -360,9 +359,6 @@ class AllocPageInfo {
   
   
   
-  
-  
-  
   Maybe<arena_id_t> mArenaId;
 
   
@@ -454,24 +450,6 @@ class AllocPageInfo {
     mReuseTime = kMaxTime;
 
     MOZ_ASSERT(!mNextPage);
-  }
-
-  void ResizeInUse(const Maybe<arena_id_t>& aArenaId, uint8_t* aNewBaseAddr,
-                   const StackTrace& aAllocStack) {
-    AssertInUse();
-
-    
-    if (aArenaId.isSome()) {
-      
-      MOZ_RELEASE_ASSERT(mArenaId == aArenaId);
-    }
-    mBaseAddr = aNewBaseAddr;
-    
-    
-    mAllocStack = Some(aAllocStack);
-    
-    
-    
   }
 
   void SetPageFreed(const Maybe<arena_id_t>& aArenaId,
@@ -683,8 +661,7 @@ class PHC : public BaseAllocClass {
     }
 
     
-    aInfo.mMetadataBytes = MozJemalloc::malloc_usable_size(this) +
-                           mAllocPages.SizeOfExcludingThis();
+    aInfo.mMetadataBytes = MallocSize() + mAllocPages.SizeOfExcludingThis();
   }
 
   void SetPageInUse(uintptr_t aIndex, const Maybe<arena_id_t>& aArenaId,
@@ -698,12 +675,6 @@ class PHC : public BaseAllocClass {
     return mAllocPages[aIndex].mFreeTime;
   }
 #endif
-
-  void ResizePageInUse(uintptr_t aIndex, const Maybe<arena_id_t>& aArenaId,
-                       uint8_t* aNewBaseAddr, const StackTrace& aAllocStack)
-      MOZ_REQUIRES(mMutex) {
-    mAllocPages[aIndex].ResizeInUse(aArenaId, aNewBaseAddr, aAllocStack);
-  };
 
   void SetPageFreed(uintptr_t aIndex, const Maybe<arena_id_t>& aArenaId,
                     const StackTrace& aFreeStack, Delay aReuseDelay)
@@ -777,7 +748,8 @@ class PHC : public BaseAllocClass {
   }
 
   void FillJemallocPtrInfo(const void* aPtr, uintptr_t aIndex,
-                           jemalloc_ptr_info_t* aInfo) MOZ_REQUIRES(mMutex) {
+                           jemalloc_ptr_info_t* aInfo, arena_id_t* aArenaId)
+      MOZ_REQUIRES(mMutex) {
     const AllocPageInfo& page = mAllocPages[aIndex];
     switch (page.mState) {
       case AllocPageState::NeverAllocated:
@@ -791,6 +763,9 @@ class PHC : public BaseAllocClass {
         if (base <= aPtr && aPtr < limit) {
           *aInfo = {TagLiveAlloc, page.mBaseAddr, page.UsableSize(),
                     page.mArenaId.valueOr(0)};
+          if (aArenaId) {
+            *aArenaId = page.mArenaId.valueOr(0);
+          }
           return;
         }
         break;
@@ -1125,10 +1100,8 @@ class PHC : public BaseAllocClass {
   
   void PageFree(const Maybe<arena_id_t>& aArenaId, void* aPtr);
 
-  Maybe<void*> PageRealloc(const Maybe<arena_id_t>& aArenaId, void* aOldPtr,
-                           size_t aNewSize);
-
-  void PagePtrInfo(const void* aPtr, jemalloc_ptr_info_t* aInfo);
+  void PagePtrInfo(const void* aPtr, jemalloc_ptr_info_t* aInfo,
+                   arena_id_t* aArenaId);
 
   size_t PtrUsableSize(usable_ptr_t aPtr);
 
@@ -1441,10 +1414,12 @@ void phc_init() {
 
 
 
+namespace mozilla::phc {
 
 
 
-static MOZ_ALWAYS_INLINE bool ShouldPageAllocHot(size_t aReqSize) {
+
+MOZ_ALWAYS_INLINE bool ShouldAllocHot(size_t aReqSize) {
   if (MOZ_UNLIKELY(!PHC::sPHC)) {
     return false;
   }
@@ -1461,6 +1436,8 @@ static MOZ_ALWAYS_INLINE bool ShouldPageAllocHot(size_t aReqSize) {
 
   return true;
 }
+
+}  
 
 void PHC::LogNoAlloc(size_t aReqSize, size_t aAlignment, Delay newAllocDelay)
     MOZ_REQUIRES(mMutex) {
@@ -1612,54 +1589,22 @@ void PHC::FreePage(uintptr_t aIndex, const Maybe<arena_id_t>& aArenaId,
 
 
 
-
-MOZ_ALWAYS_INLINE static void* PageMalloc(const Maybe<arena_id_t>& aArenaId,
-                                          size_t aReqSize) {
-  void* ptr =
-      ShouldPageAllocHot(aReqSize)
-          
-          
-          ? PHC::sPHC->MaybePageAlloc(aArenaId.isSome() ? aArenaId : Nothing(),
-                                      aReqSize,  1,
-                                       false)
-          : nullptr;
-  return ptr ? ptr
-             : (aArenaId.isSome()
-                    ? MozJemalloc::moz_arena_malloc(*aArenaId, aReqSize)
-                    : MozJemalloc::malloc(aReqSize));
-}
-
-inline void* MozJemallocPHC::malloc(size_t aReqSize) {
-  return PageMalloc(Nothing(), aReqSize);
-}
+namespace mozilla::phc {
 
 
-MOZ_ALWAYS_INLINE static void* PageCalloc(const Maybe<arena_id_t>& aArenaId,
-                                          size_t aNum, size_t aReqSize) {
-  CheckedInt<size_t> checkedSize = CheckedInt<size_t>(aNum) * aReqSize;
-  if (!checkedSize.isValid()) {
+
+void* MaybeAlloc(arena_id_t aArenaId, size_t aReqSize, size_t aAlignment) {
+  
+  
+  if (aAlignment > kPhcPageSize) {
     return nullptr;
   }
 
-  void* ptr =
-      ShouldPageAllocHot(checkedSize.value())
-          
-          
-          ? PHC::sPHC->MaybePageAlloc(aArenaId.isSome() ? aArenaId : Nothing(),
-                                      checkedSize.value(),  1,
-                                       true)
-          : nullptr;
-  return ptr ? ptr
-             : (aArenaId.isSome()
-                    ? MozJemalloc::moz_arena_calloc(*aArenaId, aNum, aReqSize)
-                    : MozJemalloc::calloc(aNum, aReqSize));
+  return PHC::sPHC->MaybePageAlloc(Some(aArenaId), aReqSize, aAlignment,
+                                    false);
 }
 
-inline void* MozJemallocPHC::calloc(size_t aNum, size_t aReqSize) {
-  return PageCalloc(Nothing(), aNum, aReqSize);
-}
-
-MOZ_ALWAYS_INLINE static bool FastIsPHCPtr(const void* aPtr) {
+MOZ_ALWAYS_INLINE bool FastIsPHCPtr(const void* aPtr) {
   if (MOZ_UNLIKELY(!PHC::sPHC)) {
     return false;
   }
@@ -1667,148 +1612,7 @@ MOZ_ALWAYS_INLINE static bool FastIsPHCPtr(const void* aPtr) {
   return PHC::sRegion.WithinBounds(aPtr);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-MOZ_ALWAYS_INLINE static Maybe<void*> MaybePageRealloc(
-    const Maybe<arena_id_t>& aArenaId, void* aOldPtr, size_t aNewSize) {
-  if (!aOldPtr) {
-    
-    return Some(PageMalloc(aArenaId, aNewSize));
-  }
-
-  if (MOZ_UNLIKELY(!FastIsPHCPtr(aOldPtr))) {
-    
-    return Nothing();
-  }
-
-  return PHC::sPHC->PageRealloc(aArenaId, aOldPtr, aNewSize);
-}
-
-Maybe<void*> PHC::PageRealloc(const Maybe<arena_id_t>& aArenaId, void* aOldPtr,
-                              size_t aNewSize) MOZ_EXCLUDES(mMutex) {
-  PtrKind pk = GetPtrKind(aOldPtr);
-
-  if (pk.IsGuardPage()) {
-    CrashOnGuardPage(aOldPtr);
-  }
-
-  
-  AdvanceNow(LocalAllocDelay());
-
-  
-  Maybe<AutoDisableOnCurrentThread> disable;
-  
-  StackTrace stack;
-  if (IsDisabledOnCurrentThread()) {
-    
-  } else {
-    
-    disable.emplace();
-    stack.Fill();
-  }
-
-  MutexAutoLock lock(mMutex);
-
-  Maybe<uintptr_t> mb_index = pk.AllocPageIndex(NumAllocPages());
-  if (!mb_index) {
-    Crash("Realloc of invalid pointer");
-  }
-  
-  uintptr_t index = mb_index.value();
-
-  
-  EnsureValidAndInUse(aOldPtr, index);
-
-  if (aNewSize <= kPhcPageSize && ShouldMakeNewAllocations()) {
-    
-    
-    
-    
-    
-    
-    
-    
-    size_t oldUsableSize = PageUsableSize(index);
-    size_t newUsableSize = MozJemalloc::malloc_good_size(aNewSize);
-    uint8_t* pagePtr = sRegion.AllocPagePtr(index);
-    uint8_t* newPtr = pagePtr + kPhcPageSize - newUsableSize;
-    memmove(newPtr, aOldPtr, std::min(oldUsableSize, aNewSize));
-    ResizePageInUse(index, aArenaId, newPtr, stack);
-    Log("PageRealloc-Reuse(%p, %zu) -> %p\n", aOldPtr, aNewSize, newPtr);
-    return Some(newPtr);
-  }
-
-  
-  
-  void* newPtr;
-  if (aArenaId.isSome()) {
-    newPtr = MozJemalloc::moz_arena_malloc(*aArenaId, aNewSize);
-  } else {
-    Maybe<arena_id_t> oldArenaId = PageArena(index);
-    newPtr = (oldArenaId.isSome()
-                  ? MozJemalloc::moz_arena_malloc(*oldArenaId, aNewSize)
-                  : MozJemalloc::malloc(aNewSize));
-  }
-  if (!newPtr) {
-    return Some(nullptr);
-  }
-
-  Delay reuseDelay = ReuseDelay();
-
-  
-  
-  
-  size_t oldUsableSize = PageUsableSize(index);
-  memcpy(newPtr, aOldPtr, std::min(oldUsableSize, aNewSize));
-  FreePage(index, aArenaId, stack, reuseDelay);
-  Log("PageRealloc-Free(%p[%zu], %zu) -> %p, %zu delay, reuse at ~%zu\n",
-      aOldPtr, index, aNewSize, newPtr, size_t(reuseDelay),
-      size_t(Now()) + reuseDelay);
-
-  return Some(newPtr);
-}
-
-MOZ_ALWAYS_INLINE static void* PageRealloc(const Maybe<arena_id_t>& aArenaId,
-                                           void* aOldPtr, size_t aNewSize) {
-  Maybe<void*> ptr = MaybePageRealloc(aArenaId, aOldPtr, aNewSize);
-
-  return ptr.isSome()
-             ? *ptr
-             : (aArenaId.isSome() ? MozJemalloc::moz_arena_realloc(
-                                        *aArenaId, aOldPtr, aNewSize)
-                                  : MozJemalloc::realloc(aOldPtr, aNewSize));
-}
-
-inline void* MozJemallocPHC::realloc(void* aOldPtr, size_t aNewSize) {
-  return PageRealloc(Nothing(), aOldPtr, aNewSize);
-}
+}  
 
 void PHC::PageFree(const Maybe<arena_id_t>& aArenaId, void* aPtr)
     MOZ_EXCLUDES(mMutex) {
@@ -1856,55 +1660,9 @@ void PHC::PageFree(const Maybe<arena_id_t>& aArenaId, void* aPtr)
 #endif
 }
 
-MOZ_ALWAYS_INLINE static void PageFree(const Maybe<arena_id_t>& aArenaId,
-                                       void* aPtr) {
-  if (MOZ_UNLIKELY(FastIsPHCPtr(aPtr))) {
-    
-    
-    PHC::sPHC->PageFree(aArenaId.isSome() ? aArenaId : Nothing(), aPtr);
-    return;
-  }
-
-  aArenaId.isSome() ? MozJemalloc::moz_arena_free(*aArenaId, aPtr)
-                    : MozJemalloc::free(aPtr);
-}
-
-inline void MozJemallocPHC::free(void* aPtr) { PageFree(Nothing(), aPtr); }
-
-
-MOZ_ALWAYS_INLINE static void* PageMemalign(const Maybe<arena_id_t>& aArenaId,
-                                            size_t aAlignment,
-                                            size_t aReqSize) {
-  MOZ_RELEASE_ASSERT(std::has_single_bit(aAlignment));
-
-  
-  
-  void* ptr = nullptr;
-  if (ShouldPageAllocHot(aReqSize) && aAlignment <= kPhcPageSize) {
-    
-    
-    ptr = PHC::sPHC->MaybePageAlloc(aArenaId.isSome() ? aArenaId : Nothing(),
-                                    aReqSize, aAlignment,  false);
-  }
-  return ptr ? ptr
-             : (aArenaId.isSome()
-                    ? MozJemalloc::moz_arena_memalign(*aArenaId, aAlignment,
-                                                      aReqSize)
-                    : MozJemalloc::memalign(aAlignment, aReqSize));
-}
-
-inline void* MozJemallocPHC::memalign(size_t aAlignment, size_t aReqSize) {
-  return PageMemalign(Nothing(), aAlignment, aReqSize);
-}
-
-inline size_t MozJemallocPHC::malloc_usable_size(usable_ptr_t aPtr) {
-  if (MOZ_LIKELY(!FastIsPHCPtr(aPtr))) {
-    
-    return MozJemalloc::malloc_usable_size(aPtr);
-  }
-
-  return PHC::sPHC->PtrUsableSize(aPtr);
-}
+namespace mozilla::phc {
+void Free(void* aPtr) { PHC::sPHC->PageFree(Nothing(), aPtr); }
+}  
 
 size_t PHC::PtrUsableSize(usable_ptr_t aPtr) MOZ_EXCLUDES(mMutex) {
   PtrKind pk = GetPtrKind(aPtr);
@@ -1931,10 +1689,8 @@ size_t PHC::PtrUsableSize(usable_ptr_t aPtr) MOZ_EXCLUDES(mMutex) {
   return PageUsableSize(index.value());
 }
 
-inline void MozJemallocPHC::jemalloc_stats_internal(
-    jemalloc_stats_t* aStats, jemalloc_bin_stats_t* aBinStats) {
-  MozJemalloc::jemalloc_stats_internal(aStats, aBinStats);
-
+namespace mozilla::phc {
+void JemallocStats(jemalloc_stats_t* aStats, jemalloc_bin_stats_t* aBinStats) {
   if (!PHC::sPHC) {
     
     
@@ -1962,23 +1718,25 @@ inline void MozJemallocPHC::jemalloc_stats_internal(
   aStats->bookkeeping += mem_info.mMetadataBytes;
 }
 
-inline void MozJemallocPHC::jemalloc_stats_lite(jemalloc_stats_lite_t* aStats) {
-  MozJemalloc::jemalloc_stats_lite(aStats);
-}
-
-inline void MozJemallocPHC::jemalloc_ptr_info(const void* aPtr,
-                                              jemalloc_ptr_info_t* aInfo) {
+bool JemallocPtrInfo(const void* aPtr, jemalloc_ptr_info_t* aInfo,
+                     arena_id_t* aArenaId) {
   if (MOZ_LIKELY(!FastIsPHCPtr(aPtr))) {
     
-    MozJemalloc::jemalloc_ptr_info(aPtr, aInfo);
-    return;
+    return false;
   }
 
-  PHC::sPHC->PagePtrInfo(aPtr, aInfo);
+  PHC::sPHC->PagePtrInfo(aPtr, aInfo, aArenaId);
+  return true;
 }
 
-void PHC::PagePtrInfo(const void* aPtr, jemalloc_ptr_info_t* aInfo)
-    MOZ_EXCLUDES(mMutex) {
+size_t JemallocUsableSize(usable_ptr_t aPtr) {
+  return PHC::sPHC->PtrUsableSize(aPtr);
+}
+
+}  
+
+void PHC::PagePtrInfo(const void* aPtr, jemalloc_ptr_info_t* aInfo,
+                      arena_id_t* aArenaId) MOZ_EXCLUDES(mMutex) {
   
   
 
@@ -1999,7 +1757,7 @@ void PHC::PagePtrInfo(const void* aPtr, jemalloc_ptr_info_t* aInfo)
     Crash("JemallocPtrInfo of invalid pointer");
   }
 
-  FillJemallocPtrInfo(aPtr, index.value(), aInfo);
+  FillJemallocPtrInfo(aPtr, index.value(), aInfo, aArenaId);
 #if DEBUG
   Log("JemallocPtrInfo(%p[%zu]) -> {%zu, %p, %zu, %zu}\n", aPtr, index.value(),
       size_t(aInfo->tag), aInfo->addr, aInfo->size, aInfo->arenaId);
@@ -2007,31 +1765,6 @@ void PHC::PagePtrInfo(const void* aPtr, jemalloc_ptr_info_t* aInfo)
   Log("JemallocPtrInfo(%p[%zu]) -> {%zu, %p, %zu}\n", aPtr, index.value(),
       size_t(aInfo->tag), aInfo->addr, aInfo->size);
 #endif
-}
-
-inline void* MozJemallocPHC::moz_arena_malloc(arena_id_t aArenaId,
-                                              size_t aReqSize) {
-  return PageMalloc(Some(aArenaId), aReqSize);
-}
-
-inline void* MozJemallocPHC::moz_arena_calloc(arena_id_t aArenaId, size_t aNum,
-                                              size_t aReqSize) {
-  return PageCalloc(Some(aArenaId), aNum, aReqSize);
-}
-
-inline void* MozJemallocPHC::moz_arena_realloc(arena_id_t aArenaId,
-                                               void* aOldPtr, size_t aNewSize) {
-  return PageRealloc(Some(aArenaId), aOldPtr, aNewSize);
-}
-
-inline void MozJemallocPHC::moz_arena_free(arena_id_t aArenaId, void* aPtr) {
-  return PageFree(Some(aArenaId), aPtr);
-}
-
-inline void* MozJemallocPHC::moz_arena_memalign(arena_id_t aArenaId,
-                                                size_t aAlignment,
-                                                size_t aReqSize) {
-  return PageMemalign(Some(aArenaId), aAlignment, aReqSize);
 }
 
 bool PHC::IsPHCAllocation(const void* aPtr, mozilla::phc::AddrInfo* aOut) {
