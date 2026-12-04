@@ -2542,6 +2542,7 @@ bool COLRFonts::PaintGlyphLayers(
   const auto* glyphRecord = reinterpret_cast<const BaseGlyphRecord*>(aLayers);
   
   float alpha = 1.0;
+  sRGBColor currentColor = aCurrentColor;
   if (aTextDrawer) {
     
     bool hasComplexTransparency =
@@ -2561,6 +2562,9 @@ bool COLRFonts::PaintGlyphLayers(
     
     
     alpha = aCurrentColor.a;
+    
+    
+    currentColor.a = 1.0f;
   }
 
   unsigned int length;
@@ -2573,7 +2577,7 @@ bool COLRFonts::PaintGlyphLayers(
                    nullptr,  
                    aDrawOptions,
                    length,
-                   aCurrentColor,
+                   currentColor,
                    0.0,  
                    uint16_t(aColors->Length()),
                    0,
