@@ -49,6 +49,7 @@ def process(
     
     
     rule.add_dependencies(s for s in iter_modules_in_path(topsrcdir))
+    rule.add_dependencies([bindings_conf])
 
     for path in idl_files:
         basename = os.path.basename(path)
