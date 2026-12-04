@@ -2,6 +2,10 @@
 
 
 
+const { PageThumbs } = ChromeUtils.importESModule(
+  "resource://gre/modules/PageThumbs.sys.mjs"
+);
+
 add_task(async function () {
   await SpecialPowers.pushPrefEnv({
     set: [["browser.ctrlTab.sortByRecentlyUsed", true]],
