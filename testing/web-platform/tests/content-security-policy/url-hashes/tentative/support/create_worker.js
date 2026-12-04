@@ -14,7 +14,7 @@
 
 
 function create_worker(worker_type, script_url,
-                       {name, reply = false, expected} = {}) {
+                       {type = 'classic', name, reply = false, expected} = {}) {
   return new Promise(resolve => {
     const load_failed = () => resolve('LOAD_FAILED');
     
@@ -32,7 +32,7 @@ function create_worker(worker_type, script_url,
     };
     switch (worker_type) {
       case 'dedicated': {
-        const worker = new Worker(script_url);
+        const worker = new Worker(script_url, {type});
         if (reply) {
           send_port(worker);
         } else {
@@ -42,7 +42,7 @@ function create_worker(worker_type, script_url,
         break;
       }
       case 'shared': {
-        const worker = new SharedWorker(script_url, name);
+        const worker = new SharedWorker(script_url, {name, type});
         if (reply) {
           send_port(worker.port);
         } else {
@@ -52,7 +52,8 @@ function create_worker(worker_type, script_url,
         break;
       }
       case 'service': {
-        const registration = navigator.serviceWorker.register(script_url);
+        const registration =
+            navigator.serviceWorker.register(script_url, {type});
         const done = async message => {
           await (await registration).unregister();
           resolve(message);

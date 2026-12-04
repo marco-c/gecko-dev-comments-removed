@@ -1,0 +1,4 @@
+
+
+
+import '{{GET[script_url]}}';

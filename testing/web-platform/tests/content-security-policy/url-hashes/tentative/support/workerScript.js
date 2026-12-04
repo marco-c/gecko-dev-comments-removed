@@ -1,5 +1,6 @@
 
 
+
 if (typeof SharedWorkerGlobalScope !== 'undefined' &&
     self instanceof SharedWorkerGlobalScope) {
   self.onconnect = e => e.ports[0].postMessage('SCRIPT_RAN');

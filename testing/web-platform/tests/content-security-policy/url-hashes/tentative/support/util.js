@@ -92,10 +92,18 @@ function assert_result(result, expected,
 
 
 
-function with_nonce(policy) {
+function with_nonce(policy, ...sources) {
   const [first, ...rest] = policy.split(";");
-  return [`${first} 'nonce-forinlinescript'`, ...rest].join(";");
+  return [[first, "'nonce-forinlinescript'", ...sources].join(" "), ...rest]
+      .join(";");
 }
+
+
+
+
+
+
+
 
 
 
@@ -109,9 +117,20 @@ function with_nonce(policy) {
 
 function url_string_test({name, csp, script_url, expected, frame = "iframe",
                           blocked_url, base_url,
-                          ignored_violation_directive = ""}) {
+                          ignored_violation_directive = "", script_type = "",
+                          imported_with}) {
   promise_test(async t => {
-    const params = [["script_url", script_url],
+    let full_policy = with_nonce(await csp);
+    let requested_url = script_url;
+    if (imported_with) {
+      requested_url = get_importer_url(imported_with, script_url);
+      full_policy = with_nonce(await csp, await url_hash(requested_url));
+      blocked_url ??= resolve_url(script_url, requested_url);
+      script_type = "module";
+    }
+
+    const params = [["script_url", requested_url],
+                    ["script_type", script_type],
                     ["ignored_violation_directive",
                      ignored_violation_directive]];
     if (base_url) {
@@ -119,7 +138,7 @@ function url_string_test({name, csp, script_url, expected, frame = "iframe",
     }
 
     const result = await load_frame(t, get_support_url(test_type, frame,
-        with_nonce(await csp), params));
+        full_policy, params));
     assert_result(result, expected, {blocked_url});
   }, name);
 }
@@ -128,6 +147,8 @@ function url_string_test({name, csp, script_url, expected, frame = "iframe",
 
 const IMPORTERS = {
   importScripts: "import_scripts_worker.js",
+  import: "static_import.sub.js",
+  "import()": "dynamic_import.sub.js",
 };
 
 
@@ -168,9 +189,17 @@ function resolve_url(url_string, base) {
 
 
 
+
+
+
+
+
 function url_string_worker_test({name, worker_type, csp, script_url, expected,
-                                 imported_with}) {
-  if (imported_with) {
+                                 module = false, imported_with}) {
+  
+  module ||= imported_with == "import";
+  const type = module ? 'module' : 'classic';
+  if (imported_with && imported_with != "import") {
     if (test_type != "header") {
       return;
     }
@@ -190,7 +219,7 @@ function url_string_worker_test({name, worker_type, csp, script_url, expected,
       
       
       const result = await create_worker(worker_type, importer,
-                                         {reply: true, expected});
+                                         {type, reply: true, expected});
       assert_result(result, expected,
                     {blocked_url: resolve_url(script_url, importer)});
     }, name);
@@ -198,9 +227,17 @@ function url_string_worker_test({name, worker_type, csp, script_url, expected,
   }
 
   promise_test(async t => {
+    let full_policy = with_nonce(await csp);
+    let requested_url = script_url;
+    let blocked_url;
+    if (imported_with == "import") {
+      requested_url = get_importer_url(imported_with, script_url);
+      full_policy = with_nonce(await csp, await url_hash(requested_url));
+      blocked_url = resolve_url(script_url, requested_url);
+    }
     const result = await load_frame(t, get_support_url(test_type, "worker",
-        with_nonce(await csp), {worker_type, script_url}),
+        full_policy, {worker_type, script_url: requested_url, module}),
         {expected});
-    assert_result(result, expected, {directive: "worker-src"});
+    assert_result(result, expected, {blocked_url, directive: "worker-src"});
   }, name);
 }
