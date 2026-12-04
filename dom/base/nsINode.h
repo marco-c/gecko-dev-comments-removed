@@ -86,7 +86,6 @@ class AccessibleNode;
 template <typename T>
 class AncestorsOfTypeIterator;
 struct BoxQuadOptions;
-struct ClosestCommonInclusiveAncestorSelectionData;
 struct ConvertCoordinateOptions;
 class CustomElementRegistry;
 class DocGroup;
@@ -1953,9 +1952,8 @@ class nsINode : public mozilla::dom::EventTarget {
 
 
 
-    mozilla::UniquePtr<
-        mozilla::dom::ClosestCommonInclusiveAncestorSelectionData>
-        mClosestCommonInclusiveAncestorSelectionData;
+    mozilla::UniquePtr<mozilla::LinkedList<mozilla::dom::AbstractRange>>
+        mClosestCommonInclusiveAncestorRanges;
   };
 
   
@@ -3186,33 +3184,31 @@ class nsINode : public mozilla::dom::EventTarget {
   
 
 
-  const mozilla::dom::ClosestCommonInclusiveAncestorSelectionData*
-  GetExistingClosestCommonInclusiveAncestorSelectionData() const {
+  const mozilla::LinkedList<mozilla::dom::AbstractRange>*
+  GetExistingClosestCommonInclusiveAncestorRanges() const {
     if (!HasSlots()) {
       return nullptr;
     }
-    return GetExistingSlots()
-        ->mClosestCommonInclusiveAncestorSelectionData.get();
+    return GetExistingSlots()->mClosestCommonInclusiveAncestorRanges.get();
   }
 
   
 
 
-  mozilla::dom::ClosestCommonInclusiveAncestorSelectionData*
-  GetExistingClosestCommonInclusiveAncestorSelectionData() {
+  mozilla::LinkedList<mozilla::dom::AbstractRange>*
+  GetExistingClosestCommonInclusiveAncestorRanges() {
     if (!HasSlots()) {
       return nullptr;
     }
-    return GetExistingSlots()
-        ->mClosestCommonInclusiveAncestorSelectionData.get();
+    return GetExistingSlots()->mClosestCommonInclusiveAncestorRanges.get();
   }
 
   
 
 
-  mozilla::UniquePtr<mozilla::dom::ClosestCommonInclusiveAncestorSelectionData>&
-  GetClosestCommonInclusiveAncestorSelectionDataPtr() {
-    return Slots()->mClosestCommonInclusiveAncestorSelectionData;
+  mozilla::UniquePtr<mozilla::LinkedList<mozilla::dom::AbstractRange>>&
+  GetClosestCommonInclusiveAncestorRangesPtr() {
+    return Slots()->mClosestCommonInclusiveAncestorRanges;
   }
 
   nsIWeakReference* GetExistingWeakReference() {
