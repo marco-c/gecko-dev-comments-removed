@@ -55,8 +55,12 @@ async function callDbusMethod(objectPath, methodName, args) {
 async function startPortalMock(aInterfaceName) {
   
   
+  
+  
   let dbus = await Subprocess.call({
     command: await Subprocess.pathSearch("dbus-launch"),
+    environment: { DISPLAY: null },
+    environmentAppend: true,
   });
   await dbus.wait();
   let stdout = await dbus.stdout.readString();
@@ -73,6 +77,8 @@ async function startPortalMock(aInterfaceName) {
       default:
     }
   }
+
+  Assert.ok(DBUS_SESSION_BUS_ADDRESS, "dbus-launch started a bus");
 
   gdbusCmd = await Subprocess.pathSearch("gdbus");
 
