@@ -446,8 +446,12 @@ public final class CodecProxy {
     } catch (final NullPointerException npe) {
       
       
-      Log.d(
-          LOGTAG, "ignore NPE when " + (render ? "render" : "release") + " output: " + sample, npe);
+      if (DEBUG) {
+        Log.d(
+            LOGTAG,
+            "ignore NPE when " + (render ? "render" : "release") + " output: " + sample,
+            npe);
+      }
     }
     sample.dispose();
 

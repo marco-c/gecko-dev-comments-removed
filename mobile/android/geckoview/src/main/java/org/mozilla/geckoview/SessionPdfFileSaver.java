@@ -8,6 +8,7 @@ import android.util.Log;
 import androidx.annotation.AnyThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import org.mozilla.gecko.util.GeckoBundle;
 
 
 
@@ -30,10 +31,25 @@ public final class SessionPdfFileSaver {
 
   @NonNull
   public GeckoResult<WebResponse> save() {
+    return save(false);
+  }
+
+  
+
+
+
+
+
+
+
+  @NonNull
+  public GeckoResult<WebResponse> save(final boolean flatten) {
+    final GeckoBundle data = new GeckoBundle(1);
+    data.putBoolean("flatten", flatten);
     final GeckoResult<WebResponse> geckoResult = new GeckoResult<>();
     mSession
         .getEventDispatcher()
-        .queryBundle("GeckoView:PDFSave", null)
+        .queryBundle("GeckoView:PDFSave", data)
         .map(
             response -> {
               final GeckoResult<WebResponse> pdfResponse =
@@ -101,7 +117,7 @@ public final class SessionPdfFileSaver {
                 }
               });
     } catch (final Exception e) {
-      Log.d(LOGTAG, e.getMessage());
+      Log.w(LOGTAG, "Failed to create the PDF download response", e);
       return null;
     }
   }

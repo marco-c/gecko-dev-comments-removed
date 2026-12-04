@@ -607,7 +607,8 @@ public class GeckoJavaSampler {
     }
   }
 
-  @SuppressLint("DiscouragedApi")
+  
+  @SuppressLint({"DiscouragedApi", "LogConditional"})
   @WrapForJNI
   public static void start(
       @NonNull final Object[] aFilters, final int aInterval, final int aEntryCount) {
@@ -787,6 +788,8 @@ public class GeckoJavaSampler {
     }
   }
 
+  
+  @SuppressLint("LogConditional")
   @WrapForJNI
   public static void stop() {
     synchronized (GeckoJavaSampler.class) {

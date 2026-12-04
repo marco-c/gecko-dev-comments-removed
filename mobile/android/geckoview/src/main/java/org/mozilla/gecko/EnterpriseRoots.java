@@ -20,6 +20,7 @@ import org.mozilla.gecko.annotation.WrapForJNI;
 
 public class EnterpriseRoots {
   private static final String LOGTAG = "EnterpriseRoots";
+  private static final boolean DEBUG = false;
 
   
   
@@ -89,7 +90,7 @@ public class EnterpriseRoots {
         }
       }
     }
-    Log.d(LOGTAG, "found " + roots.size() + " enterprise roots");
+    if (DEBUG) Log.d(LOGTAG, "found " + roots.size() + " enterprise roots");
     return roots.toArray(new byte[0][0]);
   }
 }
