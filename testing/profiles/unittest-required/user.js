@@ -162,6 +162,9 @@ user_pref("places.database.lastMaintenance", 2147483647);
 user_pref("places.semanticHistory.featureGate", false);
 
 
+user_pref("places.semanticHistory.embeddingType", "static");
+
+
 
 user_pref("remote.prefs.recommended", false);
 user_pref("security.default_personal_cert", "Select Automatically"); 

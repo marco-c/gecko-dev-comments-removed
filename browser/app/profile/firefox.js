@@ -807,16 +807,11 @@ pref("places.semanticHistory.supportedRegions", "[[\"AU\",[\"en-*\"]],[\"CA\",[\
 pref("places.semanticHistory.embeddingType", "");
 
 
-
-
-pref("places.semanticHistory.multilingualEmbeddingRegions", "[[\"FR\",[\"en-*\",\"fr-*\"]],[\"*\",[\"fr-*\"]]]");
-
-
 pref("browser.ml.embedGen.textEmbeddingSize", 384);
 pref("browser.ml.embedGen.textEmbeddingFeatureModel", "");
 
 
-pref("browser.urlbar.suggest.semanticHistory.minLength", 5);
+pref("browser.urlbar.suggest.semanticHistory.minLength", 8);
 
 
 
