@@ -6,7 +6,6 @@
 #define LookupCache_h_
 
 #include "Entries.h"
-#include "FullHashCache.h"
 #include "nsString.h"
 #include "nsTArray.h"
 #include "nsCOMPtr.h"
@@ -201,17 +200,17 @@ class LookupCache {
   bool IsPrimed() const { return mPrimed; };
 
   
-  virtual void InvalidateExpiredCacheEntries();
+  void InvalidateExpiredCacheEntries();
 
   
-  virtual void CopyFullHashCache(const LookupCache* aSource);
+  void CopyFullHashCache(const LookupCache* aSource);
 
   
-  virtual void ClearCache();
+  void ClearCache();
 
   
   
-  bool IsInCache(uint32_t key) const { return mFullHashCache.Contains(key); };
+  bool IsInCache(uint32_t key) const { return mFullHashCache.Get(key); };
 
   uint32_t PrefixLength() const {
     return mVLPrefixSet->FixedLengthPrefixLength();
@@ -221,7 +220,7 @@ class LookupCache {
   void DumpCache() const;
 #endif
 
-  virtual void GetCacheInfo(nsIUrlClassifierCacheInfo** aCache) const;
+  void GetCacheInfo(nsIUrlClassifierCacheInfo** aCache) const;
 
   bool MaybeVerifyCRC32();
   nsresult VerifyCRC32(nsCOMPtr<nsIInputStream>& aIn);
@@ -281,8 +280,8 @@ class LookupCache {
 
   
   
-  virtual nsresult CheckCache(const Completion& aCompletion, bool* aHas,
-                              bool* aConfirmed);
+  nsresult CheckCache(const Completion& aCompletion, bool* aHas,
+                      bool* aConfirmed);
 
   bool mPrimed;  
   bool mNeedCRC32Verification;  
@@ -296,7 +295,7 @@ class LookupCache {
   friend class PerProviderDirectoryTestUtils;
 
   
-  FullHashCache mFullHashCache;
+  FullHashResponseMap mFullHashCache;
 
   RefPtr<VariableLengthPrefixSet> mVLPrefixSet;
 

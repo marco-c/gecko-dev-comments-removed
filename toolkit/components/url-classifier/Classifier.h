@@ -9,7 +9,6 @@
 #include "HashStore.h"
 #include "ProtocolParser.h"
 #include "LookupCache.h"
-#include "V5FullHashCache.h"
 #include "mozilla/Atomics.h"
 #include "nsCOMPtr.h"
 #include "nsString.h"
@@ -111,12 +110,6 @@ class Classifier {
                                            nsIFile** aPrivateStoreDirectory);
 
   static bool IsRealTimeModeEnabled();
-
-  
-  V5FullHashCache* GetV5FullHashCache() const {
-    mV5FullHashCache->AssertOnOwningThread();
-    return mV5FullHashCache;
-  }
 
   
   
@@ -226,7 +219,6 @@ class Classifier {
   nsCOMPtr<nsIFile> mUpdatingDirectory;  
   nsCOMPtr<nsIFile> mToDeleteDirectory;
   LookupCacheArray mLookupCaches;  
-  const RefPtr<V5FullHashCache> mV5FullHashCache;
   nsTArray<nsCString> mActiveTablesCache;
   uint32_t mHashKey;
 

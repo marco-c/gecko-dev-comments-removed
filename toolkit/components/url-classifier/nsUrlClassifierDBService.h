@@ -22,7 +22,6 @@
 #include "Entries.h"
 #include "LookupCache.h"
 #include "HashStore.h"
-#include "V5FullHashCache.h"
 
 
 #define DOMAIN_LENGTH 4
@@ -95,12 +94,6 @@ class nsUrlClassifierDBService final : public nsIUrlClassifierDBService,
 
   
   
-  nsresult CacheSearchHashesResponse(
-      nsTArray<mozilla::safebrowsing::Prefix>&& aQueriedPrefixes,
-      mozilla::safebrowsing::ParsedSearchHashesResponse&& aResponse);
-
-  
-  
   
   nsresult LookupURIWithoutProxy(const nsACString& aKey, FeatureHolder* aHolder,
                                  nsIUrlClassifierLookupCallback* aCallback);
@@ -128,11 +121,6 @@ class nsUrlClassifierDBService final : public nsIUrlClassifierDBService,
   nsresult Shutdown();
 
   nsresult ReadDisallowCompletionsTablesFromPrefs();
-
-  
-  
-  template <typename Function>
-  nsresult DispatchWithV5FullHashCache(const char* aName, Function&& aFunction);
 
   
   
@@ -220,9 +208,6 @@ class nsUrlClassifierDBServiceWorker final : public nsIUrlClassifierDBService {
   
   nsresult GetCacheInfo(const nsACString& aTable,
                         nsIUrlClassifierCacheInfo** aCache);
-
-  
-  mozilla::safebrowsing::V5FullHashCache* GetV5FullHashCache();
 
  private:
   
