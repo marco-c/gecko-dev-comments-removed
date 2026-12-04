@@ -29,6 +29,7 @@ var DBUS_SESSION_BUS_PID = 0;
 var DBUS_MOCK = null;
 var gdbusCmd = null;
 
+
 async function callDbusMethod(objectPath, methodName, args) {
   let mockProcess = await Subprocess.call({
     command: gdbusCmd,
@@ -44,7 +45,13 @@ async function callDbusMethod(objectPath, methodName, args) {
       ...args,
     ],
   });
-  return mockProcess.wait();
+  let stdout = "";
+  let string;
+  while ((string = await mockProcess.stdout.readString())) {
+    stdout += string;
+  }
+  let { exitCode } = await mockProcess.wait();
+  return { exitCode, stdout };
 }
 
 
