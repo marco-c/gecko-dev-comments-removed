@@ -1,0 +1,8 @@
+
+
+
+
+window.addEventListener("pagereveal", onPageReveal);
+function onPageReveal() {
+  console.log("pagereveal");
+}
