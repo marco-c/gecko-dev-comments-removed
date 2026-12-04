@@ -170,6 +170,32 @@ TEST(Atoms, ShortStringCacheEvictionUTF8)
   }
 }
 
+TEST(Atoms, UTF8KeyIdentity)
+{
+  const Span<const UTFStringsStringPair> cases[] = {
+      ValidStrings, Invalid8Strings, Malformed8Strings};
+  for (const auto& strings : cases) {
+    for (const auto& pair : strings) {
+      nsDependentCString str8(pair.m8);
+      nsDependentString str16(pair.m16);
+      for (bool cached : {false, true}) {
+        
+        NS_GetNumberOfAtoms();
+        
+        
+        RefPtr<nsAtom> atom8 =
+            cached ? NS_AtomizeMainThread(str8) : NS_Atomize(str8);
+        RefPtr<nsAtom> atom16 = NS_Atomize(str16);
+        RefPtr<nsAtom> again =
+            cached ? NS_AtomizeMainThread(str8) : NS_Atomize(str8);
+        EXPECT_TRUE(atom8->Equals(str16));
+        EXPECT_EQ(atom8, atom16);
+        EXPECT_EQ(again, atom16);
+      }
+    }
+  }
+}
+
 TEST(Atoms, Invalid)
 {
   for (unsigned int i = 0; i < std::size(Invalid16Strings); ++i) {
