@@ -2049,6 +2049,9 @@ function fillTabCpuCell(
 class ProcessesTabView extends RowSet {
   #nextRowId = 0;
   #searching = false;
+  get #hostTabbrowser() {
+    return window.browsingContext.topChromeWindow.gBrowser;
+  }
 
   
   
@@ -2067,6 +2070,7 @@ class ProcessesTabView extends RowSet {
         for (let tabData of group.tabs) {
           let row = this._getOrCreateTabRow(tabData);
           row.classList.remove("child-row", "collapsed");
+          row.headerRow = null;
           setShown(row, shownTabs.has(tabData));
         }
         continue;
@@ -2085,6 +2089,7 @@ class ProcessesTabView extends RowSet {
       for (let tabData of group.tabs) {
         let row = this._getOrCreateTabRow(tabData);
         row.classList.add("child-row");
+        row.headerRow = headerRow;
         setShown(row, shownTabs.has(tabData));
       }
       this._updateHeaderRow(headerRow, group);
@@ -2189,6 +2194,7 @@ class ProcessesTabView extends RowSet {
     for (let tabData of row.group.tabs) {
       this.getRow(tabData.tab).classList.toggle("collapsed", !shownExpanded);
     }
+    this.updateHeaderActive(row);
   }
 
   getShownChildRows(row) {
@@ -2290,6 +2296,45 @@ class ProcessesTabView extends RowSet {
     return row;
   }
 
+  
+  
+  updateRowActive(row) {
+    this.#markActive(row, row.tabData.tab == this.#hostTabbrowser.selectedTab);
+  }
+
+  
+  updateHeaderActive(row) {
+    this.#markActive(
+      row,
+      row.caret.getAttribute("aria-expanded") == "false" &&
+        this.getShownChildRows(row).some(childRow =>
+          childRow.hasAttribute("active-tab")
+        )
+    );
+  }
+
+  updateActiveTab(tabs) {
+    for (let tab of tabs) {
+      let row = this.getRow(tab);
+      if (!row) {
+        continue;
+      }
+      this.updateRowActive(row);
+      if (row.headerRow) {
+        this.updateHeaderActive(row.headerRow);
+      }
+    }
+  }
+
+  #markActive(row, isActive) {
+    row.toggleAttribute("active-tab", isActive);
+    if (isActive) {
+      row.setAttribute("aria-current", "true");
+    } else {
+      row.removeAttribute("aria-current");
+    }
+  }
+
   setRowSelected(row, isSelected) {
     row.toggleAttribute("selected", isSelected);
     row.checkbox.checked = isSelected;
@@ -2299,6 +2344,7 @@ class ProcessesTabView extends RowSet {
     row.tabData = tabData;
     row.classList.remove("departed");
     row.inert = false;
+    this.updateRowActive(row);
 
     if (tabData.discarded) {
       row.classList.remove("killing");
@@ -2491,6 +2537,73 @@ class ProcessesTabController {
     
     
     this._setSortIndicator("column-memory-resident", false);
+
+    this._initTabListeners();
+  }
+
+  
+  
+  _initTabListeners() {
+    let disposed = false;
+    
+    
+    
+    let onTabSelect = event => {
+      
+      if (
+        document.hidden ||
+        !this._lastTabCounters ||
+        !window.browsingContext.embedderElement
+      ) {
+        return;
+      }
+      let tab = event.target;
+      if (this._view.getRow(tab)?.tabData.discarded) {
+        this._rerender();
+      } else {
+        this._view.updateActiveTab([event.detail.previousTab, tab]);
+      }
+    };
+    let addListeners = win => {
+      win.addEventListener("TabSelect", onTabSelect);
+    };
+    let removeListeners = win => {
+      win.removeEventListener("TabSelect", onTabSelect);
+    };
+    for (let win of Services.wm.getEnumerator("navigator:browser")) {
+      addListeners(win);
+    }
+    let listener = {
+      onOpenWindow(appWindow) {
+        let win = appWindow.docShell.domWindow;
+        win.addEventListener(
+          "load",
+          () => {
+            if (
+              !disposed &&
+              win.document.documentElement.getAttribute("windowtype") ==
+                "navigator:browser"
+            ) {
+              addListeners(win);
+            }
+          },
+          { once: true }
+        );
+      },
+      onCloseWindow() {},
+    };
+    Services.wm.addListener(listener);
+    window.addEventListener(
+      "unload",
+      () => {
+        disposed = true;
+        Services.wm.removeListener(listener);
+        for (let win of Services.wm.getEnumerator("navigator:browser")) {
+          removeListeners(win);
+        }
+      },
+      { once: true }
+    );
   }
 
   _setSortIndicator(columnId, ascending) {
