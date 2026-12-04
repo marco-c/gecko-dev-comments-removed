@@ -2914,7 +2914,7 @@ impl TileCacheInstance {
                 if !pic_coverage_rect.is_empty() {
                     
                     
-                    scratch.frame.required_backdrop_chains.insert(pic_index);
+                    scratch.frame.require_backdrop_chain(pic_index);
 
                     
                     

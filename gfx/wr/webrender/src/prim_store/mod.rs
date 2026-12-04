@@ -21,7 +21,7 @@ use crate::picture::{PictureInstance, PictureScratch};
 use crate::render_task_graph::RenderTaskId;
 use crate::resource_cache::ImageProperties;
 use crate::util::Recycler;
-use crate::internal_types::{FastHashSet, LayoutPrimitiveInfo};
+use crate::internal_types::{FastHashMap, FastHashSet, LayoutPrimitiveInfo};
 use crate::visibility::{BackdropCaptures, PrimitiveDrawHeader, PrimitiveDrawIndex};
 use std::ops;
 
@@ -565,6 +565,8 @@ pub struct PrimitiveFrameScratch {
     
     
     pub required_backdrop_chains: FastHashSet<PictureIndex>,
+    
+    required_backdrop_chains_per_root: FastHashMap<PictureIndex, usize>,
 
     
     pub quad_direct_segments: Vec<QuadSegment>,
@@ -574,6 +576,9 @@ pub struct PrimitiveFrameScratch {
     
     pub path_prims: Vec<PathPrimitive>,
 }
+
+
+pub const MAX_BACKDROP_CHAINS_PER_ROOT: usize = 64;
 
 impl Default for PrimitiveFrameScratch {
     fn default() -> Self {
@@ -589,6 +594,7 @@ impl Default for PrimitiveFrameScratch {
             clip_mask_instances: Vec::new(),
             debug_items: Vec::new(),
             required_backdrop_chains: FastHashSet::default(),
+            required_backdrop_chains_per_root: FastHashMap::default(),
             quad_direct_segments: Vec::new(),
             quad_indirect_segments: Vec::new(),
             path_prims: Vec::new(),
@@ -597,6 +603,25 @@ impl Default for PrimitiveFrameScratch {
 }
 
 impl PrimitiveFrameScratch {
+    
+    
+    
+    
+    
+    pub fn require_backdrop_chain(&mut self, pic_index: PictureIndex) {
+        if self.required_backdrop_chains.contains(&pic_index) {
+            return;
+        }
+        if let Some(capture) = self.backdrop_captures.for_chain(pic_index) {
+            let count = self.required_backdrop_chains_per_root.entry(capture.root_pic_index).or_insert(0);
+            if *count >= MAX_BACKDROP_CHAINS_PER_ROOT {
+                return;
+            }
+            *count += 1;
+        }
+        self.required_backdrop_chains.insert(pic_index);
+    }
+
     
     
     pub fn reset_draws(&mut self, picture_count: usize) {
@@ -709,6 +734,7 @@ impl PrimitiveFrameScratch {
         self.path_prims.clear();
 
         self.required_backdrop_chains.clear();
+        self.required_backdrop_chains_per_root.clear();
 
         self.debug_items.clear();
     }
