@@ -52,8 +52,11 @@ class nsUrlClassifierUtils final : public nsIUrlClassifierUtils,
 
   static bool IsInSafeMode();
 
+  static nsresult ConvertListNameToThreatTypeV5(const nsACString& aListName,
+                                                uint32_t* aThreatType);
+
  private:
-  nsUrlClassifierUtils();
+  nsUrlClassifierUtils() = default;
   ~nsUrlClassifierUtils();
 
   nsresult Init();
@@ -67,7 +70,8 @@ class nsUrlClassifierUtils final : public nsIUrlClassifierUtils,
 
   
   ProviderDictType mProviderDict;
-  mozilla::Mutex mProviderDictLock MOZ_UNANNOTATED;
+  mozilla::Mutex mProviderDictLock MOZ_UNANNOTATED{
+      "nsUrlClassifierUtils.mProviderDictLock"};
 };
 
 #endif  
