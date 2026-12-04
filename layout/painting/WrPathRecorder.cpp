@@ -20,6 +20,12 @@ void WrPathRecorder::MoveTo(const gfx::Point& aPoint) {
 }
 
 void WrPathRecorder::LineTo(const gfx::Point& aPoint) {
+  
+  
+  if (mCommands.IsEmpty()) {
+    MoveTo(aPoint);
+    return;
+  }
   EnsureSubPath();
   mCommands.AppendElement(wr::PathCommand::LineTo);
   PushPoint(aPoint);
