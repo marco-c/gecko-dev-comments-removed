@@ -63,6 +63,8 @@ class ConfigBase final : public TargetConfig {
   ResultCode AllowFileAccess(FileSemantics semantics,
                              const wchar_t* pattern) override;
   ResultCode AllowRegistryRead(const wchar_t* pattern) final;
+  
+  ResultCode AllowFontFileAccess() final;
   ResultCode AllowExtraDll(const wchar_t* path) override;
   ResultCode SetFakeGdiInit() override;
   void AddDllToUnload(const wchar_t* dll_name) override;
@@ -202,7 +204,9 @@ class PolicyBase final : public TargetPolicy {
 
   
   
-  ResultCode ApplyToTarget(std::unique_ptr<TargetProcess> target);
+  
+  
+  ResultCode ApplyToTarget(std::unique_ptr<TargetProcess>&& target);
 
   EvalResult EvalPolicy(IpcTag service, CountedParameterSetBase* params);
 
