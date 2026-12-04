@@ -462,7 +462,7 @@ const i32_rem_s = [
   
   {
     divisor: 1,
-    expected: `addi\\.w      \\$a0, \\$zero, 0`,
+    expected: `or            \\$a0, \\$zero, \\$zero`,
   },
   {
     divisor: 2,
@@ -516,7 +516,7 @@ const i32_rem_u = [
   
   {
     divisor: 1,
-    expected: `addi\\.w      \\$a0, \\$zero, 0`,
+    expected: `or            \\$a0, \\$zero, \\$zero`,
   },
   {
     divisor: 2,
