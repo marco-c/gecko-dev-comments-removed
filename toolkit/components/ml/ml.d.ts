@@ -513,14 +513,21 @@ export type StatusByEngineId = Map<
   }
 >;
 
-export type EngineNames =
-  keyof GleanImpl["firefoxAiRuntime"]["engineCreationSuccess"];
-
 export interface ParsedModelHubUrl {
   model: string;
   revision: string;
   file: string;
   modelWithHostname: string;
+}
+
+export interface ModelFileHeaders {
+  "Content-Type"?: string;
+  "Content-Length"?: string | number | null;
+  ETag?: string | null;
+  status?: number;
+  fileSize?: number;
+  lastUpdated?: number;
+  lastUsed?: number;
 }
 
 export interface SyncEvent {
