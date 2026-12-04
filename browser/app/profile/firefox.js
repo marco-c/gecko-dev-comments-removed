@@ -1469,17 +1469,13 @@ pref("browser.history_swipe_animation.disabled", false);
   
   
   pref("mousewheel.with_shift.action", 1);
-  pref("mousewheel.with_alt.action", 2);
   pref("mousewheel.with_control.action", 1);
 #else
   
   
   
   
-  
-  
   pref("mousewheel.with_shift.action", 4);
-  pref("mousewheel.with_alt.action", 2);
 #endif
 
 pref("mousewheel.with_meta.action", 1);

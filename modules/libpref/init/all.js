@@ -1795,7 +1795,7 @@ pref("middlemouse.scrollbarPosition", false);
 
 
 pref("mousewheel.default.action", 1);
-pref("mousewheel.with_alt.action", 2);
+pref("mousewheel.with_alt.action", 1);
 pref("mousewheel.with_control.action", 3);
 
 pref("mousewheel.with_meta.action", 1);
