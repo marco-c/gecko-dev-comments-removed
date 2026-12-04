@@ -352,6 +352,11 @@ extern bool InstanceofOperator(JSContext* cx, HandleObject obj, HandleValue v,
 
 
 
+extern bool InstanceofOperatorGeneric(JSContext* cx, HandleObject obj,
+                                      HandleValue v, bool* bp);
+
+
+
 extern void UnwindEnvironment(JSContext* cx, EnvironmentIter& ei,
                               jsbytecode* pc);
 
