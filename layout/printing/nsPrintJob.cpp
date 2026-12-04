@@ -965,12 +965,10 @@ nsresult nsPrintJob::ReflowDocList(const UniquePtr<nsPrintObject>& aPO) {
 
   
   
-  
   if (aPO->mParent && aPO->mParent->mPresShell) {
     nsIFrame* frame =
         aPO->mContent ? aPO->mContent->GetPrimaryFrame() : nullptr;
-    if (!frame || !frame->IsSubDocumentFrame() ||
-        !frame->StyleVisibility()->IsVisible()) {
+    if (!frame || !frame->StyleVisibility()->IsVisible()) {
       aPO->EnablePrinting(false);
       aPO->mInvisible = true;
       return NS_OK;
