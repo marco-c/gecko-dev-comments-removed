@@ -6374,6 +6374,8 @@ FaultingCodeRange MacroAssembler::wasmTrap(
   
   mozilla::Maybe<AutoForbidPoolsAndNops> afp;
   if (wasm::TrapMightResume(trap)) {
+    
+    syncStackPtr();
     afp.emplace(this,  2);
   }
 #endif
