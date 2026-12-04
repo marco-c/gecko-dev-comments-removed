@@ -1,0 +1,16 @@
+
+
+
+"use strict";
+
+const { RestartableStore } = ChromeUtils.importESModule(
+  "resource://testing-common/StoreTestUtils.sys.mjs"
+);
+
+
+
+
+
+function testStorePath(name) {
+  return PathUtils.join(PathUtils.profileDir, "memories", name);
+}
