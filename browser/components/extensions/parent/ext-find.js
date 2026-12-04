@@ -3,8 +3,6 @@
 
 
 
-
-
 "use strict";
 
 ChromeUtils.defineESModuleGetters(this, {
@@ -16,6 +14,21 @@ var { ExtensionError } = ExtensionUtils;
 
 let findResults = new WeakMap();
 
+function isFindAllowedFor(policy, browsingContext) {
+  let windowGlobal = browsingContext.currentWindowGlobal;
+  return (
+    !!windowGlobal &&
+    
+    
+    policy.canAccessDocument(
+      windowGlobal,
+      WebExtensionPolicy.ACCESS_WITHOUT_HOST_PERMISSIONS |
+        WebExtensionPolicy.ACCESS_FILE_WITH_OPT_IN |
+        WebExtensionPolicy.ACCESS_OWN_EXTENSION
+    )
+  );
+}
+
 function getActorForBrowsingContext(browsingContext) {
   let windowGlobal = browsingContext.currentWindowGlobal;
   return windowGlobal ? windowGlobal.getActor("ExtFind") : null;
@@ -25,17 +38,20 @@ function getTopLevelActor(browser) {
   return getActorForBrowsingContext(browser.browsingContext);
 }
 
-function gatherActors(browsingContext) {
+function gatherActors(policy, browsingContext) {
   let list = [];
 
-  let actor = getActorForBrowsingContext(browsingContext);
-  if (actor) {
-    list.push({ actor, result: null });
+  if (isFindAllowedFor(policy, browsingContext)) {
+    let actor = getActorForBrowsingContext(browsingContext);
+    if (actor) {
+      list.push({ actor, result: null });
+    }
   }
+  
 
   let children = browsingContext.children;
   for (let child of children) {
-    list.push(...gatherActors(child));
+    list.push(...gatherActors(policy, child));
   }
 
   return list;
@@ -79,8 +95,8 @@ function mergeFindResults(params, list) {
   return finalResult;
 }
 
-function sendMessageToAllActors(browser, message, params) {
-  for (let { actor } of gatherActors(browser.browsingContext)) {
+function sendMessageToAllActors(policy, browser, message, params) {
+  for (let { actor } of gatherActors(policy, browser.browsingContext)) {
     actor.sendAsyncMessage("ext-Finder:" + message, params);
   }
 }
@@ -93,16 +109,16 @@ async function getFindResultsForActor(findContext, message, params) {
   return findContext;
 }
 
-function queryAllActors(browser, message, params) {
+function queryAllActors(policy, browser, message, params) {
   let promises = [];
-  for (let findContext of gatherActors(browser.browsingContext)) {
+  for (let findContext of gatherActors(policy, browser.browsingContext)) {
     promises.push(getFindResultsForActor(findContext, message, params));
   }
   return Promise.all(promises);
 }
 
-async function collectFindResults(browser, findResults, params) {
-  let results = await queryAllActors(browser, "CollectResults", params);
+async function collectFindResults(policy, browser, findResults, params) {
+  let results = await queryAllActors(policy, browser, "CollectResults", params);
   findResults.set(getTopLevelActor(browser), results);
   return mergeFindResults(params, results);
 }
@@ -110,6 +126,8 @@ async function collectFindResults(browser, findResults, params) {
 async function runHighlight(browser, params) {
   let hasResults = false;
   let foundResults = false;
+  
+  
   let list = findResults.get(getTopLevelActor(browser));
   if (!list) {
     return Promise.reject({ message: "no search results to highlight" });
@@ -180,14 +198,8 @@ function runFindOperation(context, params, message) {
   ) {
     return Promise.reject({ message: `Unable to search: ${tabId}` });
   }
-  
-  if (
-    tab.linkedBrowser.contentPrincipal.isSystemPrincipal ||
-    (["about", "chrome", "resource"].includes(
-      tab.linkedBrowser.currentURI.scheme
-    ) &&
-      tab.linkedBrowser.currentURI.spec != "about:blank")
-  ) {
+  let { policy } = context.extension;
+  if (!isFindAllowedFor(policy, browser.browsingContext)) {
     return Promise.reject({ message: `Unable to search: ${tabId}` });
   }
 
@@ -196,7 +208,7 @@ function runFindOperation(context, params, message) {
   } else if (message == "CollectResults") {
     
     findResults.delete(getTopLevelActor(browser));
-    return collectFindResults(browser, findResults, params);
+    return collectFindResults(policy, browser, findResults, params);
   }
 }
 
@@ -264,7 +276,12 @@ this.find = class extends ExtensionAPI {
           ) {
             throw new ExtensionError(`Invalid tab ID: ${tabId}`);
           }
-          sendMessageToAllActors(tab.linkedBrowser, "ClearHighlighting", {});
+          sendMessageToAllActors(
+            context.extension.policy,
+            tab.linkedBrowser,
+            "ClearHighlighting",
+            {}
+          );
         },
       },
     };
