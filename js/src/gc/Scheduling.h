@@ -526,6 +526,10 @@ class Cell;
 
 
 
+static constexpr size_t MaxNurseryBytesParam = 128 * 1024 * 1024;
+
+
+
 
 
 
@@ -609,10 +613,10 @@ class GCSchedulingState {
 
 
 
-  mozilla::Atomic<bool, mozilla::Relaxed> inHighFrequencyGCMode_;
+  mozilla::Atomic<bool, mozilla::Relaxed> inHighFrequencyGCMode_{false};
 
  public:
-  GCSchedulingState() : inHighFrequencyGCMode_(false) {}
+  GCSchedulingState() = default;
 
   bool inHighFrequencyGCMode() const { return inHighFrequencyGCMode_; }
 
@@ -744,24 +748,21 @@ class PerZoneGCHeapSize : public HeapSizeChild {
 
 class HeapThreshold {
  protected:
-  HeapThreshold()
-      : startBytes_(SIZE_MAX),
-        incrementalLimitBytes_(SIZE_MAX),
-        sliceBytes_(SIZE_MAX) {}
+  HeapThreshold() = default;
 
   
   
   
   
-  MainThreadOrGCTaskData<size_t> startBytes_;
+  MainThreadOrGCTaskData<size_t> startBytes_{SIZE_MAX};
 
   
   
-  MainThreadData<size_t> incrementalLimitBytes_;
+  MainThreadData<size_t> incrementalLimitBytes_{SIZE_MAX};
 
   
   
-  MainThreadData<size_t> sliceBytes_;
+  MainThreadData<size_t> sliceBytes_{SIZE_MAX};
 
  public:
   size_t startBytes() const { return startBytes_; }

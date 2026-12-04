@@ -46,7 +46,6 @@ static constexpr double MinHeapGrowthFactor =
 
 
 static constexpr double MaxHeapGrowthFactor = 100;
-static constexpr size_t MaxNurseryBytesParam = Nursery::MaxNurseryBytesParam;
 
 namespace {
 
