@@ -2555,11 +2555,6 @@ pref("browser.smartwindow.searchTheWebFast", true);
 
 
 
-pref("browser.smartwindow.searchTheWebAnswers", false);
-
-
-
-
 pref("browser.smartwindow.searchTheWebMaxCalls", 3);
 
 
