@@ -267,6 +267,14 @@ let propNameAllowlist = [
   
   
   { propName: "--theme-preview-rtl-flip", isFromDevTools: false },
+
+  
+  
+  { propName: "--confirmation-hint-motion-delay", isFromDevTools: false },
+  {
+    propName: "--confirmation-hint-motion-duration-visible",
+    isFromDevTools: false,
+  },
 ];
 
 

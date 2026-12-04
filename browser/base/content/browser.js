@@ -5127,8 +5127,8 @@ var ConfirmationHint = {
 
     
     
-    
-    this._duration = showDescription ? 6000 : 3000;
+    let visibleDuration = this.getMotionDuration("duration-visible");
+    this._duration = showDescription ? visibleDuration * 2 : visibleDuration;
 
     if (this._panel.state == "open") {
       
@@ -5167,9 +5167,29 @@ var ConfirmationHint = {
 
   _startAutoHideTimer() {
     this._animationBox.setAttribute("animate", "true");
-    this._timerID = setTimeout(() => {
-      this._panel.hidePopup(true);
-    }, this._duration + 120);
+    this._timerID = setTimeout(
+      () => {
+        this._panel.hidePopup(true);
+      },
+      this._duration + this.getMotionDuration("duration-enter")
+    );
+  },
+
+  
+
+
+
+
+
+
+  getMotionDuration(name) {
+    return (
+      parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          `--confirmation-hint-motion-${name}`
+        )
+      ) || 0
+    );
   },
 
   _reset() {

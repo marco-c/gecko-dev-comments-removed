@@ -413,7 +413,12 @@ var StarUI = {
     if (!anchor) {
       anchor = document.getElementById("PanelUI-menu-button");
     }
-    ConfirmationHint.show(anchor, "confirmation-hint-page-bookmarked");
+    
+    
+    setTimeout(
+      () => ConfirmationHint.show(anchor, "confirmation-hint-page-bookmarked"),
+      ConfirmationHint.getMotionDuration("delay")
+    );
   },
 };
 
