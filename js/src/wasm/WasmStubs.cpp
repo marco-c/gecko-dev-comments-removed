@@ -2205,6 +2205,42 @@ static bool GenerateImportJitExit(MacroAssembler& masm,
   
   
   
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   static_assert(WasmStackAlignment >= JitStackAlignment, "subsumes");
 
   
@@ -2299,6 +2335,7 @@ static bool GenerateImportJitExit(MacroAssembler& masm,
   FillArgumentArrayForJitExit(masm, InstanceReg, funcImportIndex, funcType,
                               argOffset, scratch, scratch2);
 
+  
   
   
   
