@@ -458,29 +458,23 @@ void AndroidImageReader::NotifyRemoteFrameReleaseFailed(
 }
 
 void AndroidImageReader::DisconnectRemote() {
-  
-  RefPtr<AndroidImageWrapper> image;
-  {
-    MonitorAutoLock lock(mMonitor);
-    image = DisconnectRemoteLocked();
-  }
+  MonitorAutoLock lock(mMonitor);
+  DisconnectRemoteLocked();
 }
 
-RefPtr<AndroidImageWrapper> AndroidImageReader::DisconnectRemoteLocked() {
+void AndroidImageReader::DisconnectRemoteLocked() {
   MOZ_ASSERT(mRemoteState.isSome());
   mRemoteState->mDisconnected = true;
   ClearPendingFrame();
+  mCurrentImage = nullptr;
   mMonitor.NotifyAll();
-  return std::move(mCurrentImage);
 }
 
 void AndroidImageReader::ExpireRemoteFrame() {
   
   
   gfxCriticalNoteOnce << "Remote ImageReader frame timed out";
-  RefPtr<AndroidImageWrapper> image = DisconnectRemoteLocked();
-  MonitorAutoUnlock unlock(mMonitor);
-  image = nullptr;
+  DisconnectRemoteLocked();
 }
 
 void AndroidImageReader::StartRemoteFrameRequest() {
@@ -928,16 +922,11 @@ AndroidImageReader::~AndroidImageReader() {
 }
 
 void AndroidImageReader::Shutdown() {
-  RefPtr<AndroidImageWrapper> image;
-  {
-    MonitorAutoLock lock(mMonitor);
-    mShuttingDown = true;
-    
-    image.swap(mCurrentImage);
-    mMonitor.NotifyAll();
-  }
+  MonitorAutoLock lock(mMonitor);
+  mShuttingDown = true;
   
-  
+  mCurrentImage = nullptr;
+  mMonitor.NotifyAll();
 }
 
 void AndroidImageReader::NotifyFrameAvailable() {
@@ -963,12 +952,9 @@ RefPtr<AndroidImageWrapper> AndroidImageReader::AcquireImage(
 
 RefPtr<AndroidImageWrapper> AndroidImageReader::AcquireImageForCanvas(
     AndroidMediaCodecFrameId aFrameId) {
-  
-  
-  RefPtr<AndroidImageWrapper> fallback;
   MonitorAutoLock lock(mMonitor);
   
-  fallback = mCurrentImage;
+  RefPtr<AndroidImageWrapper> fallback = mCurrentImage;
   DoUpdateTexImage(aFrameId, CachePolicy::PreserveOnFull);
   if (IsStopped()) {
     return nullptr;
@@ -1067,13 +1053,7 @@ bool AndroidImageReader::DoUpdateTexImage(AndroidMediaCodecFrameId aFrameId,
       return false;
     }
     
-    
-    RefPtr<AndroidImageWrapper> previous;
-    previous.swap(mCurrentImage);
-    {
-      MonitorAutoUnlock unlock(mMonitor);
-      previous = nullptr;
-    }
+    mCurrentImage = nullptr;
     return mReaderHandle->mAcquiredImageCount.load() < kMaxImageCount;
   };
 
@@ -1121,13 +1101,7 @@ bool AndroidImageReader::DoUpdateTexImage(AndroidMediaCodecFrameId aFrameId,
 
     
     
-    const bool hasCapacity = ensureCapacity();
-    
-    
-    if (IsStopped()) {
-      return false;
-    }
-    if (!hasCapacity || mPendingFrameId.isNothing()) {
+    if (!ensureCapacity()) {
       return acquiredAnyImage;
     }
     const auto result = AcquirePendingImage();

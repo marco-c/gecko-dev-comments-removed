@@ -290,8 +290,7 @@ class AndroidImageReader final
   
   bool HandleRemoteFrameNoBuffer() MOZ_REQUIRES(mMonitor);
   
-  
-  RefPtr<AndroidImageWrapper> DisconnectRemoteLocked() MOZ_REQUIRES(mMonitor);
+  void DisconnectRemoteLocked() MOZ_REQUIRES(mMonitor);
   void ExpireRemoteFrame() MOZ_REQUIRES(mMonitor);
   void ScheduleRemoteFrameTimeout() MOZ_REQUIRES(mMonitor);
   void OnRemoteFrameTimeout(AndroidMediaCodecFrameId aFrameId,
@@ -320,6 +319,11 @@ class AndroidImageReader final
   
   AndroidImageConsumer* mImageConsumer = nullptr;
   AndroidMediaCodecFrameId mCurrentFrameId MOZ_GUARDED_BY(mMonitor);
+  
+  
+  
+  
+  
   RefPtr<AndroidImageWrapper> mCurrentImage MOZ_GUARDED_BY(mMonitor);
   
   
