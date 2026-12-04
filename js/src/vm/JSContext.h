@@ -267,9 +267,11 @@ struct MicroTaskQueueSet {
 
   bool prependRegularMicroTask(JSContext* cx, const JS::MicroTask&);
 
-  mozilla::Maybe<JS::MicroTask> popFront();
-  mozilla::Maybe<JS::MicroTask> popDebugFront();
-  mozilla::Maybe<JS::MicroTask> peekFront();
+  
+  void popFront(JS::MutableHandle<mozilla::Maybe<JS::MicroTask>> out);
+  void popDebugFront(JS::MutableHandle<mozilla::Maybe<JS::MicroTask>> out);
+  void popRegularFront(JS::MutableHandle<mozilla::Maybe<JS::MicroTask>> out);
+  void peekFront(JS::MutableHandle<mozilla::Maybe<JS::MicroTask>> out);
 
   bool empty() { return microTaskQueue.empty() && debugMicroTaskQueue.empty(); }
 
@@ -285,6 +287,12 @@ struct MicroTaskQueueSet {
 
   MicroTaskQueue microTaskQueue;
   MicroTaskQueue debugMicroTaskQueue;
+
+ private:
+  
+  MicroTaskQueue& nextQueue() {
+    return debugMicroTaskQueue.empty() ? microTaskQueue : debugMicroTaskQueue;
+  }
 };
 
 } 
@@ -456,6 +464,18 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
 
   
   static size_t offsetOfZone() { return offsetof(JSContext, zone_); }
+
+ private:
+  
+  
+  
+  js::ContextData<uint32_t> zoneNeedsMarkingBarrier_;
+
+ public:
+  void zoneNeedsMarkingBarrierChanged(JS::Zone* zone);
+  const uint32_t* addressOfZoneNeedsMarkingBarrier() const {
+    return &zoneNeedsMarkingBarrier_.refNoCheck();
+  }
 
   
   
@@ -1059,7 +1079,7 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
   
   void requestInterrupt(js::InterruptReason reason);
   bool handleInterrupt();
-  bool handleInterruptNoCallbacks();
+  void handleOOMStackTraceInterrupt();
 
   MOZ_ALWAYS_INLINE bool hasAnyPendingInterrupt() const {
     static_assert(sizeof(interruptBits_) == sizeof(uint32_t),
@@ -1077,7 +1097,10 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
   void* addressOfJitStackLimitNoInterrupt() {
     return &jitStackLimitNoInterrupt;
   }
-  void* addressOfZone() { return &zone_; }
+
+#ifdef DEBUG
+  const void* addressOfZone() const { return &zone_; }
+#endif
 
   const void* addressOfRealm() const { return &realm_; }
 

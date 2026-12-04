@@ -2019,8 +2019,6 @@ class MacroAssembler : public MacroAssemblerSpecific {
                                            const void* handlerp, Label* label);
 
   inline void branchTestNeedsMarkingBarrier(Condition cond, Label* label);
-  inline void branchTestNeedsMarkingBarrierAnyZone(Condition cond, Label* label,
-                                                   Register scratch);
 
   
   
@@ -5523,18 +5521,6 @@ class MacroAssembler : public MacroAssemblerSpecific {
   void guardedCallPreBarrier(const T& address, MIRType type) {
     NearLabel done;
     branchTestNeedsMarkingBarrier(Assembler::Zero, &done);
-    unguardedCallPreBarrier(address, type);
-    bind(&done);
-  }
-
-  
-  
-  
-  template <typename T>
-  void guardedCallPreBarrierAnyZone(const T& address, MIRType type,
-                                    Register scratch) {
-    NearLabel done;
-    branchTestNeedsMarkingBarrierAnyZone(Assembler::Zero, &done, scratch);
     unguardedCallPreBarrier(address, type);
     bind(&done);
   }
