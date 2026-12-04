@@ -515,12 +515,15 @@ void ActivateMacAppAfterLaunch() {
   NSAppleEventDescriptor* event =
       NSAppleEventManager.sharedAppleEventManager.currentAppleEvent;
   if (event.eventClass == kInternetEventClass && event.eventID == kAEGetURL) {
+    
+    
+    shouldOpenInBackground = !NSApp.isActive;
     if (@available(macOS 15.0, *)) {
       constexpr AEKeyword kActivationExpected = 'aapd';
-      shouldOpenInBackground =
-          ![event paramDescriptorForKeyword:kActivationExpected].booleanValue;
-    } else {
-      shouldOpenInBackground = !NSApp.isActive;
+      if (NSAppleEventDescriptor* activationExpected =
+              [event paramDescriptorForKeyword:kActivationExpected]) {
+        shouldOpenInBackground = !activationExpected.booleanValue;
+      }
     }
   }
 #endif
