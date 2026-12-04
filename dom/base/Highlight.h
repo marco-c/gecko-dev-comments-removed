@@ -105,6 +105,12 @@ class Highlight final : public nsISupports,
                                    nsAtom& aHighlightName);
 
   
+
+
+  AutoTArray<RefPtr<nsAtom>, 1> GetNamesInHighlightRegistry(
+      HighlightRegistry& aHighlightRegistry) const;
+
+  
   nsPIDOMWindowInner* GetParentObject() const { return mWindow; }
 
   JSObject* WrapObject(JSContext* aCx,
