@@ -58,6 +58,9 @@
 #include "mozilla/Sprintf.h"
 #include "nspr.h"
 #include "ssl.h"
+#include "ssl3prot.h"
+#include "sslexp.h"
+#include "sslimpl.h"
 
 using namespace mozilla;
 using namespace mozilla::test;
@@ -71,6 +74,8 @@ struct ZeroRttAcceptHost {
   
   
   bool mAcceptZeroRtt;
+  
+  bool mRenegotiate = false;
 };
 
 const char* kHostZeroRttAcceptH1 = "0rtt-accept-h1.example.com";
@@ -82,6 +87,7 @@ const char* kHostZeroRttRejectH2 = "0rtt-reject-h2.example.com";
 
 
 const char* kHostZeroRttAlpnSwitch = "0rtt-alpn-switch.example.com";
+const char* kHostRenegotiateH2 = "renegotiate-h2.example.com";
 const char* kCertWildcard = "default-ee";
 
 
@@ -113,6 +119,8 @@ MOZ_RUNINIT const ZeroRttAcceptHost sHosts[]{
     
     
     {kHostZeroRttAlpnSwitch, kCertWildcard, kAlpnH2Only, sizeof(kAlpnH2Only),
+     true},
+    {kHostRenegotiateH2, kCertWildcard, kAlpnH2Only, sizeof(kAlpnH2Only), false,
      true},
     {nullptr, nullptr, nullptr, 0, false},
 };
@@ -362,6 +370,43 @@ static bool ReadExact(PRFileDesc* aSocket, uint8_t* aBuf, size_t aCount) {
   return true;
 }
 
+static bool SendStatus200(Connection& conn, uint32_t streamId) {
+  
+  uint8_t resp[9 + 1] = {
+      0x00,
+      0x00,
+      0x01,  
+      0x01,  
+      0x05,  
+      uint8_t((streamId >> 24) & 0x7F),
+      uint8_t((streamId >> 16) & 0xFF),
+      uint8_t((streamId >> 8) & 0xFF),
+      uint8_t(streamId & 0xFF),
+      0x88,
+  };
+  return NS_SUCCEEDED(
+      SendAll(conn.mSocket, reinterpret_cast<const char*>(resp), sizeof(resp)));
+}
+
+
+
+static bool Renegotiate(Connection& conn) {
+  if (SSL_ReHandshake(conn.mSocket, PR_TRUE) != SECSuccess) {
+    PrintPRError("SSL_ReHandshake failed");
+    return false;
+  }
+  DoCallback("/callback/renegotiate-requested");
+  if (SSL_ForceHandshake(conn.mSocket) != SECSuccess) {
+    PrintPRError("renegotiation failed");
+    return false;
+  }
+  if (ssl_FindSocket(conn.mSocket)->ssl3.hs.ws != idle_handshake) {
+    fprintf(stderr, "renegotiation did not complete\n");
+    return false;
+  }
+  DoCallback("/callback/renegotiated");
+  return true;
+}
 
 
 
@@ -370,7 +415,8 @@ static bool ReadExact(PRFileDesc* aSocket, uint8_t* aBuf, size_t aCount) {
 
 
 
-void HandleH2Session(Connection& conn) {
+
+void HandleH2Session(Connection& conn, const ZeroRttAcceptHost* aHost) {
   static const uint8_t kPreface[] = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
   constexpr size_t kPrefaceLen = sizeof(kPreface) - 1;
 
@@ -398,6 +444,9 @@ void HandleH2Session(Connection& conn) {
   }
 
   bool sentSettingsAck = false;
+  bool renegotiate = aHost && aHost->mRenegotiate;
+  bool clientAckedSettings = false;
+  uint32_t pendingStreamId = 0;
   while (true) {
     uint8_t header[9];
     if (!ReadExact(conn.mSocket, header, sizeof(header))) {
@@ -439,26 +488,16 @@ void HandleH2Session(Connection& conn) {
             return;
           }
           sentSettingsAck = true;
+        } else {
+          clientAckedSettings = true;
         }
         break;
       }
       case 0x01: {  
         DoCallback(RequestCallbackPath(conn.mSocket));
-        
-        uint8_t resp[9 + 1] = {
-            0x00,
-            0x00,
-            0x01,  
-            0x01,  
-            0x05,  
-            uint8_t((streamId >> 24) & 0x7F),
-            uint8_t((streamId >> 16) & 0xFF),
-            uint8_t((streamId >> 8) & 0xFF),
-            uint8_t(streamId & 0xFF),
-            0x88,
-        };
-        if (NS_FAILED(SendAll(conn.mSocket, reinterpret_cast<const char*>(resp),
-                              sizeof(resp)))) {
+        if (renegotiate) {
+          pendingStreamId = streamId;
+        } else if (!SendStatus200(conn, streamId)) {
           return;
         }
         break;
@@ -471,6 +510,13 @@ void HandleH2Session(Connection& conn) {
         
         
         break;
+    }
+
+    if (pendingStreamId && clientAckedSettings) {
+      if (!Renegotiate(conn) || !SendStatus200(conn, pendingStreamId)) {
+        return;
+      }
+      pendingStreamId = 0;
     }
 
     (void)sentSettingsAck;
@@ -582,7 +628,7 @@ void HandleHttpConnection(PRFileDesc* aSocket,
   }
 
   if (protoLen == 2 && memcmp(protoBuf, "h2", 2) == 0) {
-    HandleH2Session(conn);
+    HandleH2Session(conn, sniHost);
   } else {
     HandleH1Session(conn);
   }
