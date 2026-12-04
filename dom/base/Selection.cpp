@@ -1756,7 +1756,7 @@ nsresult Selection::StyledRanges::ReorderRangesIfNecessary() {
       
       
       
-      if (compareResult.valueOr(1) != 1) {
+      if (compareResult.valueOr(1) < 0) {
         rangeOrderHasChanged = true;
         break;
       }
