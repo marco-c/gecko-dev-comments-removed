@@ -672,6 +672,11 @@ public class GeckoSessionTestRule implements TestRule {
 
 
     public void setPrefs(final @NonNull Map<String, ?> prefs) {
+      setPrefs(prefs, false);
+    }
+
+    public void setPrefs(
+        final @NonNull Map<String, ?> prefs, final boolean waitForContentClassifier) {
       mOldPrefs =
           (JSONObject)
               webExtensionApiCall(
@@ -695,6 +700,7 @@ public class GeckoSessionTestRule implements TestRule {
 
                     args.put("oldPrefs", existingPrefs);
                     args.put("newPrefs", newPrefs);
+                    args.put("waitForContentClassifier", waitForContentClassifier);
                   },
                   env.getDefaultTimeoutMillis());
     }
@@ -3139,6 +3145,16 @@ public class GeckoSessionTestRule implements TestRule {
 
   public void setPrefsUntilTestEnd(final @NonNull Map<String, ?> prefs) {
     mTestScopeDelegates.setPrefs(prefs);
+  }
+
+  
+
+
+
+
+
+  public void setPrefsUntilTestEndAndWaitForContentClassifier(final @NonNull Map<String, ?> prefs) {
+    mTestScopeDelegates.setPrefs(prefs, true);
   }
 
   
