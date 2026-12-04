@@ -262,7 +262,7 @@ async function ensureNoPreloadedBrowser(win = window) {
   
   
   
-  NewTabPagePreloading.removePreloadedBrowser(win);
+  BrowserTestUtils.removePreloadedBrowser(win.gBrowser);
 
   await SpecialPowers.pushPrefEnv({
     set: [["browser.newtab.preload", false]],

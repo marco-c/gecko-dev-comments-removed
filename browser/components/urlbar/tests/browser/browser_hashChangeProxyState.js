@@ -116,7 +116,7 @@ add_task(async function () {
 
 add_task(async function () {
   
-  NewTabPagePreloading.removePreloadedBrowser(window);
+  BrowserTestUtils.removePreloadedBrowser(gBrowser);
   let tab = await BrowserTestUtils.openNewForegroundTab(
     gBrowser,
     "about:newtab"

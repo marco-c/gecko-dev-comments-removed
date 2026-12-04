@@ -12,7 +12,7 @@ add_setup(async function () {
   });
   
   
-  NewTabPagePreloading.removePreloadedBrowser(window);
+  BrowserTestUtils.removePreloadedBrowser(gBrowser);
 });
 
 test_newtab({

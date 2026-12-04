@@ -65,7 +65,7 @@ add_setup(async function () {
   });
   
   
-  NewTabPagePreloading.removePreloadedBrowser(window);
+  BrowserTestUtils.removePreloadedBrowser(gBrowser);
 });
 
 
@@ -153,7 +153,7 @@ add_task(async function noWordmarkForPrefersContrast() {
   BrowserTestUtils.removeTab(tab);
   await SpecialPowers.popPrefEnv();
 
-  NewTabPagePreloading.removePreloadedBrowser(window);
+  BrowserTestUtils.removePreloadedBrowser(gBrowser);
   tab = await NewtabSearchbarTestUtils.openNewTabPage();
   state = await getButtonState(tab.linkedBrowser, "wikipedia", "wikipedia");
   Assert.equal(state.wordmark, "wikipedia", "The wordmark is back");

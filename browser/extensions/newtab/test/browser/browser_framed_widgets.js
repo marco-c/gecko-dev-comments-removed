@@ -2,6 +2,11 @@
 
 
 
+ChromeUtils.defineESModuleGetters(this, {
+  NewTabPagePreloading:
+    "moz-src:///browser/components/tabbrowser/NewTabPagePreloading.sys.mjs",
+});
+
 const { FRAMED_WIDGETS } = ChromeUtils.importESModule(
   "resource://newtab/common/WidgetsRegistry.mjs"
 );
@@ -86,7 +91,11 @@ test_newtab({
         `Wait for the ${id} frame`
       );
       Assert.ok(
-        frame.getAttribute("src").endsWith(`/blue_page.html?widget=${id}`),
+        
+        frame
+          .getAttribute("src")
+          .split("#")[0]
+          .endsWith(`/blue_page.html?widget=${id}`),
         `The ${id} frame loads its manifest URL`
       );
     }

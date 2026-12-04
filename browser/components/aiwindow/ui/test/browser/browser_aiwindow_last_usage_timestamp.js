@@ -8,7 +8,7 @@ const PREF_LAST_USAGE_TIME = "browser.smartwindow.lastSmartWindowUsageTime";
 
 
 registerCleanupFunction(() => {
-  NewTabPagePreloading.removePreloadedBrowser(window);
+  BrowserTestUtils.removePreloadedBrowser(gBrowser);
   Services.prefs.clearUserPref(PREF_LAST_USAGE_TIME);
 });
 

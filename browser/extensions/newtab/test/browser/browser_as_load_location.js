@@ -36,7 +36,7 @@ async function checkActivityStreamLoads() {
 
 
 add_task(async function checkActivityStreamNotPreloadedLoad() {
-  NewTabPagePreloading.removePreloadedBrowser(window);
+  BrowserTestUtils.removePreloadedBrowser(gBrowser);
   await checkActivityStreamLoads();
 });
 

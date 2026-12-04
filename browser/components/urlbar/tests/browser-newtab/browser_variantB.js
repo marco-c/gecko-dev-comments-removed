@@ -59,7 +59,7 @@ add_setup(async function () {
   });
   
   
-  NewTabPagePreloading.removePreloadedBrowser(window);
+  BrowserTestUtils.removePreloadedBrowser(gBrowser);
   await SearchTestUtils.updateRemoteSettingsConfig([{ identifier: "google" }]);
 });
 

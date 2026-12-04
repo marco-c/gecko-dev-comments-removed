@@ -96,7 +96,7 @@ add_task(async function () {
   }
 
   
-  NewTabPagePreloading.removePreloadedBrowser(window);
+  BrowserTestUtils.removePreloadedBrowser(gBrowser);
 
   
   
@@ -133,5 +133,5 @@ add_task(async function preloaded_state_attribute() {
 
   
   BrowserTestUtils.removeTab(gBrowser.selectedTab);
-  NewTabPagePreloading.removePreloadedBrowser(window);
+  BrowserTestUtils.removePreloadedBrowser(gBrowser);
 });
