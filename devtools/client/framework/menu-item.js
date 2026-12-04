@@ -50,10 +50,16 @@ class MenuItem {
 
 
 
+
+
+
+
+
   constructor({
     accelerator = null,
     accesskey = null,
     l10nID = null,
+    l10nArgs = null,
     checked = false,
     click = () => {},
     disabled = false,
@@ -68,6 +74,7 @@ class MenuItem {
     this.accelerator = accelerator;
     this.accesskey = accesskey;
     this.l10nID = l10nID;
+    this.l10nArgs = l10nArgs;
     this.checked = checked;
     this.click = click;
     this.disabled = disabled;
