@@ -495,7 +495,6 @@ add_task(
 );
 
 
-
 add_task(
   async function test_ml_smoke_test_llama_abandoned_records_engine_run() {
     await runOnBothInferenceProcesses(async () => {
@@ -521,13 +520,6 @@ add_task(
           Assert.ok(chunk, "Received a chunk before abandoning the generator");
           break;
         }
-
-        await waitForCondition(
-          () =>
-            Glean.firefoxAiRuntime.runInferenceSuccessFlow.testGetValue()
-              ?.length,
-          "Waiting for the abandoned run to complete in the child."
-        );
 
         await waitForCondition(
           () => Glean.firefoxAiRuntime.engineRun.testGetValue()?.length,

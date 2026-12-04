@@ -19,11 +19,26 @@ const { MLTelemetry } = ChromeUtils.importESModule(
   "chrome://global/content/ml/MLTelemetry.sys.mjs"
 );
 
+
+registerCleanupFunction(() => {
+  Services.env.set("MOZ_ALLOW_EXTERNAL_ML_HUB", "");
+});
+
+
+
+
+
+function countRuns(outcome) {
+  return (Glean.firefoxAiRuntime.engineRun.testGetValue() ?? []).filter(
+    event => event.extra.outcome === outcome
+  ).length;
+}
+
 function getGleanCount(metricsName, engineId = "default-engine") {
   var metrics = Glean.firefoxAiRuntime[metricsName];
 
   
-  if (["runInferenceFailure", "engineCreationFailure"].includes(metricsName)) {
+  if (metricsName === "engineCreationFailure") {
     return metrics.testGetValue()?.length || 0;
   }
 
@@ -40,8 +55,8 @@ const TELEMETRY_TEST_STUB_URL =
 add_task(async function test_default_telemetry() {
   const { cleanup, remoteClients } = await setup();
   const engineCreationSuccessCount = getGleanCount("engineCreationSuccess");
-  const runInferenceSuccessCount = getGleanCount("runInferenceSuccess");
-  const runInferenceFailureCount = getGleanCount("runInferenceFailure");
+  const runInferenceSuccessCount = countRuns("success");
+  const runInferenceFailureCount = countRuns("error");
   const engineCreationFailureCount = getGleanCount("engineCreationFailure");
 
   info("Get the engine");
@@ -61,43 +76,6 @@ add_task(async function test_default_telemetry() {
     "This gets echoed.",
     "The text get echoed exercising the whole flow."
   );
-
-  {
-    info("Test the run_inference_success_flow event");
-    const inferenceFlowEvents =
-      Glean.firefoxAiRuntime.runInferenceSuccessFlow.testGetValue();
-    Assert.ok(
-      inferenceFlowEvents && !!inferenceFlowEvents.length,
-      "At least one run_inference_success_flow event was recorded"
-    );
-    const lastInferenceEvent = inferenceFlowEvents.at(-1);
-    const { extra: inferenceExtra } = lastInferenceEvent;
-
-    
-    const checkNumber = (key, isOptional = false) => {
-      const value = inferenceExtra[key];
-      if (isOptional && (value === null || value === undefined)) {
-        return; 
-      }
-      Assert.notEqual(value, null, `${key} should be present`);
-      const number = Number(value); 
-      Assert.ok(!Number.isNaN(number), `${key} should be a number`);
-      Assert.greaterOrEqual(number, 0, `${key} should be >= 0`);
-    };
-
-    
-    Assert.ok(inferenceExtra.flow_id, "flow_id should be present");
-
-    
-    checkNumber("tokenizing_time", true);
-    checkNumber("inference_time", true);
-    checkNumber("decoding_time", true);
-    checkNumber("input_tokens", true);
-    checkNumber("output_tokens", true);
-    checkNumber("time_to_first_token", true);
-    checkNumber("tokens_per_second", true);
-    checkNumber("time_per_output_token", true);
-  }
 
   {
     info("Test the engine_run event");
@@ -123,6 +101,8 @@ add_task(async function test_default_telemetry() {
     checkNumber("system_memory_mb");
 
     Assert.equal(extra.feature_id, "test-feature");
+    Assert.equal(extra.outcome, "success");
+    Assert.equal(extra.error, undefined, "A successful run names no error");
     Assert.equal(extra.engine_id, "default-engine");
     Assert.equal(extra.model_id, "Mozilla/test");
     Assert.equal(extra.backend, "test-backend");
@@ -145,12 +125,9 @@ add_task(async function test_default_telemetry() {
     engineCreationSuccessCount + 1
   );
 
-  Assert.equal(
-    getGleanCount("runInferenceSuccess"),
-    runInferenceSuccessCount + 1
-  );
+  Assert.equal(countRuns("success"), runInferenceSuccessCount + 1);
 
-  Assert.equal(getGleanCount("runInferenceFailure"), runInferenceFailureCount);
+  Assert.equal(countRuns("error"), runInferenceFailureCount);
 
   Assert.equal(
     getGleanCount("engineCreationFailure"),
@@ -167,8 +144,8 @@ add_task(async function test_default_telemetry() {
 add_task(async function test_ml_engine_run_failure() {
   const { cleanup, remoteClients } = await setup();
   const engineCreationSuccessCount = getGleanCount("engineCreationSuccess");
-  const runInferenceSuccessCount = getGleanCount("runInferenceSuccess");
-  const runInferenceFailureCount = getGleanCount("runInferenceFailure");
+  const runInferenceSuccessCount = countRuns("success");
+  const runInferenceFailureCount = countRuns("error");
   const engineCreationFailureCount = getGleanCount("engineCreationFailure");
 
   info("Get the engine");
@@ -197,12 +174,13 @@ add_task(async function test_ml_engine_run_failure() {
     engineCreationSuccessCount + 1
   );
 
-  Assert.equal(getGleanCount("runInferenceSuccess"), runInferenceSuccessCount);
+  Assert.equal(countRuns("success"), runInferenceSuccessCount);
 
-  Assert.equal(
-    getGleanCount("runInferenceFailure"),
-    runInferenceFailureCount + 1
-  );
+  Assert.equal(countRuns("error"), runInferenceFailureCount + 1);
+  const { extra } = Glean.firefoxAiRuntime.engineRun.testGetValue().at(-1);
+  Assert.equal(extra.outcome, "error");
+  Assert.equal(extra.error, "Error", "The error is recorded by name");
+  Assert.equal(extra.engine_id, "default-engine");
 
   Assert.equal(
     getGleanCount("engineCreationFailure"),
@@ -220,8 +198,8 @@ add_task(async function test_engine_creation_failure() {
   const { cleanup } = await setup();
   const engineCreationSuccessCount = getGleanCount("engineCreationSuccess");
   const engineCreationFailureCount = getGleanCount("engineCreationFailure");
-  const runInferenceSuccessCount = getGleanCount("runInferenceSuccess");
-  const runInferenceFailureCount = getGleanCount("runInferenceFailure");
+  const runInferenceSuccessCount = countRuns("success");
+  const runInferenceFailureCount = countRuns("error");
 
   try {
     await createEngine({ taskName: "moz-echo", featureId: "I DONT EXIST" });
@@ -237,9 +215,9 @@ add_task(async function test_engine_creation_failure() {
     engineCreationSuccessCount
   );
 
-  Assert.equal(getGleanCount("runInferenceSuccess"), runInferenceSuccessCount);
+  Assert.equal(countRuns("success"), runInferenceSuccessCount);
 
-  Assert.equal(getGleanCount("runInferenceFailure"), runInferenceFailureCount);
+  Assert.equal(countRuns("error"), runInferenceFailureCount);
 
   Assert.equal(
     getGleanCount("engineCreationFailure"),
@@ -673,7 +651,7 @@ add_task(async function test_run_with_generator_telemetry() {
     checkNumber("system_memory_mb");
     checkNumber("character_count");
     checkNumber("time_to_first_chunk");
-    Assert.ok(!extra.token_count, "Token count is not implemented yet.");
+    Assert.ok(!extra.output_tokens, "Token count is not implemented yet.");
 
     Assert.notEqual(
       extra.average_chunk_time,

@@ -31,6 +31,127 @@ const { HttpServer } = ChromeUtils.importESModule(
 );
 
 const MS_PER_SEC = 1000;
+
+
+
+
+
+
+function engineRunEvents() {
+  return (Glean.firefoxAiRuntime.engineRun.testGetValue() ?? []).map(
+    event => event.extra
+  );
+}
+
+const ENGINE_RUN_OUTCOMES = ["success", "error"];
+
+
+
+
+
+
+
+
+
+function assertEngineRunIsSane(run, elapsed) {
+  const count = key => {
+    const value = Number(run[key]);
+    Assert.ok(
+      Number.isInteger(value) && value >= 0,
+      `${key} is a whole, non-negative number (${run[key]})`
+    );
+    return value;
+  };
+
+  for (const key of ["engine_id", "host_process"]) {
+    Assert.ok(run[key], `${key} is set`);
+  }
+  Assert.ok(
+    ENGINE_RUN_OUTCOMES.includes(run.outcome),
+    `outcome is one of the declared values (${run.outcome})`
+  );
+  Assert.equal(
+    run.error !== undefined,
+    run.outcome === "error",
+    "A run names an error exactly when it failed"
+  );
+  if (run.error !== undefined) {
+    Assert.ok(
+      /^[A-Za-z][A-Za-z0-9_]*$/.test(run.error),
+      `error is an error name (${run.error})`
+    );
+  }
+
+  const wall = count("wall_milliseconds");
+  Assert.lessOrEqual(
+    wall,
+    Math.ceil(elapsed) + 1,
+    "The wall time fits in the time that passed"
+  );
+
+  if (run.cpu_milliseconds !== undefined) {
+    
+    Assert.lessOrEqual(
+      count("cpu_milliseconds"),
+      (wall + 20) * navigator.hardwareConcurrency,
+      "The CPU time fits in the wall time on this many cores"
+    );
+  }
+  if (run.memory_bytes !== undefined) {
+    Assert.greater(count("memory_bytes"), 0, "The process uses memory");
+    Assert.less(
+      count("memory_bytes"),
+      count("system_memory_mb") * 1024 * 1024,
+      "The process uses less memory than the machine has"
+    );
+  }
+  for (const key of ["time_to_first_chunk", "average_chunk_time"]) {
+    if (run[key] !== undefined) {
+      Assert.lessOrEqual(count(key), wall, `${key} fits in the wall time`);
+    }
+  }
+  for (const key of ["input_tokens", "output_tokens"]) {
+    if (run[key] !== undefined) {
+      Assert.greater(count(key), 0, `${key} is recorded only when positive`);
+    }
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+async function recordEngineRunOf(task) {
+  const before = engineRunEvents().length;
+  const start = ChromeUtils.now();
+  let result = null;
+  let error = null;
+  try {
+    result = await task();
+  } catch (e) {
+    error = e;
+  }
+  const elapsed = ChromeUtils.now() - start;
+
+  await TestUtils.waitForCondition(
+    () => engineRunEvents().length > before,
+    "Waiting for the run to be recorded"
+  );
+  const recorded = engineRunEvents().slice(before);
+  Assert.equal(recorded.length, 1, "The run recorded one engine_run event");
+  assertEngineRunIsSane(recorded[0], ChromeUtils.now() - start);
+  return { run: recorded[0], result, error, elapsed };
+}
+
 const IndexedDBCache = TestIndexedDBCache;
 
 
@@ -1494,7 +1615,8 @@ const TINYSTORIES_STORYTELLER_PROMPT = [
   { role: "user", content: "Once upon a time there was a small mouse who" },
 ];
 
-const TINYSTORIES_CONTEXT_SIZE = 512;
+
+const TINYSTORIES_TRAINED_CONTEXT = 512;
 
 
 
@@ -1510,7 +1632,6 @@ const TINYSTORIES_ENGINE_OPTIONS = {
   modelId: "Mozilla/test-llama",
   modelFile: "TinyStories-656K.Q8_0.gguf",
   modelRevision: "main",
-  numContext: 256,
   ...TINYSTORIES_CHAOS_THREADS,
 };
 
@@ -1519,7 +1640,6 @@ async function createTinyStoriesGenerator(options = {}) {
     getTestFilePath("data/Mozilla/test-llama/main/TinyStories-656K.Q8_0.gguf")
   );
   return TextGenerator.create(modelFile, {
-    contextSize: TINYSTORIES_CONTEXT_SIZE,
     ...TINYSTORIES_CHAOS_THREADS,
     ...options,
   });
