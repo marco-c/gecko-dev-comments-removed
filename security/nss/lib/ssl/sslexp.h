@@ -418,6 +418,9 @@ typedef struct SSLResumptionTokenInfoStr {
     PRUint32 alpnSelectionLen;
     PRUint32 maxEarlyDataSize;
     PRTime expirationTime; 
+    
+
+    PRBool plaintextSecret;
 } SSLResumptionTokenInfo;
 
 
@@ -436,6 +439,24 @@ typedef struct SSLResumptionTokenInfoStr {
                          (const PRUint8 *_tokenData, unsigned int _tokenLen, \
                           SSLResumptionTokenInfo *_token, PRUintn _len),     \
                          (tokenData, tokenLen, token, len))
+
+
+
+#define SSL_RESUMPTION_TOKEN_INFO_NO_PEER_CERT 0x1
+
+
+
+
+
+
+#define SSL_GetResumptionTokenInfoWithFlags(tokenData, tokenLen, token, len, \
+                                            flags)                           \
+    SSL_EXPERIMENTAL_API("SSL_GetResumptionTokenInfoWithFlags",              \
+                         (const PRUint8 *_tokenData, unsigned int _tokenLen, \
+                          SSLResumptionTokenInfo *_token, PRUintn _len,      \
+                          PRUint32 _flags),                                  \
+                         (tokenData, tokenLen, token, len, flags))
+
 
 
 
@@ -897,6 +918,12 @@ typedef struct SSLAeadContextStr SSLAeadContext;
                          (version, cipherSuite, prk,                           \
                           hsHash, hsHashLen, label, labelLen,                  \
                           mech, keySize, variant, keyp))
+
+
+
+
+
+
 
 
 

@@ -586,10 +586,17 @@ ssl3_GatherCompleteHandshake(sslSocket *ss, int flags)
             
 
 
+            if (!ss->firstHsDone) {
+                ssl_ReleaseSSL3HandshakeLock(ss);
+                PORT_SetError(SSL_ERROR_HANDSHAKE_NOT_COMPLETED);
+                return -1;
+            }
+            
 
 
 
-            PORT_Assert(ss->firstHsDone);
+
+
             PORT_Assert(!ss->ssl3.hs.canFalseStart);
             keepGoing = PR_FALSE;
         } else if (ss->ssl3.hs.canFalseStart) {

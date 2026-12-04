@@ -77,9 +77,7 @@ struct sslEchXtnStateStr {
     PRBool retryConfigsValid; 
 
 
-    PRUint8 *hrrConfirmation; 
     PRBool receivedInnerXtn;  
-    PRUint8 *payloadStart;    
 };
 
 SEC_BEGIN_PROTOS

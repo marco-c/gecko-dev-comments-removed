@@ -1233,12 +1233,12 @@ tls13_SendKeyUpdate(sslSocket *ss, tls13KeyUpdateRequest request, PRBool buffer)
     if (rv != SECSuccess) {
         goto loser; 
     }
-    ssl_ReleaseXmitBufLock(ss);
 
     rv = tls13_UpdateTrafficKeys(ss, ssl_secret_write);
     if (rv != SECSuccess) {
         goto loser; 
     }
+    ssl_ReleaseXmitBufLock(ss);
 
     return SECSuccess;
 
@@ -2106,8 +2106,8 @@ tls13_NegotiateKeyExchange(sslSocket *ss,
         
 
 
-        if (!memchr(ss->xtnData.psk_ke_modes.data, tls13_psk_dh_ke,
-                    ss->xtnData.psk_ke_modes.len)) {
+        if (!memchr(ss->xtnData.msg.psk_ke_modes.data, tls13_psk_dh_ke,
+                    ss->xtnData.msg.psk_ke_modes.len)) {
             SSL_TRC(3, ("%d: TLS13[%d]: client offered PSK without DH",
                         SSL_GETPID(), ss->fd));
             ss->statelessResume = PR_FALSE;
@@ -2412,16 +2412,16 @@ tls13_HandleClientHelloPart2(sslSocket *ss,
         }
 
         if (!ssl3_ExtensionNegotiated(ss, ssl_tls13_cookie_xtn) ||
-            !ss->xtnData.cookie.len) {
+            !ss->xtnData.msg.cookie.len) {
             FATAL_ERROR(ss, SSL_ERROR_MISSING_COOKIE_EXTENSION,
                         missing_extension);
             goto loser;
         }
         PRINT_BUF(50, (ss, "Client sent cookie",
-                       ss->xtnData.cookie.data, ss->xtnData.cookie.len));
+                       ss->xtnData.msg.cookie.data, ss->xtnData.msg.cookie.len));
 
-        rv = tls13_HandleHrrCookie(ss, ss->xtnData.cookie.data,
-                                   ss->xtnData.cookie.len,
+        rv = tls13_HandleHrrCookie(ss, ss->xtnData.msg.cookie.data,
+                                   ss->xtnData.msg.cookie.len,
                                    &previousCipherSuite,
                                    &previousGroup,
                                    &previousOfferedEch, NULL, PR_TRUE);
@@ -2611,8 +2611,8 @@ tls13_HandleClientHelloPart2(sslSocket *ss,
         PORT_Assert(ss->ssl3.hs.suite_def);
         rv = tls13_VerifyFinished(ss, ssl_hs_client_hello,
                                   ss->xtnData.selectedPsk->binderKey,
-                                  ss->xtnData.pskBinder.data,
-                                  ss->xtnData.pskBinder.len,
+                                  ss->xtnData.msg.pskBinder.data,
+                                  ss->xtnData.msg.pskBinder.len,
                                   &hashes);
     }
     if (rv != SECSuccess) {
@@ -2724,11 +2724,7 @@ tls13_ConstructHelloRetryRequest(sslSocket *ss,
     sslBuffer extensionsBuf = SSL_BUFFER_EMPTY;
     PORT_Assert(buffer->len == 0);
 
-    
-
     ss->xtnData.selectedGroup = selectedGroup;
-    ss->xtnData.cookie.data = cookie;
-    ss->xtnData.cookie.len = cookieLen;
 
     
 
@@ -2741,8 +2737,14 @@ tls13_ConstructHelloRetryRequest(sslSocket *ss,
             goto loser;
         }
     }
+    
+
+    ss->xtnData.msg.cookie.data = cookie;
+    ss->xtnData.msg.cookie.len = cookieLen;
     rv = ssl_ConstructExtensions(ss, &extensionsBuf,
                                  ssl_hs_hello_retry_request);
+    ss->xtnData.msg.cookie.data = NULL;
+    ss->xtnData.msg.cookie.len = 0;
     
     if (cookieGreaseEchSignal) {
         sslBuffer_Clear(&ss->ssl3.hs.greaseEchBuf);
@@ -2752,10 +2754,6 @@ tls13_ConstructHelloRetryRequest(sslSocket *ss,
     }
     
     PORT_Assert(SSL_BUFFER_LEN(&extensionsBuf) > 0);
-
-    
-    ss->xtnData.cookie.data = NULL;
-    ss->xtnData.cookie.len = 0;
 
     rv = ssl_ConstructServerHello(ss, PR_TRUE, &extensionsBuf, buffer);
     if (rv != SECSuccess) {
@@ -4376,10 +4374,15 @@ tls13_HandleCertificateDecode(sslSocket *ss, PRUint8 *b, PRUint32 length)
 
 
     ss->xtnData.certificateCompressionAdvertised = PR_FALSE;
+    
+    ss->xtnData.msg.signedCertTimestamps.data = NULL;
+    ss->xtnData.msg.signedCertTimestamps.len = 0;
     PORT_Free(decodedCert);
     return SECSuccess;
 
 loser:
+    ss->xtnData.msg.signedCertTimestamps.data = NULL;
+    ss->xtnData.msg.signedCertTimestamps.len = 0;
     PORT_Free(decodedCert);
     return SECFailure;
 }
@@ -4481,7 +4484,6 @@ tls13_HandleCertificate(sslSocket *ss, PRUint8 *b, PRUint32 length, PRBool alrea
         rv = tls13_HandleCertificateEntry(ss, &certList, first,
                                           &derCert);
         if (rv != SECSuccess) {
-            ss->xtnData.signedCertTimestamps.len = 0;
             return SECFailure;
         }
 
@@ -4502,11 +4504,10 @@ tls13_HandleCertificate(sslSocket *ss, PRUint8 *b, PRUint32 length, PRBool alrea
                 }
             }
 
-            if (ss->xtnData.signedCertTimestamps.len) {
+            if (ss->xtnData.msg.signedCertTimestamps.len) {
                 sslSessionID *sid = ss->sec.ci.sid;
                 rv = SECITEM_CopyItem(NULL, &sid->u.ssl3.signedCertTimestamps,
-                                      &ss->xtnData.signedCertTimestamps);
-                ss->xtnData.signedCertTimestamps.len = 0;
+                                      &ss->xtnData.msg.signedCertTimestamps);
                 if (rv != SECSuccess) {
                     FATAL_ERROR(ss, SEC_ERROR_NO_MEMORY, internal_error);
                     return SECFailure;

@@ -149,8 +149,17 @@ class Poller {
                 std::shared_ptr<Timer>* handle);
   bool Poll();
 
+  
+  
+  
+  
+  PRTime Now() const { return now_; }
+  void SetTime(PRTime now) { now_ = now; }
+  void AdvanceTime(PRTime usec) { now_ += usec; }
+  static PRTime TimeFunc(void* arg) { return Instance()->Now(); }
+
  private:
-  Poller() : waiters_(), timers_() {}
+  Poller() : waiters_(), timers_(), now_(PR_Now()) {}
   ~Poller() {}
 
   class Waiter {
@@ -180,6 +189,7 @@ class Poller {
   std::priority_queue<std::shared_ptr<Timer>,
                       std::vector<std::shared_ptr<Timer>>, TimerComparator>
       timers_;
+  PRTime now_;
 };
 
 }  

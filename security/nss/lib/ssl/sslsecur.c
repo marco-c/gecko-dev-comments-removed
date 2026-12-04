@@ -200,6 +200,7 @@ SSL_ResetHandshake(PRFileDesc *s, PRBool asServer)
     ssl3_DestroyRemoteExtensions(&ss->ssl3.hs.echOuterExtensions);
     ssl3_ResetExtensionData(&ss->xtnData, ss);
     tls13_ResetHandshakePsks(ss, &ss->ssl3.hs.psks);
+    ssl_FreeEphemeralKeyPairs(ss);
 
     if (ss->ssl3.hs.echHpkeCtx) {
         PK11_HPKE_DestroyContext(ss->ssl3.hs.echHpkeCtx, PR_TRUE);
@@ -978,8 +979,14 @@ ssl_SecureSend(sslSocket *ss, const unsigned char *buf, int len, int flags)
             allowEarlySend = TLS13_IN_HS_STATE(ss, wait_finished);
             ssl_ReleaseSSL3HandshakeLock(ss);
         }
-        if (!allowEarlySend && ss->handshake) {
-            rv = ssl_Do1stHandshake(ss);
+        if (!allowEarlySend) {
+            if (ss->handshake) {
+                rv = ssl_Do1stHandshake(ss);
+            } else if (!ss->firstHsDone) {
+                
+                PORT_SetError(SSL_ERROR_HANDSHAKE_NOT_COMPLETED);
+                rv = SECFailure;
+            }
         }
         if (firstClientWrite) {
             

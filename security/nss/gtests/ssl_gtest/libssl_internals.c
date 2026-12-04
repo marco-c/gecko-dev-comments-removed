@@ -204,25 +204,6 @@ void SSLInt_PrintCipherSpecs(const char* label, PRFileDesc* fd) {
 }
 
 
-
-
-
-SECStatus SSLInt_ShiftDtlsTimers(PRFileDesc* fd, PRIntervalTime shift) {
-  size_t i;
-  sslSocket* ss = ssl_FindSocket(fd);
-  if (!ss) {
-    return SECFailure;
-  }
-
-  for (i = 0; i < PR_ARRAY_SIZE(ss->ssl3.hs.timers); ++i) {
-    if (ss->ssl3.hs.timers[i].cb) {
-      ss->ssl3.hs.timers[i].started -= shift;
-    }
-  }
-  return SECSuccess;
-}
-
-
 SECStatus SSLInt_SendImmediateACK(PRFileDesc* fd) {
   sslSocket* ss = ssl_FindSocket(fd);
   if (!ss) {

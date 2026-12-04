@@ -30,6 +30,18 @@ typedef struct {
     sslExtensionBuilderFunc ex_sender;
 } sslExtensionBuilder;
 
+
+
+
+typedef struct {
+    SECItem psk_ke_modes;         
+    SECItem pskBinder;            
+    SECItem cookie;               
+    SECItem signedCertTimestamps; 
+    PRUint8 *echPayloadStart;     
+    PRUint8 *echHrrConfirmation;  
+} TLSExtensionDataViews;
+
 struct TLSExtensionDataStr {
     
     sslExtensionBuilder serverHelloSenders[SSL_MAX_EXTENSIONS];
@@ -49,27 +61,11 @@ struct TLSExtensionDataStr {
     PRBool ticketTimestampVerified;
     PRBool emptySessionTicket;
     PRBool sentSessionTicketInClientHello;
-    SECItem psk_ke_modes;
     PRUint32 max_early_data_size;
 
     
-
-
-
     SECItem *sniNameArr;
     PRUint32 sniNameArrSize;
-
-    
-
-
-
-
-
-
-
-
-
-    SECItem signedCertTimestamps;
 
     PRBool peerSupportsFfdheGroups; 
 
@@ -106,10 +102,8 @@ struct TLSExtensionDataStr {
     PRCList remoteKeyShares;    
 
     
-    SECItem pskBinder;                     
     unsigned int pskBindersLen;            
     PRUint32 ticketAge;                    
-    SECItem cookie;                        
     const sslNamedGroupDef *selectedGroup; 
     
 
@@ -142,6 +136,8 @@ struct TLSExtensionDataStr {
     
     SSLCertificateCompressionAlgorithmID compressionAlg;
     PRBool certificateCompressionAdvertised;
+
+    TLSExtensionDataViews msg;
 };
 
 typedef struct TLSExtensionStr {
@@ -173,6 +169,7 @@ void ssl3_MoveRemoteExtensions(PRCList *dst, PRCList *src);
 void ssl3_InitExtensionData(TLSExtensionData *xtnData, const sslSocket *ss);
 void ssl3_DestroyExtensionData(TLSExtensionData *xtnData);
 void ssl3_ResetExtensionData(TLSExtensionData *xtnData, const sslSocket *ss);
+void ssl3_ClearExtensionDataViews(TLSExtensionData *xtnData);
 
 PRBool ssl3_ExtensionNegotiated(const sslSocket *ss, PRUint16 ex_type);
 PRBool ssl3_ExtensionAdvertised(const sslSocket *ss, PRUint16 ex_type);

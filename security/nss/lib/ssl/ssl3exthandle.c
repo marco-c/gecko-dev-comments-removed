@@ -1755,7 +1755,7 @@ ssl3_ClientHandleSignedCertTimestampXtn(const sslSocket *ss, TLSExtensionData *x
 
 
 
-    SECItem *scts = &xtnData->signedCertTimestamps;
+    SECItem *scts = &xtnData->msg.signedCertTimestamps;
     PORT_Assert(!scts->data && !scts->len);
 
     if (!data->len) {

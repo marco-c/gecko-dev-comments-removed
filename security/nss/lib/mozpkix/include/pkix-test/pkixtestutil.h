@@ -409,6 +409,7 @@ class OCSPResponseContext final {
   ByteString signerNameDER;  
                              
                              
+  ByteString trailingResponderKeyHashData;
 
   std::time_t producedAt;
 

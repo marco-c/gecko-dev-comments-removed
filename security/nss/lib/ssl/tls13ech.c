@@ -201,6 +201,10 @@ tls13_DecodeEchConfigContents(const sslReadBuffer *rawConfig,
     if (rv != SECSuccess) {
         goto loser;
     }
+    if (tmpBuf.len == 0) {
+        PORT_SetError(SSL_ERROR_RX_MALFORMED_ECH_CONFIG);
+        goto loser;
+    }
     rv = SECITEM_MakeItem(NULL, &contents.publicKey, (PRUint8 *)tmpBuf.buf, tmpBuf.len);
     if (rv != SECSuccess) {
         goto loser;
@@ -1015,8 +1019,8 @@ tls13_ServerMakeChOuterAAD(sslSocket *ss, const PRUint8 *outerCh, unsigned int o
 {
     SECStatus rv;
     sslBuffer aad = SSL_BUFFER_EMPTY;
-    const unsigned int echPayloadLen = ss->xtnData.ech->innerCh.len;               
-    const unsigned int echPayloadOffset = ss->xtnData.ech->payloadStart - outerCh; 
+    const unsigned int echPayloadLen = ss->xtnData.ech->innerCh.len;                 
+    const unsigned int echPayloadOffset = ss->xtnData.msg.echPayloadStart - outerCh; 
 
     PORT_Assert(outerChLen > echPayloadLen);
     PORT_Assert(echPayloadOffset + echPayloadLen <= outerChLen);
@@ -1948,9 +1952,9 @@ tls13_ComputeEchHelloRetryTranscript(sslSocket *ss, const PRUint8 *sh, unsigned 
 
 
 
-        PORT_Assert(ss->xtnData.ech->hrrConfirmation > sh);
-        PORT_Assert(ss->xtnData.ech->hrrConfirmation < sh + shLen);
-        absEchOffset = ss->xtnData.ech->hrrConfirmation - sh;
+        PORT_Assert(ss->xtnData.msg.echHrrConfirmation > sh);
+        PORT_Assert(ss->xtnData.msg.echHrrConfirmation < sh + shLen);
+        absEchOffset = ss->xtnData.msg.echHrrConfirmation - sh;
     }
     PR_ASSERT(tls13_Debug_CheckXtnBegins(sh + absEchOffset - 4, ssl_tls13_encrypted_client_hello_xtn));
     
@@ -2423,7 +2427,7 @@ tls13_MaybeHandleEchSignal(sslSocket *ss, const PRUint8 *sh, PRUint32 shLen, PRB
 
     if (isHrr) {
         if (ss->xtnData.ech) {
-            signal = ss->xtnData.ech->hrrConfirmation;
+            signal = ss->xtnData.msg.echHrrConfirmation;
         } else {
             SSL_TRC(50, ("%d: TLS13[%d]: client did not receive ECH Xtn from Server HRR",
                          SSL_GETPID(), ss->fd));

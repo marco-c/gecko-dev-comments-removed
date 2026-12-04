@@ -1143,10 +1143,16 @@ TEST_F(TlsConnectDatagram13, ZeroRttShortReadDtls) {
 
 
 TEST_F(TlsConnectStreamTls13, TimePassesByDefault) {
+  auto UseDefaultClock = [this]() {
+    EXPECT_EQ(SECSuccess, SSL_SetTimeFunc(client_->ssl_fd(), nullptr, nullptr));
+    EXPECT_EQ(SECSuccess, SSL_SetTimeFunc(server_->ssl_fd(), nullptr, nullptr));
+  };
+  
   
   
   client_->EnsureTlsSetup();
   server_->EnsureTlsSetup();
+  UseDefaultClock();
   
   client_->StartConnect();
   server_->StartConnect();
@@ -1172,6 +1178,7 @@ TEST_F(TlsConnectStreamTls13, TimePassesByDefault) {
   Reset();
   client_->EnsureTlsSetup();
   server_->EnsureTlsSetup();
+  UseDefaultClock();
   client_->StartConnect();
   server_->StartConnect();
 

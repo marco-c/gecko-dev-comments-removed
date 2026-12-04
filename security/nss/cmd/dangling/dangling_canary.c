@@ -39,7 +39,8 @@ main(void)
         if (!p) {
             return 2;
         }
-        p[0] = (char)i;
+        
+        ((volatile char *)p)[0] = (char)i;
         free(p);
     }
 
