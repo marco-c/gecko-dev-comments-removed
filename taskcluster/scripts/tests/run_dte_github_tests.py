@@ -16,6 +16,10 @@ POLL_INTERVAL = 60
 POLL_TIMEOUT = int(os.environ.get("POLL_TIMEOUT", "3600"))
 
 
+RUN_LOOKUP_GRACE = 300
+RUN_LOOKUP_INTERVAL = 10
+
+
 @functools.lru_cache
 def get_session():
     """A requests Session that retries on transient server errors."""
@@ -50,10 +54,18 @@ async def poller(url, condition={"status": "completed"}):
     """
     Poll the GHA endpoint until the run reaches the given condition.
     """
-    deadline = time.monotonic() + POLL_TIMEOUT
+    start = time.monotonic()
+    deadline = start + POLL_TIMEOUT
+    seen = False
     while True:
         resp = get_session().get(url=url, headers=build_headers(), timeout=30)
+        in_grace = not seen and time.monotonic() - start < RUN_LOOKUP_GRACE
+        if resp.status_code == 404 and in_grace:
+            print(f"Run not visible yet at {url}, retrying in {RUN_LOOKUP_INTERVAL}s")
+            await asyncio.sleep(RUN_LOOKUP_INTERVAL)
+            continue
         resp.raise_for_status()
+        seen = True
         payload = resp.json()
         if payload == payload | condition:
             print(f"Condition reached: {condition}")
