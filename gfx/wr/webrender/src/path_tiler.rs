@@ -129,6 +129,25 @@ fn to_fixed(coord: f32) -> i32 {
 
 
 
+
+
+
+#[inline(always)]
+fn fast_round(v: f32) -> f32 {
+    const MAGIC: f32 = 12582912.0;
+    (v + MAGIC) - MAGIC
+}
+
+
+#[inline(always)]
+fn snap_to_edge_grid(p: DevicePoint) -> DevicePoint {
+    const STEPS: f32 = EDGE_STEPS_PER_PIXEL as f32;
+    point2(fast_round(p.x * STEPS) / STEPS, fast_round(p.y * STEPS) / STEPS)
+}
+
+
+
+
 #[inline(always)]
 fn encode_edge_coord_f32(units: f32) -> u8 {
     (units * (MAX_EDGE_COORD as f32 / UNITS_PER_TILE_F32) + 0.5).min(MAX_EDGE_COORD as f32) as u8
@@ -703,8 +722,16 @@ impl PathTiler {
     
     
     fn bin_line(&mut self, from: DevicePoint, to: DevicePoint) {
+        
+        
+        
+        
+        
+        let from = snap_to_edge_grid(from);
+        let to = snap_to_edge_grid(to);
+
         if !self.cull_segments {
-            self.tile_segment_f32(from, to);
+            self.tile_segment_f32(from, to, false);
             return;
         }
 
@@ -716,13 +743,18 @@ impl PathTiler {
         let inside = from.x >= x_min && from.x <= x_max && to.x >= x_min && to.x <= x_max
             && from.y >= y_min && from.y <= y_max && to.y >= y_min && to.y <= y_max;
         if inside {
-            self.tile_segment_f32(from, to);
+            self.tile_segment_f32(from, to, false);
             return;
         }
 
         if !(from.x.is_finite() && from.y.is_finite() && to.x.is_finite() && to.y.is_finite()) {
             return;
         }
+
+        
+        
+        let reversed = (from.y, from.x) > (to.y, to.x);
+        let (from, to) = if reversed { (to, from) } else { (from, to) };
 
         let (mut a, mut b) = (from, to);
 
@@ -754,44 +786,48 @@ impl PathTiler {
 
         
         if a.x.max(b.x) < x_min {
-            self.tile_segment_f32(point2(x_min, a.y), point2(x_min, b.y));
+            self.tile_segment_f32(point2(x_min, a.y), point2(x_min, b.y), reversed);
             return;
         }
         if a.x < x_min || b.x < x_min {
             let t = (x_min - a.x) / (b.x - a.x);
             let p = point2(x_min, a.y + (b.y - a.y) * t);
             if a.x < x_min {
-                self.tile_segment_f32(point2(x_min, a.y), p);
+                self.tile_segment_f32(point2(x_min, a.y), p, reversed);
                 a = p;
             } else {
-                self.tile_segment_f32(p, point2(x_min, b.y));
+                self.tile_segment_f32(p, point2(x_min, b.y), reversed);
                 b = p;
             }
         }
 
-        self.tile_segment_f32(a, b);
+        self.tile_segment_f32(a, b, reversed);
     }
 
     #[inline]
-    fn tile_segment_f32(&mut self, from: DevicePoint, to: DevicePoint) {
+    fn tile_segment_f32(&mut self, from: DevicePoint, to: DevicePoint, reversed: bool) {
         self.tile_segment(
             from, to,
             to_fixed(from.x), to_fixed(from.y),
             to_fixed(to.x), to_fixed(to.y),
+            reversed,
         );
     }
 
+    
+    
     fn tile_segment(
         &mut self,
-        from: DevicePoint,
-        to: DevicePoint,
+        mut from: DevicePoint,
+        mut to: DevicePoint,
         from_i32_x: i32, from_i32_y: i32,
         to_i32_x: i32, to_i32_y: i32,
+        mut reversed: bool,
     ) {
         let mut src_tx = from_i32_x >> LOCAL_COORD_BITS;
         let mut src_ty = from_i32_y >> LOCAL_COORD_BITS;
-        let dst_tx = to_i32_x >> LOCAL_COORD_BITS;
-        let dst_ty = to_i32_y >> LOCAL_COORD_BITS;
+        let mut dst_tx = to_i32_x >> LOCAL_COORD_BITS;
+        let mut dst_ty = to_i32_y >> LOCAL_COORD_BITS;
 
         
         
@@ -816,12 +852,26 @@ impl PathTiler {
                 let local_y0 = encode_edge_coord_f32(from.y * COORD_SCALE - offset_y);
                 let local_x1 = encode_edge_coord_f32(to.x * COORD_SCALE - offset_x);
                 let local_y1 = encode_edge_coord_f32(to.y * COORD_SCALE - offset_y);
-                self.events.push(Event::edge(
+                self.events.push(Event::oriented_edge(
                     src_tx as u16, src_ty as u16,
                     [local_x0, local_y0, local_x1, local_y1],
+                    reversed,
                 ));
             }
             return;
+        }
+
+        
+        
+        
+        
+        
+        
+        if (from_i32_y, from_i32_x) > (to_i32_y, to_i32_x) {
+            std::mem::swap(&mut from, &mut to);
+            std::mem::swap(&mut src_tx, &mut dst_tx);
+            std::mem::swap(&mut src_ty, &mut dst_ty);
+            reversed = !reversed;
         }
 
         
@@ -844,10 +894,10 @@ impl PathTiler {
         let dx_dy = dx / dy;
         let dy_dx = 1.0 / dx_dy;
 
+        
+        debug_assert!(dst_ty >= src_ty);
         let x_step = (dst_tx - src_tx).signum();
-        let y_step = (dst_ty - src_ty).signum();
         let h_tile_side = x_step.max(0);
-        let v_tile_side = y_step.max(0);
 
         let mut v_x0 = from.x;
         let mut v_y0 = from.y;
@@ -864,7 +914,7 @@ impl PathTiler {
                 v_x1 = to.x;
                 h_dst_tx = dst_tx;
             } else {
-                v_y1 = (ty + v_tile_side) as f32 * TILE_SIZE_F32;
+                v_y1 = (ty + 1) as f32 * TILE_SIZE_F32;
                 
                 
                 
@@ -880,10 +930,9 @@ impl PathTiler {
 
             
             if ty != src_ty {
-                let positive = ty > src_ty;
-                let row = ty + (!positive) as i32;
+                let row = ty;
                 if row >= self.scissor_tiles.min.y && row < self.scissor_tiles.max.y && tx + 1 < self.scissor_tiles.max.x {
-                    self.events.push(Event::backdrop((tx + 1).max(scissor_min_tx) as u16, row as u16, positive));
+                    self.events.push(Event::backdrop((tx + 1).max(scissor_min_tx) as u16, row as u16, !reversed));
                 }
                 src_ty = ty;
             }
@@ -918,9 +967,10 @@ impl PathTiler {
                         let local_y1 = encode_edge_coord_f32((h_y1 * COORD_SCALE) - offset_y);
 
                         debug_assert!(tx < self.scissor_tiles.max.x);
-                        self.events.push(Event::edge(
+                        self.events.push(Event::oriented_edge(
                             tx as u16, ty as u16,
-                            [local_x0, local_y0, local_x1, local_y1]
+                            [local_x0, local_y0, local_x1, local_y1],
+                            reversed,
                         ));
                     }
 
@@ -934,7 +984,7 @@ impl PathTiler {
                         let aux_occluded = aux_tx < self.scissor_tiles.min.x || aux_tx >= self.scissor_tiles.max.x;
 
                         if !aux_occluded {
-                            let (y0, y1) = if tx < src_tx {
+                            let (y0, y1) = if (tx < src_tx) ^ reversed {
                                 (local_y0, MAX_EDGE_COORD)
                             } else {
                                 (MAX_EDGE_COORD, local_y0)
@@ -964,7 +1014,7 @@ impl PathTiler {
             if ty == dst_ty {
                 break;
             }
-            ty += y_step;
+            ty += 1;
         }
     }
 
@@ -1244,6 +1294,16 @@ impl Event {
         Event((key << 32) | u32::from_ne_bytes(edge) as u64)
     }
 
+    
+    
+    
+    #[inline(always)]
+    fn oriented_edge(tx: u16, ty: u16, edge: [u8; 4], reversed: bool) -> Self {
+        let key = 1 | ((tx as u64) << 1) | ((ty as u64) << 11);
+        let payload = u32::from_ne_bytes(edge).rotate_left(16 * reversed as u32);
+        Event((key << 32) | payload as u64)
+    }
+
     fn backdrop(tx: u16, ty: u16, positive: bool) -> Self {
         let key = ((tx as u64) << 1) | ((ty as u64) << 11);
         Event((key << 32) | positive as u64)
@@ -1304,4 +1364,124 @@ fn event() {
     let mut v = vec![e3, e2, e1, b2, b1];
     v.sort_unstable();
     assert_eq!(v, vec![b1, e1, b2, e2, e3]);
+}
+
+#[test]
+fn fast_round_matches_round_ties_even() {
+    for v in [0.0, 0.4, 0.5, 0.6, 1.5, 2.5, -0.5, -1.5, -2.7, 1234.49, 4194303.5, -4194303.5] {
+        assert_eq!(fast_round(v), v.round_ties_even(), "{}", v);
+    }
+    assert!(fast_round(f32::NAN).is_nan());
+    assert_eq!(fast_round(f32::INFINITY), f32::INFINITY);
+    assert_eq!(fast_round(f32::NEG_INFINITY), f32::NEG_INFINITY);
+}
+
+#[test]
+fn oriented_edge_event() {
+    let edge = [1, 2, 3, 4];
+    assert_eq!(Event::oriented_edge(5, 6, edge, false), Event::edge(5, 6, edge));
+    assert_eq!(Event::oriented_edge(5, 6, edge, true), Event::edge(5, 6, [3, 4, 1, 2]));
+}
+
+
+
+
+#[cfg(test)]
+fn signed_edges(tiler: &PathTiler) -> std::collections::BTreeMap<(u16, u16, [u8; 4]), i32> {
+    let mut counts = std::collections::BTreeMap::new();
+    for evt in &tiler.events {
+        let t = evt.tile();
+        if !evt.is_edge() {
+            let sign = if evt.payload() != 0 { 1 } else { -1 };
+            *counts.entry((t.x, t.y, [255; 4])).or_insert(0) += sign;
+            continue;
+        }
+        let e = evt.payload().to_ne_bytes();
+        if e[1] == e[3] {
+            continue;
+        }
+        let (key, sign) = if (e[1], e[0]) < (e[3], e[2]) {
+            (e, 1)
+        } else {
+            ([e[2], e[3], e[0], e[1]], -1)
+        };
+        *counts.entry((t.x, t.y, key)).or_insert(0) += sign;
+    }
+    counts.retain(|_, c| *c != 0);
+    counts
+}
+
+
+
+
+#[test]
+fn zero_area_edge_in_circle() {
+    use api::PathBuilder;
+    let p = |x: f32, y: f32| LayoutPoint::new(x, y);
+    let circle = |b: &mut PathBuilder| {
+        b.cubic_bezier_to(p(301.0, 233.84273), p(233.84271, 301.0), p(151.0, 301.0));
+        b.cubic_bezier_to(p(68.15727, 301.0), p(1.0, 233.84271), p(1.0, 150.99998));
+        b.cubic_bezier_to(p(1.0000153, 68.15729), p(68.15729, 1.0), p(151.0, 1.0));
+        b.cubic_bezier_to(p(233.84271, 1.0), p(300.99997, 68.15726), p(301.0, 150.99995));
+        b.end(true);
+    };
+    let mut with_edge = PathBuilder::new();
+    with_edge.begin(p(1.0, 1.0));
+    with_edge.line_to(p(301.0, 151.0));
+    circle(&mut with_edge);
+    let with_edge = with_edge.build();
+    let mut reference = PathBuilder::new();
+    reference.begin(p(301.0, 151.0));
+    circle(&mut reference);
+    let reference = reference.build();
+
+    let mut failures = Vec::new();
+    for (tx, ty) in [(-1.0, -1.0), (0.0, 0.0), (1.0, 1.0), (149.0, 126.0)] {
+        let transform = Transform2D::translation(tx, ty);
+        let tile = |path: &Path| {
+            let mut tiler = PathTiler::new();
+            tiler.begin_target(DeviceIntRect::from_size(DeviceIntSize::new(302, 302)));
+            tiler.cull_segments = true;
+            tiler.tile_path_2d(path, &transform);
+            signed_edges(&tiler)
+        };
+        let a = tile(&with_edge);
+        let b = tile(&reference);
+        let only_a: Vec<_> = a.iter().filter(|(k, v)| b.get(k) != Some(v)).collect();
+        let only_b: Vec<_> = b.iter().filter(|(k, v)| a.get(k) != Some(v)).collect();
+        if !only_a.is_empty() || !only_b.is_empty() {
+            failures.push(format!("offset ({}, {}): with edge: {:?}\nreference: {:?}", tx, ty, only_a, only_b));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+
+
+#[test]
+fn reversed_segments_cancel() {
+    let mut seed: u32 = 1;
+    let mut random = move || {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        (seed >> 8) as f32 / (1 << 24) as f32
+    };
+    for cull_segments in [false, true] {
+        let mut tiler = PathTiler::new();
+        tiler.begin_target(DeviceIntRect::from_size(DeviceIntSize::new(512, 512)));
+        tiler.set_scissor_rect(DeviceIntRect::new(point2(37, 21), point2(450, 470)));
+        tiler.cull_segments = cull_segments;
+        let range = if cull_segments { (-100.0, 600.0) } else { (40.0, 440.0) };
+        for _ in 0..2000 {
+            let mut p = || point2(
+                range.0 + random() * (range.1 - range.0),
+                range.0 + random() * (range.1 - range.0),
+            );
+            let a = p();
+            let b = p();
+            tiler.bin_line(a, b);
+            tiler.bin_line(b, a);
+        }
+        let remaining = signed_edges(&tiler);
+        assert!(remaining.is_empty(), "cull_segments {}: {:?}", cull_segments, remaining);
+    }
 }
