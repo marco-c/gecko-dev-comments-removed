@@ -28,7 +28,7 @@ import sys
 from argparse import ArgumentParser
 from itertools import chain
 from pathlib import Path
-from typing import Any, NamedTuple, Union
+from typing import Any, NamedTuple
 from urllib.parse import urlparse
 
 import jsonschema
@@ -48,15 +48,17 @@ class SchemaDefinition(NamedTuple):
     message_types: dict[str, Path]
 
     
+    bundle_common: bool
+
     
-    
-    
-    
-    bundle_common: Union[bool, list[str]]
+    bundle_screen: bool
 
     
     test_corpus: dict[str, Path]
 
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+TOPSRCDIR = SCRIPT_DIR.parents[4]
 
 SCHEMA_DIR = Path("..", "templates")
 
@@ -102,6 +104,7 @@ SCHEMAS = [
             ),
         },
         bundle_common=True,
+        bundle_screen=True,
         test_corpus={
             "ReachExperiments": Path("corpus", "ReachExperiments.messages.json"),
             
@@ -123,6 +126,7 @@ SCHEMAS = [
             ),
         },
         bundle_common=True,
+        bundle_screen=False,
         
         test_corpus={
             
@@ -135,6 +139,14 @@ SCHEMAS = [
 
 COMMON_SCHEMA_NAME = "FxMSCommon.schema.json"
 COMMON_SCHEMA_PATH = Path(COMMON_SCHEMA_NAME)
+
+SCREEN_SCHEMA_NAME = "MultiStageProtonScreenSchemas.json"
+SCREEN_SCHEMA_PATH = (
+    TOPSRCDIR
+    / "toolkit/components/messaging-system/schemas/MultiStageProtonScreenSchemas"
+    / SCREEN_SCHEMA_NAME
+)
+SCREEN_DEF_NAME = "MultiStageProtonScreen"
 
 
 class NestedRefResolver(jsonschema.RefResolver):
@@ -180,21 +192,31 @@ def patch_schema(schema, bundled_id, schema_id=None):
     nor does it support bundled schemas. We rewrite the schema so that all
     relative refs are transformed into absolute refs via the schema's `$id`.
 
-    Additionally, we merge in the contents of FxMSCommon.schema.json, so all
-    refs relative to that schema will be transformed to become relative to this
-    schema.
+    Additionally, we merge in the contents of FxMSCommon.schema.json and
+    MultiStageProtonScreenSchemas.json, so all refs relative to those schemas
+    will be transformed to become relative to this schema
 
     See-also: https://github.com/python-jsonschema/jsonschema/issues/313
     """
     if schema_id is None:
         schema_id = schema["$id"]
 
+    
+    rewrite_prefixes = {
+        f"/{COMMON_SCHEMA_NAME}": "",
+        f"/{SCREEN_SCHEMA_NAME}": f"/$defs/{SCREEN_DEF_NAME}",
+    }
+
     def patch_ref(ref):
         uri = urlparse(ref)
         if uri.scheme == "" and uri.netloc == "" and uri.path == "" and uri.fragment:
-            return f"{schema_id}#{uri.fragment}"
-        if (uri.scheme, uri.path) == ("file", f"/{COMMON_SCHEMA_NAME}"):
-            return f"{bundled_id}#{uri.fragment}"
+            ref = f"{schema_id}#{uri.fragment}"
+            uri = urlparse(ref)
+        if (
+            uri.scheme == "file"
+            and (prefix := rewrite_prefixes.get(uri.path)) is not None
+        ):
+            return f"{bundled_id}#{prefix}{uri.fragment}"
         return ref
 
     for node in iter_refs(schema):
@@ -236,6 +258,7 @@ def bundle_schema(schema_def: SchemaDefinition):
     
     
     
+    
     defs = {
         name: patch_schema(read_schema(path), bundled_id=schema_def.schema_id)
         for name, path in schema_def.message_types.items()
@@ -243,13 +266,6 @@ def bundle_schema(schema_def: SchemaDefinition):
 
     
     if schema_def.bundle_common:
-
-        def dfn_filter(name):
-            if schema_def.bundle_common is True:
-                return True
-
-            return name in schema_def.bundle_common
-
         common_schema = patch_schema(
             read_schema(COMMON_SCHEMA_PATH),
             bundled_id=schema_def.schema_id,
@@ -258,11 +274,17 @@ def bundle_schema(schema_def: SchemaDefinition):
 
         
         
-        defs.update({
-            name: dfn
-            for name, dfn in common_schema["$defs"].items()
-            if dfn_filter(name)
-        })
+        defs.update(common_schema["$defs"])
+
+    
+    
+    if schema_def.bundle_screen:
+        screen_schema = patch_schema(
+            read_schema(SCREEN_SCHEMA_PATH), bundled_id=schema_def.schema_id
+        )
+        del screen_schema["$schema"]
+        del screen_schema["$id"]
+        defs[SCREEN_DEF_NAME] = screen_schema
 
     
     
