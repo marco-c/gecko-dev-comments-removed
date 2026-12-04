@@ -770,7 +770,7 @@ export class RemoteSettingsClient extends EventEmitter {
         try {
           const imported = await this._importJSONDump();
           // The worker only returns an integer. List the imported records to build the sync event.
-          if (imported > 0) {
+          if (imported >= 0) {
             lazy.console.debug(
               `${this.identifier} ${imported} records loaded from JSON dump`
             );
@@ -1020,7 +1020,7 @@ export class RemoteSettingsClient extends EventEmitter {
     if (/Timeout/.test(e.message)) {
       return new RemoteSettingsClient.TimeoutError(e);
     }
-    if (/HTTP 5??/.test(e.message)) {
+    if (/HTTP 5\d\d/.test(e.message)) {
       return new RemoteSettingsClient.BackendError(e);
     }
     if (/Backoff/.test(e.message)) {
@@ -1114,6 +1114,8 @@ export class RemoteSettingsClient extends EventEmitter {
 
     // Merge remote records with local ones and serialize as canonical JSON.
     const serialized = await lazy.RemoteSettingsWorker.canonicalStringify(
+      this.bucketName,
+      this.collectionName,
       records,
       timestamp
     );
@@ -1146,6 +1148,9 @@ export class RemoteSettingsClient extends EventEmitter {
         return;
       }
       // Try next signature.
+      lazy.console.debug(
+        `${this.identifier}, signature verification failed. Try next.`
+      );
       thrownErrors.push(
         new InvalidSignatureError(this.identifier, x5u, this.signerName)
       );
