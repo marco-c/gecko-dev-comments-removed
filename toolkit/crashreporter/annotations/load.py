@@ -3,6 +3,7 @@
 
 
 import sys
+from itertools import chain
 from os import path
 
 import yaml
@@ -22,18 +23,45 @@ def sort_annotations(annotations):
 
 
 
+
 def camel_to_snake(s):
+    
+    
+    
     if s.islower():
         return s
-    lowers = [c.islower() or c.isnumeric() for c in s] + [False]
-    words = []
-    last = 0
-    for i in range(1, len(s)):
-        if not lowers[i] and (lowers[i - 1] or lowers[i + 1]):
-            words.append(s[last:i])
-            last = i
-    words.append(s[last:])
-    return "_".join(words).lower()
+
+    def cased_upper(s):
+        if s.isupper():
+            return True
+        elif s.islower():
+            return False
+        else:
+            return None
+
+    def split_by_case(s):
+        uppers = [cased_upper(c) for c in s] + [None]
+        last = 0
+        for i in range(1, len(s)):
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            if uppers[i] and (not uppers[i - 1] or uppers[i + 1] == False):  
+                yield s[last:i]
+                last = i
+        yield s[last:]
+
+    
+    
+    return "_".join(
+        chain.from_iterable(split_by_case(part) for part in s.split("_"))
+    ).lower()
 
 
 class AnnotationValidator:
