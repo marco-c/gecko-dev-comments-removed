@@ -238,6 +238,8 @@ class NativeLayerWayland : public NativeLayer {
   bool IsMapped();
   bool IsVisible();
   bool Map(widget::WaylandSurfaceLock& aParentWaylandSurfaceLock);
+  
+  void MapRestored();
   void Unmap();
 
   void UpdateOnMainThread();
