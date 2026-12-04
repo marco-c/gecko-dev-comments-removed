@@ -370,13 +370,15 @@ RefPtr<MediaDeviceSetRefCnt> MediaDevices::FilterExposedDevices(
       
       if (!seenKinds.Contains(MediaDeviceKind::Audioinput)) {
         fakeEngine->EnumerateDevices(MediaSourceEnum::Microphone,
-                                     MediaSinkEnum::Other, fakeDevices);
+                                     MediaSinkEnum::Other,
+                                      false, fakeDevices);
         exposed->InsertElementAt(0, fakeDevices->LastElement());
       }
       
       if (!seenKinds.Contains(MediaDeviceKind::Videoinput)) {
         fakeEngine->EnumerateDevices(MediaSourceEnum::Camera,
-                                     MediaSinkEnum::Other, fakeDevices);
+                                     MediaSinkEnum::Other,
+                                      false, fakeDevices);
         exposed->InsertElementAt(1, fakeDevices->LastElement());
       }
       

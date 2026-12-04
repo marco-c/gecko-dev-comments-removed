@@ -23,7 +23,7 @@ class MediaEngineWebRTC : public MediaEngine {
   
   void Shutdown() override;
 
-  void EnumerateDevices(dom::MediaSourceEnum, MediaSinkEnum,
+  void EnumerateDevices(dom::MediaSourceEnum, MediaSinkEnum, bool,
                         nsTArray<RefPtr<MediaDevice>>*) override;
   void InvalidateDesktopCaptureDeviceCache(dom::MediaSourceEnum) override;
   RefPtr<MediaEngineSource> CreateSource(const MediaDevice* aDevice) override;

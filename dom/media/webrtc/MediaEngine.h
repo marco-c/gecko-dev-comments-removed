@@ -41,7 +41,10 @@ class MediaEngine {
 
 
 
+
+
   virtual void EnumerateDevices(dom::MediaSourceEnum, MediaSinkEnum,
+                                bool aChromeCaller,
                                 nsTArray<RefPtr<MediaDevice>>*) = 0;
 
   virtual void InvalidateDesktopCaptureDeviceCache(dom::MediaSourceEnum) = 0;
