@@ -254,8 +254,12 @@ describe("Monitor panel create view", () => {
 
 
 
+
 async function openCreateView(contents) {
-  contents.shadowRoot.querySelector(".monitor-footer-row").click();
+  const create =
+    contents.shadowRoot.querySelector(".monitor-empty-watch") ??
+    contents.shadowRoot.querySelector(".monitor-footer-row");
+  create.click();
   await contents.updateComplete;
   const form = contents.shadowRoot.querySelector("agent-monitor-item");
   await form?.updateComplete;
