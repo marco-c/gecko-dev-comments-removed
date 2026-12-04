@@ -559,8 +559,11 @@ class CacheRescan(QuotaTestCase):
                 self.marionette.clear_pref(pref)
             
             
+            
             with self.marionette.using_context(self.marionette.CONTEXT_CHROME):
-                self.marionette.execute_script("Services.prefs.savePrefFile(null);")
+                self.marionette.execute_script(
+                    'Services.prefs.savePrefFile(Services.dirsvc.get("PrefF", Ci.nsIFile));'
+                )
 
     @contextmanager
     def _stopped_browser(self, in_app=True):
