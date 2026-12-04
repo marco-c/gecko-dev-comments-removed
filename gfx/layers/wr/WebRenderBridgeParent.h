@@ -457,6 +457,9 @@ class WebRenderBridgeParent final : public PWebRenderBridgeParent,
   wr::Epoch GetNextWrEpoch();
   
   
+  void RegisterPipeline();
+  
+  
   
   
   void RollbackWrEpoch();
@@ -552,6 +555,9 @@ class WebRenderBridgeParent final : public PWebRenderBridgeParent,
   std::deque<PendingTransactionId> mPendingTransactionIds;
   std::queue<CompositorAnimationIdsForEpoch> mCompositorAnimationsToDelete;
   wr::Epoch mWrEpoch{0};
+  
+  
+  uint64_t mPipelineGeneration = 0;
   CompositionOpportunityId mCompositionOpportunityId;
   nsCString mInitError;
 
