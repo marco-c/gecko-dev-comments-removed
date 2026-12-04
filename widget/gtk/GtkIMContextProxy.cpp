@@ -7,7 +7,6 @@
 #include <gtk/gtk.h>
 
 #include "IMContextWrapper.h"
-#include "PangoAttrProxy.h"
 #include "mozilla/AutoRestore.h"
 #include "nsWindow.h"
 
@@ -85,7 +84,7 @@ const char* GtkIMContextProxy::GetContextId() const {
 }
 
 void GtkIMContextProxy::GetPreeditString(
-    nsACString& aPreeditString, PangoAttrListProxy* aAttrs ,
+    nsACString& aPreeditString, PangoAttrList** aAttrs ,
     int32_t* aCursorPos ) const {
   ASSUME_NO_SCRIPT_TO_RUN
   gchar* preeditString = nullptr;
@@ -99,7 +98,7 @@ void GtkIMContextProxy::GetPreeditString(
     aPreeditString.Truncate();
   }
   if (aAttrs) {
-    *aAttrs = PangoAttrListProxy(feedbackList);
+    *aAttrs = feedbackList;
   } else {
     pango_attr_list_unref(feedbackList);
   }
