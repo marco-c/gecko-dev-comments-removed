@@ -219,6 +219,8 @@ static void NormalizePartitionKey(nsString& partitionKey) {
   
   
   
+  
+  
   Tokenizer16 tokenizer(partitionKey, nullptr, u".-_");
   if (!tokenizer.CheckChar(u'(')) {
     return;
@@ -233,6 +235,9 @@ static void NormalizePartitionKey(nsString& partitionKey) {
   nsString host;
   if (!tokenizer.ReadWord(host)) {
     return;
+  }
+  while (host.Length() > 0 && host.Last() == u'.') {
+    host.Truncate(host.Length() - 1);
   }
   partitionKey.Assign(u"(https,");
   partitionKey.Append(host);
