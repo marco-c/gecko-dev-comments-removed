@@ -1256,6 +1256,10 @@ nsresult nsObjectLoadingContent::LoadObject(bool aNotify, bool aForceLoad,
         rv = NS_ERROR_FAILURE;
         break;
       }
+      
+      
+      
+      RefreshPermissionsPolicy();
 
       
       
@@ -1772,14 +1776,6 @@ nsObjectLoadingContent::UpgradeLoadToDocument(
   if (!bc) {
     return NS_ERROR_FAILURE;
   }
-
-  
-  
-  
-  
-  
-  
-  RefreshPermissionsPolicy();
 
   bc.forget(aBrowsingContext);
   return NS_OK;
