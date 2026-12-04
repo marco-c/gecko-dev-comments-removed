@@ -51,6 +51,15 @@ interface MozFindbar extends XULElement {
 interface MozToolbarbutton extends XULElement {
   readonly menupopup: XULPopupElement | null;
   readonly icon: Element | null;
+  readonly iconImage: Element | null;
+  disabled: boolean;
+}
+
+
+
+
+
+interface MozMenuItemBase extends XULElement {
   disabled: boolean;
 }
 
@@ -60,6 +69,14 @@ interface MozCheckbox extends HTMLElement {
   label: string;
   iconSrc: string;
   checked: boolean;
+}
+
+
+
+interface MozVisualPicker extends HTMLElement {
+  name: string;
+  value: string | null;
+  disabled: boolean;
 }
 
 
