@@ -5,161 +5,147 @@
 
 
 
-var gBrowserThumbnails = {
-  
-
-
-  PREF_DISK_CACHE_SSL: "browser.cache.disk_cache_ssl",
-
-  _captureDelayMS: 1000,
+class BrowserThumbnails {
+  static #captureDelayMS = 1000;
 
   
 
 
-  _sslDiskCacheEnabled: null,
+  #timeouts = null;
 
   
 
 
-  _timeouts: null,
+  #topSiteURLsRefreshTimer = null;
 
   
 
 
-  _topSiteURLsRefreshTimer: null,
+  static #tabEvents = ["TabClose", "TabSelect"];
+
+  #window;
 
   
 
 
-  _tabEvents: ["TabClose", "TabSelect"],
 
-  init: function Thumbnails_init() {
-    gBrowser.addTabsProgressListener(this);
-    Services.prefs.addObserver(this.PREF_DISK_CACHE_SSL, this);
-
-    this._sslDiskCacheEnabled = Services.prefs.getBoolPref(
-      this.PREF_DISK_CACHE_SSL
+  constructor(window) {
+    this.#window = window;
+    ChromeUtils.defineLazyGetter(this, "_topSiteURLs", () =>
+      this.#getTopSiteURLs()
     );
+  }
 
-    this._tabEvents.forEach(function (aEvent) {
+  init() {
+    let { gBrowser } = this.#window;
+    gBrowser.addTabsProgressListener(this);
+
+    BrowserThumbnails.#tabEvents.forEach(function (aEvent) {
       gBrowser.tabContainer.addEventListener(aEvent, this);
     }, this);
 
-    this._timeouts = new WeakMap();
-  },
+    this.#timeouts = new WeakMap();
+  }
 
-  uninit: function Thumbnails_uninit() {
+  uninit() {
+    let { gBrowser } = this.#window;
     gBrowser.removeTabsProgressListener(this);
-    Services.prefs.removeObserver(this.PREF_DISK_CACHE_SSL, this);
 
-    if (this._topSiteURLsRefreshTimer) {
-      this._topSiteURLsRefreshTimer.cancel();
-      this._topSiteURLsRefreshTimer = null;
+    if (this.#topSiteURLsRefreshTimer) {
+      this.#topSiteURLsRefreshTimer.cancel();
+      this.#topSiteURLsRefreshTimer = null;
     }
 
-    this._tabEvents.forEach(function (aEvent) {
+    BrowserThumbnails.#tabEvents.forEach(function (aEvent) {
       gBrowser.tabContainer.removeEventListener(aEvent, this);
     }, this);
-  },
+  }
 
-  handleEvent: function Thumbnails_handleEvent(aEvent) {
+  handleEvent(aEvent) {
     switch (aEvent.type) {
       case "scroll": {
         let browser = aEvent.currentTarget;
-        if (this._timeouts.has(browser)) {
-          this._delayedCapture(browser);
+        if (this.#timeouts.has(browser)) {
+          this.#delayedCapture(browser);
         }
         break;
       }
       case "TabSelect":
-        this._delayedCapture(aEvent.target.linkedBrowser);
+        this.#delayedCapture(aEvent.target.linkedBrowser);
         break;
       case "TabClose": {
-        this._cancelDelayedCapture(aEvent.target.linkedBrowser);
+        this.#cancelDelayedCapture(aEvent.target.linkedBrowser);
         break;
       }
     }
-  },
+  }
 
-  observe: function Thumbnails_observe(subject, topic, data) {
-    switch (data) {
-      case this.PREF_DISK_CACHE_SSL:
-        this._sslDiskCacheEnabled = Services.prefs.getBoolPref(
-          this.PREF_DISK_CACHE_SSL
-        );
-        break;
-    }
-  },
-
-  clearTopSiteURLCache: function Thumbnails_clearTopSiteURLCache() {
-    if (this._topSiteURLsRefreshTimer) {
-      this._topSiteURLsRefreshTimer.cancel();
-      this._topSiteURLsRefreshTimer = null;
+  clearTopSiteURLCache() {
+    if (this.#topSiteURLsRefreshTimer) {
+      this.#topSiteURLsRefreshTimer.cancel();
+      this.#topSiteURLsRefreshTimer = null;
     }
     
     delete this._topSiteURLs;
-    ChromeUtils.defineLazyGetter(this, "_topSiteURLs", getTopSiteURLs);
-  },
+    ChromeUtils.defineLazyGetter(this, "_topSiteURLs", () =>
+      this.#getTopSiteURLs()
+    );
+  }
 
-  notify: function Thumbnails_notify() {
-    gBrowserThumbnails._topSiteURLsRefreshTimer = null;
-    gBrowserThumbnails.clearTopSiteURLCache();
-  },
+  notify() {
+    this.#topSiteURLsRefreshTimer = null;
+    this.clearTopSiteURLCache();
+  }
 
   
 
 
-  onStateChange: function Thumbnails_onStateChange(
-    aBrowser,
-    aWebProgress,
-    aRequest,
-    aStateFlags,
-    _aStatus
-  ) {
+  onStateChange(aBrowser, aWebProgress, aRequest, aStateFlags, _aStatus) {
     if (
       aStateFlags & Ci.nsIWebProgressListener.STATE_STOP &&
       aStateFlags & Ci.nsIWebProgressListener.STATE_IS_NETWORK
     ) {
-      this._delayedCapture(aBrowser);
+      this.#delayedCapture(aBrowser);
     }
-  },
+  }
 
-  async _capture(aBrowser) {
+  async #capture(aBrowser) {
     
     const topSites = await this._topSiteURLs;
     if (!aBrowser.currentURI || !topSites.includes(aBrowser.currentURI.spec)) {
       return;
     }
-    if (await this._shouldCapture(aBrowser)) {
+    if (await this.#shouldCapture(aBrowser)) {
       await PageThumbs.captureAndStoreIfStale(aBrowser);
     }
-  },
+  }
 
-  _delayedCapture: function Thumbnails_delayedCapture(aBrowser) {
-    if (this._timeouts.has(aBrowser)) {
-      this._cancelDelayedCallbacks(aBrowser);
+  #delayedCapture(aBrowser) {
+    if (this.#timeouts.has(aBrowser)) {
+      this.#cancelDelayedCallbacks(aBrowser);
     } else {
       aBrowser.addEventListener("scroll", this, true);
     }
 
     let idleCallback = () => {
-      this._cancelDelayedCapture(aBrowser);
-      this._capture(aBrowser);
+      this.#cancelDelayedCapture(aBrowser);
+      this.#capture(aBrowser);
     };
 
     
     
-    let timeoutId = setTimeout(() => {
-      let idleCallbackId = requestIdleCallback(idleCallback, {
-        timeout: this._captureDelayMS * 30,
+    let timeoutId = this.#window.setTimeout(() => {
+      let idleCallbackId = this.#window.requestIdleCallback(idleCallback, {
+        timeout: BrowserThumbnails.#captureDelayMS * 30,
       });
-      this._timeouts.set(aBrowser, { isTimeout: false, id: idleCallbackId });
-    }, this._captureDelayMS);
+      this.#timeouts.set(aBrowser, { isTimeout: false, id: idleCallbackId });
+    }, BrowserThumbnails.#captureDelayMS);
 
-    this._timeouts.set(aBrowser, { isTimeout: true, id: timeoutId });
-  },
+    this.#timeouts.set(aBrowser, { isTimeout: true, id: timeoutId });
+  }
 
-  _shouldCapture: async function Thumbnails_shouldCapture(aBrowser) {
+  async #shouldCapture(aBrowser) {
+    let { gBrowser } = this.#window;
     
     if (
       aBrowser != gBrowser.selectedBrowser ||
@@ -168,59 +154,53 @@ var gBrowserThumbnails = {
       return false;
     }
     return PageThumbs.shouldStoreThumbnail(aBrowser);
-  },
+  }
 
-  _cancelDelayedCapture: function Thumbnails_cancelDelayedCapture(aBrowser) {
-    if (this._timeouts.has(aBrowser)) {
+  #cancelDelayedCapture(aBrowser) {
+    if (this.#timeouts.has(aBrowser)) {
       aBrowser.removeEventListener("scroll", this);
-      this._cancelDelayedCallbacks(aBrowser);
-      this._timeouts.delete(aBrowser);
+      this.#cancelDelayedCallbacks(aBrowser);
+      this.#timeouts.delete(aBrowser);
     }
-  },
+  }
 
-  _cancelDelayedCallbacks: function Thumbnails_cancelDelayedCallbacks(
-    aBrowser
-  ) {
-    let timeoutData = this._timeouts.get(aBrowser);
+  #cancelDelayedCallbacks(aBrowser) {
+    let timeoutData = this.#timeouts.get(aBrowser);
 
     if (timeoutData.isTimeout) {
-      clearTimeout(timeoutData.id);
+      this.#window.clearTimeout(timeoutData.id);
     } else {
       
-      window.cancelIdleCallback(timeoutData.id);
+      this.#window.cancelIdleCallback(timeoutData.id);
     }
-  },
-};
+  }
 
-async function getTopSiteURLs() {
-  
-  
-  
-  gBrowserThumbnails._topSiteURLsRefreshTimer = Cc[
-    "@mozilla.org/timer;1"
-  ].createInstance(Ci.nsITimer);
-  gBrowserThumbnails._topSiteURLsRefreshTimer.initWithCallback(
-    gBrowserThumbnails,
-    60 * 1000,
-    Ci.nsITimer.TYPE_ONE_SHOT
-  );
-  let sites = [];
-  
-  
-  
-  let topSites = await NewTabUtils.activityStreamLinks.getTopSites();
-  sites.push(...topSites.filter(link => !(link.faviconSize >= 96)));
-  sites.push(...NewTabUtils.pinnedLinks.links);
-  return sites.reduce((urls, link) => {
-    if (link) {
-      urls.push(link.url);
-    }
-    return urls;
-  }, []);
+  async #getTopSiteURLs() {
+    
+    
+    
+    this.#topSiteURLsRefreshTimer = Cc["@mozilla.org/timer;1"].createInstance(
+      Ci.nsITimer
+    );
+    this.#topSiteURLsRefreshTimer.initWithCallback(
+      this,
+      60 * 1000,
+      Ci.nsITimer.TYPE_ONE_SHOT
+    );
+    let sites = [];
+    
+    
+    
+    let topSites = await NewTabUtils.activityStreamLinks.getTopSites();
+    sites.push(...topSites.filter(link => !(link.faviconSize >= 96)));
+    sites.push(...NewTabUtils.pinnedLinks.links);
+    return sites.reduce((urls, link) => {
+      if (link) {
+        urls.push(link.url);
+      }
+      return urls;
+    }, []);
+  }
 }
 
-ChromeUtils.defineLazyGetter(
-  gBrowserThumbnails,
-  "_topSiteURLs",
-  getTopSiteURLs
-);
+var gBrowserThumbnails = new BrowserThumbnails(window);
