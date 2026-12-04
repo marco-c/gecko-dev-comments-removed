@@ -3910,6 +3910,9 @@ pref("services.common.log.logger.tokenserverclient", "Debug");
   pref("remote.experimental.dynamicstart.connectionbanner.enabled", true);
 
   
+  pref("remote.experimental.dynamicstart.containerisolation.enabled", true);
+
+  
   
   
   
