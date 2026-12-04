@@ -4930,12 +4930,17 @@ void nsWindow::NativeMoveResize(bool aMoved, bool aResized) {
   
   bool isOrWillBeVisible = mHasReceivedSizeAllocate || mNeedsShow || mIsShown;
   if (!isOrWillBeVisible || IsPopup()) {
+    
+    
+    auto clientRect = frameRect;
+    clientRect.Deflate(mClientMargin);
     if (aResized) {
-      mClientArea.SizeTo(mLastSizeRequest);
+      mClientArea.SizeTo(clientRect.Size());
     }
     if (aMoved) {
-      mClientArea.MoveTo(mLastMoveRequest);
-      NotifyWindowMoved(mClientArea.TopLeft());
+      mClientArea.MoveTo(clientRect.TopLeft());
+      
+      NotifyWindowMoved(frameRect.TopLeft());
     }
     if (aResized) {
       DispatchResized();
