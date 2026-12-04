@@ -5,12 +5,16 @@
 #ifndef mozilla_dom_workers_WorkerThread_h_
 #define mozilla_dom_workers_WorkerThread_h_
 
+#include <memory>
+
 #include "mozilla/AlreadyAddRefed.h"
 #include "mozilla/CondVar.h"
 #include "mozilla/Mutex.h"
 #include "mozilla/RefPtr.h"
+#include "mozilla/TaskDispatcher.h"
 #include "mozilla/dom/SafeRefPtr.h"
 #include "nsISupports.h"
+#include "nsTArray.h"
 #include "nsThread.h"
 #include "nscore.h"
 
@@ -62,6 +66,11 @@ class WorkerThread final : public nsThread {
 
   
   
+  
+  nsTArray<std::unique_ptr<SimpleTaskQueue>> mDirectTaskQueues;
+
+  
+  
   struct ConstructorKey {};
 
  public:
@@ -86,6 +95,14 @@ class WorkerThread final : public nsThread {
                              RefPtr<WorkerRunnable> aWorkerRunnable);
 
   uint32_t RecursionDepth(const WorkerThreadFriendKey& aKey) const;
+
+  void PushDirectTaskQueue(const WorkerThreadFriendKey& aKey);
+
+  
+  
+  void PopDirectTaskQueue(const WorkerThreadFriendKey& aKey);
+
+  NS_DECL_NSIDIRECTTASKDISPATCHER
 
   
   
