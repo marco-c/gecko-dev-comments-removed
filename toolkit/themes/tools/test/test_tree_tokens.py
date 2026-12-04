@@ -18,7 +18,7 @@ HERE = os.path.relpath(__file__, os.path.join(TOOLS, "..", "..", ".."))
 
 
 def test_every_token_resolves(capsys):
-    if token_resolve.check(DIST):
+    if token_resolve.check(DIST, token_resolve.component_sheets(DIST)):
         out = capsys.readouterr().out
         
         heads = dict.fromkeys(line for line in out.splitlines() if line[:2] == "--")
