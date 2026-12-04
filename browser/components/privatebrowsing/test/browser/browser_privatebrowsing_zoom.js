@@ -19,7 +19,7 @@ add_task(async function test() {
   let mozillaZoom = win.ZoomManager.zoom;
 
   
-  win.FullZoom.enlarge();
+  FullZoom.enlarge(win.gBrowser.selectedBrowser);
   
   isnot(win.ZoomManager.zoom, mozillaZoom, "Zoom level can be changed");
   mozillaZoom = win.ZoomManager.zoom;
@@ -38,7 +38,7 @@ add_task(async function test() {
   );
 
   
-  win.FullZoom.reset();
+  FullZoom.reset(win.gBrowser.selectedBrowser);
   BrowserTestUtils.removeTab(tabMozilla);
   BrowserTestUtils.removeTab(tabAbout);
 

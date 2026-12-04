@@ -25,7 +25,7 @@ function test() {
 
     
     
-    FullZoom.enlarge();
+    FullZoom.enlarge(gBrowser.selectedBrowser);
     var zoomLevel = ZoomManager.zoom;
 
     
