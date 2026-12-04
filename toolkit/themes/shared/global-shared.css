@@ -143,7 +143,7 @@ html|textarea {
   border: 1px solid var(--input-border-color);
   border-radius: var(--border-radius-medium);
   margin: 0;
-  background-color: var(--input-text-background-color);
+  background-color: var(--input-background-color);
   color: var(--input-text-color);
 
   &:where(:user-invalid) {
@@ -383,6 +383,8 @@ button.text-link .button-text {
   --autoscroll-background-image: url("chrome://global/skin/icons/autoscroll.svg");
   --panel-border-color: rgba(0, 0, 0, 0.4);
   --panel-padding: 0;
+  /* The value is a background shorthand that draws the autoscroll icon, which the forced-colors color would drop. */
+  /* stylelint-disable-next-line stylelint-plugin-mozilla/no-unguarded-high-contrast-token-overrides */
   --panel-background-color: rgba(249, 249, 250, 0.8) no-repeat center var(--autoscroll-background-image);
   --panel-box-shadow: 0 0 var(--panel-box-shadow-margin) rgba(0, 0, 0, 0.2);
   --panel-box-shadow-margin: 4px;
