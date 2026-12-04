@@ -21,12 +21,15 @@
 #include "nsString.h"
 #include "nsTArray.h"
 
+class nsIGtkIMContextEmulator;
+class nsIGtkIMETester;
 class nsWindow;
 
 namespace mozilla {
 namespace widget {
 
 class GtkIMContextProxy;
+class GtkIMETester;
 class PangoAttrIteratorProxy;
 
 
@@ -177,6 +180,11 @@ class IMContextWrapper final : public TextEventDispatcherListener {
     return aStream << format_as(aIMContextID);
   }
 
+  
+  
+  
+  void UpdateIMContextID();
+
   [[nodiscard]] static guint GetAsyncSynthesizedEventStateFlag(
       IMContextID aIMContextID) {
     switch (aIMContextID) {
@@ -212,6 +220,10 @@ class IMContextWrapper final : public TextEventDispatcherListener {
   static guint16 GetWaitingSynthesizedKeyPressHardwareKeyCode() {
     return sWaitingSynthesizedKeyPressHardwareKeyCode;
   }
+
+  already_AddRefed<nsIGtkIMETester> AttachEmulator(
+      nsIGtkIMContextEmulator& aEmulator);
+  void DetachEmulator(nsIGtkIMContextEmulator& aEmulator);
 
  protected:
   ~IMContextWrapper();
@@ -251,6 +263,10 @@ class IMContextWrapper final : public TextEventDispatcherListener {
   
   
   RefPtr<const GtkIMContextProxy> mComposingContext;
+
+  
+  
+  RefPtr<GtkIMETester> mTester;
 
   
   
@@ -994,6 +1010,7 @@ class IMContextWrapper final : public TextEventDispatcherListener {
                                       const nsAString* aCommitString = nullptr);
 
   friend class GtkIMContextProxy;  
+  friend class GtkIMETester;       
 };
 
 }  
