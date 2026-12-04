@@ -43,6 +43,9 @@ class gfxAndroidPlatform final : public gfxPlatform {
   static bool CheckVariationFontSupport() { return true; }
 
   
+  static bool CheckAvar2Support() { return true; }
+
+  
   
   
   static void InitializeFontAPI();

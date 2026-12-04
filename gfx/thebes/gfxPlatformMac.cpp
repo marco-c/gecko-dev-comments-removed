@@ -1076,3 +1076,13 @@ nsTArray<uint8_t> gfxPlatformMac::GetPlatformCMSOutputProfileData() {
 }
 
 bool gfxPlatformMac::CheckVariationFontSupport() { return true; }
+
+bool gfxPlatformMac::CheckAvar2Support() {
+  
+#ifdef MOZ_WIDGET_COCOA
+  return nsCocoaFeatures::IsAtLeastVersion(13, 0);
+#else
+  
+  return false;
+#endif
+}

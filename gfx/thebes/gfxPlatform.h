@@ -805,6 +805,9 @@ class gfxPlatform : public mozilla::layers::MemoryPressureListener {
   static bool HasVariationFontSupport();
 
   
+  static bool HasNativeAvar2Support();
+
+  
   static bool WebRenderPrefEnabled();
   
   static bool WebRenderEnvvarEnabled();
@@ -942,6 +945,9 @@ class gfxPlatform : public mozilla::layers::MemoryPressureListener {
 
   
   static std::atomic<int8_t> sHasVariationFontSupport;
+
+  
+  static std::atomic<int8_t> sHasNativeAvar2Support;
 
   
   
