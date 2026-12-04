@@ -153,8 +153,13 @@ class WasmFrameIter {
   
   
   
+  
+  
+  
+  
   explicit WasmFrameIter(jit::JitActivation* activation, Frame* fp = nullptr,
-                         uintptr_t* shadowStackPointer = nullptr);
+                         uintptr_t* shadowStackPointer = nullptr,
+                         bool enteredFromJitExit = false);
 
   
   WasmFrameIter(Instance* instance, Frame* fp, void* returnAddress);
@@ -620,8 +625,7 @@ void GenerateExitEpilogue(jit::MacroAssembler& masm, ExitReason reason,
 void GenerateMinimalPrologue(jit::MacroAssembler& masm, uint32_t* entry);
 void GenerateMinimalEpilogue(jit::MacroAssembler& masm, uint32_t* ret);
 
-void GenerateJitExitPrologue(jit::MacroAssembler& masm, uint32_t fallbackOffset,
-                             ImportOffsets* offsets);
+void GenerateJitExitPrologue(jit::MacroAssembler& masm, ImportOffsets* offsets);
 void GenerateJitExitEpilogue(jit::MacroAssembler& masm,
                              CallableOffsets* offsets);
 
