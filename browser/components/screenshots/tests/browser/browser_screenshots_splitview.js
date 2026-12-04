@@ -82,11 +82,13 @@ add_task(async function test_buttonsPanelWithSplitView() {
 
   
   
+  await BrowserTestUtils.switchTab(gBrowser, tab3);
+
+  
+  
   
   
   BrowserTestUtils.removeTab(tab1);
-
-  await BrowserTestUtils.switchTab(gBrowser, tab3);
 
   
   

@@ -1052,10 +1052,10 @@ class ScreenshotsHelper {
 
 
 
-async function addTabAndLoadBrowser(url = TEST_PAGE) {
-  const tab = BrowserTestUtils.addTab(gBrowser, url);
-  await BrowserTestUtils.browserLoaded(tab.linkedBrowser);
-  return tab;
+
+
+function addTabAndLoadBrowser(url = TEST_PAGE) {
+  return BrowserTestUtils.openNewForegroundTab(gBrowser, url);
 }
 
 
