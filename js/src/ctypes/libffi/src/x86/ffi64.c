@@ -455,13 +455,30 @@ examine_argument (ffi_type *type, enum x86_64_reg_class classes[MAX_CLASSES],
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+#define MAX_CLASSIFY_VISITS 65536
+
 static int
-vector_type_unsupported (ffi_type *ty)
+type_unsupported (ffi_type *ty, unsigned *visits_left)
 {
   ffi_type **p;
 
   if (ty == NULL)
     return 0;
+  if (*visits_left == 0)
+    return 1;
+  --*visits_left;
   if (ty->type == FFI_TYPE_VECTOR)
     {
       if (ty->size == 16)
@@ -470,11 +487,19 @@ vector_type_unsupported (ffi_type *ty)
 	return 0;
       return 1;
     }
-  if (ty->type == FFI_TYPE_STRUCT && ty->elements != NULL)
+  if (ty->type == FFI_TYPE_STRUCT && ty->elements != NULL && ty->size <= 64)
     for (p = ty->elements; *p != NULL; p++)
-      if (vector_type_unsupported (*p))
+      if (type_unsupported (*p, visits_left))
 	return 1;
   return 0;
+}
+
+static int
+vector_type_unsupported (ffi_type *ty)
+{
+  unsigned visits_left = MAX_CLASSIFY_VISITS;
+
+  return type_unsupported (ty, &visits_left);
 }
 
 
@@ -487,8 +512,8 @@ ffi_prep_cif_machdep_efi64(ffi_cif *cif);
 ffi_status FFI_HIDDEN
 ffi_prep_cif_machdep (ffi_cif *cif)
 {
-  int gprcount, ssecount, i, avn, ngpr, nsse;
-  unsigned flags;
+  int gprcount, ssecount, ngpr, nsse;
+  unsigned i, avn, flags;
   enum x86_64_reg_class classes[MAX_CLASSES];
   size_t bytes, n, rtype_size;
   ffi_type *rtype;
@@ -506,6 +531,7 @@ ffi_prep_cif_machdep (ffi_cif *cif)
   rtype_size = rtype->size;
 
   
+
 
 
 
@@ -582,6 +608,10 @@ ffi_prep_cif_machdep (ffi_cif *cif)
 
 	  if (classes[0] == X86_64_X87_CLASS)
 	    flags = UNIX64_RET_X87;
+	  else if (n == 2 && classes[1] == X86_64_SSEUP_CLASS)
+	    
+
+	    flags = UNIX64_RET_XMM128;
 	  else if (rtype_size == 4 && sse0)
 	    flags = UNIX64_RET_XMM32;
 	  else if (rtype_size == 8)
@@ -671,6 +701,10 @@ ffi_prep_cif_machdep (ffi_cif *cif)
 	    align = 8;
 
 	  bytes = FFI_ALIGN (bytes, align);
+	  
+
+	  if (bytes > INT_MAX || cif->arg_types[i]->size > INT_MAX - bytes)
+	    return FFI_BAD_TYPEDEF;
 	  bytes += cif->arg_types[i]->size;
 	}
       else
@@ -682,8 +716,14 @@ ffi_prep_cif_machdep (ffi_cif *cif)
   if (ssecount)
     flags |= UNIX64_FLAG_XMM_ARGS;
 
+  
+
+  bytes = FFI_ALIGN (bytes, 8);
+  if (bytes > UINT_MAX)
+    return FFI_BAD_TYPEDEF;
+
   cif->flags = flags;
-  cif->bytes = (unsigned) FFI_ALIGN (bytes, 8);
+  cif->bytes = (unsigned) bytes;
 
   return FFI_OK;
 }
@@ -698,8 +738,10 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *rvalue,
   enum x86_64_reg_class classes[MAX_CLASSES];
   char *stack, *argp;
   ffi_type **arg_types;
-  int gprcount, ssecount, ngpr, nsse, i, avn, flags;
+  int gprcount, ssecount, ngpr, nsse, flags;
+  unsigned i, avn;
   struct register_args *reg_args;
+  size_t stack_align;
 
   
   FFI_ASSERT (cif->abi == FFI_UNIX64);
@@ -719,10 +761,30 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *rvalue,
   avn = cif->nargs;
 
   
-  stack = alloca (sizeof (struct register_args) + cif->bytes + 4*8);
+
+
+
+
+  stack_align = 16;
+  for (i = 0; i < avn; ++i)
+    if (arg_types[i]->alignment > stack_align)
+      stack_align = arg_types[i]->alignment;
+
+  
+
+  stack = alloca (sizeof (struct register_args) + cif->bytes + 4*8
+		  + (stack_align - 16));
+  stack += -(uintptr_t) (stack + sizeof (struct register_args))
+	   & (stack_align - 1);
   reg_args = (struct register_args *) stack;
   argp = stack + sizeof (struct register_args);
 
+  
+
+
+
+
+  memset (reg_args, 0, sizeof (struct register_args));
   reg_args->r10 = (uintptr_t) closure;
 
   gprcount = ssecount = 0;
@@ -928,7 +990,14 @@ build_plan (ffi_cif *cif)
     }
 
   
-  nbytes = sizeof (ffi_plan) + sizeof (ffi_move) * (2 * avn + 1);
+
+
+
+  if (avn > ((UINT_MAX - sizeof (ffi_plan)) / sizeof (ffi_move) - 1) / 2)
+    return NULL;
+
+  
+  nbytes = sizeof (ffi_plan) + sizeof (ffi_move) * (2 * (size_t) avn + 1);
   plan = malloc (nbytes);
   if (plan == NULL)
     return NULL;
@@ -1078,6 +1147,8 @@ plan_exec (ffi_cif *cif, ffi_plan *plan, void (*fn) (void),
       stack = alloca (sizeof (struct register_args) + plan->bytes + 4 * 8);
       reg_args = (struct register_args *) stack;
     }
+  
+  memset (reg_args, 0, sizeof (struct register_args));
   reg_args->r10 = 0;			
   if (plan->ret_in_mem)
     reg_args->gpr[0] = (UINT64) (uintptr_t) rvalue;
@@ -1178,8 +1249,8 @@ ffi_call (ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
 {
   ffi_type **arg_types = cif->arg_types;
   void **avalue_copy = NULL;
-  int i, nargs = cif->nargs;
-  const int max_reg_struct_size = cif->abi == FFI_GNUW64 ? 8 : 16;
+  unsigned i, nargs = cif->nargs;
+  const size_t max_reg_struct_size = cif->abi == FFI_GNUW64 ? 8 : 16;
 
   
 
@@ -1187,7 +1258,7 @@ ffi_call (ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
   for (i = 0; i < nargs; i++)
     {
       ffi_type *at = arg_types[i];
-      int size = at->size;
+      size_t size = at->size;
       if (at->type == FFI_TYPE_STRUCT && size > max_reg_struct_size)
         {
           char *argcopy = alloca (size);
@@ -1324,6 +1395,7 @@ ffi_closure_unix64_inner(ffi_cif *cif,
   long i, avn;
   int gprcount, ssecount, ngpr, nsse;
   int flags;
+  size_t argoff = 0;
 
   avn = cif->nargs;
   flags = cif->flags;
@@ -1359,15 +1431,24 @@ ffi_closure_unix64_inner(ffi_cif *cif,
 	    align = 8;
 
 	  
-	  argp = (void *) FFI_ALIGN (argp, align);
-	  avalue[i] = argp;
-	  argp += arg_types[i]->size;
+
+
+	  argoff = FFI_ALIGN (argoff, align);
+	  avalue[i] = argp + argoff;
+	  argoff += arg_types[i]->size;
 	}
       
 
-      else if (n == 1
-	       || (n == 2 && !(SSE_CLASS_P (classes[0])
-			       || SSE_CLASS_P (classes[1]))))
+
+
+
+      else if ((n == 1
+		|| (n == 2 && !(SSE_CLASS_P (classes[0])
+				|| SSE_CLASS_P (classes[1]))))
+	       && ((uintptr_t) (SSE_CLASS_P (classes[0])
+				? (void *) &reg_args->sse[ssecount]
+				: (void *) &reg_args->gpr[gprcount])
+		   & (arg_types[i]->alignment - 1)) == 0)
 	{
 	  
 	  if (SSE_CLASS_P (classes[0]))
@@ -1382,11 +1463,17 @@ ffi_closure_unix64_inner(ffi_cif *cif,
 	    }
 	}
       
+
       else
 	{
-	  char *a = alloca (n * 8);
+	  size_t align = arg_types[i]->alignment;
+	  char *a;
 	  unsigned int j;
 
+	  if (align < 16)
+	    align = 16;
+	  a = alloca (n * 8 + align - 1);
+	  a = (char *) FFI_ALIGN (a, align);
 	  avalue[i] = a;
 	  for (j = 0; j < n; j++, a += 8)
 	    {

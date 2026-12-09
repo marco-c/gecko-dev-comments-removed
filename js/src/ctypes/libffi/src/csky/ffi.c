@@ -178,13 +178,17 @@ void ffi_call(ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
 {
   extended_cif ecif;
 
-  int small_struct = (cif->flags == FFI_TYPE_INT
-        && cif->rtype->type == FFI_TYPE_STRUCT);
+  
+
+
+  int small_struct = (cif->flags != FFI_TYPE_STRUCT
+        && cif->rtype->type == FFI_TYPE_STRUCT
+        && rvalue != NULL);
 
   ecif.cif = cif;
   ecif.avalue = avalue;
 
-  unsigned int temp;
+  unsigned int temp[2];
 
   
   
@@ -195,7 +199,7 @@ void ffi_call(ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
       ecif.rvalue = alloca(cif->rtype->size);
     }
   else if (small_struct)
-    ecif.rvalue = &temp;
+    ecif.rvalue = temp;
   else
     ecif.rvalue = rvalue;
 
@@ -211,9 +215,11 @@ void ffi_call(ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
     }
   if (small_struct)
 #ifdef __CSKYBE__
-    memcpy (rvalue, ((unsigned char *)&temp + (4 - cif->rtype->size)), cif->rtype->size);
+    memcpy (rvalue, ((unsigned char *)temp
+                     + (cif->rtype->size < 4 ? 4 - cif->rtype->size : 0)),
+            cif->rtype->size);
 #else
-    memcpy (rvalue, &temp, cif->rtype->size);
+    memcpy (rvalue, temp, cif->rtype->size);
 #endif
 }
 

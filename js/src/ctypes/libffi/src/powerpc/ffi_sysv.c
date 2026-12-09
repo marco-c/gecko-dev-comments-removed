@@ -38,7 +38,11 @@
 
 
 
-#define ASM_NEEDS_REGISTERS 6
+
+
+
+
+#define ASM_NEEDS_REGISTERS 8
 #define NUM_GPR_ARG_REGISTERS 8
 #define NUM_FPR_ARG_REGISTERS 8
 
@@ -108,6 +112,17 @@ translate_type (int abi, const ffi_type *t)
 {
   if (t->type != FFI_TYPE_COMPLEX)
     return translate_float (abi, t->type);
+
+#if FFI_TYPE_LONGDOUBLE != FFI_TYPE_DOUBLE
+  
+
+
+
+
+  if (t->elements[0]->type == FFI_TYPE_LONGDOUBLE)
+    return ((abi & FFI_SYSV_LONG_DOUBLE_128) != 0
+	    ? FFI_TYPE_UINT256 : FFI_TYPE_UINT128);
+#endif
 
   switch (t->size)
     {
@@ -426,6 +441,8 @@ ffi_prep_cif_sysv (ffi_cif *cif)
 
 
 
+
+
 void FFI_HIDDEN
 ffi_prep_args_SYSV (extended_cif *ecif, unsigned *const stack)
 {
@@ -481,7 +498,7 @@ ffi_prep_args_SYSV (extended_cif *ecif, unsigned *const stack)
     float **f;
     double **d;
   } p_argv;
-  size_t struct_copy_size;
+  size_t struct_copy_size, struct_size;
   unsigned gprvalue;
 
   stacktop.c = (char *) stack + bytes;
@@ -623,13 +640,21 @@ ffi_prep_args_SYSV (extended_cif *ecif, unsigned *const stack)
 	  break;
 
 	case FFI_TYPE_STRUCT:
-	  struct_copy_size = ((*ptr)->size + 15) & ~0xF;
+	  struct_size = (*ptr)->size;
+#if FFI_TYPE_LONGDOUBLE != FFI_TYPE_DOUBLE
+	  
+
+
+	  if ((*ptr)->type == FFI_TYPE_LONGDOUBLE)
+	    struct_size = 16;
+#endif
+	  struct_copy_size = (struct_size + 15) & ~0xF;
 	  copy_space.c -= struct_copy_size;
-	  memcpy (copy_space.c, *p_argv.c, (*ptr)->size);
+	  memcpy (copy_space.c, *p_argv.c, struct_size);
 
 	  gprvalue = (unsigned long) copy_space.c;
 
-	  FFI_ASSERT (copy_space.c > next_arg.c);
+	  FFI_ASSERT (copy_space.c >= next_arg.c);
 	  FFI_ASSERT (flags & FLAG_ARG_NEEDS_COPY);
 	  goto putgpr;
 
@@ -770,8 +795,8 @@ ffi_closure_helper_SYSV (ffi_cif *cif,
 
 
 
-  if (rtypenum == FFI_TYPE_STRUCT
-      && !((cif->abi & FFI_SYSV_STRUCT_RET) != 0 && size <= 8))
+
+  if ((cif->flags & FLAG_RETVAL_REFERENCE) != 0)
     {
       rvalue = (void *) *pgr;
       ng++;
@@ -1027,7 +1052,7 @@ ffi_closure_helper_SYSV (ffi_cif *cif,
     case FFI_TYPE_UINT256:
       return PPC32_LD_R3R10;
     case FFI_TYPE_STRUCT:
-      if (cif->abi & FFI_SYSV_STRUCT_RET)
+      if ((cif->flags & FLAG_RETURNS_SMST) != 0)
 	switch (size)
 	  {
 	  case 1:

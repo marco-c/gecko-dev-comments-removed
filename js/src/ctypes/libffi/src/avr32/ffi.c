@@ -132,8 +132,15 @@ void ffi_prep_args(char *stack, extended_cif *ecif)
             stack_offset += z;
         }
 
-        if(type == FFI_TYPE_STRUCT && (*p_arg)->elements[1] == NULL)
-            type = (*p_arg)->elements[0]->type;
+        
+
+        if(type == FFI_TYPE_STRUCT && !pass_struct_on_stack(*p_arg))
+        {
+            if((*p_arg)->size == 1)
+                type = FFI_TYPE_UINT8;
+            else if((*p_arg)->size == 2)
+                type = FFI_TYPE_UINT16;
+        }
 
         switch(type)
         {
@@ -150,7 +157,9 @@ void ffi_prep_args(char *stack, extended_cif *ecif)
             *(signed int *)addr = (signed int)*(SINT16 *)(*p_argv);
             break;
         default:
-            memcpy(addr, *p_argv, z);
+            
+
+            memcpy(addr, *p_argv, (*p_arg)->size);
         }
 
         p_argv++;
@@ -296,7 +305,6 @@ static void ffi_prep_incoming_args_SYSV(char *stack, void **rvalue,
     for(i = 0, p_arg = cif->arg_types; i < cif->nargs; i++, p_arg++)
     {
         size_t z = (*p_arg)->size;
-        int alignment = (*p_arg)->alignment;
 
         *p_argv = 0;
 
@@ -341,12 +349,13 @@ static void ffi_prep_incoming_args_SYSV(char *stack, void **rvalue,
             stack_offset += z;
         }
 
-        if((*p_arg)->type != FFI_TYPE_STRUCT ||
-            (*p_arg)->elements[1] == NULL)
+        
+
+        if(!pass_struct_on_stack(*p_arg))
         {
-            if(alignment == 1)
+            if((*p_arg)->size == 1)
                 **(unsigned int**)p_argv <<= 24;
-            else if(alignment == 2)
+            else if((*p_arg)->size == 2)
                 **(unsigned int**)p_argv <<= 16;
         }
 
