@@ -60,7 +60,7 @@ class TabCapturerWebrtc : public webrtc::DesktopCapturer {
   
   
   
-  bool CompleteRequest(CaptureFrameRequest* aRequest);
+  bool CompleteRequest(const RefPtr<CaptureFrameRequest>& aRequest);
 
   
   
