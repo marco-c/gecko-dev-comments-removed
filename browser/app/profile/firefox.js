@@ -4032,6 +4032,8 @@ pref("browser.settings-redesign.enabled", true, locked);
 
 pref("browser.preferences.notifications-section.enabled", false);
 
+pref("browser.preferences.notifications-section.when-open.enabled", false);
+
 
 
 

@@ -1794,18 +1794,45 @@ notifications-list-header-state = Allow notifications
 notifications-list-header-empty =
     .label = Websites
 
-# Read-only state shown on each row of the website notifications list, in the
-# column headed "Allow notifications". "Always" is used where notifications can
-# also be delivered while Firefox is closed.
-notifications-state-always = Always
-# Read-only state shown on each row of the website notifications list, in the
-# column headed "Allow notifications". "Allow" is used where notifications
-# cannot be delivered while Firefox is closed.
-notifications-state-allow = Allow
-# Read-only state shown on each row of the website notifications list, in the
-# column headed "Allow notifications", for websites blocked from sending
-# notifications.
-notifications-state-never = Never
+# Dropdown on each row of the website notifications list, under the column
+# headed "Allow notifications".
+# Variables:
+#   $site (string) - Host of the website the dropdown applies to, e.g. "example.com".
+notifications-site-select =
+    .aria-label = Notifications for { $site }
+
+## Options of the dropdown on each row of the website notifications list.
+## If notifications can also be delivered while the browser is closed, the
+## options are "Always", "When { -brand-short-name } is open" and "Never".
+## Otherwise they are "Allow" and "Never".
+
+# The website can send notifications at any time, even while the browser is
+# closed.
+notifications-option-always =
+    .label = Always
+# The website can send notifications only while the browser is running.
+notifications-option-when-open =
+    .label = When { -brand-short-name } is open
+notifications-option-never =
+    .label = Never
+# The website can send notifications. Used when notifications cannot be
+# delivered while the browser is closed, so the options `Always` and
+# `When Firefox is open` are not available.
+notifications-option-allow =
+    .label = Allow
+
+## Announced to screen readers after a change on the website notifications list,
+## since changes apply immediately without a confirmation. The state should
+## match the option chosen in the dropdown.
+## Variables:
+##   $site (string) - Host of the website that changed, e.g. "example.com".
+
+notifications-announce-always = { $site } set to Always
+notifications-announce-allow = { $site } set to Allow
+notifications-announce-when-open = { $site } set to When { -brand-short-name } is open
+notifications-announce-never = { $site } set to Never
+
+## Privacy Section - Permissions
 
 # Shown as a row under the list header when no website has a stored
 # notification decision.
@@ -2021,8 +2048,13 @@ preferences-doh-overview-off =
     .label = Off
     .description = Use your default DNS resolver.
 
-preferences-doh-advanced-button =
+preferences-doh-advanced-button-on =
     .label = Advanced settings
+    .description = DNS over HTTPS is on.
+
+preferences-doh-advanced-button-off =
+    .label = Advanced settings
+    .description = DNS over HTTPS is off.
 
 preferences-doh-advanced-section =
     .label = Advanced settings
@@ -2049,6 +2081,18 @@ preferences-doh-fallback-label =
 
 preferences-doh-status-item-off =
     .message = DNS over HTTPS is off
+
+# The message below this heading is one or more preferences-doh-off-reason-* or preferences-doh-heuristic-* sentences.
+preferences-doh-status-item-off-reasons =
+    .heading = DNS over HTTPS is off
+
+# Variables:
+#   $region (string) - The localized name of the region DNS over HTTPS used for this decision, for example Germany.
+preferences-doh-off-reason-region = Automatic DNS over HTTPS isn’t available in { $region } yet.
+preferences-doh-off-reason-region-unknown = { -brand-short-name } couldn’t determine your region.
+preferences-doh-off-reason-user = You selected Off below.
+preferences-doh-off-reason-manual = A preference in about:config overrides the automatic setting.
+preferences-doh-off-reason-pending = { -brand-short-name } is still checking your network.
 
 # Variables:
 #   $reason (string) - A string representation of the reason DoH is not active. For example NS_ERROR_UNKNOWN_HOST or TRR_RCODE_FAIL.
@@ -2091,6 +2135,20 @@ preferences-doh-custom-provider-label =
 
 preferences-doh-header2 =
   .heading = DNS over HTTPS
+
+## Network conditions that keep DNS over HTTPS off, shown in the message of
+## preferences-doh-status-item-off-reasons.
+
+preferences-doh-heuristic-google = Your network enforces Google SafeSearch.
+preferences-doh-heuristic-youtube = Your network enforces YouTube Restricted Mode.
+preferences-doh-heuristic-zscaler-canary = Your network uses Zscaler Shift.
+preferences-doh-heuristic-canary = Your network asked { -brand-short-name } not to use DNS over HTTPS.
+preferences-doh-heuristic-browser-parent = Parental controls are on.
+preferences-doh-heuristic-policy = { -brand-short-name } is managed by your organization.
+preferences-doh-heuristic-vpn = A VPN is in use.
+preferences-doh-heuristic-proxy = A proxy is in use.
+# NRPT is the Windows Name Resolution Policy Table.
+preferences-doh-heuristic-nrpt = Your system has Name Resolution Policy Table rules.
 
 ## Connection and software security section
 
