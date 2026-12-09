@@ -172,7 +172,9 @@ class RTC_EXPORT DxgiDuplicatorController {
 
   
   
+  
   bool DoInitialize() RTC_EXCLUSIVE_LOCKS_REQUIRED(mutex_);
+  bool DoInitializeOnWorkerThread() RTC_EXCLUSIVE_LOCKS_REQUIRED(mutex_);
 
   
   
@@ -263,6 +265,7 @@ class RTC_EXPORT DxgiDuplicatorController {
       RTC_GUARDED_BY(mutex_);
   
   uint32_t succeeded_duplications_ RTC_GUARDED_BY(mutex_) = 0;
+  std::optional<int64_t> last_init_failure_ms_ RTC_GUARDED_BY(mutex_);
 };
 
 }  
