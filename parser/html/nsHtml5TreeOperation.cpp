@@ -529,7 +529,8 @@ nsresult nsHtml5TreeOperation::FosterParent(nsIContent* aNode,
   nsIContent* foster = aTable->GetParent();
 
   if (IsPossibleFosterParent(foster)) {
-    if (MOZ_UNLIKELY(!CanInsert(aNode, foster))) {
+    if (MOZ_UNLIKELY(aNode->HasChildren()) &&
+        aTable->IsInclusiveDescendantOf(aNode)) {
       
       
       
@@ -551,7 +552,8 @@ nsresult nsHtml5TreeOperation::FosterParent(nsIContent* aNode,
     return NS_OK;
   }
 
-  if (MOZ_UNLIKELY(!CanInsert(aNode, aParent))) {
+  if (MOZ_UNLIKELY(aNode->HasChildren()) &&
+      aParent->IsInclusiveDescendantOf(aNode)) {
     
     
     
