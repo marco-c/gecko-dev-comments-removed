@@ -452,6 +452,19 @@ nsUrlClassifierUtils::ConvertThreatTypeToListNamesV5(uint32_t aThreatType,
   return found ? NS_OK : NS_ERROR_FAILURE;
 }
 
+
+nsresult nsUrlClassifierUtils::ConvertListNameToThreatTypeV5(
+    const nsACString& aListName, uint32_t* aThreatType) {
+  for (auto entry : THREAT_TYPE_CONV_TABLE_V5) {
+    if (aListName.EqualsASCII(entry.mListName)) {
+      *aThreatType = entry.mThreatType;
+      return NS_OK;
+    }
+  }
+
+  return NS_ERROR_FAILURE;
+}
+
 NS_IMETHODIMP
 nsUrlClassifierUtils::GetProvider(const nsACString& aTableName,
                                   nsACString& aProvider) {
@@ -657,6 +670,7 @@ nsUrlClassifierUtils::MakeFindFullHashRequestV4(
   for (const nsCString& prefix : aPrefixesBase64) {
     nsCString prefixBinary;
     rv = Base64Decode(prefix, prefixBinary);
+    NS_ENSURE_SUCCESS(rv, rv);
     threatInfo->add_threat_entries()->set_hash(prefixBinary.get(),
                                                prefixBinary.Length());
   }
