@@ -918,6 +918,18 @@ void SharedScreenCastStreamPrivate::ProcessBuffer(pw_buffer* buffer) {
           mouse_frame->CopyPixelsFrom(
               bitmap_data, bitmap.stride,
               DesktopRect::MakeWH(bitmap.size.width, bitmap.size.height));
+          
+          
+          if (bitmap.format == SPA_VIDEO_FORMAT_RGBx ||
+              bitmap.format == SPA_VIDEO_FORMAT_RGBA) {
+            
+            
+            uint8_t* tmp_src = mouse_frame->data();
+            for (uint32_t i = 0; i < bitmap.size.height; ++i) {
+              ConvertRGBxToBGRx(tmp_src, bitmap.size.width * kBytesPerPixel);
+              tmp_src += mouse_frame->stride();
+            }
+          }
           {
             MutexLock latest_frame_lock(&latest_frame_lock_);
             mouse_cursor_ = std::make_unique<MouseCursor>(
