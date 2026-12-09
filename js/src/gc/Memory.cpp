@@ -38,6 +38,10 @@
 #    include <sys/types.h>
 #  endif  
 
+#  if defined(XP_LINUX) && defined(__riscv) && !defined(MAP_FIXED_NOREPLACE)
+#    define MAP_FIXED_NOREPLACE 0x100000
+#  endif
+
 #endif  
 
 #if defined(XP_WIN) && !defined(MOZ_MEMORY)
@@ -345,6 +349,50 @@ static inline uint64_t GetNumberInRange(uint64_t minNum, uint64_t maxNum) {
 #  ifndef XP_WIN
 static inline uint64_t FindAddressLimitInner(size_t highBit, size_t tries);
 
+#    if defined(XP_LINUX) && defined(__riscv)
+
+
+
+
+
+
+
+
+
+
+static size_t FindAddressLimitByFixedMapping() {
+  
+  
+  void* region =
+      mmap(nullptr, allocGranularity, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
+  if (region == MAP_FAILED) {
+    return 0;
+  }
+  munmap(region, allocGranularity);
+
+  for (size_t bits : {38, 47, 56}) {
+    void* desired = reinterpret_cast<void*>(UINT64_C(1) << bits);
+    region = mmap(desired, allocGranularity, PROT_NONE,
+                  MAP_PRIVATE | MAP_ANON | MAP_FIXED_NOREPLACE, -1, 0);
+    if (region == MAP_FAILED) {
+      if (errno == ENOMEM) {
+        return bits;
+      }
+      if (errno != EEXIST) {
+        return 0;
+      }
+      continue;
+    }
+    munmap(region, allocGranularity);
+    if (region != desired) {
+      
+      return 0;
+    }
+  }
+  return 0;
+}
+#    endif
+
 
 
 
@@ -360,6 +408,12 @@ static inline uint64_t FindAddressLimitInner(size_t highBit, size_t tries);
 
 
 static size_t FindAddressLimit() {
+#    if defined(XP_LINUX) && defined(__riscv)
+  if (size_t bits = FindAddressLimitByFixedMapping()) {
+    return bits;
+  }
+#    endif
+
   
   uint64_t low = 31;
   uint64_t highestSeen = (UINT64_C(1) << 32) - allocGranularity - 1;
