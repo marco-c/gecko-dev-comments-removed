@@ -278,6 +278,15 @@ void gfxDWriteFont::UpdateClearTypeVars() {
   if (gfxVars::SystemTextRenderingMode() != renderingMode) {
     gfxVars::SetSystemTextRenderingMode(renderingMode);
   }
+
+#if 0
+  
+  
+  
+  
+  cairo_dwrite_set_cleartype_params(gamma, enhancedContrast, clearTypeLevel,
+                                    pixelGeometry, renderingModePref);
+#endif
 }
 
 gfxFont* gfxDWriteFont::CopyWithAntialiasOption(
@@ -789,7 +798,8 @@ already_AddRefed<ScaledFont> gfxDWriteFont::GetScaledFont(
   return do_AddRef(scaledFont);
 }
 
-bool gfxDWriteFont::ShouldRoundXOffset() const {
+bool gfxDWriteFont::ShouldRoundXOffset(cairo_t* aCairo) const {
+  
   
   
   return GetMeasuringMode() != DWRITE_MEASURING_MODE_NATURAL;

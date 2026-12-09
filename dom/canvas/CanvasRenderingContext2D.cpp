@@ -1663,6 +1663,16 @@ void CanvasRenderingContext2D::RestoreClipsAndTransformToTarget() {
   
   mTarget->SetTransform(Matrix());
 
+  if (mTarget->GetBackendType() == gfx::BackendType::CAIRO) {
+    
+    
+    
+    
+    
+    
+    mTarget->PushClipRect(gfx::Rect(0, 0, mWidth, mHeight));
+  }
+
   for (auto& style : mStyleStack) {
     for (auto& clipOrTransform : style.clipsAndTransforms) {
       if (clipOrTransform.IsClip()) {
@@ -2235,6 +2245,13 @@ void CanvasRenderingContext2D::ReturnTarget(bool aForceReset) {
             mTarget->PopClip();
           }
         }
+      }
+
+      if (mTarget->GetBackendType() == gfx::BackendType::CAIRO) {
+        
+        
+        
+        mTarget->PopClip();
       }
 
       mTarget->SetTransform(Matrix());
