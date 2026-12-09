@@ -2348,8 +2348,10 @@ EncodedImageCallback::Result VideoStreamEncoder::OnEncodedImage(
         
         
         
-        if (!send_codec_.IsMixedCodec() &&
-            codec_type == VideoCodecType::kVideoCodecVP9 &&
+        if (codec_type == VideoCodecType::kVideoCodecVP9 &&
+            !encoder_info_.scaling_settings.thresholds.has_value() &&
+            !encoder_info_.is_hardware_accelerated &&
+            !send_codec_.IsMixedCodec() &&
             send_codec_.VP9()->automaticResizeOn) {
           unsigned int expected_width = send_codec_.width;
           unsigned int expected_height = send_codec_.height;
