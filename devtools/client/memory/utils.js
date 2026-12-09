@@ -124,155 +124,111 @@ exports.getCustomTreeMapDisplays = function () {
 
 
 
+const STATUS_L10N_IDS = new Map(
+  [
+    [
+      [diffingState.ERROR],
+      "memory-diffing-state-error",
+      "memory-diffing-state-error-full",
+    ],
+    [
+      [states.ERROR],
+      "memory-snapshot-state-error",
+      "memory-snapshot-state-error-full",
+    ],
+    [
+      [states.SAVING],
+      "memory-snapshot-state-saving",
+      "memory-snapshot-state-saving-full",
+    ],
+    [
+      [states.IMPORTING],
+      "memory-snapshot-state-importing",
+      "memory-snapshot-state-importing",
+    ],
+    [
+      [states.SAVED, states.READING],
+      "memory-snapshot-state-reading",
+      "memory-snapshot-state-reading-full",
+    ],
+    [
+      [censusState.SAVING],
+      "memory-snapshot-state-saving-census",
+      "memory-snapshot-state-saving-census-full",
+    ],
+    [
+      [treeMapState.SAVING],
+      "memory-snapshot-state-saving-tree-map",
+      "memory-snapshot-state-saving-tree-map-full",
+    ],
+    [
+      [diffingState.TAKING_DIFF],
+      "memory-diffing-state-taking-diff",
+      "memory-diffing-state-taking-diff-full",
+    ],
+    [
+      [diffingState.SELECTING],
+      "memory-diffing-state-selecting",
+      "memory-diffing-state-selecting-full",
+    ],
+    [
+      [dominatorTreeState.COMPUTING, individualsState.COMPUTING_DOMINATOR_TREE],
+      "memory-dominator-tree-state-computing",
+      "memory-dominator-tree-state-computing-full",
+    ],
+    [
+      [dominatorTreeState.COMPUTED, dominatorTreeState.FETCHING],
+      "memory-dominator-tree-state-fetching",
+      "memory-dominator-tree-state-fetching-full",
+    ],
+    [
+      [dominatorTreeState.INCREMENTAL_FETCHING],
+      "memory-dominator-tree-state-incremental-fetching",
+      "memory-dominator-tree-state-incremental-fetching-full",
+    ],
+    [
+      [dominatorTreeState.ERROR],
+      "memory-dominator-tree-state-error",
+      "memory-dominator-tree-state-error-full",
+    ],
+    [
+      [individualsState.ERROR],
+      "memory-individuals-state-error",
+      "memory-individuals-state-error-full",
+    ],
+    [
+      [individualsState.FETCHING],
+      "memory-individuals-state-fetching",
+      "memory-individuals-state-fetching-full",
+    ],
+    [
+      [
+        dominatorTreeState.LOADED,
+        diffingState.TOOK_DIFF,
+        states.READ,
+        censusState.SAVED,
+        treeMapState.SAVED,
+        individualsState.FETCHED,
+      ],
+      null,
+      null,
+    ],
+  ].flatMap(([stateList, short, full]) =>
+    stateList.map(state => [state, { short, full }])
+  )
+);
 
 
 
 
 
-exports.getStatusText = function (state) {
-  assert(state, "Must have a state");
-
-  switch (state) {
-    case diffingState.ERROR:
-      return l10n.getString("memory-diffing-state-error");
-
-    case states.ERROR:
-      return l10n.getString("memory-snapshot-state-error");
-
-    case states.SAVING:
-      return l10n.getString("memory-snapshot-state-saving");
-
-    case states.IMPORTING:
-      return l10n.getString("memory-snapshot-state-importing");
-
-    case states.SAVED:
-    case states.READING:
-      return l10n.getString("memory-snapshot-state-reading");
-
-    case censusState.SAVING:
-      return l10n.getString("memory-snapshot-state-saving-census");
-
-    case treeMapState.SAVING:
-      return l10n.getString("memory-snapshot-state-saving-tree-map");
-
-    case diffingState.TAKING_DIFF:
-      return l10n.getString("memory-diffing-state-taking-diff");
-
-    case diffingState.SELECTING:
-      return l10n.getString("memory-diffing-state-selecting");
-
-    case dominatorTreeState.COMPUTING:
-    case individualsState.COMPUTING_DOMINATOR_TREE:
-      return l10n.getString("memory-dominator-tree-state-computing");
-
-    case dominatorTreeState.COMPUTED:
-    case dominatorTreeState.FETCHING:
-      return l10n.getString("memory-dominator-tree-state-fetching");
-
-    case dominatorTreeState.INCREMENTAL_FETCHING:
-      return l10n.getString("memory-dominator-tree-state-incremental-fetching");
-
-    case dominatorTreeState.ERROR:
-      return l10n.getString("memory-dominator-tree-state-error");
-
-    case individualsState.ERROR:
-      return l10n.getString("memory-individuals-state-error");
-
-    case individualsState.FETCHING:
-      return l10n.getString("memory-individuals-state-fetching");
-
-    
-    
-    case dominatorTreeState.LOADED:
-    case diffingState.TOOK_DIFF:
-    case states.READ:
-    case censusState.SAVED:
-    case treeMapState.SAVED:
-    case individualsState.FETCHED:
-      return "";
-
-    default:
-      assert(false, `Unexpected state: ${state}`);
-      return "";
-  }
-};
 
 
 
-
-
-
-
-
-
-exports.getStatusTextFull = function (state) {
-  assert(!!state, "Must have a state");
-
-  switch (state) {
-    case diffingState.ERROR:
-      return l10n.getString("memory-diffing-state-error-full");
-
-    case states.ERROR:
-      return l10n.getString("memory-snapshot-state-error-full");
-
-    case states.SAVING:
-      return l10n.getString("memory-snapshot-state-saving-full");
-
-    case states.IMPORTING:
-      return l10n.getString("memory-snapshot-state-importing");
-
-    case states.SAVED:
-    case states.READING:
-      return l10n.getString("memory-snapshot-state-reading-full");
-
-    case censusState.SAVING:
-      return l10n.getString("memory-snapshot-state-saving-census-full");
-
-    case treeMapState.SAVING:
-      return l10n.getString("memory-snapshot-state-saving-tree-map-full");
-
-    case diffingState.TAKING_DIFF:
-      return l10n.getString("memory-diffing-state-taking-diff-full");
-
-    case diffingState.SELECTING:
-      return l10n.getString("memory-diffing-state-selecting-full");
-
-    case dominatorTreeState.COMPUTING:
-    case individualsState.COMPUTING_DOMINATOR_TREE:
-      return l10n.getString("memory-dominator-tree-state-computing-full");
-
-    case dominatorTreeState.COMPUTED:
-    case dominatorTreeState.FETCHING:
-      return l10n.getString("memory-dominator-tree-state-fetching-full");
-
-    case dominatorTreeState.INCREMENTAL_FETCHING:
-      return l10n.getString(
-        "memory-dominator-tree-state-incremental-fetching-full"
-      );
-
-    case dominatorTreeState.ERROR:
-      return l10n.getString("memory-dominator-tree-state-error-full");
-
-    case individualsState.ERROR:
-      return l10n.getString("memory-individuals-state-error-full");
-
-    case individualsState.FETCHING:
-      return l10n.getString("memory-individuals-state-fetching-full");
-
-    
-    
-    case dominatorTreeState.LOADED:
-    case diffingState.TOOK_DIFF:
-    case states.READ:
-    case censusState.SAVED:
-    case treeMapState.SAVED:
-    case individualsState.FETCHED:
-      return "";
-
-    default:
-      assert(false, `Unexpected state: ${state}`);
-      return "";
-  }
+exports.getStatusL10nId = function (state, length) {
+  const ids = STATUS_L10N_IDS.get(state);
+  assert(ids, `Unexpected state: ${state}`);
+  return ids?.[length] ?? null;
 };
 
 
