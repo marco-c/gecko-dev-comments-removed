@@ -10,7 +10,6 @@
 #include "mozilla/layers/APZCCallbackHelper.h"  
 #include "mozilla/layers/DoubleTapToZoom.h"     
 #include "mozilla/layers/GeckoContentController.h"  
-#include "mozilla/layers/RemoteCompositorSession.h"  
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/jni/Utils.h"  
 #endif
@@ -18,16 +17,12 @@
 namespace mozilla {
 namespace layers {
 
-APZCTreeManagerChild::APZCTreeManagerChild() : mCompositorSession(nullptr) {}
+APZCTreeManagerChild::APZCTreeManagerChild() = default;
 
 APZCTreeManagerChild::~APZCTreeManagerChild() = default;
 
 void APZCTreeManagerChild::SetCompositorSession(
     RemoteCompositorSession* aSession) {
-  
-  
-  MOZ_RELEASE_ASSERT(!mCompositorSession ^ !aSession);
-  mCompositorSession = aSession;
   if (mBridge) {
     mBridge->SetCompositorSession(aSession);
   }
