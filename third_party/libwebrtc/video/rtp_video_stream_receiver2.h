@@ -63,6 +63,7 @@
 #include "modules/video_coding/nack_requester.h"
 #include "modules/video_coding/packet_buffer.h"
 #include "modules/video_coding/rtp_frame_reference_finder.h"
+#include "modules/video_coding/sframe_packet_buffer.h"
 #include "rtc_base/copy_on_write_buffer.h"
 #include "rtc_base/experiments/field_trial_parser.h"
 #include "rtc_base/numerics/sequence_number_unwrapper.h"
@@ -337,6 +338,14 @@ class RtpVideoStreamReceiver2 : public RecoveredPacketReceiver,
       RTC_RUN_ON(network_queue_);
   
   
+  void ReceiveSframePacket(const RtpPacketReceived& rtp_packet)
+      RTC_RUN_ON(network_queue_);
+  
+  
+  void InsertSframePacket(const RtpPacketReceived& rtp_packet, int times_nacked)
+      RTC_RUN_ON(network_queue_);
+  
+  
   int ReportPacketToNackModule(const RtpPacketReceived& rtp_packet)
       RTC_RUN_ON(network_queue_);
   
@@ -410,6 +419,10 @@ class RtpVideoStreamReceiver2 : public RecoveredPacketReceiver,
   video_coding::PacketBuffer packet_buffer_ RTC_GUARDED_BY(network_queue_);
   bool sframe_required_by_negotiation_ RTC_GUARDED_BY(network_queue_) = false;
   std::unique_ptr<SframeVideoReceiveDelegate> sframe_delegate_
+      RTC_GUARDED_BY(network_queue_);
+  
+  
+  std::unique_ptr<SFramePacketBuffer> sframe_packet_buffer_
       RTC_GUARDED_BY(network_queue_);
   
   
