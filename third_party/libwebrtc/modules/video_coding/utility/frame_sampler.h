@@ -16,6 +16,7 @@
 
 #include "api/units/time_delta.h"
 #include "api/video/video_frame.h"
+#include "rtc_base/system/rtc_export.h"
 
 namespace webrtc {
 
@@ -23,7 +24,7 @@ namespace webrtc {
 
 
 
-class FrameSampler {
+class RTC_EXPORT FrameSampler {
  public:
   static constexpr TimeDelta kDefaultPsnrFrameSamplingInterval =
       TimeDelta::Seconds(1);

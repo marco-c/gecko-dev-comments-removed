@@ -22,7 +22,6 @@
 #include "api/video_codecs/scalability_mode.h"
 #include "api/video_codecs/video_codec.h"
 #include "rtc_base/random.h"
-#include "rtc_base/system/rtc_export.h"
 
 namespace webrtc {
 
@@ -42,7 +41,7 @@ namespace webrtc {
 
 
 
-class RTC_EXPORT FrameSelector {
+class FrameSelector {
  public:
   struct Timespan {
     TimeDelta lower_bound;
