@@ -529,7 +529,9 @@ def setup_task_env(config, tasks):
         env = task.setdefault("worker", {}).setdefault("env", {})
 
         
+        
         env["RAPTOR_TASK_LABEL"] = task["label"]
+        env["RAPTOR_TASK_PROJECT"] = config.params["project"]
 
         
         if task["worker"]["os"] == "linux-lambda":
