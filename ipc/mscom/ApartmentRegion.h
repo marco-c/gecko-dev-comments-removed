@@ -16,9 +16,6 @@ namespace mozilla::mscom {
 
 
 
-
-
-
 class MOZ_NON_TEMPORARY_CLASS ApartmentRegion final {
  public:
   
