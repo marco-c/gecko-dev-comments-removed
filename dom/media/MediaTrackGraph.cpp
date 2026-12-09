@@ -4029,12 +4029,16 @@ double MediaTrackGraphImpl::AudioOutputLatency() {
   if (mAudioOutputLatency != 0.0) {
     return mAudioOutputLatency;
   }
-  MonitorAutoLock lock(mMonitor);
-  if (CurrentDriver()->AsAudioCallbackDriver()) {
-    mAudioOutputLatency = CurrentDriver()
-                              ->AsAudioCallbackDriver()
-                              ->AudioOutputLatency()
-                              .ToSeconds();
+  RefPtr<AudioCallbackDriver> driver;
+  {
+    MonitorAutoLock lock(mMonitor);
+    driver = CurrentDriver()->AsAudioCallbackDriver();
+  }
+  
+  
+  
+  if (driver) {
+    mAudioOutputLatency = driver->AudioOutputLatency().ToSeconds();
   } else {
     
     mAudioOutputLatency = 0.0;
