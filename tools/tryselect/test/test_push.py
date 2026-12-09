@@ -276,7 +276,7 @@ def test_push_to_try_records_base_rev():
 
 
 xfail_negation = pytest.mark.xfail(
-    reason="_is_git_try treats any non-Mercurial-try remote as a Git try one",
+    reason="push_to_try treats any non-Mercurial-try remote as a Git try one",
     strict=True,
 )
 
@@ -460,8 +460,11 @@ def test_push_to_try_prints_treeherder_url(capsys, url, expected):
         stack.enter_context(patch("tryselect.push.write_task_config_history"))
         push._is_hg_try.cache_clear()
 
-        push.push_to_try("fuzzy", "try: test", MagicMock(), push_to_vcs=True)
+        push_data = push.push_to_try(
+            "fuzzy", "try: test", MagicMock(), push_to_vcs=True
+        )
 
+    assert push_data == {"revision": "abc123"}
     message = (
         "\nView push in Treeherder:\n"
         " https://treeherder.mozilla.org/jobs?repo=firefox-dev&revision=abc123\n"
