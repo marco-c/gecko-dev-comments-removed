@@ -436,6 +436,15 @@ struct ComponentName {
 
 
 
+enum class ComponentJSCase : uint8_t { Pascal, Camel };
+JSAtom* ComponentLabelToJS(JSContext* cx, mozilla::Span<const char> label,
+                           ComponentJSCase jsCase);
+
+
+JSAtom* ComponentJSName(JSContext* cx, const ComponentName& name, bool isType);
+
+
+
 class StronglyUniqueNameSet {
   
   mozilla::HashSet<CacheableName, CacheableNameHasher, SystemAllocPolicy> data_;
@@ -462,16 +471,27 @@ struct ComponentCanonOpts {
 
 class ComponentLiftedFuncDesc {
   uint32_t typeIndex_;
+  uint32_t coreFuncIndex_;
   ComponentCanonOpts canonOpts_;
 
  public:
-  ComponentLiftedFuncDesc(uint32_t typeIndex, ComponentCanonOpts canonOpts)
-      : typeIndex_(typeIndex), canonOpts_(canonOpts) {}
+  ComponentLiftedFuncDesc(uint32_t typeIndex, uint32_t coreFuncIndex,
+                          ComponentCanonOpts canonOpts)
+      : typeIndex_(typeIndex),
+        coreFuncIndex_(coreFuncIndex),
+        canonOpts_(canonOpts) {}
 
   
   
   uint32_t typeIndex() const { return typeIndex_; }
+  uint32_t coreFuncIndex() const { return coreFuncIndex_; }
   const ComponentCanonOpts& canonOpts() const { return canonOpts_; }
+};
+
+
+struct ComponentLoweredFuncDesc {
+  uint32_t funcIndex;
+  ComponentCanonOpts canonOpts;
 };
 
 
@@ -503,22 +523,26 @@ class ComponentResourceBuiltin {
 
 
 class ComponentCoreFuncDesc {
-  using Payload = mozilla::Variant<uint32_t, ComponentResourceBuiltin>;
+  using Payload =
+      mozilla::Variant<ComponentLoweredFuncDesc, ComponentResourceBuiltin>;
 
  private:
   SharedTypeDef coreFuncType_;
   Payload payload_;
 
-  ComponentCoreFuncDesc(uint32_t funcIndex, SharedTypeDef&& flattenedType)
-      : coreFuncType_(std::move(flattenedType)), payload_(funcIndex) {}
+  ComponentCoreFuncDesc(ComponentLoweredFuncDesc&& loweredDesc,
+                        SharedTypeDef&& flattenedType)
+      : coreFuncType_(std::move(flattenedType)), payload_(loweredDesc) {}
   ComponentCoreFuncDesc(ComponentResourceBuiltin&& builtinDesc,
                         SharedTypeDef&& coreFuncType)
       : coreFuncType_(std::move(coreFuncType)), payload_(builtinDesc) {}
 
  public:
   static ComponentCoreFuncDesc lowered(uint32_t funcIndex,
+                                       const ComponentCanonOpts& canonOpts,
                                        SharedTypeDef&& flattenedType) {
-    return ComponentCoreFuncDesc(funcIndex, std::move(flattenedType));
+    return ComponentCoreFuncDesc(ComponentLoweredFuncDesc{funcIndex, canonOpts},
+                                 std::move(flattenedType));
   }
   static ComponentCoreFuncDesc builtin(ComponentResourceBuiltin&& builtinDesc,
                                        SharedTypeDef&& coreFuncType) {
@@ -825,13 +849,17 @@ class ComponentImport {
 class ComponentExport {
   
   ComponentName name_;
+  ComponentSortIndex item_;
   ComponentExternDesc externDesc_;
 
  public:
-  explicit ComponentExport(ComponentName&& name, ComponentExternDesc externDesc)
-      : name_(std::move(name)), externDesc_(externDesc) {}
+  explicit ComponentExport(ComponentName&& name, ComponentSortIndex item,
+                           ComponentExternDesc externDesc)
+      : name_(std::move(name)), item_(item), externDesc_(externDesc) {}
 
   const ComponentName& name() const { return name_; }
+  
+  ComponentSortIndex item() const { return item_; }
   const ComponentExternDesc& externDesc() const { return externDesc_; }
 };
 
@@ -1093,6 +1121,9 @@ class ComponentInstance {
       JSContext* cx, const ComponentInlineExports& inlineExports,
       MutableHandleObject exportsObj) const;
 
+  [[nodiscard]] bool createExportsObject(JSContext* cx,
+                                         MutableHandleObject exportsObj) const;
+
  public:
   ComponentInstance(JSContext* cx, Handle<WasmComponentInstanceObject*> object,
                     const SharedComponent component);
@@ -1103,7 +1134,8 @@ class ComponentInstance {
                                    const SharedComponent component);
   static void destroy(ComponentInstance* instance);
 
-  [[nodiscard]] bool init(JSContext* cx);
+  
+  [[nodiscard]] bool init(JSContext* cx, MutableHandleObject exportsObj);
 
   
   
