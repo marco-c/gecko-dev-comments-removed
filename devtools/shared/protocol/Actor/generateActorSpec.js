@@ -51,6 +51,12 @@ var generateActorSpec = function (actorDesc) {
   }
   registeredTypes.get(actorSpec.typeName).actorSpec = actorSpec;
 
+  
+  
+  
+  registeredTypes.get(actorSpec.typeName).bypassActorIDCheck =
+    actorDesc.bypassActorIDCheck;
+
   return actorSpec;
 };
 

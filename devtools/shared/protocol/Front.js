@@ -14,7 +14,7 @@ var {
 } = require("resource://devtools/shared/platform/stack.js");
 
 const logger = console.createInstance({
-  prefix: "devtools_rdp",
+  logModule: "devtools_rdp",
   maxLogLevel: "Warn",
 });
 
@@ -132,7 +132,7 @@ class Front extends Pool {
     this._beforeListeners = null;
   }
 
-  async manage(front, form, ctx) {
+  async manage(front, form, ctx, type) {
     if (!front.actorID) {
       throw new Error(
         "Can't manage front without an actor ID.\n" +
@@ -151,6 +151,17 @@ class Front extends Pool {
             : "<no parentFront>"
         }`
       );
+    }
+
+    
+    if (this.actorID) {
+      
+      const prefix = this.actorID.substr(0, this.actorID.lastIndexOf("/"));
+      if (!type?.bypassActorIDCheck && !front.actorID.startsWith(prefix)) {
+        throw new Error(
+          `Parent front (${this.actorID}) can't manage ${front.actorID} because of prefix mismatch: ${prefix}`
+        );
+      }
     }
 
     super.manage(front);

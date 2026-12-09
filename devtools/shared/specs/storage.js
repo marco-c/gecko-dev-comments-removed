@@ -33,6 +33,7 @@ function createStorageSpec(options) {
   Object.assign(methods, options.methods);
 
   childSpecs[options.typeName] = protocol.generateActorSpec({
+    bypassActorIDCheck: options.bypassActorIDCheck,
     typeName: options.typeName,
     methods,
     events: {
@@ -103,6 +104,12 @@ const editRemoveMethods = {
 createStorageSpec({
   typeName: "cookies",
   storeObjectType: "cookiestoreobject",
+
+  
+  
+  
+  bypassActorIDCheck: true,
+
   methods: Object.assign(
     {},
     editRemoveMethods,
@@ -207,6 +214,12 @@ types.addDictType("extensionstoreobject", {
 createStorageSpec({
   typeName: "extensionStorage",
   storeObjectType: "extensionstoreobject",
+
+  
+  
+  
+  bypassActorIDCheck: true,
+
   
   methods: Object.assign({}, editRemoveMethods, {
     removeAll: {
@@ -286,6 +299,12 @@ types.addDictType("idbdeleteresult", {
 createStorageSpec({
   typeName: "indexedDB",
   storeObjectType: "idbstoreobject",
+
+  
+  
+  
+  bypassActorIDCheck: true,
+
   methods: {
     removeDatabase: {
       request: {
