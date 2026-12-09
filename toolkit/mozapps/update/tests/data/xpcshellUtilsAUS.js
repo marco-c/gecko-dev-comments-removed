@@ -1803,7 +1803,7 @@ function readSecureStatusFile() {
 function getSecureOutputFile(aFileExt) {
   let file = getMaintSvcDir();
   file.append("UpdateLogs");
-  file.append(gTestID + "." + aFileExt);
+  file.append(gInstallDirPathHash + "." + aFileExt);
   return file;
 }
 
@@ -1868,6 +1868,9 @@ ChromeUtils.defineLazyGetter(
 
     let vendor = MOZ_APP_VENDOR ? MOZ_APP_VENDOR : "Mozilla";
     let appDir = getApplyDirFile();
+    
+    
+    let hash = gTestID + "-" + do_get_tempdir().leafName;
 
     const REG_PATH =
       "SOFTWARE\\" + vendor + "\\" + MOZ_APP_BASENAME + "\\TaskBarIDs";
@@ -1880,8 +1883,8 @@ ChromeUtils.defineLazyGetter(
         REG_PATH,
         Ci.nsIWindowsRegKey.ACCESS_ALL
       );
-      regKey.writeStringValue(appDir.path, gTestID);
-      return gTestID;
+      regKey.writeStringValue(appDir.path, hash);
+      return hash;
     } catch (e) {}
 
     try {
@@ -1890,8 +1893,8 @@ ChromeUtils.defineLazyGetter(
         REG_PATH,
         Ci.nsIWindowsRegKey.ACCESS_ALL
       );
-      regKey.writeStringValue(appDir.path, gTestID);
-      return gTestID;
+      regKey.writeStringValue(appDir.path, hash);
+      return hash;
     } catch (e) {
       logTestInfo(
         "failed to create registry value. Registry Path: " +
@@ -1899,7 +1902,7 @@ ChromeUtils.defineLazyGetter(
           ", Value Name: " +
           appDir.path +
           ", Value Data: " +
-          gTestID +
+          hash +
           ", Exception " +
           e
       );

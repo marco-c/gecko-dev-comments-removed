@@ -9,7 +9,9 @@ async function run_test() {
   
   debugDump("testing write access to the application directory");
   let testFile = getCurrentProcessDir();
-  testFile.append("update_write_access_test");
+  
+  
+  testFile.append("update_write_access_test_" + do_get_tempdir().leafName);
   testFile.create(Ci.nsIFile.NORMAL_FILE_TYPE, PERMS_FILE);
   Assert.ok(testFile.exists(), MSG_SHOULD_EXIST);
   testFile.remove(false);
