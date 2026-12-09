@@ -189,6 +189,11 @@ ClearDataCallback::OnClassifyComplete(
 
 void ClearDataCallback::RecordPurgeEventTelemetry(bool aSuccess) {
   
+  if (mEntry->SiteRef().OriginAttributesRef().IsPrivateBrowsing()) {
+    return;
+  }
+
+  
   glean::bounce_tracking_protection::PurgeActionExtra extra = {
       .bounceTime = Some(mEntry->TimeStampRef() / PR_USEC_PER_SEC),
       .isDryRun = Some(StaticPrefs::privacy_bounceTrackingProtection_mode() ==
