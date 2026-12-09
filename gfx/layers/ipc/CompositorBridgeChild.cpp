@@ -132,17 +132,15 @@ void CompositorBridgeChild::Destroy() {
   
   RefPtr<CompositorBridgeChild> selfRef = this;
 
-  if (mSectionAllocator) {
-    delete mSectionAllocator;
-    mSectionAllocator = nullptr;
-  }
-
   if (mLayerManager) {
     mLayerManager->Destroy();
     mLayerManager = nullptr;
   }
 
   if (!mCanSend) {
+    delete mSectionAllocator;
+    mSectionAllocator = nullptr;
+
     
     
     
@@ -174,6 +172,11 @@ void CompositorBridgeChild::Destroy() {
       texture->Destroy();
     }
   }
+
+  
+  
+  delete mSectionAllocator;
+  mSectionAllocator = nullptr;
 
   
   
@@ -487,10 +490,6 @@ void CompositorBridgeChild::NotifyNotUsed(uint64_t aTextureId,
     }
     mTexturesWaitingNotifyNotUsed.erase(it);
   }
-}
-
-void CompositorBridgeChild::CancelWaitForNotifyNotUsed(uint64_t aTextureId) {
-  mTexturesWaitingNotifyNotUsed.erase(aTextureId);
 }
 
 FixedSizeSmallShmemSectionAllocator*

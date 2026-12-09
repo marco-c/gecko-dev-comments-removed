@@ -49,9 +49,6 @@ class VideoBridgeChild final : public PVideoBridgeChild,
 
   
   nsISerialEventTarget* GetThread() const override { return mThread; }
-  void CancelWaitForNotifyNotUsed(uint64_t aTextureId) override {
-    MOZ_ASSERT_UNREACHABLE("NO RECYCLING HERE");
-  }
 
   
   bool IsSameProcess() const override;
