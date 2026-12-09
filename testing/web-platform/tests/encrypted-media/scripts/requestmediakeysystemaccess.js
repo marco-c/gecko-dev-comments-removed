@@ -295,6 +295,19 @@ function runTest(config, qualifier) {
     }, 'CODECS=');
 
     
+    
+    t = config.videoType.match(/(.*?);\s*codecs="(.*)"/);
+    expect_config(config.keysystem, [{
+        videoCapabilities: [{contentType: t[1] + ';x y=codecs=fake;codecs=' + t[2]}],
+    }], {
+        videoCapabilities: [{contentType: t[1] + ';x y=codecs=fake;codecs=' + t[2]}],
+    }, 'Unsupported codecs in an invalid parameter');
+
+    expect_error(config.keysystem, [{
+        videoCapabilities: [{contentType: t[1] + ';x y=codecs=' + t[2] + ';codecs=fake'}],
+    }], 'NotSupportedError', 'Supported codecs in an invalid parameter (%videocontenttype)');
+
+    
     expect_error(config.keysystem, [{
       videoCapabilities: [{contentType: 'video/webm; foo="bar"'}],
     }], 'NotSupportedError', 'Unrecognized foo with webm (%videocontenttype)');
