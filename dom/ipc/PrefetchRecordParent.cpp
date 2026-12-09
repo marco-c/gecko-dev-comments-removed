@@ -7,9 +7,11 @@
 
 #include "mozilla/DebugOnly.h"
 #include "mozilla/LoadInfo.h"
+#include "mozilla/Preferences.h"
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/dom/PrefetchLog.h"
 #include "mozilla/dom/ReferrerInfo.h"
+#include "mozilla/dom/ServiceWorkerInterceptController.h"
 #include "mozilla/dom/WindowGlobalParent.h"
 #include "mozilla/glean/DomMetrics.h"
 #include "mozilla/net/NoVarySearchUtils.h"
@@ -20,6 +22,7 @@
 #include "nsICachingChannel.h"
 #include "nsIHttpChannel.h"
 #include "nsILoadInfo.h"
+#include "nsINetworkInterceptController.h"
 #include "nsMixedContentBlocker.h"
 #include "nsNetUtil.h"
 #include "nsStreamUtils.h"
@@ -48,6 +51,15 @@ void PrefetchRecordParent::Init(WindowGlobalParent* aWGP,
   if (!aWGP) {
     LOG_SPECRULES_WARN(
         ("PrefetchRecordParent::Init: this=%p wgp is null", this));
+    mState = PrefetchState::Canceled;
+    return;
+  }
+  
+  
+  if (!Preferences::GetBool("network.prefetch-next", true)) {
+    LOG_SPECRULES(
+        ("PrefetchRecordParent::Init: this=%p network.prefetch-next is false",
+         this));
     mState = PrefetchState::Canceled;
     return;
   }
@@ -80,6 +92,7 @@ void PrefetchRecordParent::Init(WindowGlobalParent* aWGP,
     mReferrerInfo = new ReferrerInfo();
   }
   mNoVarySearchHint = aArgs.noVarySearchHint();
+  mIsImmediate = aArgs.isImmediate();
   mAnonPolicy =
       aArgs.anonymizeClientIP()
           ? PrefetchAnonymizationPolicy::AnonymousClientIPWhenCrossOrigin
@@ -118,11 +131,29 @@ void PrefetchRecordParent::Init(WindowGlobalParent* aWGP,
     PopulateIsolatedPartitionKey(isolatedAttrs);
   }
   mIsolatedPartitionKey = isolatedAttrs.mPartitionKey;
+  mFetchOriginAttributes = isolatedAttrs;
 
   if (StaticPrefs::dom_speculation_rules_prefetch_dry_run()) {
     LOG_SPECRULES(
         ("PrefetchRecordParent::Init: this=%p dry run, not fetching", this));
     mState = PrefetchState::DryRun;
+    return;
+  }
+
+  StartFetch(aWGP);
+}
+
+void PrefetchRecordParent::StartFetch(WindowGlobalParent* aWGP) {
+  MOZ_ASSERT(mState == PrefetchState::Queued ||
+             mState == PrefetchState::Ongoing);
+  mState = PrefetchState::Ongoing;
+
+  nsCOMPtr<nsIPrincipal> docPrincipal = aWGP->DocumentPrincipal();
+  if (!docPrincipal) {
+    LOG_SPECRULES_WARN(
+        ("PrefetchRecordParent::StartFetch: this=%p docPrincipal is null",
+         this));
+    mState = PrefetchState::Canceled;
     return;
   }
 
@@ -134,8 +165,11 @@ void PrefetchRecordParent::Init(WindowGlobalParent* aWGP,
       aWGP, docPrincipal, nsIContentPolicy::TYPE_OTHER,
       nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_INHERITS_SEC_CONTEXT,
        0);
-  loadInfo->SetOriginAttributes(isolatedAttrs);
+  loadInfo->SetOriginAttributes(mFetchOriginAttributes);
 
+  
+  
+  
   nsresult rv = NS_NewChannelInternal(
       getter_AddRefs(mChannel), mURL, loadInfo,
       nullptr,  
@@ -143,17 +177,19 @@ void PrefetchRecordParent::Init(WindowGlobalParent* aWGP,
       nullptr,  
                 
       this,     
-      nsIRequest::LOAD_BACKGROUND);
+      nsIRequest::LOAD_BACKGROUND | nsIChannel::LOAD_DOCUMENT_URI);
 
   if (NS_FAILED(rv)) {
     LOG_SPECRULES_WARN(
-        ("PrefetchRecordParent::Init: this=%p NS_NewChannelInternal failed "
-         "(0x%" PRIx32 ")",
+        ("PrefetchRecordParent::StartFetch: this=%p NS_NewChannelInternal "
+         "failed (0x%" PRIx32 ")",
          this, static_cast<uint32_t>(rv)));
     mState = PrefetchState::Canceled;
     return;
   }
 
+  bool isCrossSite = true;
+  docPrincipal->IsThirdPartyURI(mURL, &isCrossSite);
   ConfigureSecPurpose(mChannel);
   ConfigureSpeculationTags(mChannel, docPrincipal, isCrossSite);
 
@@ -169,7 +205,8 @@ void PrefetchRecordParent::Init(WindowGlobalParent* aWGP,
   rv = mChannel->AsyncOpen(this);
   if (NS_FAILED(rv)) {
     LOG_SPECRULES_WARN(
-        ("PrefetchRecordParent::Init: this=%p AsyncOpen failed (0x%" PRIx32 ")",
+        ("PrefetchRecordParent::StartFetch: this=%p AsyncOpen failed "
+         "(0x%" PRIx32 ")",
          this, static_cast<uint32_t>(rv)));
     mState = PrefetchState::Canceled;
     mChannel = nullptr;
@@ -546,6 +583,14 @@ PrefetchRecordParent::GetInterface(const nsIID& aIID, void** aResult) {
     *aResult = static_cast<nsIChannelEventSink*>(this);
     return NS_OK;
   }
+  if (aIID.Equals(NS_GET_IID(nsINetworkInterceptController))) {
+    if (!mInterceptController) {
+      mInterceptController = new ServiceWorkerInterceptController();
+    }
+    nsCOMPtr<nsINetworkInterceptController> controller = mInterceptController;
+    *aResult = controller.forget().take();
+    return NS_OK;
+  }
   return NS_ERROR_NO_INTERFACE;
 }
 
@@ -558,6 +603,14 @@ PrefetchRecordParent::AsyncOnChannelRedirect(
   LOG_SPECRULES(
       ("PrefetchRecordParent::AsyncOnChannelRedirect: this=%p flags=%u", this,
        aFlags));
+  
+  
+  
+  
+  if (aFlags & nsIChannelEventSink::REDIRECT_INTERNAL) {
+    aCb->OnRedirectVerifyCallback(NS_OK);
+    return NS_OK;
+  }
   FillResponseOnLastEntry(aOldChannel);
   AccumulateTransferSize(aOldChannel);
 

@@ -27,6 +27,8 @@
 
 class nsIPrincipal;
 
+class nsINetworkInterceptController;
+
 namespace mozilla::dom {
 
 class WindowGlobalParent;
@@ -56,6 +58,9 @@ class PrefetchRecordParent final : public PPrefetchRecordParent,
   void Init(WindowGlobalParent* aWGP, const SpeculativePrefetchArgs& aArgs);
 
   
+  void StartFetch(WindowGlobalParent* aWGP);
+
+  
   
   
   nsIURI* URL() const { return mURL; }
@@ -83,6 +88,7 @@ class PrefetchRecordParent final : public PPrefetchRecordParent,
   bool FinalResponseHadNetworkTransfer() const {
     return mFinalResponseHadNetworkTransfer;
   }
+  bool IsImmediate() const { return mIsImmediate; }
 
   
   mozilla::ipc::IPCResult RecvCancel();
@@ -150,6 +156,10 @@ class PrefetchRecordParent final : public PPrefetchRecordParent,
   
   nsCOMPtr<nsISupports> mCacheToken;
   
+  
+  
+  nsCOMPtr<nsINetworkInterceptController> mInterceptController;
+  
   nsCOMPtr<nsITimer> mExpiryTimer;
   nsTArray<ExchangeRecord> mRedirectChain;
   TimeStamp mStartTime;
@@ -158,6 +168,9 @@ class PrefetchRecordParent final : public PPrefetchRecordParent,
   nsString mIsolatedPartitionKey;
   bool mHadConflictingCredentials = false;
   bool mIsEligibleForPrefetch = false;
+  bool mIsImmediate = false;
+  
+  OriginAttributes mFetchOriginAttributes;
 
   
   enum class Outcome : uint8_t { NotStarted, Incomplete, Unused, Used };

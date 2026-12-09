@@ -21,6 +21,8 @@ namespace mozilla::dom {
 
 
 enum class PrefetchState : uint8_t {
+  
+  Queued,
   Ongoing,
   Completed,
   Canceled,
