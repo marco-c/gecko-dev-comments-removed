@@ -284,8 +284,6 @@ sticky_pref("browser.touchmode.auto", false);
 
 pref("browser.compactmode.auto.threshold", "0.05");
 
-pref("browser.compactmode.show", false);
-
 
 pref("browser.shell.checkDefaultBrowser", true);
 pref("browser.shell.shortcutFavicons",true);
@@ -2545,6 +2543,9 @@ pref("browser.smartwindow.aitab.menus", true);
 #else
 pref("browser.smartwindow.aitab.menus", false);
 #endif
+
+
+pref("browser.smartwindow.aitab.ai-scheme.enabled", false);
 
 
 pref("browser.smartwindow.manageTabs.includeChatTab", false);
