@@ -874,6 +874,9 @@ class BufferTextureHost : public TextureHost {
   int32_t GetCbCrStride() const;
 
  protected:
+  
+  virtual void OnRenderTextureCreated(wr::RenderTextureHost* aRenderTexture) {}
+
   bool UseExternalTextures() const { return mUseExternalTextures; }
 
   BufferDescriptor mDescriptor;
@@ -916,9 +919,9 @@ class ShmemTextureHost : public BufferTextureHost {
 
   ShmemTextureHost* AsShmemTextureHost() override { return this; }
 
-  void OnRenderTextureCreated(wr::RenderTextureHost* aRenderTexture);
-
  protected:
+  void OnRenderTextureCreated(wr::RenderTextureHost* aRenderTexture) override;
+
   class ShmemDeallocRunnable final : public Runnable {
    public:
     ShmemDeallocRunnable(ISurfaceAllocator* aDeallocator,
@@ -964,7 +967,14 @@ class MemoryTextureHost : public BufferTextureHost {
   const char* Name() override { return "MemoryTextureHost"; }
 
  protected:
+  void OnRenderTextureCreated(wr::RenderTextureHost* aRenderTexture) override;
+
+  
+  
+  class BufferOwner;
+
   uint8_t* mBuffer;
+  RefPtr<BufferOwner> mBufferOwner;
 };
 
 class MOZ_STACK_CLASS AutoLockTextureHostWithoutCompositor {
