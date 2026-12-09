@@ -713,6 +713,16 @@ nsGIOService::GetMimeTypeFromExtension(const nsACString& aExtension,
 #define OPENURI_INTERFACE_NAME "org.freedesktop.portal.OpenURI"
 #define SCHEME_SUPPORTED_METHOD "SchemeSupported"
 
+
+bool nsGIOService::UsesPortalForURISchemes() {
+  
+#ifdef MOZ_ENABLE_DBUS
+  return widget::ShouldUsePortal(widget::PortalKind::MimeHandler);
+#else
+  return false;
+#endif
+}
+
 NS_IMETHODIMP
 nsGIOService::GetAppForURIScheme(const nsACString& aURIScheme,
                                  nsIHandlerApp** aApp) {
@@ -727,7 +737,10 @@ nsGIOService::GetAppForURIScheme(const nsACString& aURIScheme,
   
   
   
-  if (widget::ShouldUsePortal(widget::PortalKind::MimeHandler)) {
+  
+  
+  
+  if (UsesPortalForURISchemes()) {
     LOG("  using portal");
     if (mozilla::net::IsLoopbackHostname(aURIScheme)) {
       LOG("  quit, IsLoopbackHostname");
