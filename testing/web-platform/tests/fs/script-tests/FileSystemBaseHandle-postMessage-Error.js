@@ -8,10 +8,9 @@
 
 
 
-
 const kRemoteOrigin = get_host_info().HTTPS_REMOTE_ORIGIN;
-const kRemoteOriginDocumentMessageTarget = `${kRemoteOrigin}${base_path()}` +
-  kDocumentMessageTarget;
+const kRemoteOriginDocumentMessageTarget =
+    new URL(kDocumentMessageTarget, kRemoteOrigin).href;
 
 
 
