@@ -399,15 +399,11 @@ struct MediaSenderInfo {
   bool connected() const { return !local_stats.empty(); }
   
   
-  
-  
-  
-  uint32_t ssrc() const {
+  std::optional<uint32_t> ssrc() const {
     if (connected()) {
       return local_stats[0].ssrc;
-    } else {
-      return 0;
     }
+    return std::nullopt;
   }
   
   int64_t payload_bytes_sent = 0;
@@ -465,15 +461,11 @@ struct MediaReceiverInfo {
   bool connected() const { return !local_stats.empty(); }
   
   
-  
-  
-  
-  uint32_t ssrc() const {
+  std::optional<uint32_t> ssrc() const {
     if (connected()) {
       return local_stats[0].ssrc;
-    } else {
-      return 0;
     }
+    return std::nullopt;
   }
 
   
