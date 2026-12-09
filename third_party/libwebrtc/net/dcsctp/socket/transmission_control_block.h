@@ -198,7 +198,7 @@ class TransmissionControlBlock : public Context {
   
   
   
-  std::optional<CookieEchoChunk> cookie_echo_chunk_ = std::nullopt;
+  std::optional<CookieEchoChunk> cookie_echo_chunk_;
 };
 }  
 

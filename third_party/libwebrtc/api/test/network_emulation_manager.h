@@ -68,7 +68,7 @@ struct EmulatedEndpointConfig {
   enum class IpAddressFamily { kIpv4, kIpv6 };
 
   
-  std::optional<std::string> name = std::nullopt;
+  std::optional<std::string> name;
   IpAddressFamily generated_ip_family = IpAddressFamily::kIpv4;
   
   

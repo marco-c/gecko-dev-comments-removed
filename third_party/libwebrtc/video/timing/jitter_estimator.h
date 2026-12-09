@@ -68,37 +68,37 @@ class JitterEstimator {
 
     
     
-    std::optional<double> max_frame_size_percentile = std::nullopt;
+    std::optional<double> max_frame_size_percentile;
 
     
-    std::optional<int> frame_size_window = std::nullopt;
-
-    
-    
-    
-    
-    std::optional<double> num_stddev_delay_clamp = std::nullopt;
+    std::optional<int> frame_size_window;
 
     
     
     
     
-    
-    std::optional<double> num_stddev_delay_outlier = std::nullopt;
+    std::optional<double> num_stddev_delay_clamp;
 
     
     
     
     
     
-    std::optional<double> num_stddev_size_outlier = std::nullopt;
+    std::optional<double> num_stddev_delay_outlier;
 
     
     
     
     
     
-    std::optional<double> congestion_rejection_factor = std::nullopt;
+    std::optional<double> num_stddev_size_outlier;
+
+    
+    
+    
+    
+    
+    std::optional<double> congestion_rejection_factor;
 
     
     
@@ -108,11 +108,11 @@ class JitterEstimator {
 
     
     
-    std::optional<int> nack_limit = std::nullopt;
+    std::optional<int> nack_limit;
 
     
     
-    std::optional<TimeDelta> nack_count_timeout = std::nullopt;
+    std::optional<TimeDelta> nack_count_timeout;
   };
 
   JitterEstimator(Clock* clock, const FieldTrialsView& field_trials);

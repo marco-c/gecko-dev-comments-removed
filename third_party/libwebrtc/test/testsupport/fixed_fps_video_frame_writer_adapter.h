@@ -79,7 +79,7 @@ class FixedFpsVideoFrameWriterAdapter : public VideoFrameWriter {
 
   
   Timestamp last_frame_time_ = Timestamp::MinusInfinity();
-  std::optional<VideoFrame> last_frame_ = std::nullopt;
+  std::optional<VideoFrame> last_frame_;
 };
 
 }  

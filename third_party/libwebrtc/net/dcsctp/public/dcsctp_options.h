@@ -134,7 +134,7 @@ struct DcSctpOptions {
   
   
   
-  std::optional<DurationMs> max_timer_backoff_duration = std::nullopt;
+  std::optional<DurationMs> max_timer_backoff_duration;
 
   
   DurationMs heartbeat_interval = DurationMs(30000);

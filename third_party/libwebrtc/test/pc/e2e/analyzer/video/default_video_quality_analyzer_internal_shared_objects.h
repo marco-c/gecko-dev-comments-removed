@@ -60,10 +60,10 @@ struct FrameStats {
   Timestamp rendered_time = Timestamp::MinusInfinity();
 
   
-  std::optional<Timestamp> prev_frame_rendered_time = std::nullopt;
-  std::optional<TimeDelta> time_between_captured_frames = std::nullopt;
-  std::optional<TimeDelta> time_between_encoded_frames = std::nullopt;
-  std::optional<TimeDelta> time_between_rendered_frames = std::nullopt;
+  std::optional<Timestamp> prev_frame_rendered_time;
+  std::optional<TimeDelta> time_between_captured_frames;
+  std::optional<TimeDelta> time_between_encoded_frames;
+  std::optional<TimeDelta> time_between_rendered_frames;
 
   VideoFrameType encoded_frame_type = VideoFrameType::kEmptyFrame;
   DataSize encoded_image_size = DataSize::Bytes(0);
@@ -77,15 +77,15 @@ struct FrameStats {
   
   
   
-  std::optional<uint8_t> decoded_frame_qp = std::nullopt;
+  std::optional<uint8_t> decoded_frame_qp;
 
-  std::optional<int> decoded_frame_width = std::nullopt;
-  std::optional<int> decoded_frame_height = std::nullopt;
+  std::optional<int> decoded_frame_width;
+  std::optional<int> decoded_frame_height;
 
   
-  std::optional<StreamCodecInfo> used_encoder = std::nullopt;
+  std::optional<StreamCodecInfo> used_encoder;
   
-  std::optional<StreamCodecInfo> used_decoder = std::nullopt;
+  std::optional<StreamCodecInfo> used_decoder;
 
   bool decoder_failed = false;
 };

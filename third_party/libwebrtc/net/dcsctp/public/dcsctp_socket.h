@@ -50,11 +50,11 @@ struct SendOptions {
   
   
   
-  std::optional<DurationMs> lifetime = std::nullopt;
+  std::optional<DurationMs> lifetime;
 
   
   
-  std::optional<size_t> max_retransmissions = std::nullopt;
+  std::optional<size_t> max_retransmissions;
 
   
   

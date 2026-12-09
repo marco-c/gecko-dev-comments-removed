@@ -1640,7 +1640,7 @@ TEST(DefaultVideoQualityAnalyzerFramesComparatorTest,
 
   
   
-  std::optional<Timestamp> prev_frame_rendered_time = std::nullopt;
+  std::optional<Timestamp> prev_frame_rendered_time;
   for (int i = 0; i < 5; ++i) {
     FrameStats frame_stats = FrameStatsWith10msDeltaBetweenPhasesAnd10x10Frame(
         i + 1, stream_start_time + TimeDelta::Millis(30 * i));

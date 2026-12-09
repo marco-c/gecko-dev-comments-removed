@@ -115,8 +115,8 @@ class AnalyzerStreamState {
   
   
   MultiReaderQueue<uint16_t> frame_ids_;
-  std::optional<Timestamp> last_captured_frame_time_ = std::nullopt;
-  std::optional<Timestamp> last_encoded_frame_time_ = std::nullopt;
+  std::optional<Timestamp> last_captured_frame_time_;
+  std::optional<Timestamp> last_encoded_frame_time_;
   std::unordered_map<size_t, Timestamp> last_rendered_frame_time_;
   
   std::unordered_map<size_t, PausableState> pausable_state_;

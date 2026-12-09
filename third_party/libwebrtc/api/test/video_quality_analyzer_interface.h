@@ -72,9 +72,9 @@ class VideoQualityAnalyzerInterface
     std::string decoder_name = "unknown";
     
     
-    std::optional<int32_t> decode_time_ms = std::nullopt;
+    std::optional<int32_t> decode_time_ms;
     
-    std::optional<uint8_t> qp = std::nullopt;
+    std::optional<uint8_t> qp;
   };
 
   ~VideoQualityAnalyzerInterface() override = default;

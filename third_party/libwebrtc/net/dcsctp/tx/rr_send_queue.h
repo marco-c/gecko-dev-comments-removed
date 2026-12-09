@@ -247,8 +247,8 @@ class RRSendQueue : public SendQueue {
       size_t remaining_size;
       
       
-      std::optional<MID> mid = std::nullopt;
-      std::optional<SSN> ssn = std::nullopt;
+      std::optional<MID> mid;
+      std::optional<SSN> ssn;
       
       FSN current_fsn = FSN(0);
     };

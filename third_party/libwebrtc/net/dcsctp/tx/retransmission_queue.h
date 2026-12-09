@@ -244,7 +244,7 @@ class RetransmissionQueue {
 
   
   
-  std::optional<UnwrappedTSN> fast_recovery_exit_tsn_ = std::nullopt;
+  std::optional<UnwrappedTSN> fast_recovery_exit_tsn_;
 
   
   SendQueue& send_queue_;
