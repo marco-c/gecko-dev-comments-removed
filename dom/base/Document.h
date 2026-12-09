@@ -4204,6 +4204,10 @@ class Document : public nsINode,
   void ClearClipboardCopyTriggered() { mClipboardCopyTriggered = false; }
   void SetClipboardCopyTriggered() { mClipboardCopyTriggered = true; }
 
+  bool IsRunningExecCommandByContent() const {
+    return mIsRunningExecCommandByContent;
+  }
+
   
   
   

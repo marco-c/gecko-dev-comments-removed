@@ -75,6 +75,14 @@ class nsCopySupport {
                                   const nsAString& aSourceURL);
 
   
+
+
+
+
+  static void PotentiallyRecordClickFixClipboardWrite(
+      nsITransferable& aTransferable);
+
+  
   
   
   
