@@ -53,6 +53,12 @@
 #include <atomic>
 #include <string>
 
+#ifdef XP_LINUX
+#  include <poll.h>
+
+#  include "private/pprio.h"
+#endif
+
 #include "ScopedNSSTypes.h"
 #include "TLSServer.h"
 #include "mozilla/Sprintf.h"
@@ -226,6 +232,33 @@ void HandleH1Session(Connection& conn) {
 
 
 
+static const ZeroRttAcceptHost* FindServerNameHost(const uint8_t* aData,
+                                                   size_t aLen) {
+  size_t q = 0;
+  if (q + 2 > aLen) return nullptr;
+  size_t listLen = (size_t(aData[q]) << 8) | aData[q + 1];
+  q += 2;
+  if (q + listLen > aLen) return nullptr;
+  size_t listEnd = q + listLen;
+  while (q + 3 <= listEnd) {
+    uint8_t nameType = aData[q++];
+    uint16_t nameLen = (uint16_t(aData[q]) << 8) | aData[q + 1];
+    q += 2;
+    if (q + nameLen > listEnd) return nullptr;
+    if (nameType == 0x00) {
+      
+      for (const ZeroRttAcceptHost* h = sHosts; h->mHostName; ++h) {
+        size_t hn = strlen(h->mHostName);
+        if (hn == nameLen && memcmp(h->mHostName, aData + q, hn) == 0) {
+          return h;
+        }
+      }
+      return nullptr;
+    }
+    q += nameLen;
+  }
+  return nullptr;
+}
 
 
 
@@ -240,7 +273,12 @@ void HandleH1Session(Connection& conn) {
 
 
 
-static const ZeroRttAcceptHost* PeekSniAndPickHost(PRFileDesc* aSocket) {
+
+
+
+
+static const ZeroRttAcceptHost* PeekSniAndPickHost(PRFileDesc* aSocket,
+                                                   bool* aOffersEarlyData) {
   
   
   
@@ -317,42 +355,56 @@ static const ZeroRttAcceptHost* PeekSniAndPickHost(PRFileDesc* aSocket) {
   if (p + extLen > avail) return nullptr;
   size_t extEnd = p + extLen;
 
+  const ZeroRttAcceptHost* host = nullptr;
   while (p + 4 <= extEnd) {
     uint16_t extType = (uint16_t(buf[p]) << 8) | buf[p + 1];
     uint16_t extSize = (uint16_t(buf[p + 2]) << 8) | buf[p + 3];
     p += 4;
     if (p + extSize > extEnd) return nullptr;
     if (extType == 0x0000) {
-      
-      size_t q = p;
-      size_t e = p + extSize;
-      if (q + 2 > e) return nullptr;
-      size_t listLen = (size_t(buf[q]) << 8) | buf[q + 1];
-      q += 2;
-      if (q + listLen > e) return nullptr;
-      size_t listEnd = q + listLen;
-      while (q + 3 <= listEnd) {
-        uint8_t nameType = buf[q++];
-        uint16_t nameLen = (uint16_t(buf[q]) << 8) | buf[q + 1];
-        q += 2;
-        if (q + nameLen > listEnd) return nullptr;
-        if (nameType == 0x00) {
-          
-          for (const ZeroRttAcceptHost* h = sHosts; h->mHostName; ++h) {
-            size_t hn = strlen(h->mHostName);
-            if (hn == nameLen && memcmp(h->mHostName, buf + q, hn) == 0) {
-              return h;
-            }
-          }
-          return nullptr;
-        }
-        q += nameLen;
-      }
-      return nullptr;
+      host = FindServerNameHost(buf + p, extSize);
+    } else if (extType == 0x002a) {
+      *aOffersEarlyData = true;
     }
     p += extSize;
   }
-  return nullptr;
+  return host;
+}
+
+
+
+
+
+
+
+
+
+
+static void WaitForEarlyData(PRFileDesc* aSocket) {
+  uint8_t buf[16384];
+  const int kMaxPeekIters = 200;
+  for (int i = 0; i < kMaxPeekIters; ++i) {
+    int32_t got =
+        PR_Recv(aSocket, buf, sizeof(buf), PR_MSG_PEEK, PR_INTERVAL_NO_TIMEOUT);
+    if (got <= 0) {
+      return;
+    }
+    size_t p = 0;
+    while (p + 5 <= size_t(got)) {
+      if (buf[p] == 0x17 || buf[p] == 0x15) {  
+        return;
+      }
+      p += 5 + ((size_t(buf[p + 3]) << 8) | buf[p + 4]);
+    }
+#ifdef XP_LINUX
+    struct pollfd pfd = {static_cast<int>(PR_FileDesc2NativeHandle(aSocket)),
+                         POLLRDHUP, 0};
+    if (poll(&pfd, 1, 0) > 0) {
+      return;
+    }
+#endif
+    PR_Sleep(PR_MillisecondsToInterval(5));
+  }
 }
 
 
@@ -531,9 +583,14 @@ void HandleHttpConnection(PRFileDesc* aSocket,
   
   
   
-  const ZeroRttAcceptHost* sniHost = PeekSniAndPickHost(aSocket);
+  bool offersEarlyData = false;
+  const ZeroRttAcceptHost* sniHost =
+      PeekSniAndPickHost(aSocket, &offersEarlyData);
   fprintf(stderr, "ZeroRttAcceptServer: peek picked host=%s\n",
           sniHost ? sniHost->mHostName : "<none>");
+  if (offersEarlyData) {
+    WaitForEarlyData(aSocket);
+  }
 
   
   
