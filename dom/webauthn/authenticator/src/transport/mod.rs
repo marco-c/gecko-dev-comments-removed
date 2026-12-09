@@ -198,7 +198,24 @@ where
     
     
     
+    
     fn downgrade_to_ctap1(&mut self) -> Result<(), HIDError>;
+
+    
+    
+    
+    
+    
+    fn get_ctap2_failed(&self) -> bool;
+
+    
+    
+    
+    
+    
+    
+    
+    fn set_ctap2_failed(&mut self) -> Result<(), HIDError>;
 
     fn get_shared_secret(&self) -> Option<&SharedSecret>;
     fn set_shared_secret(&mut self, secret: SharedSecret);
@@ -216,6 +233,11 @@ where
                 self.set_authenticator_info(info);
                 return Ok(());
             }
+
+            
+            
+            warn!("Device {self:?} claims CTAP2 support, but GetInfo failed. Using as CTAP1");
+            self.set_ctap2_failed()?;
         }
 
         

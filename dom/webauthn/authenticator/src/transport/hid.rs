@@ -168,10 +168,10 @@ impl<T: HIDDevice> CtapVersionSupport for T {
         self.get_device_info()
             .is_some_and(|i| {
                 if i.cap_flags.contains(Capability::NMSG) {
-                    let r = !i.cap_flags.contains(Capability::CBOR);
+                    let r = !i.cap_flags.contains(Capability::CBOR) || self.get_ctap2_failed();
                     if r {
                         
-                        warn!("Authenticator set capability 'NMSG' but not 'CBOR', this is not CTAP2 compliant! Using as CTAP1-only.");
+                        warn!("Device {self:?} set capability 'NMSG', but doesn't support CTAP2! Using as CTAP1");
                     }
                     r
                 } else {
@@ -181,8 +181,10 @@ impl<T: HIDDevice> CtapVersionSupport for T {
     }
 
     fn supports_ctap2(&self) -> bool {
-        self.get_device_info()
-            .is_some_and(|i| i.cap_flags.contains(Capability::CBOR))
+        !self.get_ctap2_failed()
+            && self
+                .get_device_info()
+                .is_some_and(|i| i.cap_flags.contains(Capability::CBOR))
     }
 }
 
@@ -355,13 +357,10 @@ mod tests {
             ("capabilities/ctap1_only_3", 0x3, true, false),
             ("capabilities/ctap2_only_e", 0xe, false, true),
             
-            
-            
-            ("capabilities/mitid_chip", 0xb, true, false),
-            
             ("capabilities/invalid_8", 0x8, true, false),
             ("capabilities/invalid_9", 0x9, true, false),
             ("capabilities/invalid_a", 0xa, true, false),
+            ("capabilities/invalid_b", 0xb, true, false),
         ];
 
         for (name, capabilities, supports_ctap1, supports_ctap2) in tests {
