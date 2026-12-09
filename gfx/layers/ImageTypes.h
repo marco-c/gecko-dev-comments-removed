@@ -59,18 +59,6 @@ enum class ImageFormat {
   
 
 
-
-  D3D9_RGB32_TEXTURE,
-
-  
-
-
-
-  OVERLAY_IMAGE,
-
-  
-
-
   D3D11_SHARE_HANDLE_TEXTURE,
 
   

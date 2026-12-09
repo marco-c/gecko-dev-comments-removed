@@ -62,7 +62,6 @@ class KnowsCompositor;
 class NVImage;
 class MemoryOrShmem;
 #ifdef XP_WIN
-class D3D11RecycleAllocator;
 class D3D11YCbCrRecycleAllocator;
 #endif
 #ifdef XP_DARWIN
@@ -279,34 +278,6 @@ class BufferRecycleBin final {
       MOZ_GUARDED_BY(mLock);
   
   uint32_t mRecycledBufferSize MOZ_GUARDED_BY(mLock);
-};
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-class ImageFactory {
-  NS_INLINE_DECL_THREADSAFE_REFCOUNTING(ImageFactory)
- protected:
-  friend class ImageContainer;
-
-  ImageFactory() = default;
-  virtual ~ImageFactory() = default;
-
-  virtual RefPtr<PlanarYCbCrImage> CreatePlanarYCbCrImage(
-      const gfx::IntSize& aScaleHint, BufferRecycleBin* aRecycleBin);
 };
 
 
@@ -540,26 +511,6 @@ class ImageContainer final : public SupportsThreadSafeWeakPtr<ImageContainer> {
 
 
 
-  void SetScaleHint(const gfx::IntSize& aScaleHint) {
-    RecursiveMutexAutoLock lock(mRecursiveMutex);
-    mScaleHint = aScaleHint;
-  }
-
-  const gfx::IntSize GetScaleHint() const {
-    RecursiveMutexAutoLock lock(mRecursiveMutex);
-    return mScaleHint;
-  }
-
-  void SetTransformHint(const gfx::Matrix& aTransformHint) {
-    RecursiveMutexAutoLock lock(mRecursiveMutex);
-    mTransformHint = aTransformHint;
-  }
-
-  const gfx::Matrix GetTransformHint() const {
-    RecursiveMutexAutoLock lock(mRecursiveMutex);
-    return mTransformHint;
-  }
-
   void SetRotation(VideoRotation aRotation) {
     MOZ_ASSERT(NS_IsMainThread());
     mRotation = aRotation;
@@ -570,21 +521,9 @@ class ImageContainer final : public SupportsThreadSafeWeakPtr<ImageContainer> {
     return mRotation;
   }
 
-  void SetImageFactory(ImageFactory* aFactory) {
-    RecursiveMutexAutoLock lock(mRecursiveMutex);
-    mImageFactory = aFactory ? aFactory : new ImageFactory();
-  }
-
-  already_AddRefed<ImageFactory> GetImageFactory() const {
-    RecursiveMutexAutoLock lock(mRecursiveMutex);
-    return do_AddRef(mImageFactory);
-  }
-
   void EnsureRecycleAllocatorForRDD(KnowsCompositor* aKnowsCompositor);
 
 #ifdef XP_WIN
-  already_AddRefed<D3D11RecycleAllocator> GetD3D11RecycleAllocator(
-      KnowsCompositor* aKnowsCompositor, gfx::SurfaceFormat aPreferredFormat);
   already_AddRefed<D3D11YCbCrRecycleAllocator> GetD3D11YCbCrRecycleAllocator(
       KnowsCompositor* aKnowsCompositor);
 #endif
@@ -653,12 +592,6 @@ class ImageContainer final : public SupportsThreadSafeWeakPtr<ImageContainer> {
 
   void SetCurrentImageInternal(const nsTArray<NonOwningImage>& aImages);
 
-  
-  
-  
-  
-  void EnsureActiveImage();
-
   void EnsureImageClient() MOZ_REQUIRES(mRecursiveMutex);
 
   bool HasImageClient() const {
@@ -674,9 +607,6 @@ class ImageContainer final : public SupportsThreadSafeWeakPtr<ImageContainer> {
       MOZ_GUARDED_BY(mRecursiveMutex);
 
 #ifdef XP_WIN
-  RefPtr<D3D11RecycleAllocator> mD3D11RecycleAllocator
-      MOZ_GUARDED_BY(mRecursiveMutex);
-
   RefPtr<D3D11YCbCrRecycleAllocator> mD3D11YCbCrRecycleAllocator
       MOZ_GUARDED_BY(mRecursiveMutex);
 #endif
@@ -700,15 +630,6 @@ class ImageContainer final : public SupportsThreadSafeWeakPtr<ImageContainer> {
 
   
   mozilla::Atomic<uint32_t> mDroppedImageCount;
-
-  
-  
-  
-  RefPtr<ImageFactory> mImageFactory MOZ_GUARDED_BY(mRecursiveMutex);
-
-  gfx::IntSize mScaleHint MOZ_GUARDED_BY(mRecursiveMutex);
-
-  gfx::Matrix mTransformHint MOZ_GUARDED_BY(mRecursiveMutex);
 
   
   VideoRotation mRotation;
