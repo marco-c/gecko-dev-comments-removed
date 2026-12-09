@@ -5,6 +5,7 @@
 #ifndef mozjemalloc_h
 #define mozjemalloc_h
 
+#include <bit>
 #include <errno.h>
 
 #include "mozjemalloc_types.h"
@@ -46,7 +47,7 @@ struct AlignedAllocator {
     void* result;
 
     
-    if (((aAlignment - 1) & aAlignment) != 0 || aAlignment < sizeof(void*)) {
+    if (!std::has_single_bit(aAlignment) || aAlignment < sizeof(void*)) {
       return EINVAL;
     }
 
