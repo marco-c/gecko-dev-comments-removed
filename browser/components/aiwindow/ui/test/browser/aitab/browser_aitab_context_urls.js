@@ -3,18 +3,6 @@
 
 "use strict";
 
-
-Services.scriptloader.loadSubScript(
-  new URL("../head.js", getRootDirectory(gTestPath)).href,
-  this
-);
-
-
-Services.scriptloader.loadSubScript(
-  new URL("../head_aitab.js", getRootDirectory(gTestPath)).href,
-  this
-);
-
 const { GENERATE_AITAB } = ChromeUtils.importESModule(
   "moz-src:///browser/components/aiwindow/models/Tools.sys.mjs"
 );

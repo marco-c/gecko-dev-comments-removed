@@ -214,3 +214,20 @@ add_task(async function test_inline_mention_passed_to_model_as_url() {
     await BrowserTestUtils.closeWindow(win);
   }
 });
+
+
+
+
+
+
+
+async function getEditorInlineMentions(browser) {
+  return SpecialPowers.spawn(browser, [], async () => {
+    const aiWindowElement = content.document.querySelector("ai-window");
+    const smartbar = aiWindowElement.shadowRoot.querySelector(
+      "#ai-window-smartbar"
+    );
+    const editor = smartbar.querySelector("moz-multiline-editor");
+    return editor.getAllMentions();
+  });
+}
