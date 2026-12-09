@@ -2947,9 +2947,19 @@ bool gfxFont::RenderColorGlyph(DrawTarget* aDrawTarget, gfxContext* aContext,
 
     Rect bounds;
     if (paintGraph) {
+      
+      
+      
       bounds = COLRFonts::GetColorGlyphBounds(
-          colr, hbShaper->GetHBFont(), aGlyphId, aDrawTarget,
+          colr, hbShaper->GetHBFont(), aGlyphId, BackendType::SKIA,
           aFontParams.scaledFont, mFUnitsConvFactor);
+      
+      
+      
+      
+      if (!bounds.IsEmpty()) {
+        bounds.Inflate(1);
+      }
     } else {
       bounds = GetFontEntry()->GetFontExtents(mFUnitsConvFactor);
     }

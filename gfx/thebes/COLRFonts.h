@@ -119,8 +119,19 @@ class COLRFonts {
       uint32_t aGlyphId, float aFontUnitsToPixels,
       bool* aUsedCurrentColor = nullptr);
 
+  
+  
+  
+  
   static Rect GetColorGlyphBounds(hb_blob_t* aCOLR, hb_font_t* aFont,
                                   uint32_t aGlyphId, DrawTarget* aDrawTarget,
+                                  ScaledFont* aScaledFont,
+                                  float aFontUnitsToPixels);
+
+  
+  
+  static Rect GetColorGlyphBounds(hb_blob_t* aCOLR, hb_font_t* aFont,
+                                  uint32_t aGlyphId, BackendType aPathBackend,
                                   ScaledFont* aScaledFont,
                                   float aFontUnitsToPixels);
 

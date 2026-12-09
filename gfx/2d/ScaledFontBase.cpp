@@ -87,6 +87,9 @@ SkPath ScaledFontBase::GetSkiaPathForGlyphs(const GlyphBuffer& aBuffer) {
   MOZ_ASSERT(typeFace);
 
   SkFont font(sk_ref_sp(typeFace), SkFloatToScalar(mSize));
+  
+  
+  SetupSkFontDrawOptions(font);
 
   std::vector<uint16_t> indices;
   indices.resize(aBuffer.mNumGlyphs);
