@@ -25,14 +25,17 @@ var { addDebuggerToGlobal } = ChromeUtils.importESModule(
   "moz-src:///devtools/platform/jsdebugger.sys.mjs"
 );
 var Store = require("resource://devtools/client/memory/store.js");
-var { L10N } = require("resource://devtools/client/memory/utils.js");
+var {
+  l10n,
+  MEMORY_FTL_RESOURCES,
+} = require("resource://devtools/client/memory/l10n.js");
 var SYSTEM_PRINCIPAL = Cc["@mozilla.org/systemprincipal;1"].createInstance(
   Ci.nsIPrincipal
 );
 
 var EXPECTED_DTU_ASSERT_FAILURE_COUNT = 0;
 
-add_setup(function () {
+add_setup(async function () {
   
   
   const { availableLocales, requestedLocales } = Services.locale;
@@ -42,6 +45,8 @@ add_setup(function () {
     Services.locale.availableLocales = availableLocales;
     Services.locale.requestedLocales = requestedLocales;
   });
+
+  await l10n.init(MEMORY_FTL_RESOURCES);
 });
 
 registerCleanupFunction(function () {

@@ -1,8 +1,8 @@
 <!DOCTYPE HTML>
 <html>
-
-
-
+<!--
+Test that the ShortestPaths component renders a suggestion to select a node when there is no graph.
+-->
 <head>
     <meta charset="utf-8">
     <title>Tree component test</title>
@@ -17,7 +17,7 @@
     </script>
 </head>
 <body>
-    
+    <!-- Give the container height so that the whole tree is rendered. -->
     <div id="container" style="height: 900px;"></div>
 
     <pre id="test">
@@ -32,7 +32,7 @@
                                                                  { graph: null })),
                                    container);
 
-             ok(container.textContent.includes(L10N.getStr("shortest-paths.select-node")),
+             ok(container.textContent.includes(l10n.getString("memory-shortest-paths-select-node")),
                 "The node selection prompt is displayed");
            } catch (e) {
              ok(false, "Got an error: " + DevToolsUtils.safeErrorString(e));
