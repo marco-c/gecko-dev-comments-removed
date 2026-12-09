@@ -28,7 +28,6 @@ class InlineTranslator;
 
 
 
-
 class PrintTargetWindows final : public PrintTarget {
  public:
   static already_AddRefed<PrintTargetWindows> CreateOrNull(HDC aDC);
@@ -41,22 +40,16 @@ class PrintTargetWindows final : public PrintTarget {
   nsresult AbortPrinting() override;
   nsresult BeginPage(const IntSize& aSizeInPoints) override;
   nsresult EndPage() override;
-  void Finish() override;
 
   already_AddRefed<DrawTarget> MakeDrawTarget(
       const IntSize& aSize, DrawEventRecorder* aRecorder = nullptr) final;
   already_AddRefed<DrawTarget> GetReferenceDrawTarget() final;
 
  private:
-  PrintTargetWindows(cairo_surface_t* aCairoSurface, HDC aDC);
   PrintTargetWindows(std::unique_ptr<SkGDI::Document> aDocument, HDC aDC);
   ~PrintTargetWindows() override;
 
   HDC mDC;
-
-  
-  cairo_surface_t* mCairoSurface = nullptr;
-  bool mIsFinished = false;
 
   
   
