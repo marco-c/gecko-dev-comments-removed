@@ -1025,9 +1025,16 @@ nsresult CacheFile::OpenAlternativeOutputStream(
   }
 
   
-  rv = mMetadata->SetElement(
-      "alt-data-from-child",
-      aRemoteType.IsEmpty() ? nullptr : PromiseFlatCString(aRemoteType).get());
+  
+  
+  rv = mMetadata->SetElement("alt-data-from-parent",
+                             aRemoteType.IsEmpty() ? "1" : nullptr);
+  if (NS_SUCCEEDED(rv)) {
+    rv = mMetadata->SetElement("alt-data-from-child",
+                               aRemoteType.IsEmpty()
+                                   ? nullptr
+                                   : PromiseFlatCString(aRemoteType).get());
+  }
   if (NS_SUCCEEDED(rv)) {
     rv = mMetadata->SetElement(
         "alt-data-principal",
