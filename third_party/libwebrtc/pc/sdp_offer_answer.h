@@ -297,7 +297,21 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
 
   
   
-  void UpdateSenderSsrcsFromLocalDescription() RTC_RUN_ON(signaling_thread());
+  
+  
+  void UpdateSenderSsrcsFromLocalDescription(
+      SdpType type,
+      ScopedOperationsBatcher& network_tasks) RTC_RUN_ON(signaling_thread());
+  
+  
+  
+  
+  void AddSenderStreamIdsTask(
+      const scoped_refptr<RtpTransceiverProxyWithInternal<RtpTransceiver>>&
+          transceiver,
+      const StreamParams& stream,
+      SdpType type,
+      ScopedOperationsBatcher& network_tasks) RTC_RUN_ON(signaling_thread());
 
   
   PLAN_B_ONLY bool PlanBUpdateSendersAndReceivers(

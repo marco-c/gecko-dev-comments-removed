@@ -92,6 +92,20 @@ class RtpSenderInternal : public RtpSenderInterface {
   [[nodiscard]] virtual ScopedOperationsBatcher::BatchTaskWithFinalizer
   SetSsrcTask(uint32_t ssrc, size_t layer_count) = 0;
 
+  
+  struct SsrcAndLayerCount {
+    uint32_t ssrc = 0;
+    size_t layer_count = 0;
+  };
+
+  
+  
+  
+  
+  
+  [[nodiscard]] virtual ScopedOperationsBatcher::BatchTaskWithFinalizer
+  SetSsrcTask(absl::AnyInvocable<SsrcAndLayerCount() &&> get_ssrc) = 0;
+
   virtual void set_stream_ids(const std::vector<std::string>& stream_ids) = 0;
   virtual void set_init_send_encodings(
       const std::vector<RtpEncodingParameters>& init_send_encodings) = 0;
@@ -195,6 +209,8 @@ class RtpSenderBase : public RtpSenderInternal, public ObserverInterface {
   ScopedOperationsBatcher::BatchTaskWithFinalizer SetSsrcTask(
       uint32_t ssrc,
       size_t layer_count) override;
+  ScopedOperationsBatcher::BatchTaskWithFinalizer SetSsrcTask(
+      absl::AnyInvocable<SsrcAndLayerCount() &&> get_ssrc) override;
 
   uint32_t ssrc() const override {
     RTC_DCHECK_RUN_ON(signaling_thread_);
@@ -326,7 +342,7 @@ class RtpSenderBase : public RtpSenderInternal, public ObserverInterface {
   
   
   
-  virtual absl::AnyInvocable<bool() &&> GetSetSendTask()
+  virtual absl::AnyInvocable<bool(uint32_t ssrc) &&> GetSetSendTask()
       RTC_RUN_ON(signaling_thread_) = 0;
   
   virtual void ClearSend() = 0;
@@ -360,6 +376,20 @@ class RtpSenderBase : public RtpSenderInternal, public ObserverInterface {
   
   std::optional<RtpParameters> ApplyInitParameters_n(
       std::optional<uint32_t> ssrc) RTC_RUN_ON(network_thread_);
+
+  
+  
+  
+  void DropSurplusInitEncodings(size_t layer_count);
+
+  
+  
+  
+  
+  absl::AnyInvocable<ScopedOperationsBatcher::BatchTaskResult(uint32_t ssrc) &&>
+  GetSetSsrcTask(std::optional<uint32_t> clear_send_ssrc,
+                 absl::AnyInvocable<bool(uint32_t ssrc) &&> set_send)
+      RTC_RUN_ON(signaling_thread_);
 
   const Environment env_;
   TaskQueueBase* const signaling_thread_;
@@ -529,7 +559,7 @@ class AudioRtpSender : public DtmfProviderInterface, public RtpSenderBase {
                  std::vector<RtpEncodingParameters> init_send_encodings,
                  std::vector<Codec> send_codecs);
 
-  absl::AnyInvocable<bool() &&> GetSetSendTask()
+  absl::AnyInvocable<bool(uint32_t ssrc) &&> GetSetSendTask()
       RTC_RUN_ON(signaling_thread_) override;
   void ClearSend() override;
   void ClearSend_n(uint32_t ssrc) RTC_RUN_ON(network_thread_) override;
@@ -610,7 +640,7 @@ class VideoRtpSender : public RtpSenderBase {
                  std::vector<std::string> stream_ids,
                  std::vector<Codec> send_codecs);
 
-  absl::AnyInvocable<bool() &&> GetSetSendTask()
+  absl::AnyInvocable<bool(uint32_t ssrc) &&> GetSetSendTask()
       RTC_RUN_ON(signaling_thread_) override;
   void ClearSend() override;
   void ClearSend_n(uint32_t ssrc) RTC_RUN_ON(network_thread_) override;

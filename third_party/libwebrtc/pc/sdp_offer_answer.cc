@@ -160,6 +160,22 @@ void MaybeHandleLocallyRejectedTransceiver(
   }
 }
 
+
+
+RtpSenderInternal::SsrcAndLayerCount GetLocalSendStreamSsrc(
+    const RtpTransceiver& transceiver) {
+  const std::vector<StreamParams>& streams =
+      transceiver.channel_local_streams();
+  RTC_DCHECK(!streams.empty());
+  
+  
+  
+  
+  std::vector<uint32_t> primary_ssrcs;
+  streams[0].GetPrimarySsrcs(&primary_ssrcs);
+  return {.ssrc = streams[0].first_ssrc(), .layer_count = primary_ssrcs.size()};
+}
+
 struct DtlsTransportAndName {
   scoped_refptr<DtlsTransport> transport;
   std::optional<std::string> transport_name;
@@ -2508,13 +2524,14 @@ RTCError SdpOfferAnswerHandler::ApplyLocalDescription(
   return RTCError::OK();
 }
 
-void SdpOfferAnswerHandler::UpdateSenderSsrcsFromLocalDescription() {
+void SdpOfferAnswerHandler::UpdateSenderSsrcsFromLocalDescription(
+    SdpType type,
+    ScopedOperationsBatcher& network_tasks) {
   RTC_DCHECK_RUN_ON(signaling_thread());
   RTC_DCHECK(IsUnifiedPlan());
   if (!ConfiguredForMedia()) {
     return;
   }
-  ScopedOperationsBatcher worker_tasks(context_->network_thread());
   
   
   for (const auto& transceiver_ext : transceivers()->List()) {
@@ -2528,36 +2545,73 @@ void SdpOfferAnswerHandler::UpdateSenderSsrcsFromLocalDescription() {
       continue;
     }
     scoped_refptr<RtpSenderInternal> sender = transceiver->sender_internal();
-    if (content->rejected || !transceiver->HasChannel() ||
-        transceiver->channel_local_streams().empty()) {
+    
+    
+    const std::vector<StreamParams>& streams =
+        content->media_description()->streams();
+    if (content->rejected || !transceiver->HasChannel() || streams.empty()) {
       
       
       
       
-      worker_tasks.AddWithFinalizer(sender->SetSsrcTask(0, 0));
+      
+      
+      if (sender->ssrc() != 0) {
+        network_tasks.AddWithFinalizer(sender->SetSsrcTask(
+            [] { return RtpSenderInternal::SsrcAndLayerCount(); }));
+      }
     } else {
-      const std::vector<StreamParams>& streams =
-          transceiver->channel_local_streams();
-      sender->set_stream_ids(streams[0].stream_ids());
-      std::vector<RtpEncodingParameters> encodings =
-          sender->init_send_encodings();
+      AddSenderStreamIdsTask(transceiver_ext, streams[0], type, network_tasks);
       
       
       
       
-      
-      
-      std::vector<uint32_t> primary_ssrcs;
-      streams[0].GetPrimarySsrcs(&primary_ssrcs);
-      worker_tasks.AddWithFinalizer(
-          sender->SetSsrcTask(streams[0].first_ssrc(), primary_ssrcs.size()));
-      if (!encodings.empty()) {
-        transceivers()
-            ->StableState(transceiver_ext)
-            ->SetInitSendEncodings(std::move(encodings));
+      if (!streams[0].has_ssrcs() ||
+          streams[0].first_ssrc() != sender->ssrc()) {
+        network_tasks.AddWithFinalizer(sender->SetSsrcTask(
+            [transceiver] { return GetLocalSendStreamSsrc(*transceiver); }));
       }
     }
   }
+}
+
+void SdpOfferAnswerHandler::AddSenderStreamIdsTask(
+    const scoped_refptr<RtpTransceiverProxyWithInternal<RtpTransceiver>>&
+        transceiver,
+    const StreamParams& stream,
+    SdpType type,
+    ScopedOperationsBatcher& network_tasks) {
+  RTC_DCHECK_RUN_ON(signaling_thread());
+  scoped_refptr<RtpSenderInternal> sender =
+      transceiver->internal()->sender_internal();
+  
+  
+  
+  
+  
+  
+  std::vector<RtpEncodingParameters> encodings;
+  if (type == SdpType::kOffer) {
+    encodings = sender->init_send_encodings();
+  }
+  if (sender->stream_ids() == stream.stream_ids() && encodings.empty()) {
+    return;
+  }
+  network_tasks.AddWithFinalizer(
+      [finalizer = ScopedOperationsBatcher::FinalizerTask(
+           [this, sender = std::move(sender), transceiver,
+            stream_ids = stream.stream_ids(),
+            encodings = std::move(encodings)]() mutable {
+             RTC_DCHECK_RUN_ON(signaling_thread());
+             sender->set_stream_ids(stream_ids);
+             if (!encodings.empty()) {
+               transceivers()
+                   ->StableState(transceiver)
+                   ->SetInitSendEncodings(std::move(encodings));
+             }
+           })]() mutable -> ScopedOperationsBatcher::BatchTaskResult {
+        return std::move(finalizer);
+      });
 }
 
 void SdpOfferAnswerHandler::SetRemoteDescription(
@@ -3851,13 +3905,6 @@ RTCError SdpOfferAnswerHandler::UpdateSessionState(
   
   
   RTCError error = PushdownMediaDescription(type, source, bundle_groups_by_mid);
-
-  
-  
-  
-  if (error.ok() && source == CS_LOCAL && IsUnifiedPlan()) {
-    UpdateSenderSsrcsFromLocalDescription();
-  }
 
   
   
@@ -6085,6 +6132,7 @@ RTCError SdpOfferAnswerHandler::PushdownMediaDescription(
                      remote_sctp_description->max_message_size());
       }
       
+      
       pc_->StartSctpTransport(
           {.local_port = local_sctp_description->port(),
            .remote_port = remote_sctp_description->port(),
@@ -6094,6 +6142,13 @@ RTCError SdpOfferAnswerHandler::PushdownMediaDescription(
            .remote_init = remote_sctp_description->sctp_init()},
           batcher);
     }
+  }
+
+  
+  
+  
+  if (source == CS_LOCAL && IsUnifiedPlan()) {
+    UpdateSenderSsrcsFromLocalDescription(type, batcher);
   }
 
   return batcher.Run();
