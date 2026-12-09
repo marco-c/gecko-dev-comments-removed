@@ -39,6 +39,10 @@ class AudioSink : private AudioStream::DataSource {
     nsString mStreamName;
   };
 
+  
+  
+  static constexpr int64_t kMaxHeldGapFrames = 16;
+
   AudioSink(AbstractThread* aThread, MediaQueue<AudioData>& aAudioQueue,
             const AudioInfo& aInfo, bool aShouldResistFingerprinting);
 
