@@ -7,12 +7,11 @@
 
 #include "mozilla/RefPtr.h"
 #include "mozilla/TimeStamp.h"
+#include "mozilla/dom/WorkletGlobalScope.h"
 #include "nsRFPService.h"
 #include "nsWrapperCache.h"
 
 namespace mozilla::dom {
-
-class WorkletGlobalScope;
 
 
 
