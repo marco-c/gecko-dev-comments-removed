@@ -2,8 +2,9 @@
 name: documentation
 description: Use this skill when working with Firefox documentation,
   including building documentation with `./mach doc`,
-  fixing Sphinx build errors or warnings, modifying existing
-  documentation, or adding new docs.
+  fixing Sphinx build errors or warnings, modifying or adding
+  documentation, or editing JSDoc, including type annotations, in a
+  file that feeds a generated API page (`js_source_paths`, sphinx-js).
 ---
 
 # Firefox documentation
@@ -196,6 +197,26 @@ Explicit labels share one namespace across the whole tree, so a short one claims
 its name for every page: a `(telemetry)=` in one guide takes `{ref}`telemetry``
 away from the Telemetry docs, with no warning. Prefix a label with its page's
 subject, and use `{doc}` when the link means the whole page.
+
+### Links to source code
+
+Link to a source file with the `{searchfox}` role, defined in
+`python/mozbuild/mozbuild/sphinx.py`, rather than a raw
+`https://searchfox.org/...` URL:
+
+-   `` {searchfox}`netwerk/test/httpserver/httpd.sys.mjs` `` -- the path is the
+    link text
+-   `` {searchfox}`httpd.sys.mjs <netwerk/test/httpserver/httpd.sys.mjs>` `` --
+    custom link text
+-   `` {searchfox}`Speedometer <firefox-main/rev/<sha>:build/pgo/index.html#299>` ``
+    -- pinned to a revision, for a line anchor
+
+The unpinned form follows tip, so it suits a file but not a line number, which
+drifts as the file changes. For a line, take the revision from
+`searchfox-cli -q <term> -p <path> --permalink` and check the line at that
+revision with `git show <sha>:<path>`: Searchfox answers scripted requests
+with a bot-check page, so `curl` can't verify it. The role's text is literal,
+so backticks inside it break the role.
 
 ### Anchors
 
