@@ -7,19 +7,17 @@ package mozilla.components.service.merino.sports
 import androidx.concurrent.futures.await
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Configuration
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import java.util.concurrent.TimeUnit
-import kotlin.test.assertNotNull
 import kotlinx.coroutines.test.runTest
 import mozilla.components.service.merino.sports.MerinoSportsUpdater.Companion.PERIODIC_WORK_TAG
 import mozilla.components.support.base.worker.Frequency
-import mozilla.components.support.test.mock
 import mozilla.components.support.test.robolectric.testContext
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -39,7 +37,7 @@ class MerinoSportsUpdaterTest {
     @After
     fun tearDown() {
         WorkManager.getInstance(testContext).cancelUniqueWork(PERIODIC_WORK_TAG)
-        MerinoSportsUseCases.destroy()
+        WorkManagerTestInitHelper.closeWorkDatabase()
     }
 
     @Test
@@ -49,13 +47,8 @@ class MerinoSportsUpdaterTest {
         var workInfo = workManager.getWorkInfosForUniqueWork(PERIODIC_WORK_TAG).await()
 
         assertTrue(workInfo.isEmpty())
-        assertNull(MerinoSportsUseCases.provider)
-        assertNull(MerinoSportsUseCases.storage)
 
         updater.startPeriodicWork()
-
-        assertNotNull(MerinoSportsUseCases.requireProvider())
-        assertNotNull(MerinoSportsUseCases.requireStorage())
 
         workInfo = workManager.getWorkInfosForUniqueWork(PERIODIC_WORK_TAG).await()
         val work = workInfo.first()
@@ -80,8 +73,6 @@ class MerinoSportsUpdaterTest {
 
         val work = workManager.getWorkInfosForUniqueWork(PERIODIC_WORK_TAG).await().first()
 
-        assertNull(MerinoSportsUseCases.provider)
-        assertNull(MerinoSportsUseCases.storage)
         assertEquals(WorkInfo.State.CANCELLED, work.state)
     }
 
@@ -89,17 +80,18 @@ class MerinoSportsUpdaterTest {
     fun `WHEN periodic work request is created THEN it contains the correct constraints and interval`() {
         val updater = createUpdater(frequency = Frequency(1, TimeUnit.HOURS))
         val workRequest = updater.createPeriodicWorkRequest()
+        val workManager = WorkManager.getInstance(testContext)
+        workManager
+            .enqueueUniquePeriodicWork(PERIODIC_WORK_TAG, ExistingPeriodicWorkPolicy.KEEP, workRequest)
+            .result
+            .get()
+        val workInfo = workManager.getWorkInfoById(workRequest.id).get()!!
 
         assertTrue(workRequest.tags.contains(PERIODIC_WORK_TAG))
-        assertEquals(updater.getWorkerConstraints(), workRequest.workSpec.constraints)
-        assertEquals(TimeUnit.HOURS.toMillis(1), workRequest.workSpec.intervalDuration)
+        assertEquals(updater.getWorkerConstraints(), workInfo.constraints)
+        assertEquals(TimeUnit.HOURS.toMillis(1), workInfo.periodicityInfo?.repeatIntervalMillis)
     }
 
     private fun createUpdater(frequency: Frequency = Frequency(30, TimeUnit.MINUTES)) =
-        MerinoSportsUpdater(
-            context = testContext,
-            provider = mock(),
-            storage = MerinoMatchesStorage.inMemory(),
-            frequency = frequency,
-        )
+        MerinoSportsUpdater(context = testContext, frequency = frequency)
 }
