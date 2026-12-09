@@ -7499,8 +7499,8 @@ void JitRuntime::generateIonGenericCallBoundFunction(MacroAssembler& masm,
 
   
   
-  const void* limitAddr = masm.runtime()->addressOfJitStackLimit();
-  masm.branchStackPtrRhs(Assembler::AboveOrEqual, AbsoluteAddress(limitAddr),
+  masm.branchStackPtrRhs(Assembler::AboveOrEqual,
+                         masm.contextField(JSContext::offsetOfJitStackLimit()),
                          vmCall);
 
   
@@ -8628,14 +8628,13 @@ void CodeGenerator::visitCheckOverRecursed(LCheckOverRecursed* lir) {
 
   
   
-  const void* limitAddr =
-      lir->mir()->isResumingGenerator()
-          ? gen->runtime->addressOfJitStackLimitNoInterrupt()
-          : gen->runtime->addressOfJitStackLimit();
+  size_t limitOffset = lir->mir()->isResumingGenerator()
+                           ? JSContext::offsetOfJitStackLimitNoInterrupt()
+                           : JSContext::offsetOfJitStackLimit();
 
   
-  masm.branchStackPtrRhs(Assembler::AboveOrEqual, AbsoluteAddress(limitAddr),
-                         ool->entry());
+  masm.branchStackPtrRhs(Assembler::AboveOrEqual,
+                         masm.contextField(limitOffset), ool->entry());
   masm.bind(ool->rejoin());
 }
 
@@ -19693,6 +19692,13 @@ void CodeGenerator::visitToAsyncIter(LToAsyncIter* lir) {
   callVM<Fn, js::CreateAsyncFromSyncIterator>(lir);
 }
 
+void CodeGenerator::visitCloneObject(LCloneObject* lir) {
+  pushArg(ToValue(lir->value()));
+
+  using Fn = JSObject* (*)(JSContext*, HandleValue);
+  callVM<Fn, js::CloneObjectOperation>(lir);
+}
+
 void CodeGenerator::visitToPropertyKeyCache(LToPropertyKeyCache* lir) {
   LiveRegisterSet liveRegs = lir->safepoint()->liveRegs();
   ValueOperand input = ToValue(lir->input());
@@ -21445,8 +21451,8 @@ void CodeGenerator::visitInterruptCheck(LInterruptCheck* lir) {
   OutOfLineCode* ool =
       oolCallVM<Fn, InterruptCheck>(lir, ArgList(), StoreNothing());
 
-  const void* interruptAddr = gen->runtime->addressOfInterruptBits();
-  masm.branch32(Assembler::NotEqual, AbsoluteAddress(interruptAddr), Imm32(0),
+  masm.branch32(Assembler::NotEqual,
+                masm.contextField(JSContext::offsetOfInterruptBits()), Imm32(0),
                 ool->entry());
   masm.bind(ool->rejoin());
 }
