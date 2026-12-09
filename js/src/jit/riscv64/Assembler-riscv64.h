@@ -528,6 +528,16 @@ class Assembler : public AssemblerShared,
     return imm == (imm << 16) >> 16;
   }
 
+  
+  
+  
+  
+  BufferOffset li_ptr_short(Register rd, int64_t imm);
+
+  static constexpr bool IsShortLiPtrImmediate(int64_t imm) {
+    return imm == (imm << 25) >> 25;
+  }
+
   void SignExtendByte(Register rd, Register rs) {
     if (HasZbbExtension()) {
       sext_b(rd, rs);
@@ -569,8 +579,10 @@ class Assembler : public AssemblerShared,
   
   
   
+  
   static uintptr_t LoadLiPtrInstructions(Instruction* instr);
 
+  
   
   
   

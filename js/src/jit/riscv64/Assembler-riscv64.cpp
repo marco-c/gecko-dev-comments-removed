@@ -177,11 +177,33 @@ static constexpr auto ToImmPtrParts(int64_t imm) {
   };
 }
 
+struct ImmPtrShortParts {
+  int32_t high_20;  
+  int16_t low_12;   
+  int16_t a8;       
+};
+
+static constexpr auto ToImmPtrShortParts(int64_t imm) {
+  MOZ_ASSERT(Assembler::IsShortLiPtrImmediate(imm));
+
+  int64_t high_31 = imm >> 8;  
+
+  return ImmPtrShortParts{
+      .high_20 = int32_t((high_31 + 0x800) >> 12),
+      .low_12 = int16_t(high_31 & 0xfff),
+      .a8 = int16_t(imm & 0xff),
+  };
+}
+
+
 
 class LiPtr {
  public:
   
+  
   static constexpr size_t Length = 6;
+  static constexpr size_t ShortLength = 4;
+  static constexpr int32_t ShortShift = 8;
 
  private:
   Instruction* start_;
@@ -199,24 +221,33 @@ class LiPtr {
  public:
   explicit LiPtr(Instruction* start) : start_(start) {}
 
+  bool isShort() const {
+    return at(2)->IsSlli() && at(2)->Imm12Value() == ShortShift;
+  }
+
+  size_t length() const { return isShort() ? ShortLength : Length; }
+
   
 
 
   bool isValid() const {
-    return at(0)->IsLui() && at(1)->IsAddi() && at(2)->IsSlli() &&
-           at(3)->IsOri() && at(4)->IsSlli() && at(5)->IsOri();
+    if (!at(0)->IsLui() || !at(1)->IsAddi() || !at(2)->IsSlli() ||
+        !at(3)->IsOri()) {
+      return false;
+    }
+    if (isShort()) {
+      return true;
+    }
+    return at(2)->Imm12Value() == 11 && at(4)->IsSlli() && at(5)->IsOri();
   }
 
   
 
 
   void disassemble() {
-    Assembler::disassembleInstr(at(0));
-    Assembler::disassembleInstr(at(1));
-    Assembler::disassembleInstr(at(2));
-    Assembler::disassembleInstr(at(3));
-    Assembler::disassembleInstr(at(4));
-    Assembler::disassembleInstr(at(5));
+    for (size_t i = 0; i < length(); i++) {
+      Assembler::disassembleInstr(at(i));
+    }
   }
 
   
@@ -225,12 +256,12 @@ class LiPtr {
   int target() const {
     MOZ_ASSERT(isValid());
 
+#ifdef DEBUG
     
-    MOZ_ASSERT(at(0)->RdValue() == at(1)->RdValue());
-    MOZ_ASSERT(at(0)->RdValue() == at(2)->RdValue());
-    MOZ_ASSERT(at(0)->RdValue() == at(3)->RdValue());
-    MOZ_ASSERT(at(0)->RdValue() == at(4)->RdValue());
-    MOZ_ASSERT(at(0)->RdValue() == at(5)->RdValue());
+    for (size_t i = 1; i < length(); i++) {
+      MOZ_ASSERT(at(0)->RdValue() == at(i)->RdValue());
+    }
+#endif
 
     return at(0)->RdValue();
   }
@@ -246,6 +277,13 @@ class LiPtr {
 
     
     imm += int64_t(at(1)->Imm12Value());
+
+    if (isShort()) {
+      imm <<= ShortShift;
+      imm |= int64_t(at(3)->Imm12Value());
+      MOZ_ASSERT(Assembler::IsShortLiPtrImmediate(imm));
+      return static_cast<uintptr_t>(imm);
+    }
 
     
     MOZ_ASSERT(at(2)->Imm12Value() == 11);
@@ -270,6 +308,17 @@ class LiPtr {
 
   void update(uintptr_t value) {
     MOZ_ASSERT(isValid());
+
+    if (isShort()) {
+      MOZ_RELEASE_ASSERT(Assembler::IsShortLiPtrImmediate(value));
+      auto [high_20, low_12, a8] = ToImmPtrShortParts(value);
+      at(0)->SetImm20UValue(high_20);
+      at(1)->SetImm12Value(low_12);
+      at(3)->SetImm12Value(a8);
+      MOZ_ASSERT(load() == value);
+      return;
+    }
+
     MOZ_RELEASE_ASSERT(Assembler::IsLiPtrImmediate(value));
 
     auto [high_20, low_12, b11, a6] = ToImmPtrParts(value);
@@ -371,6 +420,23 @@ BufferOffset Assembler::li_ptr(Register rd, int64_t imm) {
   slli(rd, rd, 6);       
   ori(rd, rd, a6);       
 
+  MOZ_ASSERT_IF(!oom(), LiPtr(getInstructionAt(offset)).isValid());
+
+  return offset;
+}
+
+BufferOffset Assembler::li_ptr_short(Register rd, int64_t imm) {
+  AutoForbidPoolsAndNops afp(this, LiPtr::ShortLength);
+  BufferOffset offset = nextOffset();
+
+  auto [high_20, low_12, a8] = ToImmPtrShortParts(imm);
+
+  lui(rd, high_20);
+  addi(rd, rd, low_12);             
+  slli(rd, rd, LiPtr::ShortShift);  
+  ori(rd, rd, a8);                  
+
+  MOZ_ASSERT_IF(!oom(), LiPtr(getInstructionAt(offset)).isShort());
   MOZ_ASSERT_IF(!oom(), LiPtr(getInstructionAt(offset)).isValid());
 
   return offset;

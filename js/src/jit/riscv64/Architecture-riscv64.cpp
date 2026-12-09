@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "gc/Memory.h"
 #include "jit/FlushICache.h"  
 #include "jit/RegisterSets.h"
 #include "jit/riscv64/Assembler-riscv64.h"
@@ -363,6 +364,18 @@ static RVExtensions ComputeRVExtensions() {
 }
 
 
+
+static bool HasSv39AddressSpace() {
+#if defined(__linux__) && !defined(JS_SIMULATOR_RISCV64)
+  size_t bits = gc::SystemAddressBits();
+  MOZ_ASSERT(bits != 0);
+  return bits != 0 && bits <= 38;
+#else
+  return false;
+#endif
+}
+
+
 void RVFlags::Init() {
   MOZ_ASSERT(!IsInitialized());
 
@@ -380,6 +393,9 @@ void RVFlags::Init() {
   MOZ_ASSERT(!actual.contains(RVExtension::Initialized));
   actual += RVExtension::Initialized;
 
+  if (HasSv39AddressSpace()) {
+    systemFlags += RVSystemFlag::SmallAddressSpace;
+  }
   extensions = actual;
 }
 

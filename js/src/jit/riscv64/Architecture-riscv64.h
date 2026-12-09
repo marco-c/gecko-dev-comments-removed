@@ -535,11 +535,24 @@ enum class RVExtension : uint32_t {
 
 using RVExtensions = mozilla::EnumSet<RVExtension>;
 
+
+
+enum class RVSystemFlag : uint32_t {
+  
+  
+  SmallAddressSpace,
+};
+
+using RVSystemFlags = mozilla::EnumSet<RVSystemFlag, uint16_t>;
+
 class RVFlags final {
   
   
   
   static inline RVExtensions extensions{};
+
+  
+  static inline RVSystemFlags systemFlags{};
 
  public:
   RVFlags() = delete;
@@ -579,6 +592,10 @@ class RVFlags final {
 
   static bool HasZicondExtension() {
     return extensions.contains(RVExtension::Zicond);
+  }
+
+  static bool HasSmallAddressSpace() {
+    return systemFlags.contains(RVSystemFlag::SmallAddressSpace);
   }
 };
 
