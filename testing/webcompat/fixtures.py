@@ -202,6 +202,7 @@ def in_headless_mode(request, session):
     
     if session.capabilities["platformName"] == "android":
         return False
+    return request.config.getoption("headless")
 
 
 @pytest.fixture
