@@ -115,11 +115,19 @@ def document_dimensions(session):
         """))
 
 
-def center_point(element):
-    """Calculates the in-view center point of a web element."""
-    inner_width, inner_height = element.session.execute_script(
-        "return [window.innerWidth, window.innerHeight]")
-    rect = element.rect
+def get_inview_center(element):
+    """Calculates the in-view center point of a web element.
+
+    The in-view center point is based on the element's first non-empty
+    client rect (or its first client rect if all are empty), which differs
+    from its bounding rect when it has multiple fragments:
+    https://w3c.github.io/webdriver/#dfn-center-point
+    """
+    rect, inner_width, inner_height = element.session.execute_script("""
+        const rects = [...arguments[0].getClientRects()];
+        const rect = rects.find(r => r.width != 0 && r.height != 0) ?? rects[0];
+        return [rect.toJSON(), window.innerWidth, window.innerHeight];
+        """, args=[element])
 
     
     visible = {
@@ -130,11 +138,18 @@ def center_point(element):
     }
 
     
-    x = (visible["left"] + visible["right"]) / 2.0
-    y = (visible["top"] + visible["bottom"]) / 2.0
+    return {
+        "x": (visible["left"] + visible["right"]) / 2,
+        "y": (visible["top"] + visible["bottom"]) / 2,
+    }
+
+
+def center_point(element):
+    """Calculates the in-view center point of a web element, in CSS pixels."""
+    center = get_inview_center(element)
 
     
-    return (math.floor(x), math.floor(y))
+    return (math.floor(center["x"]), math.floor(center["y"]))
 
 
 def document_hidden(session):
