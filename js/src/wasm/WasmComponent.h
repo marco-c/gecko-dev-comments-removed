@@ -370,18 +370,50 @@ enum class CanonMode : uint8_t {
   Lower,
 };
 
+static constexpr uint32_t MaxFlatParams = 16;
+static constexpr uint32_t MaxFlatResults = 1;
+
+using ValTypeRange = js::OffsetsRange<uint32_t>;
+using ValTypeRangeVector = mozilla::Vector<ValTypeRange, 4, SystemAllocPolicy>;
+
 [[nodiscard]] bool FlattenTypes(const ComponentTypeVector& types,
-                                ValTypeVector* result, bool* hasStringsOrLists,
-                                bool* tooDeep, uint32_t depth);
-[[nodiscard]] bool FlattenType(const ComponentType& type, ValTypeVector* result,
-                               bool* hasStringsOrLists, bool* tooDeep,
-                               uint32_t depth);
+                                ValTypeVector* results,
+                                ValTypeRangeVector* typesToResults,
+                                bool* hasStringsOrLists, bool* tooDeep,
+                                uint32_t depth);
+[[nodiscard]] bool FlattenType(const ComponentType& type,
+                               ValTypeVector* results, bool* hasStringsOrLists,
+                               bool* tooDeep, uint32_t depth);
 [[nodiscard]] bool FlattenRecord(const ComponentRecordFieldVector& fields,
-                                 ValTypeVector* result, bool* hasStringsOrLists,
-                                 bool* tooDeep, uint32_t depth);
-mozilla::Maybe<FuncType> FlattenFuncType(const ComponentFuncType& funcType,
-                                         CanonMode mode, bool* memoryRequired,
-                                         bool* reallocRequired, bool* tooDeep);
+                                 ValTypeVector* results,
+                                 bool* hasStringsOrLists, bool* tooDeep,
+                                 uint32_t depth);
+
+
+
+
+struct FlattenedFuncType {
+  
+  SharedTypeDef coreFuncTypeDef = nullptr;
+  
+  
+  ValTypeRangeVector paramsToFlatParams;
+  
+  
+  bool memoryRequired = false;
+  
+  
+  bool reallocRequired = false;
+  
+  
+  bool paramsInMemory = false;
+  
+  
+  bool resultsInMemory = false;
+};
+
+mozilla::Maybe<FlattenedFuncType> FlattenFuncType(
+    const ComponentFuncType& funcType, CanonMode mode, bool* tooDeep);
 
 enum class ComponentNameAttribute : uint8_t {
   Constructor,
@@ -470,27 +502,42 @@ struct ComponentCanonOpts {
 };
 
 class ComponentLiftedFuncDesc {
-  uint32_t typeIndex_;
+  
+  ComponentType funcTypeDef_;
+  
   uint32_t coreFuncIndex_;
+  
+  
+  FlattenedFuncType coreFlattenedFuncType_;
+  
   ComponentCanonOpts canonOpts_;
 
  public:
-  ComponentLiftedFuncDesc(uint32_t typeIndex, uint32_t coreFuncIndex,
+  ComponentLiftedFuncDesc(const ComponentType& funcTypeDef,
+                          uint32_t coreFuncIndex,
+                          FlattenedFuncType&& coreFlattenedFuncType,
                           ComponentCanonOpts canonOpts)
-      : typeIndex_(typeIndex),
+      : funcTypeDef_(funcTypeDef),
         coreFuncIndex_(coreFuncIndex),
+        coreFlattenedFuncType_(std::move(coreFlattenedFuncType)),
         canonOpts_(canonOpts) {}
 
-  
-  
-  uint32_t typeIndex() const { return typeIndex_; }
+  const ComponentType& funcTypeDef() const { return funcTypeDef_; }
   uint32_t coreFuncIndex() const { return coreFuncIndex_; }
+  const FlattenedFuncType& coreFlattenedFuncType() const {
+    return coreFlattenedFuncType_;
+  }
   const ComponentCanonOpts& canonOpts() const { return canonOpts_; }
 };
 
 
 struct ComponentLoweredFuncDesc {
+  
   uint32_t funcIndex;
+  
+  
+  FlattenedFuncType coreFlattenedFuncType;
+  
   ComponentCanonOpts canonOpts;
 };
 
@@ -531,8 +578,9 @@ class ComponentCoreFuncDesc {
   Payload payload_;
 
   ComponentCoreFuncDesc(ComponentLoweredFuncDesc&& loweredDesc,
-                        SharedTypeDef&& flattenedType)
-      : coreFuncType_(std::move(flattenedType)), payload_(loweredDesc) {}
+                        const SharedTypeDef& flattenedType)
+      : coreFuncType_(std::move(flattenedType)),
+        payload_(std::move(loweredDesc)) {}
   ComponentCoreFuncDesc(ComponentResourceBuiltin&& builtinDesc,
                         SharedTypeDef&& coreFuncType)
       : coreFuncType_(std::move(coreFuncType)), payload_(builtinDesc) {}
@@ -540,9 +588,12 @@ class ComponentCoreFuncDesc {
  public:
   static ComponentCoreFuncDesc lowered(uint32_t funcIndex,
                                        const ComponentCanonOpts& canonOpts,
-                                       SharedTypeDef&& flattenedType) {
-    return ComponentCoreFuncDesc(ComponentLoweredFuncDesc{funcIndex, canonOpts},
-                                 std::move(flattenedType));
+                                       FlattenedFuncType&& flattenedType) {
+    SharedTypeDef coreFuncType = flattenedType.coreFuncTypeDef;
+    return ComponentCoreFuncDesc(
+        ComponentLoweredFuncDesc{funcIndex, std::move(flattenedType),
+                                 canonOpts},
+        coreFuncType);
   }
   static ComponentCoreFuncDesc builtin(ComponentResourceBuiltin&& builtinDesc,
                                        SharedTypeDef&& coreFuncType) {
@@ -981,6 +1032,9 @@ class Component : public JS::WasmComponent {
   
 
   const ItemVector& coreFuncs() const { return coreFuncs_; }
+  const ComponentCoreFuncDesc& definedCoreFunc(uint32_t definedIndex) const {
+    return definedCoreFuncs_[definedIndex];
+  }
   [[nodiscard]] bool addAliasOfExportedCoreFunc(ComponentItem funcItem) {
     MOZ_RELEASE_ASSERT(funcItem.kind() == ComponentItem::ItemKind::Alias);
     MOZ_RELEASE_ASSERT(funcItem.sort() == ComponentSort::CoreFunction);
@@ -1047,6 +1101,10 @@ class Component : public JS::WasmComponent {
   ComponentType getTypeForFunc(uint32_t funcIndex) const;
 
   
+  
+  const ComponentLiftedFuncDesc* getLiftedFunc(uint32_t funcIndex) const;
+
+  
   const TypeDef& getTypeForCoreFunc(uint32_t coreFuncIndex) const;
 
   
@@ -1077,7 +1135,7 @@ class Component : public JS::WasmComponent {
   
 
   [[nodiscard]] bool instantiate(
-      JSContext* cx, HandleObject instanceProto,
+      JSContext* cx, HandleObject instanceProto, HandleObject importObj,
       MutableHandle<WasmComponentInstanceObject*> instance) const;
 
  private:
@@ -1088,12 +1146,35 @@ class Component : public JS::WasmComponent {
 using MutableComponent = RefPtr<Component>;
 using SharedComponent = RefPtr<const Component>;
 
+
+
+struct MOZ_STACK_CLASS ComponentInstantiation {
+  explicit ComponentInstantiation(JSContext* cx)
+      : importValues(cx), loweredFuncs(cx) {}
+
+  
+  
+  
+  
+  
+  JS::RootedVector<JSObject*> importValues;
+
+  
+  
+  
+  
+  JS::RootedVector<JSObject*> loweredFuncs;
+};
+
 class ComponentInstance {
   
   JS::Realm* realm_;
 
   
   JSContext* cx_;
+
+  
+  WeakHeapPtr<WasmComponentInstanceObject*> object_;
 
   
   const SharedComponent component_;
@@ -1106,23 +1187,48 @@ class ComponentInstance {
   CoreInstanceExportsVector coreInstanceExports_;
 
   
+  bool trapped_ = false;
+
+  
   friend class js::WasmComponentInstanceObject;
   void tracePrivate(JSTracer* trc);
 
   
+  [[nodiscard]] bool readImports(JSContext* cx,
+                                 ComponentInstantiation& instantiation,
+                                 HandleObject importObj);
+
+  
   
   [[nodiscard]] bool getCoreItemJSValue(JSContext* cx,
+                                        ComponentInstantiation& instantiation,
                                         ComponentSortIndex sortIndex,
-                                        MutableHandleValue val) const;
+                                        MutableHandleValue val);
+  
+  
+  [[nodiscard]] bool getLoweredFunc(JSContext* cx,
+                                    ComponentInstantiation& instantiation,
+                                    uint32_t coreFuncIndex,
+                                    const ComponentLoweredFuncDesc& lowered,
+                                    MutableHandleValue val);
   [[nodiscard]] bool instantiateCoreModule(
       JSContext* cx, const CoreInstanceDescFromModule& desc,
       MutableHandleObject exportsObj) const;
   [[nodiscard]] bool instantiateInlineExports(
-      JSContext* cx, const ComponentInlineExports& inlineExports,
-      MutableHandleObject exportsObj) const;
+      JSContext* cx, ComponentInstantiation& instantiation,
+      const ComponentInlineExports& inlineExports,
+      MutableHandleObject exportsObj);
 
+  
+  [[nodiscard]] bool createLiftedFunction(JSContext* cx,
+                                          ComponentInstantiation& instantiation,
+                                          uint32_t funcIndex,
+                                          Handle<JSAtom*> name,
+                                          MutableHandleFunction result);
+  
   [[nodiscard]] bool createExportsObject(JSContext* cx,
-                                         MutableHandleObject exportsObj) const;
+                                         ComponentInstantiation& instantiation,
+                                         MutableHandleObject exportsObj);
 
  public:
   ComponentInstance(JSContext* cx, Handle<WasmComponentInstanceObject*> object,
@@ -1135,7 +1241,14 @@ class ComponentInstance {
   static void destroy(ComponentInstance* instance);
 
   
-  [[nodiscard]] bool init(JSContext* cx, MutableHandleObject exportsObj);
+  
+  [[nodiscard]] bool init(JSContext* cx, HandleObject importObj,
+                          MutableHandleObject exportsObj);
+
+  WasmComponentInstanceObject* object() const { return object_; }
+
+  bool trapped() const { return trapped_; }
+  void setTrapped() { trapped_ = true; }
 
   
   
