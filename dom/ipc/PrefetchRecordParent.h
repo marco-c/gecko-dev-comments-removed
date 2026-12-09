@@ -100,6 +100,8 @@ class PrefetchRecordParent final : public PPrefetchRecordParent,
 
   
   
+  
+  
   void MarkCanceled();
 
   
