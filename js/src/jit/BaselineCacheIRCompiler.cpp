@@ -998,13 +998,6 @@ bool BaselineCacheIRCompiler::emitAddAndStoreSlotShared(
   }
 
   
-  masm.loadPtr(newShapeAddr, scratch1);
-  masm.storeObjShape(scratch1, obj,
-                     [](MacroAssembler& masm, const Address& addr) {
-                       EmitPreBarrier(masm, addr, MIRType::Shape);
-                     });
-
-  
   
   masm.load32(offsetAddr, scratch1);
   if (op == CacheOp::AddAndStoreFixedSlot) {
@@ -1017,6 +1010,13 @@ bool BaselineCacheIRCompiler::emitAddAndStoreSlotShared(
     BaseIndex slot(scratch2, scratch1, TimesOne);
     masm.storeValue(val, slot);
   }
+
+  
+  masm.loadPtr(newShapeAddr, scratch1);
+  masm.storeObjShape(scratch1, obj,
+                     [](MacroAssembler& masm, const Address& addr) {
+                       EmitPreBarrier(masm, addr, MIRType::Shape);
+                     });
 
   emitPostBarrierSlot(obj, val, scratch1);
   return true;

@@ -355,7 +355,10 @@ bool NativeObject::growSlots(JSContext* cx, uint32_t oldCapacity,
   Debug_SetSlotRangeToCrashOnTouch(newSlots + oldCapacity,
                                    newCapacity - oldCapacity);
 
+  
+  
   gc::MemoryReleaseFence(zone());
+
   slots_ = newSlots;
 
   if (cx->runtime()->hasJitRuntime() &&
@@ -1196,6 +1199,11 @@ bool NativeObject::allocDictionarySlot(JSContext* cx, Handle<NativeObject*> obj,
   uint32_t numFixed = obj->numFixedSlots();
   if (slotSpan < numFixed) {
     obj->initFixedSlot(slotSpan, UndefinedValue());
+
+    
+    
+    gc::MemoryReleaseFence(obj->zone());
+
     obj->setDictionaryModeSlotSpan(slotSpan + 1);
     return true;
   }
@@ -1207,6 +1215,11 @@ bool NativeObject::allocDictionarySlot(JSContext* cx, Handle<NativeObject*> obj,
     }
   }
   obj->initDynamicSlot(numFixed, slotSpan, UndefinedValue());
+
+  
+  
+  gc::MemoryReleaseFence(obj->zone());
+
   obj->setDictionaryModeSlotSpan(slotSpan + 1);
   return true;
 }

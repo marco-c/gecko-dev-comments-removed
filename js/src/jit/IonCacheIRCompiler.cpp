@@ -1530,12 +1530,6 @@ bool IonCacheIRCompiler::emitAddAndStoreSlotShared(
   }
 
   
-  masm.storeObjShape(newShape, obj,
-                     [](MacroAssembler& masm, const Address& addr) {
-                       EmitPreBarrier(masm, addr, MIRType::Shape);
-                     });
-
-  
   
   if (op == CacheOp::AddAndStoreFixedSlot) {
     Address slot(obj, offset);
@@ -1547,6 +1541,12 @@ bool IonCacheIRCompiler::emitAddAndStoreSlotShared(
     Address slot(scratch1, offset);
     masm.storeConstantOrRegister(val, slot);
   }
+
+  
+  masm.storeObjShape(newShape, obj,
+                     [](MacroAssembler& masm, const Address& addr) {
+                       EmitPreBarrier(masm, addr, MIRType::Shape);
+                     });
 
   emitPostBarrierSlot(obj, val, scratch1);
 

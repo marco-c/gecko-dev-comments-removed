@@ -1745,6 +1745,8 @@ inline bool MarkingTracerT<opts>::processMarkStackTop(SliceBudget& budget) {
         MemoryAcquireFence<opts>(this->runtime());  
         Shape* shape = nobj->headerPtrForTracing();
         Shape::ImmutableFlags shapeFlags = shape->immutableFlagsForTracing();
+        
+        MemoryAcquireFence<opts>(this->runtime());
         ObjectSlots* slotsHeader =
             ObjectSlots::fromSlots(nobj->slots_.getForTracing());
 
@@ -1766,13 +1768,20 @@ inline bool MarkingTracerT<opts>::processMarkStackTop(SliceBudget& budget) {
       }
 
       case SlotsOrElementsKind::DynamicSlots: {
-        base = nobj->slots_.getForTracing();
         if constexpr (hasOption(MarkingOptions::ConcurrentMarking)) {
           
-          MemoryAcquireFence<opts>(gcMarker()->runtime());
+          
           Shape* shape = nobj->headerPtrForTracing();
+          
+          MemoryAcquireFence<opts>(this->runtime());
+          base = nobj->slots_.getForTracing();
+          
+          MemoryAcquireFence<opts>(this->runtime());
           end = NumNativeObjectUsedDynamicSlotsForTracing(shape, base);
+          MOZ_ASSERT(end <=
+                     ObjectSlots::fromSlots(base)->capacity_.getForTracing());
         } else {
+          base = nobj->slots_.getForTracing();
           end = NumUsedDynamicSlots(nobj);
         }
         break;
@@ -1873,7 +1882,9 @@ scan_value_range:
         obj->dump();
       }
 #endif
-      CheckForCompartmentMismatch(obj, obj2);
+      if constexpr (!hasOption(MarkingOptions::ConcurrentMarking)) {
+        CheckForCompartmentMismatch(obj, obj2);
+      }
       if (mark(obj2)) {
         
         
@@ -1925,6 +1936,12 @@ scan_obj: {
   
   
   NativeObject* nobj = &obj->as<NativeObject>();
+
+  
+  
+  
+  MemoryAcquireFence<opts>(this->runtime());
+
   HeapSlot* slotsPtr = nobj->slots_.getForTracing();
   HeapSlot* elementsPtr = nobj->elements_.getForTracing();
 

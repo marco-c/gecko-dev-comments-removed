@@ -824,6 +824,9 @@ void NativeObject::maybeFreeDictionaryPropSlots(JSContext* cx,
     shrinkSlots(cx, oldCapacity, newCapacity);
   }
 
+  
+  
+
   setDictionaryModeSlotSpan(newSpan);
   map->setFreeList(SHAPE_INVALID_SLOT);
 }
@@ -847,6 +850,9 @@ void NativeObject::setShapeAndRemoveLastSlot(JSContext* cx,
       shrinkSlots(cx, oldCapacity, newCapacity);
     }
   }
+
+  
+  
 
   setShape(newShape);
 }

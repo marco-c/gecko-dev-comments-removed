@@ -586,6 +586,10 @@ MOZ_ALWAYS_INLINE bool NativeObject::setShapeAndAddNewSlots(
   };
   forEachSlotRangeUnchecked(oldSpan, newSpan, initRange);
 
+  
+  
+  gc::MemoryReleaseFence(zone());
+
   setShape(newShape);
   return true;
 }
@@ -628,6 +632,10 @@ MOZ_ALWAYS_INLINE bool NativeObject::setShapeAndAddNewSlot(
     }
     initDynamicSlot(numFixed, slot, UndefinedValue());
   }
+
+  
+  
+  gc::MemoryReleaseFence(zone());
 
   setShape(newShape);
   return true;
