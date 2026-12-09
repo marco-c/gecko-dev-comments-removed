@@ -1470,8 +1470,7 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
       DeprecatedOperations::eCreateImageBitmapCanvasRenderingContext2D);
 
   
-  bool writeOnly =
-      aCanvasCtx.GetCanvas()->IsWriteOnly() || aCanvasCtx.IsWriteOnly();
+  bool writeOnly = aCanvasCtx.IsWriteOnly();
 
   RefPtr<SourceSurface> surface = aCanvasCtx.GetSurfaceSnapshot();
 

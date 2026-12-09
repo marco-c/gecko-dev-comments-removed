@@ -776,7 +776,8 @@ class CanvasRenderingContext2D : public nsICanvasRenderingContextInternal,
 
   bool EnsureTarget(ErrorResult& aError,
                     const gfx::Rect* aCoveredRect = nullptr,
-                    bool aWillClear = false, bool aSkipTransform = false);
+                    bool aWillClear = false, bool aSkipTransform = false,
+                    bool aPreferAcceleration = false);
 
   bool EnsureTarget(const gfx::Rect* aCoveredRect = nullptr,
                     bool aWillClear = false, bool aSkipTransform = false) {
@@ -789,9 +790,20 @@ class CanvasRenderingContext2D : public nsICanvasRenderingContextInternal,
 
   void RestoreClipsAndTransformToTarget();
 
+  
+  
   bool TryAcceleratedTarget(
       RefPtr<gfx::DrawTarget>& aOutDT,
-      RefPtr<layers::PersistentBufferProvider>& aOutProvider);
+      RefPtr<layers::PersistentBufferProvider>& aOutProvider,
+      bool aPreferAcceleration);
+
+  bool HasAcceleratedBufferProvider() const;
+
+  
+  
+  
+  
+  bool MaybeAccelerateForDrawImage(const CanvasImageSource& aImage);
 
   bool TrySharedTarget(RefPtr<gfx::DrawTarget>& aOutDT,
                        RefPtr<layers::PersistentBufferProvider>& aOutProvider);
@@ -1032,9 +1044,7 @@ class CanvasRenderingContext2D : public nsICanvasRenderingContextInternal,
 
 
   const gfx::FilterDescription& EnsureUpdatedFilter() {
-    bool isWriteOnly = IsWriteOnly() ||
-                       (mCanvasElement && mCanvasElement->IsWriteOnly()) ||
-                       (mOffscreenCanvas && mOffscreenCanvas->IsWriteOnly());
+    bool isWriteOnly = IsWriteOnly();
     if (!CurrentState().filterDescriptionUpToDate ||
         CurrentState().filterSourceGraphicTainted != isWriteOnly) {
       
@@ -1342,7 +1352,14 @@ class CanvasRenderingContext2D : public nsICanvasRenderingContextInternal,
 
   void SetWriteOnly();
 
-  bool IsWriteOnly() const { return mWriteOnly; }
+  
+  
+  bool IsWriteOnly(bool aCheckCanvas = true) const {
+    return mWriteOnly ||
+           (aCheckCanvas && mCanvasElement && mCanvasElement->IsWriteOnly()) ||
+           (aCheckCanvas && mOffscreenCanvas &&
+            mOffscreenCanvas->IsWriteOnly());
+  }
 
   bool mWriteOnly;
 

@@ -3305,9 +3305,7 @@ class CanvasUserSpaceMetrics final : public UserSpaceMetricsWithSize {
 };
 
 void CanvasRenderingContext2D::UpdateFilter(bool aFlushIfNeeded) {
-  const bool writeOnly = IsWriteOnly() ||
-                         (mCanvasElement && mCanvasElement->IsWriteOnly()) ||
-                         (mOffscreenCanvas && mOffscreenCanvas->IsWriteOnly());
+  const bool writeOnly = IsWriteOnly();
 
   RefPtr<PresShell> presShell = GetPresShell();
   if (!mOffscreenCanvas && (!presShell || presShell->IsDestroying())) {
@@ -6821,7 +6819,7 @@ already_AddRefed<ImageData> CanvasRenderingContext2D::GetImageData(
 
   
   
-  if (IsWriteOnly() ||
+  if (IsWriteOnly(false ) ||
       (mCanvasElement && !mCanvasElement->CallerCanRead(aSubjectPrincipal)) ||
       (mOffscreenCanvas &&
        !mOffscreenCanvas->CallerCanRead(aSubjectPrincipal))) {
