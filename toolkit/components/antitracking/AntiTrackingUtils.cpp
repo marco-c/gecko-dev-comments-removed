@@ -11,6 +11,7 @@
 #include "mozilla/Components.h"
 #include "mozilla/dom/BrowsingContext.h"
 #include "mozilla/dom/CanonicalBrowsingContext.h"
+#include "mozilla/net/ChannelClassifierUtils.h"
 #include "mozilla/net/CookieJarSettings.h"
 #include "mozilla/LoadInfo.h"
 #include "mozilla/dom/Document.h"
@@ -18,10 +19,12 @@
 #include "mozilla/dom/WindowContext.h"
 #include "mozilla/net/NeckoChannelParams.h"
 #include "mozilla/PermissionManager.h"
+#include "mozilla/StaticPrefs_privacy.h"
 #include "mozIThirdPartyUtil.h"
 #include "nsGlobalWindowInner.h"
 #include "nsHttpChannel.h"
 #include "nsIChannel.h"
+#include "nsIClassifiedChannel.h"
 #include "nsICookieService.h"
 #include "nsIEffectiveTLDService.h"
 #include "nsIHttpChannel.h"
@@ -315,7 +318,7 @@ bool AntiTrackingUtils::CheckStoragePermission(nsIPrincipal* aPrincipal,
 
       uint32_t expirationType = 0;
       if (NS_SUCCEEDED(permission->GetExpireType(&expirationType)) &&
-          expirationType != nsIPermissionManager ::EXPIRE_SESSION) {
+          expirationType != nsIPermissionManager::EXPIRE_SESSION) {
         LOG(("Non-matching permission expiration type: %d", expirationType));
         continue;
       }
@@ -1098,6 +1101,51 @@ bool AntiTrackingUtils::IsThirdPartyChannel(nsIChannel* aChannel) {
 }
 
 
+bool AntiTrackingUtils::IsThirdPartyTrackingChannel(nsIChannel* aChannel) {
+  nsCOMPtr<nsIClassifiedChannel> classifiedChannel =
+      do_QueryInterface(aChannel);
+  return classifiedChannel && classifiedChannel->IsThirdPartyTrackingResource();
+}
+
+
+bool AntiTrackingUtils::IsFirstPartyTrackingChannel(nsIChannel* aChannel) {
+  nsCOMPtr<nsIClassifiedChannel> classifiedChannel =
+      do_QueryInterface(aChannel);
+  return classifiedChannel &&
+         net::ChannelClassifierUtils::IsTrackingClassificationFlag(
+             classifiedChannel->GetFirstPartyClassificationFlags(),
+             NS_UsePrivateBrowsing(aChannel));
+}
+
+
+net::ClassificationFlags AntiTrackingUtils::GetClassificationFlags(
+    nsIChannel* aChannel) {
+  nsCOMPtr<nsIClassifiedChannel> classifiedChannel =
+      do_QueryInterface(aChannel);
+  if (!classifiedChannel) {
+    return {0, 0};
+  }
+  return {classifiedChannel->GetFirstPartyClassificationFlags(),
+          classifiedChannel->GetThirdPartyClassificationFlags()};
+}
+
+
+bool AntiTrackingUtils::IsThirdPartySocialTrackingChannel(
+    nsIChannel* aChannel) {
+  nsCOMPtr<nsIClassifiedChannel> classifiedChannel =
+      do_QueryInterface(aChannel);
+  return classifiedChannel &&
+         classifiedChannel->IsThirdPartySocialTrackingResource();
+}
+
+
+bool AntiTrackingUtils::IsTrackingProtectionEnabled(bool aIsPrivate) {
+  return StaticPrefs::privacy_trackingprotection_enabled() ||
+         (aIsPrivate &&
+          StaticPrefs::privacy_trackingprotection_pbmode_enabled());
+}
+
+
 bool AntiTrackingUtils::IsThirdPartyWindow(nsPIDOMWindowInner* aWindow,
                                            nsIURI* aURI) {
   MOZ_ASSERT(aWindow);
@@ -1249,8 +1297,6 @@ bool AntiTrackingUtils::IsThirdPartyContext(BrowsingContext* aBrowsingContext) {
 nsCString AntiTrackingUtils::GrantedReasonToString(
     ContentBlockingNotifier::StorageAccessPermissionGrantedReason aReason) {
   switch (aReason) {
-    case ContentBlockingNotifier::eOpener:
-      return "opener"_ns;
     case ContentBlockingNotifier::eOpenerAfterUserInteraction:
       return "user interaction"_ns;
     default:

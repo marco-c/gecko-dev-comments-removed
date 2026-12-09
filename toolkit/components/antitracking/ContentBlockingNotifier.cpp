@@ -74,8 +74,6 @@ void ReportUnblockingToConsole(
             break;
 
           case ContentBlockingNotifier::eOpenerAfterUserInteraction:
-            [[fallthrough]];
-          case ContentBlockingNotifier::eOpener:
             messageWithSameOrigin = "CookieAllowedForOriginByHeuristic";
             break;
         }
@@ -318,8 +316,7 @@ void NotifyBlockingDecision(nsIChannel* aTrackingChannel,
         nsIWebProgressListener::STATE_COOKIES_LOADED_TRACKER, trackingOrigin);
   }
 
-  if (classificationFlags &
-      nsIClassifiedChannel::ClassificationFlags::CLASSIFIED_SOCIALTRACKING) {
+  if (classifiedChannel->IsThirdPartySocialTrackingResource()) {
     ContentBlockingNotifier::OnEvent(
         aTrackingChannel, false,
         nsIWebProgressListener::STATE_COOKIES_LOADED_SOCIALTRACKER,

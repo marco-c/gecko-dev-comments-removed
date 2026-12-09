@@ -22,7 +22,6 @@
 #include "mozilla/dom/WindowContext.h"
 #include "mozilla/dom/WindowGlobalParent.h"
 #include "mozilla/net/CookieJarSettings.h"
-#include "mozilla/net/UrlClassifierFeatureFactory.h"
 #include "mozilla/PermissionManager.h"
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/StaticPrefs_privacy.h"
@@ -72,10 +71,6 @@ bool GetTopLevelWindowId(BrowsingContext* aParentContext, uint32_t aBehavior,
 
 static StaticAutoPtr<nsTArray<nsCString>> sUrlClassifierFeatureNamesForTrackers;
 
-
-static StaticAutoPtr<nsTArray<RefPtr<nsIUrlClassifierFeature>>>
-    sUrlClassifierFeaturesForTracker;
-
 const nsTArray<nsCString>& GetClassifierFeatureNamesForTrackers() {
   if (!sUrlClassifierFeatureNamesForTrackers) {
     sUrlClassifierFeatureNamesForTrackers = new nsTArray<nsCString>({
@@ -91,32 +86,6 @@ const nsTArray<nsCString>& GetClassifierFeatureNamesForTrackers() {
     });
   }
   return *sUrlClassifierFeatureNamesForTrackers;
-}
-
-const nsTArray<RefPtr<nsIUrlClassifierFeature>>&
-GetClassifierFeaturesForTrackers() {
-  if (!sUrlClassifierFeaturesForTracker) {
-    sUrlClassifierFeaturesForTracker =
-        new nsTArray<RefPtr<nsIUrlClassifierFeature>>();
-
-    
-    for (const nsCString& featureName :
-         GetClassifierFeatureNamesForTrackers()) {
-      nsCOMPtr<nsIUrlClassifierFeature> feature =
-          net::UrlClassifierFeatureFactory::GetFeatureByName(featureName);
-      if (NS_WARN_IF(!feature)) {
-        continue;
-      }
-      sUrlClassifierFeaturesForTracker->AppendElement(feature);
-    }
-    MOZ_ASSERT(!sUrlClassifierFeaturesForTracker->IsEmpty(),
-               "At least one URL classifier feature must be present");
-    RunOnShutdown([] {
-      sUrlClassifierFeaturesForTracker->Clear();
-      sUrlClassifierFeaturesForTracker = nullptr;
-    });
-  }
-  return *sUrlClassifierFeaturesForTracker;
 }
 
 
@@ -177,17 +146,6 @@ StorageAccessAPIHelper::AllowAccessForHelper(
   MOZ_ASSERT(aBehavior);
 
   switch (aReason) {
-    case ContentBlockingNotifier::eOpener:
-      if (!StaticPrefs::privacy_antitracking_enableWebcompat() ||
-          !StaticPrefs::
-              privacy_restrict3rdpartystorage_heuristic_window_open()) {
-        LOG(
-            ("Bailing out early because the window open heuristic is disabled "
-             "by pref"));
-        return StorageAccessPermissionGrantPromise::CreateAndReject(false,
-                                                                    __func__);
-      }
-      break;
     case ContentBlockingNotifier::eOpenerAfterUserInteraction:
       if (!StaticPrefs::privacy_antitracking_enableWebcompat() ||
           !StaticPrefs::
@@ -423,25 +381,14 @@ StorageAccessAPIHelper::AllowAccessForOnChildProcess(
   ContentChild* cc = ContentChild::GetSingleton();
   MOZ_ASSERT(cc);
 
-  RefPtr<BrowsingContext> bc = aParentContext;
   return cc
       ->SendCompleteAllowAccessFor(aParentContext, topLevelWindowId,
                                    trackingPrincipal, trackingOrigin, behavior,
                                    aReason, aHadPriorUserInteraction)
       ->Then(GetCurrentSerialEventTarget(), __func__,
-             [bc, trackingOrigin, behavior,
-              aReason](const ContentChild::CompleteAllowAccessForPromise::
-                           ResolveOrRejectValue& aValue) {
+             [](const ContentChild::CompleteAllowAccessForPromise::
+                    ResolveOrRejectValue& aValue) {
                if (aValue.IsResolve() && aValue.ResolveValue().isSome()) {
-                 
-                 
-                 
-                 if (aReason == ContentBlockingNotifier::eOpener &&
-                     !bc->IsDiscarded()) {
-                   MOZ_ASSERT(bc->IsInProcess());
-                   StorageAccessAPIHelper::OnAllowAccessFor(bc, trackingOrigin,
-                                                            behavior, aReason);
-                 }
                  return StorageAccessPermissionGrantPromise::CreateAndResolve(
                      aValue.ResolveValue().value(), __func__);
                }
@@ -449,14 +396,6 @@ StorageAccessAPIHelper::AllowAccessForOnChildProcess(
                    false, __func__);
              });
 }
-
-
-
-
-
-
-
-
 
 
 
@@ -544,18 +483,14 @@ StorageAccessAPIHelper::CompleteAllowAccessForOnParentProcess(
     }
     
     
-    
-    
-    if (aReason != ContentBlockingNotifier::eOpener) {
-      dom::ContentParent* cp = parentBC->Canonical()->GetContentParent();
-      if (!cp) {
-        return StorageAccessPermissionGrantPromise::CreateAndReject(false,
-                                                                    __func__);
-      }
-
-      (void)cp->SendOnAllowAccessFor(parentBC, trackingOrigin, aCookieBehavior,
-                                     aReason);
+    dom::ContentParent* cp = parentBC->Canonical()->GetContentParent();
+    if (!cp) {
+      return StorageAccessPermissionGrantPromise::CreateAndReject(false,
+                                                                  __func__);
     }
+
+    (void)cp->SendOnAllowAccessFor(parentBC, trackingOrigin, aCookieBehavior,
+                                   aReason);
 
     
     ContentBlockingNotifier::ReportUnblockingToConsole(
@@ -596,23 +531,6 @@ StorageAccessAPIHelper::CompleteAllowAccessForOnParentProcess(
                });
   };
 
-  
-  if (aReason == ContentBlockingNotifier::eOpener &&
-      StaticPrefs::
-          privacy_restrict3rdpartystorage_heuristic_exclude_third_party_trackers()) {
-    return PerformTrackerCheck(trackingOrigin)
-        ->Then(GetCurrentSerialEventTarget(), __func__,
-               [storePermission](
-                   StorageAccessPermissionGrantPromise::ResolveOrRejectValue&&
-                       aValue) {
-                 if (aValue.IsResolve()) {
-                   return storePermission(aValue.ResolveValue());
-                 }
-                 return StorageAccessPermissionGrantPromise::CreateAndReject(
-                     false, __func__);
-               });
-  }
-
   if (aPerformFinalChecks) {
     return aPerformFinalChecks()->Then(
         GetCurrentSerialEventTarget(), __func__,
@@ -627,73 +545,6 @@ StorageAccessAPIHelper::CompleteAllowAccessForOnParentProcess(
         });
   }
   return storePermission(eAllow);
-}
-
-
-class CheckTrackerCallback final : public nsIUrlClassifierFeatureCallback {
- public:
-  NS_DECL_ISUPPORTS
-
-  NS_IMETHOD
-  OnClassifyComplete(const nsTArray<RefPtr<nsIUrlClassifierFeatureResult>>&
-                         aResults) override {
-    
-    if (aResults.IsEmpty()) {
-      mPromiseHolder.ResolveIfExists(StorageAccessAPIHelper::eAllowAutoGrant,
-                                     __func__);
-      return NS_OK;
-    }
-
-    
-    mPromiseHolder.RejectIfExists(false, __func__);
-    return NS_OK;
-  }
-
-  RefPtr<StorageAccessAPIHelper::StorageAccessPermissionGrantPromise>
-  Promise() {
-    return mPromiseHolder.Ensure(__func__);
-  }
-
- private:
-  ~CheckTrackerCallback() = default;
-
-  MozPromiseHolder<StorageAccessAPIHelper::StorageAccessPermissionGrantPromise>
-      mPromiseHolder;
-};
-
-NS_IMPL_ISUPPORTS(CheckTrackerCallback, nsIUrlClassifierFeatureCallback);
-
-RefPtr<StorageAccessAPIHelper::StorageAccessPermissionGrantPromise>
-StorageAccessAPIHelper::PerformTrackerCheck(const nsACString& aTrackingOrigin) {
-  MOZ_ASSERT(XRE_IsParentProcess());
-
-  nsresult rv;
-  nsCOMPtr<nsIURIClassifier> uriClassifier =
-      do_GetService(NS_URICLASSIFIERSERVICE_CONTRACTID, &rv);
-
-  if (NS_FAILED(rv)) {
-    return StorageAccessPermissionGrantPromise::CreateAndReject(false,
-                                                                __func__);
-  }
-
-  nsCOMPtr<nsIURI> trackingURI;
-  rv = NS_NewURI(getter_AddRefs(trackingURI), aTrackingOrigin);
-  if (NS_FAILED(rv)) {
-    return StorageAccessPermissionGrantPromise::CreateAndReject(false,
-                                                                __func__);
-  }
-
-  auto callback = MakeRefPtr<CheckTrackerCallback>();
-
-  rv = uriClassifier->AsyncClassifyLocalWithFeatures(
-      trackingURI, GetClassifierFeaturesForTrackers(),
-      nsIUrlClassifierFeature::blocklist, callback, false);
-  if (NS_FAILED(rv)) {
-    return StorageAccessPermissionGrantPromise::CreateAndReject(false,
-                                                                __func__);
-  }
-
-  return callback->Promise();
 }
 
  RefPtr<StorageAccessAPIHelper::StorageAccessPermissionGrantPromise>
@@ -887,19 +738,6 @@ StorageAccessAPIHelper::CompleteAllowAccessForOnChildProcess(
             static_cast<uint16_t>(
                 glean::contentblocking::StorageAccessGrantedCountLabel::
                     eOpenerafteruiCt),
-            trackingURI);
-      }
-      break;
-    case ContentBlockingNotifier::StorageAccessPermissionGrantedReason::eOpener:
-      glean::contentblocking::storage_access_granted_count
-          .EnumGet(
-              glean::contentblocking::StorageAccessGrantedCountLabel::eOpener)
-          .Add();
-      if (trackingURI) {
-        StorageAccessGrantTelemetryClassification::MaybeReportTracker(
-            static_cast<uint16_t>(
-                glean::contentblocking::StorageAccessGrantedCountLabel::
-                    eOpenerCt),
             trackingURI);
       }
       break;

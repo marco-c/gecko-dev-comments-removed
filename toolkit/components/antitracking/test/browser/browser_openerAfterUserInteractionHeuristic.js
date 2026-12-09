@@ -29,9 +29,6 @@ add_setup(async function () {
         "privacy.restrict3rdpartystorage.heuristic.opened_window_after_interaction",
         true,
       ],
-      
-      
-      ["privacy.restrict3rdpartystorage.heuristic.window_open", false],
     ],
   });
 

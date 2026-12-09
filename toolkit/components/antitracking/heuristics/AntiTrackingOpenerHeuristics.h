@@ -5,9 +5,6 @@
 #ifndef mozilla_antitrackingopenerheuristics_h
 #define mozilla_antitrackingopenerheuristics_h
 
-class nsIURI;
-class nsPIDOMWindowOuter;
-
 namespace mozilla {
 
 namespace dom {
@@ -20,11 +17,6 @@ class Document;
 
 void MaybeAllowStorageForOpenerAfterUserInteraction(
     dom::Document* aDocument, bool aHadPriorUserInteraction);
-
-
-
-void MaybeAllowStorageForOpenedWindow(nsPIDOMWindowOuter* aOpener,
-                                      nsIURI* aURI);
 
 }  
 
