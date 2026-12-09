@@ -48,6 +48,7 @@ public class PictureInPictureController {
     private static final String LAUNCH_EVENT = "GeckoView:PictureInPicture:Launch";
     private static final String CLOSE_EVENT = "GeckoView:PictureInPicture:Close";
     private static final String AVAILABLE_EVENT = "GeckoView:PictureInPicture:Available";
+    private static final String RESIZE_EVENT = "GeckoView:PictureInPicture:Resize";
 
     private final GeckoSession mSession;
     private final Handler mHandler;
@@ -174,6 +175,17 @@ public class PictureInPictureController {
 
       @UiThread
       default void onPictureInPictureAvailable(final @NonNull GeckoSession session) {}
+
+      
+
+
+
+
+
+
+      @UiThread
+      default void onPictureInPictureResized(
+          final @NonNull GeckoSession session, final @NonNull VideoDetails videoDetails) {}
     }
 
      static class Handler extends GeckoSessionHandler<Delegate> {
@@ -184,7 +196,7 @@ public class PictureInPictureController {
         super(
             "GeckoViewPictureInPicture",
             session,
-            new String[] {LAUNCH_EVENT, CLOSE_EVENT, AVAILABLE_EVENT});
+            new String[] {LAUNCH_EVENT, CLOSE_EVENT, AVAILABLE_EVENT, RESIZE_EVENT});
         mSession = session;
       }
 
@@ -203,6 +215,9 @@ public class PictureInPictureController {
           delegate.onExitPictureInPicture(mSession);
         } else if (AVAILABLE_EVENT.equals(event)) {
           delegate.onPictureInPictureAvailable(mSession);
+        } else if (RESIZE_EVENT.equals(event)) {
+          delegate.onPictureInPictureResized(
+              mSession, new VideoDetails(message.getBundle("videoDetails")));
         }
       }
     }
