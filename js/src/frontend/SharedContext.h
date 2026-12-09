@@ -160,9 +160,14 @@ class SharedContext {
   
   
   
+
   
   
   bool inNestedClassBody_ : 1;
+
+  
+  
+  bool inNestedClassHeritage_ : 1;
 
   
   bool localStrict : 1;
@@ -257,6 +262,7 @@ class SharedContext {
   bool inWith() const { return inWith_; }
   bool inClass() const { return inClass_; }
   bool inNestedClassBody() const { return inNestedClassBody_; }
+  bool inNestedClassHeritage() const { return inNestedClassHeritage_; }
 
   bool hasExplicitUseStrict() const { return hasExplicitUseStrict_; }
   void setExplicitUseStrict() { hasExplicitUseStrict_ = true; }

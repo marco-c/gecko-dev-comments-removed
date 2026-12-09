@@ -661,6 +661,10 @@ class MOZ_STACK_CLASS ParseContext : public Nestable<ParseContext> {
   
   bool isInNestedClassBody();
 
+  
+  
+  bool isInNestedClassHeritage();
+
   bool computeAnnexBAppliesToLexicalFunctionInInnermostScope(
       FunctionBox* funbox, ParserBase* parser, bool* annexBApplies);
 
