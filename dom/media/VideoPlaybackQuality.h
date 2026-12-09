@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef mozilla_dom_VideoPlaybackQuality_h_
 #define mozilla_dom_VideoPlaybackQuality_h_
 
@@ -35,7 +33,7 @@ class VideoPlaybackQuality final : public nsWrapperCache {
   uint32_t DroppedVideoFrames() const { return mDroppedFrames; }
 
  private:
-  ~VideoPlaybackQuality() = default;
+  ~VideoPlaybackQuality();
 
   RefPtr<HTMLMediaElement> mElement;
   DOMHighResTimeStamp mCreationTime;
