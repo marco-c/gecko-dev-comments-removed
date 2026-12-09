@@ -22,7 +22,7 @@ PlaceholderTransaction::PlaceholderTransaction(
     Maybe<SelectionState>&& aSelState)
     : mEditorBase(&aEditorBase),
       mCompositionTransaction(nullptr),
-      mStartSel(*std::move(aSelState)),
+      mStartSel(std::move(aSelState)),
       mAbsorb(true),
       mCommitted(false) {
   mName = &aName;
@@ -73,6 +73,9 @@ NS_IMETHODIMP PlaceholderTransaction::UndoTransaction() {
   if (NS_WARN_IF(!mEditorBase)) {
     return NS_ERROR_NOT_INITIALIZED;
   }
+  if (NS_WARN_IF(IsTransient())) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
 
   
   nsresult rv = EditAggregateTransaction::UndoTransaction();
@@ -86,7 +89,7 @@ NS_IMETHODIMP PlaceholderTransaction::UndoTransaction() {
   if (NS_WARN_IF(!selection)) {
     return NS_ERROR_FAILURE;
   }
-  rv = mStartSel.RestoreSelection(*selection);
+  rv = mStartSel->RestoreSelection(*selection);
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                        "SelectionState::RestoreSelection() failed");
 
@@ -107,6 +110,9 @@ NS_IMETHODIMP PlaceholderTransaction::RedoTransaction() {
 
   if (NS_WARN_IF(!mEditorBase)) {
     return NS_ERROR_NOT_INITIALIZED;
+  }
+  if (NS_WARN_IF(IsTransient())) {
+    return NS_ERROR_NOT_AVAILABLE;
   }
 
   
@@ -146,6 +152,10 @@ NS_IMETHODIMP PlaceholderTransaction::Merge(nsITransaction* aOtherTransaction,
         "tried to merge into a placeholder that was in "
         "forwarding mode!");
     return NS_ERROR_FAILURE;
+  }
+
+  if (NS_WARN_IF(IsTransient())) {
+    return NS_ERROR_NOT_AVAILABLE;
   }
 
   RefPtr<EditTransactionBase> otherTransactionBase =
@@ -238,9 +248,13 @@ NS_IMETHODIMP PlaceholderTransaction::Merge(nsITransaction* aOtherTransaction,
   
   
 
+  if (NS_WARN_IF(otherPlaceholderTransaction->IsTransient())) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
   
   
-  if (!otherPlaceholderTransaction->mStartSel.HasOnlyCollapsedRange()) {
+  if (!otherPlaceholderTransaction->mStartSel->HasOnlyCollapsedRange()) {
     MOZ_LOG(GetLogModule(), LogLevel::Debug,
             ("%p PlaceholderTransaction::%s(aOtherTransaction=%p) this={ "
              "mName=%s } returned false due to not collapsed selection at "
@@ -269,7 +283,7 @@ NS_IMETHODIMP PlaceholderTransaction::Merge(nsITransaction* aOtherTransaction,
     nsINode* previousRootInCurrentDOMTree = mEndSel.GetCommonRootNode();
     return previousRootInCurrentDOMTree &&
            previousRootInCurrentDOMTree ==
-               otherPlaceholderTransaction->mStartSel.GetCommonRootNode();
+               otherPlaceholderTransaction->mStartSel->GetCommonRootNode();
   }();
   if (!isPreviousCaretPointInSameRootOfNewCaretPoint) {
     MOZ_LOG(GetLogModule(), LogLevel::Debug,
@@ -283,7 +297,7 @@ NS_IMETHODIMP PlaceholderTransaction::Merge(nsITransaction* aOtherTransaction,
 
   
   
-  if (!otherPlaceholderTransaction->mStartSel.Equals(mEndSel)) {
+  if (!otherPlaceholderTransaction->mStartSel->Equals(mEndSel)) {
     MOZ_LOG(GetLogModule(), LogLevel::Debug,
             ("%p PlaceholderTransaction::%s(aOtherTransaction=%p) this={ "
              "mName=%s } returned false due to caret positions were different",
@@ -323,6 +337,10 @@ nsresult PlaceholderTransaction::EndPlaceHolderBatch() {
     NS_WARNING_ASSERTION(
         NS_SUCCEEDED(rvIgnored),
         "PlaceholderTransaction::EndPlaceHolderBatch() failed, but ignored");
+  }
+  
+  if (IsTransient()) {
+    return NS_OK;
   }
   
   nsresult rv = RememberEndingSelection();

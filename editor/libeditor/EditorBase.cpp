@@ -1024,7 +1024,8 @@ nsresult EditorBase::DoTransactionInternal(nsITransaction* aTransaction) {
         NS_SUCCEEDED(rvIgnored),
         "EditorBase::DoTransactionInternal() failed, but ignored");
 
-    if (mTransactionManager) {
+    
+    if (mTransactionManager && !placeholderTransaction->IsTransient()) {
       if (nsCOMPtr<nsITransaction> topTransaction =
               mTransactionManager->PeekUndoStack()) {
         if (RefPtr<EditTransactionBase> topTransactionBase =
@@ -1065,7 +1066,12 @@ nsresult EditorBase::DoTransactionInternal(nsITransaction* aTransaction) {
     
     SelectionBatcher selectionBatcher(SelectionRef(), __FUNCTION__);
 
-    if (mTransactionManager) {
+    
+    
+    const bool storeForUndo =
+        mTransactionManager &&
+        (!mPlaceholderTransaction || !mPlaceholderTransaction->IsTransient());
+    if (storeForUndo) {
       RefPtr<TransactionManager> transactionManager(mTransactionManager);
       nsresult rv = transactionManager->DoTransaction(aTransaction);
       if (NS_FAILED(rv)) {
@@ -1344,15 +1350,21 @@ void EditorBase::BeginPlaceholderTransaction(nsStaticAtom& aTransactionName,
     BeginUpdateViewBatch(aRequesterFuncName);
     mPlaceholderTransaction = nullptr;
     mPlaceholderName = &aTransactionName;
-    mSelState.emplace();
-    mSelState->SaveSelection(SelectionRef());
     
     
     
-    
-    
-    if (mPlaceholderName == nsGkAtoms::IMETxnName) {
-      RangeUpdaterRef().RegisterSelectionState(*mSelState);
+    MOZ_ASSERT(mSelState.isNothing());
+    if (IsUndoRedoEnabled()) {
+      mSelState.emplace();
+      mSelState->SaveSelection(SelectionRef());
+      
+      
+      
+      
+      
+      if (mPlaceholderName == nsGkAtoms::IMETxnName) {
+        RangeUpdaterRef().RegisterSelectionState(*mSelState);
+      }
     }
   }
   mPlaceholderBatch++;

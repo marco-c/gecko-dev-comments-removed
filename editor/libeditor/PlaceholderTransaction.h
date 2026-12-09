@@ -38,11 +38,8 @@ class PlaceholderTransaction final : public EditAggregateTransaction,
   static already_AddRefed<PlaceholderTransaction> Create(
       EditorBase& aEditorBase, nsStaticAtom& aName,
       Maybe<SelectionState>&& aSelState) {
-    
-    
-    Maybe<SelectionState> selState(std::move(aSelState));
     RefPtr<PlaceholderTransaction> transaction =
-        new PlaceholderTransaction(aEditorBase, aName, std::move(selState));
+        new PlaceholderTransaction(aEditorBase, aName, std::move(aSelState));
     return transaction.forget();
   }
 
@@ -55,6 +52,13 @@ class PlaceholderTransaction final : public EditAggregateTransaction,
   NS_DECL_EDITTRANSACTIONBASE_GETASMETHODS_OVERRIDE(PlaceholderTransaction)
 
   MOZ_CAN_RUN_SCRIPT NS_IMETHOD RedoTransaction() override;
+  NS_IMETHOD GetIsTransient(bool* aIsTransient) override {
+    *aIsTransient = IsTransient();
+    return NS_OK;
+  }
+  
+  
+  [[nodiscard]] bool IsTransient() const { return mStartSel.isNothing(); }
   NS_IMETHOD Merge(nsITransaction* aTransaction, bool* aDidMerge) override;
 
   void AppendChild(EditTransactionBase& aTransaction);
@@ -84,8 +88,9 @@ class PlaceholderTransaction final : public EditAggregateTransaction,
   
   
   
+  
 
-  SelectionState mStartSel;
+  Maybe<SelectionState> mStartSel;
   SelectionState mEndSel;
 
   
