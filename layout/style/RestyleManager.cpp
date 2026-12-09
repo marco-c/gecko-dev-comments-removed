@@ -861,6 +861,18 @@ static nsIFrame* GetFrameForChildrenOnlyTransformHint(nsIFrame* aFrame) {
 
 
 
+static void UpdateStickyFramesUnderFixedPosSubtree(nsIFrame* aFrame) {
+  if (ViewportFrame* viewport =
+          do_QueryFrame(aFrame->PresShell()->GetRootFrame())) {
+    if (StickyScrollContainer* ssc = viewport->GetStickyContainer();
+        ssc && ssc->GetFrames().FrameIsAncestorOfAnyElement(aFrame)) {
+      ssc->UpdatePositions(nsPoint(), nullptr);
+    }
+  }
+}
+
+
+
 
 
 static bool RecomputePosition(nsIFrame* aFrame) {
@@ -946,8 +958,9 @@ static bool RecomputePosition(nsIFrame* aFrame) {
       nsIFrame* firstContinuation =
           nsLayoutUtils::FirstContinuationOrIBSplitSibling(aFrame);
 
-      if (auto* ssc =
-              StickyScrollContainer::GetOrCreateForFrame(firstContinuation)) {
+      if (auto* ssc = StickyScrollContainer::GetOrCreateForFrame(
+              firstContinuation,
+              StickyScrollContainer::IncludeFixedPosCB::Yes)) {
         ssc->ComputeStickyOffsets(firstContinuation);
         ssc->PositionContinuations(firstContinuation);
       }
@@ -989,6 +1002,7 @@ static bool RecomputePosition(nsIFrame* aFrame) {
       }
     }
 
+    UpdateStickyFramesUnderFixedPosSubtree(aFrame);
     postPendingScrollAnchorOrResnap(aFrame);
     return true;
   }
@@ -1104,6 +1118,7 @@ static bool RecomputePosition(nsIFrame* aFrame) {
                 parentBorder.top + top + margin.top);
     aFrame->SetPosition(pos);
 
+    UpdateStickyFramesUnderFixedPosSubtree(aFrame);
     postPendingScrollAnchorOrResnap(aFrame);
     return true;
   }

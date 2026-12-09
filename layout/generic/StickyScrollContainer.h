@@ -26,14 +26,14 @@ enum class ScrollDirection : uint8_t;
 namespace mozilla {
 
 class ScrollContainerFrame;
+class ViewportFrame;
 
 class StickyScrollContainer final {
  public:
   
-
-
-
-  static StickyScrollContainer* GetOrCreateForFrame(nsIFrame*);
+  
+  
+  enum class IncludeFixedPosCB : bool { No, Yes };
 
   
 
@@ -42,7 +42,24 @@ class StickyScrollContainer final {
 
 
 
-  static StickyScrollContainer* GetForFrame(const nsIFrame*);
+
+
+
+
+
+  static StickyScrollContainer* GetOrCreateForFrame(
+      nsIFrame*, IncludeFixedPosCB aIncludeFixedPosCB = IncludeFixedPosCB::No);
+
+  
+
+
+
+
+
+
+  static StickyScrollContainer* GetForFrame(
+      const nsIFrame*,
+      IncludeFixedPosCB aIncludeFixedPosCB = IncludeFixedPosCB::No);
 
   
 
@@ -53,6 +70,8 @@ class StickyScrollContainer final {
   void AddFrame(nsIFrame* aFrame);
   void RemoveFrame(nsIFrame* aFrame) { mFrames.Remove(aFrame); }
 
+  
+  
   ScrollContainerFrame* ScrollContainer() const;
 
   
@@ -157,6 +176,10 @@ class StickyScrollContainer final {
   bool ShouldFlattenAway() const { return mShouldFlatten; }
 
   explicit StickyScrollContainer(ScrollContainerFrame* aScrollContainerFrame);
+
+  
+  
+  explicit StickyScrollContainer(ViewportFrame* aViewportFrame);
 
  private:
   

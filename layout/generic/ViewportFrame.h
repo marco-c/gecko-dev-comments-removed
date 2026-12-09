@@ -10,6 +10,7 @@
 #ifndef mozilla_ViewportFrame_h
 #define mozilla_ViewportFrame_h
 
+#include "mozilla/UniquePtr.h"
 #include "nsContainerFrame.h"
 
 class nsPresContext;
@@ -18,6 +19,7 @@ namespace mozilla {
 
 class nsDisplayWrapList;
 class ServoRestyleState;
+class StickyScrollContainer;
 
 
 
@@ -33,7 +35,7 @@ class ViewportFrame : public nsContainerFrame {
   explicit ViewportFrame(ComputedStyle* aStyle, nsPresContext* aPresContext)
       : ViewportFrame(aStyle, aPresContext, kClassID) {}
 
-  virtual ~ViewportFrame() = default;  
+  virtual ~ViewportFrame();
 
   void Init(nsIContent* aContent, nsContainerFrame* aParent,
             nsIFrame* aPrevInFlow) override;
@@ -84,6 +86,15 @@ class ViewportFrame : public nsContainerFrame {
   
 
 
+
+  StickyScrollContainer* GetStickyContainer() const {
+    return mStickyContainer.get();
+  }
+  StickyScrollContainer& EnsureStickyContainer();
+
+  
+
+
   void AppendDirectlyOwnedAnonBoxes(nsTArray<OwnedAnonBox>& aResult) override;
 
   
@@ -95,14 +106,16 @@ class ViewportFrame : public nsContainerFrame {
 #endif
 
  protected:
-  ViewportFrame(ComputedStyle* aStyle, nsPresContext* aPresContext, ClassID aID)
-      : nsContainerFrame(aStyle, aPresContext, aID) {}
+  ViewportFrame(ComputedStyle* aStyle, nsPresContext* aPresContext,
+                ClassID aID);
 
  private:
   nsDisplayWrapList* MaybeWrapTopLayerList(nsDisplayListBuilder*,
                                            uint16_t aIndex, nsDisplayList&);
   
   nsIFrame* GetTopLayerFrameFor(dom::Element* aElement) const;
+
+  UniquePtr<StickyScrollContainer> mStickyContainer;
 };
 
 }  

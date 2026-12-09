@@ -3,6 +3,7 @@
 
 #include "nsPageContentFrame.h"
 
+#include "StickyScrollContainer.h"
 #include "mozilla/AbsoluteContainingBlock.h"
 #include "mozilla/PresShell.h"
 #include "mozilla/PresShellInlines.h"
@@ -172,6 +173,10 @@ void nsPageContentFrame::Reflow(nsPresContext* aPresContext,
                   cbRect.GetPhysicalRect(wm, aReflowOutput.PhysicalSize()),
                   flags,
                    nullptr);
+
+    if (StickyScrollContainer* ssc = GetStickyContainer()) {
+      ssc->UpdatePositions(nsPoint(), this);
+    }
   }
   NS_ASSERTION(fixedStatus.IsComplete(),
                "fixed frames can be truncated, but not incomplete");

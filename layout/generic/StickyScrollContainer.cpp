@@ -12,16 +12,21 @@
 #include "PresShell.h"
 #include "mozilla/OverflowChangedTracker.h"
 #include "mozilla/ScrollContainerFrame.h"
+#include "mozilla/ViewportFrame.h"
 #include "mozilla/layers/LayersTypes.h"
 #include "nsIFrame.h"
 #include "nsIFrameInlines.h"
 #include "nsLayoutUtils.h"
+#include "nsPageContentFrame.h"
 
 namespace mozilla {
 
 StickyScrollContainer::StickyScrollContainer(
     ScrollContainerFrame* aScrollContainerFrame)
     : mOwnerFrame(aScrollContainerFrame) {}
+
+StickyScrollContainer::StickyScrollContainer(ViewportFrame* aViewportFrame)
+    : mOwnerFrame(aViewportFrame) {}
 
 ScrollContainerFrame* StickyScrollContainer::ScrollContainer() const {
   return do_QueryFrame(mOwnerFrame);
@@ -36,25 +41,50 @@ static ScrollContainerFrame* GetScrollContainerForStickyFrame(
 }
 
 
-StickyScrollContainer* StickyScrollContainer::GetOrCreateForFrame(
-    nsIFrame* aFrame) {
-  ScrollContainerFrame* scrollContainerFrame =
-      GetScrollContainerForStickyFrame(aFrame);
-  if (!scrollContainerFrame) {
-    
-    
-    return nullptr;
+
+static ViewportFrame* GetFixedPosContainingBlockForStickyFrame(
+    const nsIFrame* aFrame) {
+  static_assert(std::is_base_of_v<ViewportFrame, nsPageContentFrame>,
+                "The fixed-pos containing block in a paginated document is an "
+                "nsPageContentFrame, which must inherit from ViewportFrame");
+
+  for (const nsIFrame* f = aFrame; f; f = f->GetParent()) {
+    if (f->StyleDisplay()->mPosition == StylePositionProperty::Fixed &&
+        nsLayoutUtils::IsReallyFixedPos(f)) {
+      return static_cast<ViewportFrame*>(f->GetParent());
+    }
   }
-  return &scrollContainerFrame->EnsureStickyContainer();
+  return nullptr;
 }
 
+StickyScrollContainer* StickyScrollContainer::GetOrCreateForFrame(
+    nsIFrame* aFrame, IncludeFixedPosCB aIncludeFixedPosCB) {
+  if (ScrollContainerFrame* scrollContainerFrame =
+          GetScrollContainerForStickyFrame(aFrame)) {
+    return &scrollContainerFrame->EnsureStickyContainer();
+  }
+  if (aIncludeFixedPosCB == IncludeFixedPosCB::Yes) {
+    if (ViewportFrame* viewportFrame =
+            GetFixedPosContainingBlockForStickyFrame(aFrame)) {
+      return &viewportFrame->EnsureStickyContainer();
+    }
+  }
+  return nullptr;
+}
 
 StickyScrollContainer* StickyScrollContainer::GetForFrame(
-    const nsIFrame* aFrame) {
-  ScrollContainerFrame* scrollContainerFrame =
-      GetScrollContainerForStickyFrame(aFrame);
-  return scrollContainerFrame ? scrollContainerFrame->GetStickyContainer()
-                              : nullptr;
+    const nsIFrame* aFrame, IncludeFixedPosCB aIncludeFixedPosCB) {
+  if (ScrollContainerFrame* scrollContainerFrame =
+          GetScrollContainerForStickyFrame(aFrame)) {
+    return scrollContainerFrame->GetStickyContainer();
+  }
+  if (aIncludeFixedPosCB == IncludeFixedPosCB::Yes) {
+    if (ViewportFrame* viewportFrame =
+            GetFixedPosContainingBlockForStickyFrame(aFrame)) {
+      return viewportFrame->GetStickyContainer();
+    }
+  }
+  return nullptr;
 }
 
 bool StickyScrollContainer::CanBeStickyPositioned(const nsIFrame* aFrame) {
@@ -95,11 +125,20 @@ static nsSize GetScrollContainerSize(
 
 StickyScrollContainer::StickyScrollport
 StickyScrollContainer::GetStickyScrollport() const {
-  ScrollContainerFrame* scrollContainerFrame = ScrollContainer();
-  nsIFrame* scrolledFrame = scrollContainerFrame->GetScrolledFrame();
-  const nsMargin padding = scrolledFrame->GetUsedPadding();
-  return {scrolledFrame, nsRect(nsPoint(padding.left, padding.top),
-                                GetScrollContainerSize(scrollContainerFrame))};
+  if (ScrollContainerFrame* scrollContainerFrame = ScrollContainer()) {
+    nsIFrame* scrolledFrame = scrollContainerFrame->GetScrolledFrame();
+    const nsMargin padding = scrolledFrame->GetUsedPadding();
+    return {scrolledFrame,
+            nsRect(nsPoint(padding.left, padding.top),
+                   GetScrollContainerSize(scrollContainerFrame))};
+  }
+  
+  
+  const ViewportFrame* fixedPosCB = do_QueryFrame(mOwnerFrame);
+  MOZ_ASSERT(fixedPosCB,
+             "The fixed-pos CB should be a ViewportFrame or a subclass!");
+  return {fixedPosCB, fixedPosCB->GetContainingBlockAdjustedForScrollbars(
+                          fixedPosCB->GetSize())};
 }
 
 void StickyScrollContainer::ComputeStickyOffsets(nsIFrame* aFrame) const {
@@ -465,8 +504,9 @@ void StickyScrollContainer::UpdatePositions(nsPoint aScrollPosition,
   for (nsIFrame* f : mFrames.IterFromShallowest()) {
     
     
+    
     MOZ_ASSERT(nsLayoutUtils::IsFirstContinuationOrIBSplitSibling(f),
-               "Only primary frames should have been registered");
+               "Only primary and extra frames should have been registered!");
     if (aSubtreeRoot) {
       
       ComputeStickyOffsets(f);
