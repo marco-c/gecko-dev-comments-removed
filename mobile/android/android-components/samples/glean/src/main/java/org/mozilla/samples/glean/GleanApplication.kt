@@ -7,7 +7,7 @@ package org.mozilla.samples.glean
 import android.app.Application
 import android.content.Context
 import androidx.core.content.edit
-import mozilla.components.lib.fetch.httpurlconnection.HttpURLConnectionClient
+import mozilla.components.lib.fetch.httpurlconnection.HttpUrlConnectionClient
 import mozilla.components.service.glean.net.ConceptFetchHttpUploader
 import mozilla.components.service.nimbus.Nimbus
 import mozilla.components.service.nimbus.NimbusApi
@@ -18,6 +18,7 @@ import mozilla.components.support.rusthttp.RustHttpConfig
 import mozilla.components.support.rustlog.RustLog
 import mozilla.telemetry.glean.Glean
 import mozilla.telemetry.glean.config.Configuration
+import org.mozilla.experiments.nimbus.Nimbus.Pings as NimbusPings
 import org.mozilla.samples.glean.GleanMetrics.Basic
 import org.mozilla.samples.glean.GleanMetrics.Custom
 import org.mozilla.samples.glean.GleanMetrics.GleanBuildInfo
@@ -44,10 +45,11 @@ class GleanApplication : Application() {
 
         // Register the sample application's custom pings.
         Glean.registerPings(Pings)
+        Glean.registerPings(NimbusPings.nimbusTargetingContext)
 
         // Initialize the Glean library. Ideally, this is the first thing that
         // must be done right after enabling logging.
-        val client by lazy { HttpURLConnectionClient() }
+        val client by lazy { HttpUrlConnectionClient() }
         val httpClient = ConceptFetchHttpUploader.fromClient(client)
         val config = Configuration(httpClient = httpClient)
         Glean.initialize(
@@ -77,7 +79,7 @@ class GleanApplication : Application() {
      */
     private fun initNimbus(isFirstRun: Boolean) {
         RustLog.enable()
-        RustHttpConfig.setClient(lazy { HttpURLConnectionClient() })
+        RustHttpConfig.setClient(lazy { HttpUrlConnectionClient() })
         val appInfo =
             NimbusAppInfo(
                 appName = "samples-glean",
