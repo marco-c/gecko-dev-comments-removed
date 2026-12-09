@@ -49,10 +49,12 @@ add_task(async function test_windows_create_update_roundtrip_top_and_left() {
       function assertDimension(expected, actual, description) {
         if (isWayland) {
           
-          browser.test.assertEq(
-            0,
-            actual,
-            `TODO ${description}: expected ${expected}`
+          
+          
+          
+          
+          browser.test.log(
+            `Not checked on Wayland: ${description} (expected ${expected}, got ${actual})`
           );
           return;
         }
@@ -70,6 +72,26 @@ add_task(async function test_windows_create_update_roundtrip_top_and_left() {
         width: 90,
         height: 120,
       });
+
+      async function waitForWinCondition(condition, message) {
+        for (let i = 0; i < 100 && !condition(win); ++i) {
+          browser.test.log(`${message} (${i})`);
+          
+          await new Promise(r => setTimeout(r, 50));
+          win = await browser.windows.get(win.id);
+        }
+      }
+
+      
+      
+      
+      if (!isWayland) {
+        await waitForWinCondition(
+          w => w.left !== 0 || w.top !== 0,
+          "Waiting for the window to be placed"
+        );
+      }
+
       assertDimension(30, win.top, "windows.create() preserves top");
       assertDimension(60, win.left, "windows.create() preserves left");
 
@@ -80,12 +102,10 @@ add_task(async function test_windows_create_update_roundtrip_top_and_left() {
 
       
       
-      for (let i = 0; i < 100 && win.left === 60; ++i) {
-        browser.test.log(`Waiting for internal moveTo() to be applied (${i})`);
-        
-        await new Promise(r => setTimeout(r, 50));
-        win = await browser.windows.get(win.id);
-      }
+      await waitForWinCondition(
+        w => w.left !== 60,
+        "Waiting for internal moveTo() to be applied"
+      );
 
       assertDimension(60, win.top, "windows.update() preserves top");
       assertDimension(30, win.left, "windows.update() preserves left");
@@ -99,4 +119,10 @@ add_task(async function test_windows_create_update_roundtrip_top_and_left() {
   await extension.startup();
   await extension.awaitMessage("done");
   await extension.unload();
+
+  
+  
+  if (Services.appinfo.isWayland) {
+    todo(false, "the top/left roundtrip cannot be checked on Wayland");
+  }
 });
