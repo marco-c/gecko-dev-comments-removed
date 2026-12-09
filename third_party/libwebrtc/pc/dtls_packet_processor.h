@@ -10,12 +10,17 @@
 #ifndef PC_DTLS_PACKET_PROCESSOR_H_
 #define PC_DTLS_PACKET_PROCESSOR_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 
+#include "api/environment/environment.h"
 #include "api/transport/ecn_marking.h"
+#include "api/units/time_delta.h"
 #include "api/units/timestamp.h"
+#include "pc/congestion_control_feedback_report.h"
+#include "pc/congestion_control_feedback_reporter.h"
 #include "pc/packet_processor.h"
 #include "rtc_base/copy_on_write_buffer.h"
 
@@ -37,10 +42,10 @@ namespace webrtc {
 
 
 
-
 class DtlsPacketProcessor : public PacketProcessor {
  public:
-  DtlsPacketProcessor() = default;
+  DtlsPacketProcessor(const Environment& env,
+                      TransportPacketSender packet_sender);
   ~DtlsPacketProcessor() override = default;
 
   DtlsPacketProcessor(const DtlsPacketProcessor&) = delete;
@@ -53,12 +58,28 @@ class DtlsPacketProcessor : public PacketProcessor {
       CopyOnWriteBuffer packet,
       Timestamp receive_time,
       EcnMarking ecn) override;
+  TimeDelta ProcessTimers(Timestamp now) override;
 
   
   static constexpr uint8_t kPacketTypeData = 0x01;
+  static constexpr uint8_t kPacketTypeFeedback = 0x02;
+  static constexpr uint8_t kPacketTypeDataWithFeedback = 0x03;
 
  private:
+  Timestamp NextFeedbackTime() const;
+  uint32_t ReportTimestamp(Timestamp now) const;
+  
+  
+  std::optional<CongestionControlFeedbackReport> TakeFeedbackToPiggyback(
+      Timestamp send_time,
+      size_t payload_size);
+  void SendFeedbackIfDue(Timestamp now);
+
+  const Environment env_;
+  TransportPacketSender packet_sender_;
+  CongestionControlFeedbackReporter reporter_;
   uint16_t next_transport_seq_ = 0;
+  Timestamp last_feedback_time_;
 };
 
 }  

@@ -14,7 +14,9 @@
 #include <optional>
 #include <span>
 
+#include "absl/functional/any_invocable.h"
 #include "api/transport/ecn_marking.h"
+#include "api/units/time_delta.h"
 #include "api/units/timestamp.h"
 #include "rtc_base/copy_on_write_buffer.h"
 
@@ -30,11 +32,11 @@ namespace webrtc {
 
 
 
-
-
-
 class PacketProcessor {
  public:
+  
+  using TransportPacketSender = absl::AnyInvocable<void(CopyOnWriteBuffer)>;
+
   virtual ~PacketProcessor() = default;
 
   
@@ -55,6 +57,10 @@ class PacketProcessor {
       CopyOnWriteBuffer packet,
       Timestamp receive_time,
       EcnMarking ecn) = 0;
+
+  
+  
+  virtual TimeDelta ProcessTimers(Timestamp now) = 0;
 };
 
 }  
