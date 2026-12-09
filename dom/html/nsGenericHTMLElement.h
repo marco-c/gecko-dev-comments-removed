@@ -365,6 +365,8 @@ class nsGenericHTMLElement : public nsGenericHTMLElementBase {
 
   bool IsFormAssociatedCustomElement() const;
 
+  void InhibitRestoration(bool aShouldInhibit);
+
   
   virtual bool IsDisabledForEvents(mozilla::WidgetEvent* aEvent) {
     return false;
@@ -1428,12 +1430,6 @@ using HTMLContentCreatorFunction =
 
 
 nsGenericHTMLElement* NS_NewHTMLElement(
-    already_AddRefed<mozilla::dom::NodeInfo> aNodeInfo,
-    mozilla::dom::FromParser aFromParser = mozilla::dom::NOT_FROM_PARSER);
-
-
-
-nsGenericHTMLElement* NS_NewCustomElement(
     already_AddRefed<mozilla::dom::NodeInfo> aNodeInfo,
     mozilla::dom::FromParser aFromParser = mozilla::dom::NOT_FROM_PARSER);
 
