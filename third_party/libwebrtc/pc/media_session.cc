@@ -1095,7 +1095,15 @@ MediaSessionDescriptionFactory::CreateAnswerOrError(
   
   
   if (!offer_bundles.empty()) {
-    for (const ContentGroup& answer_bundle : answer_bundles) {
+    for (size_t i = 0; i < answer_bundles.size(); ++i) {
+      
+      
+      ContentGroup answer_bundle(GROUP_TYPE_BUNDLE);
+      for (const std::string& mid : offer_bundles[i]->content_names()) {
+        if (answer_bundles[i].HasContentName(mid)) {
+          answer_bundle.AddContentName(mid);
+        }
+      }
       answer->AddGroup(answer_bundle);
 
       if (answer_bundle.FirstContentName()) {
