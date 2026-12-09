@@ -81,6 +81,9 @@ class FetchDriverObserver {
 
   virtual void OnNotifyNetworkMonitorAlternateStack(uint64_t aChannelID) {}
 
+  
+  void SetAbortedByNavigation() { mAbortedByNavigation = true; }
+
  protected:
   virtual ~FetchDriverObserver() = default;
 
@@ -88,6 +91,7 @@ class FetchDriverObserver {
       SafeRefPtr<InternalResponse> aResponse) = 0;
 
   nsCOMPtr<nsIConsoleReportCollector> mReporter;
+  bool mAbortedByNavigation = false;
 
  private:
   bool mGotResponseAvailable;
