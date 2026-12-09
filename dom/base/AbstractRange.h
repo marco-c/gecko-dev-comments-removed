@@ -174,17 +174,11 @@ class AbstractRange : public nsISupports,
   }
 
   
-  uint32_t StartOffset() const {
-    return static_cast<uint32_t>(
-        *mStart.Offset(RangeBoundary::OffsetFilter::kValidOrInvalidOffsets));
-  }
+  uint32_t StartOffset() const { return mStart.ValidOrInvalidOffset(); }
   uint32_t MayCrossShadowBoundaryStartOffset() const;
 
   
-  uint32_t EndOffset() const {
-    return static_cast<uint32_t>(
-        *mEnd.Offset(RangeBoundary::OffsetFilter::kValidOrInvalidOffsets));
-  }
+  uint32_t EndOffset() const { return mEnd.ValidOrInvalidOffset(); }
   uint32_t MayCrossShadowBoundaryEndOffset() const;
 
   
@@ -192,14 +186,14 @@ class AbstractRange : public nsISupports,
 
 
   [[nodiscard]] inline Maybe<uint32_t> ValidStartOffset() const {
-    return mStart.Offset(RangeBoundary::OffsetFilter::kValidOffsets);
+    return mStart.ValidOffset();
   }
   
 
 
 
   [[nodiscard]] inline Maybe<uint32_t> ValidEndOffset() const {
-    return mEnd.Offset(RangeBoundary::OffsetFilter::kValidOffsets);
+    return mEnd.ValidOffset();
   }
 
   

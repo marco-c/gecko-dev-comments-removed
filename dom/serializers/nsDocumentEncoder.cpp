@@ -2018,8 +2018,6 @@ Result<RawRangeBoundary, nsresult> nsHTMLCopyEncoder::GetPromotedStartPoint(
     const RawRangeBoundary& aPoint, const nsINode* const aCommon) const {
   MOZ_ASSERT(aPoint.IsSet());
 
-  using OffsetFilter = RawRangeBoundary::OffsetFilter;
-
   
   if (aCommon == aPoint.GetContainer() ||
       IsRoot(aPoint.GetContainer(), aPoint.GetTreeKind())) {
@@ -2037,7 +2035,7 @@ Result<RawRangeBoundary, nsresult> nsHTMLCopyEncoder::GetPromotedStartPoint(
       
       
       if (!nodeAsText->TextStartsWithOnlyWhitespace(
-              *aPoint.Offset(OffsetFilter::kValidOrInvalidOffsets))) {
+              aPoint.ValidOrInvalidOffset())) {
         return aPoint;
       }
       resetPromotion = true;
@@ -2140,8 +2138,6 @@ Result<RawRangeBoundary, nsresult> nsHTMLCopyEncoder::GetPromotedEndPoint(
     const RawRangeBoundary& aPoint, const nsINode* const aCommon) const {
   MOZ_ASSERT(aPoint.IsSet());
 
-  using OffsetFilter = RawRangeBoundary::OffsetFilter;
-
   
   if (aCommon == aPoint.GetContainer() ||
       IsRoot(aPoint.GetContainer(), aPoint.GetTreeKind())) {
@@ -2160,7 +2156,7 @@ Result<RawRangeBoundary, nsresult> nsHTMLCopyEncoder::GetPromotedEndPoint(
         
         
         if (!nodeAsText->TextEndsWithOnlyWhitespace(
-                *aPoint.Offset(OffsetFilter::kValidOrInvalidOffsets))) {
+                aPoint.ValidOrInvalidOffset())) {
           return aPoint;
         }
         resetPromotion = true;
