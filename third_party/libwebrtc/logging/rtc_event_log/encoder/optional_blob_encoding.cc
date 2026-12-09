@@ -20,6 +20,7 @@
 #include "rtc_base/bit_buffer.h"
 #include "rtc_base/bitstream_reader.h"
 #include "rtc_base/checks.h"
+#include "rtc_base/numerics/safe_conversions.h"
 
 namespace webrtc {
 
@@ -100,6 +101,11 @@ std::vector<std::optional<std::string>> DecodeOptionalBlobs(
   }
 
   
+  if (!reader.Ok()) {
+    return {};
+  }
+
+  
   reader.ConsumeBits(reader.RemainingBitCount() % 8);
 
   
@@ -107,7 +113,12 @@ std::vector<std::optional<std::string>> DecodeOptionalBlobs(
     if (!all_blobs_present && !present[i]) {
       continue;
     }
-    res[i] = reader.ReadString(reader.ReadLeb128());
+    const uint64_t length = reader.ReadLeb128();
+    if (!IsValueInRangeForNumericType<int>(length)) {
+      reader.Invalidate();
+      break;
+    }
+    res[i] = reader.ReadString(static_cast<int>(length));
   }
 
   

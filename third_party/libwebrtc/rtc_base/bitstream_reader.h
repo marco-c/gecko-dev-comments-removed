@@ -111,6 +111,9 @@ class BitstreamReader {
   
   uint64_t ReadLeb128();
 
+  
+  
+  
   std::string ReadString(int num_bytes);
 
  private:
