@@ -32,6 +32,7 @@
 #include "mozilla/BasicEvents.h"
 #include "mozilla/CORSMode.h"
 #include "mozilla/CallState.h"
+#include "mozilla/EnumSet.h"
 #include "mozilla/FunctionRef.h"
 #include "mozilla/Maybe.h"
 #include "mozilla/RefPtr.h"
@@ -289,6 +290,8 @@ enum class FluentResourceFile : uint8_t {
   DOM_DEPRECATIONS,
   DOM_DIALOGS,
   DOM_FORM_VALIDATION,
+  DOM_ACCESSIBLE,
+  TOOLKIT_KEYS,
   _COUNT
 };
 
@@ -2077,6 +2080,21 @@ class nsContentUtils {
   
   static const int32_t kParseFragmentNoSanitization = -2;
 
+  enum class FragmentParseFlag : uint8_t {
+    
+    Quirks,
+    
+    
+    
+    PreventScriptExecution,
+    
+    SanitizerSafe,
+    
+    
+    SuppressTemplateForPatching,
+  };
+  using FragmentParseFlags = mozilla::EnumSet<FragmentParseFlag>;
+
   
 
 
@@ -2127,13 +2145,10 @@ class nsContentUtils {
 
 
 
-
-
-
   static nsresult ParseFragmentHTML(
       const nsAString& aSourceBuffer, nsIContent* aTargetNode,
-      nsAtom* aContextLocalName, int32_t aContextNamespace, bool aQuirks,
-      bool aPreventScriptExecution, int32_t aFlags,
+      nsAtom* aContextLocalName, int32_t aContextNamespace,
+      FragmentParseFlags aParseFlags, int32_t aFlags,
       mozilla::Maybe<RefPtr<mozilla::dom::CustomElementRegistry>>
           aCustomElementRegistry,
       mozilla::dom::Sanitizer* aSanitizer = nullptr,
@@ -2957,6 +2972,21 @@ class nsContentUtils {
 
   static bool GetPseudoAttributeValue(const nsString& aSource, nsAtom* aName,
                                       nsAString& aValue);
+
+  
+
+
+
+
+
+
+
+
+
+
+  static bool GetProcessingInstructionAttribute(const nsString& aSource,
+                                                nsAtom* aName,
+                                                nsAString& aValue);
 
   
 
@@ -3875,8 +3905,6 @@ class nsContentUtils {
       bool* aDefaultAction = nullptr,
       ChromeOnlyDispatch = ChromeOnlyDispatch::eNo);
 
-  static void InitializeModifierStrings();
-
   static void DropFragmentParsers();
 
   static void DestroyClassNameArray(void* aData);
@@ -4034,12 +4062,6 @@ class nsContentUtils {
 
 
   static bool sFragmentParsingActive;
-
-  static nsString* sShiftText;
-  static nsString* sControlText;
-  static nsString* sCommandOrWinText;
-  static nsString* sAltText;
-  static nsString* sModifierSeparator;
 
   
   

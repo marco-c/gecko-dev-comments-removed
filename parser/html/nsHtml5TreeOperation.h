@@ -248,6 +248,14 @@ struct opAppendProcessingInstructionToDocument {
         mDataLength(aDataLength) {};
 };
 
+struct opFinishTemplatePatching {
+  nsIContent** mFragment;
+
+  explicit opFinishTemplatePatching(nsIContentHandle* aFragment) {
+    mFragment = static_cast<nsIContent**>(aFragment);
+  }
+};
+
 struct opAppendCommentToDocument {
   char16_t* mBuffer;
   int32_t mLength;
@@ -592,8 +600,9 @@ typedef mozilla::Variant<
     opSetFormElement, opAppendText, opFosterParentText, opAppendComment,
     opAppendCommentToDocument, opAppendDoctypeToDocument,
     opAppendProcessingInstruction, opAppendProcessingInstructionToDocument,
-    opGetDocumentFragmentForTemplate, opSetDocumentFragmentForTemplate,
-    opGetShadowRootFromHost, opGetFosterParent,
+    opFinishTemplatePatching, opGetDocumentFragmentForTemplate,
+    opSetDocumentFragmentForTemplate, opGetShadowRootFromHost,
+    opGetFosterParent,
     
     opMarkAsBroken, opRunScriptThatMayDocumentWriteOrBlock,
     opRunScriptThatCannotDocumentWriteOrBlock, opPreventScriptExecution,
@@ -613,6 +622,29 @@ class nsHtml5TreeOperation final {
   using Encoding = mozilla::Encoding;
 
  public:
+  
+  
+  struct PatchingLocation {
+    nsIContent* mParent = nullptr;
+    nsIContent* mBefore = nullptr;
+  };
+
+  
+  
+  
+  
+  
+  
+  static PatchingLocation ResolvePatchingLocation(
+      nsIContent* aParent, nsHtml5DocumentBuilder* aBuilder);
+
+  
+  
+  
+  static nsresult AppendAtLocation(nsIContent* aNode,
+                                   const PatchingLocation& aLocation,
+                                   nsHtml5DocumentBuilder* aBuilder);
+
   static nsresult AppendTextToTextNode(const char16_t* aBuffer,
                                        uint32_t aLength,
                                        mozilla::dom::Text* aTextNode,
@@ -731,6 +763,9 @@ class nsHtml5TreeOperation final {
   
   
   static nsIContent* GetFosterParentForInsertBefore(nsIContent* aTable);
+
+  static void FinishTemplatePatching(nsIContent* aFragment,
+                                     nsHtml5DocumentBuilder* aBuilder);
 
   static nsresult AppendProcessingInstruction(nsIContent* aParent,
                                               const nsAString& aTarget,

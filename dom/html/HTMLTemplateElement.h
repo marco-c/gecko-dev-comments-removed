@@ -14,6 +14,8 @@
 
 namespace mozilla::dom {
 
+class ProcessingInstruction;
+
 class HTMLTemplateElement final : public nsGenericHTMLElement {
  public:
   explicit HTMLTemplateElement(
@@ -41,6 +43,11 @@ class HTMLTemplateElement final : public nsGenericHTMLElement {
 
   DocumentFragment* Content() { return mContent; }
   void SetContent(DocumentFragment* aContent) { mContent = aContent; }
+
+  bool PreparePatching(nsIContent* aScope, bool aBodyToParentRedirect);
+  void FinishPatching();
+  nsIContent* InsertionTarget() const { return mInsertionTarget; }
+  ProcessingInstruction* InsertionEndMarker() const;
 
   void GetHtmlFor(nsAString& aHtmlFor) {
     GetHTMLAttr(nsGkAtoms::_for, aHtmlFor);
@@ -84,12 +91,8 @@ class HTMLTemplateElement final : public nsGenericHTMLElement {
     SetHTMLAttr(nsGkAtoms::shadowrootcustomelementregistry, aValue);
   }
 
-  void GetShadowRootReferenceTarget(nsAString& aResult) const {
-    GetHTMLAttr(nsGkAtoms::shadowrootreferencetarget, aResult);
-  }
-  void SetShadowRootReferenceTarget(const nsAString& aValue, ErrorResult& aRv) {
-    SetHTMLAttr(nsGkAtoms::shadowrootreferencetarget, aValue);
-  }
+  REFLECT_NULLABLE_DOMSTRING_ATTR(ShadowRootReferenceTarget,
+                                  shadowrootreferencetarget)
 
   void GetShadowRootSlotAssignment(nsAString& aResult) const;
   void SetShadowRootSlotAssignment(const nsAString& aValue) {
@@ -112,6 +115,9 @@ class HTMLTemplateElement final : public nsGenericHTMLElement {
                              JS::Handle<JSObject*> aGivenProto) override;
 
   RefPtr<DocumentFragment> mContent;
+  RefPtr<nsIContent> mInsertionTarget;
+  RefPtr<ProcessingInstruction> mInsertionStartMarker;
+  RefPtr<ProcessingInstruction> mInsertionEndMarker;
   Maybe<ShadowRootMode> mShadowRootMode;
 };
 

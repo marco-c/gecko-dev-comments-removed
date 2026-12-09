@@ -5786,9 +5786,13 @@ void Element::SetOuterHTML(const TrustedHTMLOrNullIsEmptyString& aOuterHTML,
     }
     auto* nim = NodeInfoManager();
     RefPtr<DocumentFragment> fragment = new (nim) DocumentFragment(nim);
+    nsContentUtils::FragmentParseFlags parseFlags{
+        nsContentUtils::FragmentParseFlag::PreventScriptExecution};
+    if (OwnerDoc()->GetCompatibilityMode() == eCompatibility_NavQuirks) {
+      parseFlags += nsContentUtils::FragmentParseFlag::Quirks;
+    }
     nsContentUtils::ParseFragmentHTML(
-        *compliantString, fragment, localName, namespaceID,
-        OwnerDoc()->GetCompatibilityMode() == eCompatibility_NavQuirks, true,
+        *compliantString, fragment, localName, namespaceID, parseFlags,
         nsContentUtils::kParseFragmentPrivilegedDefaultSanitization,
         mozilla::Nothing());
     parent->ReplaceChild(*fragment, *this, aError);
@@ -5887,6 +5891,10 @@ void Element::InsertAdjacentHTML(
   nsIContent* oldLastChild = destination->GetLastChild();
   bool oldLastChildIsText = oldLastChild && oldLastChild->IsText();
   if (doc->IsHTMLDocument() && !OwnerDoc()->MayHaveDOMMutationObservers() &&
+      
+      
+      
+      !StaticPrefs::dom_template_for_enabled() &&
       ((position == eBeforeEnd && !oldLastChildIsText) ||
        (position == eAfterEnd && !GetNextSibling()) ||
        (position == eAfterBegin && !GetFirstChild()))) {
@@ -5899,9 +5907,13 @@ void Element::InsertAdjacentHTML(
       
       contextLocal = nsGkAtoms::body;
     }
+    nsContentUtils::FragmentParseFlags parseFlags{
+        nsContentUtils::FragmentParseFlag::PreventScriptExecution};
+    if (doc->GetCompatibilityMode() == eCompatibility_NavQuirks) {
+      parseFlags += nsContentUtils::FragmentParseFlag::Quirks;
+    }
     aError = nsContentUtils::ParseFragmentHTML(
-        *compliantString, destination, contextLocal, contextNs,
-        doc->GetCompatibilityMode() == eCompatibility_NavQuirks, true,
+        *compliantString, destination, contextLocal, contextNs, parseFlags,
         nsContentUtils::kParseFragmentPrivilegedDefaultSanitization,
         std::move(customElementRegistry));
     doc->ResumeDOMNotifications();

@@ -55,6 +55,8 @@ class nsHtml5StringParser : public nsParserBase {
 
 
 
+
+
   nsresult ParseFragment(
       const nsAString& aSourceBuffer, nsIContent* aTargetNode,
       nsAtom* aContextLocalName, int32_t aContextNamespace, bool aQuirks,
@@ -63,7 +65,8 @@ class nsHtml5StringParser : public nsParserBase {
           aCustomElementRegistry,
       mozilla::dom::Sanitizer* aSanitizer = nullptr,
       nsContentUtils::SanitizerMode aSanitizerMode =
-          nsContentUtils::SanitizerMode::Unsafe);
+          nsContentUtils::SanitizerMode::Unsafe,
+      bool aAllowTemplateForPatching = true);
 
   
 

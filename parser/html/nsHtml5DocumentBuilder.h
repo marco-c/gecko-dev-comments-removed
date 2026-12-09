@@ -89,6 +89,24 @@ class nsHtml5DocumentBuilder : public nsContentSink {
 
   inline bool IsInDocUpdate() { return mFlushState == eInDocUpdate; }
 
+  inline void SetAllowTemplateForPatching(bool aAllow) {
+    mAllowTemplateForPatching = aAllow;
+  }
+
+  inline bool AllowsTemplateForPatching() { return mAllowTemplateForPatching; }
+
+  inline void SetFragmentParser(bool aFragmentParser) {
+    mFragmentParser = aFragmentParser;
+  }
+
+  inline bool IsFragmentParser() { return mFragmentParser; }
+
+  inline void SetFragmentParseRoot(nsIContent* aRoot) {
+    mFragmentParseRoot = aRoot;
+  }
+
+  inline nsIContent* FragmentParseRoot() { return mFragmentParseRoot; }
+
   inline bool IsInFlush() { return mFlushState == eInFlush; }
 
   
@@ -118,6 +136,16 @@ class nsHtml5DocumentBuilder : public nsContentSink {
 
   nsresult mBroken;
   eHtml5FlushState mFlushState;
+  
+  
+  bool mAllowTemplateForPatching = true;
+  
+  
+  bool mFragmentParser = false;
+  
+  
+  
+  nsIContent* mFragmentParseRoot = nullptr;
 };
 
 #endif  
