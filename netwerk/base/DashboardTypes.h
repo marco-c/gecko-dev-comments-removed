@@ -113,11 +113,8 @@ struct SSLTokensCacheRecordInfo {
   uint64_t id;
   Maybe<CopyableTArray<SSLTokensCacheCertHash>> succeededHashes;
   Maybe<CopyableTArray<SSLTokensCacheCertHash>> handshakeHashes;
-  CopyableTArray<uint8_t> compressedPayload;
+  CopyableTArray<uint8_t> payload;
 };
-
-
-
 
 
 
