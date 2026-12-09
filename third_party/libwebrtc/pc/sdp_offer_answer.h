@@ -367,7 +367,9 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
 
   
   
-  void SetAssociatedRemoteStreams(
+  
+  
+  bool SetAssociatedRemoteStreams(
       scoped_refptr<RtpReceiverInternal> receiver,
       const std::vector<std::string>& stream_ids,
       std::vector<scoped_refptr<MediaStreamInterface>>* added_streams,
