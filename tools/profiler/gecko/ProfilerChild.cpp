@@ -11,6 +11,8 @@
 #include "ProfilerParent.h"
 
 #include "chrome/common/ipc_channel.h"
+#include "mozilla/ipc/SharedMemoryHandle.h"
+#include "mozilla/ipc/SharedMemoryMapping.h"
 #include "nsPrintfCString.h"
 #include "nsThreadUtils.h"
 
@@ -336,6 +338,24 @@ struct GatherProfileThreadParameters
 };
 
 
+
+static ipc::MutableSharedMemoryHandle MakeNullTerminatedHandle(
+    const nsACString& aMessage) {
+  auto handle = ipc::shared_memory::Create(aMessage.Length() + 1);
+  if (!handle) {
+    return ipc::MutableSharedMemoryHandle();
+  }
+  auto mapping = handle.Map();
+  if (!mapping) {
+    return ipc::MutableSharedMemoryHandle();
+  }
+  char* data = mapping.DataAs<char>();
+  memcpy(data, aMessage.BeginReading(), aMessage.Length());
+  data[aMessage.Length()] = '\0';
+  return handle;
+}
+
+
 void ProfilerChild::GatherProfileThreadFunction(
     void* already_AddRefedParameters) {
   PR_SetCurrentThreadName("GatherProfileThread");
@@ -385,66 +405,59 @@ void ProfilerChild::GatherProfileThreadFunction(
 
                 
                 
-                mozilla::ipc::Shmem shmem;
+                ipc::MutableSharedMemoryHandle profileHandle;
                 if (writer) {
                   if (const size_t len = writer->ChunkedWriteFunc().Length();
                       len < UINT32_MAX) {
                     bool shmemSuccess = true;
+                    ipc::SharedMemoryMapping profileMapping;
                     const bool copySuccess =
                         writer->ChunkedWriteFunc()
                             .CopyDataIntoLazilyAllocatedBuffer(
                                 [&](size_t allocationSize) -> char* {
                                   MOZ_ASSERT(allocationSize == len + 1);
-                                  if (parameters->profilerChild->AllocShmem(
-                                          allocationSize, &shmem)) {
-                                    return shmem.get<char>();
+                                  profileHandle = ipc::shared_memory::Create(
+                                      allocationSize);
+                                  if (profileHandle) {
+                                    profileMapping = profileHandle.Map();
+                                  }
+                                  if (profileMapping) {
+                                    return profileMapping.DataAs<char>();
                                   }
                                   shmemSuccess = false;
                                   return nullptr;
                                 });
                     if (!shmemSuccess || !copySuccess) {
-                      const nsPrintfCString message(
+                      profileHandle = MakeNullTerminatedHandle(nsPrintfCString(
                           (!shmemSuccess)
                               ? "*Could not create shmem for profile from pid "
                                 "%u (%zu B)"
                               : "*Could not write profile from pid %u (%zu B)",
                           unsigned(profiler_current_process_id().ToNumber()),
-                          len);
-                      if (parameters->profilerChild->AllocShmem(
-                              message.Length() + 1, &shmem)) {
-                        strcpy(shmem.get<char>(), message.get());
-                      }
+                          len));
                     }
                   } else {
-                    const nsPrintfCString message(
+                    profileHandle = MakeNullTerminatedHandle(nsPrintfCString(
                         "*Profile from pid %u bigger (%zu) than shmem max "
                         "(%zu)",
                         unsigned(profiler_current_process_id().ToNumber()), len,
-                        size_t(UINT32_MAX));
-                    if (parameters->profilerChild->AllocShmem(
-                            message.Length() + 1, &shmem)) {
-                      strcpy(shmem.get<char>(), message.get());
-                    }
+                        size_t(UINT32_MAX)));
                   }
                   writer = nullptr;
                 } else {
                   
                   const char* failure =
                       parameters->failureLatchSource.GetFailure();
-                  const nsPrintfCString message(
+                  profileHandle = MakeNullTerminatedHandle(nsPrintfCString(
                       "*Could not generate profile from pid %u%s%s",
                       unsigned(profiler_current_process_id().ToNumber()),
-                      failure ? ", failure: " : "", failure ? failure : "");
-                  if (parameters->profilerChild->AllocShmem(
-                          message.Length() + 1, &shmem)) {
-                    strcpy(shmem.get<char>(), message.get());
-                  }
+                      failure ? ", failure: " : "", failure ? failure : ""));
                 }
 
                 Maybe<ProfileGenerationAdditionalInformation> additionalInfo =
                     rv.isOk() ? Some(rv.unwrap()) : Nothing();
                 parameters->resolver(IPCProfileAndAdditionalInformation{
-                    std::move(shmem), std::move(additionalInfo)});
+                    std::move(profileHandle), std::move(additionalInfo)});
                 
                 
                 
@@ -478,11 +491,8 @@ mozilla::ipc::IPCResult ProfilerChild::RecvGatherProfile(
 
   if (!mGatherProfileThread) {
     
-    mozilla::ipc::Shmem shmem;
-    if (AllocShmem(1, &shmem)) {
-      shmem.get<char>()[0] = '\0';
-    }
-    parameters->resolver(IPCProfileAndAdditionalInformation{shmem, Nothing()});
+    parameters->resolver(IPCProfileAndAdditionalInformation{
+        MakeNullTerminatedHandle(""_ns), Nothing()});
     
     parameters.get()->Release();
     mGatherProfileProgress = nullptr;
@@ -571,7 +581,7 @@ ProfileAndAdditionalInformation ProfilerChild::GrabShutdownProfile() {
   
   
   
-  if (len + additionalInfo.SizeOf() >=
+  if (len + additionalInfo.InlineIPCSize() >=
       size_t(IPC::Channel::kMaximumMessageSize)) {
     return ProfileAndAdditionalInformation(
         nsPrintfCString("*Profile from pid %u bigger (%zu) than IPC max (%zu)",
