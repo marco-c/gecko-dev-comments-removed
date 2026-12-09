@@ -101,7 +101,7 @@ impl SECItem {
 
 unsafe fn destroy_secitem(item: *mut SECItem) {
     unsafe {
-        SECITEM_FreeItem(item, PRBool::from(true));
+        SECITEM_ZfreeItem(item, PRBool::from(true));
     }
 }
 scoped_ptr!(ScopedSECItem, SECItem, destroy_secitem);
@@ -179,8 +179,9 @@ impl Drop for SECItemMut {
         
         
         
+        
         unsafe {
-            SECITEM_FreeItem(&raw mut self.inner, PRBool::from(false));
+            SECITEM_ZfreeItem(&raw mut self.inner, PRBool::from(false));
         }
     }
 }

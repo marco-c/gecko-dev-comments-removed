@@ -108,6 +108,10 @@ impl Qlog {
     where
         F: FnOnce() -> Option<EventData>,
     {
+        
+        if self.inner.is_none() {
+            return;
+        }
         self.add_event_with_stream(|s| {
             if let Some(ev_data) = f() {
                 s.add_event_data_with_instant(ev_data, now)?;
@@ -139,7 +143,7 @@ impl Qlog {
             
             Ok(()) | Err(Error::Done) => (),
             Err(e) => {
-                log::error!("Qlog event generation failed with error {e}; closing qlog.");
+                tracing::error!("Qlog event generation failed with error {e}; closing qlog.");
                 
                 *borrow = None;
                 
@@ -160,7 +164,7 @@ impl fmt::Debug for SharedStreamer {
 impl Drop for SharedStreamer {
     fn drop(&mut self) {
         if let Err(e) = self.streamer.finish_log() {
-            log::error!("Error dropping Qlog: {e}");
+            tracing::error!("Error dropping Qlog: {e}");
         }
     }
 }

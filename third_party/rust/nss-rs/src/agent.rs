@@ -24,6 +24,7 @@ use std::{
 };
 
 use log::{debug, info, trace, warn};
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 pub use crate::agentio::{Record, RecordList, as_c_void};
 use crate::{
@@ -138,9 +139,19 @@ fn get_alpn(fd: *mut prio::PRFileDesc, pre: bool) -> Res<Option<String>> {
     Ok(alpn)
 }
 
+fn get_ech_public_name(info: &ssl::SSLPreliminaryChannelInfo) -> Option<CString> {
+    if info.valuesSet & ssl::ssl_preinfo_ech == 0 || info.echPublicName.is_null() {
+        return None;
+    }
+    
+    
+    Some(unsafe { CStr::from_ptr(info.echPublicName) }.to_owned())
+}
+
 pub struct SecretAgentPreInfo {
     info: ssl::SSLPreliminaryChannelInfo,
     alpn: Option<String>,
+    ech_public_name: Option<CString>,
 }
 
 macro_rules! preinfo_arg {
@@ -170,8 +181,10 @@ impl SecretAgentPreInfo {
             )
         })?;
 
+        let info = unsafe { info.assume_init() };
         Ok(Self {
-            info: unsafe { info.assume_init() },
+            ech_public_name: get_ech_public_name(&info),
+            info,
             alpn: get_alpn(fd, true)?,
         })
     }
@@ -219,12 +232,11 @@ impl SecretAgentPreInfo {
     
     
     pub fn ech_public_name(&self) -> Res<Option<&str>> {
-        if self.info.valuesSet & ssl::ssl_preinfo_ech == 0 || self.info.echPublicName.is_null() {
-            Ok(None)
-        } else {
-            let n = unsafe { CStr::from_ptr(self.info.echPublicName) };
-            Ok(Some(n.to_str()?))
-        }
+        Ok(self
+            .ech_public_name
+            .as_deref()
+            .map(CStr::to_str)
+            .transpose()?)
     }
 
     #[must_use]
@@ -323,6 +335,10 @@ pub struct SecretAgent {
     
     
     ech_config: Vec<u8>,
+
+    
+    #[expect(clippy::box_collection, reason = "We need the Box.")]
+    resumption: Pin<Box<Vec<ResumptionToken>>>,
 }
 
 impl SecretAgent {
@@ -343,6 +359,8 @@ impl SecretAgent {
             extension_handlers: Vec::new(),
 
             ech_config: Vec::new(),
+
+            resumption: Box::pin(Vec::new()),
         })
     }
 
@@ -355,8 +373,7 @@ impl SecretAgent {
     
     fn create_fd(io: &mut Pin<Box<AgentIo>>) -> Res<*mut prio::PRFileDesc> {
         assert_initialized();
-        let label = CString::new("sslwrapper")?;
-        let id = unsafe { prio::PR_GetUniqueIdentity(label.as_ptr()) };
+        let id = unsafe { prio::PR_GetUniqueIdentity(c"sslwrapper".as_ptr()) };
 
         let base_fd = unsafe { prio::PR_CreateIOLayerStub(id, METHODS) };
         if base_fd.is_null() {
@@ -767,6 +784,12 @@ impl SecretAgent {
     }
 
     
+    fn trim_resumption_tokens(&mut self) {
+        let excess = self.resumption.len().saturating_sub(MAX_TICKETS);
+        self.resumption.drain(..excess);
+    }
+
+    
     
     
     
@@ -778,6 +801,7 @@ impl SecretAgent {
     
     
     pub fn handshake(&mut self, now: Instant, input: &[u8]) -> Res<Vec<u8>> {
+        self.trim_resumption_tokens();
         self.now.set(now)?;
         self.set_raw(false)?;
 
@@ -825,6 +849,7 @@ impl SecretAgent {
     
     
     pub fn handshake_raw(&mut self, now: Instant, input: Option<Record>) -> Res<RecordList> {
+        self.trim_resumption_tokens();
         self.now.set(now)?;
         let records = self.setup_raw()?;
 
@@ -921,18 +946,53 @@ impl Display for SecretAgent {
     }
 }
 
-#[derive(PartialOrd, Ord, PartialEq, Eq, Clone, derive_more::AsRef)]
+
+#[derive(PartialOrd, Ord, PartialEq, Eq, Clone, Zeroize, ZeroizeOnDrop)]
+pub enum TokenKind {
+    Plaintext(Vec<u8>),
+    Encrypted(Vec<u8>),
+}
+
+impl TokenKind {
+    const fn new(token: Vec<u8>, plaintext: bool) -> Self {
+        if plaintext {
+            Self::Plaintext(token)
+        } else {
+            Self::Encrypted(token)
+        }
+    }
+}
+
+#[derive(PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub struct ResumptionToken {
-    #[as_ref([u8])]
-    token: Vec<u8>,
+    token: TokenKind,
     expiration_time: Instant,
+    max_early_data_size: u32,
+}
+
+impl AsRef<[u8]> for ResumptionToken {
+    fn as_ref(&self) -> &[u8] {
+        match &self.token {
+            TokenKind::Plaintext(t) | TokenKind::Encrypted(t) => t,
+        }
+    }
+}
+
+impl Debug for TokenKind {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Plaintext(_) => f.write_str("Plaintext(content hidden)"),
+            Self::Encrypted(t) => write!(f, "Encrypted({})", hex_snip_middle(t)),
+        }
+    }
 }
 
 impl Debug for ResumptionToken {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.debug_struct("ResumptionToken")
-            .field("token", &hex_snip_middle(&self.token))
+            .field("token", &self.token)
             .field("expiration_time", &self.expiration_time)
+            .field("max_early_data_size", &self.max_early_data_size)
             .finish()
     }
 }
@@ -940,15 +1000,62 @@ impl Debug for ResumptionToken {
 impl ResumptionToken {
     #[must_use]
     pub const fn new(token: Vec<u8>, expiration_time: Instant) -> Self {
+        Self::new_with_early_data(token, expiration_time, 0)
+    }
+
+    #[must_use]
+    pub const fn new_with_early_data(
+        token: Vec<u8>,
+        expiration_time: Instant,
+        max_early_data_size: u32,
+    ) -> Self {
+        Self::new_with_kind_and_early_data(
+            TokenKind::Encrypted(token),
+            expiration_time,
+            max_early_data_size,
+        )
+    }
+
+    #[must_use]
+    pub const fn new_with_kind_and_early_data(
+        token: TokenKind,
+        expiration_time: Instant,
+        max_early_data_size: u32,
+    ) -> Self {
         Self {
             token,
             expiration_time,
+            max_early_data_size,
         }
     }
 
     #[must_use]
     pub const fn expiration_time(&self) -> Instant {
         self.expiration_time
+    }
+
+    
+    #[must_use]
+    pub const fn max_early_data_size(&self) -> u32 {
+        self.max_early_data_size
+    }
+
+    
+    
+    
+    #[must_use]
+    pub const fn is_plaintext(&self) -> bool {
+        matches!(self.token, TokenKind::Plaintext(_))
+    }
+
+    
+    #[must_use]
+    pub const fn clone_with_bytes(&self, token: Vec<u8>) -> Self {
+        Self::new_with_kind_and_early_data(
+            TokenKind::new(token, self.is_plaintext()),
+            self.expiration_time,
+            self.max_early_data_size,
+        )
     }
 }
 
@@ -961,9 +1068,6 @@ pub struct Client {
 
     
     server_name: String,
-    
-    #[expect(clippy::box_collection, reason = "We need the Box.")]
-    resumption: Pin<Box<Vec<ResumptionToken>>>,
 }
 
 impl Client {
@@ -978,11 +1082,7 @@ impl Client {
         let url = CString::new(server_name.as_bytes())?;
         secstatus_to_res(unsafe { ssl::SSL_SetURL(agent.fd, url.as_ptr()) })?;
         agent.ready(false, grease)?;
-        let mut client = Self {
-            agent,
-            server_name,
-            resumption: Box::pin(Vec::new()),
-        };
+        let mut client = Self { agent, server_name };
         client.ready()?;
         Ok(client)
     }
@@ -997,13 +1097,22 @@ impl Client {
         let Ok(info_len) = c_uint::try_from(size_of::<ssl::SSLResumptionTokenInfo>()) else {
             return ssl::SECFailure;
         };
-        let info_res =
-            unsafe { ssl::SSL_GetResumptionTokenInfo(token, len, info.as_mut_ptr(), info_len) };
+        let info_res = unsafe {
+            ssl::SSL_GetResumptionTokenInfoWithFlags(
+                token,
+                len,
+                info.as_mut_ptr(),
+                info_len,
+                ssl::SSL_RESUMPTION_TOKEN_INFO_NO_PEER_CERT,
+            )
+        };
         if info_res.is_err() {
             
             return ssl::SECSuccess;
         }
         let expiration_time = unsafe { info.assume_init_ref() }.expirationTime;
+        let max_early_data_size = unsafe { info.assume_init_ref() }.maxEarlyDataSize;
+        let plaintext = unsafe { info.assume_init_ref() }.plaintextSecret != 0;
         if unsafe { ssl::SSL_DestroyResumptionTokenInfo(info.as_mut_ptr()) }.is_err() {
             
             return ssl::SECSuccess;
@@ -1016,13 +1125,15 @@ impl Client {
         };
         let mut v = Vec::with_capacity(len);
         v.extend_from_slice(unsafe { null_safe_slice(token, len) });
-        debug!("[{fd:p}] Got resumption token {}", hex_snip_middle(&v));
+        let token = TokenKind::new(v, plaintext);
+        debug!("[{fd:p}] Got resumption token {token:?}");
 
-        if resumption.len() >= MAX_TICKETS {
-            resumption.remove(0);
-        }
         if let Ok(t) = Time::try_from(expiration_time) {
-            resumption.push(ResumptionToken::new(v, *t));
+            resumption.push(ResumptionToken::new_with_kind_and_early_data(
+                token,
+                *t,
+                max_early_data_size,
+            ));
         }
         ssl::SECSuccess
     }
@@ -1030,6 +1141,21 @@ impl Client {
     #[must_use]
     pub fn server_name(&self) -> &str {
         &self.server_name
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    pub fn enable_plaintext_resumption_export(&mut self, enabled: bool) -> Res<()> {
+        unsafe { ssl::SSL_EnablePlaintextResumptionExport(self.agent.fd, PRBool::from(enabled)) }
     }
 
     fn ready(&mut self) -> Res<()> {
@@ -1047,6 +1173,12 @@ impl Client {
     #[must_use]
     pub fn resumption_token(&mut self) -> Option<ResumptionToken> {
         (*self.resumption).pop()
+    }
+
+    
+    #[must_use]
+    pub fn resumption_tokens(&self) -> &[ResumptionToken] {
+        &self.resumption
     }
 
     
@@ -1398,7 +1530,7 @@ impl DerefMut for Agent {
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
-    use crate::ResumptionToken;
+    use crate::{ResumptionToken, TokenKind};
 
     #[test]
     fn resumption_token_debug_impl() {
@@ -1448,8 +1580,47 @@ mod tests {
         ];
         let resumption_token = ResumptionToken::new(token.to_vec(), now);
         let expected = format!(
-            "ResumptionToken {{ token: \"[848]: 0200063c2515eea5..b833092672904299\", expiration_time: {now:?} }}"
+            "ResumptionToken {{ token: Encrypted([848]: 0200063c2515eea5..b833092672904299), expiration_time: {now:?}, max_early_data_size: 0 }}"
         );
         assert_eq!(format!("{resumption_token:?}"), expected);
+    }
+
+    #[test]
+    fn resumption_token_debug_hides_plaintext() {
+        let now = test_fixture::now();
+        let resumption_token = ResumptionToken::new_with_kind_and_early_data(
+            TokenKind::Plaintext(vec![0xab; 32]),
+            now,
+            0,
+        );
+        let expected = format!(
+            "ResumptionToken {{ token: Plaintext(content hidden), expiration_time: {now:?}, max_early_data_size: 0 }}"
+        );
+        assert_eq!(format!("{resumption_token:?}"), expected);
+    }
+
+    #[test]
+    fn resumption_token_new_with_early_data_preserves_wrapped_bytes() {
+        let now = test_fixture::now();
+        let bytes = [1, 2, 3];
+        let token = ResumptionToken::new_with_early_data(bytes.to_vec(), now, 7);
+
+        assert!(!token.is_plaintext());
+        assert_eq!(token.as_ref(), &bytes);
+        assert_eq!(token.expiration_time(), now);
+        assert_eq!(token.max_early_data_size(), 7);
+    }
+
+    #[test]
+    fn resumption_token_clone_with_bytes_keeps_kind() {
+        let now = test_fixture::now();
+        for kind in [TokenKind::Plaintext(vec![1]), TokenKind::Encrypted(vec![1])] {
+            let token = ResumptionToken::new_with_kind_and_early_data(kind, now, 7);
+            let rewrapped = token.clone_with_bytes(vec![2, 3]);
+            assert_eq!(rewrapped.is_plaintext(), token.is_plaintext());
+            assert_eq!(rewrapped.as_ref(), &[2, 3]);
+            assert_eq!(rewrapped.expiration_time(), now);
+            assert_eq!(rewrapped.max_early_data_size(), 7);
+        }
     }
 }

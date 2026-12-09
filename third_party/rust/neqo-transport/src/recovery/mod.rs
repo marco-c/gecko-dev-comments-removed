@@ -18,16 +18,17 @@ use std::{
 
 use enum_map::EnumMap;
 use enumset::enum_set;
-use neqo_common::{qdebug, qinfo, qlog::Qlog, qtrace, qwarn};
+use neqo_common::qlog::Qlog;
 use strum::IntoEnumIterator as _;
 pub use token::{StreamRecoveryToken, Token, Tokens};
+use tracing::{debug, info, trace, warn};
 
 use crate::{
-    ecn, packet,
+    CloseReason, ecn, packet,
     path::{Path, PathRef},
     qlog,
     rtt::{RttEstimate, RttSource},
-    stats::{Stats, StatsCell},
+    stats::{PtoStopReason, Stats, StatsCell},
     tracking::{PacketNumberSpace, PacketNumberSpaceSet},
 };
 
@@ -55,11 +56,13 @@ pub struct SendProfile {
     probe: PacketNumberSpaceSet,
     
     paced: bool,
+    
+    full_mtu: bool,
 }
 
 impl SendProfile {
     #[must_use]
-    pub fn new_limited(limit: usize) -> Self {
+    pub fn new_limited(limit: usize, mtu: usize) -> Self {
         
         
         
@@ -67,6 +70,7 @@ impl SendProfile {
             limit: max(ACK_ONLY_SIZE_LIMIT - 1, limit),
             probe: PacketNumberSpaceSet::empty(),
             paced: false,
+            full_mtu: limit >= mtu,
         }
     }
 
@@ -77,6 +81,7 @@ impl SendProfile {
             limit: ACK_ONLY_SIZE_LIMIT - 1,
             probe: PacketNumberSpaceSet::empty(),
             paced: true,
+            full_mtu: false,
         }
     }
 
@@ -87,6 +92,7 @@ impl SendProfile {
             limit: mtu,
             probe,
             paced: false,
+            full_mtu: true,
         }
     }
 
@@ -117,8 +123,13 @@ impl SendProfile {
 
     
     #[must_use]
-    pub const fn permits_full_mtu(&self, plpmtu: usize) -> bool {
-        self.limit >= plpmtu
+    pub const fn full_mtu(&self) -> bool {
+        self.full_mtu
+    }
+
+    
+    pub(crate) fn cap(&mut self, limit: usize) {
+        self.limit = min(self.limit, limit);
     }
 }
 
@@ -176,7 +187,7 @@ impl LossRecoverySpace {
     pub fn pto_packets(&mut self) -> impl Iterator<Item = &sent::Packet> {
         self.sent_packets.iter_mut().filter_map(|sent| {
             sent.pto().then(|| {
-                qtrace!("PTO: marking packet {} lost ", sent.pn());
+                trace!("PTO: marking packet {} lost ", sent.pn());
                 &*sent
             })
         })
@@ -249,7 +260,7 @@ impl LossRecoverySpace {
         debug_assert!(self.in_flight_outstanding >= count);
         self.in_flight_outstanding -= count;
         if self.in_flight_outstanding == 0 {
-            qtrace!("remove_packet outstanding == 0 for space {}", self.space);
+            trace!("remove_packet outstanding == 0 for space {}", self.space);
         }
     }
 
@@ -333,7 +344,7 @@ impl LossRecoverySpace {
         
         self.remove_old_lost(now, cleanup_delay);
 
-        qtrace!(
+        trace!(
             "detect lost {}: now={now:?} delay={loss_delay:?}",
             self.space,
         );
@@ -348,14 +359,14 @@ impl LossRecoverySpace {
         {
             
             let trigger = if packet.time_sent() + loss_delay <= now {
-                qtrace!(
+                trace!(
                     "lost={}, time sent {:?} is before lost_delay {loss_delay:?}",
                     packet.pn(),
                     packet.time_sent()
                 );
                 sent::LossTrigger::TimeThreshold
             } else if largest_acked >= Some(packet.pn() + PACKET_THRESHOLD) {
-                qtrace!(
+                trace!(
                     "lost={}, is >= {PACKET_THRESHOLD} from largest acked {largest_acked:?}",
                     packet.pn()
                 );
@@ -466,10 +477,6 @@ impl PtoState {
         self.count
     }
 
-    pub fn count_pto(&self, stats: &mut Stats) {
-        stats.add_pto_count(self.count);
-    }
-
     
     
     pub fn send_profile(&mut self, mtu: usize) -> Option<SendProfile> {
@@ -540,7 +547,7 @@ impl Loss {
             return Vec::new();
         };
         if sp.largest_acked.is_some() {
-            qwarn!("0-RTT packets already acknowledged, not dropping");
+            warn!("0-RTT packets already acknowledged, not dropping");
             return Vec::new();
         }
         let mut dropped = sp.remove_ignored().collect::<Vec<_>>();
@@ -553,7 +560,7 @@ impl Loss {
 
     pub fn on_packet_sent(&mut self, path: &PathRef, mut sent_packet: sent::Packet, now: Instant) {
         let pn_space = sent_packet.space();
-        qtrace!("[{self}] packet {pn_space}-{} sent", sent_packet.pn());
+        trace!("[{self}] packet {pn_space}-{} sent", sent_packet.pn());
         if let Some(pto) = self.pto_state.as_mut() {
             pto.pto_sent(pn_space);
         }
@@ -561,7 +568,7 @@ impl Loss {
             path.borrow_mut().packet_sent(&mut sent_packet, now);
             space.on_packet_sent(sent_packet);
         } else {
-            qinfo!(
+            info!(
                 "[{self}] ignoring packet {} from dropped space {pn_space}",
                 sent_packet.pn()
             );
@@ -629,7 +636,7 @@ impl Loss {
 
         
         if hs_space.last_ack_eliciting.is_none() && hs_space.largest_acked.is_none() {
-            qtrace!(
+            trace!(
                 "Priming Handshake PTO baseline (no HS packets after {} Initial PTOs)",
                 pto.count()
             );
@@ -651,7 +658,7 @@ impl Loss {
         R: IntoIterator<Item = RangeInclusive<packet::Number>>,
     {
         let Some(space) = self.spaces.get_mut(pn_space) else {
-            qinfo!("ACK on discarded space");
+            info!("ACK on discarded space");
             return (Vec::new(), Vec::new());
         };
 
@@ -680,7 +687,7 @@ impl Loss {
             }
         }
 
-        qdebug!(
+        debug!(
             "[{self}] ACK for {pn_space:?} - largest_acked={}",
             largest_acked_pkt.pn()
         );
@@ -720,10 +727,7 @@ impl Loss {
             &mut self.stats.borrow_mut(),
         );
 
-        if self.pto_state.is_some() {
-            qlog::loss_timer_cancelled(&mut self.qlog, now);
-        }
-        self.pto_state = None;
+        self.reset_pto(now, PtoStopReason::Ack);
 
         (acked_packets, lost)
     }
@@ -731,10 +735,7 @@ impl Loss {
     
     
     pub fn retry(&mut self, primary_path: &PathRef, now: Instant) -> Vec<sent::Packet> {
-        if self.pto_state.is_some() {
-            qlog::loss_timer_cancelled(&mut self.qlog, now);
-        }
-        self.pto_state = None;
+        self.reset_pto(now, PtoStopReason::Discarded);
         let mut dropped = self
             .spaces
             .iter_mut()
@@ -772,7 +773,7 @@ impl Loss {
 
     
     pub fn discard(&mut self, primary_path: &PathRef, space: PacketNumberSpace, now: Instant) {
-        qdebug!("[{self}] Reset loss recovery state for {space:?}");
+        debug!("[{self}] Reset loss recovery state for {space:?}");
         let mut path = primary_path.borrow_mut();
         for p in self.spaces.drop_space(space) {
             path.discard_packet(&p, now, &mut self.stats.borrow_mut());
@@ -781,13 +782,24 @@ impl Loss {
         
         
         
-        if self.pto_state.is_some() {
-            qlog::loss_timer_cancelled(&mut self.qlog, now);
-        }
-        self.pto_state = None;
+        self.reset_pto(now, PtoStopReason::Discarded);
 
         if space == PacketNumberSpace::Handshake {
             self.confirm(path.rtt(), now);
+        }
+    }
+
+    
+    pub(crate) fn on_connection_close(&self, reason: &CloseReason) {
+        if let Some(pto) = &self.pto_state {
+            let stop = match reason {
+                CloseReason::Transport(crate::Error::IdleTimeout) => PtoStopReason::IdleTimeout,
+                CloseReason::Transport(crate::Error::TooManyPtos) => PtoStopReason::TooManyPtos,
+                CloseReason::Application(_) | CloseReason::Transport(_) => {
+                    PtoStopReason::CloseOther
+                }
+            };
+            self.stats.borrow_mut().add_pto_stop(stop, pto.count());
         }
     }
 
@@ -802,7 +814,7 @@ impl Loss {
         } else {
             None
         };
-        qtrace!("[{self}] next_timeout loss={loss_time:?} pto={pto_time:?}");
+        trace!("[{self}] next_timeout loss={loss_time:?} pto={pto_time:?}");
         match (loss_time, pto_time) {
             (Some(loss_time), Some(pto_time)) => Some(min(loss_time, pto_time)),
             (Some(loss_time), None) => Some(loss_time),
@@ -852,7 +864,7 @@ impl Loss {
         let pto_count = pto_state.map_or(0, |p| u32::try_from(p.count).unwrap_or(0));
         rtt.pto(confirmed)
             .checked_mul(u32::from(fast_pto) << min(pto_count, u32::BITS - u8::BITS))
-            .map_or(Duration::from_secs(3600), |p| p / u32::from(FAST_PTO_SCALE))
+            .map_or(Duration::from_hours(1), |p| p / u32::from(FAST_PTO_SCALE))
     }
 
     
@@ -908,7 +920,6 @@ impl Loss {
         }
 
         if let Some(st) = &mut self.pto_state {
-            st.count_pto(&mut self.stats.borrow_mut());
             qlog::metrics_updated(&mut self.qlog, [qlog::Metric::PtoCount(st.count())], now);
         }
         let pto = self.pto_period(rtt);
@@ -926,6 +937,10 @@ impl Loss {
         lost: &mut Vec<sent::Packet>,
         has_handshake_keys: bool,
     ) {
+        
+        if !primary_path.borrow().pto_possible() {
+            return;
+        }
         let mut pto_space = None;
         
         let mut allow_probes = PacketNumberSpaceSet::default();
@@ -939,7 +954,7 @@ impl Loss {
             if t > now {
                 continue;
             }
-            qdebug!("[{self}] PTO timer fired for {pn_space:?}");
+            debug!("[{self}] PTO timer fired for {pn_space:?}");
             retransmit.insert(pn_space);
             
             
@@ -974,12 +989,20 @@ impl Loss {
             );
         }
 
-        qtrace!("[{self}] PTO {pn_space}, probing {allow_probes:?}");
+        trace!("[{self}] PTO {pn_space}, probing {allow_probes:?}");
         self.fire_pto(pn_space, allow_probes, primary_path.borrow().rtt(), now);
 
         
         if pn_space == PacketNumberSpace::Initial {
             self.maybe_prime_handshake_pto(now, has_handshake_keys);
+        }
+    }
+
+    
+    fn reset_pto(&mut self, now: Instant, reason: PtoStopReason) {
+        if let Some(pto) = self.pto_state.take() {
+            qlog::loss_timer_cancelled(&mut self.qlog, now);
+            self.stats.borrow_mut().add_pto_stop(reason, pto.count());
         }
     }
 
@@ -989,7 +1012,7 @@ impl Loss {
         now: Instant,
         has_handshake_keys: bool,
     ) -> Vec<sent::Packet> {
-        qtrace!("[{self}] timeout {now:?}");
+        trace!("[{self}] timeout {now:?}");
         if let Some(timer_type) = self
             .pending_timer_type
             .take()
@@ -1028,15 +1051,17 @@ impl Loss {
 
     
     
-    #[expect(clippy::option_if_let_else, reason = "Alternative is less readable.")]
     pub fn send_profile(&mut self, path: &Path, now: Instant) -> SendProfile {
-        qtrace!("[{self}] get send profile {now:?}");
+        trace!("[{self}] get send profile {now:?}");
         let sender = path.sender();
         let mtu = path.plpmtu();
-        if let Some(profile) = self
-            .pto_state
-            .as_mut()
-            .and_then(|pto| pto.send_profile(mtu))
+        
+        let pto_possible = path.pto_possible();
+        if pto_possible
+            && let Some(profile) = self
+                .pto_state
+                .as_mut()
+                .and_then(|pto| pto.send_profile(mtu))
         {
             profile
         } else {
@@ -1049,15 +1074,15 @@ impl Loss {
                 {
                     SendProfile::new_paced()
                 } else {
-                    SendProfile::new_limited(mtu)
+                    SendProfile::new_limited(mtu, mtu)
                 }
-            } else if sender.recovery_packet() {
+            } else if sender.recovery_packet() && pto_possible {
                 
                 
                 
                 SendProfile::new_pto(mtu, PacketNumberSpaceSet::all())
             } else {
-                SendProfile::new_limited(limit)
+                SendProfile::new_limited(limit, mtu)
             }
         }
     }
@@ -1074,7 +1099,7 @@ impl Display for Loss {
 #[allow(
     clippy::allow_attributes,
     clippy::single_range_in_vec_init,
-    reason = "TODO: false positive in clippy 1.98-nightly; re-check when bumping MSRV"
+    reason = "Single-range ACK lists are intended."
 )]
 mod tests {
     use std::{
@@ -1169,7 +1194,6 @@ mod tests {
                 &ConnectionParameters::default(),
                 Qlog::default(),
                 now(),
-                &mut stats.borrow_mut(),
             );
             path.make_permanent(
                 None,
@@ -1356,7 +1380,13 @@ mod tests {
         let mut lr = setup_lr(2);
         ack(&mut lr, 1, TEST_RTT + ACK_DELAY);
         
-        assert_rtts(&lr, TEST_RTT, TEST_RTT, TEST_RTTVAR * 3 / 4, TEST_RTT);
+        assert_rtts(
+            &lr,
+            TEST_RTT + ACK_DELAY,
+            TEST_RTT,
+            TEST_RTTVAR * 3 / 4,
+            TEST_RTT,
+        );
         assert_no_sent_times(&lr);
     }
 
@@ -1951,14 +1981,17 @@ mod tests {
 
     #[test]
     fn send_profile_ack_only() {
-        let profile = SendProfile::new_limited(1200);
+        let profile = SendProfile::new_limited(1200, 1200);
         assert!(!profile.ack_only());
         assert_eq!(profile.limit(), 1200);
         assert!(!profile.paced());
+        assert!(profile.full_mtu());
+        assert!(!SendProfile::new_limited(1199, 1200).full_mtu());
 
         let paced = SendProfile::new_paced();
         assert!(paced.ack_only());
         assert!(paced.paced());
+        assert!(!paced.full_mtu());
 
         let pto = SendProfile::new_pto(
             1200,
@@ -1967,6 +2000,7 @@ mod tests {
         
         
         assert!(!pto.ack_only());
+        assert!(pto.full_mtu());
         assert!(pto.should_probe(PacketNumberSpace::Handshake));
         assert!(!pto.should_probe(PacketNumberSpace::Initial));
     }
@@ -2099,10 +2133,10 @@ mod tests {
     
     #[test]
     fn ack_only_boundary() {
-        assert!(SendProfile::new_limited(ACK_ONLY_SIZE_LIMIT - 1).ack_only());
+        assert!(SendProfile::new_limited(ACK_ONLY_SIZE_LIMIT - 1, 1200).ack_only());
         
-        assert!(!SendProfile::new_limited(ACK_ONLY_SIZE_LIMIT).ack_only());
-        assert!(!SendProfile::new_limited(ACK_ONLY_SIZE_LIMIT + 1).ack_only());
+        assert!(!SendProfile::new_limited(ACK_ONLY_SIZE_LIMIT, 1200).ack_only());
+        assert!(!SendProfile::new_limited(ACK_ONLY_SIZE_LIMIT + 1, 1200).ack_only());
     }
 
     

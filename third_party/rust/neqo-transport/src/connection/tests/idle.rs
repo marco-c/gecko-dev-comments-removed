@@ -4,19 +4,23 @@
 
 
 
-use std::time::{Duration, Instant};
+use std::{
+    num::NonZeroUsize,
+    time::{Duration, Instant},
+};
 
-use neqo_common::{Encoder, qtrace, qwarn};
+use neqo_common::Encoder;
 use test_fixture::now;
+use tracing::{trace, warn};
 
 use super::{
     super::{Connection, ConnectionParameters, IdleTimeout, Output, State},
-    AT_LEAST_PTO, DEFAULT_STREAM_DATA, connect, connect_force_idle, connect_rtt_idle,
+    AT_LEAST_PTO, DEFAULT_RTT, DEFAULT_STREAM_DATA, connect, connect_force_idle, connect_rtt_idle,
     connect_with_rtt, default_client, default_server, maybe_authenticate, new_client, new_server,
     send_and_receive, send_something,
 };
 use crate::{
-    packet, recovery,
+    CloseReason, Error, PtoStopReason, packet, recovery,
     stats::FrameStats,
     stream_id::{StreamId, StreamType},
     tparams::{TransportParameter, TransportParameterId},
@@ -80,6 +84,34 @@ fn idle_timeout_custom_both() {
     let mut client = new_client(ConnectionParameters::default().idle_timeout(HIGHER_TIMEOUT));
     let mut server = new_server(ConnectionParameters::default().idle_timeout(LOWER_TIMEOUT));
     test_idle_timeout(&mut client, &mut server, LOWER_TIMEOUT);
+}
+
+#[test]
+fn pto_stop_reason_idle_timeout() {
+    let mut client = default_client();
+    let mut server = default_server();
+    let mut now = connect_rtt_idle(&mut client, &mut server, DEFAULT_RTT);
+
+    
+    drop(send_something(&mut client, now));
+    assert!(
+        client
+            .stats()
+            .pto_stops
+            .iter()
+            .all(|s| s[PtoStopReason::IdleTimeout] == 0)
+    );
+
+    now += client.process_output(now).callback();
+    drop(client.process_output(now).dgram().expect("PTO probe"));
+
+    now += default_timeout();
+    drop(client.process_output(now));
+    assert_eq!(
+        *client.state(),
+        State::Closed(CloseReason::Transport(Error::IdleTimeout))
+    );
+    assert_eq!(client.stats().pto_stops[0][PtoStopReason::IdleTimeout], 1);
 }
 
 #[test]
@@ -278,6 +310,27 @@ fn idle_recv_packet() {
 }
 
 
+#[test]
+fn idle_recv_duplicate_packet() {
+    let mut client = default_client();
+    let mut server = default_server();
+    connect_force_idle(&mut client, &mut server);
+
+    let mut now = now();
+    let dgram = send_something(&mut server, now);
+    client.process_input(dgram.clone(), now);
+
+    now += default_timeout() / 2;
+    let dups_rx = client.stats().dups_rx;
+    client.process_input(dgram, now);
+    assert_eq!(client.stats().dups_rx, dups_rx + 1);
+
+    now += default_timeout() / 2;
+    drop(client.process_output(now));
+    assert!(matches!(client.state(), State::Closed(_)));
+}
+
+
 
 
 #[test]
@@ -335,7 +388,7 @@ fn idle_caching() {
 
     let end = start + default_timeout() + (AT_LEAST_PTO / 2);
     
-    qwarn!("client ingests initial, finally");
+    warn!("client ingests initial, finally");
     drop(client.process(Some(server_initial), end));
     maybe_authenticate(&mut client);
     let dgram = client.process_output(end).dgram().unwrap();
@@ -356,7 +409,7 @@ fn create_stream_idle_rtt(
 ) -> (Instant, StreamId) {
     let check_idle = |endpoint: &mut Connection, now: Instant| {
         let delay = endpoint.process_output(now).callback();
-        qtrace!("[{endpoint}] idle timeout {delay:?}");
+        trace!("[{endpoint}] idle timeout {delay:?}");
         if rtt < default_timeout() / 4 {
             assert_eq!(default_timeout(), delay);
         } else {
@@ -640,7 +693,7 @@ fn keep_alive_large_rtt() {
     for endpoint in &mut [client, server] {
         endpoint.stream_keep_alive(stream, true).unwrap();
         let delay = endpoint.process_output(now).callback();
-        qtrace!("[{endpoint}] new delay {delay:?}");
+        trace!("[{endpoint}] new delay {delay:?}");
         assert!(delay > keep_alive_timeout());
         assert!(delay > rtt);
     }
@@ -800,4 +853,128 @@ fn keep_alive_with_unresponsive_server() {
     }
     
     assert!(matches!(client.state(), State::Closed(_)));
+}
+
+
+
+
+#[test]
+fn declare_broken_after_max_pto() {
+    const MAX_PTO: usize = 7;
+    
+    
+    
+    
+    assert!(DEFAULT_RTT * (1_u32 << (MAX_PTO - 1)) * 3 < default_timeout());
+
+    let mut client =
+        new_client(ConnectionParameters::default().max_pto(NonZeroUsize::new(MAX_PTO)));
+    let mut server = default_server();
+    let start = connect_rtt_idle(&mut client, &mut server, DEFAULT_RTT);
+
+    
+    let mut now = start;
+    drop(send_something(&mut client, now));
+    let stops = client.stats().pto_stops;
+    assert!(stops.iter().all(|s| s[PtoStopReason::TooManyPtos] == 0));
+
+    
+    for _ in 0..=MAX_PTO {
+        let cb = loop {
+            match client.process_output(now) {
+                
+                Output::Datagram(_) => {}
+                Output::Callback(t) => break t,
+                Output::None => break Duration::ZERO,
+            }
+        };
+        now += cb;
+    }
+
+    assert!(
+        matches!(
+            client.state(),
+            State::Closed(CloseReason::Transport(Error::TooManyPtos))
+        ),
+        "expected TooManyPtos, got {:?}",
+        client.state()
+    );
+    assert_eq!(client.loss_recovery.pto_count(), MAX_PTO);
+    let stops = client.stats().pto_stops;
+    assert_eq!(stops[MAX_PTO - 1][PtoStopReason::TooManyPtos], 1);
+    assert!(stops.iter().all(|s| s[PtoStopReason::IdleTimeout] == 0));
+    assert!(stops.iter().all(|s| s[PtoStopReason::CloseOther] == 0));
+    
+    assert!(
+        now - start < default_timeout(),
+        "closed after {:?}, which is not earlier than the {:?} idle timeout",
+        now - start,
+        default_timeout()
+    );
+}
+
+
+
+
+
+
+#[test]
+fn max_pto_counter_resets_on_ack() {
+    const MAX_PTO: usize = 7;
+    let mut client =
+        new_client(ConnectionParameters::default().max_pto(NonZeroUsize::new(MAX_PTO)));
+    let mut server = default_server();
+    let mut now = connect_rtt_idle(&mut client, &mut server, DEFAULT_RTT);
+
+    
+    drop(send_something(&mut client, now));
+    while client.loss_recovery.pto_count() < 2 {
+        let cb = loop {
+            match client.process_output(now) {
+                
+                Output::Datagram(_) => {}
+                Output::Callback(t) => break t,
+                Output::None => break Duration::ZERO,
+            }
+        };
+        now += cb;
+    }
+    assert!(!matches!(client.state(), State::Closed(_)));
+
+    
+    
+    let d = send_something(&mut client, now);
+    let mut out = server.process(Some(d), now);
+    let ack = loop {
+        match out {
+            Output::Datagram(d) => break Some(d),
+            Output::Callback(t) => {
+                now += t;
+                out = server.process_output(now);
+            }
+            Output::None => break None,
+        }
+    };
+    drop(client.process(ack, now));
+
+    
+    assert_eq!(client.loss_recovery.pto_count(), 0);
+    assert!(!matches!(client.state(), State::Closed(_)));
+
+    
+    
+    
+    drop(send_something(&mut client, now));
+    while client.loss_recovery.pto_count() < 2 {
+        let cb = loop {
+            match client.process_output(now) {
+                Output::Datagram(_) => {}
+                Output::Callback(t) => break t,
+                Output::None => break Duration::ZERO,
+            }
+        };
+        now += cb;
+    }
+    assert_eq!(client.loss_recovery.pto_count(), 2);
+    assert!(!matches!(client.state(), State::Closed(_)));
 }

@@ -6,7 +6,6 @@
 
 use std::time::{Duration, Instant};
 
-use neqo_common::qdebug;
 use nss::AuthenticationStatus;
 use test_fixture::{
     assertions::{
@@ -14,16 +13,17 @@ use test_fixture::{
     },
     now, split_datagram,
 };
+use tracing::debug;
 
 use super::{
     super::{Connection, ConnectionParameters, Output, State},
     AT_LEAST_PTO, DEFAULT_ADDR, DEFAULT_RTT, DEFAULT_STREAM_DATA, POST_HANDSHAKE_CWND,
-    assert_full_cwnd, connect, connect_force_idle, connect_rtt_idle, connect_with_rtt, cwnd,
-    default_client, default_server, fill_cwnd, maybe_authenticate, new_client,
-    new_client_with_qlog, new_server, send_and_receive, send_something,
+    assert_error, assert_full_cwnd, connect, connect_force_idle, connect_rtt_idle,
+    connect_with_rtt, cwnd, default_client, default_server, fill_cwnd, maybe_authenticate,
+    new_client, new_client_with_qlog, new_server, send_and_receive, send_something,
 };
 use crate::{
-    CloseReason, Error, Pmtud, Stats, StreamType,
+    CloseReason, Error, Pmtud, PtoStopReason, StreamType,
     connection::{test_internal::FrameWriter, tests::cwnd_min},
     frame::FrameType,
     packet,
@@ -73,6 +73,33 @@ fn pto_works_basic() {
 }
 
 #[test]
+fn pto_stop_reason_ack() {
+    let mut client = default_client();
+    let mut server = default_server();
+    let mut now = connect_rtt_idle(&mut client, &mut server, DEFAULT_RTT);
+
+    
+    drop(send_something(&mut client, now));
+
+    now += client.process_output(now).callback();
+    let pto = client.process_output(now).dgram().expect("PTO probe");
+    assert!(
+        client
+            .stats()
+            .pto_stops
+            .iter()
+            .all(|s| s[PtoStopReason::Ack] == 0)
+    );
+
+    let ack = server
+        .process(Some(pto), now)
+        .dgram()
+        .expect("server should acknowledge the PTO probe");
+    client.process_input(ack, now);
+    assert_eq!(client.stats().pto_stops[0][PtoStopReason::Ack], 1);
+}
+
+#[test]
 fn pto_works_full_cwnd() {
     let mut client = default_client();
     let mut server = default_server();
@@ -96,6 +123,42 @@ fn pto_works_full_cwnd() {
         server.process_input(d, now);
         assert!(server.stats().frame_rx.stream > stream_before);
     }
+}
+
+
+
+#[test]
+fn stats_populated_after_transfer() {
+    let mut client = default_client();
+    let mut server = default_server();
+    let now = connect_with_rtt(&mut client, &mut server, now(), DEFAULT_RTT);
+
+    let ack = send_and_receive(&mut client, &mut server, now).expect("server should ack");
+    client.process_input(ack, now);
+
+    let client_stats = client.stats();
+    assert!(
+        client_stats.bytes_acked > 0,
+        "sender should have acked bytes"
+    );
+    assert!(
+        client_stats.cc.cwnd > 0,
+        "cwnd snapshot should be populated"
+    );
+    
+    
+    assert!(
+        client_stats.min_rtt <= client_stats.rtt,
+        "min_rtt {:?} should not exceed rtt {:?}",
+        client_stats.min_rtt,
+        client_stats.rtt,
+    );
+
+    let server_stats = server.stats();
+    assert!(
+        server_stats.bytes_rx > 0,
+        "receiver should have counted received bytes"
+    );
 }
 
 #[test]
@@ -158,13 +221,58 @@ fn pto_works_ping() {
     assert_eq!(server.stats().frame_rx.ping, server_pings + 1);
 }
 
+
+
+#[test]
+fn spurious_loss_is_taken_back() {
+    let mut client = default_client();
+    let mut server = default_server();
+    connect_force_idle(&mut client, &mut server);
+    let mut now = now() + Duration::from_secs(10);
+
+    let pkt0 = send_something(&mut client, now);
+    let pkt0_len = pkt0.len();
+    let pkt1 = send_something(&mut client, now);
+    let pkt2 = send_something(&mut client, now);
+    let pkt3 = send_something(&mut client, now);
+
+    
+    let srv = server.process(Some(pkt1), now).dgram();
+    assert!(srv.is_some());
+    now += Duration::from_millis(20);
+    server.process_input(pkt2, now);
+    now += Duration::from_millis(20);
+    let srv = server.process(Some(pkt3), now).dgram();
+    client.process_input(srv.unwrap(), now);
+
+    assert_eq!(client.stats().lost, 1);
+    assert_eq!(client.stats().bytes_lost, pkt0_len);
+    assert_eq!(client.stats().late_ack, 0);
+
+    
+    let acked_before = client.stats().bytes_acked;
+    let srv = server.process(Some(pkt0), now).dgram();
+    client.process_input(srv.unwrap(), now);
+
+    assert_eq!(client.stats().late_ack, 1);
+    assert_eq!(client.stats().lost, 0, "packet was not really lost");
+    assert_eq!(client.stats().bytes_lost, 0, "bytes were not really lost");
+    
+    
+    assert_eq!(
+        client.stats().bytes_acked - acked_before,
+        pkt0_len,
+        "late-acked bytes should be counted exactly once"
+    );
+}
+
 #[test]
 fn pto_initial() {
     const INITIAL_PTO: Duration = Duration::from_millis(300);
     let mut now = now();
 
     
-    qdebug!("---- client: generate CH");
+    debug!("---- client: generate CH");
     let mut client = new_client(ConnectionParameters::default().mlkem(false));
     let pkt1 = client.process_output(now).dgram();
     assert!(pkt1.is_some());
@@ -261,8 +369,7 @@ fn pto_handshake_complete() {
     let cb = client.process_output(now).callback();
     assert_eq!(cb, pto);
 
-    let mut pto_counts = [0; Stats::MAX_PTO_COUNTS];
-    assert_eq!(client.stats.borrow().pto_counts, pto_counts);
+    assert_eq!(client.loss_recovery.pto_count(), 0);
 
     
     
@@ -274,8 +381,7 @@ fn pto_handshake_complete() {
     let ping = client.process_output(now).dgram();
     assert_eq!(ping.as_ref().unwrap()[0] & 0x80, 0);
 
-    pto_counts[0] = 1;
-    assert_eq!(client.stats.borrow().pto_counts, pto_counts);
+    assert_eq!(client.loss_recovery.pto_count(), 1);
 
     
     let pto = 2 * pto;
@@ -305,9 +411,7 @@ fn pto_handshake_complete() {
 
     
     
-    pto_counts[0] = 0;
-    pto_counts[1] = 1;
-    assert_eq!(client.stats.borrow().pto_counts, pto_counts);
+    assert_eq!(client.loss_recovery.pto_count(), 2);
 
     now += HALF_RTT;
     
@@ -346,6 +450,10 @@ fn pto_handshake_complete() {
     
     
     let _retransmissions = client.process(ack, now);
+    assert_eq!(client.loss_recovery.pto_count(), 0);
+    let stops = client.stats().pto_stops;
+    assert_eq!(stops[1][PtoStopReason::Ack], 1);
+    assert_eq!(stops[0][PtoStopReason::Ack], 0);
     let cb = client.process_output(now).callback();
     
     let expected_ack_delay = HALF_RTT * 2 / 4;
@@ -361,19 +469,19 @@ fn pto_handshake_complete() {
 #[test]
 fn pto_handshake_frames() {
     let mut now = now();
-    qdebug!("---- client: generate CH");
+    debug!("---- client: generate CH");
     let mut client = default_client();
     let pkt = client.process_output(now);
     let pkt2 = client.process_output(now);
 
     now += Duration::from_millis(10);
-    qdebug!("---- server: CH -> SH, EE, CERT, CV, FIN");
+    debug!("---- server: CH -> SH, EE, CERT, CV, FIN");
     let mut server = default_server();
     server.process_input(pkt.dgram().unwrap(), now);
     let pkt = server.process(pkt2.dgram(), now);
 
     now += Duration::from_millis(10);
-    qdebug!("---- client: cert verification");
+    debug!("---- client: cert verification");
     let pkt = client.process(pkt.dgram(), now);
 
     now += Duration::from_millis(10);
@@ -390,7 +498,7 @@ fn pto_handshake_frames() {
     let stream = client.stream_create(StreamType::UniDi).unwrap();
     assert_eq!(stream, 2);
     assert_eq!(client.stream_send(stream, b"zero").unwrap(), 4);
-    qdebug!("---- client: SH..FIN -> FIN and 1RTT packet");
+    debug!("---- client: SH..FIN -> FIN and 1RTT packet");
     let pkt1 = client.process_output(now).dgram();
     assert!(pkt1.is_some());
 
@@ -486,8 +594,7 @@ fn handshake_ack_pto() {
     let delay = client.process_output(now).callback();
     assert_eq!(delay, RTT * 3);
 
-    let mut pto_counts = [0; Stats::MAX_PTO_COUNTS];
-    assert_eq!(client.stats.borrow().pto_counts, pto_counts);
+    assert_eq!(client.loss_recovery.pto_count(), 0);
 
     
     now += delay;
@@ -499,8 +606,7 @@ fn handshake_ack_pto() {
     server.process_input(c3.unwrap(), now);
     assert_eq!(server.stats().frame_rx.ping, ping_before + 1);
 
-    pto_counts[0] = 1;
-    assert_eq!(client.stats.borrow().pto_counts, pto_counts);
+    assert_eq!(client.loss_recovery.pto_count(), 1);
 
     
     let dgram = server.process_output(now).dgram();
@@ -513,7 +619,7 @@ fn handshake_ack_pto() {
     client.process_input(dgram.unwrap(), now);
     assert_eq!(*client.state(), State::Confirmed);
 
-    assert_eq!(client.stats.borrow().pto_counts, pto_counts);
+    assert_eq!(client.loss_recovery.pto_count(), 0);
 }
 
 #[test]
@@ -729,7 +835,7 @@ fn trickle(sender: &mut Connection, receiver: &mut Connection, mut count: usize,
     let id = sender.stream_create(StreamType::UniDi).unwrap();
     let mut maybe_ack = None;
     while count > 0 {
-        qdebug!("trickle: remaining={count}");
+        debug!("trickle: remaining={count}");
         assert_eq!(sender.stream_send(id, &[9]).unwrap(), 1);
         let dgram = sender.process(maybe_ack, now).dgram();
 
@@ -940,7 +1046,7 @@ fn ack_for_unsent() {
         .unwrap();
 
     
-    client.process_input(spoofed, now());
+    let close = client.process(Some(spoofed), now()).dgram();
     assert!(matches!(
         client.state(),
         State::Closing {
@@ -948,6 +1054,11 @@ fn ack_for_unsent() {
             ..
         }
     ));
+    server.process_input(close.unwrap(), now());
+    assert_error(
+        &server,
+        &CloseReason::Transport(Error::Peer(Error::ProtocolViolation.code())),
+    );
 }
 
 

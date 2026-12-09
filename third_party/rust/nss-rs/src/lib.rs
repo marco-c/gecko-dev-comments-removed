@@ -58,7 +58,7 @@ pub use self::{
     aead::{Mode, RecordProtection, RecordProtectionOps},
     agent::{
         Agent, AllowZeroRtt, Client, HandshakeState, Record, RecordList, ResumptionToken,
-        SecretAgent, SecretAgentInfo, SecretAgentPreInfo, Server, ZeroRttCheckResult,
+        SecretAgent, SecretAgentInfo, SecretAgentPreInfo, Server, TokenKind, ZeroRttCheckResult,
         ZeroRttChecker,
     },
     auth::AuthenticationStatus,
@@ -153,12 +153,11 @@ fn init_once(db: Option<PathBuf>) -> Res<NssLoaded> {
         }
         let pathstr = path.to_str().ok_or(Error::Internal)?;
         let dircstr = CString::new(pathstr)?;
-        let empty = CString::new("")?;
         secstatus_to_res(unsafe {
             nss::NSS_Initialize(
                 dircstr.as_ptr(),
-                empty.as_ptr(),
-                empty.as_ptr(),
+                c"".as_ptr(),
+                c"".as_ptr(),
                 nss::SECMOD_DB.as_ptr().cast(),
                 nss::NSS_INIT_READONLY,
             )
@@ -221,7 +220,9 @@ pub fn assert_initialized() {
 
 
 
-unsafe fn null_safe_slice<'a, T, L>(data: *const T, len: L) -> &'a [T]
+
+
+pub unsafe fn null_safe_slice<'a, T, L>(data: *const T, len: L) -> &'a [T]
 where
     usize: TryFrom<L>,
 {

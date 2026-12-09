@@ -69,7 +69,7 @@ pub fn bench(c: &mut Criterion, name_prefix: &str) {
     group.throughput(Throughput::Bytes(to_u64(TRANSFER_AMOUNT)));
     for (label, seed) in configs {
         for pacing in [false, true] {
-            group.bench_function(&format!("{name_prefix}/pacing-{pacing}/{label}"), |b| {
+            group.bench_function(format!("{name_prefix}/pacing-{pacing}/{label}"), |b| {
                 b.iter_batched(
                     || setup(label, seed, pacing),
                     |sim| black_box(sim.run()),
@@ -85,6 +85,7 @@ pub fn bench(c: &mut Criterion, name_prefix: &str) {
 #[must_use]
 pub fn criterion_config() -> Criterion {
     Criterion::default()
-        .warm_up_time(Duration::from_secs(5))
+        
+        .warm_up_time(Duration::from_secs(1))
         .measurement_time(Duration::from_secs(15))
 }

@@ -9,7 +9,7 @@
 use std::{
     cell::OnceCell,
     path::PathBuf,
-    sync::{Once, OnceLock},
+    sync::{LazyLock, Once},
     time::{Duration, Instant},
 };
 
@@ -59,9 +59,9 @@ pub fn fixture_init() {
 
 
 
+#[must_use]
 pub fn fixture_init_fips() -> bool {
-    static FIPS: OnceLock<bool> = OnceLock::new();
-    *FIPS.get_or_init(|| {
+    static FIPS: LazyLock<bool> = LazyLock::new(|| {
         FIXTURE_INIT.call_once(|| {
             
             
@@ -69,7 +69,8 @@ pub fn fixture_init_fips() -> bool {
         });
         
         unsafe { PK11_IsFIPS() != 0 }
-    })
+    });
+    *FIPS
 }
 
 

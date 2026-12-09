@@ -20,7 +20,10 @@ use std::{
 use crate::{
     SECStatus,
     agentio::as_c_void,
-    constants::{Extension, HandshakeMessage, TLS_HS_CLIENT_HELLO, TLS_HS_ENCRYPTED_EXTENSIONS},
+    constants::{
+        Extension, HandshakeMessage, TLS_ALERT_UNSUPPORTED_EXTENSION, TLS_HS_CLIENT_HELLO,
+        TLS_HS_ENCRYPTED_EXTENSIONS,
+    },
     err::Res,
     nss_prelude::PRBool,
     null_safe_slice,
@@ -68,6 +71,9 @@ pub trait ExtensionHandler {
     
     
     
+    
+    
+    
     fn write(
         &mut self,
         msg: HandshakeMessage,
@@ -83,7 +89,7 @@ pub trait ExtensionHandler {
     fn handle(&mut self, msg: HandshakeMessage, _d: &[u8]) -> ExtensionHandlerResult {
         match msg {
             TLS_HS_CLIENT_HELLO | TLS_HS_ENCRYPTED_EXTENSIONS => ExtensionHandlerResult::Ok,
-            _ => ExtensionHandlerResult::Alert(110), 
+            _ => ExtensionHandlerResult::Alert(TLS_ALERT_UNSUPPORTED_EXTENSION),
         }
     }
 }
@@ -125,13 +131,13 @@ impl ExtensionTracker {
             |msg| (msg, false),
         );
         let d = unsafe { std::slice::from_raw_parts_mut(data, max_len as usize) };
+        d.fill(0); 
         
         unsafe {
             Self::wrap_handler_call(arg, |handler| match handler.write(msg, ch_outer, d) {
                 ExtensionWriterResult::Write(sz) => {
-                    let sz = c_uint::try_from(sz).expect("integer overflow from extension writer");
-                    assert!(sz <= max_len, "extension writer wrote past the buffer");
-                    *len = sz;
+                    
+                    *len = c_uint::try_from(sz).unwrap_or(c_uint::MAX);
                     1
                 }
                 ExtensionWriterResult::Skip => 0,
