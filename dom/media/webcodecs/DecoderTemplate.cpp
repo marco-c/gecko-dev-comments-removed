@@ -286,6 +286,8 @@ Result<Ok, nsresult> DecoderTemplate<DecoderType>::ResetInternal(
   mState = CodecState::Unconfigured;
   mDecodeCounter = 0;
   mFlushCounter = 0;
+  mResetGeneration++;
+  mAsyncDurationTracker.Clear();
 
   CancelPendingControlMessagesAndFlushPromises(aResult);
   DestroyDecoderAgentIfAny();
@@ -347,8 +349,16 @@ void DecoderTemplate<DecoderType>::ReportError(const nsresult& aResult) {
 template <typename DecoderType>
 void DecoderTemplate<DecoderType>::OutputDecodedData(
     const nsTArray<RefPtr<MediaData>>&& aData,
-    const ConfigTypeInternal& aConfig) {
+    const ConfigTypeInternal& aConfig, uint64_t aResetGeneration) {
   AssertIsOnOwningThread();
+
+  
+  
+  if (aResetGeneration != mResetGeneration) {
+    LOG("{} {} drops decoded data scheduled before a reset",
+        DecoderType::Name.get(), fmt::ptr(this));
+    return;
+  }
   MOZ_ASSERT(mState == CodecState::Configured);
 
   if (!GetParentObject()) {
@@ -361,6 +371,12 @@ void DecoderTemplate<DecoderType>::OutputDecodedData(
       DecodedDataToOutputType(GetParentObject(), std::move(aData), aConfig);
   RefPtr<OutputCallbackType> cb(mOutputCallback);
   for (RefPtr<OutputType>& frame : frames) {
+    
+    if (aResetGeneration != mResetGeneration) {
+      LOG("{} {} drops the rest of the decoded data after a reset",
+          DecoderType::Name.get(), fmt::ptr(this));
+      break;
+    }
     LOGV("Outputting decoded data: {}", frame->ToString().get());
     RefPtr<OutputType> f = frame;
     mAsyncDurationTracker.End(f->Timestamp());
@@ -682,14 +698,15 @@ MessageProcessedResult DecoderTemplate<DecoderType>::ProcessDecodeMessage(
                  m.End();
                  AUTO_DECODER_MARKER(outMarker, ".decode-output");
 
-                 self->QueueATask("Output Decoded Data",
-                                  [self = RefPtr{self}, data = std::move(data),
-                                   config = RefPtr{self->mActiveConfig},
-                                   om = std::move(outMarker)]()
-                                      MOZ_CAN_RUN_SCRIPT_BOUNDARY mutable {
-                                        self->OutputDecodedData(std::move(data),
-                                                                *config);
-                                      });
+                 self->QueueATask(
+                     "Output Decoded Data",
+                     [self = RefPtr{self}, data = std::move(data),
+                      config = RefPtr{self->mActiveConfig},
+                      gen = self->mResetGeneration, om = std::move(outMarker)]()
+                         MOZ_CAN_RUN_SCRIPT_BOUNDARY mutable {
+                           self->OutputDecodedData(std::move(data), *config,
+                                                   gen);
+                         });
                }
                self->ProcessControlMessageQueue();
              })
@@ -799,9 +816,10 @@ MessageProcessedResult DecoderTemplate<DecoderType>::ProcessFlushMessage(
                 "Flush: output decoding data task",
                 [self = RefPtr{self}, data = std::move(data),
                  config = RefPtr{self->mActiveConfig}, flushPromiseId,
+                 gen = self->mResetGeneration,
                  om = std::move(
                      outMarker)]() MOZ_CAN_RUN_SCRIPT_BOUNDARY mutable {
-                  self->OutputDecodedData(std::move(data), *config);
+                  self->OutputDecodedData(std::move(data), *config, gen);
                   
                   
                   
@@ -838,7 +856,7 @@ MessageProcessedResult DecoderTemplate<DecoderType>::ProcessFlushMessage(
 
 template <typename DecoderType>
 bool DecoderTemplate<DecoderType>::CreateDecoderAgent(
-    DecoderAgent::Id aId, already_AddRefed<ConfigTypeInternal> aConfig,
+    DecoderAgent::Id aId, RefPtr<ConfigTypeInternal>&& aConfig,
     UniquePtr<TrackInfo>&& aInfo) {
   AssertIsOnOwningThread();
   MOZ_ASSERT(mState == CodecState::Configured);

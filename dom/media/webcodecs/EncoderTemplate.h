@@ -185,7 +185,8 @@ class EncoderTemplate : public DOMEventTargetHelper {
   void StopBlockingMessageQueue();
 
   MOZ_CAN_RUN_SCRIPT
-  void OutputEncodedData(const nsTArray<RefPtr<MediaRawData>>&& aData);
+  void OutputEncodedData(const nsTArray<RefPtr<MediaRawData>>&& aData,
+                         uint64_t aResetGeneration);
 
   CodecState State() const { return mState; };
 
@@ -235,9 +236,9 @@ class EncoderTemplate : public DOMEventTargetHelper {
   MOZ_CAN_RUN_SCRIPT void ReportError(const nsresult& aResult);
 
   MOZ_CAN_RUN_SCRIPT void OutputEncodedVideoData(
-      const nsTArray<RefPtr<MediaRawData>>&& aData);
+      const nsTArray<RefPtr<MediaRawData>>&& aData, uint64_t aResetGeneration);
   MOZ_CAN_RUN_SCRIPT void OutputEncodedAudioData(
-      const nsTArray<RefPtr<MediaRawData>>&& aData);
+      const nsTArray<RefPtr<MediaRawData>>&& aData, uint64_t aResetGeneration);
 
   void ScheduleDequeueEvent();
   nsresult FireEvent(nsAtom* aTypeWithOn, const nsAString& aEventType);
@@ -306,6 +307,9 @@ class EncoderTemplate : public DOMEventTargetHelper {
   
   
   size_t mFlushCounter;
+  
+  
+  uint64_t mResetGeneration = 0;
 
   
   

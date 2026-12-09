@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef mozilla_dom_DecoderTemplate_h
 #define mozilla_dom_DecoderTemplate_h
 
@@ -176,7 +174,7 @@ class DecoderTemplate : public DOMEventTargetHelper {
   MOZ_CAN_RUN_SCRIPT void ReportError(const nsresult& aResult);
   MOZ_CAN_RUN_SCRIPT void OutputDecodedData(
       const nsTArray<RefPtr<MediaData>>&& aData,
-      const ConfigTypeInternal& aConfig);
+      const ConfigTypeInternal& aConfig, uint64_t aResetGeneration);
 
   void ScheduleDequeueEventIfNeeded();
   nsresult FireEvent(nsAtom* aTypeWithOn, const nsAString& aEventType);
@@ -200,7 +198,7 @@ class DecoderTemplate : public DOMEventTargetHelper {
 
   
   bool CreateDecoderAgent(DecoderAgent::Id aId,
-                          already_AddRefed<ConfigTypeInternal> aConfig,
+                          RefPtr<ConfigTypeInternal>&& aConfig,
                           UniquePtr<TrackInfo>&& aInfo);
   void DestroyDecoderAgentIfAny();
 
@@ -232,6 +230,9 @@ class DecoderTemplate : public DOMEventTargetHelper {
   
   
   size_t mFlushCounter;
+  
+  
+  uint64_t mResetGeneration = 0;
 
   
   
