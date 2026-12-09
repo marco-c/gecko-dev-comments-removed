@@ -7222,6 +7222,18 @@ static bool Promise_static_withResolvers(JSContext* cx, unsigned argc,
 
 
 
+static bool Promise_static_isPromise(JSContext* cx, unsigned argc, Value* vp) {
+  CallArgs args = CallArgsFromVp(argc, vp);
+
+  
+  args.rval().setBoolean(IsPromise(args.get(0)));
+  return true;
+}
+
+
+
+
+
 
 
 bool js::Promise_static_species(JSContext* cx, unsigned argc, Value* vp) {
@@ -9683,6 +9695,7 @@ static const JSFunctionSpec promise_static_methods[] = {
     JS_FN("resolve", js::Promise_static_resolve, 1, 0),
     JS_FN("withResolvers", Promise_static_withResolvers, 0, 0),
     JS_FN("try", Promise_static_try, 1, 0),
+    JS_FN("isPromise", Promise_static_isPromise, 1, 0),
     JS_FS_END,
 };
 
