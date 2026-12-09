@@ -563,6 +563,13 @@ impl Device {
 
     
     
+    pub fn set_default_render_state(&mut self) {
+        self.pending_state = RenderState::default();
+        self.state_changed();
+    }
+
+    
+    
     pub fn bind_program(&mut self, program: &Program) -> bool {
         #[cfg(debug_assertions)]
         {
