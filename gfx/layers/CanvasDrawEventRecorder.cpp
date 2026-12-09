@@ -293,25 +293,28 @@ void CanvasDrawEventRecorder::CheckAndSignalReader() {
         }
         continue;
       case State::Waiting:
-        if (mHeader->processedCount < mHeader->eventCount) {
-          
-          
-          if (mHeader->readerState.compareExchange(State::Waiting,
-                                                   State::Processing)) {
-            mReaderSemaphore->Signal();
-            return;
-          }
-
-          MOZ_ASSERT(mHeader->readerState == State::Stopped);
-          continue;
+        if (mHeader->processedCount >= mHeader->eventCount) {
+          return;
         }
-        return;
+
+        
+        
+        if (mHeader->readerState.compareExchange(State::Waiting,
+                                                 State::Processing)) {
+          mReaderSemaphore->Signal();
+          return;
+        }
+
+        MOZ_ASSERT(mHeader->readerState == State::Stopped);
+        continue;
       case State::Stopped:
-        if (mHeader->processedCount < mHeader->eventCount) {
-          mHeader->readerState = State::Processing;
-          if (!mHelpers->RestartReader()) {
-            mHeader->writerState = State::Failed;
-          }
+        if (mHeader->processedCount >= mHeader->eventCount) {
+          return;
+        }
+
+        mHeader->readerState = State::Processing;
+        if (!mHelpers->RestartReader()) {
+          mHeader->writerState = State::Failed;
         }
         return;
       default:
@@ -399,10 +402,12 @@ void CanvasDrawEventRecorder::AddPendingDeletion(
     MOZ_RELEASE_ASSERT(!mIsOnWorker || mWorkerRef,
                        "AddPendingDeletion called after worker shutdown!");
 
-    
-    
-    if ((mWorkerRef && !mWorkerRef->Private()->IsOnCurrentThread()) ||
-        (!mWorkerRef && !NS_IsMainThread())) {
+    const bool isOnOwningThread =
+        mWorkerRef ? mWorkerRef->Private()->IsOnCurrentThread()
+                   : NS_IsMainThread();
+    if (!isOnOwningThread) {
+      
+      
       if (wasEmpty) {
         RefPtr<CanvasDrawEventRecorder> self(this);
         QueueProcessPendingDeletionsLocked(std::move(self));
