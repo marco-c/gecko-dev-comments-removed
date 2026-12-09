@@ -1084,12 +1084,17 @@ bool WebRenderBridgeParent::PushExternalImageForTexture(
       return false;
     }
 
+    auto it = mTextureHosts.find(wr::AsUint64(aKey));
+    if ((it != mTextureHosts.end()) != aIsUpdate) {
+      gfxCriticalNote << "PushExternalImageForTexture: "
+                      << (aIsUpdate ? "update of unknown" : "re-add of known")
+                      << " image key: " << wr::AsUint64(aKey);
+      return false;
+    }
+
     Range<wr::ImageKey> keys(&aKey, 1);
     wrTexture->PushResourceUpdates(aResources, op, keys,
                                    wrTexture->GetExternalImageKey());
-    auto it = mTextureHosts.find(wr::AsUint64(aKey));
-    MOZ_ASSERT((it == mTextureHosts.end() && !aIsUpdate) ||
-               (it != mTextureHosts.end() && aIsUpdate));
     if (it != mTextureHosts.end()) {
       
       ReleaseTextureOfImage(aKey);
@@ -1743,7 +1748,9 @@ bool WebRenderBridgeParent::ProcessEmptyTransactionUpdates(
     RollbackWrEpoch();
   }
 
-  if (!txn.IsEmpty()) {
+  
+  
+  if (!txn.IsEmpty() || mLateInit->mApi->HasPendingAsyncImageWork()) {
     mLateInit->mApi->SendTransaction(txn);
   }
 
@@ -3406,8 +3413,8 @@ TextureFactoryIdentifier WebRenderBridgeParent::GetTextureFactoryIdentifier() {
       XRE_GetProcessType(), capabilities.mMaxTextureSize,
       capabilities.mUseANGLE, capabilities.mUseDComp,
       capabilities.mUseLayerCompositor,
-      mLateInit->mAsyncImageManager->UseCompositorWnd(), false, false, false,
-      supportsD3D11NV12, mLateInit->mApi->GetSyncHandle());
+      mLateInit->mAsyncImageManager->UseCompositorWnd(), supportsD3D11NV12,
+      mLateInit->mApi->GetSyncHandle());
   return ident;
 }
 
