@@ -190,6 +190,20 @@ Document* GetEntryDocument() {
   return entryWin ? entryWin->GetExtantDoc() : nullptr;
 }
 
+static nsIGlobalObject* IncumbentGlobalFor(JSObject* aScriptedCallerGlobal) {
+  
+  
+  
+  
+  if (aScriptedCallerGlobal) {
+    return ClampToSubject(xpc::NativeGlobal(aScriptedCallerGlobal));
+  }
+
+  
+  
+  return ClampToSubject(ScriptSettingsStack::IncumbentGlobal());
+}
+
 nsIGlobalObject* GetIncumbentGlobal() {
   
   
@@ -202,17 +216,15 @@ nsIGlobalObject* GetIncumbentGlobal() {
     return nullptr;
   }
 
-  
-  
-  
-  
-  if (JSObject* global = JS::GetScriptedCallerGlobal(cx)) {
-    return ClampToSubject(xpc::NativeGlobal(global));
-  }
+  return IncumbentGlobalFor(JS::GetScriptedCallerGlobal(cx));
+}
 
-  
-  
-  return ClampToSubject(ScriptSettingsStack::IncumbentGlobal());
+JSObject* GetIncumbentGlobalJSObject(JSContext* aCx) {
+  MOZ_ASSERT(aCx == danger::GetJSContext());
+
+  nsIGlobalObject* global =
+      IncumbentGlobalFor(JS::GetScriptedCallerGlobal(aCx));
+  return global ? global->GetGlobalJSObject() : nullptr;
 }
 
 nsIGlobalObject* GetCurrentGlobal() {
