@@ -225,6 +225,12 @@ class nsHttpTransaction final : public nsAHttpTransaction,
   bool IsWebsocketUpgrade();
 
   void OnProxyConnectComplete(ProxyConnectResponseHead* aResponseHead) override;
+
+  
+  
+  
+  void InjectProxyConnectResponse(const nsHttpResponseHead& aHead,
+                                  const nsACString& aBody);
   void SetFlat407Headers(const nsACString& aHeaders);
 
   void UpdateConnectionInfo(nsHttpConnectionInfo* aConnInfo);

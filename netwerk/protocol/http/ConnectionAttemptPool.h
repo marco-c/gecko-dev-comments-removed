@@ -27,6 +27,12 @@ class ConnectionAttemptPool final {
       ConnectionEntry* entry, nsAHttpTransaction* trans, uint32_t caps,
       bool speculative, bool urgentStart, bool allow1918,
       PendingTransactionInfo* pendingTransInfo, bool retryWithoutTRR = false);
+  
+  
+  
+  nsresult StartInnerConnectionEstablishment(
+      ConnectionEntry* entry, nsAHttpTransaction* trans, uint32_t caps,
+      HttpConnectionBase* outerConn, PendingTransactionInfo* pendingTransInfo);
   size_t Length() const { return mAttempts.Length(); }
   void RemoveConnectionAttempt(ConnectionAttempt* attempt, bool abandon);
   void CloseAllConnectionAttempts(HttpConnectionBase* aExcept = nullptr);

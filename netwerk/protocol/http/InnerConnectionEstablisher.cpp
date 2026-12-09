@@ -57,6 +57,10 @@ void InnerConnectionEstablisher::Start(DoneCallback&& aCallback) {
 
   mResultConn = innerConn;
   innerConn->SetInTunnel();
+  
+  
+  
+  innerConn->SetIsRacing(true);
 
   
   

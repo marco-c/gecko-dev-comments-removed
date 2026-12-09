@@ -223,6 +223,12 @@ class nsHttpConnection final : public HttpConnectionBase,
   
   
   
+  void DetachSetupTransaction(nsAHttpTransaction* aDriver);
+
+  
+  
+  
+  
   
   void SwapTransaction(nsAHttpTransaction* aOld, nsAHttpTransaction* aNew);
 
