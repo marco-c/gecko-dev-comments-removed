@@ -2059,22 +2059,54 @@ class nsContentUtils {
           aCustomElementRegistry,
       mozilla::ErrorResult& aRv);
 
+  
+
+
+
+
+  enum class HTMLInsertMode : uint8_t { ReplaceAll, Insert, ReplaceChild };
+
   static void SetHTML(mozilla::dom::FragmentOrElement* aTarget,
                       Element* aContext, const nsAString& aHTML,
                       const mozilla::dom::SetHTMLOptions& aOptions,
-                      mozilla::ErrorResult& aError);
+                      mozilla::ErrorResult& aError,
+                      HTMLInsertMode aInsertMode = HTMLInsertMode::ReplaceAll,
+                      nsINode* aReferenceChild = nullptr);
 
   
+
+
+
+
+
+  MOZ_CAN_RUN_SCRIPT
+  static const nsAString* GetCompliantHTMLForInsertion(
+      const mozilla::dom::TrustedHTMLOrString& aSource, const nsAString& aSink,
+      const nsINode& aNode, nsIPrincipal* aSubjectPrincipal,
+      mozilla::Maybe<nsAutoString>& aResultHolder,
+      mozilla::ErrorResult& aError);
+
   
-  enum class HTMLInsertMode : uint8_t { Replace, Append };
+
+
 
   MOZ_CAN_RUN_SCRIPT
   static void SetHTMLUnsafe(
       mozilla::dom::FragmentOrElement* aTarget, Element* aContext,
-      const mozilla::dom::TrustedHTMLOrString& aSource,
-      const mozilla::dom::SetHTMLUnsafeOptions& aOptions, bool aIsShadowRoot,
-      nsIPrincipal* aSubjectPrincipal, mozilla::ErrorResult& aError,
-      HTMLInsertMode aInsertMode = HTMLInsertMode::Replace);
+      const nsAString& aHTML,
+      const mozilla::dom::SetHTMLUnsafeOptions& aOptions,
+      mozilla::ErrorResult& aError,
+      HTMLInsertMode aInsertMode = HTMLInsertMode::ReplaceAll,
+      nsINode* aReferenceChild = nullptr);
+
+  
+
+
+
+
+
+  static mozilla::dom::FragmentOrElement* GetParentForHTMLInsertion(
+      nsINode* aNode, mozilla::ErrorResult& aError);
 
   
 

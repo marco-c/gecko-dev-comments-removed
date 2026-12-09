@@ -7190,6 +7190,43 @@ enum class ScriptingMode { Inert, Fragment };
 
 
 
+static void InsertParsedFragment(FragmentOrElement* aTarget,
+                                 DocumentFragment& aFragment,
+                                 nsContentUtils::HTMLInsertMode aInsertMode,
+                                 nsINode* aReferenceChild,
+                                 ErrorResult& aError) {
+  switch (aInsertMode) {
+    case nsContentUtils::HTMLInsertMode::ReplaceAll:
+      aTarget->AppendChild(aFragment, aError);
+      return;
+    case nsContentUtils::HTMLInsertMode::Insert:
+      aTarget->InsertBefore(aFragment, aReferenceChild, aError);
+      return;
+    case nsContentUtils::HTMLInsertMode::ReplaceChild:
+      aTarget->ReplaceChild(aFragment, *aReferenceChild, aError);
+      return;
+  }
+}
+
+
+
+
+
+static bool CheckHTMLInsertionTarget(FragmentOrElement* aTarget,
+                                     nsContentUtils::HTMLInsertMode aInsertMode,
+                                     ErrorResult& aError) {
+  if (aInsertMode != nsContentUtils::HTMLInsertMode::ReplaceAll &&
+      aTarget->IsHTMLElement(nsGkAtoms::html)) {
+    aError.ThrowHierarchyRequestError(
+        "Cannot insert HTML into an html element.");
+    return false;
+  }
+  return true;
+}
+
+
+
+
 
 
 
@@ -7200,7 +7237,8 @@ static void SetAndFilterHTML(
     nsContentUtils::SanitizerMode aSanitizerMode, ScriptingMode aScriptingMode,
     ErrorResult& aError,
     nsContentUtils::HTMLInsertMode aInsertMode =
-        nsContentUtils::HTMLInsertMode::Replace) {
+        nsContentUtils::HTMLInsertMode::ReplaceAll,
+    nsINode* aReferenceChild = nullptr) {
   const bool safe = aSanitizerMode == nsContentUtils::SanitizerMode::Safe;
   MOZ_ASSERT_IF(safe, aSanitizerOptions);
   const bool runScripts = aScriptingMode != ScriptingMode::Inert;
@@ -7234,7 +7272,8 @@ static void SetAndFilterHTML(
     }
   }
 
-  const bool replace = aInsertMode == nsContentUtils::HTMLInsertMode::Replace;
+  const bool replace =
+      aInsertMode == nsContentUtils::HTMLInsertMode::ReplaceAll;
   if (replace) {
     aTarget->NotifyDevToolsOfRemovalsOfChildren();
   }
@@ -7341,7 +7380,9 @@ static void SetAndFilterHTML(
   }
 
   
-  aTarget->AppendChild(*fragment, aError);
+  
+  InsertParsedFragment(aTarget, *fragment, aInsertMode, aReferenceChild,
+                       aError);
   if (aError.Failed()) {
     return;
   }
@@ -7355,51 +7396,68 @@ static void SetAndFilterHTML(
 void nsContentUtils::SetHTML(FragmentOrElement* aTarget, Element* aContext,
                              const nsAString& aHTML,
                              const SetHTMLOptions& aOptions,
-                             ErrorResult& aError) {
+                             ErrorResult& aError, HTMLInsertMode aInsertMode,
+                             nsINode* aReferenceChild) {
+  if (!CheckHTMLInsertionTarget(aTarget, aInsertMode, aError)) {
+    return;
+  }
   SetAndFilterHTML(aTarget, aContext, aHTML, &aOptions.mSanitizer,
-                   SanitizerMode::Safe, ScriptingMode::Inert, aError);
+                   SanitizerMode::Safe, ScriptingMode::Inert, aError,
+                   aInsertMode, aReferenceChild);
 }
 
 
 
 
-void nsContentUtils::SetHTMLUnsafe(
-    FragmentOrElement* aTarget, Element* aContext,
-    const TrustedHTMLOrString& aSource, const SetHTMLUnsafeOptions& aOptions,
-    bool aIsShadowRoot, nsIPrincipal* aSubjectPrincipal, ErrorResult& aError,
-    HTMLInsertMode aInsertMode) {
+const nsAString* nsContentUtils::GetCompliantHTMLForInsertion(
+    const TrustedHTMLOrString& aSource, const nsAString& aSink,
+    const nsINode& aNode, nsIPrincipal* aSubjectPrincipal,
+    Maybe<nsAutoString>& aResultHolder, ErrorResult& aError) {
   
-  
-  
-  
-  const bool append = aInsertMode == HTMLInsertMode::Append;
-  constexpr nsLiteralString elementSetSink = u"Element setHTMLUnsafe"_ns;
-  constexpr nsLiteralString shadowRootSetSink = u"ShadowRoot setHTMLUnsafe"_ns;
-  constexpr nsLiteralString elementAppendSink = u"Element appendHTMLUnsafe"_ns;
-  constexpr nsLiteralString shadowRootAppendSink =
-      u"ShadowRoot appendHTMLUnsafe"_ns;
-  const nsLiteralString& sink =
-      aIsShadowRoot ? (append ? shadowRootAppendSink : shadowRootSetSink)
-                    : (append ? elementAppendSink : elementSetSink);
-  
-  aTarget->OwnerDoc()->RecordTrustedTypesHTMLSink(aSource.IsTrustedHTML());
-  Maybe<nsAutoString> compliantStringHolder;
-  const nsAString* compliantString =
-      TrustedTypeUtils::GetTrustedTypesCompliantString(
-          aSource, sink, kTrustedTypesOnlySinkGroup, *aContext,
-          aSubjectPrincipal, compliantStringHolder, aError);
-  if (aError.Failed()) {
+  aNode.OwnerDoc()->RecordTrustedTypesHTMLSink(aSource.IsTrustedHTML());
+  return TrustedTypeUtils::GetTrustedTypesCompliantString(
+      aSource, aSink, kTrustedTypesOnlySinkGroup, aNode, aSubjectPrincipal,
+      aResultHolder, aError);
+}
+
+
+
+
+void nsContentUtils::SetHTMLUnsafe(FragmentOrElement* aTarget,
+                                   Element* aContext, const nsAString& aHTML,
+                                   const SetHTMLUnsafeOptions& aOptions,
+                                   ErrorResult& aError,
+                                   HTMLInsertMode aInsertMode,
+                                   nsINode* aReferenceChild) {
+  if (!CheckHTMLInsertionTarget(aTarget, aInsertMode, aError)) {
     return;
   }
 
   
   
   SetAndFilterHTML(
-      aTarget, aContext, *compliantString,
+      aTarget, aContext, aHTML,
       aOptions.mSanitizer.WasPassed() ? &aOptions.mSanitizer.Value() : nullptr,
       SanitizerMode::Unsafe,
       aOptions.mRunScripts ? ScriptingMode::Fragment : ScriptingMode::Inert,
-      aError, aInsertMode);
+      aError, aInsertMode, aReferenceChild);
+}
+
+
+FragmentOrElement* nsContentUtils::GetParentForHTMLInsertion(
+    nsINode* aNode, ErrorResult& aError) {
+  nsINode* parent = aNode->GetParentNode();
+  if (!parent) {
+    return nullptr;
+  }
+  if (!parent->IsHTMLElement(nsGkAtoms::_template) &&
+      (parent->IsElement() || (parent->IsDocumentFragment() &&
+                               parent->AsDocumentFragment()->GetHost()))) {
+    return static_cast<FragmentOrElement*>(parent);
+  }
+  aError.ThrowHierarchyRequestError(
+      "Cannot insert HTML adjacent to a child of this node.");
+  return nullptr;
 }
 
 namespace {
