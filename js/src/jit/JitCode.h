@@ -52,43 +52,43 @@ class JitCode : public gc::TenuredCellWithNonGCPointer<uint8_t> {
   JitCode() = delete;
 
  protected:
-  ExecutablePool* pool_;
-  uint32_t bufferSize_;  
-  uint32_t insnSize_;    
-  uint32_t dataSize_;    
-  uint32_t jumpRelocTableBytes_;  
-  uint32_t dataRelocTableBytes_;  
-  uint8_t headerSize_ : 5;        
-  uint8_t kind_ : 3;              
+  ExecutablePool* const pool_;
+  const uint32_t bufferSize_;  
+  const uint32_t insnSize_;    
+  const uint32_t jumpRelocTableBytes_;  
+  const uint32_t dataRelocTableBytes_;  
+  
+  const uint8_t localTracingSlots_;
+  const uint8_t headerSize_ : 5;  
+  const uint8_t kind_ : 3;        
   bool invalidated_ : 1;     
                              
   bool hasBytecodeMap_ : 1;  
                              
   bool profilerInstrumented_ : 1;  
                                    
-  uint8_t localTracingSlots_;
 
   JitCode(uint8_t* code, uint32_t bufferSize, uint32_t headerSize,
-          ExecutablePool* pool, CodeKind kind)
+          uint32_t insnSize, uint32_t jumpRelocTableBytes,
+          uint32_t dataRelocTableBytes, ExecutablePool* pool, CodeKind kind,
+          uint8_t localTracingSlots)
       : TenuredCellWithNonGCPointer(code),
         pool_(pool),
         bufferSize_(bufferSize),
-        insnSize_(0),
-        dataSize_(0),
-        jumpRelocTableBytes_(0),
-        dataRelocTableBytes_(0),
+        insnSize_(insnSize),
+        jumpRelocTableBytes_(jumpRelocTableBytes),
+        dataRelocTableBytes_(dataRelocTableBytes),
+        localTracingSlots_(localTracingSlots),
         headerSize_(headerSize),
         kind_(uint8_t(kind)),
         invalidated_(false),
         hasBytecodeMap_(false),
-        profilerInstrumented_(false),
-        localTracingSlots_(0) {
+        profilerInstrumented_(false) {
     MOZ_ASSERT(CodeKind(kind_) == kind);
     MOZ_ASSERT(headerSize_ == headerSize);
   }
 
-  uint32_t dataOffset() const { return insnSize_; }
-  uint32_t jumpRelocTableOffset() const { return dataOffset() + dataSize_; }
+  uint32_t jumpRelocTableOffset() const { return insnSize_; }
   uint32_t dataRelocTableOffset() const {
     return jumpRelocTableOffset() + jumpRelocTableBytes_;
   }
@@ -110,14 +110,10 @@ class JitCode : public gc::TenuredCellWithNonGCPointer<uint8_t> {
 
   void setHasBytecodeMap() { hasBytecodeMap_ = true; }
 
-  void setLocalTracingSlots(uint8_t localTracingSlots) {
-    localTracingSlots_ = localTracingSlots;
-  }
-
   bool isProfilerInstrumented() const { return profilerInstrumented_; }
   void setProfilerInstrumented(bool enable) { profilerInstrumented_ = enable; }
 
-  uint8_t localTracingSlots() { return localTracingSlots_; }
+  uint8_t localTracingSlots() const { return localTracingSlots_; }
 
   
   
@@ -144,9 +140,13 @@ class JitCode : public gc::TenuredCellWithNonGCPointer<uint8_t> {
   
   
   
+  
   template <AllowGC allowGC>
   static JitCode* New(JSContext* cx, uint8_t* code, uint32_t totalSize,
-                      uint32_t headerSize, ExecutablePool* pool, CodeKind kind);
+                      uint32_t headerSize, uint32_t insnSize,
+                      uint32_t jumpRelocTableBytes,
+                      uint32_t dataRelocTableBytes, ExecutablePool* pool,
+                      CodeKind kind, uint8_t localTracingSlots);
 
  public:
   static const JS::TraceKind TraceKind = JS::TraceKind::JitCode;
