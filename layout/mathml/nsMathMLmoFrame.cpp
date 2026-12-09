@@ -792,7 +792,8 @@ nsMathMLmoFrame::Stretch(DrawTarget* aDrawTarget,
         } else if (!largeopOnly) {
           
           mBoundingMetrics.descent =
-              height / 2 + (container.descent - container.ascent) >> 1;
+              height / 2 + (container.ascent + container.descent) / 2 -
+              container.ascent;
         }  
         mBoundingMetrics.ascent = height - mBoundingMetrics.descent;
       }
