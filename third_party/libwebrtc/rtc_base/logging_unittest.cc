@@ -88,19 +88,6 @@ class TestLogSink : public LogSink {
   std::string log_data_;
 };
 
-
-
-class DeprecatedTestLogSink : public LogSink {
- public:
-  absl::string_view data() const { return log_data_; }
-
- private:
-  void OnLogMessage(const std::string& message) override {
-    log_data_.append(message);
-  }
-  std::string log_data_;
-};
-
 class LogMessageForTesting : public LogMessage {
  public:
   LogMessageForTesting(const char* file,
@@ -491,25 +478,6 @@ TEST_F(LogTest, CheckFilePathParsed) {
 
 
 
-TEST_F(LogTest, DefaultOnLogMessageForwardsDefaultLogLine) {
-  DeprecatedTestLogSink& sink =
-      InitializeLoggingWithSink<DeprecatedTestLogSink>();
-  {
-    LogMessageForTesting log_msg(kFakeFilePath, 100, LS_INFO);
-    log_msg.stream() << "Hello";
-  }
-
-#if defined(WEBRTC_ANDROID)
-  
-  EXPECT_THAT(sink.data(), HasSubstr("myfile.cc: "));
-  EXPECT_THAT(sink.data(), HasSubstr("(line 100): Hello"));
-#else
-  EXPECT_THAT(sink.data(), HasSubstr("(myfile.cc:100): Hello"));
-#endif
-}
-
-
-
 TEST_F(LogTest, DefaultLogLineIsFormattedOnce) {
   class CachingCheckSink : public LogSink {
    public:
@@ -540,13 +508,21 @@ TEST_F(LogTest, CopiedLogLineRefKeepsDefaultLogLine) {
 }
 
 #if defined(WEBRTC_ANDROID)
-TEST_F(LogTest, CheckTagAddedToStringInDefaultOnLogMessageAndroid) {
-  DeprecatedTestLogSink& sink =
-      InitializeLoggingWithSink<DeprecatedTestLogSink>();
+TEST_F(LogTest, LogTagSetsTagAndroid) {
+  class TagSink : public LogSink {
+   public:
+    void OnLogMessage(const LogLineRef& line) override {
+      tag = std::string(line.tag());
+      default_line = line.DefaultLogLine();
+    }
+    std::string tag;
+    std::string default_line;
+  };
+  TagSink& sink = InitializeLoggingWithSink<TagSink>();
 
   RTC_LOG_TAG(LS_INFO, "my_tag") << "INFO";
-  EXPECT_THAT(sink.data(), HasSubstr("INFO"));
-  EXPECT_THAT(sink.data(), HasSubstr("my_tag"));
+  EXPECT_EQ(sink.tag, "my_tag");
+  EXPECT_THAT(sink.default_line, HasSubstr("INFO"));
 }
 #endif
 
