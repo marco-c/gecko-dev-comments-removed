@@ -35,18 +35,13 @@ class WebRenderTextureHost final : public TextureHost {
 
   virtual bool IsValid() override;
 
-  
-  
-  
-  
-  gfx::SurfaceFormat GetReadFormat() const override;
-
   already_AddRefed<gfx::DataSourceSurface> GetAsSurface(
       gfx::DataSourceSurface* aSurface) override;
 
   gfx::ColorDepth GetColorDepth() const override;
   gfx::YUVColorSpace GetYUVColorSpace() const override;
   gfx::ColorRange GetColorRange() const override;
+  gfx::TransferFunction GetTransferFunction() const override;
 
   bool NeedsYFlip() const override;
 
