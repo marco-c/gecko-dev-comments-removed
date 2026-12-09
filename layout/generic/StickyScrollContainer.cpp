@@ -57,10 +57,14 @@ StickyScrollContainer* StickyScrollContainer::GetForFrame(
                               : nullptr;
 }
 
+bool StickyScrollContainer::CanBeStickyPositioned(const nsIFrame* aFrame) {
+  
+  
+  return !aFrame->HasAnyStateBits(NS_FRAME_IS_NONDISPLAY | NS_FRAME_SVG_LAYOUT);
+}
+
 void StickyScrollContainer::AddFrame(nsIFrame* aFrame) {
-  MOZ_ASSERT(aFrame->IsStickyPositioned() &&
-                 !aFrame->HasAnyStateBits(NS_FRAME_IS_NONDISPLAY |
-                                          NS_FRAME_SVG_LAYOUT),
+  MOZ_ASSERT(aFrame->IsStickyPositioned() && CanBeStickyPositioned(aFrame),
              "Sticky positioning doesn't apply to this frame, so it shouldn't "
              "be registered!");
   mFrames.Add(aFrame);

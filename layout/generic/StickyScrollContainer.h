@@ -44,6 +44,12 @@ class StickyScrollContainer final {
 
   static StickyScrollContainer* GetForFrame(const nsIFrame*);
 
+  
+
+
+
+  static bool CanBeStickyPositioned(const nsIFrame* aFrame);
+
   void AddFrame(nsIFrame* aFrame);
   void RemoveFrame(nsIFrame* aFrame) { mFrames.Remove(aFrame); }
 
