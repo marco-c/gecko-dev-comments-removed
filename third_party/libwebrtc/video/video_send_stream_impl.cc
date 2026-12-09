@@ -742,7 +742,13 @@ void VideoSendStreamImpl::OnVideoLayersAllocationUpdated(
     VideoLayersAllocation allocation) {
   
   
-  rtp_video_sender_->OnVideoLayersAllocationUpdated(allocation);
+  
+  RTC_DCHECK(!network_queue_->IsCurrent());
+  network_queue_->PostTask(SafeTask(
+      network_queue_safety_.flag(), [this, allocation = std::move(allocation)] {
+        RTC_DCHECK_RUN_ON(&thread_checker_);
+        rtp_video_sender_->OnVideoLayersAllocationUpdated(allocation);
+      }));
 }
 
 void VideoSendStreamImpl::SignalEncoderActive() {

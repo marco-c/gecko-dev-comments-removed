@@ -991,8 +991,7 @@ TEST(RtpVideoSenderTest,
 
 
 
-
-TEST(RtpVideoSenderTest, SendsKeyFrameOfReEnabledLayerBeforeModuleIsActivated) {
+TEST(RtpVideoSenderTest, SendsKeyFrameOfReEnabledLayer) {
   RtpVideoSenderTestFixture test({kSsrc1, kSsrc2}, {kRtxSsrc1, kRtxSsrc2},
                                  kPayloadType, {});
   test.SetSending(true);
@@ -1024,7 +1023,6 @@ TEST(RtpVideoSenderTest, SendsKeyFrameOfReEnabledLayerBeforeModuleIsActivated) {
       {.active_spatial_layers = {{.rtp_stream_index = 0}}});
   test.AdvanceTime(TimeDelta::Zero());
 
-  
   
   test.router()->OnVideoLayersAllocationUpdated(
       {.active_spatial_layers = {{.rtp_stream_index = 0},
@@ -1799,7 +1797,7 @@ TEST(RtpVideoSenderTest,
   EXPECT_NE(sent_packets[0].Timestamp(), first_frame_timestamp);
 }
 
-TEST(RtpVideoSenderTest, PostTaskRaceDoesNotLeadToDanglingPointer) {
+TEST(RtpVideoSenderTest, AllocationUpdateWhenInactiveDoesNotReRegisterSender) {
   NiceMock<MockTransport> transport;
   NiceMock<MockRtcpIntraFrameObserver> encoder_feedback;
 
@@ -1838,17 +1836,15 @@ TEST(RtpVideoSenderTest, PostTaskRaceDoesNotLeadToDanglingPointer) {
       transport_controller.packet_router()->SsrcOfFirstSender().has_value());
 
   
+  router->SetSending(false);
+
+  
   
   
   VideoLayersAllocation allocation;
   allocation.active_spatial_layers.push_back({.rtp_stream_index = 0});
   router->OnVideoLayersAllocationUpdated(allocation);
 
-  
-  
-  router->SetSending(false);
-
-  
   
   time_controller.AdvanceTime(TimeDelta::Zero());
 

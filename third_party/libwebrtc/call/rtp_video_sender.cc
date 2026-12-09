@@ -595,16 +595,13 @@ void RtpVideoSender::SetActiveModulesLocked(bool sending) {
 
 void RtpVideoSender::SetModuleIsActive(bool sending,
                                        RtpRtcpInterface& rtp_module) {
-  rtp_module.SetSendingMediaStatus(sending);
-  
-  
-  
-  if (rtp_module.Sending() == sending) {
+  if (rtp_module.SendingMedia() == sending) {
     return;
   }
 
   
   rtp_module.SetSendingStatus(sending);
+  rtp_module.SetSendingMediaStatus(sending);
   if (sending) {
     transport_->RegisterSendingRtpStream(rtp_module);
   } else {
@@ -664,11 +661,7 @@ EncodedImageCallback::Result RtpVideoSender::OnEncodedImage(
   if (!rtp_streams_[simulcast_index].rtp_rtcp->OnSendingRtpFrame(
           encoded_image.RtpTimestamp(), encoded_image.capture_time_ms_,
           rtp_config_.GetStreamConfig(simulcast_index).payload_type,
-          encoded_image.IsKey()) &&
-      
-      
-      
-      !rtp_streams_[simulcast_index].rtp_rtcp->SendingMedia()) {
+          encoded_image.IsKey())) {
     
     return Result(Result::ERROR_SEND_FAILED);
   }
@@ -731,6 +724,7 @@ void RtpVideoSender::OnFrameDropped(uint32_t ,
 
 void RtpVideoSender::OnVideoLayersAllocationUpdated(
     const VideoLayersAllocation& allocation) {
+  RTC_DCHECK_RUN_ON(&transport_checker_);
   MutexLock lock(&mutex_);
   if (IsActiveLocked()) {
     for (size_t i = 0; i < rtp_streams_.size(); ++i) {
@@ -743,37 +737,16 @@ void RtpVideoSender::OnVideoLayersAllocationUpdated(
     
     
     
-    
-    
     std::vector<bool> sending(rtp_streams_.size(), false);
     for (const VideoLayersAllocation::SpatialLayer& layer :
          allocation.active_spatial_layers) {
       if (layer.rtp_stream_index < static_cast<int>(sending.size())) {
         sending[layer.rtp_stream_index] = true;
-        
-        
-        
-        
-        
-        
-        
-        rtp_streams_[layer.rtp_stream_index].rtp_rtcp->SetSendingMediaStatus(
-            true);
       }
     }
-    transport_queue_.PostTask(
-        SafeTask(safety_.flag(), [this, sending = std::move(sending)] {
-          RTC_DCHECK_RUN_ON(&transport_checker_);
-          
-          
-          if (!IsActive()) {
-            return;
-          }
-          RTC_CHECK_EQ(sending.size(), rtp_streams_.size());
-          for (size_t i = 0; i < sending.size(); ++i) {
-            SetModuleIsActive(sending[i], *rtp_streams_[i].rtp_rtcp);
-          }
-        }));
+    for (size_t i = 0; i < sending.size(); ++i) {
+      SetModuleIsActive(sending[i], *rtp_streams_[i].rtp_rtcp);
+    }
   }
 }
 
