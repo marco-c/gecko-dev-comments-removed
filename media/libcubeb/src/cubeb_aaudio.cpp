@@ -1297,9 +1297,6 @@ realize_stream(AAudioStreamBuilder * sb, const cubeb_stream_params * params,
         params->rate);
   }
 
-  
-  
-  
   if (res != AAUDIO_OK) {
     LOG("AAudioStreamBuilder_openStream: %s",
         WRAP(AAudio_convertResultToText)(res));
@@ -1614,6 +1611,13 @@ aaudio_stream_init(cubeb * ctx, cubeb_stream ** stream,
 {
   assert(!input_device);
   assert(!output_device);
+
+  if (input_stream_params &&
+      !(input_stream_params->prefs & CUBEB_STREAM_PREF_LOOPBACK) &&
+      cubeb_jni_record_audio_permission_denied()) {
+    *stream = nullptr;
+    return CUBEB_ERROR_PERMISSION_DENIED;
+  }
 
   
   cubeb_stream * stm = nullptr;
