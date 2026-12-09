@@ -230,7 +230,6 @@ pref("media.videocontrols.picture-in-picture.enabled", false);
 pref("media.videocontrols.picture-in-picture.display-text-tracks.enabled", true);
 pref("media.videocontrols.picture-in-picture.video-toggle.enabled", false);
 pref("media.videocontrols.picture-in-picture.video-toggle.always-show", false);
-pref("media.videocontrols.picture-in-picture.video-toggle.min-video-secs", 45);
 pref("media.videocontrols.picture-in-picture.video-toggle.position", "right");
 pref("media.videocontrols.picture-in-picture.video-toggle.has-used", false);
 pref("media.videocontrols.picture-in-picture.display-text-tracks.toggle.enabled", true);
@@ -238,6 +237,11 @@ pref("media.videocontrols.picture-in-picture.display-text-tracks.size", "medium"
 pref("media.videocontrols.picture-in-picture.improved-video-controls.enabled", true);
 pref("media.videocontrols.picture-in-picture.respect-disablePictureInPicture", true);
 pref("media.videocontrols.keyboard-tab-to-all-controls", true);
+#if defined(ANDROID)
+  pref("media.videocontrols.picture-in-picture.video-toggle.min-video-secs", 0);
+#else
+  pref("media.videocontrols.picture-in-picture.video-toggle.min-video-secs", 45);
+#endif
 
 #ifdef MOZ_WEBRTC
   pref("media.navigator.video.enabled", true);
@@ -4209,6 +4213,9 @@ pref("extensions.formautofill.creditCards.cvv.supported", "off");
 
 
 pref("extensions.formautofill.creditCards.cvv.enabled", true);
+
+
+pref("extensions.formautofill.creditCards.nickname.enabled", false);
 
 
 

@@ -795,17 +795,6 @@ function startup() {
         resource: "resource://gre/modules/GeckoViewPictureInPicture.sys.mjs",
         actors: {
           
-          GeckoViewPictureInPictureSource: {
-            child: {
-              esModuleURI:
-                "resource:///actors/GeckoViewPictureInPictureSourceChild.sys.mjs",
-            },
-            allFrames: true,
-            messageManagerGroups: ["browsers"],
-            safeForUntrustedWebProcess: true,
-          },
-          
-          
           
           
           GeckoViewPictureInPicturePlayer: {
@@ -816,6 +805,29 @@ function startup() {
             child: {
               esModuleURI:
                 "resource:///actors/GeckoViewPictureInPicturePlayerChild.sys.mjs",
+            },
+            allFrames: true,
+            messageManagerGroups: ["browsers"],
+            safeForUntrustedWebProcess: true,
+          },
+        },
+      },
+      onEnable: {
+        actors: {
+          
+          
+          GeckoViewPictureInPictureSource: {
+            parent: {
+              esModuleURI:
+                "resource:///actors/GeckoViewPictureInPictureSourceParent.sys.mjs",
+            },
+            child: {
+              esModuleURI:
+                "resource:///actors/GeckoViewPictureInPictureSourceChild.sys.mjs",
+              events: {
+                UAWidgetSetupOrChange: {},
+                pageshow: { mozSystemGroup: true },
+              },
             },
             allFrames: true,
             messageManagerGroups: ["browsers"],
