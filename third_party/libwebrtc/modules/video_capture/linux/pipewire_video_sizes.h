@@ -14,6 +14,8 @@
 #include <spa/pod/pod.h>
 #include <spa/utils/defs.h>
 
+#include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace webrtc {
@@ -21,7 +23,25 @@ namespace videocapturemodule {
 
 
 
+
+std::optional<int32_t> RoundedUpRate(const spa_fraction& rate);
+
+
+
 std::vector<spa_rectangle> GetPipeWireVideoSizes(const spa_pod* value);
+
+
+
+
+
+
+std::vector<spa_fraction> GetPipeWireRangeFrameRates(const spa_pod* value);
+
+
+
+
+
+std::optional<spa_fraction> GetPipeWireEnumFrameRate(const spa_pod* value);
 
 }  
 }  
