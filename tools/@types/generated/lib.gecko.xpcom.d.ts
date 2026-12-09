@@ -17434,6 +17434,8 @@ interface nsIAlertCallbacks extends nsISupports, Enums<typeof nsIAlertCallbacks_
   onAlertSettings(): void;
   
   onAlertDisable(): void;
+  
+  onAlertDisableWhenClosed(): void;
 }
 
 
