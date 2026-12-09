@@ -134,8 +134,9 @@ Connection* TCPPort::CreateConnection(const Candidate& address,
     return nullptr;
   }
 
-  if ((address.tcptype() == TCPTYPE_ACTIVE_STR && !address.is_prflx()) ||
+  if ((address.tcptype() == TCPTYPE_ACTIVE_STR && origin != ORIGIN_THIS_PORT) ||
       (address.tcptype().empty() && address.address().port() == 0)) {
+    
     
     
     return nullptr;
