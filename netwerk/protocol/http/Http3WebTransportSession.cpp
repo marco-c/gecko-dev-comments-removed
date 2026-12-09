@@ -172,12 +172,24 @@ nsresult Http3TunnelStreamBase::WriteSegments() {
   do {
     mSocketInCondition = NS_OK;
     countWrittenSingle = 0;
-    rv = mTransaction->WriteSegmentsAgain(
-        this, nsIOService::gDefaultSegmentSize, &countWrittenSingle, &again);
+    
+    
+    
+    
+    RefPtr<nsAHttpTransaction> transaction = mTransaction;
+    rv = transaction->WriteSegmentsAgain(this, nsIOService::gDefaultSegmentSize,
+                                         &countWrittenSingle, &again);
     LOG(("Http3TunnelStreamBase::WriteSegments rv=0x%" PRIx32
          " countWrittenSingle=%" PRIu32 " socketin=%" PRIx32 " [this=%p]",
          static_cast<uint32_t>(rv), countWrittenSingle,
          static_cast<uint32_t>(mSocketInCondition), this));
+    if (!mTransaction) {
+      LOG(
+          ("Http3TunnelStreamBase::WriteSegments closed during delivery "
+           "[this=%p]",
+           this));
+      return NS_OK;
+    }
     if (mTransaction->IsDone()) {
       
       
@@ -319,6 +331,10 @@ nsresult Http3TunnelStreamBase::OnReadSegment(const char* buf, uint32_t count,
 }
 
 void Http3TunnelStreamBase::TransactionIsDone(nsresult aResult) {
+  
+  if (!mTransaction) {
+    return;
+  }
   mTransaction->Close(aResult);
   mTransaction = nullptr;
 }

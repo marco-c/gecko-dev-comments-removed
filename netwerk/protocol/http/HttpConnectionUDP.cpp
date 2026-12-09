@@ -807,9 +807,11 @@ nsresult HttpConnectionUDP::OnHeadersAvailable(nsAHttpTransaction* trans,
   MOZ_ASSERT(NS_SUCCEEDED(rv));
 
   uint16_t responseStatus = responseHead->Status();
-  nsHttpTransaction* hTrans = trans->QueryHttpTransaction();
   if (mState == HttpConnectionState::SETTING_UP_TUNNEL) {
-    HandleTunnelResponse(hTrans, *responseHead, reset);
+    
+    
+    
+    HandleTunnelResponse(trans, *responseHead, reset);
     return NS_OK;
   }
 
@@ -832,8 +834,8 @@ nsresult HttpConnectionUDP::OnHeadersAvailable(nsAHttpTransaction* trans,
 }
 
 void HttpConnectionUDP::HandleTunnelResponse(
-    nsHttpTransaction* aHttpTransaction, const nsHttpResponseHead& responseHead,
-    bool* reset) {
+    nsAHttpTransaction* aHttpTransaction,
+    const nsHttpResponseHead& responseHead, bool* reset) {
   LOG(("HttpConnectionUDP::HandleTunnelResponse mIsInTunnel=%d", mIsInTunnel));
   MOZ_ASSERT(TunnelSetupInProgress());
   MOZ_ASSERT(mIsInTunnel);
@@ -1113,11 +1115,13 @@ void HttpConnectionUDP::CloseTransaction(nsAHttpTransaction* trans,
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
 
   if (NS_SUCCEEDED(reason) || (reason == NS_BASE_STREAM_CLOSED)) {
-    if (aIsShutdown && mHttp3Session) {
+    
+    
+    if (RefPtr<Http3Session> session = mHttp3Session; aIsShutdown && session) {
       
       
-      mHttp3Session->SetCleanShutdown(true);
-      mHttp3Session->Close(reason);
+      session->SetCleanShutdown(true);
+      session->Close(reason);
     }
     return;
   }
@@ -1134,13 +1138,15 @@ void HttpConnectionUDP::CloseTransaction(nsAHttpTransaction* trans,
   }
 
   mDontReuse = true;
-  if (mHttp3Session) {
+  
+  
+  if (RefPtr<Http3Session> session = mHttp3Session) {
     
     
-    mHttp3Session->SetCleanShutdown(aIsShutdown || transInQueue ||
-                                    (mIsInTunnel && !mProxyConnectSucceeded));
-    mHttp3Session->Close(reason);
-    if (!mHttp3Session->IsClosed()) {
+    session->SetCleanShutdown(aIsShutdown || transInQueue ||
+                              (mIsInTunnel && !mProxyConnectSucceeded));
+    session->Close(reason);
+    if (!session->IsClosed()) {
       
       
       return;

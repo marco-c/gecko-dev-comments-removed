@@ -93,11 +93,15 @@ class HttpConnectionUDP final : public HttpConnectionBase,
   void NotifyDataRead();
   void NotifyDataWrite();
 
+  
+  
+  [[nodiscard]] nsresult ForceSendNow();
+
   Http3Stats GetStats();
 
   void ResetTransaction(nsHttpTransaction* aHttpTransaction);
 
-  void HandleTunnelResponse(nsHttpTransaction* aHttpTransaction,
+  void HandleTunnelResponse(nsAHttpTransaction* aHttpTransaction,
                             const nsHttpResponseHead& responseHead,
                             bool* reset);
 
