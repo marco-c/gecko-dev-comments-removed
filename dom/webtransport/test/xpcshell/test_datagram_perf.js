@@ -79,8 +79,21 @@ registerCleanupFunction(() => {
   Services.prefs.clearUserPref("network.dns.localDomains");
 });
 
-add_setup(function () {
-  setupWebTransportServer();
+const { HTTP3Server } = ChromeUtils.importESModule(
+  "resource://testing-common/NodeServer.sys.mjs"
+);
+
+
+
+add_setup(async function () {
+  trustHttp3Server();
+  const server = new HTTP3Server();
+  await server.start(
+    Services.env.get("MOZ_HTTP3_SERVER_PATH"),
+    Services.env.get("MOZ_HTTP3_CERT_DB_PATH")
+  );
+  registerCleanupFunction(() => server.stop());
+  host = `foo.example.com:${server.port()}`;
 });
 
 
