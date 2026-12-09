@@ -35,6 +35,14 @@ struct DtmfEvent {
 
 class DtmfBuffer {
  public:
+  
+  
+  
+  
+  
+  
+  static constexpr size_t kMaxDtmfBufferSize = 100;
+
   enum BufferReturnCodes {
     kOK = 0,
     kInvalidPointer,
