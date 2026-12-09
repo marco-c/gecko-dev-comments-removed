@@ -6,6 +6,7 @@
 #define BASEALLOC_H
 
 #include <algorithm>
+#include <bit>
 
 #include "Constants.h"
 #include "Mutex.h"
@@ -56,7 +57,7 @@ class BaseAlloc {
   
   
   
-  constexpr static base_alloc_size_t kBaseQuantum = mozilla::RoundUpPow2(
+  constexpr static base_alloc_size_t kBaseQuantum = std::bit_ceil(
       std::max({size_t(16), sizeof(BaseAllocCell), sizeof(BaseAllocMetadata)}));
   constexpr static unsigned kBaseQuantumMask = kBaseQuantum - 1;
   constexpr static unsigned kBaseQuantumLog2 =
@@ -159,6 +160,8 @@ struct BaseAllocClass {
 
   void operator delete(void* aPtr) { sBaseAlloc.free(aPtr); }
   void operator delete[](void* aPtr) { sBaseAlloc.free(aPtr); }
+
+  size_t MallocSize() { return sBaseAlloc.usable_size(this); }
 };
 
 #endif 
