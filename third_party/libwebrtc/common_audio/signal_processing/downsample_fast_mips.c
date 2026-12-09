@@ -8,7 +8,10 @@
 
 
 
-#include "common_audio/signal_processing/include/signal_processing_library.h"
+#include "common_audio/signal_processing/downsample_fast.h"
+
+#include <stddef.h>
+#include <stdint.h>
 
 
 int WebRtcSpl_DownsampleFast_mips(const int16_t* data_in,

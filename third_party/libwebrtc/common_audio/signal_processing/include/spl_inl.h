@@ -18,6 +18,10 @@
 
 #include "rtc_base/compile_assert_c.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 extern const int8_t kWebRtcSpl_CountLeadingZeros32_Table[64];
 
 
@@ -150,6 +154,10 @@ static __inline int32_t WebRtc_MulAccumW16(int16_t a, int16_t b, int32_t c) {
 }
 #endif  
 
+#endif  
+
+#ifdef __cplusplus
+}
 #endif  
 
 #endif  
