@@ -387,7 +387,8 @@ class nsIContent : public nsINode {
   
   
   
-  inline void HandleShadowDOMRelatedInsertionSteps(bool aHadParent);
+  inline void HandleShadowDOMRelatedInsertionSteps(bool aHadParent,
+                                                   bool aIsMove);
 
   
   

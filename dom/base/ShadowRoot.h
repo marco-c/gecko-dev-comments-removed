@@ -134,6 +134,8 @@ class ShadowRoot final : public DocumentFragment, public DocumentOrShadowRoot {
   
   void MaybeSlotHostChild(nsIContent&);
   
+  HTMLSlotElement* SlotFor(const nsIContent&) const;
+  
   
   void MaybeUnslotHostChild(nsIContent&);
 

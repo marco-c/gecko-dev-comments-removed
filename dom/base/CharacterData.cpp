@@ -424,7 +424,7 @@ nsresult CharacterData::BindToTree(BindContext& aContext, nsINode& aParent) {
 
   
   if (aContext.SubtreeRootChanges()) {
-    HandleShadowDOMRelatedInsertionSteps(hadParent);
+    HandleShadowDOMRelatedInsertionSteps(hadParent, aContext.IsMove());
   }
 
   MOZ_ASSERT(OwnerDoc() == aParent.OwnerDoc(), "Bound to wrong document");

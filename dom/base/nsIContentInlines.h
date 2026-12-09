@@ -53,22 +53,14 @@ inline void nsIContent::SetPrimaryFrame(nsIFrame* aFrame) {
              "This will end badly!");
   MOZ_ASSERT(!aFrame || IsInComposedDoc(), "This will end badly!");
 
-  
-  MOZ_ASSERT(IsHTMLElement(nsGkAtoms::area) || !aFrame || !mPrimaryFrame ||
-                 aFrame == mPrimaryFrame,
+  MOZ_ASSERT(!aFrame || !mPrimaryFrame || aFrame == mPrimaryFrame,
              "Losing track of existing primary frame");
 
   if (aFrame) {
     MOZ_ASSERT(!aFrame->IsPlaceholderFrame());
-    if (MOZ_LIKELY(!IsHTMLElement(nsGkAtoms::area)) ||
-        aFrame->GetContent() == this) {
-      aFrame->SetIsPrimaryFrame(true);
-    }
+    aFrame->SetIsPrimaryFrame(true);
   } else if (nsIFrame* currentPrimaryFrame = GetPrimaryFrame()) {
-    if (MOZ_LIKELY(!IsHTMLElement(nsGkAtoms::area)) ||
-        currentPrimaryFrame->GetContent() == this) {
-      currentPrimaryFrame->SetIsPrimaryFrame(false);
-    }
+    currentPrimaryFrame->SetIsPrimaryFrame(false);
   }
 
   mPrimaryFrame = aFrame;
@@ -396,13 +388,22 @@ inline void nsIContent::HandleInsertionToOrRemovalFromSlot() {
   }
 }
 
-inline void nsIContent::HandleShadowDOMRelatedInsertionSteps(bool aHadParent) {
+inline void nsIContent::HandleShadowDOMRelatedInsertionSteps(bool aHadParent,
+                                                             bool aIsMove) {
   using mozilla::dom::Element;
   using mozilla::dom::ShadowRoot;
 
   if (!aHadParent) {
     if (Element* parentElement = Element::FromNode(mParent)) {
-      if (ShadowRoot* shadow = parentElement->GetShadowRoot()) {
+      ShadowRoot* shadow = parentElement->GetShadowRoot();
+      if (aIsMove && IsElement() && AsElement()->HasServoData()) {
+        
+        AsElement()->ClearServoDataIfParentIsUnstyled(
+            shadow ? shadow->SlotFor(*this)
+                   : Element::FromNodeOrNull(
+                         GetFlattenedTreeParentNodeForStyle()));
+      }
+      if (shadow) {
         shadow->MaybeSlotHostChild(*this);
       }
       HandleInsertionToOrRemovalFromSlot();

@@ -671,30 +671,33 @@ void ShadowRoot::GetSlotNameFor(const nsIContent& aContent,
   }
 }
 
+HTMLSlotElement* ShadowRoot::SlotFor(const nsIContent& aContent) const {
+  if (SlotAssignment() == SlotAssignmentMode::Manual) {
+    HTMLSlotElement* slot = aContent.GetManualSlotAssignment();
+    if (!slot || slot->GetContainingShadow() != this) {
+      return nullptr;
+    }
+    return slot;
+  }
+  if (!HasSlots()) {
+    return nullptr;
+  }
+  nsAutoString slotName;
+  GetSlotNameFor(aContent, slotName);
+
+  SlotArray* slots = mSlotMap.Get(slotName);
+  if (!slots) {
+    return nullptr;
+  }
+  return (*slots).ElementAt(0);
+}
+
 ShadowRoot::SlotInsertionPoint ShadowRoot::SlotInsertionPointFor(
     nsIContent& aContent) {
-  HTMLSlotElement* slot = nullptr;
-
-  if (SlotAssignment() == SlotAssignmentMode::Manual) {
-    slot = aContent.GetManualSlotAssignment();
-    if (!slot || slot->GetContainingShadow() != this) {
-      return {};
-    }
-  } else {
-    if (!HasSlots()) {
-      return {};
-    }
-    nsAutoString slotName;
-    GetSlotNameFor(aContent, slotName);
-
-    SlotArray* slots = mSlotMap.Get(slotName);
-    if (!slots) {
-      return {};
-    }
-    slot = (*slots).ElementAt(0);
+  HTMLSlotElement* slot = SlotFor(aContent);
+  if (!slot) {
+    return {};
   }
-
-  MOZ_ASSERT(slot);
 
   if (SlotAssignment() == SlotAssignmentMode::Named) {
     if (!aContent.GetNextSibling()) {
@@ -722,18 +725,33 @@ ShadowRoot::SlotInsertionPoint ShadowRoot::SlotInsertionPointFor(
     if (index != manuallyAssignedNodes.NoIndex) {
       return {slot, Some(index)};
     }
-  } else {
-    const Span assignedNodes = slot->AssignedNodes();
-    nsIContent* currentContent = GetHost()->GetFirstChild();
-    for (uint32_t i = 0; i < assignedNodes.Length(); i++) {
-      
-      
-      while (currentContent && currentContent != assignedNodes[i]) {
-        if (currentContent == &aContent) {
-          return {slot, Some(i)};
-        }
-        currentContent = currentContent->GetNextSibling();
+    return {slot, Nothing()};
+  }
+
+  
+  
+  const Span assignedNodes = slot->AssignedNodes();
+  if (assignedNodes.IsEmpty()) {
+    return {slot, Nothing()};
+  }
+  nsIContent* prev = aContent.GetPreviousSibling();
+  nsIContent* next = aContent.GetNextSibling();
+  while (prev || next) {
+    if (prev) {
+      if (prev->GetAssignedSlot() == slot) {
+        auto index = assignedNodes.LastIndexOf(prev);
+        MOZ_ASSERT(index != assignedNodes.npos);
+        return {slot, Some(index + 1)};
       }
+      prev = prev->GetPreviousSibling();
+    }
+    if (next) {
+      if (next->GetAssignedSlot() == slot) {
+        auto index = assignedNodes.IndexOf(next);
+        MOZ_ASSERT(index != assignedNodes.npos);
+        return {slot, Some(index)};
+      }
+      next = next->GetNextSibling();
     }
   }
 
