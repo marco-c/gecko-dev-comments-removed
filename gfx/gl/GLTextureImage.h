@@ -38,12 +38,7 @@ class TextureImage {
     Valid       
   };
 
-  enum Flags {
-    NoFlags = 0x0,
-    UseNearestFilter = 0x1,
-    OriginBottomLeft = 0x2,
-    DisallowBigImage = 0x4
-  };
+  enum Flags { NoFlags = 0x0, OriginBottomLeft = 0x2 };
 
   typedef gfxContentType ContentType;
   typedef gfxImageFormat ImageFormat;
@@ -249,7 +244,6 @@ already_AddRefed<TextureImage> CreateTiledTextureImage(
     GLContext* aGL, const gfx::IntSize& aSize,
     TextureImage::ContentType aContentType, TextureImage::Flags aFlags,
     TextureImage::ImageFormat aImageFormat);
-
 
 
 
