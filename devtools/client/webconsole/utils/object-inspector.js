@@ -59,7 +59,11 @@ loader.lazyRequireGetter(
 
 
 
+
+
+
 function getObjectInspector(
+  targetFront,
   frontOrPrimitiveGrip,
   serviceContainer,
   override = {}

@@ -49,6 +49,10 @@ class ObjectInspectorItem extends Component {
 
   static propTypes = {
     item: PropTypes.object.isRequired,
+    
+    targetFront: PropTypes.object.isRequired,
+    
+    frame: PropTypes.object,
     depth: PropTypes.number.isRequired,
     expanded: PropTypes.bool,
     focused: PropTypes.bool,

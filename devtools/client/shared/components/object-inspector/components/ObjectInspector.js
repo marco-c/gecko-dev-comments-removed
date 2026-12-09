@@ -80,6 +80,10 @@ const {
 class ObjectInspector extends Component {
   static propTypes = {
     roots: PropTypes.array.isRequired,
+    
+    targetFront: PropTypes.object.isRequired,
+    
+    frame: PropTypes.object,
     focusedItem: PropTypes.object,
     activeItem: PropTypes.object,
     rootsChanged: PropTypes.func,

@@ -47,6 +47,7 @@ function JSTracerTrace(props) {
     prefix,
     depth,
     source,
+    targetFront,
 
     
     eventName,
@@ -77,6 +78,7 @@ function JSTracerTrace(props) {
       setExpanded,
       type: "",
       useQuotes: true,
+      targetFront,
 
       
       customFormat: false,
