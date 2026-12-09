@@ -52,7 +52,6 @@ namespace layers {
 
 class Layer;
 class AsyncPanZoomController;
-class APZCTreeManagerParent;
 class APZSampler;
 class APZTestData;
 class APZUpdater;
@@ -657,6 +656,12 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
       AsyncPanZoomController* aStart) const;
 
   AsyncPanZoomController* FindRootApzcFor(LayersId aLayersId) const;
+
+  
+
+
+  AsyncPanZoomController* FindDoubleTapHandlerFor(
+      AsyncPanZoomController* aApzc);
 
   ScreenMargin GetCompositorFixedLayerMargins() const;
 

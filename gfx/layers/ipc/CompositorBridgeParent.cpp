@@ -33,10 +33,9 @@
 #include "mozilla/gfx/Rect.h"     
 #include "mozilla/gfx/gfxVars.h"  
 #include "mozilla/glean/GfxMetrics.h"
-#include "mozilla/layers/APZCTreeManagerParent.h"  
-#include "mozilla/layers/APZSampler.h"             
-#include "mozilla/layers/APZThreadUtils.h"         
-#include "mozilla/layers/APZUpdater.h"             
+#include "mozilla/layers/APZSampler.h"      
+#include "mozilla/layers/APZThreadUtils.h"  
+#include "mozilla/layers/APZUpdater.h"      
 #include "mozilla/layers/AsyncImagePipelineManager.h"
 #include "mozilla/layers/CompositionRecorder.h"  
 #include "mozilla/layers/Compositor.h"           
@@ -596,22 +595,6 @@ void CompositorBridgeParent::ScheduleComposition(wr::RenderReasons aReasons) {
   if (mWrBridge) {
     mWrBridge->ScheduleGenerateFrame(aReasons);
   }
-}
-
-already_AddRefed<PAPZCTreeManagerParent>
-CompositorBridgeParent::AllocPAPZCTreeManagerParent(const LayersId& aLayersId) {
-  
-  MOZ_RELEASE_ASSERT(XRE_IsGPUProcess());
-  
-  MOZ_RELEASE_ASSERT(mOptions.UseAPZ());
-  
-  
-  MOZ_RELEASE_ASSERT(mApzcTreeManager);
-  MOZ_RELEASE_ASSERT(mApzUpdater);
-  
-  MOZ_RELEASE_ASSERT(!aLayersId.IsValid());
-
-  return MakeAndAddRef<APZCTreeManagerParent>();
 }
 
 void CompositorBridgeParent::SetAPZBridgeParent(

@@ -45,18 +45,6 @@ void ContentCompositorBridgeParent::ActorDestroy(ActorDestroyReason aWhy) {
       &ContentCompositorBridgeParent::DeferredDestroy));
 }
 
-already_AddRefed<PAPZCTreeManagerParent>
-ContentCompositorBridgeParent::AllocPAPZCTreeManagerParent(
-    const LayersId& aLayersId) {
-  
-  
-  
-  NS_ERROR(
-      "Unexpected PAPZCTreeManager constructor from a content process; "
-      "dropping message...");
-  return nullptr;
-}
-
 already_AddRefed<PAPZParent> ContentCompositorBridgeParent::AllocPAPZParent(
     const LayersId& aLayersId) {
   
