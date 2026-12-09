@@ -305,8 +305,9 @@ void DataChannelController::TeardownDataChannelTransport_n(RTCError error) {
 void DataChannelController::OnTransportChanged(
     DataChannelTransportInterface* new_data_channel_transport) {
   RTC_DCHECK_RUN_ON(network_thread());
-  if (data_channel_transport_ &&
-      data_channel_transport_ != new_data_channel_transport) {
+  if (data_channel_transport_ != new_data_channel_transport) {
+    
+    
     
     
     set_data_channel_transport(new_data_channel_transport);
