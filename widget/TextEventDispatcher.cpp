@@ -1101,6 +1101,8 @@ bool TextEventDispatcher::DispatchKeyboardEventInternal(
     keyEvent.SetCharCode(static_cast<uint32_t>(ch));
     if (aMessage == eKeyPress) {
       
+      
+      keyEvent.mPseudoKeyCode = aIndexOfKeypress ? 0 : keyEvent.mKeyCode;
       keyEvent.mKeyCode = 0;
       
       

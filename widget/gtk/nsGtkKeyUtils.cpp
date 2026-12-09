@@ -2041,11 +2041,10 @@ void KeymapWrapper::InitKeyEvent(
 
   if (aIsProcessedByIME) {
     aKeyEvent.mKeyCode = NS_VK_PROCESSKEY;
-  } else if (aKeyEvent.mKeyNameIndex != KEY_NAME_INDEX_USE_STRING ||
-             aKeyEvent.mMessage != eKeyPress) {
-    aKeyEvent.mKeyCode = ComputeDOMKeyCode(aGdkKeyEvent);
   } else {
-    aKeyEvent.mKeyCode = 0;
+    
+    
+    aKeyEvent.mKeyCode = ComputeDOMKeyCode(aGdkKeyEvent);
   }
 
   const guint modifierState = GetModifierState(aGdkKeyEvent, keymapWrapper);

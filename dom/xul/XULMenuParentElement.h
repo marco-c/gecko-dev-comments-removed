@@ -38,8 +38,18 @@ class XULMenuParentElement : public nsXULElement {
   }
 
   XULButtonElement* FindMenuWithShortcut(KeyboardEvent&) const;
+  
+  
+  static uint32_t GetAlternativeASCIIAccessKeyForMnemonic(KeyboardEvent&);
+  enum class FindIn {
+    
+    AccessKey,
+    
+    
+    AccessKeyOrLabelOrValue,
+  };
   XULButtonElement* FindMenuWithShortcut(const nsAString& aString,
-                                         bool& aDoAction) const;
+                                         bool& aDoAction, FindIn aFindIn) const;
   MOZ_CAN_RUN_SCRIPT void HandleEnterKeyPress(WidgetEvent&);
 
   NS_IMPL_FROMNODE_HELPER(XULMenuParentElement,

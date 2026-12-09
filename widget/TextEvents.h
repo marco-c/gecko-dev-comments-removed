@@ -188,6 +188,7 @@ class WidgetKeyboardEvent final : public WidgetInputEvent {
         mKeyCode(0),
         mCharCode(0),
         mPseudoCharCode(0),
+        mPseudoKeyCode(0),
         mLocation(eKeyLocationStandard),
         mUniqueId(0),
         mKeyNameIndex(KEY_NAME_INDEX_Unidentified),
@@ -213,6 +214,7 @@ class WidgetKeyboardEvent final : public WidgetInputEvent {
         mKeyCode(0),
         mCharCode(0),
         mPseudoCharCode(0),
+        mPseudoKeyCode(0),
         mLocation(eKeyLocationStandard),
         mUniqueId(0),
         mKeyNameIndex(KEY_NAME_INDEX_Unidentified),
@@ -438,6 +440,10 @@ class WidgetKeyboardEvent final : public WidgetInputEvent {
   
   uint32_t mPseudoCharCode;
   
+  
+  
+  uint32_t mPseudoKeyCode;
+  
   uint32_t mLocation;
   
   
@@ -656,6 +662,12 @@ class WidgetKeyboardEvent final : public WidgetInputEvent {
   uint32_t PseudoCharCode() const {
     return mMessage == eKeyPress ? mCharCode : mPseudoCharCode;
   }
+  
+  
+  
+  uint32_t PseudoKeyCode() const {
+    return mMessage == eKeyPress && !mKeyCode ? mPseudoKeyCode : mKeyCode;
+  }
   void SetCharCode(uint32_t aCharCode) {
     if (mMessage == eKeyPress) {
       mCharCode = aCharCode;
@@ -826,6 +838,7 @@ class WidgetKeyboardEvent final : public WidgetInputEvent {
     mKeyCode = aEvent.mKeyCode;
     mCharCode = aEvent.mCharCode;
     mPseudoCharCode = aEvent.mPseudoCharCode;
+    mPseudoKeyCode = aEvent.mPseudoKeyCode;
     mLocation = aEvent.mLocation;
     mAlternativeCharCodes = aEvent.mAlternativeCharCodes.Clone();
     mIsRepeat = aEvent.mIsRepeat;
