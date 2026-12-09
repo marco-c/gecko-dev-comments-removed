@@ -30,6 +30,11 @@ namespace wasm {
 
 class Code;
 
+#ifdef ENABLE_WASM_COMPONENTS
+using SharedModuleOrComponent =
+    mozilla::Maybe<mozilla::Variant<SharedModule, SharedComponent>>;
+#endif
+
 
 
 
@@ -51,6 +56,11 @@ SharedModule CompileModule(const CompileArgs& args,
 
 #ifdef ENABLE_WASM_COMPONENTS
 SharedComponent CompileComponent(
+    const CompileArgs& args, const BytecodeBufferOrSource& bytecode,
+    UniqueChars* error, UniqueCharsVector* warnings,
+    JS::OptimizedEncodingListener* listener = nullptr);
+
+SharedModuleOrComponent CompileBuffer(
     const CompileArgs& args, const BytecodeBufferOrSource& bytecode,
     UniqueChars* error, UniqueCharsVector* warnings,
     JS::OptimizedEncodingListener* listener = nullptr);

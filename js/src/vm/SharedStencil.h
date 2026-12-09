@@ -17,8 +17,8 @@
 #include <stddef.h>  
 #include <stdint.h>  
 
-#include "ds/TypedIndex.h"             
 #include "frontend/SourceNotes.h"      
+#include "frontend/TypedIndex.h"       
 #include "js/AllocPolicy.h"            
 #include "js/ColumnNumber.h"           
 #include "js/TypeDecls.h"              
@@ -43,9 +43,9 @@ class StencilXDR;
 
 
 class GCThingIndexType;
-class GCThingIndex : public TypedIndex<GCThingIndexType> {
+class GCThingIndex : public frontend::TypedIndex<GCThingIndexType> {
   
-  using Base = TypedIndex<GCThingIndexType>;
+  using Base = frontend::TypedIndex<GCThingIndexType>;
   using Base::Base;
 
  public:
