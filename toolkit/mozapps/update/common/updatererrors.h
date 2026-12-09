@@ -125,4 +125,8 @@
 
 
 
+
+
+#define ELEVATED_UPDATE_HELPER_INSTALL_ERROR 115
+
 #endif  
