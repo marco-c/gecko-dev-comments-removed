@@ -3729,6 +3729,16 @@ TEST_P(PeerConnectionInterfaceTest, SetBitrateCurrentNegativeFails) {
   EXPECT_FALSE(pc_->SetBitrate(bitrate).ok());
 }
 
+
+
+TEST_P(PeerConnectionInterfaceTest, SetBitrateOnNetworkThreadSucceeds) {
+  CreatePeerConnection();
+  BitrateSettings bitrate;
+  bitrate.start_bitrate_bps = 100000;
+  EXPECT_TRUE(network_thread_->BlockingCall(
+      [&] { return pc_->SetBitrate(bitrate).ok(); }));
+}
+
 TEST_P(PeerConnectionInterfaceTest, SetBitrateMaxLessThanCurrentFails) {
   CreatePeerConnection();
   BitrateSettings bitrate;
