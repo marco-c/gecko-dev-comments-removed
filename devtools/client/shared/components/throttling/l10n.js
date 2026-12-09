@@ -1,0 +1,13 @@
+
+
+
+
+"use strict";
+
+loader.lazyGetter(this, "L10N", () => {
+  return new Localization(["devtools/client/network-throttling.ftl"], true);
+});
+
+module.exports = {
+  getStr: (id, args) => L10N.formatValueSync(id, args),
+};
