@@ -1659,7 +1659,7 @@ void nsImageFrame::Reflow(nsPresContext* aPresContext, ReflowOutput& aMetrics,
       MaybeDecodeForPredictedSize();
     }
   }
-  FinishAndStoreOverflow(&aMetrics, aReflowInput.mStyleDisplay);
+  FinishAndStoreOverflow(&aMetrics);
 
   
   ReflowChildren(aPresContext, aReflowInput, aMetrics.Size(GetWritingMode()));
