@@ -36,6 +36,7 @@ namespace net {
 
 class nsHttpHandler;
 class ASpdySession;
+class TunnelSetupTransaction;
 
 
 #define NS_HTTPCONNECTION_IID \
@@ -214,6 +215,9 @@ class nsHttpConnection final : public HttpConnectionBase,
   nsresult CreateTunnelStream(nsAHttpTransaction* httpTransaction,
                               HttpConnectionBase** aHttpConnection,
                               bool aIsExtendedCONNECT = false) override;
+  nsresult CreateInnerConnection(
+      TunnelSetupTransaction* aDriver,
+      HttpConnectionBase** aInnerConnection) override;
 
   
   

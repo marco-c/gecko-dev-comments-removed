@@ -5,6 +5,8 @@
 #ifndef HttpConnectionUDP_h_
 #define HttpConnectionUDP_h_
 
+#include <functional>
+
 #include "ARefBase.h"
 #include "Http3Session.h"
 #include "HttpConnectionBase.h"
@@ -32,6 +34,7 @@ namespace net {
 
 class nsHttpHandler;
 class ASpdySession;
+class TunnelSetupTransaction;
 
 
 #define HTTPCONNECTIONUDP_IID \
@@ -108,8 +111,23 @@ class HttpConnectionUDP final : public HttpConnectionBase,
   nsresult CreateTunnelStream(nsAHttpTransaction* httpTransaction,
                               HttpConnectionBase** aHttpConnection,
                               bool aIsExtendedCONNECT = false) override;
+  nsresult CreateInnerConnection(
+      TunnelSetupTransaction* aDriver,
+      HttpConnectionBase** aInnerConnection) override;
+  
+  
+  
+  void BeginTunnelSetup();
 
   void OnConnected();
+  
+  
+  
+  
+  
+  void SetHandshakeDoneCallback(std::function<void()>&& aCallback) {
+    mHandshakeDoneCallback = std::move(aCallback);
+  }
 
   void RekeyAfterHttp3OnlyHandOff(nsHttpConnectionInfo* aConnInfo);
 
@@ -141,6 +159,7 @@ class HttpConnectionUDP final : public HttpConnectionBase,
   bool mIsReused = false;
   bool mLastTransactionExpectedNoContent = false;
   bool mConnected = false;
+  std::function<void()> mHandshakeDoneCallback;
 
   int32_t mPriority = nsISupportsPriority::PRIORITY_NORMAL;
 
