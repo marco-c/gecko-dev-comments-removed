@@ -436,6 +436,8 @@ void nsCanvasFrame::Reflow(nsPresContext* aPresContext,
     }
   }
 
+  const nsSize oldSize = GetSize();
+
   
   
   
@@ -594,7 +596,7 @@ void nsCanvasFrame::Reflow(nsPresContext* aPresContext,
   }
 
   FinishReflowWithAbsoluteFrames(aPresContext, aDesiredSize, aReflowInput,
-                                 aStatus);
+                                 aStatus, Some(oldSize));
 
   NS_FRAME_TRACE_REFLOW_OUT("nsCanvasFrame::Reflow", aStatus);
 }

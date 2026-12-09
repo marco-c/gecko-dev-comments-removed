@@ -275,19 +275,23 @@ class nsContainerFrame : public nsSplittableFrame {
 
 
 
+
+
+
   void ReflowAbsoluteFrames(nsPresContext* aPresContext,
                             ReflowOutput& aDesiredSize,
                             const ReflowInput& aReflowInput,
-                            nsReflowStatus& aStatus);
+                            nsReflowStatus& aStatus,
+                            const Maybe<nsSize>& aOldSize = Nothing());
 
   
 
 
 
-  void FinishReflowWithAbsoluteFrames(nsPresContext* aPresContext,
-                                      ReflowOutput& aDesiredSize,
-                                      const ReflowInput& aReflowInput,
-                                      nsReflowStatus& aStatus);
+  void FinishReflowWithAbsoluteFrames(
+      nsPresContext* aPresContext, ReflowOutput& aDesiredSize,
+      const ReflowInput& aReflowInput, nsReflowStatus& aStatus,
+      const Maybe<nsSize>& aOldSize = Nothing());
 
   
   
