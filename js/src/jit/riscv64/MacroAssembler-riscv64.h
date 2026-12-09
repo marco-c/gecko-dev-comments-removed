@@ -194,11 +194,18 @@ class MacroAssemblerRiscv64 : public Assembler {
   
   BufferOffset ma_liPatchable(Register dest, Imm32 imm);
   BufferOffset ma_liPatchable(Register dest, ImmPtr imm) {
-    return li_ptr(dest, uintptr_t(imm.value));
+    int64_t value = int64_t(uintptr_t(imm.value));
+    if (RVFlags::HasSmallAddressSpace() && IsShortLiPtrImmediate(value)) {
+      return li_ptr_short(dest, value);
+    }
+    return li_ptr(dest, value);
   }
   
   
   BufferOffset ma_liPatchable(Register dest, ImmWord imm) {
+    if (RVFlags::HasSmallAddressSpace() && IsShortLiPtrImmediate(imm.value)) {
+      return li_ptr_short(dest, imm.value);
+    }
     if (IsLiPtrImmediate(imm.value)) {
       return li_ptr(dest, imm.value);
     }

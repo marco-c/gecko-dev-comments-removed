@@ -2505,17 +2505,21 @@ BEGIN_TEST(testAssemblerBuffer_RISCV64_PatchableWord) {
   
   
   
+  
+  bool small = RVFlags::HasSmallAddressSpace();
   CodeOffset placeholder = masm.movWithPatch(ImmWord(uintptr_t(-1)), a0);
   CodeOffset value = masm.movWithPatch(ImmWord(0xfffe'0000'1234'5678), a1);
   CodeOffset end(masm.currentOffset());
   CHECK(!masm.oom());
-  CHECK_EQUAL(value.offset() - placeholder.offset(), size_t(6 * kInstrSize));
+  CHECK_EQUAL(value.offset() - placeholder.offset(),
+              size_t((small ? 4 : 6) * kInstrSize));
   CHECK_EQUAL(end.offset() - value.offset(), size_t(8 * kInstrSize));
 
+  uint64_t pointer = small ? 0x3f'1234'5678 : 0x7fff'1234'5678;
   Instruction* inst = masm.getInstructionAt(BufferOffset(placeholder.offset()));
   CHECK_EQUAL(Assembler::ExtractLoad64Value(inst), uint64_t(-1));
-  Assembler::UpdateLoad64Value(inst, 0x7fff'1234'5678);
-  CHECK_EQUAL(Assembler::ExtractLoad64Value(inst), uint64_t(0x7fff'1234'5678));
+  Assembler::UpdateLoad64Value(inst, pointer);
+  CHECK_EQUAL(Assembler::ExtractLoad64Value(inst), pointer);
   Assembler::UpdateLoad64Value(inst, uint64_t(-1));
   CHECK_EQUAL(Assembler::ExtractLoad64Value(inst), uint64_t(-1));
 
