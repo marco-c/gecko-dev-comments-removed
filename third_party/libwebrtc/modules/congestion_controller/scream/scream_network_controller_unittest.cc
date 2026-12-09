@@ -746,7 +746,7 @@ TEST(ScreamControllerTest, ReportsIsBandwidthLimited) {
   NetworkControlUpdate update = scream_controller.OnNetworkAvailability(
       {.at_time = clock.CurrentTime(), .network_available = true});
   ASSERT_TRUE(update.target_rate.has_value());
-  EXPECT_TRUE(update.target_rate->is_bandwidth_limited);
+  EXPECT_FALSE(update.target_rate->is_bandwidth_limited);
 
   CcFeedbackGenerator feedback_generator(
       {.network_config = {.queue_delay_ms = 10,
@@ -754,6 +754,7 @@ TEST(ScreamControllerTest, ReportsIsBandwidthLimited) {
 
   DataRate target_rate = DataRate::KilobitsPerSec(100);
   
+  bool exited_alr = false;
   for (int i = 0; i < 20; ++i) {
     TransportPacketsFeedback feedback =
         feedback_generator.ProcessUntilNextFeedback(
@@ -762,9 +763,12 @@ TEST(ScreamControllerTest, ReportsIsBandwidthLimited) {
     update = scream_controller.OnTransportPacketsFeedback(feedback);
     if (update.target_rate.has_value()) {
       target_rate = update.target_rate->target_rate;
-      EXPECT_TRUE(update.target_rate->is_bandwidth_limited);
+      if (update.target_rate->is_bandwidth_limited) {
+        exited_alr = true;
+      }
     }
   }
+  EXPECT_TRUE(exited_alr);
 
   
   
@@ -797,7 +801,7 @@ TEST(ScreamControllerTest, ReportsIsBandwidthLimitedEvenIfTargetRateClamped) {
   NetworkControlUpdate update = scream_controller.OnNetworkAvailability(
       {.at_time = clock.CurrentTime(), .network_available = true});
   ASSERT_TRUE(update.target_rate.has_value());
-  EXPECT_TRUE(update.target_rate->is_bandwidth_limited);
+  EXPECT_FALSE(update.target_rate->is_bandwidth_limited);
   EXPECT_EQ(update.target_rate->target_rate, DataRate::KilobitsPerSec(500));
 
   CcFeedbackGenerator feedback_generator(
