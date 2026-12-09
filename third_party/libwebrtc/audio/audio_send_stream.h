@@ -211,6 +211,10 @@ class AudioSendStream final : public webrtc::AudioSendStream,
   size_t transport_overhead_per_packet_bytes_
       RTC_GUARDED_BY(network_thread_checker_) = 0;
   
+  
+  size_t sframe_overhead_per_packet_bytes_
+      RTC_GUARDED_BY(network_thread_checker_) = 0;
+  
   size_t overhead_per_packet_ RTC_GUARDED_BY(network_thread_checker_) = 0;
 
   bool registered_with_allocator_ RTC_GUARDED_BY(network_thread_checker_) =
