@@ -12,9 +12,7 @@ use std::io::Write;
 
 
 
-fn read_tls_vec<const WIDTH: u8>(
-    value: &[u8],
-) -> Result<(&[u8], &[u8]), AbridgedError> {
+fn read_tls_vec<const WIDTH: u8>(value: &[u8]) -> Result<(&[u8], &[u8]), AbridgedError> {
     debug_assert!(WIDTH <= 4, "Invalid width specified");
 
     let Some((len_bytes, remainder)) = value.split_at_checked(usize::from(WIDTH)) else {
