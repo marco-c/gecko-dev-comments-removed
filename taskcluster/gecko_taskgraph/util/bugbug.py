@@ -33,10 +33,7 @@ RETRY_INTERVAL = 2
 
 PUSH_SCHEDULES_ENV = "GECKO_BUGBUG_PUSH_SCHEDULES"
 RESULT_POLL_INTERVAL = 0.2  
-
-
-
-SUPPORTED_PROJECTS = frozenset({"autoland", "try"})
+SUPPORTED_PROJECTS = frozenset({"autoland", "try", "firefox-dev"})
 
 
 CT_VERY_LOW = 0.3
