@@ -522,6 +522,9 @@ impl NeqoHttp3Conn {
             && socket.as_ref().map_or(false, |s| !s.may_fragment());
 
         let spurious_recovery = static_prefs::pref!("network.http.http3.spurious_recovery");
+        let max_pto = NonZeroUsize::new(
+            static_prefs::pref!("network.http.http3.max_pto") as usize
+        );
 
         let css_baseline =
             if static_prefs::pref!("network.http.http3.hystart_alternative_css_baseline") {
@@ -547,7 +550,8 @@ impl NeqoHttp3Conn {
             .pacing(pacing_enabled)
             .spurious_recovery(spurious_recovery)
             .abe(static_prefs::pref!("network.http.http3.abe"))
-            .hystart_css_baseline(css_baseline);
+            .hystart_css_baseline(css_baseline)
+            .max_pto(max_pto);
 
         
         if fast_pto > 0 {
@@ -596,12 +600,20 @@ impl NeqoHttp3Conn {
             named_groups.push(nss_rs::TLS_GRP_KEM_MLKEM768X25519);
             additional_shares += 1;
         }
-        named_groups.extend_from_slice(&[
-            nss_rs::TLS_GRP_EC_X25519,
-            nss_rs::TLS_GRP_EC_SECP256R1,
-            nss_rs::TLS_GRP_EC_SECP384R1,
-            nss_rs::TLS_GRP_EC_SECP521R1,
-        ]);
+        if static_prefs::pref!("security.tls.client_hello.send_p384_keyshare") {
+            named_groups.extend_from_slice(&[
+                nss_rs::TLS_GRP_EC_SECP384R1,
+                nss_rs::TLS_GRP_EC_X25519,
+                nss_rs::TLS_GRP_EC_SECP256R1,
+            ]);
+        } else {
+            named_groups.extend_from_slice(&[
+                nss_rs::TLS_GRP_EC_X25519,
+                nss_rs::TLS_GRP_EC_SECP256R1,
+                nss_rs::TLS_GRP_EC_SECP384R1,
+            ]);
+        }
+        named_groups.push(nss_rs::TLS_GRP_EC_SECP521R1);
         
         
         if static_prefs::pref!("security.tls.enable_mlkem1024") {
