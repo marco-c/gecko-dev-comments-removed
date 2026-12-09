@@ -36,10 +36,6 @@ class nsHtml5StringParser : public nsParserBase {
 
   
 
-  
-
-
-
 
 
 
@@ -67,8 +63,7 @@ class nsHtml5StringParser : public nsParserBase {
           aCustomElementRegistry,
       mozilla::dom::Sanitizer* aSanitizer = nullptr,
       nsContentUtils::SanitizerMode aSanitizerMode =
-          nsContentUtils::SanitizerMode::Unsafe,
-      bool aAllowTemplateForPatching = true);
+          nsContentUtils::SanitizerMode::Unsafe);
 
   
 
@@ -80,26 +75,6 @@ class nsHtml5StringParser : public nsParserBase {
                          bool aScriptingEnabledForNoscriptParsing,
                          mozilla::dom::Sanitizer* aSanitizer,
                          nsContentUtils::SanitizerMode aSanitizerMode);
-
-  
-
-  
-
-
-
-
-
-
-  nsresult StartStream(
-      nsIContent* aTargetNode, nsAtom* aContextLocalName,
-      int32_t aContextNamespace, bool aQuirks,
-      mozilla::Maybe<RefPtr<mozilla::dom::CustomElementRegistry>>
-          aCustomElementRegistry,
-      mozilla::dom::Sanitizer* aSanitizer,
-      nsContentUtils::SanitizerMode aSanitizerMode);
-  nsresult WriteStream(const nsAString& aChunk);
-  nsresult FinishStream();
-  void CancelStream();
 
  private:
   virtual ~nsHtml5StringParser();
@@ -131,16 +106,6 @@ class nsHtml5StringParser : public nsParserBase {
 
 
   nsHtml5AtomTable mAtomTable;
-
-  
-
-
-  bool mStreaming = false;
-
-  
-
-
-  bool mStreamLastWasCR = false;
 
   class CacheClearer : public mozilla::Runnable {
    public:

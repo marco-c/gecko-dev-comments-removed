@@ -32,7 +32,6 @@
 #include "mozilla/BasicEvents.h"
 #include "mozilla/CORSMode.h"
 #include "mozilla/CallState.h"
-#include "mozilla/EnumSet.h"
 #include "mozilla/FunctionRef.h"
 #include "mozilla/Maybe.h"
 #include "mozilla/RefPtr.h"
@@ -208,7 +207,6 @@ struct SynthesizeMouseEventOptions;
 struct SynthesizeTouchEventData;
 struct SynthesizeTouchEventOptions;
 class TrustedHTMLOrString;
-class WritableStream;
 class VoidFunction;
 class WindowContext;
 class WorkerPrivate;
@@ -2060,65 +2058,18 @@ class nsContentUtils {
           aCustomElementRegistry,
       mozilla::ErrorResult& aRv);
 
-  
-
-
-
-
-  enum class HTMLInsertMode : uint8_t { ReplaceAll, Insert, ReplaceChild };
-
   static void SetHTML(mozilla::dom::FragmentOrElement* aTarget,
                       Element* aContext, const nsAString& aHTML,
                       const mozilla::dom::SetHTMLOptions& aOptions,
-                      mozilla::ErrorResult& aError,
-                      HTMLInsertMode aInsertMode = HTMLInsertMode::ReplaceAll,
-                      nsINode* aReferenceChild = nullptr);
-
-  
-
-
-
-
+                      mozilla::ErrorResult& aError);
 
   MOZ_CAN_RUN_SCRIPT
-  static const nsAString* GetCompliantHTMLForInsertion(
-      const mozilla::dom::TrustedHTMLOrString& aSource, const nsAString& aSink,
-      const nsINode& aNode, nsIPrincipal* aSubjectPrincipal,
-      mozilla::Maybe<nsAutoString>& aResultHolder,
-      mozilla::ErrorResult& aError);
-
-  
-
-
-
-  MOZ_CAN_RUN_SCRIPT
-  static void SetHTMLUnsafe(
-      mozilla::dom::FragmentOrElement* aTarget, Element* aContext,
-      const nsAString& aHTML,
-      const mozilla::dom::SetHTMLUnsafeOptions& aOptions,
-      mozilla::ErrorResult& aError,
-      HTMLInsertMode aInsertMode = HTMLInsertMode::ReplaceAll,
-      nsINode* aReferenceChild = nullptr);
-
-  
-
-
-
-
-
-  static mozilla::dom::FragmentOrElement* GetParentForHTMLInsertion(
-      nsINode* aNode, mozilla::ErrorResult& aError);
-
-  
-
-
-
-
-
-  static already_AddRefed<mozilla::dom::WritableStream> StreamAppendHTMLUnsafe(
-      mozilla::dom::FragmentOrElement* aTarget, Element* aContext,
-      const mozilla::dom::SetHTMLUnsafeOptions& aOptions,
-      mozilla::ErrorResult& aError);
+  static void SetHTMLUnsafe(mozilla::dom::FragmentOrElement* aTarget,
+                            Element* aContext,
+                            const mozilla::dom::TrustedHTMLOrString& aSource,
+                            const mozilla::dom::SetHTMLUnsafeOptions& aOptions,
+                            bool aIsShadowRoot, nsIPrincipal* aSubjectPrincipal,
+                            mozilla::ErrorResult& aError);
 
   
   
@@ -2128,21 +2079,6 @@ class nsContentUtils {
   
   
   static const int32_t kParseFragmentNoSanitization = -2;
-
-  enum class FragmentParseFlag : uint8_t {
-    
-    Quirks,
-    
-    
-    
-    PreventScriptExecution,
-    
-    SanitizerSafe,
-    
-    
-    SuppressTemplateForPatching,
-  };
-  using FragmentParseFlags = mozilla::EnumSet<FragmentParseFlag>;
 
   
 
@@ -2194,10 +2130,13 @@ class nsContentUtils {
 
 
 
+
+
+
   static nsresult ParseFragmentHTML(
       const nsAString& aSourceBuffer, nsIContent* aTargetNode,
-      nsAtom* aContextLocalName, int32_t aContextNamespace,
-      FragmentParseFlags aParseFlags, int32_t aFlags,
+      nsAtom* aContextLocalName, int32_t aContextNamespace, bool aQuirks,
+      bool aPreventScriptExecution, int32_t aFlags,
       mozilla::Maybe<RefPtr<mozilla::dom::CustomElementRegistry>>
           aCustomElementRegistry,
       mozilla::dom::Sanitizer* aSanitizer = nullptr,
@@ -3021,21 +2960,6 @@ class nsContentUtils {
 
   static bool GetPseudoAttributeValue(const nsString& aSource, nsAtom* aName,
                                       nsAString& aValue);
-
-  
-
-
-
-
-
-
-
-
-
-
-  static bool GetProcessingInstructionAttribute(const nsString& aSource,
-                                                nsAtom* aName,
-                                                nsAString& aValue);
 
   
 
