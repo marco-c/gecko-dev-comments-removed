@@ -6,7 +6,6 @@
 
 
 
-
 #ifndef XZ_STREAM_H
 #define XZ_STREAM_H
 

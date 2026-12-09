@@ -7,7 +7,6 @@
 
 
 
-
 #ifndef XZ_H
 #define XZ_H
 
@@ -215,7 +214,49 @@ XZ_EXTERN struct xz_dec *xz_dec_init(enum xz_mode mode, uint32_t dict_max);
 
 
 
+
+
+
+
+
 XZ_EXTERN enum xz_ret xz_dec_run(struct xz_dec *s, struct xz_buf *b);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+XZ_EXTERN enum xz_ret xz_dec_catrun(struct xz_dec *s, struct xz_buf *b,
+				    int finish);
 
 
 
@@ -236,6 +277,109 @@ XZ_EXTERN void xz_dec_reset(struct xz_dec *s);
 
 
 XZ_EXTERN void xz_dec_end(struct xz_dec *s);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+struct xz_dec_microlzma;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+XZ_EXTERN struct xz_dec_microlzma *xz_dec_microlzma_alloc(enum xz_mode mode,
+							  uint32_t dict_size);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+XZ_EXTERN void xz_dec_microlzma_reset(struct xz_dec_microlzma *s,
+				      uint32_t comp_size, uint32_t uncomp_size,
+				      int uncomp_size_is_exact);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+XZ_EXTERN enum xz_ret xz_dec_microlzma_run(struct xz_dec_microlzma *s,
+					   struct xz_buf *b);
+
+
+
+
+
+
+XZ_EXTERN void xz_dec_microlzma_end(struct xz_dec_microlzma *s);
 
 
 
