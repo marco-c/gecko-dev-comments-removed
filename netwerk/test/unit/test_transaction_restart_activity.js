@@ -43,25 +43,13 @@ add_setup(async function () {
 
   
   
-  
   await server.registerPathHandler("/drop-pooled", (req, resp) => {
-    if (global.droppedPooled) {
+    if (global.pendingDrop) {
       resp.writeHead(200, { "Content-Type": "text/plain" });
       resp.end("ok");
       return;
     }
-    global.droppedPooled = true;
-    
-    
-    setTimeout(() => {
-      if (global.heldResponse) {
-        global.heldResponse.writeHead(200, { "Content-Type": "text/plain" });
-        global.heldResponse.end("held");
-        global.heldResponse = null;
-      }
-      setTimeout(() => resp.socket.destroy(), 200);
-    }, 300);
-    
+    global.pendingDrop = resp;
   });
 
   h2Server = new NodeHTTP2Server();
@@ -133,30 +121,52 @@ async function transactionActivity(uri, until) {
   return sequence;
 }
 
-add_task(async function test_restart_onto_pooled_connection_clears_timings() {
-  const held = openChannel(
-    `https://foo.example.com:${server.port()}/hold`
-  ).done;
+function idleConnectionCount(host, port) {
+  let dashboard = Cc["@mozilla.org/network/dashboard;1"].getService(
+    Ci.nsIDashboard
+  );
+  return new Promise(resolve =>
+    dashboard.requestHttpConnections(data => {
+      let conn = data.connections.find(c => c.host == host && c.port == port);
+      resolve(conn ? conn.idle.length : 0);
+    })
+  );
+}
 
-  
-  
+add_task(async function test_restart_onto_pooled_connection_clears_timings() {
+  const held = openChannel(`https://foo.example.com:${server.port()}/hold`);
   await TestUtils.waitForCondition(
     async () => (await server.execute("!!global.heldResponse")) === true,
     "/hold is occupying a connection"
   );
 
-  
-  
-  
-  const openedAt = Date.now() * 1000;
-  const AFTER_DROP_US = 400_000;
-
   const { chan, done } = openChannel(
     `https://foo.example.com:${server.port()}/drop-pooled`
   );
   const timedChannel = chan.QueryInterface(Ci.nsITimedChannel);
+  await TestUtils.waitForCondition(
+    async () => (await server.execute("!!global.pendingDrop")) === true,
+    "/drop-pooled is waiting on a second connection"
+  );
+
+  await server.execute(`
+    global.heldResponse.writeHead(200, { "Content-Type": "text/plain" });
+    global.heldResponse.end("held");
+    null;
+  `);
+  await held.done;
+
+  
+  
+  
+  await TestUtils.waitForCondition(
+    async () =>
+      (await idleConnectionCount("foo.example.com", server.port())) > 0,
+    "/hold's connection is idle in the pool"
+  );
+
+  await server.execute("global.pendingDrop.socket.destroy(); null;");
   const [, buffer] = await done;
-  await held;
 
   info(
     `connectStart=${timedChannel.connectStartTime} ` +
@@ -168,23 +178,22 @@ add_task(async function test_restart_onto_pooled_connection_clears_timings() {
 
   
   
-  Assert.greaterOrEqual(
+  
+  const heldEnd = held.chan.QueryInterface(Ci.nsITimedChannel).responseEndTime;
+  Assert.greater(
     timedChannel.requestStartTime,
-    openedAt + AFTER_DROP_US,
+    heldEnd,
     `requestStart (${timedChannel.requestStartTime}) is the retry's, not the ` +
       `failed attempt's`
   );
 
   
   
-  
-  
   for (const field of ["connectStartTime", "domainLookupStartTime"]) {
-    const value = timedChannel[field];
-    Assert.ok(
-      value === 0 || value >= openedAt + AFTER_DROP_US,
-      `${field} (${value}) is not left over from the failed attempt, ` +
-        `which connected around ${openedAt} and was dropped 500ms later`
+    Assert.equal(
+      timedChannel[field],
+      0,
+      `${field} is not left over from the failed attempt`
     );
   }
 });
