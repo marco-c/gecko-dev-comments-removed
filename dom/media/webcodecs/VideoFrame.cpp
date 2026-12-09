@@ -1029,13 +1029,6 @@ static Result<RefPtr<VideoFrame>, MediaResult> CreateVideoFrameFromBuffer(
   Maybe<gfx::IntSize> displaySize = std::get<2>(init);
 
   VideoFrame::Format format(aInit.mFormat);
-  
-  
-  
-  if (!format.IsValidSize(codedSize)) {
-    return Err(MediaResult(NS_ERROR_INVALID_ARG,
-                           "coded width and/or height is invalid"_ns));
-  }
 
   gfx::IntRect parsedRect = MOZ_TRY(ParseVisibleRect(
       gfx::IntRect({0, 0}, codedSize), visibleRect, codedSize, format));
@@ -2448,6 +2441,9 @@ void VideoFrame::CloseIfNeeded() {
 
 
 
+
+
+
 VideoFrame::Format::Format(const VideoPixelFormat& aFormat)
     : mFormat(aFormat) {}
 
@@ -2684,39 +2680,6 @@ gfx::IntSize VideoFrame::Format::SampleSize(const Plane& aPlane) const {
   }
   MOZ_ASSERT_UNREACHABLE("invalid plane");
   return {0, 0};
-}
-
-bool VideoFrame::Format::IsValidSize(const gfx::IntSize& aSize) const {
-  switch (mFormat) {
-    case VideoPixelFormat::I420:
-    case VideoPixelFormat::I420P10:
-    case VideoPixelFormat::I420P12:
-    case VideoPixelFormat::I420A:
-    case VideoPixelFormat::I420AP10:
-    case VideoPixelFormat::I420AP12:
-    case VideoPixelFormat::NV12:
-      return (aSize.Width() % 2 == 0) && (aSize.Height() % 2 == 0);
-    case VideoPixelFormat::I422:
-    case VideoPixelFormat::I422P10:
-    case VideoPixelFormat::I422P12:
-    case VideoPixelFormat::I422A:
-    case VideoPixelFormat::I422AP10:
-    case VideoPixelFormat::I422AP12:
-      return aSize.Height() % 2 == 0;
-    case VideoPixelFormat::I444:
-    case VideoPixelFormat::I444P10:
-    case VideoPixelFormat::I444P12:
-    case VideoPixelFormat::I444A:
-    case VideoPixelFormat::I444AP10:
-    case VideoPixelFormat::I444AP12:
-    case VideoPixelFormat::RGBA:
-    case VideoPixelFormat::RGBX:
-    case VideoPixelFormat::BGRA:
-    case VideoPixelFormat::BGRX:
-      return true;
-  }
-  MOZ_ASSERT_UNREACHABLE("unsupported format");
-  return false;
 }
 
 bool VideoFrame::Format::IsYUV() const { return IsYUVFormat(mFormat); }
