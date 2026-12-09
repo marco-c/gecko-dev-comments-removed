@@ -2,35 +2,40 @@
 
 
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <random>
+#include <vector>
+
 #include "SkConvolver.h"
 #include "gtest/gtest.h"
+#include "mozilla/LSX.h"
 #include "mozilla/SSE.h"
-
-
-
-#if defined(MOZILLA_MAY_SUPPORT_SSE2)
-
-#  include <algorithm>
-#  include <array>
-#  include <cstdint>
-#  include <functional>
-#  include <random>
-#  include <vector>
 
 using skia::SkConvolutionFilter1D;
 
 
 
 namespace skia {
+#if defined(MOZILLA_MAY_SUPPORT_SSE2)
 void convolve_horizontally_sse2(const unsigned char* srcData,
                                 const SkConvolutionFilter1D& filter,
                                 unsigned char* outRow, bool hasAlpha);
 void convolve_horizontally_avx2(const unsigned char* srcData,
                                 const SkConvolutionFilter1D& filter,
                                 unsigned char* outRow, bool hasAlpha);
+#elif defined(MOZILLA_MAY_SUPPORT_LSX)
+void convolve_horizontally_lsx(const unsigned char* srcData,
+                               const SkConvolutionFilter1D& filter,
+                               unsigned char* outRow, bool hasAlpha);
+#endif
 }  
 
 namespace {
+
+#if defined(MOZILLA_MAY_SUPPORT_SSE2) || defined(MOZILLA_MAY_SUPPORT_LSX)
 
 
 
@@ -93,7 +98,12 @@ std::vector<uint8_t> RandomPixels(int aNumPixels, std::mt19937& aRng) {
   return buf;
 }
 
+#endif 
+
+
 }  
+
+#if defined(MOZILLA_MAY_SUPPORT_SSE2)
 
 
 
@@ -142,4 +152,41 @@ TEST(Moz2D, ConvolveHorizontallySIMDMatchesReference)
   }
 }
 
-#endif  
+#elif defined(MOZILLA_MAY_SUPPORT_LSX)
+
+
+
+TEST(Moz2D, ConvolveHorizontallySIMDMatchesReference)
+{
+  std::mt19937 rng(0x5eed5eed);
+
+  const std::vector<std::function<int(int)>> lengthFns = {
+      [](int) { return 1; },  [](int) { return 2; },
+      [](int) { return 3; },  [](int) { return 7; },
+      [](int) { return 8; },  [](int) { return 9; },
+      [](int) { return 12; }, [](int) { return 15; },
+      [](int) { return 16; }, [](int) { return 17; },
+      [](int) { return 24; }, [](int x) { return 1 + (x % 23); },
+  };
+
+  constexpr int kNumValues = 41;
+  constexpr size_t kOutBytes = size_t(kNumValues) * 4;
+
+  for (const auto& lengthFor : lengthFns) {
+    int srcWidth = 0;
+    SkConvolutionFilter1D filter;
+    BuildFilter(filter, kNumValues, lengthFor, rng, &srcWidth);
+    std::vector<uint8_t> src = RandomPixels(srcWidth, rng);
+
+    std::array<uint8_t, kOutBytes> ref{};
+    ConvolveHorizontallyReference(src.data(), filter, ref.data());
+
+    std::array<uint8_t, kOutBytes> outLsx;
+    outLsx.fill(0xEF);
+    skia::convolve_horizontally_lsx(src.data(), filter, outLsx.data(),
+                                     true);
+    EXPECT_EQ(ref, outLsx);
+  }
+}
+
+#endif
