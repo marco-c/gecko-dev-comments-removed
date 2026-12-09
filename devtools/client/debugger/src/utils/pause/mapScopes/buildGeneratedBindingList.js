@@ -10,7 +10,8 @@ import { getOptimizedOutGrip } from "./optimizedOut";
 export function buildGeneratedBindingList(
   scopes,
   generatedAstScopes,
-  thisBinding
+  thisBinding,
+  frame
 ) {
   
   
@@ -92,8 +93,11 @@ export function buildGeneratedBindingList(
               name,
               loc,
               desc: async () => {
-                const objectFront =
-                  clientCommands.createObjectFront(globalGrip);
+                const objectFront = clientCommands.createObjectFront(
+                  globalGrip,
+                  frame.targetFront,
+                  frame
+                );
                 return (await objectFront.getProperty(name)).descriptor;
               },
             });

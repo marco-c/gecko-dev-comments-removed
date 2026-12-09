@@ -49,7 +49,7 @@ loader.lazyRequireGetter(
 );
 
 const logger = console.createInstance({
-  prefix: "devtools_rdp",
+  logModule: "devtools_rdp",
   maxLogLevel: "Warn",
 });
 
@@ -897,12 +897,13 @@ class DevToolsClient extends EventEmitter {
 
 
 
-  createObjectFront(grip, threadFront, parentFront) {
-    if (!parentFront) {
-      parentFront = threadFront;
-    }
 
-    return new ObjectFront(this, threadFront.targetFront, parentFront, grip);
+  createObjectFront(grip, targetFront, frame) {
+    const { threadFront } = targetFront;
+    const parentFront = frame
+      ? threadFront.getActorByID(frame.id)
+      : threadFront;
+    return new ObjectFront(this, targetFront, parentFront, grip);
   }
 
   get transport() {
