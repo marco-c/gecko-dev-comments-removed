@@ -53,7 +53,6 @@ struct RendererStats;
 namespace layers {
 
 class APZCTreeManager;
-class APZCTreeManagerParent;
 class APZSampler;
 class APZTestData;
 class APZUpdater;
@@ -398,8 +397,6 @@ class CompositorBridgeParent final : public CompositorBridgeParentBase {
 
   static void DisconnectWrBridge(WebRenderBridgeParent* aWrBridge);
 
-  static void DisconnectApzcTreeManager(APZCTreeManagerParent* aTreeManager);
-
   
 
 
@@ -432,7 +429,6 @@ class CompositorBridgeParent final : public CompositorBridgeParentBase {
     
     
     LayersId mEmbedderLayersId;
-    RefPtr<APZCTreeManagerParent> mApzcTreeManagerParent;
     
     
     
@@ -540,12 +536,6 @@ class CompositorBridgeParent final : public CompositorBridgeParentBase {
   already_AddRefed<PAPZCTreeManagerParent> AllocPAPZCTreeManagerParent(
       const LayersId& aLayersId) override;
 
-  
-  
-  already_AddRefed<APZCTreeManagerParent> AllocateAPZCTreeManagerParent(
-      const StaticMonitorAutoLock& aProofOfLayerTreeStateLock,
-      const LayersId& aLayersId, LayerTreeState& aLayerTreeStateToUpdate);
-
   static void SetAPZBridgeParent(const LayersId& aLayersId,
                                  RefPtr<APZBridgeParent>&& aApzBridgeParent);
 
@@ -584,6 +574,18 @@ class CompositorBridgeParent final : public CompositorBridgeParentBase {
 
   static already_AddRefed<IAPZCTreeManager> GetAPZCTreeManager(
       LayersId aLayersId);
+
+  
+
+
+
+
+
+
+
+  static bool GetAPZCTreeManagerAndUpdater(LayersId aLayersId,
+                                           RefPtr<IAPZCTreeManager>& aManager,
+                                           RefPtr<APZUpdater>& aUpdater);
 
   WebRenderBridgeParent* GetWrBridge() { return mWrBridge; }
 

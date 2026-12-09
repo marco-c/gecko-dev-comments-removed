@@ -6,7 +6,6 @@
 
 #include <stdint.h>  
 
-#include "apz/src/APZCTreeManager.h"  
 #include "gfxUtils.h"
 #ifdef XP_WIN
 #  include "mozilla/gfx/DeviceManagerDx.h"  
@@ -17,7 +16,6 @@
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/StaticPtr.h"
 #include "mozilla/layers/APZCTreeManagerParent.h"  
-#include "mozilla/layers/APZUpdater.h"             
 #include "mozilla/layers/AnimationHelper.h"  
 #include "mozilla/layers/AsyncImagePipelineManager.h"
 #include "mozilla/layers/CompositorManagerParent.h"
@@ -62,6 +60,8 @@ ContentCompositorBridgeParent::AllocPAPZCTreeManagerParent(
   return CompositorBridgeParent::WithIndirectLayerTreesLock(
       [&](const StaticMonitorAutoLock& aProofOfLock)
           -> already_AddRefed<PAPZCTreeManagerParent> {
+        MOZ_ASSERT(CompositorThreadHolder::IsInCompositorThread());
+
         CompositorBridgeParent::LayerTreeState& state =
             CompositorBridgeParent::EnsureLayerTreeStateUnderLock(aLayersId,
                                                                   aProofOfLock);
@@ -69,30 +69,11 @@ ContentCompositorBridgeParent::AllocPAPZCTreeManagerParent(
         
         
         
-        if (!state.mParent) {
-          LAYERTREE_LOG(
-              "Layer tree {:x} for content {} has no parent compositor, "
-              "using a dummy APZ tree manager",
-              aLayersId, GetContentId());
-          
-          
-          LayersId dummyId{0};
-          const bool connectedToWebRender = false;
-          RefPtr<APZCTreeManager> temp = APZCTreeManager::Create(dummyId);
-          RefPtr tempUpdater =
-              MakeRefPtr<APZUpdater>(temp, connectedToWebRender);
-          tempUpdater->ClearTree(dummyId);
-          return MakeAndAddRef<APZCTreeManagerParent>(aLayersId, temp,
-                                                      tempUpdater);
-        }
-
-        
-        if (!state.mParent->GetOptions().UseAPZ()) {
+        if (state.mParent && !state.mParent->GetOptions().UseAPZ()) {
           return nullptr;
         }
 
-        return state.mParent->AllocateAPZCTreeManagerParent(aProofOfLock,
-                                                            aLayersId, state);
+        return MakeAndAddRef<APZCTreeManagerParent>();
       });
 }
 
@@ -118,14 +99,6 @@ already_AddRefed<PAPZParent> ContentCompositorBridgeParent::AllocPAPZParent(
         
         previousController = std::move(state.mController);
         state.mController = controller;
-
-        
-        
-        
-        
-        if (state.mApzcTreeManagerParent) {
-          controller->SetAPZCTreeManagerParent(state.mApzcTreeManagerParent);
-        }
       });
 
   if (previousController) {
