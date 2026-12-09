@@ -11,9 +11,11 @@
 #include "modules/remote_bitrate_estimator/congestion_control_feedback_tracker.h"
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "api/transport/ecn_marking.h"
+#include "api/units/data_size.h"
 #include "api/units/time_delta.h"
 #include "api/units/timestamp.h"
 #include "modules/rtp_rtcp/source/rtcp_packet/congestion_control_feedback.h"
@@ -31,6 +33,7 @@ using ::testing::Ge;
 using ::testing::IsEmpty;
 using ::testing::IsFalse;
 using ::testing::IsTrue;
+using ::testing::Optional;
 using ::testing::Property;
 using ::testing::SizeIs;
 using PacketInfo = ::webrtc::rtcp::CongestionControlFeedback::PacketInfo;
@@ -55,9 +58,10 @@ TEST(CongestionControlFeedbackTrackerTest,
   RtpPacketReceived packet_2 =
       CreatePacket(Timestamp::Millis(125), 1);
 
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(packet_1);
-  tracker.ReceivedPacket(packet_2);
+  tracker.ReceivedPacket(packet_1, remaining_size);
+  tracker.ReceivedPacket(packet_2, remaining_size);
 
   Timestamp feedback_time = Timestamp::Millis(567);
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
@@ -90,10 +94,11 @@ TEST(CongestionControlFeedbackTrackerTest,
   RtpPacketReceived packet_3 = CreatePacket(
       Timestamp::Millis(126), 1, EcnMarking::kEct1);
 
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(packet_1);
-  tracker.ReceivedPacket(packet_2);
-  tracker.ReceivedPacket(packet_3);
+  tracker.ReceivedPacket(packet_1, remaining_size);
+  tracker.ReceivedPacket(packet_2, remaining_size);
+  tracker.ReceivedPacket(packet_3, remaining_size);
 
   Timestamp feedback_time = Timestamp::Millis(567);
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
@@ -112,13 +117,15 @@ TEST(CongestionControlFeedbackTrackerTest,
 TEST(CongestionControlFeedbackTrackerTest,
      ReportsFirstArrivalTimeButEcnFromCeWhenReceivedBetweenFeedback) {
   using enum EcnMarking;
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
 
   RtpPacketReceived packet = CreatePacket(
       Timestamp::Millis(123), 1, kEct1);
-  tracker.ReceivedPacket(packet);
+  tracker.ReceivedPacket(packet, remaining_size);
   tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(123),
-                                      2, kEct1));
+                                      2, kEct1),
+                         remaining_size);
 
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   Timestamp feedback_time1 = Timestamp::Millis(567);
@@ -130,8 +137,10 @@ TEST(CongestionControlFeedbackTrackerTest,
                              Field(&PacketInfo::ecn, kEct1))));
 
   
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(600), 1, kCe));
+  tracker.ReceivedPacket(
+      CreatePacket(
+          Timestamp::Millis(600), 1, kCe),
+      remaining_size);
 
   
   
@@ -153,9 +162,10 @@ TEST(CongestionControlFeedbackTrackerTest,
   RtpPacketReceived packet_2 = CreatePacket(
       Timestamp::Millis(125), 3);
 
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(packet_1);
-  tracker.ReceivedPacket(packet_2);
+  tracker.ReceivedPacket(packet_1, remaining_size);
+  tracker.ReceivedPacket(packet_2, remaining_size);
 
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   Timestamp feedback_time = Timestamp::Millis(567);
@@ -178,8 +188,9 @@ TEST(CongestionControlFeedbackTrackerTest,
   RtpPacketReceived packet_2 = CreatePacket(
       Timestamp::Millis(125), 3);
 
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(packet_1);
+  tracker.ReceivedPacket(packet_1, remaining_size);
 
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   Timestamp feedback_time = Timestamp::Millis(567);
@@ -191,7 +202,7 @@ TEST(CongestionControlFeedbackTrackerTest,
 
   feedback_info.clear();
   feedback_time = Timestamp::Millis(678);
-  tracker.ReceivedPacket(packet_2);
+  tracker.ReceivedPacket(packet_2, remaining_size);
   tracker.AddPacketsToFeedback(feedback_time, feedback_info);
   ASSERT_THAT(feedback_info, SizeIs(2));
   EXPECT_THAT(feedback_info[0].sequence_number, 2);
@@ -210,8 +221,9 @@ TEST(CongestionControlFeedbackTrackerTest,
   RtpPacketReceived packet_3 = CreatePacket(
       Timestamp::Millis(125), 3);
 
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(packet_1);
+  tracker.ReceivedPacket(packet_1, remaining_size);
 
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   Timestamp feedback_time = Timestamp::Millis(567);
@@ -223,8 +235,8 @@ TEST(CongestionControlFeedbackTrackerTest,
 
   feedback_info.clear();
   feedback_time = Timestamp::Millis(678);
-  tracker.ReceivedPacket(packet_2);
-  tracker.ReceivedPacket(packet_3);
+  tracker.ReceivedPacket(packet_2, remaining_size);
+  tracker.ReceivedPacket(packet_3, remaining_size);
   tracker.AddPacketsToFeedback(feedback_time, feedback_info);
   ASSERT_THAT(feedback_info, SizeIs(3));
   EXPECT_THAT(feedback_info[0].sequence_number, 1);
@@ -240,13 +252,16 @@ TEST(CongestionControlFeedbackTrackerTest,
 
 TEST(CongestionControlFeedbackTrackerTest,
      IgnoresPacketsReceivedWithTooSmallSequenceNumber) {
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(125), 1065));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(125), 1065),
+      remaining_size);
   
   
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(130), 1000));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(130), 1000),
+      remaining_size);
 
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   tracker.AddPacketsToFeedback(Timestamp::Millis(135), feedback_info);
@@ -257,11 +272,14 @@ TEST(CongestionControlFeedbackTrackerTest,
 
 TEST(CongestionControlFeedbackTrackerTest,
      CreatesFeedbackForPacketsReceivedWithSmallPositiveJumpInSequenceNumber) {
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(125), 1'000));
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(130), 1'200));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(125), 1'000),
+      remaining_size);
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(130), 1'200),
+      remaining_size);
 
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   tracker.AddPacketsToFeedback(Timestamp::Millis(135), feedback_info);
@@ -273,11 +291,14 @@ TEST(CongestionControlFeedbackTrackerTest,
 
 TEST(CongestionControlFeedbackTrackerTest,
      IgnoresPacketsReceivedWithLargePositiveJumpInSequenceNumber) {
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(125), 1'000));
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(130), 20'000));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(125), 1'000),
+      remaining_size);
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(130), 20'000),
+      remaining_size);
 
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   tracker.AddPacketsToFeedback(Timestamp::Millis(135), feedback_info);
@@ -288,12 +309,15 @@ TEST(CongestionControlFeedbackTrackerTest,
 
 TEST(CongestionControlFeedbackTrackerTest,
      ResumeProducingReportsAfterBackwardSequenceNumberJump) {
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(130), 10'000));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(130), 10'000),
+      remaining_size);
 
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(140), 1000));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(140), 1000),
+      remaining_size);
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   tracker.AddPacketsToFeedback(Timestamp::Millis(150), feedback_info);
   
@@ -303,18 +327,22 @@ TEST(CongestionControlFeedbackTrackerTest,
   
   
   feedback_info = {};
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(160), 1001));
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(170), 1002));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(160), 1001),
+      remaining_size);
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(170), 1002),
+      remaining_size);
   tracker.AddPacketsToFeedback(Timestamp::Millis(180), feedback_info);
   
   
 
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(180), 1003));
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(190), 1004));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(180), 1003),
+      remaining_size);
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(190), 1004),
+      remaining_size);
   tracker.AddPacketsToFeedback(Timestamp::Millis(200), feedback_info);
 
   ASSERT_THAT(feedback_info, Not(IsEmpty()));
@@ -323,12 +351,15 @@ TEST(CongestionControlFeedbackTrackerTest,
 
 TEST(CongestionControlFeedbackTrackerTest,
      ResumeProducingReportsAfterForwardSequenceNumberJump) {
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(130), 1'000));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(130), 1'000),
+      remaining_size);
 
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(140), 20'000));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(140), 20'000),
+      remaining_size);
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   tracker.AddPacketsToFeedback(Timestamp::Millis(150), feedback_info);
   
@@ -338,18 +369,22 @@ TEST(CongestionControlFeedbackTrackerTest,
   
   
   feedback_info = {};
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(160), 20'001));
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(170), 20'002));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(160), 20'001),
+      remaining_size);
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(170), 20'002),
+      remaining_size);
   tracker.AddPacketsToFeedback(Timestamp::Millis(180), feedback_info);
   
   
 
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(180), 20'003));
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(190), 20'004));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(180), 20'003),
+      remaining_size);
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(190), 20'004),
+      remaining_size);
   tracker.AddPacketsToFeedback(Timestamp::Millis(200), feedback_info);
 
   ASSERT_THAT(feedback_info, Not(IsEmpty()));
@@ -358,9 +393,11 @@ TEST(CongestionControlFeedbackTrackerTest,
 
 TEST(CongestionControlFeedbackTrackerTest,
      DoesntResetStateOnPeriodsOfInactivity) {
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(130), 1'000));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(130), 1'000),
+      remaining_size);
 
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   tracker.AddPacketsToFeedback(Timestamp::Millis(140), feedback_info);
@@ -373,8 +410,9 @@ TEST(CongestionControlFeedbackTrackerTest,
   tracker.AddPacketsToFeedback(Timestamp::Millis(160), feedback_info);
   EXPECT_THAT(feedback_info, IsEmpty());
 
-  tracker.ReceivedPacket(CreatePacket(
-      Timestamp::Millis(170), 998));
+  tracker.ReceivedPacket(
+      CreatePacket(Timestamp::Millis(170), 998),
+      remaining_size);
   tracker.AddPacketsToFeedback(Timestamp::Millis(180), feedback_info);
   ASSERT_THAT(feedback_info, SizeIs(3));
   EXPECT_EQ(feedback_info[0].sequence_number, 998);
@@ -383,9 +421,12 @@ TEST(CongestionControlFeedbackTrackerTest,
 
 TEST(CongestionControlFeedbackTrackerTest,
      AccumulatesTotalNumberOfReportedLostPackets) {
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1));
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(110), 5));
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1),
+                         remaining_size);
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(110), 5),
+                         remaining_size);
 
   
   EXPECT_EQ(tracker.GetStats().num_packets_reported_lost, 0);
@@ -394,16 +435,20 @@ TEST(CongestionControlFeedbackTrackerTest,
   tracker.AddPacketsToFeedback(Timestamp::Millis(120), feedback_info);
   EXPECT_EQ(tracker.GetStats().num_packets_reported_lost, 3);  
 
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(130), 8));
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(130), 8),
+                         remaining_size);
   tracker.AddPacketsToFeedback(Timestamp::Millis(140), feedback_info);
   EXPECT_EQ(tracker.GetStats().num_packets_reported_lost, 5);  
 }
 
 TEST(CongestionControlFeedbackTrackerTest,
      RecoveredPacketsDoesntDecreaseNumberOfLostPackets) {
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1));
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(110), 5));
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1),
+                         remaining_size);
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(110), 5),
+                         remaining_size);
 
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   tracker.AddPacketsToFeedback(Timestamp::Millis(120), feedback_info);
@@ -411,22 +456,27 @@ TEST(CongestionControlFeedbackTrackerTest,
 
   
   
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(130), 4));
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(130), 4),
+                         remaining_size);
   tracker.AddPacketsToFeedback(Timestamp::Millis(140), feedback_info);
   EXPECT_EQ(tracker.GetStats().num_packets_reported_lost, 3);
   EXPECT_EQ(tracker.GetStats().num_packets_reported_recovered, 1);
 }
 
 TEST(CongestionControlFeedbackTrackerTest, CountsOncePacketReportedLostTwice) {
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1));
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(110), 5));
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1),
+                         remaining_size);
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(110), 5),
+                         remaining_size);
 
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   tracker.AddPacketsToFeedback(Timestamp::Millis(120), feedback_info);
   EXPECT_EQ(tracker.GetStats().num_packets_reported_lost, 3);  
 
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(130), 2));
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(130), 2),
+                         remaining_size);
   feedback_info = {};
   tracker.AddPacketsToFeedback(Timestamp::Millis(140), feedback_info);
   
@@ -442,9 +492,12 @@ TEST(CongestionControlFeedbackTrackerTest, CountsOncePacketReportedLostTwice) {
 
 TEST(CongestionControlFeedbackTrackerTest,
      AccumulatesTotalNumberOfReportedRecoveredPackets) {
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1));
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(110), 5));
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1),
+                         remaining_size);
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(110), 5),
+                         remaining_size);
 
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   tracker.AddPacketsToFeedback(Timestamp::Millis(120), feedback_info);
@@ -452,7 +505,8 @@ TEST(CongestionControlFeedbackTrackerTest,
               Contains(AllOf(Field(&PacketInfo::sequence_number, 2),
                              Property(&PacketInfo::received, IsFalse()))));
 
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(130), 2));
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(130), 2),
+                         remaining_size);
 
   
   EXPECT_EQ(tracker.GetStats().num_packets_reported_recovered, 0);
@@ -463,8 +517,10 @@ TEST(CongestionControlFeedbackTrackerTest,
                              Property(&PacketInfo::received, IsTrue()))));
   EXPECT_EQ(tracker.GetStats().num_packets_reported_recovered, 1);
 
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(150), 3));
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(160), 4));
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(150), 3),
+                         remaining_size);
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(160), 4),
+                         remaining_size);
   feedback_info = {};
   tracker.AddPacketsToFeedback(Timestamp::Millis(170), feedback_info);
   ASSERT_THAT(feedback_info,
@@ -478,9 +534,12 @@ TEST(CongestionControlFeedbackTrackerTest,
 
 TEST(CongestionControlFeedbackTrackerTest,
      CountsOncePacketReportedAsRecoveredTwice) {
+  DataSize remaining_size = DataSize::PlusInfinity();
   CongestionControlFeedbackTracker tracker(kSsrc);
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1));
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(110), 5));
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1),
+                         remaining_size);
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(110), 5),
+                         remaining_size);
 
   std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
   tracker.AddPacketsToFeedback(Timestamp::Millis(120), feedback_info);
@@ -488,7 +547,8 @@ TEST(CongestionControlFeedbackTrackerTest,
               Contains(AllOf(Field(&PacketInfo::sequence_number, 4),
                              Property(&PacketInfo::received, IsFalse()))));
 
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(130), 4));
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(130), 4),
+                         remaining_size);
 
   feedback_info = {};
   tracker.AddPacketsToFeedback(Timestamp::Millis(140), feedback_info);
@@ -498,7 +558,8 @@ TEST(CongestionControlFeedbackTrackerTest,
   
   EXPECT_EQ(tracker.GetStats().num_packets_reported_recovered, 1);
 
-  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(150), 3));
+  tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(150), 3),
+                         remaining_size);
   feedback_info = {};
   tracker.AddPacketsToFeedback(Timestamp::Millis(170), feedback_info);
   ASSERT_THAT(feedback_info,
@@ -510,6 +571,108 @@ TEST(CongestionControlFeedbackTrackerTest,
 
   
   EXPECT_EQ(tracker.GetStats().num_packets_reported_recovered, 2);
+}
+
+TEST(CongestionControlFeedbackTrackerTest,
+     ReceivedPacketRespectsRemainingSize) {
+  CongestionControlFeedbackTracker tracker(kSsrc);
+  
+  DataSize remaining_size = DataSize::Bytes(16);
+  
+  
+  EXPECT_THAT(
+      tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1),
+                             remaining_size),
+      Optional(DataSize::Bytes(12)));
+  remaining_size -= DataSize::Bytes(12);
+  
+  EXPECT_THAT(
+      tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(105), 4),
+                             remaining_size),
+      Optional(DataSize::Bytes(4)));
+  remaining_size -= DataSize::Bytes(4);
+
+  
+  EXPECT_EQ(
+      tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(110), 5),
+                             remaining_size),
+      std::nullopt);
+
+  std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
+  tracker.AddPacketsToFeedback(Timestamp::Millis(120), feedback_info);
+  ASSERT_THAT(feedback_info, SizeIs(4));
+  EXPECT_EQ(feedback_info[0].sequence_number, 1);
+  EXPECT_EQ(feedback_info[3].sequence_number, 4);
+
+  
+  EXPECT_THAT(
+      tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(110), 5),
+                             DataSize::Bytes(16)),
+      Optional(DataSize::Bytes(12)));
+
+  feedback_info.clear();
+  tracker.AddPacketsToFeedback(Timestamp::Millis(125), feedback_info);
+  ASSERT_THAT(feedback_info, SizeIs(1));
+  EXPECT_EQ(feedback_info[0].sequence_number, 5);
+}
+
+TEST(CongestionControlFeedbackTrackerTest,
+     ReceivedPacketFillsRemainingSizeWithLostPacketsWhenGapIsLarge) {
+  CongestionControlFeedbackTracker tracker(kSsrc);
+  EXPECT_THAT(
+      tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1),
+                             DataSize::PlusInfinity()),
+      Optional(DataSize::Bytes(12)));
+  std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
+  tracker.AddPacketsToFeedback(Timestamp::Millis(110), feedback_info);
+
+  
+  
+  
+  EXPECT_EQ(
+      tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(120), 8),
+                             DataSize::Bytes(16)),
+      std::nullopt);
+
+  feedback_info.clear();
+  tracker.AddPacketsToFeedback(Timestamp::Millis(125), feedback_info);
+  ASSERT_THAT(feedback_info, SizeIs(4));
+  EXPECT_EQ(feedback_info[0].sequence_number, 2);
+  EXPECT_EQ(feedback_info[3].sequence_number, 5);
+  EXPECT_EQ(tracker.GetStats().num_packets_reported_lost, 4);  
+
+  
+  
+  EXPECT_THAT(
+      tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(120), 8),
+                             DataSize::Bytes(16)),
+      Optional(DataSize::Bytes(16)));
+
+  feedback_info.clear();
+  tracker.AddPacketsToFeedback(Timestamp::Millis(130), feedback_info);
+  ASSERT_THAT(feedback_info, SizeIs(3));
+  EXPECT_EQ(feedback_info[0].sequence_number, 6);
+  EXPECT_EQ(feedback_info[2].sequence_number, 8);
+  EXPECT_TRUE(feedback_info[2].received());
+  EXPECT_EQ(tracker.GetStats().num_packets_reported_lost, 6);  
+}
+
+TEST(CongestionControlFeedbackTrackerTest,
+     DuplicatePacketDoesNotRequireRemainingSize) {
+  CongestionControlFeedbackTracker tracker(kSsrc);
+  EXPECT_THAT(
+      tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(100), 1),
+                             DataSize::PlusInfinity()),
+      Optional(DataSize::Bytes(12)));
+  std::vector<rtcp::CongestionControlFeedback::PacketInfo> feedback_info;
+  tracker.AddPacketsToFeedback(Timestamp::Millis(110), feedback_info);
+
+  
+  
+  EXPECT_THAT(
+      tracker.ReceivedPacket(CreatePacket(Timestamp::Millis(120), 1),
+                             DataSize::Zero()),
+      Optional(DataSize::Zero()));
 }
 
 }  

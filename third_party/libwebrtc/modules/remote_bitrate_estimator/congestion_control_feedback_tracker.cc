@@ -11,10 +11,13 @@
 
 #include "modules/remote_bitrate_estimator/congestion_control_feedback_tracker.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "api/transport/ecn_marking.h"
+#include "api/units/data_size.h"
 #include "api/units/time_delta.h"
 #include "api/units/timestamp.h"
 #include "modules/rtp_rtcp/source/rtcp_packet/congestion_control_feedback.h"
@@ -23,14 +26,46 @@
 #include "rtc_base/logging.h"
 
 namespace webrtc {
+namespace {
 
 constexpr int kMaxPacketsPerSsrc = 16384;
 constexpr int kMaxPacketsToKeepForReorderCalculation = 64;
 
+
+constexpr DataSize kReportBlockHeaderSize = DataSize::Bytes(8);
+
+
+
+DataSize ReportBlockSize(int64_t num_reports) {
+  if (num_reports <= 0) {
+    return DataSize::Zero();
+  }
+  return kReportBlockHeaderSize + DataSize::Bytes((num_reports + 1) / 2 * 4);
+}
+
+int64_t MaxReportsThatFit(DataSize max_size) {
+  if (max_size.IsInfinite()) {
+    return kMaxPacketsPerSsrc;
+  }
+  if (max_size < kReportBlockHeaderSize + DataSize::Bytes(4)) {
+    return 0;
+  }
+  return std::min<int64_t>((max_size - kReportBlockHeaderSize).bytes() / 4 * 2,
+                           kMaxPacketsPerSsrc);
+}
+
+}  
+
 CongestionControlFeedbackTracker::PacketInfo*
 CongestionControlFeedbackTracker::FindOrCreatePacketInfo(
-    int64_t sequence_number) {
+    int64_t sequence_number,
+    int64_t max_reports) {
   if (packets_.empty()) {
+    if (max_reports == 0) {
+      
+      
+      return nullptr;
+    }
     
     
     
@@ -48,6 +83,7 @@ CongestionControlFeedbackTracker::FindOrCreatePacketInfo(
                         << " seq:" << sequence_number << ". Expected seq >= "
                         << first_sequence_number_in_packets_
                         << ". Ignoring the packet.";
+    ++num_ignored_packets_since_last_feedback_;
     return nullptr;
   }
 
@@ -62,6 +98,16 @@ CongestionControlFeedbackTracker::FindOrCreatePacketInfo(
           << " from current " << packets_.size()
           << ", first seq:" << first_sequence_number_in_packets_
           << ". Ignoring the packet.";
+      ++num_ignored_packets_since_last_feedback_;
+      return nullptr;
+    }
+    int64_t max_size = next_sequence_number_in_feedback_ + max_reports -
+                       first_sequence_number_in_packets_;
+    if (new_size > max_size) {
+      
+      
+      
+      packets_.resize(max_size);
       return nullptr;
     }
 
@@ -73,15 +119,21 @@ CongestionControlFeedbackTracker::FindOrCreatePacketInfo(
   return &packets_[sequence_number - first_sequence_number_in_packets_];
 }
 
-void CongestionControlFeedbackTracker::ReceivedPacket(
-    const RtpPacketReceived& packet) {
+std::optional<DataSize> CongestionControlFeedbackTracker::ReceivedPacket(
+    const RtpPacketReceived& packet,
+    DataSize remaining_size) {
   RTC_DCHECK_EQ(packet.Ssrc(), ssrc_);
+  DataSize prev_size = FeedbackBlockSize();
+  int64_t max_reports = MaxReportsThatFit(prev_size + remaining_size);
+  int prev_ignored = num_ignored_packets_since_last_feedback_;
 
   int64_t sequence_number = unwrapper_.Unwrap(packet.SequenceNumber());
-  PacketInfo* info = FindOrCreatePacketInfo(sequence_number);
+  PacketInfo* info = FindOrCreatePacketInfo(sequence_number, max_reports);
   if (info == nullptr) {
-    ++num_ignored_packets_since_last_feedback_;
-    return;
+    if (num_ignored_packets_since_last_feedback_ > prev_ignored) {
+      return DataSize::Zero();
+    }
+    return std::nullopt;
   }
 
   if (info->received()) {
@@ -90,28 +142,47 @@ void CongestionControlFeedbackTracker::ReceivedPacket(
     
     
     
-    if (packet.ecn() == EcnMarking::kCe && info->ecn != EcnMarking::kCe) {
-      info->ecn = EcnMarking::kCe;
-    } else {
+    if (packet.ecn() != EcnMarking::kCe || info->ecn == EcnMarking::kCe) {
       
       
-      return;
+      return DataSize::Zero();
     }
-  } else {
-    
-    info->arrival_time = packet.arrival_time();
-    info->ecn = packet.ecn();
   }
 
   
   
   if (sequence_number < next_sequence_number_in_feedback_) {
+    int64_t needed_reports = first_sequence_number_in_packets_ +
+                             std::ssize(packets_) - sequence_number;
+    if (needed_reports > max_reports) {
+      return std::nullopt;
+    }
     RTC_LOG(LS_WARNING)
         << "Received packet unorderered between feeedback. SSRC: "
         << packet.Ssrc() << " Seq: " << packet.SequenceNumber()
         << " last feedback: " << next_sequence_number_in_feedback_;
     next_sequence_number_in_feedback_ = sequence_number;
   }
+
+  if (!info->received()) {
+    
+    info->arrival_time = packet.arrival_time();
+  }
+  info->ecn = packet.ecn();
+  return FeedbackBlockSize() - prev_size;
+}
+
+DataSize CongestionControlFeedbackTracker::FeedbackBlockSize() const {
+  if (packets_.empty()) {
+    return DataSize::Zero();
+  }
+  RTC_DCHECK_GE(next_sequence_number_in_feedback_,
+                first_sequence_number_in_packets_);
+  RTC_DCHECK_LE(next_sequence_number_in_feedback_,
+                first_sequence_number_in_packets_ + std::ssize(packets_));
+  return ReportBlockSize(first_sequence_number_in_packets_ +
+                         std::ssize(packets_) -
+                         next_sequence_number_in_feedback_);
 }
 
 void CongestionControlFeedbackTracker::AddPacketsToFeedback(
