@@ -1704,7 +1704,8 @@ public class WebExtension {
         } else if (errorCode == 0 && installState == StateCodes.STATE_POSTPONED) {
           errorCode = ErrorCodes.ERROR_POSTPONED;
         }
-        return new WebExtension.InstallException(errorCode);
+        return new WebExtension.InstallException(
+            errorCode, null, null, bundle.getString("version"));
       } else {
         return new Exception(response.toString());
       }
@@ -1824,6 +1825,10 @@ public class WebExtension {
 
   public static class SignedStateFlags {
     
+
+
+    @Deprecated
+    @DeprecationSchedule(id = "private-api-constructors", version = 167)
     public SignedStateFlags() {}
 
     
@@ -1870,6 +1875,10 @@ public class WebExtension {
 
   public static class BlocklistStateFlags {
     
+
+
+    @Deprecated
+    @DeprecationSchedule(id = "private-api-constructors", version = 167)
     public BlocklistStateFlags() {}
 
     
@@ -1910,6 +1919,10 @@ public class WebExtension {
   
   public static class DisabledFlags {
     
+
+
+    @Deprecated
+    @DeprecationSchedule(id = "private-api-constructors", version = 167)
     public DisabledFlags() {}
 
     
@@ -2546,7 +2559,7 @@ public class WebExtension {
 
 
 
-    @AnyThread
+    @UiThread
     @Nullable
     default GeckoResult<WebExtension.DownloadInitData> onDownload(
         @NonNull final WebExtension source, @NonNull final DownloadRequest request) {
