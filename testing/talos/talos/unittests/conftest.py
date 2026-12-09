@@ -27,9 +27,9 @@ def remove_develop_files(starting_dir=__TESTS_DIR):
 def patched_build_manifest(config, manifestName):
     
     
-    if not os.path.exists(manifestName):
+    if not pathlib.Path(manifestName).exists():
         try:
-            if not os.path.exists(pathlib.Path(manifestName).parent):
+            if not pathlib.Path(manifestName).parent.exists():
                 os.makedirs(pathlib.Path(manifestName).parent)
             f = open(manifestName, "w")
             f.close()

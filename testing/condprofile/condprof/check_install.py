@@ -25,7 +25,7 @@ def install_reqs():
         
         
         
-        run_in_ci = os.path.exists(str(Path(TOPDIR, "mozfile")))
+        run_in_ci = Path(TOPDIR, "mozfile").exists()
 
         if not run_in_ci:
             req_files = ["base.txt", "local.txt"]

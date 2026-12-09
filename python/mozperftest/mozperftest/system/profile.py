@@ -1,7 +1,6 @@
 
 
 
-import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -140,7 +139,7 @@ class Profile(Layer):
 
         xpis = []
         for entry in entries:
-            if os.path.exists(entry):
+            if Path(entry).exists():
                 xpis.append(entry)
             else:
                 self.info(f"Downloading webextension from {entry}")
@@ -156,5 +155,5 @@ class Profile(Layer):
 
     def teardown(self):
         for dir in self._created_dirs:
-            if os.path.exists(dir):
+            if Path(dir).exists():
                 shutil.rmtree(dir)
