@@ -337,6 +337,10 @@ class RtpVideoStreamReceiver2 : public RecoveredPacketReceiver,
       RTC_RUN_ON(network_queue_);
   
   
+  int ReportPacketToNackModule(const RtpPacketReceived& rtp_packet)
+      RTC_RUN_ON(network_queue_);
+  
+  
   void InsertDepacketizedPacket(
       const RtpPacketReceived& rtp_packet,
       int64_t unwrapped_seq_num,
