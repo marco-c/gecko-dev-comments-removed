@@ -199,7 +199,16 @@ void AtomRefRuntime::recordRef(JSContext* cx, T* thing) {
   
   
   
+  
+  
   ReadBarrier(thing);
+  if constexpr (std::is_same_v<T, JS::Symbol>) {
+    if (thing->isShared()) {
+      if (JSAtom* description = thing->description()) {
+        ReadBarrier(description);
+      }
+    }
+  }
 
   inlinedRecordRefInfallible(cx->zone(), thing);
 }
