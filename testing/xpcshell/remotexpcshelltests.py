@@ -569,47 +569,6 @@ class XPCShellRemote(xpcshell.XPCShellTests):
         if self.isolatedProcess:
             self.env["MOZ_ANDROID_CONTENT_SERVICE_ISOLATED_PROCESS"] = "1"
 
-        
-        
-        abilistprop = None
-        abi = None
-        retries = 0
-        while not abi and retries < 3:
-            abi = self.device.get_prop("ro.product.cpu.abi")
-            retries += 1
-        if not abi:
-            raise Exception("failed to get ro.product.cpu.abi from device")
-        self.log.info("ro.product.cpu.abi %s" % abi)
-        if self.localAPKContents:
-            abilist = [abi]
-            retries = 0
-            while not abilistprop and retries < 3:
-                abilistprop = self.device.get_prop("ro.product.cpu.abilist")
-                retries += 1
-            self.log.info("ro.product.cpu.abilist %s" % abilistprop)
-            abi_found = False
-            names = [
-                n for n in self.localAPKContents.namelist() if n.startswith("lib/")
-            ]
-            self.log.debug("apk names: %s" % names)
-            if abilistprop and len(abilistprop) > 0:
-                abilist.extend(abilistprop.split(","))
-            for abicand in abilist:
-                abi_found = (
-                    len([n for n in names if n.startswith("lib/%s" % abicand)]) > 0
-                )
-                if abi_found:
-                    abi = abicand
-                    break
-            if not abi_found:
-                self.log.info("failed to get matching abi from apk.")
-                if len(names) > 0:
-                    self.log.info(
-                        "device cpu abi not found in apk. Using abi from apk."
-                    )
-                    abi = names[0].split("/")[1]
-        self.log.info("Using abi %s." % abi)
-        self.env["MOZ_ANDROID_CPU_ABI"] = abi
         self.log.info("Using env %r" % (self.env,))
 
     def setupUtilities(self):
@@ -713,7 +672,7 @@ class XPCShellRemote(xpcshell.XPCShellTests):
         return node_env
 
     def trySetupNode(self):
-        NODE_PORT_KEYS = ["MOZHTTP2_PORT", "MOZNODE_EXEC_PORT"]
+        NODE_PORT_KEYS = ["MOZNODE_EXEC_PORT"]
         MAX_ATTEMPTS = 3
         portsPreset = any(key in self.env for key in NODE_PORT_KEYS)
         for attempt in range(1, MAX_ATTEMPTS + 1):
@@ -757,12 +716,6 @@ class XPCShellRemote(xpcshell.XPCShellTests):
 
         super().shutdownNode()
 
-        if "MOZHTTP2_PORT" in self.env:
-            port = "tcp:{}".format(self.env["MOZHTTP2_PORT"])
-            self.device.remove_socket_connections(
-                ADBDevice.SOCKET_DIRECTION_REVERSE, port
-            )
-            self.log.info("cleared MOZHTTP2_PORT connection for port " + port)
         if "MOZNODE_EXEC_PORT" in self.env:
             port = "tcp:{}".format(self.env["MOZNODE_EXEC_PORT"])
             self.device.remove_socket_connections(

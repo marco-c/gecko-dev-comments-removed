@@ -6147,13 +6147,7 @@ nsresult PreferencesImpl::InitInitialObjects(bool aIsStartup) {
 #ifdef MOZ_WIDGET_ANDROID
     
     
-    const char* abi = getenv("MOZ_ANDROID_CPU_ABI");
-    if (abi) {
-      nsAutoCString path;
-      path.AppendPrintf("%s/greprefs.js", abi);
-      rv = pref_ReadPrefFromJar(jarReader, path.get());
-    }
-
+    rv = pref_ReadPrefFromJar(jarReader, ANDROID_CPU_ARCH "/greprefs.js");
     if (NS_FAILED(rv)) {
       
       rv = pref_ReadPrefFromJar(jarReader, "greprefs.js");
@@ -6173,14 +6167,6 @@ nsresult PreferencesImpl::InitInitialObjects(bool aIsStartup) {
       rv = pref_ReadDefaultPrefs(jarReader, "defaults/backgroundtasks/*.js$");
       NS_ENSURE_SUCCESS(rv, rv);
     }
-#endif
-
-#ifdef MOZ_WIDGET_ANDROID
-    
-    nsAutoCString path;
-    path.AppendPrintf("jar:$gre/omni.jar!/defaults/pref/%s/*.js$", abi);
-    pref_ReadDefaultPrefs(jarReader, path.get());
-    NS_ENSURE_SUCCESS(rv, rv);
 #endif
   } else {
     

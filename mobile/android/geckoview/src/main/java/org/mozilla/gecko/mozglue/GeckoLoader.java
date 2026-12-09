@@ -104,7 +104,6 @@ public final class GeckoLoader {
     }
   }
 
-  @SuppressWarnings("deprecation") 
   public static synchronized void setupGeckoEnvironment(
       final Context context,
       final boolean isChildProcess,
@@ -172,8 +171,6 @@ public final class GeckoLoader {
       putenv(
           "MOZ_ANDROID_CRASH_HANDLER=" + context.getPackageName() + "/" + crashHandler.getName());
     }
-
-    putenv("MOZ_ANDROID_CPU_ABI=" + Build.CPU_ABI);
 
     
     loadLibsSetupLocked(context);
