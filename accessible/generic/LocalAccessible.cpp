@@ -816,7 +816,7 @@ void LocalAccessible::TakeFocus() const {
     dom::AutoHandlingUserInputStatePusher inputStatePusher(true);
     
     RefPtr<dom::Element> element = dom::Element::FromNodeOrNull(focusContent);
-    fm->SetFocus(element, 0);
+    fm->SetFocus(element, nsIFocusManager::FLAG_BYACCESSIBILITY);
   }
 }
 
