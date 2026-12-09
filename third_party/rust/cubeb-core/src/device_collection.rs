@@ -3,10 +3,10 @@
 
 
 
-use ffi;
-use ffi_types;
+use crate::ffi;
+use crate::ffi_types;
+use crate::{ContextRef, DeviceInfo};
 use std::{ops, slice};
-use {ContextRef, DeviceInfo};
 
 
 type CType = ffi::cubeb_device_collection;

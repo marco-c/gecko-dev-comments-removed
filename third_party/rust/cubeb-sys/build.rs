@@ -46,6 +46,14 @@ fn main() {
     env::remove_var("DESTDIR");
 
     
+    
+    
+    
+    env::remove_var("RUSTC_WRAPPER");
+    env::remove_var("RUSTC_WORKSPACE_WRAPPER");
+    env::remove_var("CLIPPY_ARGS");
+
+    
     let libcubeb_path = format!("{out_dir}/libcubeb");
 
     fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
@@ -104,6 +112,14 @@ fn main() {
     let android = target.contains("android");
     let mut cfg = cmake::Config::new(&libcubeb_path);
 
+    
+    
+    
+    
+    
+    
+    let rust_target_dir = format!("{out_dir}/rust-backend-target");
+
     if darwin {
         let cmake_osx_arch = if target.contains("aarch64") {
             
@@ -114,6 +130,8 @@ fn main() {
         };
         cfg.define("CMAKE_OSX_ARCHITECTURES", cmake_osx_arch);
     }
+
+    let no_private_apis_in_coreaudio = cfg!(feature = "no-private-apis-in-coreaudio");
 
     
     
@@ -127,9 +145,18 @@ fn main() {
             if build_rust_libs { "ON" } else { "OFF" },
         )
         .define("USE_STATIC_MSVC_RUNTIME", "ON")
+        .define(
+            "NO_PRIVATE_APIS_IN_COREAUDIO",
+            if no_private_apis_in_coreaudio {
+                "ON"
+            } else {
+                "OFF"
+            },
+        )
         
         
         .env("CARGO_BUILD_TARGET", &target)
+        .env("CARGO_TARGET_DIR", &rust_target_dir)
         .build();
 
     let debug = env::var("PROFILE").unwrap() == "debug";
@@ -147,23 +174,23 @@ fn main() {
         }
     } else if darwin {
         println!("cargo:rustc-link-lib=framework=AudioUnit");
+        println!("cargo:rustc-link-lib=framework=AVFoundation");
         println!("cargo:rustc-link-lib=framework=CoreAudio");
         println!("cargo:rustc-link-lib=framework=CoreServices");
+        println!("cargo:rustc-link-lib=framework=Foundation");
         println!("cargo:rustc-link-lib=dylib=c++");
+        println!("cargo:rustc-link-lib=dylib=objc");
 
         
         
         if build_rust_libs {
             println!("cargo:rustc-link-lib=static=cubeb_coreaudio");
-            let mut search_path = std::env::current_dir().unwrap();
-            search_path.push(&(libcubeb_path + "/src/cubeb-coreaudio-rs/target"));
-            search_path.push(&target);
-            if debug {
-                search_path.push("debug");
-            } else {
-                search_path.push("release");
+            
+            
+            
+            for profile in ["debug", "release"] {
+                println!("cargo:rustc-link-search=native={rust_target_dir}/{target}/{profile}");
             }
-            println!("cargo:rustc-link-search=native={}", search_path.display());
         }
 
         println!("cargo:rustc-link-search=native={}/lib", dst.display());
@@ -184,16 +211,15 @@ fn main() {
             
             if build_rust_libs {
                 println!("cargo:rustc-link-lib=static=cubeb_pulse");
-                let mut search_path = std::env::current_dir().unwrap();
-                search_path.push(&(libcubeb_path + "/src/cubeb-pulse-rs/target"));
-                search_path.push(&target);
-                if debug {
-                    search_path.push("debug");
-                } else {
-                    search_path.push("release");
+                
+                
+                
+                for profile in ["debug", "release"] {
+                    println!("cargo:rustc-link-search=native={rust_target_dir}/{target}/{profile}");
                 }
-                println!("cargo:rustc-link-search=native={}", search_path.display());
             }
+        } else if env::var("LIBCUBEB_SYS_REQUIRE_PULSE").is_ok() {
+            println!("cargo::error=Build is configured to require libpulse but it was not found");
         }
         let _ = pkg_config::find_library("jack");
         let _ = pkg_config::find_library("speexdsp");
