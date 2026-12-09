@@ -8,7 +8,6 @@ import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
-  ERRORS: "moz-src:///toolkit/components/ipprotection/IPPProxyManager.sys.mjs",
   IPPPrincipalRules:
     "moz-src:///toolkit/components/ipprotection/IPPSiteRuleManager.sys.mjs",
   IPPSiteRuleManager:
@@ -29,7 +28,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 
 ChromeUtils.defineLazyGetter(lazy, "logConsole", () =>
   console.createInstance({
-    prefix: "IPP_AutoActivation",
+    logModule: "IPP_AutoActivation",
     maxLogLevel: Services.prefs.getBoolPref("browser.ipProtection.log", false)
       ? "Debug"
       : "Warn",
@@ -208,16 +207,6 @@ export class IPPAutoActivationSingleton {
   observe(_subject, topic) {
     if (topic === OFFLINE_STATUS_CHANGED) {
       if (Services.io.offline) {
-        return;
-      }
-      // A connection for included sites that failed on going offline is
-      // brought back up rather than left holding their traffic.
-      if (
-        lazy.IPPProxyManager.state === lazy.IPPProxyStates.ERROR &&
-        lazy.IPPProxyManager.mode === lazy.IPPMode.MODE_INCLUSION &&
-        lazy.IPPProxyManager.errorType === lazy.ERRORS.NETWORK
-      ) {
-        lazy.IPPProxyManager.stop(false).then(() => this.#maybeActivate());
         return;
       }
       this.#maybeActivate();

@@ -277,6 +277,38 @@ add_task(async function test_network_error_work_offline_while_active() {
 
 
 
+add_task(async function test_default_mode_recovers_after_offline() {
+  setupService({
+    isReady: true,
+  });
+  IPProtectionService.updateState();
+  await waitForProxyState(IPPProxyStates.READY);
+
+  let content = await openPanel({
+    isReady: true,
+  });
+  content.statusCardEl.actionButtonEl.click();
+  await waitForProxyState(IPPProxyStates.ACTIVE);
+
+  Services.io.offline = true;
+  await waitForProxyState(IPPProxyStates.ERROR);
+
+  Services.io.offline = false;
+  await waitForProxyState(IPPProxyStates.ACTIVE);
+  Assert.ok(
+    IPPProxyManager.isDefaultModeActive,
+    "The proxy should be back up in the default mode"
+  );
+  Assert.ok(!content.state.error, "Panel error should be cleared");
+
+  await IPPProxyManager.stop();
+  await closePanel();
+  cleanupService();
+});
+
+
+
+
 
 
 
