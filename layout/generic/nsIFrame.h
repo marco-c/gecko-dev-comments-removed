@@ -3840,11 +3840,7 @@ class nsIFrame : public nsQueryFrame {
     
     SKIP_SCROLLED_FRAME = 0x01
   };
-  nsIFrame* GetContainingBlock(uint32_t aFlags,
-                               const nsStyleDisplay* aStyleDisplay) const;
-  nsIFrame* GetContainingBlock(uint32_t aFlags = 0) const {
-    return GetContainingBlock(aFlags, StyleDisplay());
-  }
+  nsIFrame* GetContainingBlock(uint32_t aFlags = 0) const;
 
   
 

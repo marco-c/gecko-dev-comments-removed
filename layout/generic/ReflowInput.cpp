@@ -614,7 +614,7 @@ void ReflowInput::InitCBReflowInput() {
   
   
   if (MightBeContainingBlockFor(mCBReflowInput->mFrame, mFrame) &&
-      mCBReflowInput->mFrame == mFrame->GetContainingBlock(0, mStyleDisplay)) {
+      mCBReflowInput->mFrame == mFrame->GetContainingBlock()) {
     
     
     if (mFrame->IsTableFrame()) {
