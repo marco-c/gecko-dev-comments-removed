@@ -34,6 +34,9 @@ pref("devtools.debugger.prompt-connection", false);
 pref("network.cookie.noPersistentStorage", true);
 
 
+pref("network.ssl_tokens_cache_persistence", false);
+
+
 
 
 pref("toolkit.shutdown.fastShutdownStage", 0);
