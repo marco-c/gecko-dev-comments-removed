@@ -6871,6 +6871,37 @@ void Element::SetHTMLUnsafe(const TrustedHTMLOrString& aHTML,
 }
 
 
+static FragmentOrElement* TargetForHTMLInsertion(Element* aElement) {
+  if (auto* templateElement = HTMLTemplateElement::FromNode(aElement)) {
+    return templateElement->Content();
+  }
+  return aElement;
+}
+
+
+void Element::AppendHTMLUnsafe(const TrustedHTMLOrString& aHTML,
+                               const SetHTMLUnsafeOptions& aOptions,
+                               nsIPrincipal* aSubjectPrincipal,
+                               ErrorResult& aError) {
+  RefPtr<FragmentOrElement> target = TargetForHTMLInsertion(this);
+  nsContentUtils::SetHTMLUnsafe(target, this, aHTML, aOptions,
+                                false , aSubjectPrincipal,
+                                aError, nsContentUtils::HTMLInsertMode::Append);
+}
+
+
+already_AddRefed<WritableStream> Element::StreamAppendHTMLUnsafe(
+    const SetHTMLUnsafeOptions& aOptions, ErrorResult& aError) {
+  RefPtr<FragmentOrElement> target = TargetForHTMLInsertion(this);
+  if (target->IsHTMLElement(nsGkAtoms::html)) {
+    aError.ThrowHierarchyRequestError(
+        "Cannot stream HTML into the root element.");
+    return nullptr;
+  }
+  return nsContentUtils::StreamAppendHTMLUnsafe(target, this, aOptions, aError);
+}
+
+
 void Element::FireBeforematchEvent(ErrorResult& aRv) {
   RefPtr<Event> event = NS_NewDOMEvent(this, nullptr, nullptr);
   event->InitEvent(u"beforematch"_ns,
