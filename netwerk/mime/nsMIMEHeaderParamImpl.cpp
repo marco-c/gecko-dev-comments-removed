@@ -1159,6 +1159,32 @@ nsresult DecodeQOrBase64Str(const char* aEncoded, size_t aLen, char aQOrBase64,
   return NS_OK;
 }
 
+
+
+
+
+static bool EndsInIso2022JpAsciiState(const nsACString& aCharset,
+                                      char aEncoding, const char* aText,
+                                      size_t aLen) {
+  if (Encoding::ForLabel(aCharset) != ISO_2022_JP_ENCODING) {
+    return false;
+  }
+  nsAutoCString octets;
+  if (aEncoding == 'B') {
+    if (aLen % 4 != 0 ||
+        NS_FAILED(mozilla::Base64Decode(Substring(aText, aLen), octets))) {
+      return false;
+    }
+  } else {
+    Maybe<nsCString> decoded = DecodeQ(aText, aLen);
+    if (!decoded) {
+      return false;
+    }
+    octets = std::move(*decoded);
+  }
+  return StringEndsWith(octets, "\x1B(B"_ns);
+}
+
 static const char especials[] = R"(()<>@,;:\"/[]?.=)";
 
 
@@ -1273,9 +1299,17 @@ nsresult DecodeRFC2047Str(const char* aHeader,
       R -= (n % 4 == 1 && !strncmp(r - 3, "===", 3)) ? 1 : 0;
     }
     
+    
+    
+    
+    
+    
     if (R[-1] != '=' &&
         (prevCharset.IsEmpty() ||
-         (curCharset == prevCharset && curEncoding == prevEncoding))) {
+         (curCharset == prevCharset && curEncoding == prevEncoding)) &&
+        !((curEncoding != 'B' || encodedText.Length() % 4 == 0) &&
+          EndsInIso2022JpAsciiState(curCharset, curEncoding, q + 2,
+                                    R - (q + 2)))) {
       encodedText.Append(q + 2, R - (q + 2));
       prevCharset = curCharset;
       prevEncoding = curEncoding;

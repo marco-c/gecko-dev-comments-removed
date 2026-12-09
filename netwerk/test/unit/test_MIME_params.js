@@ -373,6 +373,30 @@ var tests = [
   ],
 
   
+  
+  
+  [
+    'attachment; filename="=?iso-2022-jp?B?GyRCJUYlOSVIGyhC?= =?iso-2022-jp?B?GyRCJGobKEIucGRm?="',
+    "attachment",
+    "テストり.pdf",
+  ],
+
+  [
+    'attachment; filename="=?ISO-2022-JP?Q?=1B$B%F%9%H=1B(B?= =?ISO-2022-JP?Q?=1B$B$j=1B(B.pdf?="',
+    "attachment",
+    "テストり.pdf",
+  ],
+
+  
+  
+  
+  [
+    'attachment; filename="=?iso-2022-jp?B?GyRCJUYl?= =?iso-2022-jp?B?OSVIGyhC?= =?iso-2022-jp?B?GyRCJGobKEIucGRm?="',
+    "attachment",
+    "テストり.pdf",
+  ],
+
+  
   [
     "attachment; filename=\"=?ISO-8859-1?Q?foo-=E4.html?=\"; filename*=UTF-8''5987",
     "attachment",
