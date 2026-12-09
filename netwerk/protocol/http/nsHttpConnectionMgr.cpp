@@ -1569,6 +1569,79 @@ nsresult nsHttpConnectionMgr::MakeNewConnection(
 
 
 
+static bool ShouldUseInnerConnectionAttempt(nsHttpConnectionInfo* aCi,
+                                            nsHttpTransaction* aTrans) {
+  return StaticPrefs::network_http_happy_eyeballs_tunnel_enabled() &&
+         aCi->UsingHttpsProxy() && aCi->UsingConnect() &&
+         !aTrans->IsWebsocketUpgrade() && !aTrans->IsForWebTransport() &&
+         !(aTrans->Caps() & NS_HTTP_CONNECT_ONLY);
+}
+
+nsresult nsHttpConnectionMgr::TryStartInnerConnection(
+    ConnectionEntry* aEnt, PendingTransactionInfo* aPendingTransInfo) {
+  MOZ_ASSERT(OnSocketThread(), "not on socket thread");
+
+  nsHttpTransaction* trans = aPendingTransInfo->Transaction();
+  nsHttpConnectionInfo* ci = aEnt->mConnInfo;
+  MOZ_ASSERT(ShouldUseInnerConnectionAttempt(ci, trans),
+             "a transaction on the legacy path must not get here");
+
+  
+  
+  
+  if (trans->Caps() & NS_HTTP_DISALLOW_HTTP2_PROXY) {
+    LOG(("TryStartInnerConnection needs a fresh outer connection [trans=%p]",
+         trans));
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  RefPtr<nsHttpConnectionInfo> wildCardCI;
+  if (NS_FAILED(ci->CreateWildCard(getter_AddRefs(wildCardCI)))) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  
+  if (wildCardCI->HashKey().Equals(ci->HashKey())) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  ConnectionEntry* wcEnt = mCT.GetWeak(wildCardCI->HashKey());
+  if (!wcEnt) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  bool isHttp3Proxy = ci->IsHttp3ProxyConnection();
+  RefPtr<HttpConnectionBase> outer =
+      GetH2orH3ActiveConn(wcEnt, isHttp3Proxy, !isHttp3Proxy);
+  if (!outer) {
+    outer = GetH2orH3ActiveConn(wcEnt, false, false);
+  }
+  if (!outer) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  if (AtActiveConnectionLimit(aEnt, trans->Caps(), true)) {
+    LOG(("TryStartInnerConnection at limit [ci=%s]", ci->HashKey().get()));
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  if (!(trans->Caps() & NS_HTTP_DISALLOW_SPDY) &&
+      (trans->Caps() & NS_HTTP_ALLOW_KEEPALIVE) &&
+      aEnt->RestrictConnections()) {
+    LOG(("TryStartInnerConnection restricted [ci=%s]", ci->HashKey().get()));
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  LOG(("TryStartInnerConnection [trans=%p outer=%p ci=%s]", trans, outer.get(),
+       ci->HashKey().get()));
+  return aEnt->StartInnerConnectionEstablishment(trans, trans->Caps(), outer,
+                                                 aPendingTransInfo);
+}
+
+
+
+
+
+
 
 nsresult nsHttpConnectionMgr::TryDispatchTransaction(
     ConnectionEntry* ent, bool onlyReusedConnection,
@@ -1769,6 +1842,29 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
   
   if (trans->WaitingForHTTPSRR()) {
     return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  
+  
+  
+  
+  
+  if (!onlyReusedConnection &&
+      ShouldUseInnerConnectionAttempt(ent->mConnInfo, trans)) {
+    nsresult rv = TryStartInnerConnection(ent, pendingTransInfo);
+    if (NS_SUCCEEDED(rv)) {
+      
+      LOG(("   dispatched step 3.5 (async inner conn) trans=%p\n", trans));
+      return NS_ERROR_NOT_AVAILABLE;
+    }
+    if (rv != NS_ERROR_NOT_AVAILABLE) {
+      LOG(("   failed step 3.5 (%" PRIx32 ") trans=%p\n",
+           static_cast<uint32_t>(rv), trans));
+      
+      
+      trans->Close(rv);
+      return rv;
+    }
   }
 
   
@@ -2134,6 +2230,16 @@ nsresult nsHttpConnectionMgr::ProcessNewTransaction(nsHttpTransaction* trans) {
         MOZ_ASSERT(false, "wildcard entry has no connection to tunnel through");
         LOG(("no active conn for proxy tunnel; pending trans=%p", trans));
         rv = NS_ERROR_NOT_AVAILABLE;
+      } else if (ShouldUseInnerConnectionAttempt(ent->mConnInfo, trans)) {
+        
+        
+        pendingTransInfo = new PendingTransactionInfo(trans);
+        rv = ent->StartInnerConnectionEstablishment(trans, trans->Caps(), conn,
+                                                    pendingTransInfo);
+        if (NS_SUCCEEDED(rv)) {
+          
+          rv = NS_ERROR_NOT_AVAILABLE;
+        }
       } else {
         RefPtr<HttpConnectionBase> newTunnel;
         conn->CreateTunnelStream(trans, getter_AddRefs(newTunnel));
@@ -3593,7 +3699,7 @@ void nsHttpConnectionMgr::ResumeReadOf(
       
       continue;
     }
-    ResumeReadOf(entry.GetWeak());
+    ResumeReadOf(entry.GetRawPtr());
   }
 }
 

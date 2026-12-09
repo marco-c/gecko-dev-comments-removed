@@ -201,6 +201,12 @@ class nsHttpConnectionMgr final : public HttpConnectionMgrShell,
   already_AddRefed<PendingTransactionInfo> FindTransactionHelper(
       bool removeWhenFound, ConnectionEntry* aEnt, nsAHttpTransaction* aTrans);
 
+  
+  
+  
+  [[nodiscard]] nsresult TryStartInnerConnection(
+      ConnectionEntry* aEnt, PendingTransactionInfo* aPendingTransInfo);
+
   void DoSpeculativeConnectionInternal(ConnectionEntry* aEnt,
                                        SpeculativeTransaction* aTrans,
                                        bool aFetchHTTPSRR);
