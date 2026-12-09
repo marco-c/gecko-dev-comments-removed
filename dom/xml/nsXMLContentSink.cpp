@@ -1387,9 +1387,7 @@ nsresult nsXMLContentSink::AddAttributes(const char16_t** aAtts,
   
   RefPtr<nsAtom> prefix, localName;
   
-  const bool mightHaveAttrs =
-      aElement->HasCustomElementData() ||
-      !aElement->State().HasState(ElementState::DEFINED);
+  const bool mightHaveAttrs = aElement->HasCustomElementData();
   while (*aAtts) {
     int32_t nameSpaceID;
     nsContentUtils::SplitExpatName(aAtts[0], getter_AddRefs(prefix),

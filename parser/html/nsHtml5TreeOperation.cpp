@@ -609,9 +609,7 @@ void nsHtml5TreeOperation::SetHTMLElementAttributes(
     aElement->SetParserHadDuplicateAttributeError();
   }
   
-  const bool mightHaveAttrs =
-      aElement->HasCustomElementData() ||
-      !aElement->State().HasState(ElementState::DEFINED);
+  const bool mightHaveAttrs = aElement->HasCustomElementData();
   for (nsHtml5AttributeEntry& entry : *aAttributes) {
     nsHtml5String& val = entry.ValueRef();
     nsAtom* localName = entry.NameHTML();
