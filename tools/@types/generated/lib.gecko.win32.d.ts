@@ -244,8 +244,6 @@ interface nsIWindowsAlertNotification extends nsIAlertNotification, Enums<typeof
 
 interface nsIWindowsAlertsService extends nsIAlertsService {
   
-  deliveringWhileClosed: boolean;
-  
   handleWindowsTag(aWindowsTag: string): Promise<any>;
   
   getXmlStringForWindowsAlert(aAlert: nsIAlertNotification, aWindowsTag?: string): string;

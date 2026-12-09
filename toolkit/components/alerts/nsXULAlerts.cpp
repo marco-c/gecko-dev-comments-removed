@@ -96,13 +96,6 @@ NS_IMETHODIMP nsXULAlertCallbacks::OnAlertDisable() {
   return mCallbacks->OnAlertDisable();
 }
 
-NS_IMETHODIMP nsXULAlertCallbacks::OnAlertDisableWhenClosed() {
-  if (!mCallbacks) {
-    return NS_OK;
-  }
-  return mCallbacks->OnAlertDisableWhenClosed();
-}
-
 
 
 NS_IMPL_ISUPPORTS(nsXULAlerts, nsIAlertsService, nsIAlertsDoNotDisturb)
