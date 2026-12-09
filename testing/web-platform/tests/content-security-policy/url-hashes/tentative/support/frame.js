@@ -38,6 +38,13 @@ window.addEventListener('securitypolicyviolation', e => {
     return;
   }
   const script = document.getElementById('test-script');
+  
+  
+  
+  
+  if (!script && params.has('link_rel')) {
+    return;
+  }
   top.postMessage({
     directive: e.effectiveDirective,
     blockedURI: e.blockedURI,

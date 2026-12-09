@@ -116,10 +116,14 @@ function with_nonce(policy, ...sources) {
 
 
 
+
+
+
+
 function url_string_test({name, csp, script_url, expected, frame = "iframe",
                           blocked_url, base_url,
                           ignored_violation_directive = "", script_type = "",
-                          imported_with, import_map}) {
+                          imported_with, import_map, link_rel, link_url}) {
   promise_test(async t => {
     let full_policy = with_nonce(await csp);
     let requested_url = script_url;
@@ -139,6 +143,13 @@ function url_string_test({name, csp, script_url, expected, frame = "iframe",
     }
     if (import_map) {
       params.push(["import_map", JSON.stringify(import_map)]);
+    }
+    if (link_rel) {
+      params.push(["link_rel", link_rel]);
+      frame = "preload";
+    }
+    if (link_url) {
+      params.push(["link_url", link_url]);
     }
 
     const result = await load_frame(t, get_support_url(test_type, frame,
