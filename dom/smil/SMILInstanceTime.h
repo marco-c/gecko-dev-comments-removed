@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SMIL_SMILINSTANCETIME_H_
 #define DOM_SMIL_SMILINSTANCETIME_H_
 
@@ -94,8 +92,8 @@ class SMILInstanceTime final {
 
   
   
-  uint32_t Serial() const { return mSerial; }
-  void SetSerial(uint32_t aIndex) { mSerial = aIndex; }
+  uint64_t Serial() const { return mSerial; }
+  void SetSerial(uint64_t aIndex) { mSerial = aIndex; }
 
   NS_INLINE_DECL_REFCOUNTING(SMILInstanceTime)
 
@@ -116,7 +114,7 @@ class SMILInstanceTime final {
 
   
   
-  uint32_t mSerial = 0;
+  uint64_t mSerial = 0;
 
   
   
