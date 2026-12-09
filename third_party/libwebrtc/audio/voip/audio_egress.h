@@ -15,10 +15,12 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 
 #include "api/audio_codecs/audio_format.h"
 #include "api/environment/environment.h"
 #include "api/sequence_checker.h"
+#include "api/task_queue/pending_task_safety_flag.h"
 #include "api/task_queue/task_queue_base.h"
 #include "audio/audio_level.h"
 #include "call/audio_sender.h"
@@ -26,11 +28,23 @@
 #include "modules/audio_coding/include/audio_coding_module_typedefs.h"
 #include "modules/rtp_rtcp/source/rtp_rtcp_interface.h"
 #include "modules/rtp_rtcp/source/rtp_sender_audio.h"
-#include "rtc_base/synchronization/mutex.h"
 #include "rtc_base/system/no_unique_address.h"
 #include "rtc_base/thread_annotations.h"
 
 namespace webrtc {
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -78,7 +92,7 @@ class AudioEgress : public AudioSender, public AudioPacketizationCallback {
   
   
   std::optional<SdpAudioFormat> GetEncoderFormat() const {
-    MutexLock lock(&lock_);
+    RTC_DCHECK_RUN_ON(network_thread_);
     return encoder_format_;
   }
 
@@ -114,21 +128,25 @@ class AudioEgress : public AudioSender, public AudioPacketizationCallback {
                    size_t payload_size) override;
 
  private:
-  void SetEncoderFormat(const SdpAudioFormat& encoder_format) {
-    MutexLock lock(&lock_);
-    encoder_format_ = encoder_format;
-  }
-
-  mutable Mutex lock_;
+  
+  void SetEncoderQueueSending(bool sending);
 
   
-  std::optional<SdpAudioFormat> encoder_format_ RTC_GUARDED_BY(lock_);
+  void SendRtpAudio(AudioFrameType frame_type,
+                    uint8_t payload_type,
+                    uint32_t timestamp,
+                    std::span<const uint8_t> payload)
+      RTC_RUN_ON(network_thread_);
 
   
-  RtpRtcpInterface* const rtp_rtcp_;
+  TaskQueueBase* const network_thread_;
 
   
-  RTPSenderAudio rtp_sender_audio_;
+  std::optional<SdpAudioFormat> encoder_format_ RTC_GUARDED_BY(network_thread_);
+
+  RtpRtcpInterface* const rtp_rtcp_ RTC_PT_GUARDED_BY(network_thread_);
+
+  RTPSenderAudio rtp_sender_audio_ RTC_GUARDED_BY(network_thread_);
 
   
   const std::unique_ptr<AudioCodingModule> audio_coding_;
@@ -147,12 +165,20 @@ class AudioEgress : public AudioSender, public AudioPacketizationCallback {
     
     bool mute_ = false;
     bool previously_muted_ = false;
+
+    
+    
+    
+    bool sending_ = false;
   };
 
   EncoderContext encoder_context_ RTC_GUARDED_BY(encoder_queue_checker_);
 
   std::unique_ptr<TaskQueueBase, TaskQueueDeleter> encoder_queue_;
   RTC_NO_UNIQUE_ADDRESS SequenceChecker encoder_queue_checker_;
+
+  
+  ScopedTaskSafety task_safety_;
 };
 
 }  
