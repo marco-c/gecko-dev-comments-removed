@@ -231,7 +231,8 @@ class nsMenuX final : public nsMenuParentX,
   void RebuildMenu();
   
   
-  void LoadDeferredIcons();
+  void CompleteDeferredChildSetup();
+  void TruncateDeferredTitle();
   
   void BuildItemsAndIcon();
   nsresult RemoveAll();
@@ -349,6 +350,7 @@ class nsMenuX final : public nsMenuParentX,
   bool mIsOpenForGecko = false;
 
   bool mVisible = true;
+  bool mHasDeferredTitleTruncation = false;
 
   bool mIsAnchoredPopUp = false;
   bool mIsAnchoredPullDown = false;

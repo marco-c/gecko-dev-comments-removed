@@ -24,7 +24,9 @@ void DispatchCommandTo(nsIContent* aTargetContent,
 
 
 
-NSString* GetTruncatedCocoaLabel(const nsString& aLabel, nsIContent* aContent);
+
+NSString* GetTruncatedCocoaLabel(const nsString& aLabel, nsIContent* aContent,
+                                 bool* aIsTruncationDeferred);
 
 
 NSString* TruncateLabelToWidth(NSString* aLabel, NSFont* aFont,
