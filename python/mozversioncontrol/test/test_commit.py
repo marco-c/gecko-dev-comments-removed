@@ -142,5 +142,18 @@ def test_commit(repo):
     )
 
 
+def test_commit_include_unstaged(repo):
+    vcs = get_repository_object(repo.dir)
+    repo.execute_next_step()
+
+    
+    repo.execute_next_step()
+
+    
+    vcs.commit(message="Modify foo and bar", include_unstaged=True)
+
+    assert vcs.working_directory_clean()
+
+
 if __name__ == "__main__":
     mozunit.main()

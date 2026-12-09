@@ -2240,6 +2240,19 @@ vendoring:
             (
                 "exception",
                 build("""
+  skip-steps: [fetch]
+  stages:
+    - name: regen
+      actions:
+        - action: run-script
+          script: update.sh
+          cwd: '{yaml_dir}'
+"""),
+            ),
+            
+            (
+                "exception",
+                build("""
   stages:
     - name: fetch
       actions:
@@ -2309,6 +2322,16 @@ vendoring:
 """),
             ),
             
+            
+            (
+                "exception",
+                build("""
+  stages:
+    - name: fetch
+    - name: "2"
+      patches: [a.patch]
+"""),
+            ),
             (
                 "exception",
                 build("""
