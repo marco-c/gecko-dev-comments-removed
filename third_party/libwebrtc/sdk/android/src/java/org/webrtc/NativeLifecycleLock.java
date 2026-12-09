@@ -11,6 +11,10 @@
 package org.webrtc;
 
 import androidx.annotation.Nullable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 
@@ -39,13 +43,20 @@ class NativeLifecycleLock {
     void dispose(long nativePointer);
   }
 
+  
+  private static final ThreadPoolExecutor teardownExecutor = createTeardownExecutor();
+
   private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
   private final String className;
   private long nativePointer;
+  
+  
+  private volatile boolean disposeCompleted;
 
   NativeLifecycleLock(String className, long nativePointer) {
     this.className = className;
     this.nativePointer = nativePointer;
+    this.disposeCompleted = nativePointer == 0;
   }
 
   <T> T call(NativeCallable<T> callable) {
@@ -162,9 +173,47 @@ class NativeLifecycleLock {
       if (nativePointer != 0) {
         disposer.dispose(nativePointer);
         nativePointer = 0;
+        disposeCompleted = true;
       }
     } finally {
       lock.writeLock().unlock();
+    }
+  }
+
+  
+
+
+
+
+
+
+
+
+
+
+
+  void disposeOnTeardownThread(NativeDisposer disposer, boolean waitForCompletion) {
+    boolean wait = waitForCompletion && lock.getReadHoldCount() == 0;
+    
+    
+    if (disposeCompleted || (!wait && isDisposed())) {
+      return;
+    }
+    CountDownLatch disposed = new CountDownLatch(1);
+    teardownExecutor.execute(
+        () -> {
+          try {
+            long ptr = detach();
+            if (ptr != 0) {
+              disposer.dispose(ptr);
+            }
+          } finally {
+            disposeCompleted = true;
+            disposed.countDown();
+          }
+        });
+    if (wait) {
+      ThreadUtils.awaitUninterruptibly(disposed);
     }
   }
 
@@ -182,5 +231,35 @@ class NativeLifecycleLock {
     if (nativePointer == 0) {
       throw new IllegalStateException(className + " has been disposed.");
     }
+  }
+
+  
+  
+  private long detach() {
+    lock.writeLock().lock();
+    try {
+      long ptr = nativePointer;
+      nativePointer = 0;
+      return ptr;
+    } finally {
+      lock.writeLock().unlock();
+    }
+  }
+
+  private static ThreadPoolExecutor createTeardownExecutor() {
+    ThreadPoolExecutor executor =
+        new ThreadPoolExecutor(
+             1,
+             1,
+             10,
+            TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(),
+            runnable -> {
+              Thread thread = new Thread(runnable, "WebRtcTeardown");
+              thread.setDaemon(true);
+              return thread;
+            });
+    executor.allowCoreThreadTimeOut(true);
+    return executor;
   }
 }
