@@ -59,6 +59,40 @@ bool IsConsoleSession() {
   return WTSGetActiveConsoleSessionId() == GetCurrentSessionId();
 }
 
+
+
+
+
+
+
+
+FARPROC LoadUser32Function(const char* function_name) {
+  static HMODULE const handle =
+      ::LoadLibraryExW(L"user32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+  return handle ? ::GetProcAddress(handle, function_name) : nullptr;
+}
+
+DPI_AWARENESS_CONTEXT GetThreadDpiAwarenessContextIfAvailable() {
+  static auto const get_thread_dpi_awareness_context =
+      reinterpret_cast<decltype(&::GetThreadDpiAwarenessContext)>(
+          LoadUser32Function("GetThreadDpiAwarenessContext"));
+  return get_thread_dpi_awareness_context ? get_thread_dpi_awareness_context()
+                                          : nullptr;
+}
+
+void SetThreadDpiAwarenessContextIfAvailable(
+    DPI_AWARENESS_CONTEXT dpi_context) {
+  if (!dpi_context) {
+    return;
+  }
+  static auto const set_thread_dpi_awareness_context =
+      reinterpret_cast<decltype(&::SetThreadDpiAwarenessContext)>(
+          LoadUser32Function("SetThreadDpiAwarenessContext"));
+  if (set_thread_dpi_awareness_context) {
+    set_thread_dpi_awareness_context(dpi_context);
+  }
+}
+
 }  
 
 
@@ -279,7 +313,7 @@ bool DxgiDuplicatorController::DoInitialize() {
   
   
   HDESK caller_desktop = ::GetThreadDesktop(::GetCurrentThreadId());
-  DPI_AWARENESS_CONTEXT dpi_context = ::GetThreadDpiAwarenessContext();
+  DPI_AWARENESS_CONTEXT dpi_context = GetThreadDpiAwarenessContextIfAvailable();
   bool result = false;
   PlatformThread init_thread = PlatformThread::SpawnJoinable(
       [this, caller_desktop, dpi_context,
@@ -287,9 +321,7 @@ bool DxgiDuplicatorController::DoInitialize() {
         if (caller_desktop) {
           ::SetThreadDesktop(caller_desktop);
         }
-        if (dpi_context) {
-          ::SetThreadDpiAwarenessContext(dpi_context);
-        }
+        SetThreadDpiAwarenessContextIfAvailable(dpi_context);
         result = DoInitializeOnWorkerThread();
       },
       "DxgiInitThread");
