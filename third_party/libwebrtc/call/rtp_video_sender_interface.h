@@ -31,7 +31,6 @@ struct FecProtectionParams;
 
 
 
-
 class RtpVideoSenderInterface : public EncodedImageCallback,
                                 public FecControllerOverride {
  public:
