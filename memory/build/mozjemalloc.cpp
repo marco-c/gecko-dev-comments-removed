@@ -752,8 +752,7 @@ inline uint8_t arena_t::FindFreeBitInMask(uint32_t aMask, uint32_t& aRng) {
     }
     uint8_t bitIndex;
     
-    aMask = aRng ? RotateRight(aMask, aRng)
-                 : aMask;  
+    aMask = std::rotr(aMask, aRng);
     bitIndex = static_cast<uint8_t>(std::countr_zero(aMask));
     return (bitIndex + aRng) % 32;
   }
