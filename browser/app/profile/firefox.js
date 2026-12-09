@@ -2508,7 +2508,7 @@ pref("browser.smartwindow.autoTabGrouping.minCandidateTabs", 2);
 pref("browser.smartwindow.autoTabGrouping.maxCandidateTabs", 200);
 pref("browser.smartwindow.autoTabGrouping.minCohesion", "0.15");
 pref("browser.smartwindow.autoTabGrouping.timeoutMs", 8000);
-pref("browser.smartwindow.autoTabGrouping.supportedLocales", "en,fr");
+pref("browser.smartwindow.autoTabGrouping.supportedRegions", '[["*",["en-*","fr-*"]]]');
 pref("browser.smartwindow.autoTabGrouping.nonEnglishThresholdInt", 550);
 pref("browser.smartwindow.autoTabGrouping.logLevel", "Warn");
 
@@ -2516,7 +2516,7 @@ pref("browser.smartwindow.autoTabGrouping.logLevel", "Warn");
 pref("browser.smartwindow.smartformfill.enabled", true);
 
 
-pref("browser.smartwindow.smartformfill.disallowedRegions", "FR");
+pref("browser.smartwindow.smartformfill.supportedRegions", '[["*",["*"]],["!FR",["*"]]]');
 
 
 
@@ -2530,12 +2530,21 @@ pref("browser.smartwindow.smartformfill.maxPageContentLength", 10000);
 
 pref("browser.smartwindow.smartformfill.maxTabs", 30);
 
+
+
+
+#ifdef NIGHTLY_BUILD
+pref("browser.smartwindow.aitab.supportedRegions", '[["*",["*"]]]');
+#else
+pref("browser.smartwindow.aitab.supportedRegions", '[["US",["*"]],["CA",["en-*"]],["GB",["en-*"]]]');
+#endif
+pref("browser.smartwindow.aitab.components", "");
+
 #ifdef NIGHTLY_BUILD
 pref("browser.smartwindow.aitab.menus", true);
 #else
 pref("browser.smartwindow.aitab.menus", false);
 #endif
-pref("browser.smartwindow.aitab.components", "");
 
 
 pref("browser.smartwindow.manageTabs.includeChatTab", false);
