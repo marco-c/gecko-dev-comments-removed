@@ -20,6 +20,7 @@
 #include "nsEscape.h"
 #include "nsHttp.h"
 #include "nsHttpBasicAuth.h"
+#include "nsHttpChallengeParser.h"
 #include "nsHttpDigestAuth.h"
 #include "nsHttpHandler.h"
 #include "nsIAuthPrompt2.h"
@@ -444,75 +445,6 @@ nsresult nsHttpChannelAuthProvider::PrepareForAuthentication(bool proxyAuth) {
   return NS_OK;
 }
 
-class MOZ_STACK_CLASS ChallengeParser final : Tokenizer {
- public:
-  explicit ChallengeParser(const nsACString& aChallenges)
-      : Tokenizer(aChallenges, nullptr, "") {
-    Record();
-  }
-
-  Maybe<nsDependentCSubstring> GetNext() {
-    Token t;
-    nsDependentCSubstring result;
-
-    bool inQuote = false;
-
-    while (Next(t)) {
-      if (t.Type() == TOKEN_EOL) {
-        Claim(result, ClaimInclusion::EXCLUDE_LAST);
-        SkipWhites(WhiteSkipping::INCLUDE_NEW_LINE);
-        Record();
-        inQuote = false;
-        if (!result.IsEmpty()) {
-          return Some(result);
-        }
-      } else if (t.Equals(Token::Char(',')) && !inQuote) {
-        
-        
-        
-        
-        
-
-        const char* prevCursorPos = mCursor;
-        const char* prevRollbackPos = mRollback;
-
-        auto hasWordAndEqual = [&]() {
-          SkipWhites();
-          nsDependentCSubstring word;
-          if (!ReadWord(word)) {
-            return false;
-          }
-          SkipWhites();
-          return Check(Token::Char('='));
-        };
-        if (!hasWordAndEqual()) {
-          
-          
-          
-          mCursor = prevCursorPos;
-          mRollback = prevRollbackPos;
-          Claim(result, ClaimInclusion::EXCLUDE_LAST);
-          SkipWhites();
-          Record();
-          if (!result.IsEmpty()) {
-            return Some(result);
-          }
-        }
-      } else if (t.Equals(Token::Char('"'))) {
-        inQuote = !inQuote;
-      }
-    }
-
-    Claim(result, Tokenizer::ClaimInclusion::INCLUDE_LAST);
-    SkipWhites();
-    Record();
-    if (!result.IsEmpty()) {
-      return Some(result);
-    }
-    return Nothing{};
-  }
-};
-
 enum ChallengeRank {
   Unknown = 0,
   Basic = 1,
@@ -584,7 +516,10 @@ nsresult nsHttpChannelAuthProvider::GetCredentials(
 
   nsTArray<AuthChallenge> cc;
 
-  ChallengeParser p(challenges);
+  ChallengeParser p(challenges,
+                    StaticPrefs::network_auth_use_rfc9110_challenge_parser()
+                        ? ChallengeParser::Mode::RFC9110
+                        : ChallengeParser::Mode::Legacy);
   while (true) {
     auto next = p.GetNext();
     if (next.isNothing()) {
@@ -1200,18 +1135,10 @@ void nsHttpChannelAuthProvider::GetIdentityFromURI(uint32_t authFlags,
   ident = nsHttpAuthIdentity(domain, user, passBuf);
 }
 
-void nsHttpChannelAuthProvider::ParseRealm(const nsACString& aChallenge,
-                                           nsACString& realm) {
-  
-  
-  
-  
-  
-  
-  
-  
-  
 
+
+
+static void ParseRealmLegacy(const nsACString& aChallenge, nsACString& realm) {
   Tokenizer t(aChallenge);
 
   
@@ -1287,6 +1214,31 @@ void nsHttpChannelAuthProvider::ParseRealm(const nsACString& aChallenge,
     if (key.Equals("realm"_ns, nsCaseInsensitiveCStringComparator)) {
       realm = value;
       break;
+    }
+  }
+}
+
+void nsHttpChannelAuthProvider::ParseRealm(const nsACString& aChallenge,
+                                           nsACString& realm) {
+  if (!StaticPrefs::network_auth_use_rfc9110_challenge_parser()) {
+    ParseRealmLegacy(aChallenge, realm);
+    return;
+  }
+
+  
+  
+  nsAutoCString authType;
+  nsTArray<ChallengeParam> params;
+  if (!ParseChallengeParams(aChallenge, authType, params)) {
+    return;
+  }
+
+  
+  
+  for (const auto& param : params) {
+    if (param.mName.Equals("realm"_ns, nsCaseInsensitiveCStringComparator)) {
+      realm = param.mValue;
+      return;
     }
   }
 }
