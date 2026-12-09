@@ -921,7 +921,9 @@ class RTC_EXPORT PeerConnectionInterface : public RefCountInterface {
   
   PLAN_B_ONLY virtual scoped_refptr<RtpSenderInterface> CreateSender(
       const std::string& kind,
-      const std::string& stream_id) = 0;
+      const std::string& stream_id) {
+    return nullptr;
+  }
 
   
   
