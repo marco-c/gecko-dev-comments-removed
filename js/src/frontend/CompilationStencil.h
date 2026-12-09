@@ -9,6 +9,7 @@
 #include "mozilla/Assertions.h"  
 #include "mozilla/Atomics.h"     
 #include "mozilla/Attributes.h"  
+#include "mozilla/EnumSet.h"     
 #include "mozilla/HashTable.h"   
 #include "mozilla/Maybe.h"       
 #include "mozilla/MemoryReporting.h"  
@@ -35,10 +36,11 @@
 #include "frontend/Stencil.h"  
 #include "frontend/TaggedParserAtomIndexHasher.h"  
 #include "frontend/UsedNameTracker.h"              
-#include "js/AllocPolicy.h"    
-#include "js/GCVector.h"       
-#include "js/RefCounted.h"     
-#include "js/RootingAPI.h"     
+#include "js/AllocPolicy.h"             
+#include "js/friend/UsageStatistics.h"  
+#include "js/GCVector.h"                
+#include "js/RefCounted.h"              
+#include "js/RootingAPI.h"              
 #include "js/Transcoding.h"    
 #include "js/UniquePtr.h"      
 #include "js/Vector.h"         
@@ -1169,6 +1171,9 @@ struct SharedDataContainer {
 
 struct ExtensibleCompilationStencil;
 
+using StencilUseCounters = mozilla::EnumSet<JSUseCounter, uint64_t>;
+static_assert(size_t(JSUseCounter::COUNT) <= 64);
+
 
 
 
@@ -1222,6 +1227,10 @@ struct CompilationStencil {
   
   
   bool canLazilyParse = false;
+
+  
+  
+  StencilUseCounters useCounters;
 
   
   
@@ -1690,6 +1699,8 @@ struct InitialStencilAndDelazifications {
 struct ExtensibleCompilationStencil {
   bool canLazilyParse = false;
 
+  StencilUseCounters useCounters;
+
   using FunctionKey = SourceExtent::FunctionKey;
 
   FunctionKey functionKey = SourceExtent::NullFunctionKey;
@@ -1732,6 +1743,7 @@ struct ExtensibleCompilationStencil {
 
   ExtensibleCompilationStencil(ExtensibleCompilationStencil&& other) noexcept
       : canLazilyParse(other.canLazilyParse),
+        useCounters(other.useCounters),
         functionKey(other.functionKey),
         alloc(CompilationStencil::LifoAllocChunkSize,
               js::BackgroundMallocArena),
@@ -1756,6 +1768,7 @@ struct ExtensibleCompilationStencil {
     MOZ_ASSERT(alloc.isEmpty());
 
     canLazilyParse = other.canLazilyParse;
+    useCounters = other.useCounters;
     functionKey = other.functionKey;
     source = std::move(other.source);
     scriptData = std::move(other.scriptData);
