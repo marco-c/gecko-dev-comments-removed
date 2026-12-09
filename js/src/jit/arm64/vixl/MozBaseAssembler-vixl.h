@@ -63,7 +63,7 @@ class MozBaseAssembler;
 
 
 
-static constexpr size_t kPoolDataAlignment = 8;
+static constexpr size_t kPoolDataAlignment = 16;
 static_assert(js::jit::CodeAlignment % kPoolDataAlignment == 0);
 
 using ARMBuffer = js::jit::AssemblerBufferWithConstantPools<
