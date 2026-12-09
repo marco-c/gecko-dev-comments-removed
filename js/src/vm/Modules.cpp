@@ -3163,8 +3163,6 @@ static bool EvaluateDynamicImportOptions(
     return false;
   }
 
-  size_t numberOfValidAttributes = 0;
-
   
   RootedId key(cx);
   RootedValue value(cx);
@@ -3226,11 +3224,6 @@ static bool EvaluateDynamicImportOptions(
     
     valueString = value.toString();
     attributesArrayArg.infallibleEmplaceBack(keyAtom, valueString);
-    ++numberOfValidAttributes;
-  }
-
-  if (numberOfValidAttributes == 0) {
-    return true;
   }
 
   
