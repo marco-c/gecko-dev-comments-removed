@@ -760,12 +760,6 @@ class nsDisplayListBuilder {
 
   void SetInTransform(bool aInTransform) { mInTransform = aInTransform; }
 
-  
-
-
-
-  bool IsInFilter() const { return mInFilter; }
-
   bool IsInViewTransitionCapture() const { return mInViewTransitionCapture; }
 
   
@@ -1109,28 +1103,20 @@ class nsDisplayListBuilder {
   
 
 
-
   class AutoEnterFilter {
    public:
     AutoEnterFilter(nsDisplayListBuilder* aBuilder, bool aUsingFilter)
-        : mBuilder(aBuilder),
-          mOldValue(aBuilder->mFilterASR),
-          mOldInFilter(aBuilder->mInFilter) {
+        : mBuilder(aBuilder), mOldValue(aBuilder->mFilterASR) {
       if (!aBuilder->mFilterASR && aUsingFilter) {
         aBuilder->mFilterASR = aBuilder->CurrentActiveScrolledRoot();
-        aBuilder->mInFilter = true;
       }
     }
 
-    ~AutoEnterFilter() {
-      mBuilder->mFilterASR = mOldValue;
-      mBuilder->mInFilter = mOldInFilter;
-    }
+    ~AutoEnterFilter() { mBuilder->mFilterASR = mOldValue; }
 
    private:
     nsDisplayListBuilder* mBuilder;
     const ActiveScrolledRoot* mOldValue;
-    bool mOldInFilter;
   };
 
   class AutoEnterViewTransitionCapture {
@@ -1918,7 +1904,6 @@ class nsDisplayListBuilder {
   bool mInEventsOnly;
   
   bool mInLineClampAbsPosTraversal = false;
-  bool mInFilter;
   bool mInViewTransitionCapture;
   bool mIsInChromePresContext;
   bool mSyncDecodeImages;
@@ -6697,6 +6682,23 @@ class nsDisplayText final : public nsPaintedDisplayItem {
   void RenderToContext(gfxContext* aCtx, nsDisplayListBuilder* aBuilder,
                        const nsRect& aVisibleRect, float aOpacity = 1.0f,
                        bool aIsRecording = false);
+
+  
+  
+  static WebRenderCommandsResult CreateWebRenderCommandsForFrame(
+      nsTextFrame* aFrame, const nsPoint& aToReferenceFrame,
+      const nsRect& aVisibleRect, nscoord aVisIStartEdge, nscoord aVisIEndEdge,
+      bool aBackfaceHidden, uint32_t aImageDecodeFlags,
+      mozilla::wr::DisplayListBuilder& aBuilder,
+      mozilla::wr::IpcResourceUpdateQueue& aResources,
+      const StackingContextHelper& aSc,
+      layers::RenderRootStateManager* aManager);
+  static void RenderTextFrame(nsTextFrame* aFrame, gfxContext* aCtx,
+                              const nsPoint& aToReferenceFrame,
+                              const nsRect& aVisibleRect,
+                              nscoord aVisIStartEdge, nscoord aVisIEndEdge,
+                              uint32_t aImageDecodeFlags, bool aForGlyphMask,
+                              float aOpacity, bool aIsRecording);
 
   bool CanApplyOpacity(WebRenderLayerManager* aManager,
                        nsDisplayListBuilder* aBuilder) const final;
