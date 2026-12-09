@@ -116,11 +116,8 @@ void IonIC::reset(Zone* zone, IonScript* ionScript) {
   state_.reset();
 }
 
-void IonIC::trace(JSTracer* trc, IonScript* ionScript) {
-  
-  
-  gc::AutoMarkingLock lock(trc, ionScript->markingLock());
-
+void IonIC::trace(JSTracer* trc, IonScript* ionScript,
+                  const gc::AutoMarkingLock& lock) {
   if (script_) {
     TraceManuallyBarrieredEdge(trc, &script_, "IonIC::script_");
   }

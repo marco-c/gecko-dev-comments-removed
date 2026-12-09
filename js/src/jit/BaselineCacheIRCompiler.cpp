@@ -2355,7 +2355,7 @@ ICAttachResult js::jit::AttachBaselineCacheIRStubLocked(
       stub->setTrialInliningState(TrialInliningState::Failure);
       
       stub->discardStubs(cx->zone(), icEntry, *lock);
-      icScript->removeInlinedChild(stub->pcOffset());
+      icScript->removeInlinedChild(stub->pcOffset(), *lock);
       break;
     case TrialInliningState::Failure:
       break;

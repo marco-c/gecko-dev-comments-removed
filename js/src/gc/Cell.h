@@ -1035,6 +1035,7 @@ class AtomRefLock : public LightLock {
 
 
 
+
 class MOZ_RAII AutoMarkingLock {
 #ifdef JS_GC_CONCURRENT_MARKING
   LightLock* lock = nullptr;

@@ -169,9 +169,10 @@ class alignas(uintptr_t) ICScript final : public TrailingArray<ICScript> {
 
   [[nodiscard]] bool addInlinedChild(JSContext* cx,
                                      js::UniquePtr<ICScript> child,
-                                     uint32_t pcOffset);
+                                     uint32_t pcOffset,
+                                     const gc::AutoMarkingLock& lock);
   ICScript* findInlinedChild(uint32_t pcOffset);
-  void removeInlinedChild(uint32_t pcOffset);
+  void removeInlinedChild(uint32_t pcOffset, const gc::AutoMarkingLock& lock);
   bool hasInlinedChild(uint32_t pcOffset);
 
   void purgeStubs(Zone* zone, ICStubSpace& newStubSpace);
@@ -193,9 +194,11 @@ class alignas(uintptr_t) ICScript final : public TrailingArray<ICScript> {
   void prepareForDestruction(Zone* zone);
 
   void trace(JSTracer* trc);
+  void trace(JSTracer* trc, const gc::AutoMarkingLock& lock);
   bool traceWeak(JSTracer* trc);
 
-  gc::MarkingLock& markingLock() { return markingLock_; }
+  
+  gc::MarkingLock& markingLock();
 
 #ifdef DEBUG
   mozilla::HashNumber hash(JSContext* cx);
@@ -245,9 +248,6 @@ class alignas(uintptr_t) ICScript final : public TrailingArray<ICScript> {
 
   
   uint32_t bytecodeSize_;
-
-  
-  gc::MarkingLock markingLock_;
 
   
   
@@ -383,6 +383,10 @@ class alignas(uintptr_t) JitScript final
   
   uint32_t warmUpCountAtLastICStub_ = 0;
 
+  
+  
+  gc::MarkingLock markingLock_;
+
   ICScript icScript_;
   
 
@@ -395,6 +399,8 @@ class alignas(uintptr_t) JitScript final
   ~JitScript();
 
   JSScript* owningScript() const { return owningScript_; }
+
+  gc::MarkingLock& markingLock() { return markingLock_; }
 
   [[nodiscard]] bool ensureHasCachedBaselineJitData(JSContext* cx,
                                                     HandleScript script);
