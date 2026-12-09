@@ -740,8 +740,7 @@ static void CreateContinuation(nsIFrame* aFrame,
   
   
   
-  if (parent->IsLetterFrame() && parent->IsFloating()) {
-    nsFirstLetterFrame* letterFrame = do_QueryFrame(parent);
+  if (nsFloatingFirstLetterFrame* letterFrame = do_QueryFrame(parent)) {
     letterFrame->CreateContinuationForFloatingParent(aFrame, aNewFrame,
                                                      aIsFluid);
     return;
