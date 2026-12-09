@@ -29,8 +29,8 @@ AST_MATCHER(CXXRecordDecl, hasMozEmptyBasesAttr) {
 } 
 
 void EmptyBasesChecker::registerMatchers(MatchFinder *AstMatcher) {
-  AstMatcher->addMatcher(cxxRecordDecl(isDefinition(), isFirstParty(),
-                                       emptyBaseCountAtLeast(2),
+  AstMatcher->addMatcher(cxxRecordDecl(isTargetingWindows(), isDefinition(),
+                                       isFirstParty(), emptyBaseCountAtLeast(2),
                                        unless(hasMozEmptyBasesAttr()))
                              .bind("class"),
                          this);

@@ -84,6 +84,12 @@ AST_POLYMORPHIC_MATCHER(isFirstParty,
          !ASTIsInSystemHeader(Finder->getASTContext(), Node);
 }
 
+
+AST_POLYMORPHIC_MATCHER(isTargetingWindows,
+                        AST_POLYMORPHIC_SUPPORTED_TYPES(Decl, Stmt)) {
+  return Finder->getASTContext().getTargetInfo().getTriple().isOSWindows();
+}
+
 AST_MATCHER(DeclaratorDecl, isNotSpiderMonkey) {
   
   
