@@ -159,7 +159,7 @@ static nsresult OpenPiPWindowUtility(nsPIDOMWindowOuter* aParent,
                         nsPIWindowWatcher::PrintKind::PRINT_NONE, loadState,
                         aRet);
   NS_ENSURE_SUCCESS(rv, rv);
-  NS_ENSURE_TRUE(aRet, NS_ERROR_FAILURE);
+  NS_ENSURE_TRUE(*aRet, NS_ERROR_FAILURE);
   return NS_OK;
 }
 
@@ -262,7 +262,7 @@ already_AddRefed<Promise> DocumentPictureInPicture::RequestWindow(
   }
 
   
-  BrowsingContext* bc = ownerWin->GetBrowsingContext();
+  RefPtr<BrowsingContext> bc = ownerWin->GetBrowsingContext();
   if (!bc || !bc->IsTop()) {
     aRv.ThrowNotAllowedError(
         "Document Picture-in-Picture is only available in top-level contexts");
@@ -338,6 +338,14 @@ already_AddRefed<Promise> DocumentPictureInPicture::RequestWindow(
     rv = bc->SetControlsDocumentPiP(false);
     MOZ_ASSERT(NS_SUCCEEDED(rv));
     aRv.ThrowUnknownError("Failed to create PIP window");
+    return nullptr;
+  }
+
+  
+  if (!ownerWin->IsFullyActive()) {
+    pipTraversable->Close(CallerType::System, IgnoreErrors());
+    (void)bc->SetControlsDocumentPiP(false);
+    aRv.ThrowNotAllowedError("Document is not fully active");
     return nullptr;
   }
 
