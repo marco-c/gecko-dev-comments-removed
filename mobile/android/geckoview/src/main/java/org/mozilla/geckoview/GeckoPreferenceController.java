@@ -20,6 +20,7 @@ import java.util.Objects;
 import org.mozilla.gecko.EventDispatcher;
 import org.mozilla.gecko.util.GeckoBundle;
 import org.mozilla.gecko.util.ThreadUtils;
+import org.mozilla.gecko.xpidl.nsIPrefBranch;
 
 
 
@@ -29,8 +30,7 @@ import org.mozilla.gecko.util.ThreadUtils;
 
 @ExperimentalGeckoViewApi
 public class GeckoPreferenceController {
-  
-  public GeckoPreferenceController() {}
+  private GeckoPreferenceController() {}
 
   private static final String LOGTAG = "GeckoPreference";
   private static final boolean DEBUG = false;
@@ -286,9 +286,9 @@ public class GeckoPreferenceController {
   }
 
   
+  @ExperimentalGeckoViewApi
   public static final class Observer {
-    
-    public Observer() {}
+    private Observer() {}
 
     private static final String REGISTER_PREF = "GeckoView:Preferences:RegisterObserver";
     private static final String UNREGISTER_PREF = "GeckoView:Preferences:UnregisterObserver";
@@ -378,19 +378,18 @@ public class GeckoPreferenceController {
   public @interface PrefType {}
 
   
-  public static final int PREF_TYPE_INVALID = 0;
+  public static final int PREF_TYPE_INVALID = nsIPrefBranch.PREF_INVALID;
 
   
-  public static final int PREF_TYPE_STRING = 32;
+  public static final int PREF_TYPE_STRING = nsIPrefBranch.PREF_STRING;
 
   
-  public static final int PREF_TYPE_INT = 64;
+  public static final int PREF_TYPE_INT = nsIPrefBranch.PREF_INT;
 
   
-  public static final int PREF_TYPE_BOOL = 128;
+  public static final int PREF_TYPE_BOOL = nsIPrefBranch.PREF_BOOL;
 
   
-
 
 
 
