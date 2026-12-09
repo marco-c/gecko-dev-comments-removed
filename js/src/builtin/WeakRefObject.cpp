@@ -57,7 +57,7 @@ bool WeakRefObject::construct(JSContext* cx, unsigned argc, Value* vp) {
   bool isPermanent = false;
   if (target.isObject()) {
     
-    RootedObject object(cx, CheckedUnwrapDynamic(&target.toObject(), cx));
+    JSObject* object = CheckedUnwrapDynamic(&target.toObject(), cx);
     if (!object) {
       ReportAccessDenied(cx);
       return false;
@@ -256,18 +256,22 @@ void WeakRefObject::readBarrier(JSContext* cx, Handle<WeakRefObject*> self) {
     return;
   }
 
-  if (target.isObject() && target.toObject().getClass()->isDOMClass()) {
+  if (target.isObject() && target.toObject().getClass()->preservesWrapper()) {
     
     
     
-    RootedObject obj(cx, &target.toObject());
+    JSObject* obj = &target.toObject();
 
     
     
     cx->runtime()->commitPendingWrapperPreservations(obj->zone());
 
     MOZ_ASSERT(cx->runtime()->hasReleasedWrapperCallback);
-    bool wasReleased = cx->runtime()->hasReleasedWrapperCallback(obj);
+    bool wasReleased;
+    {
+      JS::AutoSuppressGCAnalysis nogc(cx);
+      wasReleased = cx->runtime()->hasReleasedWrapperCallback(obj);
+    }
     if (wasReleased) {
       obj->zone()->finalizationObservers()->removeWeakRefTarget(target, self);
       return;

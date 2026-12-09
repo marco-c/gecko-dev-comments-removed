@@ -190,8 +190,13 @@ extern JS_PUBLIC_API void RunJobs(JSContext* cx);
 
 extern JS_PUBLIC_API JS::Zone* GetRealmZone(JS::Realm* realm);
 
-using PreserveWrapperCallback = void (*)(JSContext*, JS::HandleObject);
-using HasReleasedWrapperCallback = bool (*)(JS::HandleObject);
+
+
+
+
+
+using PreserveWrapperCallback = void (*)(JSContext*, JSObject*);
+using HasReleasedWrapperCallback = bool (*)(JSObject*);
 
 extern JS_PUBLIC_API bool IsSystemRealm(JS::Realm* realm);
 
@@ -442,6 +447,16 @@ extern JS_PUBLIC_API uint64_t GetSCOffset(JSStructuredCloneWriter* writer);
 
 
 static const unsigned JS_FUNCTION_INTERPRETED_BITS = 0x0060;
+
+
+class MOZ_RAII JS_PUBLIC_API AutoAllowScriptInInterrupt {
+  JS::Realm* realm_;
+  bool wasHandling_;
+
+ public:
+  explicit AutoAllowScriptInInterrupt(JSContext* cx);
+  ~AutoAllowScriptInInterrupt();
+};
 
 }  
 

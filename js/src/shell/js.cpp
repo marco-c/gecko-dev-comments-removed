@@ -4061,10 +4061,10 @@ static bool CacheIRHealthReport(JSContext* cx, unsigned argc, Value* vp) {
 #endif 
 
 
-static void DummyPreserveWrapperCallback(JSContext* cx, HandleObject obj) {}
+static void DummyPreserveWrapperCallback(JSContext* cx, JSObject* obj) {}
 
 
-static bool DummyHasReleasedWrapperCallback(HandleObject obj) { return false; }
+static bool DummyHasReleasedWrapperCallback(JSObject* obj) { return false; }
 
 #ifdef FUZZING_JS_FUZZILLI
 static bool fuzzilli_hash(JSContext* cx, unsigned argc, Value* vp) {

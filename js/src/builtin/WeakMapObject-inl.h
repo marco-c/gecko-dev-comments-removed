@@ -11,6 +11,7 @@
 #include "js/friend/ErrorMessages.h"  
 #include "js/Prefs.h"
 #include "js/Wrapper.h"
+
 #include "gc/WeakMap-inl.h"
 #include "vm/JSObject-inl.h"
 
@@ -37,12 +38,12 @@ static MOZ_ALWAYS_INLINE void PreserveReflectorAndAssertValidEntry(
     JSContext* cx, Handle<WeakCollectionObject*> obj, HandleValue key,
     HandleValue value) {
   if (key.isObject()) {
-    RootedObject keyObj(cx, &key.toObject());
+    JSObject* keyObj = &key.toObject();
 
     
     MaybePreserveDOMWrapper(cx, keyObj);
 
-    RootedObject delegate(cx, UncheckedUnwrapWithoutExpose(keyObj));
+    JSObject* delegate = UncheckedUnwrapWithoutExpose(keyObj);
     if (delegate) {
       MaybePreserveDOMWrapper(cx, delegate);
     }

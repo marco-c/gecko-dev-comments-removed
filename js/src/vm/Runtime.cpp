@@ -755,8 +755,12 @@ void JSRuntime::commitPendingWrapperPreservations() {
 }
 
 void JSRuntime::commitPendingWrapperPreservations(JS::Zone* zone) {
+  JSContext* cx = mainContextFromOwnThread();
+  JS::AutoSuppressGCAnalysis nogc(cx);
+
   for (JSObject* wrapper : zone->slurpPendingWrapperPreservations()) {
     MOZ_RELEASE_ASSERT(!IsWrapper(wrapper));
+    MOZ_ASSERT(wrapper->getClass()->preservesWrapper());
 
     JS::Value objectWrapperSlot =
         JS::GetReservedSlot(wrapper, JS_OBJECT_WRAPPER_SLOT);
@@ -766,8 +770,7 @@ void JSRuntime::commitPendingWrapperPreservations(JS::Zone* zone) {
       continue;
     }
 
-    Rooted<JSObject*> rooted(mainContextFromOwnThread(), wrapper);
-    preserveWrapperCallback(mainContextFromOwnThread(), rooted);
+    preserveWrapperCallback(cx, wrapper);
   }
 
   

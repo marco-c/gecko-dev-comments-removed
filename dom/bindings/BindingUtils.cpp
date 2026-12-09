@@ -1315,9 +1315,13 @@ size_t binding_detail::NeedsQIToWrapperCache::ObjectMoved(JSObject* aObj,
   return 0;
 }
 
-void TryPreserveWrapper(JS::Handle<JSObject*> obj) {
+void TryPreserveWrapper(JSObject* obj) {
   MOZ_ASSERT(IsDOMObject(obj));
   MOZ_ASSERT(JS::GetClass(obj)->preservesWrapper());
+
+  
+  
+  JS::AutoSuppressGCAnalysis nogc;
 
   const DOMJSClass* domClass = GetDOMClass(obj);
   MOZ_ASSERT(domClass->mWrapperCacheGetter);
@@ -1338,10 +1342,13 @@ void TryPreserveWrapper(JS::Handle<JSObject*> obj) {
   }
 }
 
-bool HasReleasedWrapper(JS::Handle<JSObject*> obj) {
+bool HasReleasedWrapper(JSObject* obj) {
   MOZ_ASSERT(obj);
   MOZ_ASSERT(IsDOMObject(obj));
   MOZ_ASSERT(JS::GetClass(obj)->preservesWrapper());
+
+  
+  JS::AutoSuppressGCAnalysis nogc;
 
   const DOMJSClass* domClass = GetDOMClass(obj);
   MOZ_ASSERT(domClass->mWrapperCacheGetter);
