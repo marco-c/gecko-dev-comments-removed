@@ -13,7 +13,6 @@ import socket
 import sys
 import time
 import traceback
-from contextlib import contextmanager
 from pathlib import Path
 
 try:
@@ -31,6 +30,7 @@ from mozharness.base.script import (
     PreScriptAction,
     PreScriptRun,
     ScriptMixin,
+    resource_marker,
 )
 
 PERFHERDER_SCHEMA_RELPATH = os.path.join(
@@ -93,20 +93,6 @@ def pip_command(*, python_executable, subcommand=None, args=None, non_uv_args=No
         full_command = command + (non_uv_args or []) + (args or [])
 
     return full_command
-
-
-@contextmanager
-def resource_marker(script, name, text):
-    """Record the time the block takes as a marker, if the script's resource
-    monitor is running."""
-    start = time.monotonic()
-    try:
-        yield
-    finally:
-        if monitor := getattr(script, "_resource_monitor", None):
-            monitor.record_marker(
-                name, start, time.monotonic(), {"type": "Text", "text": text}
-            )
 
 
 def pip_install_marker(script, args):
@@ -339,7 +325,6 @@ class VirtualenvMixin:
         pip install -r requirements1.txt -r requirements2.txt module_url
         """
         import http.client
-        import time
         import urllib.error
         import urllib.request
 
@@ -658,14 +643,12 @@ class VirtualenvMixin:
 
                 self._ensure_python_exe(venv_python_bin.parent)
 
-                wheel_args = [
-                    "--only-binary",
-                    ":all:",
-                    "--disable-pip-version-check",
-                    str(wheels["pip"]),
-                    str(wheels["setuptools"]),
-                    str(wheels["wheel"]),
-                ]
+                wheel_args = ["--only-binary", ":all:", "--disable-pip-version-check"]
+                
+                
+                if not uv_executable:
+                    wheel_args.append(str(wheels["pip"]))
+                wheel_args += [str(wheels["setuptools"]), str(wheels["wheel"])]
                 pip_install_command = pip_command(
                     python_executable=str(venv_python_bin),
                     subcommand="install",
