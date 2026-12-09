@@ -162,6 +162,10 @@ class InnerConnectionAttempt final : public ConnectionAttempt,
   
   
   Maybe<RefusedConnect> mRefusedConnect;
+  
+  
+  
+  RefPtr<ProxyConnectResponseHead> mEstablishedConnect;
   TimeStamp mStart;
   nsresult mLastError = NS_OK;
   

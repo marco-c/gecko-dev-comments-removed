@@ -3805,7 +3805,8 @@ void nsHttpTransaction::InjectProxyConnectResponse(
   mHaveAllHeaders = true;
   mHttpVersion = aHead.Version();
   mHttpResponseCode = aHead.Status();
-  mProxyConnectFailed = true;
+  
+  mProxyConnectFailed = aHead.Status() != 200;
   
   
   

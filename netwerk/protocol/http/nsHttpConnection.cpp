@@ -1831,7 +1831,12 @@ nsresult nsHttpConnection::OnSocketWritable() {
   const uint32_t maxWriteAttempts = 128;
   uint32_t writeAttempts = 0;
 
-  if (mTransactionCaps & NS_HTTP_CONNECT_ONLY) {
+  
+  
+  
+  if ((mTransactionCaps & NS_HTTP_CONNECT_ONLY) &&
+      mUsingSpdyVersion == SpdyVersion::NONE && mTransaction &&
+      mTransaction->QueryHttpTransaction()) {
     if (!mConnInfo->UsingConnect()) {
       
       
@@ -1880,7 +1885,11 @@ nsresult nsHttpConnection::OnSocketWritable() {
           
           mSocketOutCondition = NS_BASE_STREAM_WOULD_BLOCK;
         } else if (!mTransaction) {
-          rv = NS_ERROR_FAILURE;
+          
+          
+          rv = (mTransactionCaps & NS_HTTP_CONNECT_ONLY)
+                   ? NS_BASE_STREAM_WOULD_BLOCK
+                   : NS_ERROR_FAILURE;
           LOG(("  No Transaction In OnSocketWritable\n"));
         } else if (NS_SUCCEEDED(rv)) {
           
@@ -2058,8 +2067,11 @@ nsresult nsHttpConnection::OnSocketReadable() {
     mSocketInCondition = NS_OK;
     uint32_t n = 0;
     if (!mTransaction) {
-      rv = NS_ERROR_FAILURE;
-      LOG(("  No Transaction In OnSocketWritable\n"));
+      
+      rv = (mTransactionCaps & NS_HTTP_CONNECT_ONLY)
+               ? NS_BASE_STREAM_WOULD_BLOCK
+               : NS_ERROR_FAILURE;
+      LOG(("  No Transaction In OnSocketReadable\n"));
     } else {
       RefPtr<nsAHttpTransaction> transaction = mTransaction;
       rv = transaction->WriteSegmentsAgain(

@@ -1567,14 +1567,11 @@ nsresult nsHttpConnectionMgr::MakeNewConnection(
 
 
 
-
-
 static bool ShouldUseInnerConnectionAttempt(nsHttpConnectionInfo* aCi,
                                             nsHttpTransaction* aTrans) {
   return StaticPrefs::network_http_happy_eyeballs_tunnel_enabled() &&
          aCi->UsingHttpsProxy() && aCi->UsingConnect() &&
-         !aTrans->IsWebsocketUpgrade() && !aTrans->IsForWebTransport() &&
-         !(aTrans->Caps() & NS_HTTP_CONNECT_ONLY);
+         !aTrans->IsWebsocketUpgrade() && !aTrans->IsForWebTransport();
 }
 
 nsresult nsHttpConnectionMgr::TryStartInnerConnection(

@@ -393,6 +393,10 @@ void InnerConnectionAttempt::OnEstablisherDone(
   if (succeeded) {
     mWinner = establisher;
     mWinnerConn = aResult.unwrap();
+    if (TunnelSetupTransaction* setup =
+            establisher ? establisher->Transaction() : nullptr) {
+      mEstablishedConnect = setup->ResponseHead();
+    }
     
     
     nsresult rv =
@@ -487,6 +491,16 @@ void InnerConnectionAttempt::Succeeded(ConnectionEntry* aEntry,
         mConnMgrDelegate->FindTransaction(true, entry, trans);
     if (pending) {
       trans->SetConnection(nullptr);
+      
+      
+      
+      if ((mCaps & NS_HTTP_CONNECT_ONLY) && mEstablishedConnect) {
+        LOG(("  handing CONNECT status=%u to connect-only trans=%p",
+             mEstablishedConnect->Head().Status(), trans.get()));
+        trans->OnProxyConnectComplete(mEstablishedConnect);
+        trans->InjectProxyConnectResponse(mEstablishedConnect->Head(),
+                                          EmptyCString());
+      }
       nsresult rv = mConnMgrDelegate->DispatchTransaction(
           entry, pending->Transaction(), conn);
       if (NS_FAILED(rv)) {
