@@ -8,17 +8,15 @@
 
 
 
-#include "rtc_base/checks.h"
 #include "test/testsupport/perf_test_histogram_writer.h"
 #include "test/testsupport/perf_test_result_writer.h"
 
 namespace webrtc {
 namespace test {
 
+
+
 PerfTestResultWriter* CreateHistogramWriter() {
-  RTC_DCHECK_NOTREACHED()
-      << "Cannot run perf tests with rtc_enable_protobuf = false. "
-         "Perf write results as protobufs.";
   return nullptr;
 }
 
