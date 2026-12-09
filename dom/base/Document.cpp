@@ -13317,6 +13317,9 @@ void Document::OnPageHide(bool aPersisted, EventTarget* aDispatchStartTarget,
     PictureInPictureService::DispatchExitPictureInPictureRunnable(nullptr,
                                                                   element);
   }
+
+  
+  nsAutoMicroTask mt;
 }
 
 void Document::WillRemoveRoot() {
@@ -21834,6 +21837,8 @@ nsICookieJarSettings* Document::CookieJarSettings() {
             ->SetTopLevelWindowContextId(InnerWindowID());
       }
     }
+
+    MaybeRecomputePartitionKey();
 
     if (auto* wgc = GetWindowGlobalChild()) {
       net::CookieJarSettingsArgs csArgs;
