@@ -20,8 +20,12 @@ class nsHttpChunkedDecoder {
   static constexpr uint32_t kMaxLineLength = 16 * 1024;
 
   
-  explicit nsHttpChunkedDecoder(bool aRequireCRLF)
-      : mRequireCRLF(aRequireCRLF) {}
+  
+  enum class Connection { Direct, Proxied };
+
+  
+  nsHttpChunkedDecoder(Connection aConnection, bool aRequireCRLF)
+      : mConnection(aConnection), mRequireCRLF(aRequireCRLF) {}
   ~nsHttpChunkedDecoder() = default;
 
   bool ReachedEOF() { return mReachedEOF; }
@@ -47,6 +51,8 @@ class nsHttpChunkedDecoder {
   
   static Maybe<uint32_t> ParseChunkSize(const nsACString& aLine, bool aStrict);
 
+  void RecordLineEndings();
+
  private:
   UniquePtr<nsHttpHeaderArray> mTrailers;
   uint32_t mChunkRemaining{0};
@@ -55,6 +61,8 @@ class nsHttpChunkedDecoder {
   bool mWaitEOF{false};
   
   bool mWaitChunkDataEnd{false};
+  bool mSawBareLF{false};
+  const Connection mConnection;
   const bool mRequireCRLF;
 };
 

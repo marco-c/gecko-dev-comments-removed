@@ -12,6 +12,7 @@
 #include "HttpLog.h"
 #include "mozilla/ScopeExit.h"
 #include "mozilla/TextUtils.h"
+#include "mozilla/glean/NetwerkProtocolHttpMetrics.h"
 
 namespace mozilla {
 namespace net {
@@ -124,9 +125,15 @@ nsresult nsHttpChunkedDecoder::ParseChunkRemaining(char* buf, uint32_t count,
   
   if (!line.IsEmpty() && line.Last() == '\r') {
     line.Rebind(line.BeginReading(), line.Length() - 1);
-  } else if (mRequireCRLF) {
-    LOG(("chunked line not terminated by CRLF; rejecting\n"));
-    return NS_ERROR_UNEXPECTED;
+  } else {
+    if (!mSawBareLF) {
+      mSawBareLF = true;
+      RecordLineEndings();
+    }
+    if (mRequireCRLF) {
+      LOG(("chunked line not terminated by CRLF; rejecting\n"));
+      return NS_ERROR_UNEXPECTED;
+    }
   }
 
   
@@ -163,6 +170,9 @@ nsresult nsHttpChunkedDecoder::ParseChunkRemaining(char* buf, uint32_t count,
       mWaitEOF = false;
       mReachedEOF = true;
       LOG(("reached end of chunked-body\n"));
+      if (!mSawBareLF) {
+        RecordLineEndings();
+      }
     }
   } else if (mWaitChunkDataEnd) {
     if (!line.IsEmpty()) {
@@ -188,6 +198,16 @@ nsresult nsHttpChunkedDecoder::ParseChunkRemaining(char* buf, uint32_t count,
   }
 
   return NS_OK;
+}
+
+
+
+void nsHttpChunkedDecoder::RecordLineEndings() {
+  bool proxied = mConnection == Connection::Proxied;
+  nsLiteralCString label =
+      proxied ? (mSawBareLF ? "proxied_bare_lf"_ns : "proxied_crlf"_ns)
+              : (mSawBareLF ? "direct_bare_lf"_ns : "direct_crlf"_ns);
+  glean::networking::http_chunked_line_endings.Get(label).Add(1);
 }
 
 
