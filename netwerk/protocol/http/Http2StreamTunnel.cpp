@@ -354,11 +354,73 @@ nsresult OutputStreamTunnel::OnSocketReady(nsresult condition) {
   }
   callback = std::move(mCallback);
 
+  
+  
+  
+  RefPtr<Http2StreamTunnel> tunnel = mWeakStream.get();
+  RefPtr<Http2Session> session = tunnel ? tunnel->Session() : nullptr;
+  const bool canSend = NS_SUCCEEDED(mCondition) && session;
   nsresult rv = NS_OK;
-  if (callback) {
+  mInReadWindow = canSend;
+  if (!canSend) {
+    
+    
+    mHeldOver.Clear();
+  } else if (!mHeldOver.IsEmpty()) {
+    rv = FlushHeldOver();
+    if (NS_FAILED(rv)) {
+      
+      if (NS_SUCCEEDED(mCondition)) {
+        mCondition = rv;
+      }
+      mHeldOver.Clear();
+    }
+  }
+  if (!mHeldOver.IsEmpty()) {
+    
+    
+    
+    mCallback = std::move(callback);
+    session->TransactionHasDataToWrite(tunnel);
+  } else if (callback) {
     rv = callback->OnOutputStreamReady(this);
   }
+  mInReadWindow = false;
 
+  return rv;
+}
+
+nsresult OutputStreamTunnel::SignalDataToWrite(Http2StreamTunnel* aTunnel) {
+  RefPtr<Http2Session> session;
+  nsresult rv = GetSession(getter_AddRefs(session));
+  if (NS_FAILED(rv)) {
+    return rv;
+  }
+  session->TransactionHasDataToWrite(aTunnel);
+  return NS_OK;
+}
+
+
+
+
+nsresult OutputStreamTunnel::FlushHeldOver() {
+  RefPtr<Http2StreamTunnel> tunnel = mWeakStream.get();
+  if (!tunnel) {
+    return NS_ERROR_UNEXPECTED;
+  }
+
+  uint32_t written = 0;
+  nsresult rv =
+      tunnel->OnReadSegment(reinterpret_cast<const char*>(mHeldOver.Elements()),
+                            mHeldOver.Length(), &written);
+  LOG((
+      "OutputStreamTunnel::FlushHeldOver [this=%p held=%zu wrote=%u rv=%" PRIx32
+      "]\n",
+      this, mHeldOver.Length(), written, static_cast<uint32_t>(rv)));
+  mHeldOver.RemoveElementsAt(0, written);
+  if (rv == NS_BASE_STREAM_WOULD_BLOCK) {
+    rv = NS_OK;
+  }
   return rv;
 }
 
@@ -389,7 +451,26 @@ OutputStreamTunnel::Write(const char* buf, uint32_t count,
     return rv;
   }
 
-  return tunnel->OnReadSegment(buf, count, countWritten);
+  if (mInReadWindow) {
+    return tunnel->OnReadSegment(buf, count, countWritten);
+  }
+
+  
+  
+  
+  
+  if (!mHeldOver.IsEmpty()) {
+    return NS_BASE_STREAM_WOULD_BLOCK;
+  }
+  
+  
+  rv = SignalDataToWrite(tunnel);
+  if (NS_FAILED(rv)) {
+    return rv;
+  }
+  mHeldOver.AppendElements(reinterpret_cast<const uint8_t*>(buf), count);
+  *countWritten = count;
+  return NS_OK;
 }
 
 NS_IMETHODIMP
@@ -484,8 +565,43 @@ nsresult InputStreamTunnel::OnSocketReady(nsresult condition) {
     mCondition = condition;
   }
   callback = std::move(mCallback);
+  if (!callback) {
+    return NS_OK;
+  }
 
-  return callback ? callback->OnInputStreamReady(this) : NS_OK;
+  
+  
+  const bool canRecv = NS_SUCCEEDED(mCondition) && mWeakStream;
+  mInWriteWindow = canRecv;
+  mReadInWindow = false;
+  nsresult rv = callback->OnInputStreamReady(this);
+  
+  
+  
+  if (canRecv && !mReadInWindow && mHeldOver.IsEmpty()) {
+    FillHeldOver();
+  }
+  mInWriteWindow = false;
+
+  return rv;
+}
+
+void InputStreamTunnel::FillHeldOver() {
+  RefPtr<Http2StreamTunnel> tunnel = mWeakStream.get();
+  if (!tunnel) {
+    return;
+  }
+
+  
+  
+  char buf[4096];
+  uint32_t got = 0;
+  nsresult rv = tunnel->OnWriteSegment(buf, sizeof(buf), &got);
+  LOG(("InputStreamTunnel::FillHeldOver [this=%p got=%u rv=%" PRIx32 "]\n",
+       this, got, static_cast<uint32_t>(rv)));
+  if (NS_SUCCEEDED(rv) && got) {
+    mHeldOver.AppendElements(reinterpret_cast<uint8_t*>(buf), got);
+  }
 }
 
 NS_IMPL_ISUPPORTS(InputStreamTunnel, nsIInputStream, nsIAsyncInputStream)
@@ -499,6 +615,11 @@ InputStreamTunnel::Available(uint64_t* avail) {
 
   if (NS_FAILED(mCondition)) {
     return mCondition;
+  }
+
+  if (!mHeldOver.IsEmpty()) {
+    *avail = mHeldOver.Length();
+    return NS_OK;
   }
 
   return NS_ERROR_FAILURE;
@@ -521,12 +642,20 @@ InputStreamTunnel::Read(char* buf, uint32_t count, uint32_t* countRead) {
     return mCondition;
   }
 
+  if (!mHeldOver.IsEmpty()) {
+    *countRead = std::min<uint32_t>(count, mHeldOver.Length());
+    memcpy(buf, mHeldOver.Elements(), *countRead);
+    mHeldOver.RemoveElementsAt(0, *countRead);
+    return NS_OK;
+  }
+
   RefPtr<Http2StreamTunnel> tunnel;
   nsresult rv = GetStream(getter_AddRefs(tunnel));
   if (NS_FAILED(rv)) {
     return rv;
   }
 
+  mReadInWindow = true;
   return tunnel->OnWriteSegment(buf, count, countRead);
 }
 
@@ -574,7 +703,7 @@ InputStreamTunnel::AsyncWait(nsIInputStreamCallback* callback, uint32_t flags,
   (void)target;
 
   RefPtr<InputStreamTunnel> self(this);
-  if (NS_FAILED(mCondition)) {
+  if (NS_FAILED(mCondition) || !mHeldOver.IsEmpty()) {
     (void)DispatchToCurrent(NS_NewRunnableFunction(
         "InputStreamTunnel::CallOnSocketReady",
         [self{std::move(self)}]() { self->OnSocketReady(NS_OK); }));

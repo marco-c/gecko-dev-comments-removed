@@ -93,10 +93,20 @@ class OutputStreamTunnel : public nsIAsyncOutputStream {
 
   nsresult GetStream(Http2StreamTunnel** aStream);
   nsresult GetSession(Http2Session** aSession);
+  nsresult FlushHeldOver();
+  
+  nsresult SignalDataToWrite(Http2StreamTunnel* aTunnel);
 
   WeakPtr<Http2StreamTunnel> mWeakStream;
   nsCOMPtr<nsIOutputStreamCallback> mCallback;
   nsresult mCondition{NS_OK};
+  
+  
+  
+  
+  
+  bool mInReadWindow{false};
+  nsTArray<uint8_t> mHeldOver;
 };
 
 class InputStreamTunnel : public nsIAsyncInputStream {
@@ -115,10 +125,17 @@ class InputStreamTunnel : public nsIAsyncInputStream {
 
   nsresult GetStream(Http2StreamTunnel** aStream);
   nsresult GetSession(Http2Session** aSession);
+  void FillHeldOver();
 
   WeakPtr<Http2StreamTunnel> mWeakStream;
   nsCOMPtr<nsIInputStreamCallback> mCallback;
   nsresult mCondition{NS_OK};
+  
+  
+  
+  bool mInWriteWindow{false};
+  bool mReadInWindow{false};
+  nsTArray<uint8_t> mHeldOver;
 };
 
 class Http2StreamWebSocket : public Http2StreamTunnel {
