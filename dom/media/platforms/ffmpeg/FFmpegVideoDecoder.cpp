@@ -2772,6 +2772,8 @@ void FFmpegVideoDecoder<LIBAV_VER>::ProcessShutdown() {
 #ifdef MOZ_WIDGET_ANDROID
   
   if (mAndroidImageReaderClient) {
+    
+    
     mAndroidImageReaderClient->Shutdown();
     mAndroidImageReaderClient = nullptr;
   }
@@ -3513,27 +3515,9 @@ bool FFmpegVideoDecoder<LIBAV_VER>::ReleaseFrameMediaCodec(void* aKey,
   
   
   
-  bool success = true;
-  bool hasCodecBuffer = false;
+  bool success = false;
   const bool released = mFrameMap.Take(aKey, [&](MediaCodecFrame& aEntry) {
-    FFMPEG_LOG("Release MediaCodec frame {}, render={}",
-               fmt::ptr(aEntry.mFrame), aRender);
-    for (int i = 0; i < AV_NUM_DATA_POINTERS; ++i) {
-      if (aEntry.mFrame->data[i]) {
-        hasCodecBuffer = true;
-        auto* buffer = (AVMediaCodecBuffer*)aEntry.mFrame->data[i];
-        const int rv =
-            aRender && aEntry.mRenderTimestamp
-                ? mLib->av_mediacodec_render_buffer_at_time(
-                      buffer, *aEntry.mRenderTimestamp)
-                : mLib->av_mediacodec_release_buffer(buffer, aRender ? 1 : 0);
-        if (rv < 0) {
-          FFMPEG_LOG("Failed to release MediaCodec frame {}, render={}, rv={}",
-                     fmt::ptr(aEntry.mFrame), aRender, rv);
-          success = false;
-        }
-      }
-    }
+    success = ReleaseMediaCodecBuffers(aEntry, aRender);
     mLib->av_frame_free(&aEntry.mFrame);
   });
   if (released) {
@@ -3541,7 +3525,32 @@ bool FFmpegVideoDecoder<LIBAV_VER>::ReleaseFrameMediaCodec(void* aKey,
     
     QueueResumeDrain();
   }
-  return released && hasCodecBuffer && success;
+  return released && success;
+}
+
+bool FFmpegVideoDecoder<LIBAV_VER>::ReleaseMediaCodecBuffers(
+    const MediaCodecFrame& aEntry, bool aRender) {
+  FFMPEG_LOG("Release MediaCodec frame {}, render={}", fmt::ptr(aEntry.mFrame),
+             aRender);
+  bool hasCodecBuffer = false;
+  bool success = true;
+  for (int i = 0; i < AV_NUM_DATA_POINTERS; ++i) {
+    if (aEntry.mFrame->data[i]) {
+      hasCodecBuffer = true;
+      auto* buffer = (AVMediaCodecBuffer*)aEntry.mFrame->data[i];
+      const int rv =
+          aRender && aEntry.mRenderTimestamp
+              ? mLib->av_mediacodec_render_buffer_at_time(
+                    buffer, *aEntry.mRenderTimestamp)
+              : mLib->av_mediacodec_release_buffer(buffer, aRender ? 1 : 0);
+      if (rv < 0) {
+        FFMPEG_LOG("Failed to release MediaCodec frame {}, render={}, rv={}",
+                   fmt::ptr(aEntry.mFrame), aRender, rv);
+        success = false;
+      }
+    }
+  }
+  return hasCodecBuffer && success;
 }
 
 void FFmpegVideoDecoder<LIBAV_VER>::ReleaseSurfaceMediaCodec() {
@@ -3558,9 +3567,23 @@ void FFmpegVideoDecoder<LIBAV_VER>::ReleaseFramesMediaCodec() {
   
   
   
+  
+  Maybe<int64_t> selectedTimestamp;
+  if (mAndroidImageReaderClient) {
+    if (auto selectedFrame = mAndroidImageReaderClient->GetSelectedFrame()) {
+      selectedTimestamp = Some(layers::FrameIdToTimestamp(*selectedFrame));
+    }
+  }
+  
+  
+  
   mFrameMap.Clear([&](void*, MediaCodecFrame aEntry) {
-    FFMPEG_LOG("Flush/shutdown release MediaCodec frame {}",
-               fmt::ptr(aEntry.mFrame));
+    if (selectedTimestamp && aEntry.mRenderTimestamp == selectedTimestamp) {
+      ReleaseMediaCodecBuffers(aEntry,  true);
+    } else {
+      FFMPEG_LOG("Flush/shutdown release MediaCodec frame {}",
+                 fmt::ptr(aEntry.mFrame));
+    }
     mLib->av_frame_free(&aEntry.mFrame);
   });
   if (mAndroidImageReaderClient) {

@@ -65,14 +65,20 @@ inline Maybe<AndroidMediaCodecFrameId> FrameIdFromTimestamp(
 
 
 
+
 class AndroidImageReaderClient {
  public:
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(AndroidImageReaderClient);
   static already_AddRefed<AndroidImageReaderClient> Create();
   virtual bool IsValid() const;
   java::sdk::Surface::LocalRef GetSurface() const;
-  void MaybeRenderFirstFrame(AndroidMediaCodecFrameId aFrameId);
+  void OnFrameSelected(AndroidMediaCodecFrameId aFrameId);
   void DiscardFrames();
+
+  
+  
+  
+  Maybe<AndroidMediaCodecFrameId> GetSelectedFrame();
 
   
   
@@ -95,7 +101,13 @@ class AndroidImageReaderClient {
  private:
   virtual void RenderFirstFrame(AndroidMediaCodecFrameId aFrameId) = 0;
   const java::sdk::Surface::GlobalRef mOutputSurface;
+  Mutex mSelectionMutex{"AndroidImageReaderClient::mSelectionMutex"};
+  
+  AndroidMediaCodecFrameId mDiscardedThrough MOZ_GUARDED_BY(mSelectionMutex);
+  Maybe<AndroidMediaCodecFrameId> mSelectedFrameId
+      MOZ_GUARDED_BY(mSelectionMutex);
 };
+
 
 
 

@@ -410,18 +410,37 @@ java::sdk::Surface::LocalRef AndroidImageReaderClient::GetSurface() const {
   return java::sdk::Surface::LocalRef(mOutputSurface);
 }
 
-void AndroidImageReaderClient::MaybeRenderFirstFrame(
+void AndroidImageReaderClient::OnFrameSelected(
     AndroidMediaCodecFrameId aFrameId) {
   if (!IsValid()) {
     return;
   }
+  {
+    MutexAutoLock lock(mSelectionMutex);
+    if (aFrameId <= mDiscardedThrough) {
+      return;
+    }
+    mSelectedFrameId = Some(aFrameId);
+  }
+  
   RenderFirstFrame(aFrameId);
+}
+
+Maybe<AndroidMediaCodecFrameId> AndroidImageReaderClient::GetSelectedFrame() {
+  MutexAutoLock lock(mSelectionMutex);
+  return mSelectedFrameId;
 }
 
 
 
-
 void AndroidImageReaderClient::DiscardFrames() {
+  {
+    MutexAutoLock lock(mSelectionMutex);
+    
+    
+    mDiscardedThrough = AndroidMediaCodecFrameId::GetNext();
+    mSelectedFrameId.reset();
+  }
   ImageReaderFrameRegistry::DiscardFrames(mImageReaderId.mId);
 }
 
@@ -495,7 +514,7 @@ Maybe<SurfaceDescriptor> AndroidImageReaderImage::GetDesc() {
 }
 
 void AndroidImageReaderImage::OnSetCurrent() {
-  mClient->MaybeRenderFirstFrame(mFrameId);
+  mClient->OnFrameSelected(mFrameId);
 }
 
 nsresult AndroidImageReaderImage::BuildSurfaceDescriptorBuffer(
