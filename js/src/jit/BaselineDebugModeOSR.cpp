@@ -459,7 +459,14 @@ static void PatchBaselineFramesForDebugMode(
             gc::PreWriteBarrier(
                 script->zone(), code,
                 [](JSTracer* trc, JitCode* code) { code->traceChildren(trc); });
-            code->setInvalidated();
+          }
+
+          {
+            
+            
+            
+            gc::AutoMarkingLock lock(script->zone(), code->markingLock());
+            code->setInvalidated(lock);
           }
 
           AutoWritableJitCode awjc(code);

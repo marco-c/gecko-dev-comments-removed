@@ -68,6 +68,10 @@ class JitCode : public gc::TenuredCellWithNonGCPointer<uint8_t> {
   bool profilerInstrumented_ : 1;  
                                    
 
+  
+  
+  gc::MarkingLock markingLock_;
+
   JitCode(uint8_t* code, uint32_t bufferSize, uint32_t headerSize,
           uint32_t insnSize, uint32_t jumpRelocTableBytes,
           uint32_t dataRelocTableBytes, ExecutablePool* pool, CodeKind kind,
@@ -106,12 +110,21 @@ class JitCode : public gc::TenuredCellWithNonGCPointer<uint8_t> {
 
   void traceChildren(JSTracer* trc);
   void finalize(JS::GCContext* gcx);
-  void setInvalidated() { invalidated_ = true; }
 
-  void setHasBytecodeMap() { hasBytecodeMap_ = true; }
+  gc::MarkingLock& markingLock() { return markingLock_; }
+  void setInvalidated(const gc::AutoMarkingLock& lock) { invalidated_ = true; }
+
+  void setHasBytecodeMap(const gc::AutoMarkingLock& lock) {
+    hasBytecodeMap_ = true;
+  }
+  
+  
+  void setHasBytecodeMapUnlocked() { hasBytecodeMap_ = true; }
 
   bool isProfilerInstrumented() const { return profilerInstrumented_; }
-  void setProfilerInstrumented(bool enable) { profilerInstrumented_ = enable; }
+  void setProfilerInstrumented(bool enable, const gc::AutoMarkingLock& lock) {
+    profilerInstrumented_ = enable;
+  }
 
   uint8_t localTracingSlots() const { return localTracingSlots_; }
 

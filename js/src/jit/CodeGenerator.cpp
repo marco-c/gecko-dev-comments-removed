@@ -18067,7 +18067,7 @@ bool CodeGenerator::link(JSContext* cx) {
     }
 
     
-    code->setHasBytecodeMap();
+    code->setHasBytecodeMapUnlocked();
   } else {
     
     auto entry = MakeJitcodeGlobalEntry<DummyEntry>(cx, code, code->raw(),
@@ -18084,7 +18084,7 @@ bool CodeGenerator::link(JSContext* cx) {
     }
 
     
-    code->setHasBytecodeMap();
+    code->setHasBytecodeMapUnlocked();
   }
 
   RootedBuffer<IonScript> ionScript(cx);

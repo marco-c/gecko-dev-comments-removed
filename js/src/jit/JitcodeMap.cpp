@@ -16,6 +16,7 @@
 #include "js/Prefs.h"  
 #include "js/ProfilingFrameIterator.h"
 #include "js/Vector.h"
+#include "threading/LockGuard.h"
 #include "vm/BytecodeLocation.h"  
 #include "vm/GeckoProfiler.h"
 #include "vm/Realm.h"  
@@ -61,7 +62,8 @@ bool AddBaselineJitcodeGlobalEntry(JSContext* cx, JSScript* script,
     return false;
   }
 
-  code->setHasBytecodeMap();
+  gc::AutoMarkingLock lock(code->zone(), code->markingLock());
+  code->setHasBytecodeMap(lock);
   return true;
 }
 
@@ -274,6 +276,8 @@ JitcodeGlobalEntry* JitcodeGlobalTable::lookupInternal(void* ptr) {
 
 JitcodeGlobalEntry* JitcodeGlobalTable::lookupForSamplePosition(
     void* ptr, uint64_t samplePosInBuffer, uint64_t* lastSamplePos) {
+  mutex_.assertOwnedByCurrentThread();
+
   
   
   
@@ -310,13 +314,21 @@ JitcodeGlobalEntry* JitcodeGlobalTable::lookupForSamplePosition(
   return result ? result : treeEntry;
 }
 
+class MOZ_RAII JitcodeGlobalTable::AutoLockAndSuppressSampling {
+  LockGuard<Mutex> lock_;
+  AutoSuppressProfilerSampling suppressSampling_;
+
+ public:
+  AutoLockAndSuppressSampling(JitcodeGlobalTable& table, JSContext* cx)
+      : lock_(table.mutex_), suppressSampling_(cx) {}
+};
+
 bool JitcodeGlobalTable::addEntry(UniqueJitcodeGlobalEntry entry) {
   MOZ_ASSERT(entry->isIon() || entry->isIonIC() || entry->isBaseline() ||
              entry->isBaselineInterpreter() || entry->isDummy() ||
              entry->isRealmIndependentShared());
 
-  
-  AutoSuppressProfilerSampling suppressSampling(TlsContext.get());
+  AutoLockAndSuppressSampling guard(*this, TlsContext.get());
 
   
   
@@ -348,7 +360,7 @@ bool JitcodeGlobalTable::addEntry(UniqueJitcodeGlobalEntry entry) {
 }
 
 void JitcodeGlobalTable::setAllEntriesAsExpired() {
-  AutoSuppressProfilerSampling suppressSampling(TlsContext.get());
+  AutoLockAndSuppressSampling guard(*this, TlsContext.get());
   for (EntryVector::Range r(entries_.all()); !r.empty(); r.popFront()) {
     auto& entry = r.front();
     entry->setAsExpired();
@@ -356,7 +368,7 @@ void JitcodeGlobalTable::setAllEntriesAsExpired() {
 }
 
 void JitcodeGlobalTable::traceWeak(JSRuntime* rt, JSTracer* trc) {
-  AutoSuppressProfilerSampling suppressSampling(rt->mainContextFromOwnThread());
+  AutoLockAndSuppressSampling guard(*this, rt->mainContextFromOwnThread());
 
   
   
@@ -1083,21 +1095,26 @@ JS_PUBLIC_API JS::ProfiledFrameRange JS::GetProfiledFrames(
                 "ProfiledFrameRange::MaxInliningDepth must match "
                 "InlineScriptTree::MaxDepth");
 
-  JSRuntime* rt = cx->runtime();
-  js::jit::JitcodeGlobalTable* table =
-      rt->jitRuntime()->getJitcodeGlobalTable();
-  uint64_t lastSamplePos;
-  js::jit::JitcodeGlobalEntry* entry = table->lookupForSamplePosition(
-      addr, samplePositionInBuffer, &lastSamplePos);
-
-  ProfiledFrameRange result(rt, addr, entry, lastSamplePos);
-
-  if (entry) {
-    result.depth_ = entry->callStackAtAddr(rt, addr, result.frames_,
-                                           std::size(result.frames_));
-  }
-  return result;
+  return ProfiledFrameRange(cx->runtime(), addr, samplePositionInBuffer);
 }
+
+JS::ProfiledFrameRange::ProfiledFrameRange(JSRuntime* rt, void* addr,
+                                           uint64_t samplePosInBuffer)
+    : rt_(rt),
+      addr_(addr),
+      table_(rt->jitRuntime()->getJitcodeGlobalTable()),
+      entry_(nullptr),
+      lastSamplePos_(UINT64_MAX),
+      depth_(0) {
+  table_->lock();
+  entry_ = table_->lookupForSamplePosition(addr_, samplePosInBuffer,
+                                           &lastSamplePos_);
+  if (entry_) {
+    depth_ = entry_->callStackAtAddr(rt_, addr_, frames_, std::size(frames_));
+  }
+}
+
+JS::ProfiledFrameRange::~ProfiledFrameRange() { table_->unlock(); }
 
 JS::ProfiledFrameHandle JS::ProfiledFrameRange::Iter::operator*() const {
   

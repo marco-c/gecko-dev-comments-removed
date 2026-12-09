@@ -685,6 +685,10 @@ void JitCode::copyFrom(MacroAssembler& masm) {
 void JitCode::traceChildren(JSTracer* trc) {
   
   
+  gc::AutoMarkingLock lock(trc, markingLock_);
+
+  
+  
   if (invalidated()) {
     return;
   }
@@ -2553,7 +2557,12 @@ static void InvalidateFrame(const JSJitFrameIter& frame, JSScript* script) {
     code->traceChildren(trc);
   });
 
-  ionCode->setInvalidated();
+  {
+    
+    
+    gc::AutoMarkingLock lock(script->zone(), ionCode->markingLock());
+    ionCode->setInvalidated(lock);
+  }
 
   
   if (frame.isBailoutJS()) {
