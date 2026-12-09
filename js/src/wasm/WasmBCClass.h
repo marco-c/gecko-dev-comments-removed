@@ -949,6 +949,9 @@ struct BaseCompiler final {
   
   [[nodiscard]] bool checkStackHeight();
 
+  [[nodiscard]] bool resetStackHeight(StackHeight destStackHeight,
+                                      ResultType type);
+
   
   
   
@@ -1535,8 +1538,8 @@ struct BaseCompiler final {
   [[nodiscard]] bool emitIf();
   [[nodiscard]] bool emitElse();
   
-  void emitCatchSetup(LabelKind kind, Control& tryCatch,
-                      const ResultType& resultType);
+  [[nodiscard]] bool emitCatchSetup(LabelKind kind, Control& tryCatch,
+                                    const ResultType& resultType);
 
   [[nodiscard]] bool emitTry();
   [[nodiscard]] bool emitTryTable();

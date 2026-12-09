@@ -20,6 +20,8 @@
 #ifndef wasm_wasm_baseline_frame_h
 #define wasm_wasm_baseline_frame_h
 
+#include "mozilla/CheckedInt.h"
+
 #include "wasm/WasmBaselineCompile.h"  
 #include "wasm/WasmBCDefs.h"
 #include "wasm/WasmBCRegDefs.h"
@@ -398,6 +400,7 @@ class BaseStackFrameAllocator {
 #else
     masm.setFramePushed(amount.height);
 #endif
+    updateMaxFramePushed();
   }
 
   
@@ -442,10 +445,15 @@ class BaseStackFrameAllocator {
   
   
 
-  void resetStackHeight(StackHeight destStackHeight, ResultType type) {
-    uint32_t height = destStackHeight.height;
+  [[nodiscard]] bool resetStackHeight(StackHeight destStackHeight,
+                                      ResultType type) {
+    mozilla::CheckedUint32 height = destStackHeight.height;
     height += ABIResultIter::MeasureStackBytes(type);
-    setStackHeight(StackHeight(height));
+    if (!height.isValid() || height.value() > MaxFrameSize) {
+      return false;
+    }
+    setStackHeight(StackHeight(height.value()));
+    return true;
   }
 
   
