@@ -4736,9 +4736,7 @@ class nsIFrame : public nsQueryFrame {
 
 
 
-  Maybe<nsRect> GetClipPropClipRect(const nsStyleDisplay* aDisp,
-                                    const nsStyleEffects* aEffects,
-                                    const nsSize& aSize) const;
+  Maybe<nsRect> GetClipPropClipRect(const nsSize& aSize) const;
 
   
   bool ForcesStackingContextForViewTransition() const;
