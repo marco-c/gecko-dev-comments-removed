@@ -215,10 +215,7 @@ class BufferSurface {
   size_t GetUsedMemory(int aWidth, int aHeight) const;
 
   
-  
-  
   int32_t mFOURCCFormat = 0;
-  mozilla::Maybe<mozilla::gfx::ColorDepth> mColorDepth;
 
   
   
