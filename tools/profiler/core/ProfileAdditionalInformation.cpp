@@ -10,13 +10,20 @@
 #include "js/PropertyAndElement.h"
 #include "js/Value.h"
 #include "mozilla/Assertions.h"
+#include "mozilla/CheckedInt.h"
 #include "mozilla/JSONStringWriteFuncs.h"
+#include "mozilla/Span.h"
+#include "mozilla/ipc/SharedMemoryHandle.h"
+#include "mozilla/ipc/SharedMemoryMapping.h"
 #include "platform.h"
 #include "mozilla/scache/StartupCacheUtils.h"
 #include "nsDirectoryServiceDefs.h"
 #include "nsIFile.h"
 #include "nsIFileURL.h"
 #include "nsNetUtil.h"
+
+#include <algorithm>
+#include <cstring>
 
 namespace {
 
@@ -211,13 +218,30 @@ DEFINE_IPC_SERIALIZER_WITH_FIELDS(SharedLibrary, mStart, mEnd, mOffset,
 
 DEFINE_IPC_SERIALIZER_WITH_FIELDS(SharedLibraryInfo, mEntries);
 
-DECLARE_IPC_SERIALIZER(ProfilerJSSourceData);
-
 
 constexpr uint8_t kSourceTextUTF16Tag = 0;
 constexpr uint8_t kSourceTextUTF8Tag = 1;
 constexpr uint8_t kRetrievableFileTag = 2;
 constexpr uint8_t kUnavailableTag = 3;
+
+namespace {
+
+
+
+struct JSSourceEntryMetadata {
+  nsCString id;
+  uint32_t sourceId = 0;
+  JS::UniqueChars filePath;
+  size_t filePathLength = 0;
+  uint32_t startLine = 1;
+  uint32_t startColumn = 1;
+  JS::UniqueTwoByteChars sourceMapURL;
+  size_t sourceMapURLLength = 0;
+  uint8_t typeTag = kUnavailableTag;
+  size_t textLength = 0;
+};
+
+}  
 
 
 
@@ -247,44 +271,96 @@ static bool ReadSourceBuffer(
   return true;
 }
 
-void IPC::ParamTraits<ProfilerJSSourceData>::Write(MessageWriter* aWriter,
-                                                   const paramType& aParam) {
-  
-  WriteParam(aWriter, aParam.sourceId());
-  WriteParam(aWriter, aParam.filePathLength());
-  if (aParam.filePathLength() > 0) {
-    aWriter->WriteBytes(aParam.filePath(),
-                        aParam.filePathLength() * sizeof(char));
+static size_t SourceTextCharSize(uint8_t aTypeTag) {
+  switch (aTypeTag) {
+    case kSourceTextUTF16Tag:
+      return sizeof(char16_t);
+    case kSourceTextUTF8Tag:
+      return sizeof(char);
+    default:
+      return 0;
+  }
+}
+
+static mozilla::Span<const uint8_t> SourceMapURLBytes(
+    const ProfilerJSSourceData& aData) {
+  if (aData.sourceMapURLLength() == 0) {
+    return {};
+  }
+  return mozilla::Span(reinterpret_cast<const uint8_t*>(aData.sourceMapURL()),
+                       aData.sourceMapURLLength() * sizeof(char16_t));
+}
+
+static mozilla::Span<const uint8_t> SourceTextBytes(
+    const ProfilerJSSourceData& aData) {
+  using Bytes = mozilla::Span<const uint8_t>;
+  return aData.data().match(
+      [](const ProfilerJSSourceData::SourceTextUTF16& aText) {
+        return Bytes(reinterpret_cast<const uint8_t*>(aText.chars().get()),
+                     aText.length() * sizeof(char16_t));
+      },
+      [](const ProfilerJSSourceData::SourceTextUTF8& aText) {
+        return Bytes(reinterpret_cast<const uint8_t*>(aText.chars().get()),
+                     aText.length() * sizeof(char));
+      },
+      [](const ProfilerJSSourceData::RetrievableFile&) { return Bytes(); },
+      [](const ProfilerJSSourceData::Unavailable&) { return Bytes(); });
+}
+
+
+
+template <typename CharT>
+static bool CopySourceChars(mozilla::Span<const uint8_t>& aSourceBytes,
+                            size_t aLength,
+                            mozilla::UniquePtr<CharT[], JS::FreePolicy>* aOut) {
+  CharT* chars = static_cast<CharT*>(js_malloc((aLength + 1) * sizeof(CharT)));
+  if (!chars) {
+    return false;
+  }
+  const size_t byteLength = aLength * sizeof(CharT);
+  memcpy(chars, aSourceBytes.Elements(), byteLength);
+  chars[aLength] = CharT(0);
+  aOut->reset(chars);
+  aSourceBytes = aSourceBytes.From(byteLength);
+  return true;
+}
+
+
+
+static void WriteSourceMetadata(MessageWriter* aWriter,
+                                const mozilla::JSSourceEntry& aEntry,
+                                bool aIncludeSourceBuffer) {
+  const ProfilerJSSourceData& source = aEntry.sourceData;
+  WriteParam(aWriter, aEntry.id);
+  WriteParam(aWriter, source.sourceId());
+  WriteParam(aWriter, source.filePathLength());
+  if (source.filePathLength() > 0) {
+    aWriter->WriteBytes(source.filePath(),
+                        source.filePathLength() * sizeof(char));
   }
 
-  
-  WriteParam(aWriter, aParam.startLine());
-  WriteParam(aWriter, aParam.startColumn());
+  WriteParam(aWriter, source.startLine());
+  WriteParam(aWriter, source.startColumn());
 
-  
-  WriteParam(aWriter, aParam.sourceMapURLLength());
-  if (aParam.sourceMapURLLength() > 0) {
-    aWriter->WriteBytes(aParam.sourceMapURL(),
-                        aParam.sourceMapURLLength() * sizeof(char16_t));
-  }
+  WriteParam(aWriter,
+             aIncludeSourceBuffer ? source.sourceMapURLLength() : size_t(0));
 
-  
-  aParam.data().match(
+  source.data().match(
       [&](const ProfilerJSSourceData::SourceTextUTF16& srcText) {
+        if (!aIncludeSourceBuffer) {
+          WriteParam(aWriter, kUnavailableTag);
+          return;
+        }
         WriteParam(aWriter, kSourceTextUTF16Tag);
         WriteParam(aWriter, srcText.length());
-        if (srcText.length() > 0) {
-          aWriter->WriteBytes(srcText.chars().get(),
-                              srcText.length() * sizeof(char16_t));
-        }
       },
       [&](const ProfilerJSSourceData::SourceTextUTF8& srcText) {
+        if (!aIncludeSourceBuffer) {
+          WriteParam(aWriter, kUnavailableTag);
+          return;
+        }
         WriteParam(aWriter, kSourceTextUTF8Tag);
         WriteParam(aWriter, srcText.length());
-        if (srcText.length() > 0) {
-          aWriter->WriteBytes(srcText.chars().get(),
-                              srcText.length() * sizeof(char));
-        }
       },
       [&](const ProfilerJSSourceData::RetrievableFile&) {
         WriteParam(aWriter, kRetrievableFileTag);
@@ -294,97 +370,216 @@ void IPC::ParamTraits<ProfilerJSSourceData>::Write(MessageWriter* aWriter,
       });
 }
 
-bool IPC::ParamTraits<ProfilerJSSourceData>::Read(MessageReader* aReader,
-                                                  paramType* aResult) {
-  
-  uint32_t sourceId;
-  size_t pathLength;
-  if (!ReadParam(aReader, &sourceId) || !ReadParam(aReader, &pathLength)) {
+static bool ReadSourceMetadata(MessageReader* aReader,
+                               JSSourceEntryMetadata* aResult) {
+  if (!ReadParam(aReader, &aResult->id) ||
+      !ReadParam(aReader, &aResult->sourceId) ||
+      !ReadParam(aReader, &aResult->filePathLength)) {
+    return false;
+  }
+  if (aResult->filePathLength > 0 &&
+      !ReadSourceBuffer(aReader, aResult->filePathLength, &aResult->filePath)) {
     return false;
   }
 
-  
-  JS::UniqueChars filePath;
-  if (pathLength > 0 && !ReadSourceBuffer(aReader, pathLength, &filePath)) {
+  if (!ReadParam(aReader, &aResult->startLine) ||
+      !ReadParam(aReader, &aResult->startColumn)) {
     return false;
   }
 
-  
-  uint32_t startLine;
-  uint32_t startColumn;
-  if (!ReadParam(aReader, &startLine) || !ReadParam(aReader, &startColumn)) {
+  if (!ReadParam(aReader, &aResult->sourceMapURLLength) ||
+      !ReadParam(aReader, &aResult->typeTag)) {
     return false;
   }
-
-  
-  size_t sourceMapURLLength;
-  if (!ReadParam(aReader, &sourceMapURLLength)) {
-    return false;
-  }
-
-  JS::UniqueTwoByteChars sourceMapURL;
-  if (sourceMapURLLength > 0 &&
-      !ReadSourceBuffer(aReader, sourceMapURLLength, &sourceMapURL)) {
-    return false;
-  }
-
-  
-  uint8_t typeTag;
-  if (!ReadParam(aReader, &typeTag)) {
-    return false;
-  }
-
-  switch (typeTag) {
-    case kSourceTextUTF16Tag: {
-      size_t length;
-      if (!ReadParam(aReader, &length)) {
-        return false;
-      }
-      JS::UniqueTwoByteChars chars;
-      if (length > 0 && !ReadSourceBuffer(aReader, length, &chars)) {
-        return false;
-      }
-      *aResult = ProfilerJSSourceData(
-          sourceId, std::move(chars), length, std::move(filePath), pathLength,
-          startLine, startColumn, std::move(sourceMapURL), sourceMapURLLength);
+  switch (aResult->typeTag) {
+    case kSourceTextUTF16Tag:
+    case kSourceTextUTF8Tag:
+      return ReadParam(aReader, &aResult->textLength);
+    case kRetrievableFileTag:
+    case kUnavailableTag:
       return true;
-    }
-    case kSourceTextUTF8Tag: {
-      size_t length;
-      if (!ReadParam(aReader, &length)) {
-        return false;
-      }
-      JS::UniqueChars chars;
-      if (length > 0 && !ReadSourceBuffer(aReader, length, &chars)) {
-        return false;
-      }
-      *aResult = ProfilerJSSourceData(
-          sourceId, std::move(chars), length, std::move(filePath), pathLength,
-          startLine, startColumn, std::move(sourceMapURL), sourceMapURLLength);
-      return true;
-    }
-    case kRetrievableFileTag: {
-      *aResult = ProfilerJSSourceData::CreateRetrievableFile(
-          sourceId, std::move(filePath), pathLength, startLine, startColumn,
-          std::move(sourceMapURL), sourceMapURLLength);
-      return true;
-    }
-    case kUnavailableTag: {
-      *aResult = ProfilerJSSourceData(
-          sourceId, std::move(filePath), pathLength, startLine, startColumn,
-          std::move(sourceMapURL), sourceMapURLLength);
-      return true;
-    }
     default:
       return false;
   }
 }
 
-DEFINE_IPC_SERIALIZER_WITH_FIELDS(mozilla::JSSourceEntry, id, sourceData);
+static bool ReadSourceData(mozilla::Span<const uint8_t>& aSourceBytes,
+                           JSSourceEntryMetadata& aMetadata,
+                           ProfilerJSSourceData* aResult) {
+  if (aMetadata.sourceMapURLLength > 0 &&
+      !CopySourceChars(aSourceBytes, aMetadata.sourceMapURLLength,
+                       &aMetadata.sourceMapURL)) {
+    return false;
+  }
 
-IMPLEMENT_IPC_SERIALIZER_WITH_FIELDS(
-    mozilla::ProfileGenerationAdditionalInformation, mSharedLibraries,
-    mJSSourceEntries);
+  switch (aMetadata.typeTag) {
+    case kSourceTextUTF16Tag: {
+      JS::UniqueTwoByteChars chars;
+      if (aMetadata.textLength > 0 &&
+          !CopySourceChars(aSourceBytes, aMetadata.textLength, &chars)) {
+        return false;
+      }
+      *aResult = ProfilerJSSourceData(
+          aMetadata.sourceId, std::move(chars), aMetadata.textLength,
+          std::move(aMetadata.filePath), aMetadata.filePathLength,
+          aMetadata.startLine, aMetadata.startColumn,
+          std::move(aMetadata.sourceMapURL), aMetadata.sourceMapURLLength);
+      return true;
+    }
+    case kSourceTextUTF8Tag: {
+      JS::UniqueChars chars;
+      if (aMetadata.textLength > 0 &&
+          !CopySourceChars(aSourceBytes, aMetadata.textLength, &chars)) {
+        return false;
+      }
+      *aResult = ProfilerJSSourceData(
+          aMetadata.sourceId, std::move(chars), aMetadata.textLength,
+          std::move(aMetadata.filePath), aMetadata.filePathLength,
+          aMetadata.startLine, aMetadata.startColumn,
+          std::move(aMetadata.sourceMapURL), aMetadata.sourceMapURLLength);
+      return true;
+    }
+    case kRetrievableFileTag:
+      *aResult = ProfilerJSSourceData::CreateRetrievableFile(
+          aMetadata.sourceId, std::move(aMetadata.filePath),
+          aMetadata.filePathLength, aMetadata.startLine, aMetadata.startColumn,
+          std::move(aMetadata.sourceMapURL), aMetadata.sourceMapURLLength);
+      return true;
+    case kUnavailableTag:
+      *aResult = ProfilerJSSourceData(
+          aMetadata.sourceId, std::move(aMetadata.filePath),
+          aMetadata.filePathLength, aMetadata.startLine, aMetadata.startColumn,
+          std::move(aMetadata.sourceMapURL), aMetadata.sourceMapURLLength);
+      return true;
+    default:
+      return false;
+  }
+}
+
+static size_t SourceBufferBytes(const mozilla::JSSourceEntry& aEntry) {
+  return SourceMapURLBytes(aEntry.sourceData).Length() +
+         SourceTextBytes(aEntry.sourceData).Length();
+}
+
+
+
+
+
+void ParamTraits<mozilla::ProfileGenerationAdditionalInformation>::Write(
+    MessageWriter* aWriter, const paramType& aParam) {
+  WriteParam(aWriter, aParam.mSharedLibraries);
+
+  const nsTArray<mozilla::JSSourceEntry>& entries = aParam.mJSSourceEntries;
+  nsTArray<bool> includeInBuffer(entries.Length());
+  size_t sourceBufferLength = 0;
+  for (const mozilla::JSSourceEntry& entry : entries) {
+    const size_t bytes = SourceBufferBytes(entry);
+    const bool fits =
+        bytes <= paramType::kMaxIPCSourceBufferLength - sourceBufferLength;
+    includeInBuffer.AppendElement(fits);
+    if (fits) {
+      sourceBufferLength += bytes;
+    }
+  }
+  NS_WARNING_ASSERTION(!includeInBuffer.Contains(false),
+                       "Too much JS source text, sending some without it");
+
+  
+  
+  mozilla::ipc::MutableSharedMemoryHandle sourceHandle;
+  mozilla::ipc::SharedMemoryMapping sourceMapping;
+  if (sourceBufferLength > 0) {
+    sourceHandle = mozilla::ipc::shared_memory::Create(sourceBufferLength);
+    if (sourceHandle) {
+      sourceMapping = sourceHandle.Map();
+    }
+    if (!sourceMapping) {
+      NS_WARNING("Couldn't allocate the JS source buffer");
+      sourceHandle = mozilla::ipc::MutableSharedMemoryHandle();
+      
+      std::fill(includeInBuffer.begin(), includeInBuffer.end(), false);
+    }
+  }
+
+  WriteParam(aWriter, entries.Length());
+  for (size_t i = 0; i < entries.Length(); ++i) {
+    WriteSourceMetadata(aWriter, entries[i], includeInBuffer[i]);
+  }
+
+  uint8_t* sourceCursor = sourceMapping.DataAs<uint8_t>();
+  for (size_t i = 0; i < entries.Length(); ++i) {
+    if (!includeInBuffer[i]) {
+      continue;
+    }
+    for (mozilla::Span<const uint8_t> bytes :
+         {SourceMapURLBytes(entries[i].sourceData),
+          SourceTextBytes(entries[i].sourceData)}) {
+      if (!bytes.IsEmpty()) {
+        memcpy(sourceCursor, bytes.Elements(), bytes.Length());
+        sourceCursor += bytes.Length();
+      }
+    }
+  }
+  WriteParam(aWriter, std::move(sourceHandle));
+}
+
+bool ParamTraits<mozilla::ProfileGenerationAdditionalInformation>::Read(
+    MessageReader* aReader, paramType* aResult) {
+  size_t entryCount;
+  if (!ReadParam(aReader, &aResult->mSharedLibraries) ||
+      !ReadParam(aReader, &entryCount)) {
+    return false;
+  }
+
+  nsTArray<JSSourceEntryMetadata> metadata;
+  mozilla::CheckedInt<size_t> sourceBufferLength = 0;
+  for (size_t i = 0; i < entryCount; ++i) {
+    JSSourceEntryMetadata* entryMetadata = metadata.AppendElement();
+    if (!ReadSourceMetadata(aReader, entryMetadata)) {
+      return false;
+    }
+    sourceBufferLength +=
+        mozilla::CheckedInt<size_t>(entryMetadata->sourceMapURLLength) *
+        sizeof(char16_t);
+    sourceBufferLength +=
+        mozilla::CheckedInt<size_t>(entryMetadata->textLength) *
+        SourceTextCharSize(entryMetadata->typeTag);
+  }
+
+  
+  
+  mozilla::ipc::MutableSharedMemoryHandle sourceHandle;
+  if (!sourceBufferLength.isValid() || !ReadParam(aReader, &sourceHandle) ||
+      sourceHandle.Size() != sourceBufferLength.value()) {
+    return false;
+  }
+
+  const mozilla::ipc::SharedMemoryMapping sourceMapping = sourceHandle.Map();
+  if (sourceHandle && !sourceMapping) {
+    NS_WARNING("Couldn't map the JS source buffer, dropping the source text");
+    
+    for (JSSourceEntryMetadata& entryMetadata : metadata) {
+      entryMetadata.sourceMapURLLength = 0;
+      if (SourceTextCharSize(entryMetadata.typeTag) > 0) {
+        entryMetadata.typeTag = kUnavailableTag;
+        entryMetadata.textLength = 0;
+      }
+    }
+  }
+
+  mozilla::Span<const uint8_t> sourceBytes =
+      sourceMapping.DataAsSpan<const uint8_t>();
+  aResult->mJSSourceEntries.SetCapacity(entryCount);
+  for (JSSourceEntryMetadata& entryMetadata : metadata) {
+    ProfilerJSSourceData sourceData;
+    if (!ReadSourceData(sourceBytes, entryMetadata, &sourceData)) {
+      return false;
+    }
+    aResult->mJSSourceEntries.AppendElement(mozilla::JSSourceEntry(
+        std::move(entryMetadata.id), std::move(sourceData)));
+  }
+  return true;
+}
 
 IMPLEMENT_IPC_SERIALIZER_WITH_FIELDS(mozilla::ProfileAndAdditionalInformation,
                                      mProfile, mAdditionalInformation);

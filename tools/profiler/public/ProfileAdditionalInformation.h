@@ -39,12 +39,26 @@ struct JSSourceEntry {
   JSSourceEntry(nsCString&& aId, ProfilerJSSourceData&& aSourceData)
       : id(std::move(aId)), sourceData(std::move(aSourceData)) {}
 
-  size_t SizeOf() const { return id.Length() + sourceData.SizeOf(); }
+  
+  
+  size_t InlineIPCSize() const {
+    return id.Length() + 3 * sizeof(uint32_t) +
+           sourceData.filePathLength() * sizeof(char);
+  }
 };
 
 
 
 struct ProfileGenerationAdditionalInformation {
+  
+  
+  
+  
+  
+  
+  static constexpr size_t kMaxIPCSourceBufferLength =
+      (sizeof(void*) == 4 ? 16 : 64) * 1024 * 1024;
+
   ProfileGenerationAdditionalInformation() = default;
   explicit ProfileGenerationAdditionalInformation(
       SharedLibraryInfo&& aSharedLibraries,
@@ -52,11 +66,11 @@ struct ProfileGenerationAdditionalInformation {
       : mSharedLibraries(std::move(aSharedLibraries)),
         mJSSourceEntries(std::move(aJSSourceEntries)) {}
 
-  size_t SizeOf() const {
+  size_t InlineIPCSize() const {
     size_t size = mSharedLibraries.SizeOf();
 
     for (const auto& entry : mJSSourceEntries) {
-      size += entry.SizeOf();
+      size += entry.InlineIPCSize();
     }
 
     return size;
@@ -80,6 +94,10 @@ struct ProfileGenerationAdditionalInformation {
   void FinishGathering() { mSharedLibraries.DeduplicateEntries(); }
 
   void ToJSValue(JSContext* aCx, JS::MutableHandle<JS::Value> aRetVal) const;
+
+  const nsTArray<JSSourceEntry>& JSSourceEntries() const {
+    return mJSSourceEntries;
+  }
 
   friend IPC::ParamTraits<mozilla::ProfileGenerationAdditionalInformation>;
 
@@ -111,10 +129,10 @@ struct ProfileAndAdditionalInformation {
   ProfileAndAdditionalInformation& operator=(
       ProfileAndAdditionalInformation&&) = default;
 
-  size_t SizeOf() const {
+  size_t InlineIPCSize() const {
     size_t size = mProfile.Length();
     if (mAdditionalInformation.isSome()) {
-      size += mAdditionalInformation->SizeOf();
+      size += mAdditionalInformation->InlineIPCSize();
     }
     return size;
   }
