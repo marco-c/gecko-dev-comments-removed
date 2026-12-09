@@ -1833,12 +1833,13 @@ void MediaFormatReader::NotifyNewOutput(
                 .Set(!!decoder.mIsHardwareAccelerated);
           }
         }
-        
-        
-        if (decoder.mNumSamplesOutput == 1) {
-          decoder.mDescription = mVideo.mDecoder->GetDescriptionName();
-          decoder.LoadDecodeProperties();
-        }
+      }
+      
+      
+      
+      if (aTrack == TrackInfo::kVideoTrack && decoder.mNumSamplesOutput == 1) {
+        decoder.mDescription = mVideo.mDecoder->GetDescriptionName();
+        decoder.LoadDecodeProperties();
       }
       decoder.mDecodePerfRecorder->Record(
           sample->mTime.ToMicroseconds(),
