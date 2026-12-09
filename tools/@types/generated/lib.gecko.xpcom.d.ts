@@ -8165,7 +8165,7 @@ interface mozILocaleService extends nsISupports {
   
   readonly appLocales: string[];
   
-  readonly regionalPrefsLocales: string[];
+  readonly regionalPrefsLocale: string;
   
   readonly webExposedLocales: string[];
   

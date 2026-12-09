@@ -291,7 +291,7 @@ add_task(async function locale_nonEnglish() {
 
 async function doLocaleTest({ shouldRunTask, osUnit, unitsByLocale }) {
   Services.prefs.setBoolPref("intl.regional_prefs.use_os_locales", true);
-  let osLocale = Services.locale.regionalPrefsLocales[0];
+  let osLocale = Services.locale.regionalPrefsLocale;
   Services.prefs.clearUserPref("intl.regional_prefs.use_os_locales");
 
   if (!shouldRunTask(osLocale)) {

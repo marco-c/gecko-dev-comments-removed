@@ -79,15 +79,14 @@ TEST(Intl_Locale_OSPreferences, GetDateTimePattern)
 
   
   
-  AutoTArray<nsCString, 10> rpLocales;
-  LocaleService::GetInstance()->GetRegionalPrefsLocales(rpLocales);
-  ASSERT_TRUE(rpLocales.Length() > 0);
+  nsAutoCString rpLocale;
+  LocaleService::GetInstance()->GetRegionalPrefsLocale(rpLocale);
+  ASSERT_FALSE(rpLocale.IsEmpty());
 
   nsAutoCString rpLocalePattern;
-  ASSERT_TRUE(NS_SUCCEEDED(
-      osprefs->GetDateTimePattern(mozIOSPreferences::dateTimeFormatStyleLong,
-                                  mozIOSPreferences::dateTimeFormatStyleLong,
-                                  rpLocales[0], rpLocalePattern)));
+  ASSERT_TRUE(NS_SUCCEEDED(osprefs->GetDateTimePattern(
+      mozIOSPreferences::dateTimeFormatStyleLong,
+      mozIOSPreferences::dateTimeFormatStyleLong, rpLocale, rpLocalePattern)));
   ASSERT_TRUE(NS_SUCCEEDED(
       osprefs->GetDateTimePattern(mozIOSPreferences::dateTimeFormatStyleLong,
                                   mozIOSPreferences::dateTimeFormatStyleLong,

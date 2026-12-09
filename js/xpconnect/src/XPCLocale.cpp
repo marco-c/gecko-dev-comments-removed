@@ -3,22 +3,21 @@
 
 
 #include "mozilla/Assertions.h"
-
-#include "js/LocaleSensitive.h"
-
-#include "nsIObserver.h"
-#include "nsIObserverService.h"
-#include "nsComponentManagerUtils.h"
-#include "nsIPrefService.h"
-#include "nsServiceManagerUtils.h"
-#include "mozilla/Services.h"
-#include "mozilla/CycleCollectedJSRuntime.h"
 #include "mozilla/CycleCollectedJSContext.h"
+#include "mozilla/CycleCollectedJSRuntime.h"
 #include "mozilla/intl/LocaleService.h"
 #include "mozilla/Preferences.h"
+#include "mozilla/Services.h"
 
-#include "xpcpublic.h"
+#include "nsComponentManagerUtils.h"
+#include "nsIObserver.h"
+#include "nsIObserverService.h"
+#include "nsIPrefService.h"
+#include "nsServiceManagerUtils.h"
 #include "xpcprivate.h"
+#include "xpcpublic.h"
+
+#include "js/LocaleSensitive.h"
 
 using namespace mozilla;
 using mozilla::intl::LocaleService;
@@ -124,11 +123,10 @@ bool xpc_LocalizeRuntime(JSRuntime* rt) {
   }
 
   
-  AutoTArray<nsCString, 10> rpLocales;
-  LocaleService::GetInstance()->GetRegionalPrefsLocales(rpLocales);
+  nsAutoCString rpLocale;
+  LocaleService::GetInstance()->GetRegionalPrefsLocale(rpLocale);
 
-  MOZ_ASSERT(rpLocales.Length() > 0);
-  return JS_SetDefaultLocale(rt, rpLocales[0].get());
+  return JS_SetDefaultLocale(rt, rpLocale.get());
 }
 
 void xpc_DelocalizeRuntime(JSRuntime* rt) {
