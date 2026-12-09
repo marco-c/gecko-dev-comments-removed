@@ -73,8 +73,13 @@ async def get_inview_center_bidi(bidi_session, context, element):
     
     
     
+    
     result = await bidi_session.script.call_function(
-        function_declaration="el => el.getClientRects()[0].toJSON()",
+        function_declaration="""el => {
+            const rects = [...el.getClientRects()];
+            const rect = rects.find(r => r.width != 0 && r.height != 0) ?? rects[0];
+            return rect.toJSON();
+        }""",
         arguments=[element],
         target=ContextTarget(context["context"]),
         await_promise=False,
