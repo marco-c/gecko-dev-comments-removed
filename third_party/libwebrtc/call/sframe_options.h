@@ -13,6 +13,7 @@
 
 #include <optional>
 
+#include "modules/sframe/sframe_decryption_config.h"
 #include "modules/sframe/sframe_encryption_config.h"
 
 namespace webrtc {
@@ -34,7 +35,7 @@ struct SframeSendOptions {
 struct SframeReceiveOptions {
   bool required = false;
   
-  
+  std::optional<SframeDecryptionConfig> decryption_config;
 };
 
 }  
