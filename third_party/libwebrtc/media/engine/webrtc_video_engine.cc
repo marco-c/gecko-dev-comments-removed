@@ -2349,7 +2349,10 @@ void WebRtcVideoSendChannel::WebRtcVideoSendStream::SetEncoderFactoryOverride(
     absl_nonnull std::unique_ptr<VideoEncoderFactory> encoder_factory) {
   RTC_DCHECK_RUN_ON(&thread_checker_);
 
-  encoder_factory_override_ = std::move(encoder_factory);
+  
+  
+  std::unique_ptr<VideoEncoderFactory> old_encoder_factory =
+      std::exchange(encoder_factory_override_, std::move(encoder_factory));
 
   if (stream_) {
     RTC_LOG(LS_INFO)
@@ -2366,7 +2369,10 @@ void WebRtcVideoSendChannel::WebRtcVideoSendStream::
   if (!encoder_factory_override_) {
     return;
   }
-  encoder_factory_override_ = nullptr;
+  
+  
+  std::unique_ptr<VideoEncoderFactory> old_encoder_factory =
+      std::exchange(encoder_factory_override_, nullptr);
 
   if (stream_) {
     RTC_LOG(LS_INFO)
@@ -2825,6 +2831,8 @@ void WebRtcVideoSendChannel::WebRtcVideoSendStream::RecreateWebRtcStream() {
   VideoSendStream::Config config = parameters_.config.Copy();
 
   if (encoder_factory_override_) {
+    
+    
     
     
     
