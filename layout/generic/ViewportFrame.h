@@ -76,8 +76,10 @@ class ViewportFrame : public nsContainerFrame {
 
 
 
+
+
   nsRect GetContainingBlockAdjustedForScrollbars(
-      const ReflowInput& aReflowInput, const nsIFrame* aKidFrame) const;
+      const nsSize& aSize, const nsIFrame* aKidFrame = nullptr) const;
 
   
 
