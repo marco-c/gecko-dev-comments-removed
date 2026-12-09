@@ -363,19 +363,6 @@ RTC_OBJC_EXPORT
 @end
 
 @interface RTC_OBJC_TYPE (RTCPeerConnection)
-(Media)
-
-    
-
-
-
-
-    - (RTC_OBJC_TYPE(RTCRtpSender) *)senderWithKind : (NSString *)kind streamId
-    : (NSString *)streamId;
-
-@end
-
-@interface RTC_OBJC_TYPE (RTCPeerConnection)
 (DataChannel)
 
     
