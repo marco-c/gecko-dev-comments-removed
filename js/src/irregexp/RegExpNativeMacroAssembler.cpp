@@ -36,15 +36,15 @@ using js::jit::CheckUnsafeCallWithABI;
 using js::jit::CodeLocationLabel;
 using js::jit::FloatRegister;
 using js::jit::FloatRegisterSet;
-using js::jit::GeneralRegisterBackwardIterator;
-using js::jit::GeneralRegisterForwardIterator;
 using js::jit::GeneralRegisterSet;
 using js::jit::Imm32;
 using js::jit::ImmPtr;
 using js::jit::ImmWord;
 using js::jit::JitCode;
 using js::jit::Linker;
+using js::jit::LiveFloatRegisterSet;
 using js::jit::LiveGeneralRegisterSet;
+using js::jit::LiveRegisterSet;
 using js::jit::Register;
 using js::jit::Registers;
 using js::jit::SimdConstant;
@@ -79,7 +79,11 @@ SMRegExpMacroAssembler::SMRegExpMacroAssembler(JSContext* cx,
     
     backtrack_stack_limit_ = regs.takeAny();
   }
-  savedRegisters_ = js::jit::SavedNonVolatileRegisters(regs);
+  savedRegisters_ = LiveRegisterSet(js::jit::SavedNonVolatileRegisters(regs),
+                                    LiveFloatRegisterSet());
+#ifdef JS_USE_CONTEXT_REGISTER
+  savedRegisters_.add(js::jit::ContextReg);
+#endif
 
   masm_.indirectTarget(js::jit::TargetKind::Call);
   masm_.jump(&entry_label_);  
@@ -428,6 +432,7 @@ void SMRegExpMacroAssembler::EmitSkipUntilBitInTableSimd(
   FloatRegister inputVec = floatRegs.takeAny().asSimd128();
   FloatRegister loNibbles = floatRegs.takeAny().asSimd128();
   FloatRegister bitmask = floatRegs.takeAny().asSimd128();
+  noteSIMDUsage();
 
   
   
@@ -1200,10 +1205,12 @@ void SMRegExpMacroAssembler::createStackFrame() {
   masm_.moveStackPtrTo(js::jit::FramePointer);
 
   
-  for (GeneralRegisterForwardIterator iter(savedRegisters_); iter.more();
-       ++iter) {
-    masm_.Push(*iter);
-  }
+  masm_.PushRegsInMask(savedRegisters_);
+
+#ifdef JS_USE_CONTEXT_REGISTER
+  
+  masm_.movePtr(ImmPtr(cx_), js::jit::ContextReg);
+#endif
 
   
   
@@ -1225,7 +1232,8 @@ void SMRegExpMacroAssembler::createStackFrame() {
   
   
   
-  AbsoluteAddress limit_addr(cx_->addressOfJitStackLimitNoInterrupt());
+  auto limit_addr =
+      masm_.contextField(JSContext::offsetOfJitStackLimitNoInterrupt());
   if (!needsUnderflowCheck()) {
     masm_.reserveStack(frameSize_);
     overrecursedFramePushed_ = masm_.framePushed();
@@ -1435,10 +1443,7 @@ void SMRegExpMacroAssembler::exitHandler() {
   masm_.bind(&exit_overrecursed);
 
   
-  for (GeneralRegisterBackwardIterator iter(savedRegisters_); iter.more();
-       ++iter) {
-    masm_.Pop(*iter);
-  }
+  masm_.PopRegsInMask(savedRegisters_);
 
   masm_.Pop(js::jit::FramePointer);
 
@@ -1500,9 +1505,10 @@ void SMRegExpMacroAssembler::backtrackHandler() {
 #endif
   
   
-  masm_.branchTest32(
-      Assembler::NonZero, AbsoluteAddress(cx_->addressOfInterruptBits()),
-      Imm32(uint32_t(js::InterruptReason::CallbackUrgent)), &interrupt);
+  masm_.branchTest32(Assembler::NonZero,
+                     masm_.contextField(JSContext::offsetOfInterruptBits()),
+                     Imm32(uint32_t(js::InterruptReason::CallbackUrgent)),
+                     &interrupt);
 
   
   
