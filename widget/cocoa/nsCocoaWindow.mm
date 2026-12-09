@@ -66,6 +66,7 @@
 #include "nsObjCExceptions.h"
 #include "nsPIDOMWindow.h"
 #include "nsPresContext.h"
+#include "nsServedMenuBarX.h"
 #include "nsStyleConsts.h"
 #include "nsThreadUtils.h"
 #include "nsToolkit.h"
@@ -659,9 +660,29 @@ nsresult nsCocoaWindow::SynthesizeNativeTouchpadPan(
       nsIWidget::NativeModifiers::NO_MODIFIERS, 0, aCallback);
 }
 
+bool nsCocoaWindow::IsServedByHiddenWindowMenuBar() {
+  return !mMenuBar && (mServedMenuBar || nsMenuUtilsX::UsesSingleMenuBar());
+}
+
+void nsCocoaWindow::ServeMenuBar(dom::Element* aMenuBarElement) {
+  if (mServedMenuBar) {
+    mServedMenuBar->Disconnect();
+  }
+  mServedMenuBar = MakeRefPtr<nsServedMenuBarX>(aMenuBarElement);
+  mServedMenuBar->Connect();
+}
+
+
+already_AddRefed<nsMenuBarX> nsCocoaWindow::GetServingMenuBar() {
+  if (!IsServedByHiddenWindowMenuBar()) {
+    return do_AddRef(mMenuBar);
+  }
+  return nsMenuUtilsX::GetHiddenWindowMenuBar();
+}
+
 bool nsCocoaWindow::SendEventToNativeMenuSystem(NSEvent* aEvent) {
   bool handled = false;
-  if (RefPtr<nsMenuBarX> mb = GetMenuBar()) {
+  if (RefPtr<nsMenuBarX> mb = GetServingMenuBar()) {
     
     handled = mb->PerformKeyEquivalent(aEvent);
   }
@@ -769,8 +790,7 @@ static nsMenuItemX* FindMenuItemByElementId(nsMenuX* aMenu,
 nsMenuItemX* nsCocoaWindow::FindMenuBarItemByElementId(
     const nsAString& aElementId) {
   
-  
-  RefPtr<nsMenuBarX> menuBar = GetMenuBar();
+  RefPtr<nsMenuBarX> menuBar = GetServingMenuBar();
   if (!menuBar) {
     return nullptr;
   }
@@ -852,7 +872,7 @@ nsresult nsCocoaWindow::GetNativeMenuItemTitle(const nsAString& aElementId,
 
 nsresult nsCocoaWindow::ForceUpdateNativeMenuAt(const nsAString& indexString) {
   NS_OBJC_BEGIN_TRY_BLOCK_RETURN;
-  if (RefPtr<nsMenuBarX> mb = GetMenuBar()) {
+  if (RefPtr<nsMenuBarX> mb = GetServingMenuBar()) {
     if (indexString.IsEmpty())
       mb->ForceNativeMenuReload();
     else
@@ -5352,6 +5372,10 @@ nsCocoaWindow::~nsCocoaWindow() {
     DestroyNativeWindow();
   }
 
+  if (mServedMenuBar) {
+    mServedMenuBar->Disconnect();
+  }
+
   
   if (mNativeLayerRoot) {
     mNativeLayerRoot->SetLayers({});
@@ -5696,6 +5720,11 @@ void nsCocoaWindow::Destroy() {
   mOnDestroyCalled = true;
 
   nsCOMPtr<nsIWidget> kungFuDeathGrip(this);
+
+  if (mServedMenuBar) {
+    mServedMenuBar->Disconnect();
+    mServedMenuBar = nullptr;
+  }
 
   
   if (mModal) {
@@ -7600,10 +7629,14 @@ void nsCocoaWindow::SetMenuBar(RefPtr<nsMenuBarX>&& aMenuBar) {
   
   
   
-  if (mMenuBar && ((!gSomeMenuBarPainted &&
-                    RefPtr<nsMenuBarX>(
-                        nsMenuUtilsX::GetHiddenWindowMenuBar()) == mMenuBar) ||
-                   (mWindow.isMainWindow && !IsMediaPiPWindow()))) {
+  
+  bool isHiddenWindowMenuBar =
+      mMenuBar &&
+      RefPtr<nsMenuBarX>(nsMenuUtilsX::GetHiddenWindowMenuBar()) == mMenuBar;
+  if (mMenuBar &&
+      ((!gSomeMenuBarPainted && isHiddenWindowMenuBar) ||
+       (isHiddenWindowMenuBar && nsMenuUtilsX::UsesSingleMenuBar()) ||
+       (mWindow.isMainWindow && !IsMediaPiPWindow()))) {
     
     
     mMenuBar->PaintAsyncIfNeeded();
@@ -8056,6 +8089,15 @@ already_AddRefed<nsIWidget> nsIWidget::CreateChildWindow() {
   NS_ASSERTION(geckoWidget, "Window delegate not returning a gecko widget!");
 
   RefPtr<nsMenuBarX> geckoMenuBar = geckoWidget->GetMenuBar();
+  if (geckoWidget->IsServedByHiddenWindowMenuBar()) {
+    if (RefPtr<nsMenuBarX> menuBar = nsMenuUtilsX::GetHiddenWindowMenuBar()) {
+      
+      
+      
+      menuBar->PaintAsyncIfNeeded();
+      return;
+    }
+  }
   if (geckoWidget->IsMediaPiPWindow()) {
     
     
@@ -8402,6 +8444,9 @@ LayoutDeviceIntPoint nsCocoaWindow::GetNativeLockedPoint() {
   
   
   if ([NSApp _isRunningAppModal]) return;
+  
+  
+  
   RefPtr<nsMenuBarX> hiddenWindowMenuBar =
       nsMenuUtilsX::GetHiddenWindowMenuBar();
   if (hiddenWindowMenuBar) {

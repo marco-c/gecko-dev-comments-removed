@@ -522,6 +522,12 @@ nsresult nsMenuBarX::Paint() {
     return NS_OK;
   }
 
+  if (nsMenuUtilsX::UsesSingleMenuBar() && NSApp.mainMenu == mNativeMenu) {
+    
+    
+    return NS_OK;
+  }
+
   
   
   
@@ -657,6 +663,25 @@ void nsMenuBarX::ApplicationMenuOpened() {
 
 bool nsMenuBarX::PerformKeyEquivalent(NSEvent* aEvent) {
   return [mNativeMenu performSuperKeyEquivalent:aEvent];
+}
+
+bool nsMenuBarX::CanServe(mozilla::dom::Element* aMenuBarElement) {
+  if (!aMenuBarElement || !mContent || !mContent->IsElement()) {
+    return false;
+  }
+  
+  
+  
+  Element* ownElement = mContent->AsElement();
+  if (!ownElement->HasAttribute(u"shared"_ns) ||
+      !aMenuBarElement->HasAttribute(u"shared"_ns)) {
+    return false;
+  }
+  nsAutoString id;
+  aMenuBarElement->GetAttr(nsGkAtoms::id, id);
+  return !id.IsEmpty() &&
+         ownElement->AttrValueIs(kNameSpaceID_None, nsGkAtoms::id, id,
+                                 eCaseMatters);
 }
 
 

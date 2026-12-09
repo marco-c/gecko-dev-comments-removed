@@ -11,6 +11,7 @@
 #include "mozilla/StaticPrefs_widget.h"
 #include "nsCocoaWindow.h"
 #include "nsMenuBarX.h"
+#include "nsMenuUtilsX.h"
 
 namespace mozilla::widget {
 
@@ -20,6 +21,19 @@ void NativeMenuSupport::CreateNativeMenuBar(nsIWidget* aParent,
                      "Attempting to create native menu bar on wrong thread!");
   if (aMenuBarElement) {
     aMenuBarElement->SetBoolAttr(nsGkAtoms::native, true);
+  }
+
+  if (nsMenuUtilsX::UsesSingleMenuBar() &&
+      !nsMenuUtilsX::IsHiddenWindowWidget(aParent)) {
+    RefPtr<nsMenuBarX> menuBar = nsMenuUtilsX::GetHiddenWindowMenuBar();
+    if (menuBar && menuBar->CanServe(aMenuBarElement)) {
+      
+      
+      
+      
+      static_cast<nsCocoaWindow*>(aParent)->ServeMenuBar(aMenuBarElement);
+      return;
+    }
   }
 
   

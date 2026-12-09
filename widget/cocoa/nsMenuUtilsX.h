@@ -12,6 +12,7 @@
 #import <Cocoa/Cocoa.h>
 
 class nsIContent;
+class nsIWidget;
 class nsMenuBarX;
 class nsMenuX;
 
@@ -35,6 +36,11 @@ bool EventMatchesKeyEquivalent(NSEvent* aEvent, NSString* aKeyEquivalent,
 uint8_t GeckoModifiersForNodeAttribute(const nsString& modifiersAttribute);
 unsigned int MacModifiersForGeckoModifiers(uint8_t geckoModifiers);
 already_AddRefed<nsMenuBarX> GetHiddenWindowMenuBar();
+
+
+
+bool UsesSingleMenuBar();
+bool IsHiddenWindowWidget(nsIWidget* aWidget);
 bool NodeIsHiddenOrCollapsed(nsIContent* aContent);
 NSAttributedString* AttributedStringForContent(nsIContent* aContent,
                                                NSString* aLabel);

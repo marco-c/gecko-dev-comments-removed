@@ -126,6 +126,10 @@ class nsMenuBarX : public nsMenuParentX,
 
   
   
+  bool CanServe(mozilla::dom::Element* aMenuBarElement);
+
+  
+  
   
   static void HighlightNativeMenuItem(NSMenuItem* aItem);
 
