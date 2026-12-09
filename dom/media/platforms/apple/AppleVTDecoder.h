@@ -46,6 +46,8 @@ class AppleVTDecoder final : public MediaDataDecoder,
     media::TimeUnit duration;
     int64_t byte_offset;
     bool is_sync_point;
+    
+    bool is_reference_only = false;
 
     explicit AppleFrameRef(const MediaRawData& aSample)
         : decode_timestamp(aSample.mTimecode),
