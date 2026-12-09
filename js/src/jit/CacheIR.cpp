@@ -17126,10 +17126,106 @@ void CloneObjectIRGenerator::trackAttached(const char* name) {
 #endif
 }
 
+AttachDecision CloneObjectIRGenerator::tryAttachCopyProperties() {
+  if (!val_.isObject() || !val_.toObject().is<PlainObject>()) {
+    return AttachDecision::NoAction;
+  }
+  Rooted<PlainObject*> from(cx_, &val_.toObject().as<PlainObject>());
+
+  
+  
+  if (from->inDictionaryMode()) {
+    return AttachDecision::NoAction;
+  }
+
+  
+  
+  if (ObjectAllowsCloneByReuse(
+          from, GlobalObject::getEmptyPlainObjectShape(cx_)->base())) {
+    return AttachDecision::NoAction;
+  }
+
+  uint32_t numEnumerable = 0;
+  for (ShapePropertyIter<NoGC> iter(from->shape()); !iter.done(); iter++) {
+    if (iter->enumerable()) {
+      numEnumerable++;
+    }
+  }
+
+  gc::AllocKind allocKind = gc::GetGCObjectKind(numEnumerable);
+  SharedShape* emptyShape =
+      GlobalObject::getPlainObjectShapeWithDefaultProto(cx_, allocKind);
+  if (!emptyShape) {
+    cx_->recoverFromOutOfMemory();
+    return AttachDecision::NoAction;
+  }
+  MOZ_ASSERT(emptyShape->slotSpan() == 0);
+
+  gc::AllocSite* site = maybeCreateAllocSite();
+  if (!site) {
+    return AttachDecision::NoAction;
+  }
+
+  ValOperandId valId(writer.setInputOperandId(0));
+  ObjOperandId objId = writer.guardToObject(valId);
+  writer.guardShape(objId, from->shape());
+#ifdef DEBUG
+  writer.assertNoAllocationMetadataBuilder(
+      cx_->realm()->addressOfHasAllocationMetadataBuilder());
+#endif
+  writer.cloneObjectCopyPropertiesResult(objId, allocKind, emptyShape, site);
+
+  trackAttached("CloneObject.CopyProperties");
+  return AttachDecision::Attach;
+}
+
+AttachDecision CloneObjectIRGenerator::tryAttachNullOrUndefined() {
+  if (!val_.isNullOrUndefined()) {
+    return AttachDecision::NoAction;
+  }
+
+  
+  gc::AllocKind allocKind = NewObjectGCKind();
+  SharedShape* shape =
+      GlobalObject::getPlainObjectShapeWithDefaultProto(cx_, allocKind);
+  if (!shape) {
+    cx_->recoverFromOutOfMemory();
+    return AttachDecision::NoAction;
+  }
+  MOZ_ASSERT(shape->slotSpan() == 0);
+
+  gc::AllocSite* site = maybeCreateAllocSite();
+  if (!site) {
+    return AttachDecision::NoAction;
+  }
+
+  ValOperandId valId(writer.setInputOperandId(0));
+  writer.guardIsNullOrUndefined(valId);
+#ifdef DEBUG
+  writer.assertNoAllocationMetadataBuilder(
+      cx_->realm()->addressOfHasAllocationMetadataBuilder());
+#endif
+  
+  writer.newPlainObjectResult( 0,
+                               0, allocKind, shape,
+                              site);
+
+  trackAttached("CloneObject.NullOrUndefined");
+  return AttachDecision::Attach;
+}
+
 AttachDecision CloneObjectIRGenerator::tryAttachStub() {
   AutoAssertNoPendingException aanpe(cx_);
 
+  
+  if (cx_->realm()->hasAllocationMetadataBuilder()) {
+    trackAttached(IRGenerator::NotAttached);
+    return AttachDecision::NoAction;
+  }
+
+  TRY_ATTACH(tryAttachNullOrUndefined());
   TRY_ATTACH(tryAttachCopyShape());
+  TRY_ATTACH(tryAttachCopyProperties());
 
   trackAttached(IRGenerator::NotAttached);
   return AttachDecision::NoAction;
@@ -17144,11 +17240,6 @@ AttachDecision CloneObjectIRGenerator::tryAttachCopyShape() {
   
   if (!ObjectAllowsCloneByReuse(
           from, GlobalObject::getEmptyPlainObjectShape(cx_)->base())) {
-    return AttachDecision::NoAction;
-  }
-
-  
-  if (cx_->realm()->hasAllocationMetadataBuilder()) {
     return AttachDecision::NoAction;
   }
 
@@ -17175,8 +17266,8 @@ AttachDecision CloneObjectIRGenerator::tryAttachCopyShape() {
   writer.assertNoAllocationMetadataBuilder(
       cx_->realm()->addressOfHasAllocationMetadataBuilder());
 #endif
-  writer.cloneObjectResult(objId, numFixedSlots, numDynamicSlots, allocKind,
-                           shape, numSlots, site);
+  writer.cloneObjectCopySlotsResult(objId, numFixedSlots, numDynamicSlots,
+                                    allocKind, shape, numSlots, site);
 
   trackAttached("CloneObject.PlainObject");
   return AttachDecision::Attach;

@@ -3735,12 +3735,12 @@ bool BaselineCacheIRCompiler::emitNewArrayObjectResult(uint32_t arrayLength,
   return true;
 }
 
-bool BaselineCacheIRCompiler::emitCloneObjectResult(
+
+
+bool BaselineCacheIRCompiler::emitCloneObjectShared(
     ObjOperandId objId, uint32_t numFixedSlots, uint32_t numDynamicSlots,
     gc::AllocKind allocKind, uint32_t shapeOffset, uint32_t numSlots,
-    uint32_t siteOffset) {
-  JitSpew(JitSpew_Codegen, "%s", __FUNCTION__);
-
+    uint32_t siteOffset, bool copySlots) {
   AutoOutputRegister output(*this);
   Register from = allocator.useRegister(masm, objId);
   AutoScratchRegister obj(allocator, masm);
@@ -3759,15 +3759,17 @@ bool BaselineCacheIRCompiler::emitCloneObjectResult(
 
   allocator.discardStack(masm);
 
-  Label done;
-  Label fail;
+  Label allocated, done, fail;
 
+  
+  
+  MOZ_ASSERT(copySlots || numSlots == 0);
   masm.createPlainGCObject(obj, shape, scratch, shape, numFixedSlots,
                            numDynamicSlots, allocKind, gc::Heap::Default, &fail,
-                           AllocSiteInput(site),  false);
-  masm.jump(&done);
+                           AllocSiteInput(site),
+                            false);
+  masm.jump(&allocated);
 
-  Label doneNoCopy;
   {
     masm.bind(&fail);
 
@@ -3777,43 +3779,92 @@ bool BaselineCacheIRCompiler::emitCloneObjectResult(
     
     
     masm.Push(site);
-    masm.tagValue(JSVAL_TYPE_OBJECT, from, output.valueReg());
-    masm.Push(output.valueReg());
+    if (copySlots) {
+      masm.tagValue(JSVAL_TYPE_OBJECT, from, output.valueReg());
+      masm.Push(output.valueReg());
 
-    using Fn = JSObject* (*)(JSContext*, HandleValue, gc::AllocSite*);
-    callVM<Fn, CloneObjectBaselineFallback>(masm);
+      using Fn = JSObject* (*)(JSContext*, HandleValue, gc::AllocSite*);
+      callVM<Fn, CloneObjectBaselineFallback>(masm);
+    } else {
+      masm.Push(Imm32(int32_t(allocKind)));
+      masm.loadPtr(shapeAddr, shape);
+      masm.Push(shape);
+      masm.tagValue(JSVAL_TYPE_OBJECT, from, output.valueReg());
+      masm.Push(output.valueReg());
+
+      using Fn = JSObject* (*)(JSContext*, HandleValue, Handle<SharedShape*>,
+                               gc::AllocKind, gc::AllocSite*);
+      callVM<Fn, CloneObjectCopyPropertiesBaselineFallback>(masm);
+    }
 
     stubFrame.leave(masm);
     masm.storeCallPointerResult(obj);
-    masm.jump(&doneNoCopy);
+    masm.jump(&done);
+  }
+
+  masm.bind(&allocated);
+
+  if (copySlots) {
+    
+    
+    ValueOperand val = output.valueReg();
+    for (uint32_t i = 0; i < numFixedSlots; i++) {
+      masm.loadValue(Address(from, NativeObject::getFixedSlotOffset(i)), val);
+      masm.storeValue(val, Address(obj, NativeObject::getFixedSlotOffset(i)));
+    }
+    
+    uint32_t numUsedDynamicSlots = numSlots - numFixedSlots;
+    if (numUsedDynamicSlots > 0) {
+      Register fromSlots = from;
+      Register objSlots = scratch;
+      masm.loadPtr(Address(from, NativeObject::offsetOfSlots()), fromSlots);
+      masm.loadPtr(Address(obj, NativeObject::offsetOfSlots()), objSlots);
+      for (uint32_t i = 0; i < numUsedDynamicSlots; i++) {
+        masm.loadValue(Address(fromSlots, i * sizeof(Value)), val);
+        masm.storeValue(val, Address(objSlots, i * sizeof(Value)));
+      }
+    }
+  } else {
+    MOZ_ASSERT(numSlots == 0);
+
+    AutoStubFrame stubFrame(*this);
+    stubFrame.enter(masm, scratch);
+
+    masm.tagValue(JSVAL_TYPE_OBJECT, from, output.valueReg());
+    masm.Push(output.valueReg());
+    masm.Push(obj);
+
+    using Fn = JSObject* (*)(JSContext*, Handle<PlainObject*>, HandleValue);
+    callVM<Fn, CloneObjectCopyInto>(masm);
+
+    stubFrame.leave(masm);
+    masm.storeCallPointerResult(obj);
   }
 
   masm.bind(&done);
 
-  
-  
-  ValueOperand val = output.valueReg();
-  for (uint32_t i = 0; i < numFixedSlots; i++) {
-    masm.loadValue(Address(from, NativeObject::getFixedSlotOffset(i)), val);
-    masm.storeValue(val, Address(obj, NativeObject::getFixedSlotOffset(i)));
-  }
-  
-  uint32_t numUsedDynamicSlots = numSlots - numFixedSlots;
-  if (numUsedDynamicSlots > 0) {
-    Register fromSlots = from;
-    Register objSlots = scratch;
-    masm.loadPtr(Address(from, NativeObject::offsetOfSlots()), fromSlots);
-    masm.loadPtr(Address(obj, NativeObject::offsetOfSlots()), objSlots);
-    for (uint32_t i = 0; i < numUsedDynamicSlots; i++) {
-      masm.loadValue(Address(fromSlots, i * sizeof(Value)), val);
-      masm.storeValue(val, Address(objSlots, i * sizeof(Value)));
-    }
-  }
-
-  masm.bind(&doneNoCopy);
-
   masm.tagValue(JSVAL_TYPE_OBJECT, obj, output.valueReg());
   return true;
+}
+
+bool BaselineCacheIRCompiler::emitCloneObjectCopySlotsResult(
+    ObjOperandId objId, uint32_t numFixedSlots, uint32_t numDynamicSlots,
+    gc::AllocKind allocKind, uint32_t shapeOffset, uint32_t numSlots,
+    uint32_t siteOffset) {
+  JitSpew(JitSpew_Codegen, "%s", __FUNCTION__);
+  return emitCloneObjectShared(objId, numFixedSlots, numDynamicSlots, allocKind,
+                               shapeOffset, numSlots, siteOffset,
+                                true);
+}
+
+bool BaselineCacheIRCompiler::emitCloneObjectCopyPropertiesResult(
+    ObjOperandId objId, gc::AllocKind allocKind, uint32_t shapeOffset,
+    uint32_t siteOffset) {
+  JitSpew(JitSpew_Codegen, "%s", __FUNCTION__);
+  return emitCloneObjectShared(objId,  0,
+                                0, allocKind,
+                               shapeOffset,  0, siteOffset,
+                                false);
 }
 
 bool BaselineCacheIRCompiler::emitNewPlainObjectResult(uint32_t numFixedSlots,
