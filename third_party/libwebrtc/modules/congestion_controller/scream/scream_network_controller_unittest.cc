@@ -989,7 +989,7 @@ TEST(ScreamControllerTest, CwndReduceRatioSetWhenPacerQueueGrowsAndShrinks) {
 }
 
 TEST(ScreamControllerTest,
-     TargetRateSetToZeroWhenCongestedAndQueueExceedsMaxPacingDelay) {
+     TargetRateSetToZeroWhenCongestedAndQueueExceedsPausePacingDelay) {
   SimulatedClock clock(Timestamp::Seconds(1'234));
   Environment env = CreateTestEnvironment({.time = &clock});
   NetworkControllerConfig config(env);
@@ -1003,7 +1003,7 @@ TEST(ScreamControllerTest,
   
   SentPacket sent_packet;
   sent_packet.send_time = clock.CurrentTime();
-  sent_packet.data_in_flight = DataSize::Bytes(12000);
+  sent_packet.data_in_flight = DataSize::Bytes(6000);
   scream_controller.OnSentPacket(sent_packet);
 
   
@@ -1011,7 +1011,7 @@ TEST(ScreamControllerTest,
   
   ProcessInterval msg;
   msg.at_time = clock.CurrentTime();
-  msg.pacer_queue = DataSize::Bytes(82500);
+  msg.pacer_queue = DataSize::Bytes(20625);
 
   NetworkControlUpdate update = scream_controller.OnProcessInterval(msg);
   ASSERT_TRUE(update.target_rate.has_value());
@@ -1020,14 +1020,15 @@ TEST(ScreamControllerTest,
   
   
   
+  
   SentPacket clear_congestion;
   clear_congestion.send_time = clock.CurrentTime();
-  clear_congestion.data_in_flight = DataSize::Bytes(1000);
+  clear_congestion.data_in_flight = DataSize::Bytes(2000);
   scream_controller.OnSentPacket(clear_congestion);
 
   ProcessInterval mid_queue_msg;
   mid_queue_msg.at_time = clock.CurrentTime();
-  mid_queue_msg.pacer_queue = DataSize::Bytes(41250);
+  mid_queue_msg.pacer_queue = DataSize::Bytes(4000);
   NetworkControlUpdate update_mid =
       scream_controller.OnProcessInterval(mid_queue_msg);
   if (update_mid.target_rate.has_value()) {
@@ -1039,10 +1040,78 @@ TEST(ScreamControllerTest,
   clock.AdvanceTime(TimeDelta::Millis(100));
   ProcessInterval drain_msg;
   drain_msg.at_time = clock.CurrentTime();
-  drain_msg.pacer_queue = DataSize::Bytes(5000);
+  drain_msg.pacer_queue = DataSize::Bytes(3000);
   NetworkControlUpdate update2 = scream_controller.OnProcessInterval(drain_msg);
   ASSERT_TRUE(update2.target_rate.has_value());
   EXPECT_GT(update2.target_rate->target_rate, DataRate::Zero());
+}
+
+TEST(ScreamControllerTest,
+     ResumesPausedEncoderViaSentPacketsWhenTotalFitsCwnd) {
+  SimulatedClock clock(Timestamp::Seconds(1'234));
+  Environment env = CreateTestEnvironment({.time = &clock});
+  NetworkControllerConfig config(env);
+  config.constraints.starting_rate = DataRate::KilobitsPerSec(1000);
+  config.constraints.max_data_rate = DataRate::KilobitsPerSec(2000);
+  ScreamNetworkController scream_controller(config);
+
+  scream_controller.OnNetworkAvailability(
+      {.at_time = clock.CurrentTime(), .network_available = true});
+
+  
+  
+  CcFeedbackGenerator feedback_generator(
+      {.network_config = {.queue_delay_ms = 100,
+                          .link_capacity = DataRate::KilobitsPerSec(2000)}});
+  DataSize cwnd = DataSize::Zero();
+  for (int i = 0; i < 5; ++i) {
+    TransportPacketsFeedback feedback =
+        feedback_generator.ProcessUntilNextFeedback(
+            DataRate::KilobitsPerSec(1000), clock,
+            [&](const SentPacket& packet) {
+              scream_controller.OnSentPacket(packet);
+            });
+    NetworkControlUpdate fb_update =
+        scream_controller.OnTransportPacketsFeedback(feedback);
+    ASSERT_TRUE(fb_update.congestion_window.has_value());
+    cwnd = *fb_update.congestion_window;
+  }
+  ASSERT_GT(cwnd, DataSize::Bytes(35000));
+
+  
+  
+  SentPacket congested_packet;
+  congested_packet.send_time = clock.CurrentTime();
+  congested_packet.data_in_flight = cwnd + DataSize::Bytes(5000);
+  scream_controller.OnSentPacket(congested_packet);
+
+  ProcessInterval pause_msg;
+  pause_msg.at_time = clock.CurrentTime();
+  pause_msg.pacer_queue = DataSize::Bytes(30000);
+  NetworkControlUpdate pause_update =
+      scream_controller.OnProcessInterval(pause_msg);
+  ASSERT_TRUE(pause_update.target_rate.has_value());
+  EXPECT_EQ(pause_update.target_rate->target_rate, DataRate::Zero());
+
+  
+  
+  
+  
+  NetworkControlUpdate drain_update;
+  for (int i = 0; i < 12; ++i) {
+    clock.AdvanceTime(TimeDelta::Millis(1));
+    SentPacket paced_packet;
+    paced_packet.send_time = clock.CurrentTime();
+    paced_packet.size = DataSize::Bytes(1000);
+    paced_packet.data_in_flight = DataSize::Bytes(10000);
+    NetworkControlUpdate step_update =
+        scream_controller.OnSentPacket(paced_packet);
+    if (step_update.target_rate.has_value()) {
+      drain_update = step_update;
+    }
+  }
+  ASSERT_TRUE(drain_update.target_rate.has_value());
+  EXPECT_GT(drain_update.target_rate->target_rate, DataRate::Zero());
 }
 
 TEST(ScreamControllerTest,
@@ -1074,7 +1143,7 @@ TEST(ScreamControllerTest,
 }
 
 TEST(ScreamControllerTest,
-     TargetRateNotZeroWhenCongestedButQueueBelowMaxPacingDelay) {
+     TargetRateNotZeroWhenCongestedButQueueBelowPausePacingDelay) {
   SimulatedClock clock(Timestamp::Seconds(1'234));
   Environment env = CreateTestEnvironment({.time = &clock});
   NetworkControllerConfig config(env);

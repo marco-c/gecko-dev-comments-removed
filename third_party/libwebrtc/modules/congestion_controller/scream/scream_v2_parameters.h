@@ -246,6 +246,13 @@ struct ScreamV2Parameters {
   FieldTrialParameter<TimeDelta> min_pacing_delay_for_pushback;
   
   FieldTrialParameter<TimeDelta> max_pacing_delay_for_pushback;
+  
+  
+  FieldTrialParameter<TimeDelta> pause_encoder_pacing_delay;
+  
+  
+  
+  FieldTrialParameter<bool> resume_when_total_fits_cwnd;
 
   
   
