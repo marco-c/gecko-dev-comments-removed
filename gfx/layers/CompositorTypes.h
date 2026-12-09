@@ -36,14 +36,6 @@ enum class TextureFlags : uint32_t {
   DISALLOW_BIGIMAGE = 1 << 2,
   
   
-  
-  
-  
-  
-  
-  RB_SWAPPED = 1 << 3,
-  
-  
   NON_PREMULTIPLIED = 1 << 4,
   
   
@@ -54,22 +46,12 @@ enum class TextureFlags : uint32_t {
   
   
   DEALLOCATE_CLIENT = 1 << 6,
-  DEALLOCATE_SYNC = 1 << 6,  
   
   
   
   IMMUTABLE = 1 << 9,
   
-  
-  
-  IMMEDIATE_UPLOAD = 1 << 10,
-  
   COMPONENT_ALPHA = 1 << 11,
-  
-  
-  INVALID_COMPOSITOR = 1 << 12,
-  
-  RGB_FROM_YCBCR = 1 << 13,
   
   SNAPSHOT = 1 << 14,
   
@@ -82,11 +64,6 @@ enum class TextureFlags : uint32_t {
   
   
   IS_OPAQUE = 1 << 18,
-  
-  
-  
-  
-  BORROWED_EXTERNAL_ID = 1 << 19,
   
   REMOTE_TEXTURE = 1 << 20,
   
