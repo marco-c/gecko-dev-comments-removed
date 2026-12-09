@@ -5,8 +5,12 @@
 
 
 Services.scriptloader.loadSubScript(
-  new URL("head-common.js", getRootDirectory(gTestPath)).href,
+  new URL("../head.js", getRootDirectory(gTestPath)).href,
   this
+);
+
+const { MockEngineManager } = ChromeUtils.importESModule(
+  "resource://testing-common/AIWindowTestUtils.sys.mjs"
 );
 
 
@@ -14,11 +18,11 @@ Services.scriptloader.loadSubScript(
 
 
 
-
-
-function useSidebarTestWindow(options) {
-  useFilePrefs([["browser.smartwindow.sidebar.openByDefault", true]]);
-  return useSharedAIWindow(options);
+async function openSidebarTestWindow() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["browser.smartwindow.sidebar.openByDefault", true]],
+  });
+  return withMockedEngines(openSharedAIWindow);
 }
 
 

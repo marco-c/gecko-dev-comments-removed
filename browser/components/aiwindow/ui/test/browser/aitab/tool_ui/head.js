@@ -10,8 +10,15 @@ Services.scriptloader.loadSubScript(
   this
 );
 
+const { MockEngineManager } = ChromeUtils.importESModule(
+  "resource://testing-common/AIWindowTestUtils.sys.mjs"
+);
+const { AITabStore } = ChromeUtils.importESModule(
+  "moz-src:///browser/components/aiwindow/ui/modules/AITabStore.sys.mjs"
+);
+
 const SOURCE_URL =
-  "https://example.com/browser/browser/components/aiwindow/ui/test/browser/smartbar/test_context_url_page.html";
+  "https://example.com/browser/browser/components/aiwindow/ui/test/browser/test_context_url_page.html";
 
 const SURFACE = {
   components: [
@@ -33,35 +40,45 @@ let STATE_CHOOSE, STATE_COMPLETE, STATE_DELETED;
 
 
 
-
-
-
-
-
-function useAITabToolUIWindow({ windowPerTest = false, prefs = [] } = {}) {
-  const windowPrefs = [["browser.smartwindow.aitab.enabled", true], ...prefs];
+function useAITabToolUIWindow() {
+  const context = {};
+  let prefsPushed = false;
 
   beforeEach(async () => {
     ({ STATE_CHOOSE, STATE_COMPLETE, STATE_DELETED } =
       await import("chrome://browser/content/aiwindow/components/aitab-tool-ui.mjs"));
+    await SpecialPowers.pushPrefEnv({
+      set: [["browser.smartwindow.aitab.enabled", true]],
+    });
+    prefsPushed = true;
     await AITabStore.destroyDatabase();
     _setRemoteClientForTesting({
       get: async () => [...MOCK_RS_RECORDS, ...AITAB_GENERATION_RECORDS],
     });
+    context.restoreSignIn = skipSignIn();
+    context.mockEngine = new MockEngineManager();
+    context.win = await openAIWindow();
   });
 
   afterEach(async () => {
-    await AITabStore.destroyDatabase();
-    _setRemoteClientForTesting({ get: async () => MOCK_RS_RECORDS });
+    try {
+      await context.mockEngine?.cleanupMocks();
+      context.restoreSignIn?.();
+      if (context.win) {
+        await BrowserTestUtils.closeWindow(context.win);
+      }
+    } finally {
+      context.win = context.mockEngine = context.restoreSignIn = null;
+      await AITabStore.destroyDatabase();
+      _setRemoteClientForTesting({ get: async () => MOCK_RS_RECORDS });
+      if (prefsPushed) {
+        prefsPushed = false;
+        await SpecialPowers.popPrefEnv();
+      }
+    }
   });
 
-  if (windowPerTest) {
-    
-    
-    return useAIWindowPerTest({ engine: true, prefs: windowPrefs });
-  }
-  useFilePrefs(windowPrefs);
-  return useSharedAIWindow({ engine: true });
+  return context;
 }
 
 
@@ -106,100 +123,91 @@ async function startAITabGeneration(win, mockEngine) {
 
 
 
-
-
-async function contentReadAITabCard(state) {
-  const read = async () => {
-    const chatContent = content.document.querySelector("ai-chat-content");
-    const card = chatContent?.shadowRoot?.querySelector("aitab-tool-ui");
-    if (!card) {
+async function readAITabCard(browser) {
+  return SpecialPowers.spawn(browser, [], async () => {
+    const aiWindow = content.document.querySelector("ai-window");
+    const chatBrowser = aiWindow?.shadowRoot?.querySelector("#aichat-browser");
+    if (!chatBrowser) {
       return null;
     }
-    const cardElement = card.wrappedJSObject || card;
-    await cardElement.updateComplete;
-    return {
-      state: cardElement.state,
-      heading:
-        card.shadowRoot.querySelector(".card-title span")?.dataset.l10nId,
-      title: card.shadowRoot.querySelector(".page-title")?.textContent.trim(),
-      hasTitleLink: !!card.shadowRoot.querySelector("a.page-title"),
-      buttonCount: card.shadowRoot.querySelectorAll("moz-button").length,
-      hasSpinner: !!chatContent.shadowRoot.querySelector(
-        "chat-assistant-loader"
-      ),
-    };
-  };
-  if (!state) {
-    return read();
-  }
-  
-  return ContentTaskUtils.waitForCondition(
-    async () => {
-      const card = await read();
-      return card?.state === state ? card : false;
-    },
-    `Wait for the AITab ${state} state`,
-    100,
-    300
-  );
-}
-
-
-
-
-
-
-
-async function readAITabCard(browser) {
-  const chatBrowser = await getAichatBrowser(browser);
-  return SpecialPowers.spawn(chatBrowser, [null], contentReadAITabCard);
-}
-
-
-
-
-
-
-
-
-async function waitForAITabCardState(browser, state) {
-  const chatBrowser = await getAichatBrowser(browser);
-  return SpecialPowers.spawn(chatBrowser, [state], contentReadAITabCard);
-}
-
-
-
-
-
-
-
-
-
-async function waitForAITabActionLog(browser, label) {
-  const chatBrowser = await getAichatBrowser(browser);
-  return SpecialPowers.spawn(chatBrowser, [label], expectedLabel =>
-    ContentTaskUtils.waitForCondition(async () => {
+    return SpecialPowers.spawn(chatBrowser, [], async () => {
       const chatContent = content.document.querySelector("ai-chat-content");
-      const log = chatContent?.shadowRoot?.querySelector("ai-action-result");
-      if (!log) {
-        return false;
+      const card = chatContent?.shadowRoot?.querySelector("aitab-tool-ui");
+      if (!card) {
+        return null;
       }
-      const logElement = log.wrappedJSObject || log;
-      await logElement.updateComplete;
-      const rowLabels = logElement.rows.map(row => row.labelL10nId);
-      if (!rowLabels.includes(expectedLabel)) {
-        return false;
-      }
+      const cardElement = card.wrappedJSObject || card;
+      await cardElement.updateComplete;
       return {
-        isLoading: logElement.isLoading,
-        rowLabels,
-        hasCard: !!chatContent.shadowRoot.querySelector("aitab-tool-ui"),
+        state: cardElement.state,
+        heading:
+          card.shadowRoot.querySelector(".card-title span")?.dataset.l10nId,
+        title: card.shadowRoot.querySelector(".page-title")?.textContent.trim(),
+        hasTitleLink: !!card.shadowRoot.querySelector("a.page-title"),
+        buttonCount: card.shadowRoot.querySelectorAll("moz-button").length,
         hasSpinner: !!chatContent.shadowRoot.querySelector(
           "chat-assistant-loader"
         ),
       };
-    }, `Wait for the AITab action log row ${expectedLabel}`)
-  );
+    });
+  });
+}
+
+
+
+
+
+
+
+
+
+async function readAITabActionLog(browser) {
+  const chatBrowser = await getAichatBrowser(browser);
+  return SpecialPowers.spawn(chatBrowser, [], async () => {
+    const chatContent = content.document.querySelector("ai-chat-content");
+    const log = chatContent.shadowRoot.querySelector("ai-action-result");
+    if (!log) {
+      return null;
+    }
+    const logElement = log.wrappedJSObject || log;
+    await logElement.updateComplete;
+    return {
+      isLoading: logElement.isLoading,
+      rowLabels: logElement.rows.map(row => row.labelL10nId),
+      hasCard: !!chatContent.shadowRoot.querySelector("aitab-tool-ui"),
+      hasSpinner: !!chatContent.shadowRoot.querySelector(
+        "chat-assistant-loader"
+      ),
+    };
+  });
+}
+
+
+
+
+
+
+
+
+function waitForAITabActionLog(browser, label) {
+  return TestUtils.waitForCondition(async () => {
+    const log = await readAITabActionLog(browser);
+    return log?.rowLabels.includes(label) ? log : false;
+  }, `Wait for the AITab action log row ${label}`);
+}
+
+
+
+
+
+
+
+
+function waitForAITabCardState(browser, state) {
+  return TestUtils.waitForCondition(async () => {
+    const card = await readAITabCard(browser);
+    return card?.state === state ? card : false;
+  }, `Wait for the AITab ${state} state`);
 }
 
 

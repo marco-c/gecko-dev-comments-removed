@@ -5,7 +5,7 @@
 
 
 Services.scriptloader.loadSubScript(
-  new URL("head-common.js", getRootDirectory(gTestPath)).href,
+  new URL("../head.js", getRootDirectory(gTestPath)).href,
   this
 );
 
@@ -14,7 +14,23 @@ Services.scriptloader.loadSubScript(
 
 
 
-
 function openFirstrunPage() {
-  return useTabs().open(FIRSTRUN_URL);
+  return BrowserTestUtils.openNewForegroundTab(gBrowser, FIRSTRUN_URL);
+}
+
+
+
+
+
+
+function withHomeRegion(region) {
+  const originalRegion = Region.home;
+  Region._setHomeRegion(region, false);
+  registerCleanupFunction(() => {
+    if (originalRegion) {
+      Region._setHomeRegion(originalRegion, false);
+    } else {
+      Services.prefs.clearUserPref("browser.search.region");
+    }
+  });
 }

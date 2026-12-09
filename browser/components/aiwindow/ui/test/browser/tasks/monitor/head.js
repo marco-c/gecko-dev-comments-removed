@@ -5,15 +5,22 @@
 
 
 Services.scriptloader.loadSubScript(
-  new URL("head-common.js", getRootDirectory(gTestPath)).href,
+  "chrome://mochitests/content/browser/browser/components/aiwindow/ui/test/browser/head.js",
   this
 );
 
 
 
 
-const { MockMemoriesRetrieval } = ChromeUtils.importESModule(
+const { MockEngineManager, MockMemoriesRetrieval } = ChromeUtils.importESModule(
   "resource://testing-common/AIWindowTestUtils.sys.mjs"
+);
+
+
+
+
+const { MLTestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/MLTestUtils.sys.mjs"
 );
 
 const { PURPOSES } = ChromeUtils.importESModule(
@@ -37,6 +44,14 @@ const {
 
 const { AGENT_COMMANDS } = ChromeUtils.importESModule(
   "chrome://browser/content/aiwindow/modules/AgentCommands.mjs"
+);
+
+const { sanitizeUntrustedContent } = ChromeUtils.importESModule(
+  "moz-src:///browser/components/aiwindow/models/ChatUtils.sys.mjs"
+);
+
+const { MemoryStore } = ChromeUtils.importESModule(
+  "moz-src:///browser/components/aiwindow/models/memories/MemoryStore.sys.mjs"
 );
 
 const SUGGEST_REGION = "US";
@@ -177,25 +192,17 @@ const CHAT_LINES = [
 
 
 
-
-
-function useSidebarChat() {
-  const chat = useAIWindowPerTest({ engine: true });
-  chat.sidebarBrowser = null;
-  chat.page = null;
-
-  beforeEach(async () => {
-    ({ sidebarBrowser: chat.sidebarBrowser } = await chat.openSidebar());
-    chat.page = await openProductPage(chat.win);
-  });
-
-  afterEach(async () => {
-    await chat.page?.cleanup();
-    chat.sidebarBrowser = null;
-    chat.page = null;
-  });
-
-  return chat;
+async function withSidebarChat(task) {
+  const mockEngineManager = new MockEngineManager();
+  const { win, sidebarBrowser } = await openAIWindowWithSidebar();
+  const page = await openProductPage(win);
+  try {
+    await task({ win, sidebarBrowser, page, mockEngineManager });
+  } finally {
+    await page.cleanup();
+    await BrowserTestUtils.closeWindow(win);
+    await mockEngineManager.cleanupMocks();
+  }
 }
 
 

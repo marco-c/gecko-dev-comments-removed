@@ -9,11 +9,14 @@ const PROMPTS_PAGE =
   getRootDirectory(gTestPath) + "test_smartwindow_prompts_page.html";
 
 describe("smartwindow-prompts", () => {
-  const tabs = useTabs();
   let tab;
 
   beforeEach(async () => {
-    tab = await tabs.open(PROMPTS_PAGE);
+    tab = await BrowserTestUtils.openNewForegroundTab(gBrowser, PROMPTS_PAGE);
+  });
+
+  afterEach(() => {
+    BrowserTestUtils.removeTab(tab);
   });
 
   
@@ -197,7 +200,15 @@ describe("smartwindow-prompts", () => {
     
     
     describe("with reduced motion", () => {
-      usePrefs([["ui.prefersReducedMotion", 1]]);
+      beforeEach(async () => {
+        await SpecialPowers.pushPrefEnv({
+          set: [["ui.prefersReducedMotion", 1]],
+        });
+      });
+
+      afterEach(async () => {
+        await SpecialPowers.popPrefEnv();
+      });
 
       it("reveal the start arrow once the end arrow scrolls forward", async () => {
         const el = await createPromptsElement(tab, buildManyPrompts());

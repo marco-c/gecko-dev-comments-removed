@@ -5,16 +5,27 @@
 
 
 Services.scriptloader.loadSubScript(
-  new URL("head-common.js", getRootDirectory(gTestPath)).href,
+  new URL("../head.js", getRootDirectory(gTestPath)).href,
   this
+);
+
+const { MockEngineManager } = ChromeUtils.importESModule(
+  "resource://testing-common/AIWindowTestUtils.sys.mjs"
 );
 
 
 
-const MEMORIES_OFF_PREFS = [
-  ["browser.smartwindow.memories.generateFromConversation", false],
-  ["browser.smartwindow.memories.generateFromHistory", false],
-];
+
+
+async function pushStarterPrefs() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["browser.smartwindow.memories.generateFromConversation", false],
+      ["browser.smartwindow.memories.generateFromHistory", false],
+      ["places.semanticHistory.smartwindow.featureGate", false],
+    ],
+  });
+}
 
 const MEMORIES_ON_PREFS = [
   ["browser.smartwindow.memories.generateFromConversation", true],
@@ -59,6 +70,12 @@ async function navigateTo(url, window) {
   await loaded;
 }
 
+async function openBackgroundTab(url, window) {
+  let tab = BrowserTestUtils.addTab(window.gBrowser, url);
+  await BrowserTestUtils.browserLoaded(tab.linkedBrowser);
+
+  return tab;
+}
 
 
 
@@ -67,14 +84,15 @@ async function navigateTo(url, window) {
 
 
 
-function answerStarterRequests(engine, responseContent) {
+function answerStarterRequests(responseContent) {
   const starters = {
+    mockEngineManager: new MockEngineManager(),
     requestCount: 0,
     released: null,
   };
   (async () => {
     for (;;) {
-      const { respond } = await engine.captureRequest({
+      const { respond } = await starters.mockEngineManager.captureRequest({
         purpose: "convo-starters-sidebar",
       });
       starters.requestCount++;

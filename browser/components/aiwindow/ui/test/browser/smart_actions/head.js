@@ -5,10 +5,13 @@
 
 
 Services.scriptloader.loadSubScript(
-  new URL("head-common.js", getRootDirectory(gTestPath)).href,
+  new URL("../head.js", getRootDirectory(gTestPath)).href,
   this
 );
 
+const { MockEngineManager } = ChromeUtils.importESModule(
+  "resource://testing-common/AIWindowTestUtils.sys.mjs"
+);
 const TOOLBAR_PREF = "browser.smartwindow.actionsToolbar.enabled";
 const PROMPT_PREF = "browser.smartwindow.actionsToolbar.prompt";
 const CONSENT_PREF = "browser.smartwindow.tos.consentTime";
@@ -18,14 +21,18 @@ const OTHER_URL = "https://example.org/";
 const STARTER = "What is this page about";
 const STARTER_PURPOSE = "convo-starters-sidebar";
 
-useFilePrefs([
-  [TOOLBAR_PREF, true],
-  ["browser.smartwindow.actionsToolbar.actionCount", 3],
-  [CONSENT_PREF, 1],
-  [PROMPT_PREF, ""],
-  
-  ["browser.smartwindow.sidebar.openByDefault", false],
-]);
+add_setup(async function () {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [TOOLBAR_PREF, true],
+      ["browser.smartwindow.actionsToolbar.actionCount", 3],
+      [CONSENT_PREF, 1],
+      [PROMPT_PREF, ""],
+      
+      ["browser.smartwindow.sidebar.openByDefault", false],
+    ],
+  });
+});
 
 
 
@@ -69,43 +76,16 @@ async function respondWithStarter(win, mockEngine) {
     purpose: STARTER_PURPOSE,
   });
   respond(STARTER);
-  const button = await waitForToolbar(
-    win,
-    () => {
-      const found = win.document.querySelector(`#${TOOLBAR_ID} moz-button`);
-      return (
-        isToolbarShown(win) &&
-        found?.label === STARTER &&
-        !found.disabled &&
-        found
-      );
-    },
-    "Waiting for the starter to render"
-  );
+  const button = await TestUtils.waitForCondition(() => {
+    const found = win.document.querySelector(`#${TOOLBAR_ID} moz-button`);
+    return (
+      isToolbarShown(win) &&
+      found?.label === STARTER &&
+      !found.disabled &&
+      found
+    );
+  }, "Waiting for the starter to render");
   return { request, button };
-}
-
-
-
-
-
-
-
-
-
-
-function waitForToolbar(win, condition, msg) {
-  return BrowserTestUtils.waitForMutationCondition(
-    win.document.getElementById(TOOLBAR_ID),
-    {
-      attributes: true,
-      attributeFilter: ["hidden", "label", "disabled"],
-      childList: true,
-      subtree: true,
-    },
-    condition,
-    { msg }
-  );
 }
 
 function toolbarLabels(win) {

@@ -186,45 +186,31 @@ async function closeFormReview(win, browser) {
 
 
 
+async function withFormPage(overrides, callback) {
+  Services.fog.testResetFOG();
 
-
-
-
-function useFormPage({ contextTabs = [] } = {}) {
-  let stubs = null;
+  const sandbox = sinon.createSandbox();
+  let mockEngineManager = null;
+  let win = null;
   let tab = null;
 
-  const sandbox = useSandbox();
+  try {
+    sandbox
+      .stub(SmartFormFillModel, "findRelevantTabs")
+      .callsFake(overrides.findRelevantTabs ?? selectNoTabs);
+    sandbox
+      .stub(SmartFormFillModel, "classifyFields")
+      .callsFake(overrides.classifyFields ?? classifyEveryField);
+    sandbox
+      .stub(SmartFormFillModel, "generateFormValues")
+      .callsFake(overrides.generateFormValues ?? generateEveryValue);
+    mockEngineManager = new MockEngineManager();
 
-  beforeEach(() => {
-    stubs = {
-      findRelevantTabs: sandbox
-        .stub(SmartFormFillModel, "findRelevantTabs")
-        .callsFake(selectNoTabs),
-      classifyFields: sandbox
-        .stub(SmartFormFillModel, "classifyFields")
-        .callsFake(classifyEveryField),
-      generateFormValues: sandbox
-        .stub(SmartFormFillModel, "generateFormValues")
-        .callsFake(generateEveryValue),
-    };
-  });
-
-  afterEach(() => {
-    stubs = null;
-  });
-
-  const page = useAIWindowPerTest({ engine: true });
-  page.actor = null;
-  page.fake = fake;
-  useTelemetry();
-
-  beforeEach(async () => {
-    const { win } = page;
+    win = await openAIWindow();
 
     
     
-    for (const url of contextTabs) {
+    for (const url of overrides.contextTabs ?? []) {
       await openTabAndWaitForTabList(win, url);
     }
 
@@ -242,29 +228,21 @@ function useFormPage({ contextTabs = [] } = {}) {
       await hidden;
     }
 
-    Object.assign(page, { browser, actor });
-  });
-
-  afterEach(async () => {
-    page.actor = null;
-    if (tab) {
-      const formTab = tab;
-      tab = null;
-      await closeFormReview(page.win, formTab.linkedBrowser);
-      BrowserTestUtils.removeTab(formTab, { skipSessionStore: true });
-    }
-  });
-
-  
-
-
-  function fake(overrides) {
-    for (const [name, callback] of Object.entries(overrides)) {
-      stubs[name].callsFake(callback);
+    await callback({ win, browser, actor });
+  } finally {
+    try {
+      if (tab) {
+        await closeFormReview(win, tab.linkedBrowser);
+        BrowserTestUtils.removeTab(tab);
+      }
+    } finally {
+      if (win) {
+        await BrowserTestUtils.closeWindow(win);
+      }
+      await mockEngineManager?.cleanupMocks();
+      sandbox.restore();
     }
   }
-
-  return page;
 }
 
 
@@ -484,8 +462,12 @@ async function fillContactForm(
   await SimpleTest.promiseFocus(browser);
 }
 
-useFilePrefs([
-  [SMART_FORM_FILL_PREF, true],
-  
-  [MIN_FORM_FIELDS_PREF, 1],
-]);
+add_setup(async function () {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [SMART_FORM_FILL_PREF, true],
+      
+      [MIN_FORM_FIELDS_PREF, 1],
+    ],
+  });
+});
