@@ -176,6 +176,11 @@
   "toolbarbutton/padding/inner/touch/narrow": 8,
   "toolbarbutton/border/radius": "{Primitives$button/border/radius}",
   "toolbarbutton/outline/offset": -1,
+  "toolbarbutton/motion/easing": "{Primitives$motion/easing/standard}",
+  "toolbarbutton/motion/duration/hover": "100ms",
+  "toolbarbutton/motion/duration/press": "60ms",
+  "toolbarbutton/motion/duration/release": "100ms",
+  "toolbarbutton/motion/scale": 0.95,
   "badge/border/radius": "{Primitives$border/radius/small}",
   "badge/border/width": 1,
   "badge/padding/block": 0,
@@ -304,7 +309,8 @@
   "urlbar/margin/inline": 5,
   "urlbar/padding/block": 4,
   "urlbarview/border/radius": 10,
-  "urlbarview/favicon/size": "{Primitives$icon/size}",
+  "urlbarview/favicon/size": "{Primitives$icon/size/medium}",
+  "urlbarview/row/icon/column/width": "{Primitives$size/item/large}",
   "urlbarview/row/min/height": "{Primitives$size/item/large}",
   "urlbarview/row/padding/block": "{Primitives$space/small}"
 }
