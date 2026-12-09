@@ -123,7 +123,7 @@ static std::tuple<JS::ArrayBufferOrView, size_t, size_t> GetArrayBufferInfo(
       JS::GetArrayBufferMaybeSharedLengthAndData(buffer.Obj(), &length,
                                                  &isShared, &data);
     }
-    return std::make_tuple(JS::ArrayBufferOrView::fromObject(buffer.Obj()),
+    return std::make_tuple(JS::ArrayBufferOrView::unwrap(buffer.Obj()),
                            (size_t)0, length);
   }
 
@@ -132,7 +132,7 @@ static std::tuple<JS::ArrayBufferOrView, size_t, size_t> GetArrayBufferInfo(
   bool isSharedMemory;
   JS::Rooted<JSObject*> obj(aCx, view.Obj());
   return std::make_tuple(
-      JS::ArrayBufferOrView::fromObject(
+      JS::ArrayBufferOrView::unwrap(
           JS_GetArrayBufferViewBuffer(aCx, obj, &isSharedMemory)),
       JS_GetArrayBufferViewByteOffset(obj),
       JS_GetArrayBufferViewByteLength(obj));
@@ -614,7 +614,7 @@ nsCString ConvertCodecName(const nsCString& aContainer,
   if (aCodec.EqualsLiteral("alaw")) {
     return nsCString("6");
   }
-  if (aCodec.Find("f32")) {
+  if (aCodec.EqualsLiteral("pcm-f32")) {
     return nsCString("3");
   }
   
