@@ -5643,24 +5643,6 @@ nsresult nsCocoaWindow::CreateNativeWindow(const NSRect& aRect,
   
   
   
-  if (mPiPType == PiPType::MediaPiP) {
-    mWindow.styleMask |= NSWindowStyleMaskNonactivatingPanel;
-    
-    
-    
-    
-    
-    mWindow.collectionBehavior |=
-        NSWindowCollectionBehaviorFullScreenAuxiliary |
-        NSWindowCollectionBehaviorFullScreenDisallowsTiling;
-  }
-
-  
-  
-  
-  
-  
-  
   
   
   
@@ -5675,17 +5657,17 @@ nsresult nsCocoaWindow::CreateNativeWindow(const NSRect& aRect,
   if ((mWindowType == WindowType::TopLevel ||
        mWindowType == WindowType::Dialog) &&
       (features & NSWindowStyleMaskTitled)) {
-    
-    
-    const bool pipOverFullScreen = mPiPType == PiPType::MediaPiP;
     NSWindowCollectionBehavior fsBehavior =
-        ((features & NSWindowStyleMaskResizable) && !pipOverFullScreen)
+        (features & NSWindowStyleMaskResizable)
             ? (NSWindowCollectionBehaviorFullScreenPrimary |
                NSWindowCollectionBehaviorFullScreenAllowsTiling)
             : (NSWindowCollectionBehaviorFullScreenAuxiliary |
                NSWindowCollectionBehaviorFullScreenDisallowsTiling);
     mWindow.collectionBehavior |= fsBehavior;
   }
+
+  
+  ApplyFloatsOverFullscreenApplications();
 
   mWindow.contentMinSize = NSMakeSize(60, 60);
 
@@ -6594,7 +6576,7 @@ void nsCocoaWindow::HideWindowChrome(bool aShouldHide) {
     
     
     
-    if (wasKey && !mWindow.isKeyWindow && mPiPType == PiPType::MediaPiP) {
+    if (wasKey && !mWindow.isKeyWindow && FloatsOverFullscreenApplications()) {
       [mWindow makeKeyAndOrderFront:nil];
     }
   }
@@ -6757,7 +6739,8 @@ void nsCocoaWindow::CocoaWindowDidEnterFullscreen(bool aFullscreen) {
   
   
   
-  if (!aFullscreen && mPiPType == PiPType::MediaPiP &&
+  
+  if (!aFullscreen && FloatsOverFullscreenApplications() &&
       GetSupportsNativeFullscreen()) {
     SetSupportsNativeFullscreen(false);
     restoreKeyToPlayer = true;
@@ -6881,8 +6864,8 @@ nsresult nsCocoaWindow::DoMakeFullScreen(bool aFullScreen,
   
   
   
-  if (aFullScreen && aUseSystemTransition && mPiPType == PiPType::MediaPiP &&
-      !GetSupportsNativeFullscreen()) {
+  if (aFullScreen && aUseSystemTransition &&
+      FloatsOverFullscreenApplications() && !GetSupportsNativeFullscreen()) {
     SetSupportsNativeFullscreen(true);
   }
 
@@ -7941,6 +7924,24 @@ void nsCocoaWindow::SetPreventAppSwitching(bool aShouldPreventAppSwitching) {
   mShouldPreventAppSwitching = aShouldPreventAppSwitching;
 }
 
+void nsCocoaWindow::SetFloatsOverFullscreenApplications() {
+  mFloatsOverFullscreenApplications = true;
+  ApplyFloatsOverFullscreenApplications();
+}
+
+void nsCocoaWindow::ApplyFloatsOverFullscreenApplications() {
+  NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
+
+  if (!mWindow || !mFloatsOverFullscreenApplications) {
+    return;
+  }
+
+  mWindow.styleMask |= NSWindowStyleMaskNonactivatingPanel;
+  SetSupportsNativeFullscreen(false);
+
+  NS_OBJC_END_TRY_IGNORE_BLOCK;
+}
+
 void nsCocoaWindow::SetWindowAnimationType(
     nsIWidget::WindowAnimationType aType) {
   mAnimationType = aType;
@@ -8631,6 +8632,8 @@ static NSMutableSet* gSwizzledFrameViewClasses = nil;
 @end
 
 @implementation BaseWindow
+
+
 
 
 

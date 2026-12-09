@@ -1133,6 +1133,14 @@ class nsIWidget : public nsSupportsWeakReference {
 
   virtual void SetPreventAppSwitching(bool aShouldPreventAppSwitching) {}
 
+  
+
+
+
+
+
+  virtual void SetFloatsOverFullscreenApplications() {}
+
   enum WindowAnimationType {
     eGenericWindowAnimation,
     eDocumentWindowAnimation

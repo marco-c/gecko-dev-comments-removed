@@ -282,6 +282,7 @@ class nsCocoaWindow final : public nsIWidget {
       double aDeltaY, double aDeltaZ, nsIWidget::NativeModifiers aModifierFlags,
       uint32_t aAdditionalFlags,
       nsISynthesizedEventCallback* aCallback) override;
+  void DispatchDirectTouchInput(mozilla::MultiTouchInput& aInput);
   nsresult SynthesizeNativeTouchPoint(
       uint32_t aPointerId, TouchPointerState aPointerState,
       LayoutDeviceIntPoint aPoint, double aPointerPressure,
@@ -474,6 +475,7 @@ class nsCocoaWindow final : public nsIWidget {
   void SetColorScheme(const mozilla::Maybe<mozilla::ColorScheme>&) override;
   bool GetSupportsNativeFullscreen();
   void SetSupportsNativeFullscreen(bool aShow) override;
+  void SetFloatsOverFullscreenApplications() override;
   void SetPreventAppSwitching(bool aShouldPreventAppSwitching) override;
   void SetWindowAnimationType(WindowAnimationType aType) override;
   void SetHideTitlebarSeparator(bool) override;
@@ -494,6 +496,10 @@ class nsCocoaWindow final : public nsIWidget {
   bool IsModal() const { return mModal; }
   bool IsMediaPiPWindow() const {
     return mPiPType == mozilla::widget::PiPType::MediaPiP;
+  }
+
+  bool FloatsOverFullscreenApplications() const {
+    return mFloatsOverFullscreenApplications;
   }
 
   NSWindow* GetCocoaWindow() { return [[mWindow retain] autorelease]; }
@@ -702,6 +708,7 @@ class nsCocoaWindow final : public nsIWidget {
   
   bool mIsInitialFullscreenSuppressed = false;
   bool mWasShown = false;
+  bool mFloatsOverFullscreenApplications = false;
 
   int32_t mNumModalDescendants = 0;
 
@@ -729,6 +736,8 @@ class nsCocoaWindow final : public nsIWidget {
   
   
   nsMenuItemX* FindMenuBarItemByElementId(const nsAString& aElementId);
+
+  void ApplyFloatsOverFullscreenApplications();
 
   
   
