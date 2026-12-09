@@ -22,9 +22,9 @@ for (let i = 0; i < 100000; i++) {
 }
 
 gczeal(0);
-gczeal(16, 500); 
-gczeal(15);      
-gczeal(27);      
+gczeal("ConcurrentMarking", 500);
+gczeal("CheckHeapAfterGC");
+gczeal("ConcurrentMarkingMutatorDelays");
 
 
 const mid = propsPerObject >> 1;

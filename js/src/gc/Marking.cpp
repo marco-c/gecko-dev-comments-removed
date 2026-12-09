@@ -1774,6 +1774,7 @@ inline bool MarkingTracerT<opts>::processMarkStackTop(SliceBudget& budget) {
           Shape* shape = nobj->headerPtrForTracing();
           
           MemoryAcquireFence<opts>(this->runtime());
+          MaybeSleepForConcurrentMarkingMarkerDelays(this->runtime());
           base = nobj->slots_.getForTracing();
           
           MemoryAcquireFence<opts>(this->runtime());
