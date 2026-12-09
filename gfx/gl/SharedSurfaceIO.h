@@ -42,8 +42,6 @@ class SharedSurface_IOSurface final : public SharedSurface {
   
   virtual void ProducerReadReleaseImpl() override {}
 
-  virtual bool NeedsIndirectReads() const override { return true; }
-
   Maybe<layers::SurfaceDescriptor> ToSurfaceDescriptor() override;
 };
 

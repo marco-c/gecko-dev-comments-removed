@@ -20,8 +20,6 @@
 #include "GLContextTypes.h"
 #include "GLDefs.h"
 #include "SurfaceTypes.h"
-#include "mozilla/Attributes.h"
-#include "mozilla/Mutex.h"
 #include "mozilla/UniquePtr.h"
 #include "mozilla/WeakPtr.h"
 #include "mozilla/gfx/Point.h"
@@ -152,12 +150,6 @@ class SharedSurface {
 
   
   
-  virtual bool IsBufferAvailable() const { return true; }
-
-  virtual bool NeedsIndirectReads() const { return false; }
-
-  
-  
   virtual bool IsValid() const { return bool(mDesc.gl); };
 
   virtual Maybe<layers::SurfaceDescriptor> ToSurfaceDescriptor() = 0;
@@ -193,9 +185,6 @@ class SurfaceFactory {
   const PartialSharedSurfaceDesc mDesc;
 
   layers::TextureType GetConsumerType() const { return mDesc.consumerType; }
-
- protected:
-  Mutex mMutex MOZ_UNANNOTATED;
 
  public:
   static UniquePtr<SurfaceFactory> Create(GLContext*, layers::TextureType);
