@@ -111,11 +111,6 @@ function widgetStudioAvailable() {
     );
   }
   return (
-    /**
-     * @backward-compat { version 162 }
-     * The Custom Widgets sidebar view is only registered from Firefox 162.
-     */
-    Services.vc.compare(AppConstants.MOZ_APP_VERSION, "162.0a1") >= 0 &&
     Services.prefs.getBoolPref("browser.widgets.generated.enabled", false) &&
     Services.prefs.getBoolPref("sidebar.revamp", false) &&
     state !== "blocked" &&
@@ -804,13 +799,6 @@ export class PrefsFeed {
       // app.update.channel is "default" on local builds, so it can't tell
       // Nightly apart.
       isNightlyBuild: AppConstants.NIGHTLY_BUILD,
-      /**
-       * @backward-compat { version 161 }
-       * MozAdsReportReason only has SCAM, MISLEADING and OFFENSIVE from 161, so
-       * ReportContent keeps showing the legacy ad report reasons before that.
-       */
-      adsNewReportReasonsSupported:
-        Services.vc.compare(AppConstants.MOZ_APP_VERSION, "161.0a1") >= 0,
       /**
        * @backward-compat { version 162 }
        * play-fill.svg and pause-fill.svg moved from chrome://global/skin/media/
