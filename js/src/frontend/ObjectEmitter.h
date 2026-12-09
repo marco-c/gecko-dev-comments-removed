@@ -412,6 +412,22 @@ class MOZ_STACK_CLASS PropertyEmitter {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 class MOZ_STACK_CLASS ObjectEmitter : public PropertyEmitter {
  private:
 #ifdef DEBUG
@@ -443,6 +459,9 @@ class MOZ_STACK_CLASS ObjectEmitter : public PropertyEmitter {
   explicit ObjectEmitter(BytecodeEmitter* bce);
 
   [[nodiscard]] bool emitObject(size_t propertyCount);
+  
+  
+  [[nodiscard]] bool emitObjectClone(ListNode* objNode);
   
   
   [[nodiscard]] bool emitObjectWithTemplateOnStack();

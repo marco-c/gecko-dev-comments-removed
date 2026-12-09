@@ -199,7 +199,14 @@ class SourceParseContext : public ParseContext {
 };
 
 enum VarContext { HoistVars, DontHoistVars };
-enum PropListType { ObjectLiteral, ClassBody, DerivedClassBody };
+enum PropListType {
+  ObjectLiteral,
+  
+  
+  ObjectLiteralClone,
+  ClassBody,
+  DerivedClassBody
+};
 enum class PropertyType {
   Normal,
   Shorthand,

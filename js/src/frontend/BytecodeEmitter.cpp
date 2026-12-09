@@ -9807,7 +9807,7 @@ bool BytecodeEmitter::emitPropertyList(ListNode* obj, PropertyEmitter& pe,
     
     if (propdef->isKind(ParseNodeKind::MutateProto)) {
       
-      MOZ_ASSERT(type == ObjectLiteral);
+      MOZ_ASSERT(type == ObjectLiteral || type == ObjectLiteralClone);
       if (!pe.prepareForProtoValue(propdef->pn_pos.begin)) {
         
         return false;
@@ -9824,7 +9824,11 @@ bool BytecodeEmitter::emitPropertyList(ListNode* obj, PropertyEmitter& pe,
     }
 
     if (propdef->isKind(ParseNodeKind::Spread)) {
-      MOZ_ASSERT(type == ObjectLiteral);
+      MOZ_ASSERT(type == ObjectLiteral || type == ObjectLiteralClone);
+      if (type == ObjectLiteralClone && propdef == obj->head()) {
+        
+        continue;
+      }
       
       if (!pe.prepareForSpreadOperand(propdef->pn_pos.begin)) {
         
@@ -11850,29 +11854,16 @@ MOZ_NEVER_INLINE bool BytecodeEmitter::emitObject(ListNode* objNode) {
   
   
   
-
   
   
-  if (objNode->count() == 1 && objNode->head()->isKind(ParseNodeKind::Spread)) {
-    
-    if (!updateSourceCoordNotes(objNode->head()->pn_pos.begin)) {
-      return false;
-    }
-    if (!emitTree(objNode->head()->as<UnaryNode>().kid())) {
-      
-      return false;
-    }
-    if (!emit2(JSOp::CloneObject, 0)) {
-      
-      return false;
-    }
-    return true;
-  }
 
   bool useObjLiteral = false;
   bool useObjLiteralValues = false;
   isPropertyListObjLiteralCompatible(objNode, &useObjLiteralValues,
                                      &useObjLiteral);
+  bool useClone =
+      objNode->head() && objNode->head()->isKind(ParseNodeKind::Spread);
+  MOZ_ASSERT_IF(useClone, !useObjLiteral);
 
   
   
@@ -11913,6 +11904,16 @@ MOZ_NEVER_INLINE bool BytecodeEmitter::emitObject(ListNode* objNode) {
         
         return false;
       }
+    }
+  } else if (useClone) {
+    
+    if (!oe.emitObjectClone(objNode)) {
+      
+      return false;
+    }
+    if (!emitPropertyList(objNode, oe, ObjectLiteralClone)) {
+      
+      return false;
     }
   } else {
     

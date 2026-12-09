@@ -4279,7 +4279,8 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
         {
           PUSH_IC_FRAME();
           ReservedRooted<Value> fromVal(&ctx.state.value0, ObjectValue(*from));
-          JSObject* result = CloneObjectOperation(cx, fromVal);
+          
+          JSObject* result = CloneObjectOperation(cx, fromVal, 0);
           if (!result) {
             ctx.error = PBIResult::Error;
             return IC_ERROR_SENTINEL();

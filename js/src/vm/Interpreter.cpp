@@ -3926,7 +3926,7 @@ bool MOZ_NEVER_INLINE JS_HAZ_JSNATIVE_CALLER js::Interpret(JSContext* cx,
 
     CASE(CloneObject) {
       ReservedRooted<Value> val(&rootValue0, REGS.sp[-1]);
-      JSObject* obj = CloneObjectOperation(cx, val);
+      JSObject* obj = CloneObjectOperation(cx, val, GET_UINT8(REGS.pc));
       if (!obj) {
         goto error;
       }
@@ -5242,7 +5242,30 @@ JSObject* js::NewObjectOperation(JSContext* cx, HandleScript script,
   return NewPlainObject(cx);
 }
 
-JSObject* js::CloneObjectOperation(JSContext* cx, HandleValue val) {
+gc::AllocKind js::CloneObjectAllocKind(NativeObject* from,
+                                       uint32_t propertyCount) {
+  
+  
+  uint32_t numEnumerable = 0;
+  for (ShapePropertyIter<NoGC> iter(from->shape()); !iter.done(); iter++) {
+    if (iter->enumerable()) {
+      numEnumerable++;
+    }
+  }
+  return gc::GetGCObjectKind(numEnumerable + propertyCount);
+}
+
+gc::AllocKind js::CloneObjectEmptyAllocKind(uint32_t propertyCount) {
+  
+  
+  
+  
+  MOZ_ASSERT(NewObjectGCKind() == gc::AllocKind::OBJECT4);
+  return gc::GetGCObjectKind(4 + propertyCount);
+}
+
+JSObject* js::CloneObjectOperation(JSContext* cx, HandleValue val,
+                                   uint32_t propertyCount) {
   
   if (val.isObject() && val.toObject().is<PlainObject>()) {
     Rooted<PlainObject*> from(cx, &val.toObject().as<PlainObject>());
@@ -5262,13 +5285,16 @@ JSObject* js::CloneObjectOperation(JSContext* cx, HandleValue val) {
   }
 
   if (val.isNullOrUndefined()) {
-    return NewPlainObject(cx, {.allocKind = NewObjectGCKind()});
+    return NewPlainObject(
+        cx, {.allocKind = CloneObjectEmptyAllocKind(propertyCount)});
   }
 
   NewObjectOptions options;
   if (val.isObject() && val.toObject().is<NativeObject>()) {
     options.allocKind =
-        gc::GetGCObjectKind(val.toObject().as<NativeObject>().slotSpan());
+        CloneObjectAllocKind(&val.toObject().as<NativeObject>(), propertyCount);
+  } else {
+    options.allocKind = CloneObjectEmptyAllocKind(propertyCount);
   }
   Rooted<PlainObject*> obj(cx, NewPlainObject(cx, options));
   if (!obj) {
