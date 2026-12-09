@@ -178,6 +178,10 @@ class RtpReceiverBase : public RtpReceiverInternal {
       RTC_RUN_ON(network_thread_);
 
   
+  
+  void ApplyFrameTransformer() RTC_RUN_ON(network_thread_);
+
+  
   const scoped_refptr<PendingTaskSafetyFlag>& network_thread_safety() const {
     return network_thread_safety_;
   }
