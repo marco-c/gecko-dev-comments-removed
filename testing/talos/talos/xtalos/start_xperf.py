@@ -3,9 +3,9 @@
 
 
 
-import os
 import subprocess
 import sys
+from pathlib import Path
 
 import xtalos
 
@@ -71,7 +71,7 @@ def start_from_config(config_file=None, debug=False, **kwargs):
             raise xtalos.XTalosError(msg)
 
     
-    if not os.path.exists(kwargs["xperf_path"]):
+    if not Path(kwargs["xperf_path"]).exists():
         raise xtalos.XTalosError(
             f"ERROR: xperf_path '{kwargs['xperf_path']}' does not exist"
         )

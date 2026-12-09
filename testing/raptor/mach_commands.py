@@ -181,15 +181,16 @@ class RaptorRunner(MozbuildObject):
                 
                 
                 btime_cache = Path(self.config["mozbuild_path"], "browsertime")
-                if not os.path.exists(btime_cache) or not any([
+                if not btime_cache.exists() or not any([
                     "ffmpeg" in cache_dir for cache_dir in os.listdir(btime_cache)
                 ]):
                     return True
 
                 
-                if not os.path.exists(
-                    self.config["browsertime_browsertimejs"]
-                ) or not os.path.exists(self.config["browsertime_vismet_script"]):
+                if (
+                    not Path(self.config["browsertime_browsertimejs"]).exists()
+                    or not Path(self.config["browsertime_vismet_script"]).exists()
+                ):
                     return True
 
                 
@@ -296,7 +297,7 @@ def setup_node(command_context):
         node_exe = find_node_executable(min_version=Version(f"{node_major}.0.0"))
         if node_exe and (node_exe[0] is not None):
             return node_exe[0]
-        if not os.path.exists(cache_path):
+        if not cache_path.exists():
             return None
 
         
@@ -308,7 +309,7 @@ def setup_node(command_context):
             node_exe_path = cache_path / "node" / "bin"
 
         node_exe = node_exe_path / node_name
-        if not os.path.exists(node_exe):
+        if not node_exe.exists():
             return None
 
         return str(node_exe)
@@ -319,8 +320,7 @@ def setup_node(command_context):
             f"Downloading Node {node_major} from Taskcluster toolchain {toolchain_job}..."
         )
 
-        if not os.path.exists(cache_path):
-            os.makedirs(cache_path, exist_ok=True)
+        cache_path.mkdir(parents=True, exist_ok=True)
 
         
         

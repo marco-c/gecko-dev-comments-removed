@@ -1,19 +1,20 @@
 
 
 
-import os
 import contextlib
+import os
+from pathlib import Path
 
 import attr
 from arsenic.services import Geckodriver, free_port, subprocess_based_service
 
 from condprof.util import (
+    DEFAULT_PREFS,
     BaseEnv,
+    get_current_platform,
+    get_version,
     latest_nightly,
     logger,
-    get_version,
-    get_current_platform,
-    DEFAULT_PREFS,
 )
 
 
@@ -37,7 +38,7 @@ class DesktopGeckodriver(Geckodriver):
             return await subprocess_based_service(
                 pargs, f"http://localhost:{port}", self.log_file
             )
-        except ProcessLookupError as e:
+        except ProcessLookupError:
             return await subprocess_based_service(
                 pargs.extend(["--host", "127.0.0.1"]),
                 f"http://localhost:{port}",
@@ -61,8 +62,8 @@ class DesktopEnv(BaseEnv):
     def get_browser(self):
         with latest_nightly(self.firefox) as binary:
             self.firefox = os.path.abspath(binary)
-            if not os.path.exists(self.firefox):
-                raise IOError(self.firefox)
+            if not Path(self.firefox).exists():
+                raise OSError(self.firefox)
             yield
 
     def get_browser_args(self, headless, prefs=None):

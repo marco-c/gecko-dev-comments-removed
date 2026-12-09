@@ -32,7 +32,7 @@ class RecordingFile:
         self._mozproxy_dir = os.environ["MOZPROXY_DIR"]
         self._tempdir = Path(self._mozproxy_dir, self._base_name)
 
-        if os.path.exists(self._tempdir):
+        if self._tempdir.exists():
             LOG.info(
                 "The recording dir already exists! Resetting the existing dir and data."
             )
@@ -42,15 +42,15 @@ class RecordingFile:
         self._metadata_path = self._get_temp_path("metadata.json")
         self._recording = self._get_temp_path("dump.mp")
 
-        if os.path.exists(path_to_zip_file):
+        if Path(path_to_zip_file).exists():
             with ZipFile(path_to_zip_file, "r") as zipObj:
                 
                 zipObj.extractall(self._tempdir)
 
-            if not os.path.exists(self._recording):
+            if not Path(self._recording).exists():
                 self._convert_to_new_format()
 
-            if not os.path.exists(self._metadata_path):
+            if not Path(self._metadata_path).exists():
                 LOG.error("metadata file is missing!")
                 raise Exception("metadata file is missing!")
 
@@ -98,18 +98,18 @@ class RecordingFile:
 
     def validate_recording(self):
         
-        if not os.path.exists(self._recording):
+        if not Path(self._recording).exists():
             LOG.error("Recording file is missing!")
             raise Exception("Recording file is missing!")
 
-        if not os.path.exists(self._metadata_path):
+        if not Path(self._metadata_path).exists():
             LOG.error("Metadata file is missing!")
             raise Exception("Metadata file is missing!")
 
         if "content" in self._metadata:
             
             for content_file in self._metadata["content"]:
-                if not os.path.exists(self._get_temp_path(content_file)):
+                if not Path(self._get_temp_path(content_file)).exists():
                     LOG.error("File %s does not exist!!" % content_file)
                     raise Exception("Recording file is missing!")
         else:
@@ -134,7 +134,7 @@ class RecordingFile:
 
     def add_file(self, path):
         
-        if os.path.exists(path):
+        if Path(path).exists():
             copyfile(path, self._tempdir)
             self._metadata["content"].append(os.path.basename(path))
         else:
@@ -146,7 +146,7 @@ class RecordingFile:
         
 
         dump_file = self._get_temp_path("dump.json")
-        if os.path.exists(dump_file):
+        if Path(dump_file).exists():
             with open(dump_file) as dump:
                 dump_info = json.load(dump)
                 self._metadata.update(dump_info)

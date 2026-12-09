@@ -177,7 +177,7 @@ def main(args=sys.argv[1:]):
     
     if args.browsertime and not args.run_local:
         result_dir = raptor.results_handler.result_dir()
-        if os.path.exists(result_dir):
+        if Path(result_dir).exists():
             is_profiling_job = True if args.gecko_profile else False
             raptor.results_handler.archive_raptor_artifacts(is_profiling_job)
 
