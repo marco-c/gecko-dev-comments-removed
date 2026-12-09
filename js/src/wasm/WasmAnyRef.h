@@ -189,6 +189,10 @@ class AnyRef {
 
   
   
+  static AnyRef fromJSValueOrInvalid(JSContext* cx, JS::HandleValue value);
+
+  
+  
   
   
   
@@ -270,7 +274,6 @@ class AnyRef {
   static JSObject* boxValue(JSContext* cx, JS::HandleValue value);
 
   bool operator==(const AnyRef& rhs) const = default;
-  bool operator!=(const AnyRef& rhs) const = default;
 
   
   bool isInvalid() const { return *this == AnyRef::invalid(); }
