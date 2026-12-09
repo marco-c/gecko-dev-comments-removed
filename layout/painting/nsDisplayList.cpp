@@ -3957,7 +3957,7 @@ nsDisplayThemedBackground::nsDisplayThemedBackground(
 void nsDisplayThemedBackground::Init(nsDisplayListBuilder* aBuilder) {
   const nsStyleDisplay* disp = StyleFrame()->StyleDisplay();
   mAppearance = disp->EffectiveAppearance();
-  StyleFrame()->IsThemed(disp, &mThemeTransparency);
+  StyleFrame()->IsThemed(&mThemeTransparency);
 
   
   nsITheme* theme = StyleFrame()->PresContext()->Theme();

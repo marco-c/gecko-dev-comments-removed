@@ -4702,7 +4702,7 @@ static nscoord AddIntrinsicSizeOffset(
   result = std::max(result, borderPaddingMargin);
 
   const nsStyleDisplay* disp = aFrame->StyleDisplay();
-  if (aFrame->IsThemed(disp)) {
+  if (aFrame->IsThemed()) {
     nsPresContext* pc = aFrame->PresContext();
     LayoutDeviceIntSize devSize = pc->Theme()->GetMinimumWidgetSize(
         pc, aFrame, disp->EffectiveAppearance());
@@ -8288,7 +8288,7 @@ nsRect nsLayoutUtils::GetBoxShadowRectForFrame(nsIFrame* aFrame,
   
   const nsStyleDisplay* styleDisplay = aFrame->StyleDisplay();
   nsITheme::Transparency transparency;
-  if (aFrame->IsThemed(styleDisplay, &transparency)) {
+  if (aFrame->IsThemed(&transparency)) {
     
     
     if (transparency != nsITheme::eOpaque) {
