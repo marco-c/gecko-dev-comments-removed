@@ -1362,6 +1362,9 @@ void ResizableArrayBufferObject::resize(size_t newByteLength) {
   MOZ_ASSERT(newByteLength <= maxByteLength());
 
   
+  MOZ_RELEASE_ASSERT(!compartment()->handlingInterrupt());
+
+  
   
   
   
@@ -1933,6 +1936,10 @@ void ArrayBufferObject::initDataPointer(BufferContents contents) {
 }
 
 void ArrayBufferObject::setDataPointer(BufferContents contents) {
+  
+  
+  MOZ_RELEASE_ASSERT(!compartment()->handlingInterrupt());
+
   setFixedSlotTyped(DATA_SLOT, PrivateValue(contents.data()));
   setFlags((flags() & ~KIND_MASK) | contents.kind());
   setFreeInfo(contents);

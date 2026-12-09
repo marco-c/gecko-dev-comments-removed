@@ -162,6 +162,10 @@ bool TypedArrayObject::ensureHasBuffer(JSContext* cx,
       return false;
     }
   } else {
+    
+    
+    MOZ_RELEASE_ASSERT(!tarray->compartment()->handlingInterrupt());
+
     buffer = ArrayBufferObject::createZeroed(cx, byteLength);
     if (!buffer) {
       return false;
