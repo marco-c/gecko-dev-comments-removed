@@ -17,13 +17,5 @@ module.exports = {
         printWidth: 160,
       },
     },
-    {
-      files: "*.scss",
-      options: {
-        parser: "scss",
-        
-        printWidth: 160,
-      },
-    },
   ],
 };
