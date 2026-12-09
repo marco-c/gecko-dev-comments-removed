@@ -8,6 +8,10 @@ import {
   getNotificationPermissions,
   isNotificationChange,
 } from "chrome://browser/content/preferences/config/notification-permissions.mjs";
+import {
+  POPUP_POLICY,
+  WARN_ADDON_INSTALL,
+} from "chrome://browser/content/preferences/settings/permissions.mjs";
 
 const XPCOMUtils = ChromeUtils.importESModule(
   "resource://gre/modules/XPCOMUtils.sys.mjs"
@@ -42,7 +46,6 @@ const BACKUP_ENABLED_ON_PROFILES_PREF_NAME =
   "browser.backup.enabled_on.profiles";
 const PREF_UPLOAD_ENABLED = "datareporting.healthreport.uploadEnabled";
 const PREF_ADDON_RECOMMENDATIONS_ENABLED = "browser.discovery.enabled";
-const PREF_NORMANDY_ENABLED = "app.normandy.enabled";
 const PREF_OPT_OUT_STUDIES_ENABLED = "app.shield.optoutstudies.enabled";
 
 Preferences.addAll([
@@ -55,18 +58,15 @@ Preferences.addAll([
   { id: "permissions.default.register-protocol-handler", type: "int" },
 
   // Popups
-  { id: "dom.disable_open_during_load", type: "bool" },
   { id: "dom.security.framebusting_intervention.enabled", type: "bool" },
 
   // Add-ons, malware, phishing
-  { id: "xpinstall.whitelist.required", type: "bool" },
   { id: PRIVACY_SEGMENTATION_PREF, type: "bool" },
   { id: BACKUP_ENABLED_ON_PROFILES_PREF_NAME, type: "string" },
 
   // Data Choices tab
   { id: "browser.crashReports.unsubmittedCheck.autoSubmit2", type: "bool" },
 
-  { id: PREF_NORMANDY_ENABLED, type: "bool" },
   { id: "nimbus.rollouts.enabled", type: "bool" },
 
   // Preference instances for prefs that we need to monitor while the page is open.
@@ -224,10 +224,6 @@ Preferences.addSetting({
     showPermissionExceptions({ permissionType: "register-protocol-handler" }),
 });
 Preferences.addSetting({
-  id: "popupPolicy",
-  pref: "dom.disable_open_during_load",
-});
-Preferences.addSetting({
   id: "redirectPolicy",
   pref: "dom.security.framebusting_intervention.enabled",
 });
@@ -239,7 +235,7 @@ Preferences.addSetting({
 // other pref.
 Preferences.addSetting({
   id: "popupAndRedirectPolicy",
-  deps: ["popupPolicy", "redirectPolicy"],
+  deps: [POPUP_POLICY, "redirectPolicy"],
   get: (_val, deps) => {
     if (deps.popupPolicy.locked && !deps.redirectPolicy.locked) {
       return deps.redirectPolicy.value;
@@ -266,7 +262,7 @@ Preferences.addSetting({
  */
 Preferences.addSetting({
   id: "popupAndRedirectPolicyButton",
-  deps: ["popupPolicy", "redirectPolicy"],
+  deps: [POPUP_POLICY, "redirectPolicy"],
   onUserClick: () =>
     showPermissionExceptions({
       permissionType: "popup",
@@ -277,16 +273,12 @@ Preferences.addSetting({
     !redirectPolicy.value ||
     (popupPolicy.locked && redirectPolicy.locked),
 });
-Preferences.addSetting({
-  id: "warnAddonInstall",
-  pref: "xpinstall.whitelist.required",
-});
 /**
  * Displays the exceptions lists for add-on installation warnings.
  */
 Preferences.addSetting({
   id: "addonExceptions",
-  deps: ["warnAddonInstall"],
+  deps: [WARN_ADDON_INSTALL],
   onUserClick: () =>
     showPermissionExceptions({
       permissionType: "install",
@@ -394,34 +386,23 @@ Preferences.addSetting({
   },
 });
 Preferences.addSetting({
-  id: "normandyEnabled",
-  pref: PREF_NORMANDY_ENABLED,
-});
-
-Preferences.addSetting({
   id: "optOutStudiesEnabled",
-  visible: () => lazy.AppConstants.MOZ_NORMANDY,
   pref: PREF_OPT_OUT_STUDIES_ENABLED,
-  deps: ["submitHealthReportBox", "normandyEnabled"],
-  disabled: ({ submitHealthReportBox, normandyEnabled }) => {
+  deps: ["submitHealthReportBox"],
+  disabled: ({ submitHealthReportBox }) => {
     /**
-    *  The checkbox should be disabled if any of the below are true. This
-    prevents the user from changing the value in the box.
-    * 2. telemetry upload is disabled
-    * 3. Normandy is disabled
-    */
+     * Disable the checkbox if studies are blocked by enterprise policy
+     * or telemetry upload is disabled.
+     */
     const allowedByPolicy = Services.policies.isAllowed("Shield");
-    return (
-      !allowedByPolicy || !submitHealthReportBox.value || !normandyEnabled.value
-    );
+    return !allowedByPolicy || !submitHealthReportBox.value;
   },
-  get: (value, { submitHealthReportBox, normandyEnabled }) => {
+  get: (value, { submitHealthReportBox }) => {
     /**
      * The checkbox should match the value of the preference only if all the below are true:
      *
      * 1. the policy allows Shield
      * 2. telemetry upload is enabled
-     * 3. Normandy is enabled
      *
      * Otherwise, the checkbox should remain unchecked. This
      * is because in these situations, Shield studies are always disabled, and
@@ -429,11 +410,7 @@ Preferences.addSetting({
      */
     const allowedByPolicy = Services.policies.isAllowed("Shield");
 
-    if (
-      !allowedByPolicy ||
-      !submitHealthReportBox.value ||
-      !normandyEnabled.value
-    ) {
+    if (!allowedByPolicy || !submitHealthReportBox.value) {
       return false;
     }
     return value;
@@ -445,8 +422,6 @@ Preferences.addSetting({
 Preferences.addSetting({
   id: "enableNimbusRollouts",
   pref: "nimbus.rollouts.enabled",
-  visible: () =>
-    lazy.AppConstants.MOZ_DATA_REPORTING && lazy.AppConstants.MOZ_NORMANDY,
   disabled: () => !Services.policies.isAllowed("NimbusRollouts"),
   get: value => {
     if (!Services.policies.isAllowed("NimbusRollouts")) {
@@ -586,7 +561,7 @@ SettingGroupManager.registerGroups({
       {
         id: "notificationSettingsEntry",
         control: "moz-box-button",
-        l10nId: "notifications-entry-manage-button",
+        l10nId: "notifications-entry-manage-button-empty",
         loadPane: "notifications",
       },
     ],
