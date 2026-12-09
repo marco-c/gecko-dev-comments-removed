@@ -66,6 +66,12 @@ class MacroAssemblerX64 : public MacroAssemblerX86Shared {
   
   Double* getShiftedTag(JSValueType type);
 
+  
+  
+  
+  
+  bool tagPoolAllowed_ = false;
+
   void vpRiprOpSimd128(const SimdConstant& v, FloatRegister reg,
                        JmpSrc (X86Encoding::BaseAssemblerX64::*op)(
                            X86Encoding::XMMRegisterID id));
@@ -86,6 +92,8 @@ class MacroAssemblerX64 : public MacroAssemblerX86Shared {
   using MacroAssemblerX86Shared::store32;
 
   MacroAssemblerX64() = default;
+
+  void allowTagPool() { tagPoolAllowed_ = true; }
 
   
   
