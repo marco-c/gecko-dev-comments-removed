@@ -811,9 +811,13 @@ pub enum ResultMsg {
         trim_upload_buffers: bool,
     },
     PublishPipelineInfo(PipelineInfo),
+    
+    
+    
     PublishDocument(
         FramePublishId,
         DocumentId,
+        PipelineInfo,
         RenderedDocument,
         ResourceUpdateList,
     ),
