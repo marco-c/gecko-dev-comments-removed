@@ -207,9 +207,6 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
   
   void GetMediaChannelTeardownTasks(ScopedOperationsBatcher& network_tasks);
 
-  PLAN_B_ONLY scoped_refptr<StreamCollectionInterface> local_streams();
-  PLAN_B_ONLY scoped_refptr<StreamCollectionInterface> remote_streams();
-
   bool initial_offerer() {
     RTC_DCHECK_RUN_ON(signaling_thread());
     if (initial_offerer_) {
@@ -710,9 +707,6 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
   
   std::optional<bool> is_caller_ RTC_GUARDED_BY(signaling_thread());
 
-  
-  const scoped_refptr<StreamCollection> local_streams_
-      RTC_GUARDED_BY(signaling_thread());
   
   const scoped_refptr<StreamCollection> remote_streams_
       RTC_GUARDED_BY(signaling_thread());

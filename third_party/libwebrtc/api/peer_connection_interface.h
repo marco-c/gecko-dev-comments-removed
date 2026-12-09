@@ -786,21 +786,6 @@ class RTC_EXPORT PeerConnectionInterface : public RefCountInterface {
   
   
   
-  PLAN_B_ONLY virtual scoped_refptr<StreamCollectionInterface> local_streams() {
-    return nullptr;
-  }
-
-  
-  
-  
-  PLAN_B_ONLY virtual scoped_refptr<StreamCollectionInterface>
-  remote_streams() {
-    return nullptr;
-  }
-
-  
-  
-  
   
   
   
