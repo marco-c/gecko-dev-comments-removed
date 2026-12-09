@@ -726,6 +726,15 @@ void SVGPaintingProperty::OnRenderingChange() {
 
   if (frame->HasAnyStateBits(NS_FRAME_SVG_LAYOUT)) {
     frame->InvalidateFrameSubtree();
+  } else if (frame->ShouldPropagateRepaintsToRoot()) {
+    
+    
+    
+    
+    
+    if (nsIFrame* rootFrame = frame->PresShell()->GetRootFrame()) {
+      rootFrame->InvalidateFrame();
+    }
   } else {
     for (nsIFrame* f = frame; f;
          f = nsLayoutUtils::GetNextContinuationOrIBSplitSibling(f)) {
