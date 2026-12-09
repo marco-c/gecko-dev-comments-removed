@@ -2990,6 +2990,9 @@ pref("privacy.webrtc.showIndicatorsOnMacos14AndAbove", true);
 pref("privacy.webrtc.preview.testGumDelayMs", 0);
 
 
+pref("browser.screensharing-revamp.enabled", false);
+
+
 pref("extensions.webcompat.smartblockEmbeds.enabled", true);
 
 
