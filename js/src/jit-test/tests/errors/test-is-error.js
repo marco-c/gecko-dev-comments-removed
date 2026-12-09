@@ -1,11 +1,4 @@
 
-
-
-if (typeof Error.isError !== "function") {
-    quit();
-}
-
-
 assertEq(Error.isError(null), false);
 assertEq(Error.isError(undefined), false);
 assertEq(Error.isError(123), false);

@@ -1770,10 +1770,6 @@ JS_PUBLIC_API bool js::ShouldIgnorePropertyDefinition(JSContext* cx,
   
   
   if (key == JSProto_Function) {
-    if (!JS::Prefs::experimental_error_iserror() &&
-        id == NameToId(cx->names().isError)) {
-      return true;
-    }
     if (!JS::Prefs::experimental_iterator_sequencing() &&
         id == NameToId(cx->names().concat)) {
       return true;
