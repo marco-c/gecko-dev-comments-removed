@@ -64,11 +64,6 @@ void UnmapPages(void* region, size_t length);
 
 
 
-void MapStack(size_t stackSize);
-
-
-
-
 void* MapAlignedPagesAsStack(size_t length, size_t alignment,
                              StallAndRetry stallAndRetry = StallAndRetry::No);
 
