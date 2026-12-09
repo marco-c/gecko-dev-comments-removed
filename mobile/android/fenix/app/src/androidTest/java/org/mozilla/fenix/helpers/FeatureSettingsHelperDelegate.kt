@@ -5,6 +5,7 @@
 package org.mozilla.fenix.helpers
 
 import android.util.Log
+import androidx.core.content.edit
 import kotlinx.coroutines.runBlocking
 import mozilla.components.feature.sitepermissions.SitePermissionsRules
 import mozilla.components.lib.crash.store.CrashReportOption
@@ -48,6 +49,7 @@ class FeatureSettingsHelperDelegate : FeatureSettingsHelper {
             hasSeenShakeToSummarizeToolbarCfr = settings.shakeToSummarizeToolbarCfrShown,
             shouldUseExpandedToolbar = settings.shouldUseExpandedToolbar,
             isTabStripEnabled = settings.isTabStripEnabled,
+            isTabGroupsStripEnabled = settings.tabGroupsStripEnabled,
             nativeShareSheetEnabled = settings.nativeShareSheetEnabled,
             showVoiceSearchInDisplayToolbar = settings.showVoiceSearchInDisplayToolbar,
             isHomepageTrendingRecentSearchEnabled = settings.enableHomepageTrendingRecentSearch,
@@ -86,6 +88,7 @@ class FeatureSettingsHelperDelegate : FeatureSettingsHelper {
     override var hasSeenShakeToSummarizeToolbarCfr: Boolean by updatedFeatureFlags::hasSeenShakeToSummarizeToolbarCfr
     override var shouldUseExpandedToolbar: Boolean by updatedFeatureFlags::shouldUseExpandedToolbar
     override var isTabStripEnabled: Boolean by updatedFeatureFlags::isTabStripEnabled
+    override var isTabGroupsStripEnabled: Boolean by updatedFeatureFlags::isTabGroupsStripEnabled
     override var nativeShareSheetEnabled: Boolean by updatedFeatureFlags::nativeShareSheetEnabled
     override var showVoiceSearchInDisplayToolbar: Boolean by updatedFeatureFlags::showVoiceSearchInDisplayToolbar
     override var isHomepageTrendingRecentSearchEnabled: Boolean by
@@ -138,6 +141,7 @@ class FeatureSettingsHelperDelegate : FeatureSettingsHelper {
         settings.shakeToSummarizeToolbarCfrShown = featureFlags.hasSeenShakeToSummarizeToolbarCfr
         settings.shouldUseExpandedToolbar = featureFlags.shouldUseExpandedToolbar
         settings.isTabStripEnabled = featureFlags.isTabStripEnabled
+        settings.tabGroupsStripEnabled = featureFlags.isTabGroupsStripEnabled
         settings.nativeShareSheetEnabled = featureFlags.nativeShareSheetEnabled
         settings.showVoiceSearchInDisplayToolbar = featureFlags.showVoiceSearchInDisplayToolbar
         settings.enableHomepageTrendingRecentSearch = featureFlags.isHomepageTrendingRecentSearchEnabled
@@ -175,6 +179,7 @@ private data class FeatureFlags(
     var hasSeenShakeToSummarizeToolbarCfr: Boolean,
     var shouldUseExpandedToolbar: Boolean,
     var isTabStripEnabled: Boolean,
+    var isTabGroupsStripEnabled: Boolean,
     var nativeShareSheetEnabled: Boolean,
     var showVoiceSearchInDisplayToolbar: Boolean,
     var isHomepageTrendingRecentSearchEnabled: Boolean,
@@ -208,40 +213,38 @@ private fun setETPPolicy(policy: ETPPolicy) {
         // The following two cases update ETP in the same way "setStrictETP" does.
         STANDARD -> {
             Log.i(TAG, "setETPPolicy: Trying to set ETP policy to: \"Standard\"")
-            settings.preferences
-                .edit()
-                .putBoolean(
+            settings.preferences.edit(commit = true) {
+                putBoolean(
                     appContext.getPreferenceKey(R.string.pref_key_tracking_protection_strict_default),
                     false,
                 )
-                .putBoolean(
+                putBoolean(
                     appContext.getPreferenceKey(R.string.pref_key_tracking_protection_custom_option),
                     false,
                 )
-                .putBoolean(
+                putBoolean(
                     appContext.getPreferenceKey(R.string.pref_key_tracking_protection_standard_option),
                     true,
                 )
-                .commit()
+            }
             Log.i(TAG, "setETPPolicy: ETP policy was set to: \"Standard\"")
         }
         CUSTOM -> {
             Log.i(TAG, "setETPPolicy: Trying to set ETP policy to: \"Custom\"")
-            settings.preferences
-                .edit()
-                .putBoolean(
+            settings.preferences.edit(commit = true) {
+                putBoolean(
                     appContext.getPreferenceKey(R.string.pref_key_tracking_protection_strict_default),
                     false,
                 )
-                .putBoolean(
+                putBoolean(
                     appContext.getPreferenceKey(R.string.pref_key_tracking_protection_standard_option),
                     true,
                 )
-                .putBoolean(
+                putBoolean(
                     appContext.getPreferenceKey(R.string.pref_key_tracking_protection_custom_option),
                     true,
                 )
-                .commit()
+            }
             Log.i(TAG, "setETPPolicy: ETP policy was set to: \"Custom\"")
         }
     }

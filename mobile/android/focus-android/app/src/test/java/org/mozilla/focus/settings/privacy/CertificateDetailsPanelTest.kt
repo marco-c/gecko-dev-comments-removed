@@ -10,6 +10,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import java.security.cert.X509Certificate
 import javax.security.auth.x500.X500Principal
 import mozilla.components.concept.engine.EngineSession
@@ -71,6 +72,16 @@ class CertificateDetailsPanelTest {
     }
 
     @Test
+    fun `GIVEN a certificate with only a common name THEN the common name is shown as who it was issued to`() {
+        val panel =
+            createPanel(certificate = createCertificate(subject = "CN=www.mozilla.org", issuer = "CN=R13"), qwac = null)
+
+        assertEquals("www.mozilla.org", panel.text(R.id.issued_to_organization))
+        assertFalse(panel.isShown(R.id.issued_to_locality))
+        assertFalse(panel.isShown(R.id.issued_to_country))
+    }
+
+    @Test
     fun `GIVEN a certificate without subject or issuer names THEN the issued to and verified by sections are hidden`() {
         val panel =
             createPanel(certificate = createCertificate(subject = "DC=example", issuer = "DC=example"), qwac = null)
@@ -99,8 +110,7 @@ class CertificateDetailsPanelTest {
 
     @Test
     fun `GIVEN a certificate with only an issuer THEN no space is added above who verified it`() {
-        val panel =
-            createPanel(certificate = createCertificate(subject = "CN=www.mozilla.org", issuer = "CN=R13"), qwac = null)
+        val panel = createPanel(certificate = createCertificate(subject = "DC=example", issuer = "CN=R13"), qwac = null)
 
         assertFalse(panel.isShown(R.id.issued_to))
         assertEquals(0, panel.topMargin(R.id.verified_by))
@@ -169,7 +179,7 @@ class CertificateDetailsPanelTest {
 
     private fun CertificateDetailsPanel.text(id: Int) = findViewById<TextView>(id)!!.text.toString()
 
-    private fun CertificateDetailsPanel.isShown(id: Int) = findViewById<View>(id)!!.visibility == View.VISIBLE
+    private fun CertificateDetailsPanel.isShown(id: Int) = findViewById<View>(id)!!.isVisible
 
     private fun CertificateDetailsPanel.topMargin(id: Int) =
         (findViewById<View>(id)!!.layoutParams as ViewGroup.MarginLayoutParams).topMargin
