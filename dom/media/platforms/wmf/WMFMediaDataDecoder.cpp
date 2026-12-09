@@ -22,8 +22,6 @@ WMFMediaDataDecoder::WMFMediaDataDecoder(MFTManager* aMFTManager)
           "WMFMediaDataDecoder")),
       mMFTManager(aMFTManager) {}
 
-WMFMediaDataDecoder::~WMFMediaDataDecoder() {}
-
 RefPtr<MediaDataDecoder::InitPromise> WMFMediaDataDecoder::Init() {
   MOZ_ASSERT(!mIsShutDown);
   return InitPromise::CreateAndResolve(mMFTManager->GetType(), __func__);
@@ -157,7 +155,9 @@ WMFMediaDataDecoder::ProcessOutput(DecodedData& aResults) {
     aResults.AppendElement(std::move(output));
     
     
-    if (mMFTManager->UseZeroCopyVideoFrame()) {
+    
+    if (aResults.LastElement()->mType == MediaData::Type::VIDEO_DATA &&
+        mMFTManager->UseZeroCopyVideoFrame()) {
       break;
     }
     if (mDrainStatus == DrainStatus::DRAINING) {

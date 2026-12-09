@@ -980,9 +980,8 @@ WMFVideoMFTManager::Output(int64_t aStreamOffset, RefPtr<MediaData>& aOutData) {
               pts.ToMicroseconds(), duration.ToMicroseconds(),
               mSeekTargetThreshold->ToMicroseconds());
           
-          
-          sample = nullptr;
-          continue;
+          aOutData = new NullData(aStreamOffset, pts, duration);
+          return S_OK;
         }
         mSeekTargetThreshold.reset();
       }
