@@ -19,7 +19,6 @@ import shutil
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 import mozcrash
 import mozfile
@@ -73,16 +72,16 @@ class TTest:
             return "mac"
 
     def _runTest(self, browser_config, test_config, setup, utility_path=None):
-        minidump_dir = str(Path(setup.profile_dir, "minidumps"))
+        minidump_dir = os.path.join(setup.profile_dir, "minidumps")
         counters = test_config.get(f"{self._get_counter_prefix()}_counters", [])
         resolution = test_config["resolution"]
 
         
         
-        here = Path(os.path.realpath(__file__)).parent
+        here = os.path.dirname(os.path.realpath(__file__))
         if test_config["mainthread"]:
-            mainthread_io = here / "mainthread_io.log"
-            setup.env["MOZ_MAIN_THREAD_IO_LOG"] = str(mainthread_io)
+            mainthread_io = os.path.join(here, "mainthread_io.log")
+            setup.env["MOZ_MAIN_THREAD_IO_LOG"] = mainthread_io
 
         
         if test_config.get("url", None) is not None:
@@ -129,8 +128,8 @@ class TTest:
             
             if test_config.get("reinstall", ""):
                 for keep in test_config["reinstall"]:
-                    origin = Path(test_config["profile_path"], keep)
-                    dest = Path(setup.profile_dir, keep)
+                    origin = os.path.join(test_config["profile_path"], keep)
+                    dest = os.path.join(setup.profile_dir, keep)
                     LOG.debug(f"Reinstalling {origin} on top of {dest}")
                     shutil.copy(origin, dest)
 
@@ -197,18 +196,12 @@ class TTest:
 
             try:
                 if test_config["mainthread"]:
-                    rawlog = here / "mainthread_io.log"
-                    if rawlog.exists():
-                        processedlog = here / "mainthread_io.json"
-                        xre_path = Path(browser_config["browser_path"]).parent
-                        mtio_py = here / "mainthreadio.py"
-                        command = [
-                            "python",
-                            str(mtio_py),
-                            str(rawlog),
-                            str(processedlog),
-                            str(xre_path),
-                        ]
+                    rawlog = os.path.join(here, "mainthread_io.log")
+                    if os.path.exists(rawlog):
+                        processedlog = os.path.join(here, "mainthread_io.json")
+                        xre_path = os.path.dirname(browser_config["browser_path"])
+                        mtio_py = os.path.join(here, "mainthreadio.py")
+                        command = ["python", mtio_py, rawlog, processedlog, xre_path]
                         mtio = subprocess.Popen(
                             command, env=os.environ.copy(), stdout=subprocess.PIPE
                         )
@@ -219,7 +212,7 @@ class TTest:
 
                             print(line)
                             mainthread_error_count += 1
-                        mozfile.remove(str(rawlog))
+                        mozfile.remove(rawlog)
 
                 if test_config["cleanup"]:
                     
@@ -232,13 +225,13 @@ class TTest:
                 
                 
                 for fname in ("sessionstore.js", ".parentlock", "sessionstore.bak"):
-                    mozfile.remove(str(Path(setup.profile_dir, fname)))
+                    mozfile.remove(os.path.join(setup.profile_dir, fname))
 
                 
                 if (
-                    browser_config["error_filename"]
-                    and Path(browser_config["error_filename"]).exists()
-                ) or mainthread_error_count > 0:
+                    os.path.exists(browser_config["error_filename"])
+                    or mainthread_error_count > 0
+                ):
                     raise TalosRegression(
                         "Talos has found a regression, if you have questions"
                         " ask for help in matrix on the #perftest channel"

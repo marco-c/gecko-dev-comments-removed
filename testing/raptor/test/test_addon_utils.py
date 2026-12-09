@@ -1,13 +1,13 @@
+import os
 import sys
-from pathlib import Path
 from unittest import mock
 
 import mozunit
 import pytest
 
 
-here = Path(__file__).absolute().parent
-raptor_dir = str(here.parent / "raptor")
+here = os.path.abspath(os.path.dirname(__file__))
+raptor_dir = os.path.join(os.path.dirname(here), "raptor")
 sys.path.insert(0, raptor_dir)
 
 from addon_utils import (

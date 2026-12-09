@@ -1,6 +1,7 @@
 
 
 
+import os
 import pathlib
 from types import MappingProxyType
 
@@ -18,7 +19,7 @@ class Constant:
         return cls.__instance
 
     def __init__(self):
-        self.__here = pathlib.Path(__file__).absolute().parent
+        self.__here = pathlib.Path(os.path.dirname(os.path.abspath(__file__)))
         self.__predefined_transformers = get_transformers(self.__here / "transforms")
 
     @property

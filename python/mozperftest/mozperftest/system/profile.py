@@ -1,6 +1,7 @@
 
 
 
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -12,7 +13,7 @@ from mozprofile.prefs import Preferences
 
 from mozperftest.layers import Layer
 
-HERE = Path(__file__).parent
+HERE = os.path.dirname(__file__)
 
 
 class Profile(Layer):
@@ -139,7 +140,7 @@ class Profile(Layer):
 
         xpis = []
         for entry in entries:
-            if Path(entry).exists():
+            if os.path.exists(entry):
                 xpis.append(entry)
             else:
                 self.info(f"Downloading webextension from {entry}")
@@ -155,5 +156,5 @@ class Profile(Layer):
 
     def teardown(self):
         for dir in self._created_dirs:
-            if Path(dir).exists():
+            if os.path.exists(dir):
                 shutil.rmtree(dir)

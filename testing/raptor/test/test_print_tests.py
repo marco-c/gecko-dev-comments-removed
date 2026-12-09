@@ -1,5 +1,10 @@
+import os
+
 import mozunit
 import pytest
+
+
+here = os.path.abspath(os.path.dirname(__file__))
 from raptor import cmdline
 
 
@@ -7,7 +12,10 @@ def test_pageload_subtests(capsys, monkeypatch, tmpdir):
     
     
     
-    monkeypatch.setattr(cmdline, "__file__", str(tmpdir.join("cmdline.py")))
+    def mock(path):
+        return str(tmpdir)
+
+    monkeypatch.setattr(os.path, "dirname", mock)
     manifest = tmpdir.join("raptor.toml")
     manifest.write(
         """

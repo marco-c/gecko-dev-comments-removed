@@ -2,7 +2,6 @@
 
 
 import os
-from pathlib import Path
 
 import mozpack.path as mozpath
 
@@ -21,7 +20,7 @@ class NodeRunner(Layer):
 
         from mozbuild.nodeutil import find_node_executable
 
-        self.node_path = str(Path(find_node_executable()[0]).absolute())
+        self.node_path = os.path.abspath(find_node_executable()[0])
 
     def setup(self):
         """Verify that Node.js is installed."""
@@ -44,7 +43,7 @@ class NodeRunner(Layer):
         
         
         path = os.environ.get("PATH", "").split(os.pathsep) if append_path else []
-        node_dir = str(Path(self.node_path).parent)
+        node_dir = os.path.dirname(self.node_path)
         path = [node_dir] + path
 
         return {

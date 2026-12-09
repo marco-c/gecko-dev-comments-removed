@@ -2,8 +2,8 @@
 
 
 
+import os
 import tempfile
-from pathlib import Path
 from unittest import mock
 
 import mozunit
@@ -18,9 +18,9 @@ def test_profile():
     with Profile(env, mach_cmd) as profile:
         profile(metadata)
         profile_dir = env.get_arg("profile-directory")
-        assert Path(profile_dir).exists()
+        assert os.path.exists(profile_dir)
 
-    assert not Path(profile_dir).exists()
+    assert not os.path.exists(profile_dir)
 
 
 CALLS = [0]
@@ -43,9 +43,9 @@ def test_conditionedprofile():
     with Profile(env, mach_cmd) as profile:
         profile(metadata)
         profile_dir = env.get_arg("profile-directory")
-        assert Path(profile_dir).exists()
+        assert os.path.exists(profile_dir)
 
-    assert not Path(profile_dir).exists()
+    assert not os.path.exists(profile_dir)
 
 
 @mock.patch("mozperftest.system.profile.download_file")

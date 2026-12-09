@@ -1,16 +1,15 @@
 import os
 import subprocess
 import sys
-from pathlib import Path
 from unittest import mock
 
 import mozunit
 import pytest
 
 
-here = Path(__file__).absolute().parent
+here = os.path.abspath(os.path.dirname(__file__))
 
-raptor_dir = str(here.parent / "raptor")
+raptor_dir = os.path.join(os.path.dirname(here), "raptor")
 sys.path.insert(0, raptor_dir)
 
 from benchmark import Benchmark

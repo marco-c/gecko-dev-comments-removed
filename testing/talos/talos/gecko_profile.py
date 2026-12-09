@@ -9,7 +9,6 @@ module to handle Gecko profiling.
 import os
 import tempfile
 import zipfile
-from pathlib import Path
 
 import mozfile
 from mozgeckoprofiler import symbolicate_profile_file
@@ -59,11 +58,9 @@ class GeckoProfile:
         
         
         
-        self.profile_arcname = str(
-            Path(
-                self.upload_dir,
-                "profile_{}.zip".format(test_config.get("suite", test_config["name"])),
-            )
+        self.profile_arcname = os.path.join(
+            self.upload_dir,
+            "profile_{}.zip".format(test_config.get("suite", test_config["name"])),
         )
 
         
@@ -143,9 +140,9 @@ class GeckoProfile:
                 testname = profile_filename
                 if testname.endswith(".profile"):
                     testname = testname[0:-8]
-                profile_path = str(Path(gecko_profile_dir, profile_filename))
+                profile_path = os.path.join(gecko_profile_dir, profile_filename)
                 archived_path = self._save_gecko_profile(
-                    cycle, profile_path, str(Path(sym_dir, f"{index}.json"))
+                    cycle, profile_path, os.path.join(sym_dir, f"{index}.json")
                 )
 
                 
@@ -156,12 +153,8 @@ class GeckoProfile:
                 
                 
                 cycle_name = f"cycle_{cycle}.profile"
-                path_in_zip = str(
-                    Path(
-                        "profile_{}".format(self.test_config["name"]),
-                        testname,
-                        cycle_name,
-                    )
+                path_in_zip = os.path.join(
+                    "profile_{}".format(self.test_config["name"]), testname, cycle_name
                 )
                 LOG.info(
                     f"Adding profile {path_in_zip} to archive {self.profile_arcname}"

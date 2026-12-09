@@ -2,20 +2,20 @@
 
 
 import json
-from pathlib import Path
+import os
 
 from grafana_api.grafana_face import GrafanaFace
 
-HERE = Path(__file__).parent
+HERE = os.path.dirname(__file__)
 
 
-with open(HERE / "dashboard.json") as f:
+with open(os.path.join(HERE, "dashboard.json")) as f:
     template = json.loads(f.read())
 
-with open(HERE / "panel.json") as f:
+with open(os.path.join(HERE, "panel.json")) as f:
     panel_template = json.loads(f.read())
 
-with open(HERE / "target.json") as f:
+with open(os.path.join(HERE, "target.json")) as f:
     target_template = json.loads(f.read())
 
 

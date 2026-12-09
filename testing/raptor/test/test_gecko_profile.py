@@ -8,15 +8,14 @@ import sys
 import tarfile
 import tempfile
 import zipfile
-from pathlib import Path
 from unittest.mock import patch
 
 import mozunit
 
 
-here = Path(__file__).absolute().parent
+here = os.path.abspath(os.path.dirname(__file__))
 
-raptor_dir = str(here.parent / "raptor")
+raptor_dir = os.path.join(os.path.dirname(here), "raptor")
 sys.path.insert(0, raptor_dir)
 
 from gecko_profile import GeckoProfile
@@ -32,7 +31,7 @@ def test_profile_archive_paths():
         }
     ]
     assert _profile_archive_paths(test_config, single_profile) == [
-        str(Path("nav-bench-pageload-cold", "browser-cycle-1.json.gz"))
+        os.path.join("nav-bench-pageload-cold", "browser-cycle-1.json.gz")
     ]
 
     profiles = [
@@ -47,9 +46,9 @@ def test_profile_archive_paths():
         },
     ]
     assert _profile_archive_paths(test_config, profiles) == [
-        str(Path("nav-bench-pageload-cold", "first", "browser-cycle-1.json.gz")),
-        str(Path("nav-bench-pageload-cold", "second", "browser-cycle-1.json.gz")),
-        str(Path("nav-bench-pageload-cold", "third", "browser-cycle-2.json.gz")),
+        os.path.join("nav-bench-pageload-cold", "first", "browser-cycle-1.json.gz"),
+        os.path.join("nav-bench-pageload-cold", "second", "browser-cycle-1.json.gz"),
+        os.path.join("nav-bench-pageload-cold", "third", "browser-cycle-2.json.gz"),
     ]
 
     warm_profile = [
@@ -59,13 +58,13 @@ def test_profile_archive_paths():
         }
     ]
     assert _profile_archive_paths(test_config, warm_profile) == [
-        str(Path("nav-bench-pageload-warm", "page-cycle-1.json.gz"))
+        os.path.join("nav-bench-pageload-warm", "page-cycle-1.json.gz")
     ]
 
     
     
     assert _profile_archive_paths(test_config, warm_profile, [".json"]) == [
-        str(Path("nav-bench-pageload-warm", "page-cycle-1.json"))
+        os.path.join("nav-bench-pageload-warm", "page-cycle-1.json")
     ]
 
 
@@ -74,7 +73,7 @@ def test_profile_archive_paths():
 def test_browsertime_profiling(mock_log_info, mock_log_critical):
     result_dir = tempfile.mkdtemp()
     
-    with tarfile.open(here / "geckoProfileTest.tar") as f:
+    with tarfile.open(os.path.join(here, "geckoProfileTest.tar")) as f:
         f.extractall(path=result_dir)
 
     
@@ -84,7 +83,7 @@ def test_browsertime_profiling(mock_log_info, mock_log_critical):
     raptor_config = {
         "symbols_path": symbols_path,
         "browsertime": True,
-        "browsertime_result_dir": str(Path(result_dir, "amazon")),
+        "browsertime_result_dir": os.path.join(result_dir, "amazon"),
     }
     test_config = {"name": "tp6"}
     try:
