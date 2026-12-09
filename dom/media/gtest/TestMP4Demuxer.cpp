@@ -702,15 +702,11 @@ TEST(MP4Demuxer, GetNextKeyframe)
 
 
 
-
 TEST(MP4Demuxer, SeekHEVC)
 {
   RefPtr<MP4DemuxerBinding> binding =
       new MP4DemuxerBinding("test_hevc_open_gop.mp4");
 
-  
-  
-  
   
   
   const TimeUnit seekTime = TimeUnit::FromSeconds(2.0);
@@ -724,25 +720,17 @@ TEST(MP4Demuxer, SeekHEVC)
           EXPECT_LE(aActualTime, seekTime);
           binding->mVideoTrack->GetSamples()->Then(
               binding->mTaskQueue, __func__,
-              [binding,
+              [binding, seekTime,
                aActualTime](RefPtr<MediaTrackDemuxer::SamplesHolder> aSamples) {
                 EXPECT_GT(aSamples->GetSamples().Length(), 0u);
                 RefPtr<MediaRawData> first = aSamples->GetSamples()[0];
                 EXPECT_TRUE(first->mKeyframe);
                 EXPECT_EQ(first->mTime, aActualTime);
-
+                EXPECT_EQ(aActualTime, seekTime);
                 auto isIDR = H265::IsKeyFrame(first);
-                EXPECT_TRUE(isIDR.isOk());
-#ifdef MOZ_APPLEMEDIA
-                
-                
-                EXPECT_TRUE(isIDR.unwrap());
-#else
-                
-                EXPECT_FALSE(isIDR.unwrap());
+                EXPECT_TRUE(isIDR.isOk() && !isIDR.unwrap());
                 auto isRAP = H265::IsRandomAccessPoint(first);
                 EXPECT_TRUE(isRAP.isOk() && isRAP.unwrap());
-#endif
                 binding->mTaskQueue->BeginShutdown();
               },
               [binding](const MediaResult&) {

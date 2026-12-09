@@ -549,15 +549,7 @@ MP4TrackDemuxer::GetNextSample(bool* aKeyframeFlagWasWrong) {
             break;
         }
       } else if (mType == kHEVC && !sample->mCrypto.IsEncrypted()) {
-#ifdef MOZ_APPLEMEDIA
-        
-        
-        
-        auto isKeyframe = H265::IsKeyFrame(sample);
-#else
-        
         auto isKeyframe = H265::IsRandomAccessPoint(sample);
-#endif
         bool keyframe = isKeyframe.isOk() && isKeyframe.unwrap();
         if (sample->mKeyframe != keyframe) {
           NS_WARNING(nsPrintfCString(
