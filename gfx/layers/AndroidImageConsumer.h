@@ -48,6 +48,10 @@ class AndroidImageConsumer final {
   GLuint GetGlTextureHandle() { return mTextureHandle; }
   gfx::SurfaceFormat GetFormat();
   gfx::IntSize GetSize();
+  
+  gfx::IntRect GetCropRect();
+  
+  gfx::Matrix4x4 GetCropTransform();
 
   const RefPtr<gl::GLContext> mGL;
   const GLuint mTextureHandle;

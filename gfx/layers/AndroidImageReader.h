@@ -209,6 +209,9 @@ class AndroidImageWrapper {
   
   bool BindToTexture(gl::GLContext* aGL, GLuint aTexture);
 
+  
+  gfx::Matrix4x4 GetCropTransform() const;
+
   bool ReadTexImage(gl::GLContext* aGL, gfx::DataSourceSurface* aSurface);
   already_AddRefed<gfx::DataSourceSurface> GetAsSurface(
       const gfx::IntSize& aSize, gfx::SurfaceFormat aFormat);
