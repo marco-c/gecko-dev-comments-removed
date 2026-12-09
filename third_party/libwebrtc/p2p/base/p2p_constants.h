@@ -16,20 +16,9 @@
 
 #include "absl/strings/string_view.h"
 #include "api/units/time_delta.h"
-#include "rtc_base/system/plan_b_only.h"
 #include "rtc_base/system/rtc_export.h"
 
 namespace webrtc {
-
-
-
-
-
-
-
-PLAN_B_ONLY extern const char CN_AUDIO[];
-PLAN_B_ONLY extern const char CN_VIDEO[];
-PLAN_B_ONLY extern const char CN_DATA[];
 
 extern const char GROUP_TYPE_BUNDLE[];
 
