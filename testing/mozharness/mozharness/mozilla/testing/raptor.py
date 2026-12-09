@@ -1074,7 +1074,7 @@ class Raptor(TestingMixin, MercurialScript, CodeCoverageMixin, AndroidMixin):
         else:
             self.info(f"Abort: failed to install {chromium_dist}")
 
-    def raptor_options(self, args=None, **kw):
+    def raptor_options(self, args=None, **kw):  
         """Return options to Raptor"""
         options = []
         kw_options = {}

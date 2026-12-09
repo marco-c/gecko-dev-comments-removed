@@ -1243,7 +1243,7 @@ class ScriptMixin(PlatformMixin):
         return None
 
     
-    def retry(
+    def retry(  
         self,
         action,
         attempts=None,
@@ -1527,7 +1527,7 @@ class ScriptMixin(PlatformMixin):
     def _on_sigterm(self, signum, frame):
         self.received_sigterm = True
 
-    def run_command(
+    def run_command(  
         self,
         command,
         cwd=None,
@@ -1733,7 +1733,7 @@ class ScriptMixin(PlatformMixin):
             return parser.num_errors
         return returncode
 
-    def get_output_from_command(
+    def get_output_from_command(  
         self,
         command,
         cwd=None,

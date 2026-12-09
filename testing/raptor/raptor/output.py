@@ -525,7 +525,7 @@ class PerftestOutput(metaclass=ABCMeta):
             if unit in ["KB", "mAh", "mWh"]:
                 return sum(_filter(vals))
 
-            raise NotImplementedError(f"Unit {unit} not suported")
+            raise NotImplementedError(f"Unit {unit} not supported")
 
         if len(vals) > 1:
             
@@ -1542,7 +1542,7 @@ class RaptorOutput(PerftestOutput):
             if suite_name not in combined_suites:
                 
                 combined_suites[suite_name] = next_suite["details"]
-                LOG.info("created new combined result with intial cycle replicates")
+                LOG.info("created new combined result with initial cycle replicates")
                 
                 
                 del combined_suites[suite_name]["cold"]
@@ -1637,7 +1637,7 @@ class RaptorOutput(PerftestOutput):
 class BrowsertimeOutput(PerftestOutput):
     """class for browsertime output"""
 
-    def summarize(self, test_names):
+    def summarize(self, test_names):  
         """
         Summarize the parsed browsertime test output, and format accordingly so the output can
         be ingested by Perfherder.

@@ -145,7 +145,7 @@ class Browsertime(Perftest, metaclass=ABCMeta):
                 continue
             parts = pref.strip("\r").split("=")
             try:
-                if "rue" in parts[-1] or "alse" in parts[-1]:
+                if "rue" in parts[-1] or "alse" in parts[-1]:  
                     parts[-1] = bool_from_str(parts[-1])
                 else:
                     parts[-1] = int(parts[-1])
@@ -255,7 +255,7 @@ class Browsertime(Perftest, metaclass=ABCMeta):
             and self.config["app"] in GECKO_PROFILER_APPS + TRACE_APPS
         )
 
-    def _compose_cmd(self, test, timeout, extra_profiler_run=False):
+    def _compose_cmd(self, test, timeout, extra_profiler_run=False):  
         """Browsertime has the following overwrite priorities(in order of highest-lowest)
         (1) User - input commandline flag.
         (2) Browsertime args mentioned for a test
@@ -949,7 +949,7 @@ class Browsertime(Perftest, metaclass=ABCMeta):
         except Exception as e:
             LOG.info("Failed during the extra profiler run: " + str(e))
 
-    def run_test(self, test, timeout):
+    def run_test(self, test, timeout):  
         self.timed_out = False
         self.output_timed_out = False
 

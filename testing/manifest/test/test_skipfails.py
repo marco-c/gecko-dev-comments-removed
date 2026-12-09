@@ -247,7 +247,7 @@ def test_get_variants():
     assert variants["aab"] == "aab"
 
 
-def test_task_to_skip_if():
+def test_task_to_skip_if():  
     """Test task_to_skip_if"""
 
     

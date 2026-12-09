@@ -614,7 +614,7 @@ class ADBHost(ADBCommand):
 ADBDEVICES = {}
 
 
-def ADBDeviceFactory(
+def ADBDeviceFactory(  
     device=None,
     adb="adb",
     adb_host=None,
@@ -823,7 +823,7 @@ class ADBDevice(ADBCommand):
         "wait",
     ])
 
-    def __init__(
+    def __init__(  
         self,
         device=None,
         adb="adb",
@@ -1993,7 +1993,7 @@ class ADBDevice(ADBCommand):
 
     
 
-    def shell(
+    def shell(  
         self,
         cmd,
         env=None,
@@ -4422,7 +4422,7 @@ class ADBDevice(ADBCommand):
             timeout=timeout,
         )
 
-    def launch_service(
+    def launch_service(  
         self,
         app_name,
         activity_name=None,

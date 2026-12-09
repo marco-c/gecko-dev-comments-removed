@@ -6,7 +6,7 @@
 from ..fixtures import *  
 
 
-def pytest_generate_tests(metafunc):
+def pytest_generate_tests(metafunc):  
     """Generate tests based on markers."""
 
     if "session" not in metafunc.fixturenames:
