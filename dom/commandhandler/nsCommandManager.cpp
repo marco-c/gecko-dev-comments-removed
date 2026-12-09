@@ -2,8 +2,6 @@
 
 
 
-
-
 #include "nsCommandManager.h"
 
 #include "nsCOMArray.h"
@@ -31,7 +29,7 @@ NS_IMPL_CYCLE_COLLECTION_UNLINK_BEGIN(nsCommandManager)
 NS_IMPL_CYCLE_COLLECTION_UNLINK_END
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN(nsCommandManager)
   for (const auto& entry : tmp->mObserversTable) {
-    nsCommandManager::ObserverList* observers = entry.GetWeak();
+    nsCommandManager::ObserverList* observers = entry.GetRawPtr();
     int32_t numItems = observers->Length();
     for (int32_t i = 0; i < numItems; ++i) {
       cb.NoteXPCOMChild(observers->ElementAt(i));
@@ -153,14 +151,15 @@ nsCommandManager::GetCommandState(const char* aCommandName,
                                   nsICommandParams* aCommandParams) {
   nsCOMPtr<nsIController> controller;
   nsAutoString tValue;
-  nsresult rv = GetControllerForCommand(aCommandName, aTargetWindow,
-                                        getter_AddRefs(controller));
+  GetControllerForCommand(aCommandName, aTargetWindow,
+                          getter_AddRefs(controller));
   if (!controller) {
     return NS_ERROR_FAILURE;
   }
 
   nsCOMPtr<nsICommandController> commandController =
       do_QueryInterface(controller);
+  nsresult rv;
   if (commandController) {
     rv = commandController->GetCommandStateWithParams(aCommandName,
                                                       aCommandParams);
@@ -175,14 +174,15 @@ nsCommandManager::DoCommand(const char* aCommandName,
                             nsICommandParams* aCommandParams,
                             mozIDOMWindowProxy* aTargetWindow) {
   nsCOMPtr<nsIController> controller;
-  nsresult rv = GetControllerForCommand(aCommandName, aTargetWindow,
-                                        getter_AddRefs(controller));
+  GetControllerForCommand(aCommandName, aTargetWindow,
+                          getter_AddRefs(controller));
   if (!controller) {
     return NS_ERROR_FAILURE;
   }
 
   nsCOMPtr<nsICommandController> commandController =
       do_QueryInterface(controller);
+  nsresult rv;
   if (commandController && aCommandParams) {
     rv = commandController->DoCommandWithParams(aCommandName, aCommandParams);
   } else {
