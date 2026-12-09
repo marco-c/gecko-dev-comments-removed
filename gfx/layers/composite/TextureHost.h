@@ -89,29 +89,11 @@ class TextureHostWrapperD3D11;
 
 
 
-class BigImageIterator {
- public:
-  virtual void BeginBigImageIteration() = 0;
-  virtual void EndBigImageIteration() {};
-  virtual gfx::IntRect GetTileRect() = 0;
-  virtual size_t GetTileCount() = 0;
-  virtual bool NextTile() = 0;
-};
-
-
-
-
-
-
-
-
 
 
 class TextureSource : public RefCounted<TextureSource> {
  public:
   MOZ_DECLARE_REFCOUNTED_VIRTUAL_TYPENAME(TextureSource)
-
-  TextureSource();
 
   virtual ~TextureSource();
 
@@ -151,14 +133,6 @@ class TextureSource : public RefCounted<TextureSource> {
 
   virtual DataTextureSource* AsDataTextureSource() { return nullptr; }
 
-  
-
-
-
-  virtual BigImageIterator* AsBigImageIterator() { return nullptr; }
-
-  virtual void Unbind() {}
-
   void SetNextSibling(TextureSource* aTexture) { mNextSibling = aTexture; }
 
   TextureSource* GetNextSibling() const { return mNextSibling; }
@@ -179,32 +153,8 @@ class TextureSource : public RefCounted<TextureSource> {
     return nullptr;
   }
 
-  void AddCompositableRef() { ++mCompositableCount; }
-
-  void ReleaseCompositableRef() {
-    --mCompositableCount;
-    MOZ_ASSERT(mCompositableCount >= 0);
-  }
-
-  
-  
-  virtual RefPtr<TextureSource> ExtractCurrentTile() {
-    NS_WARNING("Implementation does not expose tile sources");
-    return nullptr;
-  }
-
-  int NumCompositableRefs() const { return mCompositableCount; }
-
-  
-  
-  
-  
-  
-  virtual bool Sync(bool aBlocking) { return true; }
-
  protected:
   RefPtr<TextureSource> mNextSibling;
-  int mCompositableCount;
 };
 
 
@@ -281,7 +231,6 @@ class CompositableTextureRef {
   RefPtr<T> mRef;
 };
 
-typedef CompositableTextureRef<TextureSource> CompositableTextureSourceRef;
 typedef CompositableTextureRef<TextureHost> CompositableTextureHostRef;
 
 
@@ -291,7 +240,7 @@ typedef CompositableTextureRef<TextureHost> CompositableTextureHostRef;
 
 class DataTextureSource : public TextureSource {
  public:
-  DataTextureSource() : mOwner(0), mUpdateSerial(0) {}
+  DataTextureSource() : mUpdateSerial(0) {}
 
   const char* Name() const override { return "DataTextureSource"; }
 
@@ -335,24 +284,7 @@ class DataTextureSource : public TextureSource {
   };
 #endif
 
-  void SetOwner(TextureHost* aOwner) {
-    auto newOwner = (uintptr_t)aOwner;
-    if (newOwner != mOwner) {
-      mOwner = newOwner;
-      SetUpdateSerial(0);
-    }
-  }
-
-  bool IsOwnedBy(TextureHost* aOwner) const {
-    return mOwner == (uintptr_t)aOwner;
-  }
-
-  bool HasOwner() const { return !IsOwnedBy(nullptr); }
-
  private:
-  
-  
-  uintptr_t mOwner;
   uint32_t mUpdateSerial;
 };
 

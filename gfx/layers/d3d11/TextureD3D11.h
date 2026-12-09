@@ -266,8 +266,7 @@ class TextureSourceD3D11 {
 
 
 class DataTextureSourceD3D11 : public DataTextureSource,
-                               public TextureSourceD3D11,
-                               public BigImageIterator {
+                               public TextureSourceD3D11 {
  public:
   
   
@@ -318,27 +317,6 @@ class DataTextureSourceD3D11 : public DataTextureSource,
 
   gfx::SurfaceFormat GetFormat() const override { return mFormat; }
 
-  
-
-  BigImageIterator* AsBigImageIterator() override {
-    return mIsTiled ? this : nullptr;
-  }
-
-  size_t GetTileCount() override { return mTileTextures.size(); }
-
-  bool NextTile() override { return (++mCurrentTile < mTileTextures.size()); }
-
-  gfx::IntRect GetTileRect() override;
-
-  void EndBigImageIteration() override { mIterating = false; }
-
-  void BeginBigImageIteration() override {
-    mIterating = true;
-    mCurrentTile = 0;
-  }
-
-  RefPtr<TextureSource> ExtractCurrentTile() override;
-
   void Reset();
 
  protected:
@@ -349,9 +327,7 @@ class DataTextureSourceD3D11 : public DataTextureSource,
   RefPtr<ID3D11Device> mDevice;
   gfx::SurfaceFormat mFormat;
   TextureFlags mFlags;
-  uint32_t mCurrentTile;
   bool mIsTiled;
-  bool mIterating;
   
   
   
