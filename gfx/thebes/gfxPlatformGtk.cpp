@@ -234,7 +234,7 @@ void gfxPlatformGtk::InitDmabufConfig() {
   }
 }
 
-bool gfxPlatformGtk::RequiresWaylandAndDmabuf(FeatureState& aFeature) {
+bool gfxPlatformGtk::CheckWaylandAndDmabuf(FeatureState& aFeature) {
   if (!GdkIsWaylandDisplay()) {
     aFeature.ForceDisable(FeatureStatus::Unavailable, "Requires Wayland",
                           "FEATURE_FAILURE_REQUIRES_WAYLAND"_ns);
@@ -267,7 +267,7 @@ void gfxPlatformGtk::InitHDRConfig() {
     }
   });
 
-  if (!RequiresWaylandAndDmabuf(featureHDR)) {
+  if (!CheckWaylandAndDmabuf(featureHDR)) {
     return;
   }
 
@@ -305,10 +305,12 @@ void gfxPlatformGtk::InitPlatformGPUProcessPrefs() {
   FeatureState& feature = gfxConfig::GetFeature(Feature::GPU_PROCESS);
 
   
-  
-  if (!RequiresWaylandAndDmabuf(feature)) {
+  if (GdkIsWaylandDisplay() && !CheckWaylandAndDmabuf(feature)) {
     return;
   }
+
+  
+  
 
   if (StaticPrefs::layers_gpu_process_force_enabled_AtStartup()) {
     feature.UserForceEnable("Force enabled by pref");
