@@ -11,6 +11,7 @@
 #include "mozilla/dom/BrowserParent.h"
 #include "mozilla/gfx/GPUProcessManager.h"
 #include "mozilla/layers/APZCCallbackHelper.h"
+#include "mozilla/layers/APZCTreeManagerParent.h"
 #include "mozilla/layers/APZThreadUtils.h"
 #include "mozilla/layers/CompositorBridgeParent.h"
 #include "mozilla/layers/DoubleTapToZoom.h"
@@ -559,6 +560,7 @@ void RemoteContentController::ActorDestroy(ActorDestroyReason aWhy) {
   
   
   mCanSend = false;
+  mAPZCTreeManagerParent = nullptr;
 }
 
 void RemoteContentController::Destroy() {
@@ -573,6 +575,11 @@ mozilla::ipc::IPCResult RemoteContentController::RecvDestroy() {
   
   mCanSend = false;
   return IPC_OK();
+}
+
+void RemoteContentController::SetAPZCTreeManagerParent(
+    APZCTreeManagerParent* aAPZCTreeManagerParent) {
+  mAPZCTreeManagerParent = aAPZCTreeManagerParent;
 }
 
 bool RemoteContentController::IsRemote() { return true; }

@@ -674,6 +674,13 @@ already_AddRefed<PAPZParent> CompositorBridgeParent::AllocPAPZParent(
   MOZ_RELEASE_ASSERT(!state.mController);
   state.mController = controller;
 
+  
+  
+  
+  
+  MOZ_ASSERT(state.mApzcTreeManagerParent);
+  controller->SetAPZCTreeManagerParent(state.mApzcTreeManagerParent);
+
   return controller.forget();
 }
 

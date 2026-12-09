@@ -118,6 +118,14 @@ already_AddRefed<PAPZParent> ContentCompositorBridgeParent::AllocPAPZParent(
         
         previousController = std::move(state.mController);
         state.mController = controller;
+
+        
+        
+        
+        
+        if (state.mApzcTreeManagerParent) {
+          controller->SetAPZCTreeManagerParent(state.mApzcTreeManagerParent);
+        }
       });
 
   if (previousController) {

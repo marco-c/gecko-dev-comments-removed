@@ -5,6 +5,7 @@
 #ifndef mozilla_layers_RemoteContentController_h
 #define mozilla_layers_RemoteContentController_h
 
+#include "mozilla/RefPtr.h"
 #include "mozilla/layers/GeckoContentController.h"
 #include "mozilla/layers/PAPZParent.h"
 
@@ -16,6 +17,7 @@ class BrowserParent;
 
 namespace layers {
 
+class APZCTreeManagerParent;
 struct DoubleTapToZoomMetrics;
 
 
@@ -97,12 +99,16 @@ class RemoteContentController final : public GeckoContentController,
 
   bool IsRemote() override;
 
+  void SetAPZCTreeManagerParent(APZCTreeManagerParent* aAPZCTreeManagerParent);
+
  private:
   virtual ~RemoteContentController();
 
   const LayersId mLayersId;
   nsCOMPtr<nsISerialEventTarget> mCompositorThread;
   bool mCanSend;
+  
+  RefPtr<APZCTreeManagerParent> mAPZCTreeManagerParent;
 
   MOZ_CAN_RUN_SCRIPT void HandleTapOnParentProcessMainThread(
       TapType aTapType, LayoutDevicePoint aPoint, Modifiers aModifiers,

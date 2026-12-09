@@ -1105,6 +1105,9 @@ mozilla::ipc::IPCResult BrowserChild::RecvInitRendering(
     const TextureFactoryIdentifier& aTextureFactoryIdentifier,
     const layers::LayersId& aLayersId,
     const CompositorOptions& aCompositorOptions, const bool& aLayersConnected) {
+  if (mDestroyed) [[unlikely]] {
+    return IPC_OK();
+  }
   mLayersConnected = Some(aLayersConnected);
   mLayersConnectRequested = Some(aLayersConnected);
   InitRenderingState(aTextureFactoryIdentifier, aLayersId, aCompositorOptions);
@@ -3284,6 +3287,7 @@ void BrowserChild::InitAPZState() {
   
   auto contentController = MakeRefPtr<ContentProcessController>(this);
   auto apzChild = MakeRefPtr<APZChild>(contentController);
+  treeManager->SetAPZChild(apzChild);
   cbc->SendPAPZConstructor(apzChild, mLayersId);
 }
 
