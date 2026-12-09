@@ -889,7 +889,7 @@
 
 
  \
-    MACRO(CloneObject, clone_object, NULL, 2, 1, 1, JOF_UINT8) \
+    MACRO(CloneObject, clone_object, NULL, 2, 1, 1, JOF_UINT8|JOF_IC) \
     
 
 
