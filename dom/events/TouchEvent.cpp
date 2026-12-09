@@ -2,8 +2,6 @@
 
 
 
-
-
 #include "mozilla/dom/TouchEvent.h"
 
 #include "gfxPlatform.h"
@@ -247,7 +245,7 @@ bool TouchEvent::PrefEnabled(nsIDocShell* aDocShell) {
         firstTime = false;
       }
 
-#if defined(XP_WIN) || defined(MOZ_WIDGET_GTK)
+#ifndef MOZ_WIDGET_ANDROID
       if (enabled && aDocShell) {
         
         
