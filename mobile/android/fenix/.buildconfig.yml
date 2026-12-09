@@ -1,7 +1,6 @@
 projects:
   app:
     upstream_dependencies:
-    - app:longfox
     - components:browser-domains
     - components:browser-engine-gecko
     - components:browser-errorpages
@@ -20,6 +19,7 @@ projects:
     - components:compose-cfr
     - components:compose-draggable
     - components:compose-menu
+    - components:compose-settings
     - components:concept-accelerometer
     - components:concept-ai-controls
     - components:concept-awesomebar
@@ -71,6 +71,7 @@ projects:
     - components:feature-summarize
     - components:feature-syncedtabs
     - components:feature-tab-collections
+    - components:feature-tab-settings
     - components:feature-tabdata-coordinator
     - components:feature-tabgroups-storage
     - components:feature-tabs
@@ -103,6 +104,7 @@ projects:
     - components:service-location
     - components:service-mars
     - components:service-merino-manifest
+    - components:service-merino-sports
     - components:service-nimbus
     - components:service-pocket
     - components:service-sync-autofill

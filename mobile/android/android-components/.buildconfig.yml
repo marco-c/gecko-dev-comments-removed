@@ -444,6 +444,24 @@ projects:
     - components:tooling-lint
     - components:ui-colors
     - components:ui-icons
+  components:compose-settings:
+    description: A set of components used for Settings in Jetpack Compose.
+    path: components/compose/settings
+    publish: true
+    upstream_dependencies:
+    - components:compose-base
+    - components:concept-base
+    - components:concept-engine
+    - components:concept-fetch
+    - components:concept-storage
+    - components:concept-storage-bookmarks
+    - components:lib-publicsuffixlist
+    - components:support-base
+    - components:support-ktx
+    - components:support-utils
+    - components:tooling-lint
+    - components:ui-colors
+    - components:ui-icons
   components:compose-tabstray:
     description: A customizable tabs tray using Jetpack Compose.
     path: components/compose/tabstray
@@ -1755,6 +1773,15 @@ projects:
     - components:ui-icons
     - components:ui-tabcounter
     - components:ui-widgets
+  components:feature-tab-settings:
+    description: Component for persisting tab-related user settings.
+    path: components/feature/tab-settings
+    publish: true
+    upstream_dependencies:
+    - components:concept-base
+    - components:concept-fetch
+    - components:support-base
+    - components:tooling-lint
   components:feature-tabdata-coordinator:
     description: Component gathering tab data, such as tabs and tab groups, from its
       various sources into a single consumable location.
@@ -1763,6 +1790,7 @@ projects:
     upstream_dependencies:
     - components:concept-base
     - components:concept-fetch
+    - components:feature-tab-settings
     - components:feature-tabgroups-storage
     - components:support-base
     - components:support-utils
