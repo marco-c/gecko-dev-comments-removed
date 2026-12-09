@@ -13,6 +13,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -46,7 +47,7 @@ class FlexfecReceiveStream : public RtpPacketSinkInterface,
     
     
     
-    uint32_t remote_ssrc = 0;
+    std::optional<uint32_t> remote_ssrc;
 
     
     
