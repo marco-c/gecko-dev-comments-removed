@@ -169,8 +169,8 @@ def extract_archive(path, dest_dir, typ):
     """Extract an archive to a destination directory."""
 
     
-    path = os.path.abspath(path)
-    dest_dir = os.path.abspath(dest_dir)
+    path = Path(path).absolute()
+    dest_dir = Path(dest_dir).absolute()
     suffix = os.path.splitext(path)[-1]
 
     
