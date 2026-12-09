@@ -248,6 +248,25 @@ BigInt* BigInt::createFromDigitVector(
   return result;
 }
 
+template <size_t N>
+MOZ_ALWAYS_INLINE BigInt* BigInt::createFromDigitArray(
+    JSContext* cx, const mozilla::Array<Digit, N>& digits, bool isNegative) {
+  size_t length = N;
+  while (length && !digits[length - 1]) {
+    length--;
+  }
+  if (!length) {
+    return zero(cx);
+  }
+
+  BigInt* result = createUninitialized(cx, length, isNegative);
+  if (!result) {
+    return nullptr;
+  }
+  copyDigits(ConstDigits(digits).First(length), result->unguardedDigits());
+  return result;
+}
+
 BigInt* BigInt::one(JSContext* cx) { return createFromDigit(cx, 1, false); }
 
 BigInt* BigInt::negativeOne(JSContext* cx) {
@@ -597,17 +616,25 @@ BigInt* BigInt::absoluteAdd(JSContext* cx, HandleBigInt x, HandleBigInt y,
     return result;
   }
 
-  BigInt* result =
-      createUninitialized(cx, left->digitLength() + 1, resultNegative);
+  size_t length = left->digitLength();
+  Digit leftHigh = left->individualDigit(length - 1);
+  Digit rightHigh =
+      right->digitLength() == length ? right->individualDigit(length - 1) : 0;
+  
+  bool mayCarry = rightHigh >= std::numeric_limits<Digit>::max() - leftHigh;
+
+  BigInt* result = createUninitialized(cx, length + mayCarry, resultNegative);
   if (!result) {
     return nullptr;
   }
-  {
-    Digits r = result->unguardedDigits();
-    r[left->digitLength()] =
-        addDigits(left->unguardedDigits(), right->unguardedDigits(), r);
+  Digits r = result->unguardedDigits();
+  Digit carry = addDigits(left->unguardedDigits(), right->unguardedDigits(), r);
+  if (!mayCarry) {
+    MOZ_ASSERT(!carry);
+    MOZ_ASSERT(!HasLeadingZeroes(result));
+    return result;
   }
-
+  r[length] = carry;
   return destructivelyTrimHighZeroDigits(cx, result);
 }
 
@@ -2228,6 +2255,208 @@ BigInt* BigInt::div(JSContext* cx, HandleBigInt x, HandleBigInt y) {
   return destructivelyTrimHighZeroDigits(cx, quotient);
 }
 
+template <size_t N>
+MOZ_ALWAYS_INLINE void BigInt::fixedCopyDigitsWithZeroPadding(ConstDigits src,
+                                                              Digits dest) {
+  MOZ_RELEASE_ASSERT(src.size() <= N && dest.size() == N);
+  
+  
+  for (size_t i = 0; i < N; i++) {
+    dest[i] = i < src.size() ? src[i] : 0;
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+template <size_t N>
+MOZ_ALWAYS_INLINE bool BigInt::canFixedModDigitsByCrandallReduction(uint32_t k,
+                                                                    Digit c) {
+  MOZ_ASSERT(k > (N - 1) * DigitBits && k <= N * DigitBits);
+  unsigned cBits = DigitBits - std::countl_zero(c);
+  bool highFitsInDigit = 2 * N * DigitBits - 2 * k + cBits + 1 <= DigitBits;
+  bool secondFoldLeavesOneSubtraction = DigitBits + cBits + 1 <= k;
+  return highFitsInDigit && secondFoldLeavesOneSubtraction;
+}
+
+
+
+
+template <size_t N>
+MOZ_ALWAYS_INLINE void BigInt::fixedModDigitsByCrandallReduction(ConstDigits p,
+                                                                 uint32_t k,
+                                                                 Digit c,
+                                                                 Digits r) {
+  static_assert(N >= 2);
+  MOZ_RELEASE_ASSERT(p.size() == 2 * N && r.size() == N);
+  MOZ_ASSERT(canFixedModDigitsByCrandallReduction<N>(k, c));
+
+  
+  
+  
+  const unsigned kHighDigitBits = k - (N - 1) * DigitBits;
+  const Digit kHighDigitMask = kHighDigitBits == DigitBits
+                                   ? Digit(-1)
+                                   : (Digit(1) << kHighDigitBits) - 1;
+  
+  
+  
+  
+  auto shiftRight = [&](Digit lower, Digit upper) {
+    return kHighDigitBits == DigitBits
+               ? upper
+               : (lower >> kHighDigitBits) |
+                     (upper << (DigitBits - kHighDigitBits));
+  };
+
+  
+  
+  mozilla::Array<Digit, N + 1> q;
+  Digit qCarry = 0;
+  for (size_t i = 0; i < N; i++) {
+    Digit pLow = i < N - 1 ? p[i] : p[i] & kHighDigitMask;
+    Digit pHigh = shiftRight(p[N - 1 + i], p[N + i]);
+    q[i] = digitMulAdd(pHigh, c, pLow, qCarry, &qCarry);
+  }
+  Digit pHigh = shiftRight(p[2 * N - 1], 0);
+  q[N] = digitMulAdd(pHigh, c, 0, qCarry, &qCarry);
+  MOZ_ASSERT(!qCarry);
+  MOZ_ASSERT(kHighDigitBits == DigitBits || !(q[N] >> kHighDigitBits));
+
+  
+  
+  Digit high = shiftRight(q[N - 1], q[N]);
+  Digit rCarry;
+  r[0] = digitMulAdd(high, c, q[0], 0, &rCarry);
+  for (size_t i = 1; i < N; i++) {
+    Digit low = i < N - 1 ? q[i] : q[i] & kHighDigitMask;
+    r[i] = digitAdd(low, rCarry, &rCarry);
+  }
+
+  
+  
+  mozilla::Array<Digit, N> rPlusC;
+  Digit rPlusCCarry = c;
+  for (size_t i = 0; i < N; i++) {
+    rPlusC[i] = digitAdd(r[i], rPlusCCarry, &rPlusCCarry);
+  }
+  bool rAtLeastM = kHighDigitBits == DigitBits
+                       ? (rCarry | rPlusCCarry) != 0
+                       : (rPlusC[N - 1] >> kHighDigitBits) != 0;
+  if (rAtLeastM) {
+    for (size_t i = 0; i < N; i++) {
+      r[i] = rPlusC[i];
+    }
+    r[N - 1] &= kHighDigitMask;
+  }
+}
+
+
+static constexpr size_t ModScratchInlineLength = 16;
+
+template <size_t N>
+MOZ_ALWAYS_INLINE void BigInt::fixedModDigits(ConstDigits p, ConstDigits m,
+                                              Digits r) {
+  MOZ_RELEASE_ASSERT(p.size() == 2 * N && m.size() == N && r.size() == N);
+  uint32_t k;
+  Digit c;
+  if (shouldModuloByCrandallReduction(m, &k, &c) &&
+      canFixedModDigitsByCrandallReduction<N>(k, c)) {
+    fixedModDigitsByCrandallReduction<N>(p, k, c, r);
+    return;
+  }
+
+  
+  
+  
+  mozilla::Array<Digit, 2 * N + 1> u;
+  fixedCopyDigitsWithZeroPadding<2 * N + 1>(p, u);
+  size_t length = 2 * N;
+  while (length > N && !u[length - 1]) {
+    length--;
+  }
+  static_assert(N + 1 <= ModScratchInlineLength);
+  MOZ_ALWAYS_TRUE(modDigitsInPlace(Digits(u).First(length + 1), m));
+  for (size_t i = 0; i < N; i++) {
+    r[i] = u[i];
+  }
+}
+
+
+MOZ_NEVER_INLINE BigInt* BigInt::mulModByDigit(JSContext* cx, ConstDigits x,
+                                               ConstDigits y, Digit m,
+                                               bool isNegative) {
+  Digit a = modDigitsByDigit(x, m);
+  Digit b = modDigitsByDigit(y, m);
+  Digit high;
+  Digit low = digitMul(a, b, &high);
+  Digit mod;
+  digitDiv(high, low, m, &mod);
+  return mod ? createFromDigit(cx, mod, isNegative) : zero(cx);
+}
+
+
+
+
+template <size_t N>
+MOZ_NEVER_INLINE BigInt* BigInt::fixedRemainder(JSContext* cx, ConstDigits x,
+                                                ConstDigits m,
+                                                bool isNegative) {
+  mozilla::Array<Digit, 2 * N> p;
+  fixedCopyDigitsWithZeroPadding<2 * N>(x, p);
+  mozilla::Array<Digit, N> r;
+  fixedModDigits<N>(p, m, r);
+  return createFromDigitArray(cx, r, isNegative);
+}
+
+template <size_t N>
+MOZ_NEVER_INLINE BigInt* BigInt::fixedMulMod(JSContext* cx, ConstDigits x,
+                                             ConstDigits y, ConstDigits m,
+                                             bool isNegative) {
+  mozilla::Array<Digit, N> xs;
+  mozilla::Array<Digit, N> ys;
+  fixedCopyDigitsWithZeroPadding<N>(x, xs);
+  fixedCopyDigitsWithZeroPadding<N>(y, ys);
+  mozilla::Array<Digit, 2 * N> p;
+  fixedMultiplyDigits<N, N>(xs, ys, p);
+  mozilla::Array<Digit, N> r;
+  fixedModDigits<N>(p, m, r);
+  return createFromDigitArray(cx, r, isNegative);
+}
+
 
 BigInt* BigInt::mod(JSContext* cx, HandleBigInt x, HandleBigInt y) {
   
@@ -2251,6 +2480,20 @@ BigInt* BigInt::mod(JSContext* cx, HandleBigInt x, HandleBigInt y) {
   }
 
   size_t n = y->digitLength();
+
+  if (n <= 4 && x->digitLength() <= 2 * n) {
+    ConstDigits xDigits = x->unguardedDigits();
+    ConstDigits yDigits = y->unguardedDigits();
+    bool isNegative = x->isNegative();
+    switch (n) {
+      case 2:
+        return fixedRemainder<2>(cx, xDigits, yDigits, isNegative);
+      case 3:
+        return fixedRemainder<3>(cx, xDigits, yDigits, isNegative);
+      case 4:
+        return fixedRemainder<4>(cx, xDigits, yDigits, isNegative);
+    }
+  }
 
   
   
@@ -2297,6 +2540,26 @@ BigInt* BigInt::mulMod(JSContext* cx, HandleBigInt x, HandleBigInt y,
 
   bool isNegative = x->isNegative() != y->isNegative();
   size_t n = m->digitLength();
+  if (n <= 4) {
+    ConstDigits xDigits = x->unguardedDigits();
+    ConstDigits yDigits = y->unguardedDigits();
+    if (n == 1) {
+      return mulModByDigit(cx, xDigits, yDigits, m->individualDigit(0),
+                           isNegative);
+    }
+    if (xDigits.size() <= n && yDigits.size() <= n) {
+      ConstDigits mDigits = m->unguardedDigits();
+      switch (n) {
+        case 2:
+          return fixedMulMod<2>(cx, xDigits, yDigits, mDigits, isNegative);
+        case 3:
+          return fixedMulMod<3>(cx, xDigits, yDigits, mDigits, isNegative);
+        case 4:
+          return fixedMulMod<4>(cx, xDigits, yDigits, mDigits, isNegative);
+      }
+    }
+  }
+
   Vector<Digit, 32, SystemAllocPolicy> storage;
   if (!storage.resizeUninitialized(length + 1)) {
     ReportOutOfMemory(cx);
@@ -2313,13 +2576,6 @@ BigInt* BigInt::mulMod(JSContext* cx, HandleBigInt x, HandleBigInt y,
       (length == n && absoluteCompare(product.First(length), mDigits) < 0)) {
     storage.shrinkTo(length);
     return createFromDigitVector(cx, storage, isNegative);
-  }
-
-  
-  
-  if (n == 1) {
-    Digit mod = modDigitsByDigit(product.First(length), mDigits[0]);
-    return mod ? createFromDigit(cx, mod, isNegative) : zero(cx);
   }
 
   Digits u = Digits(storage).First(length + 1);
@@ -2477,7 +2733,7 @@ bool BigInt::modDigitsInPlace(Digits u, ConstDigits m) {
 
   
   
-  Vector<Digit, 16, SystemAllocPolicy> qhatv;
+  Vector<Digit, ModScratchInlineLength, SystemAllocPolicy> qhatv;
   if (!qhatv.resizeUninitialized(n + 1)) {
     return false;
   }
@@ -2486,7 +2742,7 @@ bool BigInt::modDigitsInPlace(Digits u, ConstDigits m) {
     divideDigitsInPlace(u, m, Digits(), qhatv);
     return true;
   }
-  Vector<Digit, 16, SystemAllocPolicy> v;
+  Vector<Digit, ModScratchInlineLength, SystemAllocPolicy> v;
   if (!v.resizeUninitialized(n)) {
     return false;
   }
