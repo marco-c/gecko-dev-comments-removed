@@ -2493,6 +2493,9 @@ pref("browser.smartwindow.sidebar.emptyCloseCount", 0);
 pref("browser.smartwindow.hideTopSites", false);
 pref("browser.smartwindow.isDefaultWindow", false);
 pref("browser.smartwindow.firstrun.explainerURL", "https://www.firefox.com/smart-window/?v=product");
+
+
+pref("browser.smartwindow.chat.maxTurns", 50);
 pref("places.semanticHistory.smartwindow.featureGate", false);
 
 
