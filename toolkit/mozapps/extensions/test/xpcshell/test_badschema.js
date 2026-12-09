@@ -191,7 +191,13 @@ add_task(async function setup() {
       await setInitialState(addons.get(id), addon.initialState);
     }
     if (addon.findUpdates) {
+      
+      
+      let enabled =
+        addon.desiredValues.isActive &&
+        promiseAddonEvent("onEnabled", a => a.id == id);
       await promiseUpdates(addons.get(id));
+      await enabled;
     }
   }
 });
