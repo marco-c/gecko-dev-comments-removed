@@ -1,7 +1,6 @@
 
 
 import tempfile
-from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -17,23 +16,8 @@ async def test_execute_async_script_parent_process_context(parent_process_sessio
     assert_error(response, "unsupported operation")
 
 
-async def test_execute_async_script_privilegedabout_context(configuration, geckodriver):
-    
-    url = "about:certificate"
-
-    config = deepcopy(configuration)
-    config["capabilities"]["moz:firefoxOptions"]["args"].append(url)
-    config["capabilities"]["moz:firefoxOptions"]["androidIntentArguments"] = [
-        "-d",
-        url,
-    ]
-
-    driver = geckodriver(config=config, force_new=True)
-    driver.new_session()
-
-    assert driver.session.url == url
-
-    response = execute_async_script(driver.session, "arguments[0](1 + 1)")
+async def test_execute_async_script_privilegedabout_context(privilegedabout_session):
+    response = execute_async_script(privilegedabout_session, "arguments[0](1 + 1)")
     assert_error(response, "unsupported operation")
 
 
