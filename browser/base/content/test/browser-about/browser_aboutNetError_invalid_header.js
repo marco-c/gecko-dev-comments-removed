@@ -64,14 +64,11 @@ add_task(async function test_invalidHeaderValue() {
       } else {
         titleEl = doc.querySelector(".title-text");
 
-        const shortDescElement = doc.getElementById("errorShortDesc");
-        await ContentTaskUtils.waitForCondition(() => {
-          return !!shortDescElement.textContent.trim().length;
-        });
-        ok(
-          shortDescElement.textContent.startsWith(expectedShortDesc),
-          "Correct error page title is set"
+        const shortDesc = await ContentTaskUtils.waitForCondition(
+          () => doc.querySelector("#errorShortDesc > span")?.textContent,
+          "Wait for the short description to be localized"
         );
+        is(shortDesc, expectedShortDesc, "Correct short description is set");
       }
 
       actualDataL10nID = titleEl.getAttribute("data-l10n-id");
