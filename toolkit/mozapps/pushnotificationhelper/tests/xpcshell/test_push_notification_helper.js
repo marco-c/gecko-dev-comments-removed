@@ -77,6 +77,22 @@ registerCleanupFunction(() => {
 
 
 
+add_task(async function test_set_enabled_stops_before_the_observer_exists() {
+  withStubs({ available: true, enabled: true }, calls => {
+    Services.fog.testResetFOG();
+
+    PushNotificationHelper.setEnabled(false);
+    Assert.equal(calls.stop, 1, "the helper stops");
+    Assert.equal(
+      Glean.backgroundNotificationHelper.toggled.disabled.testGetValue(),
+      1,
+      "and the toggle is counted once"
+    );
+  });
+});
+
+
+
 add_task(async function test_update_needs_both_prefs() {
   for (const available of [false, true]) {
     for (const enabled of [false, true]) {
