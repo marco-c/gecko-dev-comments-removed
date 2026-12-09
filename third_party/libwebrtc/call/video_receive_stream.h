@@ -267,7 +267,7 @@ class VideoReceiveStreamInterface : public MediaReceiveStreamInterface {
       int red_payload_type = -1;
 
       
-      uint32_t rtx_ssrc = 0;
+      std::optional<uint32_t> rtx_ssrc;
 
       
       bool protected_by_flexfec = false;
