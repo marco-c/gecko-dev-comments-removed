@@ -128,14 +128,10 @@ TEST(COLRFonts, BoundsMatchDrawTargetBackend)
   RefPtr<DrawTarget> recording =
       Factory::CreateRecordingDrawTarget(recorder, skia, IntRect(0, 0, 1, 1));
   ASSERT_TRUE(recording);
-  RefPtr<DrawTarget> targets[] = {
-      recording, skia,
-      Factory::CreateDrawTarget(BackendType::CAIRO, IntSize(1, 1),
-                                SurfaceFormat::B8G8R8A8),
-      recording, skia};
+  RefPtr<DrawTarget> targets[] = {recording, skia, recording, skia};
 
   
-  const Rect expectedSkia[] = {
+  const Rect expected[] = {
       Rect(0, 0, 100, 100),      
       Rect(0, 0, 100, 120),      
       Rect(-10, -20, 20, 30),    
@@ -143,26 +139,13 @@ TEST(COLRFonts, BoundsMatchDrawTargetBackend)
       Rect(-5, -80, 55, 90),     
       Rect(),                    
   };
-  
-  const Rect expectedCairo[] = {
-      Rect(0, 0, 100, 50),       
-      Rect(0, 0, 100, 90),       
-      Rect(-10, -20, 20, 30),    
-      Rect(-10, -40, 310, 130),  
-      Rect(-5, -80, 55, 90),     
-      Rect(),                    
-  };
-  static_assert(std::size(expectedSkia) == std::size(expectedCairo));
   for (auto& target : targets) {
     ASSERT_TRUE(target);
     SCOPED_TRACE(int(target->GetBackendType()));
-    const Rect* expected = target->GetBackendType() == BackendType::CAIRO
-                               ? expectedCairo
-                               : expectedSkia;
     for (const Matrix& transform :
          {Matrix(), Matrix(2, 0.5, -0.25, 0.5, 13, 17)}) {
       target->SetTransform(transform);
-      for (uint32_t i = 0; i < std::size(expectedSkia); ++i) {
+      for (uint32_t i = 0; i < std::size(expected); ++i) {
         SCOPED_TRACE(i + 1);
         
         
@@ -204,11 +187,8 @@ TEST(COLRFonts, NativeBoundsAndSyntheticBoldComposite)
   RefPtr<SharedFTFace> ftFace = unscaled->InitFace();
   ASSERT_TRUE(ftFace);
   const IntSize size(450, 450);
-  RefPtr<DrawTarget> cairo = Factory::CreateDrawTarget(BackendType::CAIRO, size,
-                                                       SurfaceFormat::B8G8R8A8);
   RefPtr<DrawTarget> skia = Factory::CreateDrawTarget(BackendType::SKIA, size,
                                                       SurfaceFormat::B8G8R8A8);
-  ASSERT_TRUE(cairo);
   ASSERT_TRUE(skia);
   RefPtr<DrawEventRecorderMemory> recorder =
       MakeRefPtr<DrawEventRecorderMemory>();
@@ -228,20 +208,14 @@ TEST(COLRFonts, NativeBoundsAndSyntheticBoldComposite)
         do_AddRef(ftFace), pattern, unscaled, 300.0f);
     FcPatternDestroy(pattern);
     float f2p = font->GetSize() / hb_face_get_upem(face);
-    Rect expectedSkia =
+    const Rect expected =
         COLRFonts::GetColorGlyphBounds(colr, hbFont, glyph, skia, font, f2p);
-    ASSERT_FALSE(expectedSkia.IsEmpty());
-    Rect expectedCairo =
-        COLRFonts::GetColorGlyphBounds(colr, hbFont, glyph, cairo, font, f2p);
-    ASSERT_FALSE(expectedCairo.IsEmpty());
+    ASSERT_FALSE(expected.IsEmpty());
     
     
     
-    for (auto& target : {recording, cairo, skia, recording}) {
+    for (auto& target : {recording, skia, recording}) {
       SCOPED_TRACE(int(target->GetBackendType()));
-      const Rect& expected = target->GetBackendType() == BackendType::CAIRO
-                                 ? expectedCairo
-                                 : expectedSkia;
       for (const Matrix& transform :
            {Matrix(), Matrix(2, 0.5, -0.25, 0.5, 13, 17),
             Matrix::Scaling(0, 0)}) {
@@ -252,28 +226,6 @@ TEST(COLRFonts, NativeBoundsAndSyntheticBoldComposite)
       }
       target->SetTransform(Matrix());
     }
-
-    
-    
-    
-    
-    cairo->ClearRect(Rect(Point(), Size(size)));
-    ASSERT_TRUE(COLRFonts::PaintGlyphGraph(
-        colr, hbFont, graph, cairo, nullptr, font, DrawOptions(),
-        Point(60, 300), sRGBColor(0, 0, 0, 1), &palette, glyph, f2p));
-    RefPtr<SourceSurface> snapshot = cairo->Snapshot();
-    ASSERT_TRUE(snapshot);
-    RefPtr<DataSourceSurface> data = snapshot->GetDataSurface();
-    ASSERT_TRUE(data);
-    DataSourceSurface::ScopedMap map(data, DataSourceSurface::READ);
-    ASSERT_TRUE(map.IsMapped());
-    auto alpha = [&](int x, int y) {
-      return map.GetData()[y * map.GetStride() + 4 * x + 3];
-    };
-    EXPECT_EQ(alpha(160, 100), 255);  
-    EXPECT_EQ(alpha(250, 250), 255);  
-    EXPECT_EQ(alpha(160, 55), bold ? 255 : 0);   
-    EXPECT_EQ(alpha(365, 250), bold ? 255 : 0);  
   }
 }
 
@@ -387,9 +339,7 @@ TEST(COLRFonts, RasterCacheContainsAntialiasedInk)
 
           
           
-          
-          for (auto backend :
-               {BackendType::CAIRO, BackendType::SKIA, BackendType::CAIRO}) {
+          for (auto backend : {BackendType::SKIA}) {
             SCOPED_TRACE(int(backend));
             RefPtr<DrawTarget> actual = Factory::CreateDrawTarget(
                 backend, size, SurfaceFormat::B8G8R8A8);

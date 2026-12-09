@@ -122,17 +122,14 @@ class COLRFonts {
   
   
   
-  
   static Rect GetColorGlyphBounds(hb_blob_t* aCOLR, hb_font_t* aFont,
                                   uint32_t aGlyphId, DrawTarget* aDrawTarget,
                                   ScaledFont* aScaledFont,
                                   float aFontUnitsToPixels);
 
   
-  
   static Rect GetColorGlyphBounds(hb_blob_t* aCOLR, hb_font_t* aFont,
-                                  uint32_t aGlyphId, BackendType aPathBackend,
-                                  ScaledFont* aScaledFont,
+                                  uint32_t aGlyphId, ScaledFont* aScaledFont,
                                   float aFontUnitsToPixels);
 
   static uint16_t GetColrTableVersion(hb_blob_t* aCOLR);
