@@ -16,15 +16,15 @@
 #include "jstypes.h"
 #include "NamespaceImports.h"
 
-#include "frontend/TypedIndex.h"  
-#include "js/HashTable.h"         
-#include "js/ProtoKey.h"          
-#include "js/Symbol.h"            
-#include "js/TypeDecls.h"         
-#include "js/Utility.h"           
-#include "js/Vector.h"            
-#include "threading/Mutex.h"      
-#include "util/Text.h"            
+#include "ds/TypedIndex.h"    
+#include "js/HashTable.h"     
+#include "js/ProtoKey.h"      
+#include "js/Symbol.h"        
+#include "js/TypeDecls.h"     
+#include "js/Utility.h"       
+#include "js/Vector.h"        
+#include "threading/Mutex.h"  
+#include "util/Text.h"        
 #include "vm/CommonPropertyNames.h"
 #include "vm/StaticStrings.h"
 #include "vm/WellKnownAtom.h"  
@@ -299,7 +299,6 @@ class TaggedParserAtomIndex {
   uint32_t rawData() const { return data_; }
 
   bool operator==(const TaggedParserAtomIndex& rhs) const = default;
-  bool operator!=(const TaggedParserAtomIndex& rhs) const = default;
 
   explicit operator bool() const { return !isNull(); }
 };
@@ -335,7 +334,6 @@ class TrivialTaggedParserAtomIndex {
   uint32_t rawData() const { return data_; }
 
   bool operator==(const TrivialTaggedParserAtomIndex& rhs) const = default;
-  bool operator!=(const TrivialTaggedParserAtomIndex& rhs) const = default;
 
   explicit operator bool() const { return !isNull(); }
 };
