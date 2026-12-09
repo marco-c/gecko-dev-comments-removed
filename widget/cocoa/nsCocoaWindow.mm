@@ -95,6 +95,7 @@
 #include "mozilla/StaticPrefs_widget.h"
 #include "mozilla/WritingModes.h"
 #include "mozilla/dom/Document.h"
+#include "mozilla/dom/Element.h"
 #include "mozilla/layers/CompositorBridgeChild.h"
 #include "mozilla/widget/Screen.h"
 
@@ -670,6 +671,15 @@ void nsCocoaWindow::ServeMenuBar(dom::Element* aMenuBarElement) {
   }
   mServedMenuBar = MakeRefPtr<nsServedMenuBarX>(aMenuBarElement);
   mServedMenuBar->Connect();
+  if (mWindow.isMainWindow) {
+    if (RefPtr<nsMenuBarX> menuBar = nsMenuUtilsX::GetHiddenWindowMenuBar()) {
+      menuBar->ShowMenuBarOf(aMenuBarElement);
+    }
+  }
+}
+
+dom::Element* nsCocoaWindow::GetServedMenuBarElement() {
+  return mServedMenuBar ? mServedMenuBar->MenuBarElement() : nullptr;
 }
 
 
@@ -5722,6 +5732,11 @@ void nsCocoaWindow::Destroy() {
   nsCOMPtr<nsIWidget> kungFuDeathGrip(this);
 
   if (mServedMenuBar) {
+    
+    
+    if (RefPtr<nsMenuBarX> menuBar = nsMenuUtilsX::GetHiddenWindowMenuBar()) {
+      menuBar->StopShowingMenuBarOf(mServedMenuBar->MenuBarElement());
+    }
     mServedMenuBar->Disconnect();
     mServedMenuBar = nullptr;
   }
@@ -8094,6 +8109,8 @@ already_AddRefed<nsIWidget> nsIWidget::CreateChildWindow() {
       
       
       
+      
+      menuBar->ShowMenuBarOf(geckoWidget->GetServedMenuBarElement());
       menuBar->PaintAsyncIfNeeded();
       return;
     }
@@ -8449,6 +8466,17 @@ LayoutDeviceIntPoint nsCocoaWindow::GetNativeLockedPoint() {
   
   RefPtr<nsMenuBarX> hiddenWindowMenuBar =
       nsMenuUtilsX::GetHiddenWindowMenuBar();
+  if (hiddenWindowMenuBar && nsMenuUtilsX::UsesSingleMenuBar()) {
+    
+    
+    NS_DispatchToCurrentThread(NS_NewRunnableFunction(
+        "ShowHiddenWindowMenuBarIfNoMainWindow", [hiddenWindowMenuBar] {
+          
+          if (NSApp.active && !NSApp.mainWindow) {
+            hiddenWindowMenuBar->ShowMenuBarOf(nullptr);
+          }
+        }));
+  }
   if (hiddenWindowMenuBar) {
     bool isTerminating = false;
     nsCOMPtr<nsIAppStartup> appStartup(components::AppStartup::Service());

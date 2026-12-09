@@ -79,6 +79,11 @@ class nsMenuX final : public nsMenuParentX,
   
   static int32_t sSimulatedOpeningLevel;
 
+  
+  
+  
+  static int32_t sRebindingLevel;
+
   NS_DECL_CHANGEOBSERVER
 
   
@@ -131,6 +136,18 @@ class nsMenuX final : public nsMenuParentX,
                                 int16_t aButton);
 
   bool IsOpenForGecko() const { return mIsOpenForGecko; }
+
+  
+  bool IsOpen() const { return mIsOpen || mIsOpenForGecko; }
+
+  
+  
+  
+  
+  
+  
+  NSArray<NSMenuItem*>* UnbindFromContent();
+  void BindToContent(nsIContent* aContent, NSArray<NSMenuItem*>* aAppKitItems);
 
   
   
@@ -215,6 +232,8 @@ class nsMenuX final : public nsMenuParentX,
   
   
   void LoadDeferredIcons();
+  
+  void BuildItemsAndIcon();
   nsresult RemoveAll();
   void SetTitle();
   void SetAttributedTitle();

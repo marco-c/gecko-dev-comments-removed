@@ -31,6 +31,7 @@ void NativeMenuSupport::CreateNativeMenuBar(nsIWidget* aParent,
       
       
       
+      
       static_cast<nsCocoaWindow*>(aParent)->ServeMenuBar(aMenuBarElement);
       return;
     }

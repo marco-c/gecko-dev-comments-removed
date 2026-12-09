@@ -127,6 +127,16 @@ class nsMenuBarX : public nsMenuParentX,
   
   
   bool CanServe(mozilla::dom::Element* aMenuBarElement);
+  
+  
+  
+  
+  
+  void ShowMenuBarOf(mozilla::dom::Element* aMenuBarElement);
+  
+  void StopShowingMenuBarOf(mozilla::dom::Element* aMenuBarElement);
+  
+  void MenuDidClose();
 
   
   
@@ -161,6 +171,12 @@ class nsMenuBarX : public nsMenuParentX,
                                       SEL aAction, int aTag,
                                       NativeMenuItemTarget* aTarget);
   void CreateApplicationMenu(nsMenuX* aMenu);
+  void BindToContent(nsIContent* aContent);
+  void BindToPendingContent();
+  bool IsAnyMenuOpen();
+  
+  
+  void ForgetAppMenuItemContent();
   void CopyAllUserKeyEquivalentsToKeyElements();
   
   
@@ -178,7 +194,14 @@ class nsMenuBarX : public nsMenuParentX,
   
   NSInteger CalculateNativeInsertionPoint(nsMenuX* aChild);
 
+  
   RefPtr<nsIContent> mContent;
+  RefPtr<nsIContent> mOwnContent;
+  
+  RefPtr<nsIContent> mPendingContent;
+  
+  
+  bool mIsContentGone = false;
   RefPtr<nsMenuGroupOwnerX> mMenuGroupOwner;
   nsTArray<RefPtr<nsMenuX>> mMenuArray;
   GeckoNSMenu* mNativeMenu;  
