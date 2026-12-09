@@ -13,6 +13,41 @@ from mozlint import result
 from mozlint.pathutils import expand_exclusions
 
 
+
+
+DATETIME_STYLE = ("full", "long", "medium", "short")
+DATETIME_TEXT = ("long", "short", "narrow")
+DATETIME_NUMERIC = ("numeric", "2-digit")
+FUNCTION_OPTIONS = {
+    "NUMBER": {
+        "type": ("cardinal", "ordinal"),
+        "style": ("decimal", "currency", "percent"),
+        "currency": str,
+        "currencyDisplay": ("symbol", "code", "name"),
+        "useGrouping": ("true", "false"),
+        "minimumIntegerDigits": int,
+        "minimumFractionDigits": int,
+        "maximumFractionDigits": int,
+        "minimumSignificantDigits": int,
+        "maximumSignificantDigits": int,
+    },
+    "DATETIME": {
+        "dateStyle": DATETIME_STYLE,
+        "timeStyle": DATETIME_STYLE,
+        "hourCycle": ("h11", "h12", "h23"),
+        "weekday": DATETIME_TEXT,
+        "era": DATETIME_TEXT,
+        "year": DATETIME_NUMERIC,
+        "month": DATETIME_NUMERIC + DATETIME_TEXT,
+        "day": DATETIME_NUMERIC,
+        "hour": DATETIME_NUMERIC,
+        "minute": DATETIME_NUMERIC,
+        "second": DATETIME_NUMERIC,
+        "timeZoneName": ("long", "short"),
+    },
+}
+
+
 class TextElementHTMLParser(HTMLParser):
     """HTML Parser for TextElement.
 
@@ -145,9 +180,49 @@ class Linter(visitor.Visitor):
         self.visit(node.value)
 
     def visit_FunctionReference(self, node):
-        
-        
-        pass
+        self.check_function_options(node)
+        for arg in node.arguments.positional:
+            if isinstance(arg, ast.FunctionReference):
+                self.visit(arg)
+
+    def check_function_options(self, node):
+        name = node.id.name
+        options = FUNCTION_OPTIONS.get(name)
+        if options is None:
+            return
+        for arg in node.arguments.named:
+            option = arg.name.name
+            if option not in options:
+                self.add_error(
+                    arg,
+                    "FN01",
+                    f'Unknown {name}() option "{option}". Supported options: '
+                    f"{', '.join(options)}.",
+                )
+                continue
+
+            expected = options[option]
+            value = arg.value
+            if expected is int:
+                valid = isinstance(value, ast.NumberLiteral) and value.value.isdigit()
+                description = "a whole number without quotes"
+            elif expected is str:
+                valid = isinstance(value, ast.StringLiteral)
+                description = "a quoted string"
+            else:
+                valid = isinstance(value, ast.StringLiteral) and value.value in expected
+                description = "one of " + ", ".join(f'"{v}"' for v in expected)
+            if not valid:
+                given = (
+                    f'"{value.value}"'
+                    if isinstance(value, ast.StringLiteral)
+                    else value.value
+                )
+                self.add_error(
+                    arg,
+                    "FN02",
+                    f"{name}() option {option} expects {description}, but got {given}.",
+                )
 
     def visit_Message(self, node):
         
@@ -351,6 +426,8 @@ class Linter(visitor.Visitor):
         
         for variant in node.variants:
             self.visit(variant.value)
+        if isinstance(node.selector, ast.FunctionReference):
+            self.visit(node.selector)
 
         
         
@@ -462,6 +539,7 @@ def get_offsets_and_lines(contents):
     for m in re.finditer(r"\n", contents):
         result.append((m.start(), line))
         line += 1
+    result.append((len(contents), line))
     return result
 
 
