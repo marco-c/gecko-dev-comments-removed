@@ -2108,7 +2108,7 @@ void IonIC::attachCacheIRStub(JSContext* cx, const CacheIRWriter& writer,
   
   CacheKind stubKind = newStub->stubInfo()->kind();
   compiler.perfSpewer().saveProfile(cx, script(), code,
-                                    CacheKindNames[uint8_t(stubKind)]);
+                                    CacheKindName(stubKind));
 
   
   
