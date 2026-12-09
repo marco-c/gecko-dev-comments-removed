@@ -346,6 +346,18 @@ class RtpVideoStreamReceiver2 : public RecoveredPacketReceiver,
       RTC_RUN_ON(network_queue_);
   
   
+  
+  void InsertPerPacketSframeFrame(SFramePacketBuffer::AssembledFrame frame)
+      RTC_RUN_ON(network_queue_);
+  
+  
+  bool StartsKeyFrame(const RtpPacketReceived& rtp_packet) const
+      RTC_RUN_ON(network_queue_);
+  
+  
+  void RequestKeyFrameForDroppedSframeFrame() RTC_RUN_ON(network_queue_);
+  
+  
   int ReportPacketToNackModule(const RtpPacketReceived& rtp_packet)
       RTC_RUN_ON(network_queue_);
   
@@ -515,6 +527,8 @@ class RtpVideoStreamReceiver2 : public RecoveredPacketReceiver,
       RTC_GUARDED_BY(network_queue_) = false;
   TimeDelta max_wait_for_keyframe_ RTC_GUARDED_BY(network_queue_);
   Timestamp next_keyframe_request_for_seq_num_discontinuity_
+      RTC_GUARDED_BY(network_queue_) = Timestamp::MinusInfinity();
+  Timestamp next_keyframe_request_for_dropped_sframe_frame_
       RTC_GUARDED_BY(network_queue_) = Timestamp::MinusInfinity();
 
   struct StashedPacket {
