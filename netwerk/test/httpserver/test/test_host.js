@@ -9,11 +9,16 @@
 
 "use strict";
 
-const PORT = 4444;
-const FAKE_PORT_ONE = 8888;
-const FAKE_PORT_TWO = 8889;
+let PORT, FAKE_PORT_ONE, FAKE_PORT_TWO;
 
 let srv, id;
+let reservedSockets = [];
+
+registerCleanupFunction(() => {
+  for (let socket of reservedSockets) {
+    socket.close();
+  }
+});
 
 add_task(async function run_test1() {
   dump("*** run_test1");
@@ -28,7 +33,8 @@ add_task(async function run_test1() {
   );
   srv.registerPathHandler("/http/1.1-ip-host", http11ipHost);
 
-  srv.start(FAKE_PORT_ONE);
+  srv.start(-1);
+  FAKE_PORT_ONE = srv.identity.primaryPort;
 
   id = srv.identity;
 
@@ -37,7 +43,6 @@ add_task(async function run_test1() {
   
   Assert.equal(id.primaryScheme, "http");
   Assert.equal(id.primaryHost, "localhost");
-  Assert.equal(id.primaryPort, FAKE_PORT_ONE);
   Assert.ok(id.has("http", "localhost", FAKE_PORT_ONE));
   Assert.ok(id.has("http", "127.0.0.1", FAKE_PORT_ONE));
 
@@ -91,13 +96,14 @@ add_task(async function run_test_2() {
   Assert.ok(!id.has("http", "127.0.0.1", FAKE_PORT_ONE));
   Assert.ok(!id.has("http", "localhost", FAKE_PORT_ONE));
 
-  srv.start(FAKE_PORT_TWO);
+  reservePort(FAKE_PORT_ONE);
+  srv.start(-1);
+  FAKE_PORT_TWO = srv.identity.primaryPort;
 
   
   
   Assert.equal(id.primaryScheme, "http");
   Assert.equal(id.primaryHost, "localhost");
-  Assert.equal(id.primaryPort, FAKE_PORT_TWO);
   Assert.ok(!id.has("http", "localhost", FAKE_PORT_ONE));
   Assert.ok(!id.has("http", "127.0.0.1", FAKE_PORT_ONE));
   Assert.ok(id.has("http", "localhost", FAKE_PORT_TWO));
@@ -145,7 +151,8 @@ add_task(async function run_test_3() {
   Assert.ok(!id.has("http", "localhost", FAKE_PORT_ONE));
   Assert.ok(!id.has("http", "127.0.0.1", FAKE_PORT_ONE));
 
-  srv.start(PORT);
+  reservePort(FAKE_PORT_TWO);
+  srv.start(-1);
 
   
   Assert.ok(id.has("http", "example.com", FAKE_PORT_TWO));
@@ -153,11 +160,12 @@ add_task(async function run_test_3() {
   Assert.ok(!id.has("http", "127.0.0.1", FAKE_PORT_TWO));
   Assert.ok(!id.has("http", "localhost", FAKE_PORT_ONE));
   Assert.ok(!id.has("http", "127.0.0.1", FAKE_PORT_ONE));
-  Assert.ok(id.has("http", "localhost", PORT));
-  Assert.ok(id.has("http", "127.0.0.1", PORT));
 
   
   id.remove("http", "example.com", FAKE_PORT_TWO);
+  PORT = id.primaryPort;
+  Assert.ok(id.has("http", "localhost", PORT));
+  Assert.ok(id.has("http", "127.0.0.1", PORT));
 
   
   
@@ -169,7 +177,6 @@ add_task(async function run_test_3() {
   Assert.ok(id.has("http", "localhost", 80));
   Assert.equal(id.primaryScheme, "http");
   Assert.equal(id.primaryHost, "localhost");
-  Assert.equal(id.primaryPort, PORT);
   Assert.ok(id.has("http", "localhost", PORT));
   Assert.ok(id.has("http", "127.0.0.1", PORT));
   Assert.ok(!id.has("http", "localhost", FAKE_PORT_ONE));
@@ -181,7 +188,13 @@ add_task(async function run_test_3() {
   
   
   await new Promise(resolve =>
-    runRawTests(tests, resolve, idx => dump(`running test no ${idx}`))
+    runRawTests(
+      tests.map(
+        ([data, check]) => new RawTest("localhost", PORT, data(), check)
+      ),
+      resolve,
+      idx => dump(`running test no ${idx}`)
+    )
   );
 
   
@@ -191,6 +204,23 @@ add_task(async function run_test_3() {
 
 
 
+
+
+
+
+
+function reservePort(aPort) {
+  let socket = Cc["@mozilla.org/network/server-socket;1"].createInstance(
+    Ci.nsIServerSocket
+  );
+  try {
+    socket.init(aPort, true, -1);
+  } catch (e) {
+    
+    return;
+  }
+  reservedSockets.push(socket);
+}
 
 
 
@@ -243,7 +273,7 @@ function check400(aData) {
 const HTTP_400_LEADER = "HTTP/1.1 400 ";
 const HTTP_400_LEADER_LENGTH = HTTP_400_LEADER.length;
 
-var test, data;
+var data;
 var tests = [];
 
 
@@ -252,7 +282,7 @@ function http10Request(request, response) {
   writeDetails(request, response);
   response.setStatusLine("1.0", 200, "TEST PASSED");
 }
-data = "GET /http/1.0-request HTTP/1.0\r\n\r\n";
+data = () => "GET /http/1.0-request HTTP/1.0\r\n\r\n";
 function check10(aData) {
   let iter = LineIterator(aData);
 
@@ -269,71 +299,64 @@ function check10(aData) {
     "Version: 1.0",
     "Scheme:  http",
     "Host:    localhost",
-    "Port:    4444",
+    `Port:    ${PORT}`,
   ];
 
   expectLines(iter, body);
 }
-test = new RawTest("localhost", PORT, data, check10);
-tests.push(test);
+tests.push([data, check10]);
 
 
 
 
-data = "GET /http/1.1-request HTTP/1.1\r\n" + "\r\n";
-test = new RawTest("localhost", PORT, data, check400);
-tests.push(test);
+data = () => "GET /http/1.1-request HTTP/1.1\r\n" + "\r\n";
+tests.push([data, check400]);
 
 
 
-data =
+data = () =>
   
   "GET /http/1.1-request HTTP/1.1\r\n" + "Host: not-localhost\r\n" + "\r\n";
-test = new RawTest("localhost", PORT, data, check400);
-tests.push(test);
+tests.push([data, check400]);
 
 
 
-data =
+data = () =>
   "GET /http/1.1-request HTTP/1.1\r\n" +
-  "Host: not-localhost:4444\r\n" +
+  `Host: not-localhost:${PORT}\r\n` +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check400);
-tests.push(test);
+tests.push([data, check400]);
 
 
 
+data = () =>
+  
+  "GET /http/1.1-request HTTP/1.1\r\n" + "Host: 127.0.0.1\r\n" + "\r\n";
+tests.push([data, check400]);
 
-data = "GET /http/1.1-request HTTP/1.1\r\n" + "Host: 127.0.0.1\r\n" + "\r\n";
-test = new RawTest("localhost", PORT, data, check400);
-tests.push(test);
 
 
-
-data =
+data = () =>
   "GET http://127.0.0.1/http/1.1-request HTTP/1.1\r\n" +
   "Host: 127.0.0.1\r\n" +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check400);
-tests.push(test);
+tests.push([data, check400]);
 
 
 
-data =
+data = () =>
   "GET http://localhost:31337/http/1.1-request HTTP/1.1\r\n" +
   "Host: localhost:31337\r\n" +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check400);
-tests.push(test);
+tests.push([data, check400]);
 
 
 
-data =
-  "GET https://localhost:4444/http/1.1-request HTTP/1.1\r\n" +
-  "Host: localhost:4444\r\n" +
+data = () =>
+  `GET https://localhost:${PORT}/http/1.1-request HTTP/1.1\r\n` +
+  `Host: localhost:${PORT}\r\n` +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check400);
-tests.push(test);
+tests.push([data, check400]);
 
 
 
@@ -341,9 +364,11 @@ function http11goodHost(request, response) {
   writeDetails(request, response);
   response.setStatusLine("1.1", 200, "TEST PASSED");
 }
-data =
+data = () =>
   
-  "GET /http/1.1-good-host HTTP/1.1\r\n" + "Host: localhost:4444\r\n" + "\r\n";
+  "GET /http/1.1-good-host HTTP/1.1\r\n" +
+  `Host: localhost:${PORT}\r\n` +
+  "\r\n";
 function check11goodHost(aData) {
   let iter = LineIterator(aData);
 
@@ -360,13 +385,12 @@ function check11goodHost(aData) {
     "Version: 1.1",
     "Scheme:  http",
     "Host:    localhost",
-    "Port:    4444",
+    `Port:    ${PORT}`,
   ];
 
   expectLines(iter, body);
 }
-test = new RawTest("localhost", PORT, data, check11goodHost);
-tests.push(test);
+tests.push([data, check11goodHost]);
 
 
 
@@ -374,9 +398,9 @@ function http11ipHost(request, response) {
   writeDetails(request, response);
   response.setStatusLine("1.1", 200, "TEST PASSED");
 }
-data =
+data = () =>
   
-  "GET /http/1.1-ip-host HTTP/1.1\r\n" + "Host: 127.0.0.1:4444\r\n" + "\r\n";
+  "GET /http/1.1-ip-host HTTP/1.1\r\n" + `Host: 127.0.0.1:${PORT}\r\n` + "\r\n";
 function check11ipHost(aData) {
   let iter = LineIterator(aData);
 
@@ -393,71 +417,66 @@ function check11ipHost(aData) {
     "Version: 1.1",
     "Scheme:  http",
     "Host:    127.0.0.1",
-    "Port:    4444",
+    `Port:    ${PORT}`,
   ];
 
   expectLines(iter, body);
 }
-test = new RawTest("localhost", PORT, data, check11ipHost);
-tests.push(test);
+tests.push([data, check11ipHost]);
 
 
 
 
 
-data =
-  "GET http://localhost:4444/http/1.1-good-host HTTP/1.1\r\n" +
-  "Host: localhost:4444\r\n" +
+data = () =>
+  `GET http://localhost:${PORT}/http/1.1-good-host HTTP/1.1\r\n` +
+  `Host: localhost:${PORT}\r\n` +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check11goodHost);
-tests.push(test);
+tests.push([data, check11goodHost]);
 
 
 
 
 
-data =
-  "GET http://localhost:4444/http/1.1-good-host HTTP/1.1\r\n" +
+data = () =>
+  `GET http://localhost:${PORT}/http/1.1-good-host HTTP/1.1\r\n` +
   "Host: localhost:1234\r\n" +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check11goodHost);
-tests.push(test);
+tests.push([data, check11goodHost]);
 
 
 
 
 
-data =
-  "GET http://localhost:4444/http/1.1-good-host HTTP/1.1\r\n" +
-  "Host: not-localhost:4444\r\n" +
+data = () =>
+  `GET http://localhost:${PORT}/http/1.1-good-host HTTP/1.1\r\n` +
+  `Host: not-localhost:${PORT}\r\n` +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check11goodHost);
-tests.push(test);
+tests.push([data, check11goodHost]);
 
 
 
 
 
-data =
-  "GET http://localhost:4444/http/1.1-good-host HTTP/1.1\r\n" +
+data = () =>
+  `GET http://localhost:${PORT}/http/1.1-good-host HTTP/1.1\r\n` +
   "Host: yippity-skippity\r\n" +
   "\r\n";
 function checkInaccurate(aData) {
   check11goodHost(aData);
 
   
-  srv.identity.setPrimary("http", "127.0.0.1", 4444);
+  srv.identity.setPrimary("http", "127.0.0.1", PORT);
 }
-test = new RawTest("localhost", PORT, data, checkInaccurate);
-tests.push(test);
+tests.push([data, checkInaccurate]);
 
 
 
 
 
-data =
+data = () =>
   "GET /http/1.0-request HTTP/1.0\r\n" +
-  "Host: not-localhost:4444\r\n" +
+  `Host: not-localhost:${PORT}\r\n` +
   "\r\n";
 function check10ip(aData) {
   let iter = LineIterator(aData);
@@ -475,13 +494,12 @@ function check10ip(aData) {
     "Version: 1.0",
     "Scheme:  http",
     "Host:    127.0.0.1",
-    "Port:    4444",
+    `Port:    ${PORT}`,
   ];
 
   expectLines(iter, body);
 }
-test = new RawTest("localhost", PORT, data, check10ip);
-tests.push(test);
+tests.push([data, check10ip]);
 
 
 
@@ -489,7 +507,7 @@ function http11goodHostWackyPort(request, response) {
   writeDetails(request, response);
   response.setStatusLine("1.1", 200, "TEST PASSED");
 }
-data =
+data = () =>
   "GET /http/1.1-good-host-wacky-port HTTP/1.1\r\n" +
   "Host: localhost\r\n" +
   "\r\n";
@@ -514,93 +532,83 @@ function check11goodHostWackyPort(aData) {
 
   expectLines(iter, body);
 }
-test = new RawTest("localhost", PORT, data, check11goodHostWackyPort);
-tests.push(test);
+tests.push([data, check11goodHostWackyPort]);
 
 
 
-data =
+data = () =>
   "GET /http/1.1-good-host-wacky-port HTTP/1.1\r\n" +
   "Host: localhost:\r\n" +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check11goodHostWackyPort);
-tests.push(test);
+tests.push([data, check11goodHostWackyPort]);
 
 
 
-data =
+data = () =>
   "GET http://localhost/http/1.1-good-host-wacky-port HTTP/1.1\r\n" +
   "Host: localhost\r\n" +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check11goodHostWackyPort);
-tests.push(test);
+tests.push([data, check11goodHostWackyPort]);
 
 
 
-data =
+data = () =>
   "GET http://localhost:/http/1.1-good-host-wacky-port HTTP/1.1\r\n" +
   "Host: localhost\r\n" +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check11goodHostWackyPort);
-tests.push(test);
+tests.push([data, check11goodHostWackyPort]);
 
 
 
-data =
+data = () =>
   "GET http://localhost:80/http/1.1-good-host-wacky-port HTTP/1.1\r\n" +
   "Host: who-cares\r\n" +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check11goodHostWackyPort);
-tests.push(test);
+tests.push([data, check11goodHostWackyPort]);
 
 
 
-data =
+data = () =>
   "GET is-this-the-real-life-is-this-just-fantasy HTTP/1.1\r\n" +
-  "Host: localhost:4444\r\n" +
+  `Host: localhost:${PORT}\r\n` +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check400);
-tests.push(test);
+tests.push([data, check400]);
 
 
 
+data = () =>
+  
+  "GET /http/1.1-request HTTP/1.1\r\n" + "Host: la la la\r\n" + "\r\n";
+tests.push([data, check400]);
 
-data = "GET /http/1.1-request HTTP/1.1\r\n" + "Host: la la la\r\n" + "\r\n";
-test = new RawTest("localhost", PORT, data, check400);
-tests.push(test);
 
 
-
-data =
-  "GET http://localhost:4444/http/1.1-good-host HTTP/1.1\r\n" +
+data = () =>
+  `GET http://localhost:${PORT}/http/1.1-good-host HTTP/1.1\r\n` +
   "Host: la la la\r\n" +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check11goodHost);
-tests.push(test);
+tests.push([data, check11goodHost]);
 
 
 
-data =
-  "GET http://localhost:4444/http/1.1-request HTTP/1.0\r\n" +
-  "Host: localhost:4444\r\n" +
+data = () =>
+  `GET http://localhost:${PORT}/http/1.1-request HTTP/1.0\r\n` +
+  `Host: localhost:${PORT}\r\n` +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check400);
-tests.push(test);
+tests.push([data, check400]);
 
 
 
-data =
-  "GET http://not-localhost:4444/http/1.1-request HTTP/1.1\r\n" +
-  "Host: not-localhost:4444\r\n" +
+data = () =>
+  `GET http://not-localhost:${PORT}/http/1.1-request HTTP/1.1\r\n` +
+  `Host: not-localhost:${PORT}\r\n` +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check400);
-tests.push(test);
+tests.push([data, check400]);
 
 
 
-data =
-  "GET http://not-localhost:4444/http/1.1-request HTTP/1.1\r\n" +
-  "Host: localhost:4444\r\n" +
+data = () =>
+  `GET http://not-localhost:${PORT}/http/1.1-request HTTP/1.1\r\n` +
+  `Host: localhost:${PORT}\r\n` +
   "\r\n";
-test = new RawTest("localhost", PORT, data, check400);
-tests.push(test);
+tests.push([data, check400]);
