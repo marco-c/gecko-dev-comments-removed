@@ -1,8 +1,8 @@
 <!DOCTYPE HTML>
 <html>
-
-
-
+<!--
+https://bugzilla.mozilla.org/show_bug.cgi?id=1192654
+-->
 <head>
   <title>Test for Bug 1192654 (nsWebBrowser vs. nonpersistable subdocuments)</title>
   <script src="chrome://mochikit/content/tests/SimpleTest/SimpleTest.js"></script>
@@ -13,19 +13,18 @@
 <p id="display"></p>
 <pre id="results"></pre>
 <div id="content">
-  
-
-
-
-
-
+  <!-- The outer iframe uses a data URI for simplicity; this would
+       also work if it were loaded from a support file by relative
+       URI.  The inner iframe (the one nsWebBrowserPersist traverses)
+       uses a data URI because data: is a non-persistable scheme and
+       thus triggers the bug.
+    -->
   <iframe src="data:text/html,<iframe%20src=%22data:text/plain,Example%22>"
 	  id="iframe"></iframe>
 </div>
 <pre id="test">
 <script class="testbody" type="text/javascript">
 const nameStem = "test_bug1192654_" + Date.now();
-const { Ci, Cc, Cu, Cr } = SpecialPowers;
 let iframe = document.getElementById("iframe");
 
 SimpleTest.waitForExplicitFinish();
