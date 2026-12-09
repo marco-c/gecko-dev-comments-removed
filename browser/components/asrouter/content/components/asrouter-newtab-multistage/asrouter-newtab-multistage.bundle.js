@@ -2986,7 +2986,7 @@ const SingleSelect = ({
     className: `tiles-single-select-section ${category} ${isCarousel ? "carousel" : ""}`,
     ref: scrollerRef
   }, external_React_default().createElement(Localized, {
-    text: content.tiles?.subtitle || content.subtitle
+    text: content.tiles?.legend || content.tiles?.subtitle || content.subtitle
   }, external_React_default().createElement("legend", {
     className: "sr-only"
   })), content.tiles.data.map(({
@@ -5849,6 +5849,9 @@ const tilePropType = prop_types_default().oneOfType([prop_types_default().exact(
   
   
   pill_nav_label: localizableThingPropTypes,
+  
+  
+  legend: localizableThingPropTypes,
   
   data: prop_types_default().oneOfType([singleSelectDataPropTypes, prop_types_default().arrayOf(singleSelectDataPropTypes)]),
   ...sharedContentTilesProps
