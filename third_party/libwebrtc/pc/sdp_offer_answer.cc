@@ -5942,10 +5942,10 @@ RTCError SdpOfferAnswerHandler::PushdownMediaDescription(
       (source == CS_LOCAL ? local_description() : remote_description());
   RTC_DCHECK(sdesc);
 
-  if (ConfiguredForMedia()) {
-    
-    ScopedOperationsBatcher batcher(context_->network_thread());
+  
+  ScopedOperationsBatcher batcher(context_->network_thread());
 
+  if (ConfiguredForMedia()) {
     
     
     UpdatePayloadTypeDemuxingState(source, bundle_groups_by_mid, batcher);
@@ -6065,11 +6065,6 @@ RTCError SdpOfferAnswerHandler::PushdownMediaDescription(
         }
       }
     }
-
-    RTCError error = batcher.Run();
-    if (!error.ok()) {
-      return error;
-    }
   }
   
   
@@ -6089,20 +6084,19 @@ RTCError SdpOfferAnswerHandler::PushdownMediaDescription(
             std::min(local_sctp_description->max_message_size(),
                      remote_sctp_description->max_message_size());
       }
-      RTCError error = pc_->StartSctpTransport(
+      
+      pc_->StartSctpTransport(
           {.local_port = local_sctp_description->port(),
            .remote_port = remote_sctp_description->port(),
            .max_message_size = max_message_size,
            .max_sctp_streams = max_sctp_streams_,
            .local_init = local_sctp_description->sctp_init(),
-           .remote_init = remote_sctp_description->sctp_init()});
-      if (!error.ok()) {
-        return error;
-      }
+           .remote_init = remote_sctp_description->sctp_init()},
+          batcher);
     }
   }
 
-  return RTCError::OK();
+  return batcher.Run();
 }
 
 RTCError SdpOfferAnswerHandler::PushdownTransportDescription(
@@ -6542,7 +6536,7 @@ SdpOfferAnswerHandler::GetMediaDescriptionOptionsForRejectedData(
 void SdpOfferAnswerHandler::UpdatePayloadTypeDemuxingState(
     ContentSource source,
     const flat_map<std::string, const ContentGroup*>& bundle_groups_by_mid,
-    ScopedOperationsBatcher& worker_tasks) {
+    ScopedOperationsBatcher& network_tasks) {
   TRACE_EVENT0("webrtc",
                "SdpOfferAnswerHandler::UpdatePayloadTypeDemuxingState");
   RTC_DCHECK_RUN_ON(signaling_thread());
@@ -6695,7 +6689,8 @@ void SdpOfferAnswerHandler::UpdatePayloadTypeDemuxingState(
     return;
   }
 
-  context_->network_thread()->BlockingCall([&]() {
+  network_tasks.Add([this, transports_to_update]() {
+    RTC_DCHECK_RUN_ON(network_thread());
     JsepTransportController* transport_controller =
         pc_->transport_controller_n();
     for (const auto& [mid, pt_demux_enabled] : transports_to_update) {
@@ -6727,7 +6722,7 @@ void SdpOfferAnswerHandler::UpdatePayloadTypeDemuxingState(
         
         
         
-        worker_tasks.Add(receive_channel->GetResetUnsignaledRecvStreamTask());
+        network_tasks.Add(receive_channel->GetResetUnsignaledRecvStreamTask());
       }
     }
   }

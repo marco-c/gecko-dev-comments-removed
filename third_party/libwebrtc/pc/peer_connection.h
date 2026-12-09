@@ -434,7 +434,8 @@ class PeerConnection : public PeerConnectionInternal,
   
   
   
-  RTCError StartSctpTransport(const SctpOptions& options) override;
+  void StartSctpTransport(const SctpOptions& options,
+                          ScopedOperationsBatcher& network_tasks) override;
 
   
   

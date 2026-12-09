@@ -43,6 +43,7 @@
 #include "pc/peer_connection_message_handler.h"
 #include "pc/rtp_transceiver.h"
 #include "pc/rtp_transmission_manager.h"
+#include "pc/scoped_operations_batcher.h"
 #include "pc/session_description.h"
 #include "pc/transport_stats.h"
 #include "pc/usage_pattern.h"
@@ -136,7 +137,9 @@ class PeerConnectionSdpMethods {
   
   
   
-  virtual RTCError StartSctpTransport(const SctpOptions& options) = 0;
+  
+  virtual void StartSctpTransport(const SctpOptions& options,
+                                  ScopedOperationsBatcher& network_tasks) = 0;
 
   
   virtual void AddRemoteCandidate(absl::string_view mid,
