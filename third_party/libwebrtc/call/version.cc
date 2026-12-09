@@ -13,7 +13,7 @@
 namespace webrtc {
 
 
-const char* const kSourceTimestamp = "WebRTC source stamp 2026-11-12T04:07:42";
+const char* const kSourceTimestamp = "WebRTC source stamp 2026-11-13T04:06:24";
 
 void LoadWebRTCVersionInRegister() {
   
