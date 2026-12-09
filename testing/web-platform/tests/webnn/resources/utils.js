@@ -333,6 +333,26 @@ const getBitwise = (value, dataType) => {
 
 
 
+const roundToDataType = (value, dataType) => {
+  if (dataType === 'float32') {
+    return Math.fround(value);
+  } else if (dataType === 'float16') {
+    return Float16Array.of(value)[0];
+  }
+  throw new AssertionError(`Data type ${dataType} is not supported`);
+};
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -359,6 +379,19 @@ const assert_array_approx_equals_ulp = (actual, expected, nulp, dataType, descri
             `assert_array_approx_equals_ulp: ${description} NaN classification ` +
                 `differs at index ${i}`);
         continue;
+      }
+      if (kFloatTypes.includes(dataType)) {
+        
+        
+        
+        
+        
+        assert_equals(
+            Number.isFinite(actualValue),
+            Number.isFinite(roundToDataType(expected[i], dataType)),
+            `assert_array_approx_equals_ulp: ${description} actual ` +
+                `${actualValue} and expected ${expected[i]} differ in ` +
+                `finite/infinite classification at index ${i}`);
       }
       let distance = ulpDistance(actual[i], expected[i], dataType);
 
@@ -450,12 +483,17 @@ function float16AsUint16ToNumber(uint16) {
 
 
 
+
 const doAssert =
     (operatorName, actual, expected, metricType, toleranceValue, dataType) => {
       const description = `test ${operatorName} ${dataType}`;
       if (typeof expected === 'number') {
         expected = [expected];
-        actual = [actual];
+        
+        
+        if (typeof actual === 'number') {
+          actual = [actual];
+        }
       }
       if (metricType === 'ULP') {
         assert_array_approx_equals_ulp(
