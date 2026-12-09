@@ -11,12 +11,12 @@
 #ifndef MODULES_DESKTOP_CAPTURE_LINUX_WAYLAND_SCREENCAST_STREAM_UTILS_H_
 #define MODULES_DESKTOP_CAPTURE_LINUX_WAYLAND_SCREENCAST_STREAM_UTILS_H_
 
+#include <spa/pod/builder.h>
 #include <stdint.h>
 
 #include <vector>
 
 struct spa_pod;
-struct spa_pod_builder;
 struct spa_rectangle;
 struct spa_fraction;
 
@@ -30,10 +30,48 @@ class EglDrmDevice;
 
 
 
+
+class SpaPodDynamicBuilder {
+ public:
+  SpaPodDynamicBuilder();
+  ~SpaPodDynamicBuilder();
+
+  SpaPodDynamicBuilder(const SpaPodDynamicBuilder&) = delete;
+  SpaPodDynamicBuilder& operator=(const SpaPodDynamicBuilder&) = delete;
+
+  spa_pod_builder* get() { return &builder_; }
+
+ private:
+  static int OnOverflow(void* data, uint32_t size);
+
+  static constexpr uint32_t kInitialBufferSize = 4096;
+  static constexpr uint32_t kExtendSize = 4096;
+  uint8_t initial_buffer_[kInitialBufferSize] = {};
+  spa_pod_builder builder_ = {};
+  spa_pod_builder_callbacks callbacks_ = {};
+};
+
+
+
+
+
+
+
+
+
 void BuildBaseFormatParams(spa_pod_builder* builder,
                            uint32_t format,
                            const struct spa_rectangle* resolution,
-                           const struct spa_fraction* frame_rate);
+                           const struct spa_fraction* frame_rate,
+                           bool exact_max_frame_rate = false);
+
+
+
+
+
+
+
+
 
 
 
@@ -44,7 +82,16 @@ void BuildBaseFormatParams(spa_pod_builder* builder,
 void BuildBaseFormat(spa_pod_builder* builder,
                      const struct spa_rectangle* resolution,
                      const struct spa_fraction* frame_rate,
-                     std::vector<const spa_pod*>& params);
+                     std::vector<const spa_pod*>& params,
+                     bool include_exact_max_frame_rate = true);
+
+
+
+
+
+
+
+
 
 
 
@@ -56,7 +103,8 @@ void BuildFullFormat(spa_pod_builder* builder,
                      EglDrmDevice* render_device,
                      const struct spa_rectangle* resolution,
                      const struct spa_fraction* frame_rate,
-                     std::vector<const spa_pod*>& params);
+                     std::vector<const spa_pod*>& params,
+                     bool include_exact_max_frame_rate = true);
 
 }  
 
