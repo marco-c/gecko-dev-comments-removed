@@ -78,8 +78,6 @@ struct ImportValues;
                         HandleObject importObj,
                         MutableHandle<WasmInstanceObject*> instanceObj);
 
-struct ImportValues;
-
 
 
 
@@ -209,6 +207,7 @@ class WasmGlobalObject : public NativeObject {
   wasm::ValType type() const;
   const wasm::HeapPtrVal& val() const;
   void setVal(wasm::HandleVal value);
+  const wasm::Val::Cell& cell() const;
   void* addressOfCell() const;
 };
 

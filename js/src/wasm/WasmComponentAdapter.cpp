@@ -30,6 +30,7 @@ using namespace js;
 using namespace js::wasm;
 
 
+
 static constexpr uint32_t SelfInstanceGlobalIndex = 0;
 
 namespace {
@@ -42,6 +43,48 @@ using Local = TypedIndex<LocalTag>;
 
 using LocalRange = OffsetsRange<uint32_t>;
 using LocalRangeVector = Vector<LocalRange, 8, SystemAllocPolicy>;
+
+
+
+
+class ValueLoc {
+  LocalRange flat_;
+  mozilla::Maybe<Local> pointerLocal_;
+  uint32_t pointerOffset_ = 0;
+
+ public:
+  static ValueLoc flat(const LocalRange& locals) {
+    ValueLoc loc;
+    loc.flat_ = locals;
+    return loc;
+  }
+  static ValueLoc memory(Local pointerLocal, uint32_t pointerOffset) {
+    ValueLoc loc;
+    loc.pointerLocal_.emplace(pointerLocal);
+    loc.pointerOffset_ = pointerOffset;
+    return loc;
+  }
+
+  bool inMemory() const { return pointerLocal_.isSome(); }
+  const LocalRange& flatLocals() const {
+    MOZ_ASSERT(!inMemory());
+    return flat_;
+  }
+  Local pointerLocal() const {
+    MOZ_ASSERT(inMemory());
+    return *pointerLocal_;
+  }
+  uint32_t pointerOffset() const {
+    MOZ_ASSERT(inMemory());
+    return pointerOffset_;
+  }
+
+  
+  ValueLoc i32At(uint32_t index) const {
+    return inMemory() ? memory(*pointerLocal_, pointerOffset_ + 4 * index)
+                      : flat(LocalRange(flat_.start + index, 1));
+  }
+};
 
 }  
 
@@ -63,6 +106,7 @@ static bool IsSupportedAdapterType(const ComponentType& type) {
     case ComponentTypeKind::U32:
     case ComponentTypeKind::S64:
     case ComponentTypeKind::U64:
+    case ComponentTypeKind::String:
       return true;
     default:
       return false;
@@ -74,7 +118,6 @@ static bool IsSupportedAdapterType(const ComponentType& type) {
     JSContext* cx, const ComponentFuncType& funcType,
     const FlattenedFuncType& flattenedFuncType) {
   bool supported = !flattenedFuncType.paramsInMemory &&
-                   !flattenedFuncType.resultsInMemory &&
                    (funcType.resultType.isNothing() ||
                     IsSupportedAdapterType(*funcType.resultType));
   for (const ComponentType& type : funcType.paramTypes) {
@@ -85,6 +128,41 @@ static bool IsSupportedAdapterType(const ComponentType& type) {
     return false;
   }
   return true;
+}
+
+
+struct ScalarMemoryOps {
+  Op load;
+  Op store;
+  uint32_t alignLog2;
+  ValType flatType;
+};
+
+static ScalarMemoryOps GetScalarMemoryOps(ComponentTypeKind kind) {
+  switch (kind) {
+    case ComponentTypeKind::Bool:
+    case ComponentTypeKind::U8:
+      return {Op::I32Load8U, Op::I32Store8, 0, ValType::I32};
+    case ComponentTypeKind::S8:
+      return {Op::I32Load8S, Op::I32Store8, 0, ValType::I32};
+    case ComponentTypeKind::U16:
+      return {Op::I32Load16U, Op::I32Store16, 1, ValType::I32};
+    case ComponentTypeKind::S16:
+      return {Op::I32Load16S, Op::I32Store16, 1, ValType::I32};
+    case ComponentTypeKind::S32:
+    case ComponentTypeKind::U32:
+    case ComponentTypeKind::Char:
+      return {Op::I32Load, Op::I32Store, 2, ValType::I32};
+    case ComponentTypeKind::S64:
+    case ComponentTypeKind::U64:
+      return {Op::I64Load, Op::I64Store, 3, ValType::I64};
+    case ComponentTypeKind::F32:
+      return {Op::F32Load, Op::F32Store, 2, ValType::F32};
+    case ComponentTypeKind::F64:
+      return {Op::F64Load, Op::F64Store, 3, ValType::F64};
+    default:
+      MOZ_CRASH("not a scalar type");
+  }
 }
 
 
@@ -107,6 +185,7 @@ class MOZ_STACK_CLASS AdapterBuilder {
   MutableCodeMetadata codeMeta_;
   Rooted<ImportValues> imports_;
   uint32_t adapterFuncIndex_ = UINT32_MAX;
+  uint32_t liftCallEnteredGuestGlobal_ = UINT32_MAX;
   uint32_t numParams_ = 0;
   ValTypeVector locals_;
   Bytes code_;
@@ -116,6 +195,11 @@ class MOZ_STACK_CLASS AdapterBuilder {
 
   
   bool startedAdapterFunc() const { return adapterFuncIndex_ != UINT32_MAX; }
+
+  
+  bool shouldRecordEnteredGuest() const {
+    return liftCallEnteredGuestGlobal_ != UINT32_MAX;
+  }
 
   Encoder& encoder() { return *encoder_; }
   void check(bool ok) {
@@ -132,6 +216,8 @@ class MOZ_STACK_CLASS AdapterBuilder {
   [[nodiscard]] bool init(Handle<WasmComponentInstanceObject*> instanceObj);
   [[nodiscard]] bool addSelfInstanceGlobal(
       Handle<WasmComponentInstanceObject*> instanceObj);
+  [[nodiscard]] bool addLiftCallEnteredGuestGlobal(
+      Handle<WasmComponentInstanceObject*> instanceObj);
 
   JSContext* cx() const { return cx_; }
 
@@ -143,6 +229,9 @@ class MOZ_STACK_CLASS AdapterBuilder {
   
   [[nodiscard]] bool importJSFunc(HandleObject func, ValTypeVector&& params,
                                   ValTypeVector&& results, uint32_t* funcIndex);
+
+  
+  [[nodiscard]] bool importMemory(Handle<WasmMemoryObject*> memory);
 
   
   [[nodiscard]] bool defineAdapterFunc(ValTypeVector&& params,
@@ -179,8 +268,20 @@ class MOZ_STACK_CLASS AdapterBuilder {
     op(Op::GlobalGet);
     varU32(index);
   }
+  void globalSet(uint32_t index) {
+    op(Op::GlobalSet);
+    varU32(index);
+  }
   
   void selfGet() { globalGet(SelfInstanceGlobalIndex); }
+  
+  void enterGuest() {
+    if (!shouldRecordEnteredGuest()) {
+      return;
+    }
+    i32Const(1);
+    globalSet(liftCallEnteredGuestGlobal_);
+  }
   void i32Const(int32_t value) {
     op(Op::I32Const);
     check(encoder().writeVarS32(value));
@@ -195,16 +296,55 @@ class MOZ_STACK_CLASS AdapterBuilder {
   }
 
   
+  void memoryAccess(Op opcode, uint32_t alignLog2, uint32_t offset) {
+    this->op(opcode);
+    varU32(alignLog2);
+    varU32(offset);
+  }
+
+  
   void block(Op op, mozilla::Maybe<ValType> result = mozilla::Nothing());
   
   void tryTableCatchAll(uint32_t depth,
                         mozilla::Maybe<ValType> result = mozilla::Nothing());
+  void br(uint32_t depth) {
+    op(Op::Br);
+    varU32(depth);
+  }
 
   
   
   
   
   void trap(AdapterTrap reason);
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  template <typename F>
+  void callGuest(uint32_t funcIndex, mozilla::Maybe<ValType> result,
+                 F emitArgs);
+
+  
+  void emitGetScalar(const ScalarMemoryOps& ops, const ValueLoc& loc);
+  void emitSetScalar(const ScalarMemoryOps& ops, const ValueLoc& loc);
+  
+  void emitGetI32(const ValueLoc& loc, uint32_t index);
+  void emitSetI32(const ValueLoc& loc, uint32_t index);
+
+  
+  void emitCheckPointer(const ComponentType& type, Local ptr);
 };
 
 }  
@@ -228,19 +368,35 @@ bool AdapterBuilder::init(Handle<WasmComponentInstanceObject*> instanceObj) {
   if (!addSelfInstanceGlobal(instanceObj)) {
     return false;
   }
+
   return true;
 }
 
 bool AdapterBuilder::addSelfInstanceGlobal(
     Handle<WasmComponentInstanceObject*> instanceObj) {
-  MOZ_ASSERT(codeMeta_->globals.length() == SelfInstanceGlobalIndex);
+  MOZ_RELEASE_ASSERT(codeMeta_->globals.length() == SelfInstanceGlobalIndex);
   GlobalType selfType(ValType(RefType::extern_()), false);
   Rooted<Val> self(cx_, Val(ValType(RefType::extern_()),
                             AnyRef::fromJSObject(*instanceObj)));
-  if (!codeMeta_->globals.append(GlobalDesc(selfType, 0)) ||
-      !moduleMeta_->imports.emplaceBack(CacheableName(), CacheableName(),
-                                        DefinitionKind::Global) ||
-      !imports_.get().globalValues.append(self.get())) {
+  if (!moduleMeta_->addImportedGlobal(selfType, CacheableName(),
+                                      CacheableName()) ||
+      !imports_.get().appendGlobal(self)) {
+    ReportOutOfMemory(cx_);
+    return false;
+  }
+
+  return true;
+}
+
+bool AdapterBuilder::addLiftCallEnteredGuestGlobal(
+    Handle<WasmComponentInstanceObject*> instanceObj) {
+  Rooted<WasmGlobalObject*> enteredGuest(
+      cx_, instanceObj->instance().liftCallEnteredGuestGlobal());
+  liftCallEnteredGuestGlobal_ = codeMeta_->globals.length();
+  if (!moduleMeta_->addImportedGlobal(
+          GlobalType(ValType::I32, true), CacheableName(),
+          CacheableName()) ||
+      !imports_.get().appendGlobal(enteredGuest)) {
     ReportOutOfMemory(cx_);
     return false;
   }
@@ -282,6 +438,20 @@ bool AdapterBuilder::importJSFunc(HandleObject func, ValTypeVector&& params,
   if (!moduleMeta_->addImportedFunc(std::move(params), std::move(results),
                                     CacheableName(), CacheableName()) ||
       !imports_.get().funcs.append(func)) {
+    ReportOutOfMemory(cx_);
+    return false;
+  }
+  return true;
+}
+
+bool AdapterBuilder::importMemory(Handle<WasmMemoryObject*> memory) {
+  MOZ_ASSERT(codeMeta_->memories.empty());
+  MOZ_ASSERT(memory->addressType() == AddressType::I32 && !memory->isShared());
+  Limits limits(0, mozilla::Nothing(), Shareable::False,
+                memory->pageSize());
+  if (!moduleMeta_->addImportedMemory(limits, CacheableName(),
+                                      CacheableName()) ||
+      !imports_.get().memories.append(memory)) {
     ReportOutOfMemory(cx_);
     return false;
   }
@@ -421,6 +591,66 @@ void AdapterBuilder::trap(AdapterTrap reason) {
   op(Op::Unreachable);
 }
 
+template <typename F>
+void AdapterBuilder::callGuest(uint32_t funcIndex,
+                               mozilla::Maybe<ValType> result, F emitArgs) {
+  enterGuest();
+  block(Op::Block, result);
+  {
+    block(Op::Block);
+    {
+      tryTableCatchAll(0, result);
+      {
+        emitArgs();
+        call(funcIndex);
+      }
+      end();
+      br(1);
+    }
+    end();
+    trap(AdapterTrap::UncaughtException);
+  }
+  end();
+}
+
+void AdapterBuilder::emitGetScalar(const ScalarMemoryOps& ops,
+                                   const ValueLoc& loc) {
+  if (!loc.inMemory()) {
+    localGet(Local(loc.flatLocals().start));
+    return;
+  }
+  localGet(loc.pointerLocal());
+  memoryAccess(ops.load, ops.alignLog2, loc.pointerOffset());
+}
+
+void AdapterBuilder::emitSetScalar(const ScalarMemoryOps& ops,
+                                   const ValueLoc& loc) {
+  if (!loc.inMemory()) {
+    localSet(Local(loc.flatLocals().start));
+    return;
+  }
+  Local value = addLocal(ops.flatType);
+  localSet(value);
+  localGet(loc.pointerLocal());
+  localGet(value);
+  memoryAccess(ops.store, ops.alignLog2, loc.pointerOffset());
+}
+
+void AdapterBuilder::emitGetI32(const ValueLoc& loc, uint32_t index) {
+  emitGetScalar(GetScalarMemoryOps(ComponentTypeKind::U32), loc.i32At(index));
+}
+
+void AdapterBuilder::emitSetI32(const ValueLoc& loc, uint32_t index) {
+  emitSetScalar(GetScalarMemoryOps(ComponentTypeKind::U32), loc.i32At(index));
+}
+
+void AdapterBuilder::emitCheckPointer(const ComponentType& type, Local ptr) {
+  localGet(ptr);
+  i32Const(int32_t(CanonElemSize(type)));
+  i32Const(int32_t(CanonAlignment(type)));
+  callBuiltin(Id::ComponentCheckRange);
+}
+
 
 
 
@@ -430,13 +660,24 @@ namespace {
 
 
 class MOZ_STACK_CLASS LiftLowerBuilder : public AdapterBuilder {
+  ComponentStringEncoding stringEncoding_ = ComponentStringEncoding::UTF8;
+  
+  uint32_t realloc_ = UINT32_MAX;
+
  public:
-  explicit LiftLowerBuilder(JSContext* cx) : AdapterBuilder(cx) {}
+  LiftLowerBuilder(JSContext* cx) : AdapterBuilder(cx) {}
 
   
   
-  [[nodiscard]] bool emitLiftAdapter(const ComponentLiftedFuncDesc& liftedFunc,
-                                     uint32_t calleeIndex);
+  [[nodiscard]] bool importCanonOpts(
+      const ComponentCanonOptValues& opts,
+      mozilla::Maybe<uint32_t>* postReturnFuncIndex);
+
+  
+  
+  [[nodiscard]] bool emitLiftAdapter(
+      const ComponentLiftedFuncDesc& liftedFunc, uint32_t calleeIndex,
+      mozilla::Maybe<uint32_t> postReturnFuncIndex);
 
   
   
@@ -448,19 +689,47 @@ class MOZ_STACK_CLASS LiftLowerBuilder : public AdapterBuilder {
   
   
   void emitToComponentValue(const ComponentType& type, Local jsValue,
-                            const LocalRange& dest);
+                            const ValueLoc& loc);
   
   
-  void emitToJSValue(const ComponentType& type, const LocalRange& src);
+  void emitToJSValue(const ComponentType& type, const ValueLoc& loc);
 
   
   
   void emitWrapInteger(ComponentTypeKind kind);
+
+  
+  
+  
+  
+  
+  template <typename F>
+  void emitRealloc(F emitOld, int32_t alignment, Local newSize, Local ptr);
+
+  void emitToComponentValueString(Local jsValue, const ValueLoc& loc);
+  void emitToJSValueString(const ValueLoc& loc);
 };
 
 }  
 
-
+bool LiftLowerBuilder::importCanonOpts(
+    const ComponentCanonOptValues& opts,
+    mozilla::Maybe<uint32_t>* postReturnFuncIndex) {
+  stringEncoding_ = opts.stringEncoding;
+  postReturnFuncIndex->reset();
+  if ((opts.memory && !importMemory(opts.memory)) ||
+      (opts.realloc && !importWasmFunc(opts.realloc, &realloc_))) {
+    return false;
+  }
+  if (opts.postReturn) {
+    uint32_t index;
+    if (!importWasmFunc(opts.postReturn, &index)) {
+      return false;
+    }
+    *postReturnFuncIndex = mozilla::Some(index);
+  }
+  return true;
+}
 
 
 
@@ -479,7 +748,8 @@ class MOZ_STACK_CLASS LiftLowerBuilder : public AdapterBuilder {
 
 
 bool LiftLowerBuilder::emitLiftAdapter(
-    const ComponentLiftedFuncDesc& liftedFunc, uint32_t calleeIndex) {
+    const ComponentLiftedFuncDesc& liftedFunc, uint32_t calleeIndex,
+    mozilla::Maybe<uint32_t> postReturnFuncIndex) {
   
   const ComponentFuncType& funcType = liftedFunc.funcTypeDef().asFunc();
   mozilla::Span<const ComponentType> componentParams = funcType.paramTypes;
@@ -491,59 +761,58 @@ bool LiftLowerBuilder::emitLiftAdapter(
   mozilla::Span<const ValType> coreParams = coreFuncType.args();
 
   
-  LocalRangeVector coreParamsForComponentParam;
-  if (!coreParamsForComponentParam.reserve(componentParams.Length())) {
-    return false;
-  }
-
   
-  
+  LocalRange coreArgs = addLocalSpan(coreParams);
   for (uint32_t componentParamIndex = 0;
        componentParamIndex < componentParams.Length(); componentParamIndex++) {
-    const ComponentType& componentParamType =
-        funcType.paramTypes[componentParamIndex];
-    ValTypeRange coreParamTypes =
+    ValTypeRange coreParamRange =
         flattenedFuncType.paramsToFlatParams[componentParamIndex];
-    coreParamsForComponentParam.infallibleAppend(
-        addLocalSpan(coreParamTypes.toSpan(coreParams)));
-
-    emitToComponentValue(componentParamType, Local(componentParamIndex),
-                         coreParamsForComponentParam[componentParamIndex]);
+    emitToComponentValue(
+        componentParams[componentParamIndex], Local(componentParamIndex),
+        ValueLoc::flat(LocalRange(coreArgs.start + coreParamRange.start,
+                                  coreParamRange.size())));
   }
 
   
-  LocalRange flatResult;
-  mozilla::Maybe<ValType> flatResultType;
+  bool useRetPtr = flattenedFuncType.resultsInMemory;
+  mozilla::Maybe<ValType> calleeResultType;
+  Local calleeResult;
+  if (!coreFuncType.results().empty()) {
+    calleeResultType.emplace(coreFuncType.result(0));
+    calleeResult = addLocal(*calleeResultType);
+  }
+
+  callGuest(calleeIndex, calleeResultType, [&]() { localGetRange(coreArgs); });
+  if (calleeResultType) {
+    localSet(calleeResult);
+  }
+
+  Local jsResult;
   if (funcType.resultType) {
-    flatResultType = mozilla::Some(coreFuncType.result(0));
-    flatResult = LocalRange(addLocal(*flatResultType).index, 1);
+    ValueLoc loc = useRetPtr
+                       ? ValueLoc::memory(calleeResult, 0)
+                       : ValueLoc::flat(LocalRange(calleeResult.index, 1));
+    jsResult = addExternRefLocal();
+    if (useRetPtr) {
+      emitCheckPointer(*funcType.resultType, calleeResult);
+    }
+    emitToJSValue(*funcType.resultType, loc);
+    localSet(jsResult);
   }
 
-  block(Op::Block);
-  {
-    tryTableCatchAll(0, flatResultType);
-    {
-      
-      for (const LocalRange& locals : coreParamsForComponentParam) {
-        localGetRange(locals);
+  if (postReturnFuncIndex) {
+    callGuest(*postReturnFuncIndex, mozilla::Nothing(), [&]() {
+      if (calleeResultType) {
+        localGet(calleeResult);
       }
-      call(calleeIndex);
-    }
-    end();
-
-    if (funcType.resultType) {
-      
-      localSet(Local(flatResult.start));
-      
-      emitToJSValue(*funcType.resultType, flatResult);
-    }
-    
-    op(Op::Return);
+    });
   }
-  end();
-  trap(AdapterTrap::UncaughtException);
+  if (funcType.resultType) {
+    localGet(jsResult);
+  }
   return true;
 }
+
 
 
 
@@ -595,18 +864,28 @@ bool LiftLowerBuilder::emitLowerAdapter(
     
     Local jsParam = addExternRefLocal();
     jsParams.infallibleAppend(jsParam);
-    emitToJSValue(componentParamType, flat);
+    emitToJSValue(componentParamType, ValueLoc::flat(flat));
     localSet(jsParam);
   }
 
   
-  LocalRange flatResult;
+  
+  bool useRetPtr = flattenedFuncType.resultsInMemory;
+  MOZ_ASSERT_IF(useRetPtr, coreFuncType.args().length() == nextCoreParam + 1);
+  Local retPtr(nextCoreParam);
+
+  
   mozilla::Maybe<ValType> flatResultType;
+  if (!coreFuncType.results().empty()) {
+    flatResultType.emplace(coreFuncType.result(0));
+  }
   Local jsResult;
+  Local flatResult;
   if (funcType.resultType) {
-    flatResultType = mozilla::Some(coreFuncType.result(0));
-    flatResult = LocalRange(addLocal(*flatResultType).index, 1);
     jsResult = addExternRefLocal();
+  }
+  if (flatResultType) {
+    flatResult = addLocal(*flatResultType);
   }
 
   block(Op::Block);
@@ -618,9 +897,17 @@ bool LiftLowerBuilder::emitLowerAdapter(
       }
       call(hostIndex);
       if (funcType.resultType) {
+        ValueLoc loc = useRetPtr
+                           ? ValueLoc::memory(retPtr, 0)
+                           : ValueLoc::flat(LocalRange(flatResult.index, 1));
         localSet(jsResult);
-        emitToComponentValue(*funcType.resultType, jsResult, flatResult);
-        localGet(Local(flatResult.start));
+        if (useRetPtr) {
+          emitCheckPointer(*funcType.resultType, retPtr);
+        }
+        emitToComponentValue(*funcType.resultType, jsResult, loc);
+      }
+      if (flatResultType) {
+        localGet(flatResult);
       }
     }
     end();
@@ -656,80 +943,310 @@ void LiftLowerBuilder::emitWrapInteger(ComponentTypeKind kind) {
 
 void LiftLowerBuilder::emitToComponentValue(const ComponentType& type,
                                             Local jsValue,
-                                            const LocalRange& dest) {
+                                            const ValueLoc& loc) {
   ComponentTypeKind kind = type.kind();
-  localGet(jsValue);
   switch (kind) {
     case ComponentTypeKind::Bool:
+      localGet(jsValue);
       callBuiltin(Id::ComponentJSValueToBool);
-      break;
+      emitSetScalar(GetScalarMemoryOps(kind), loc);
+      return;
     case ComponentTypeKind::S64:
     case ComponentTypeKind::U64:
+      localGet(jsValue);
       callBuiltin(Id::ComponentJSValueToInt64);
-      break;
+      emitSetScalar(GetScalarMemoryOps(kind), loc);
+      return;
     case ComponentTypeKind::F32:
     case ComponentTypeKind::F64:
+      localGet(jsValue);
       callBuiltin(Id::ComponentJSValueToFloat);
       if (kind == ComponentTypeKind::F32) {
         op(Op::F32DemoteF64);
       }
-      break;
+      emitSetScalar(GetScalarMemoryOps(kind), loc);
+      return;
     case ComponentTypeKind::Char:
+      localGet(jsValue);
       callBuiltin(Id::ComponentJSValueToChar);
-      break;
+      emitSetScalar(GetScalarMemoryOps(kind), loc);
+      return;
+    case ComponentTypeKind::String:
+      emitToComponentValueString(jsValue, loc);
+      return;
     case ComponentTypeKind::S8:
     case ComponentTypeKind::U8:
     case ComponentTypeKind::S16:
     case ComponentTypeKind::U16:
     case ComponentTypeKind::S32:
     case ComponentTypeKind::U32:
+      localGet(jsValue);
       callBuiltin(Id::ComponentJSValueToInt32);
       emitWrapInteger(kind);
-      break;
+      emitSetScalar(GetScalarMemoryOps(kind), loc);
+      return;
     default:
       MOZ_CRASH("unexpected component type");
   }
-  localSet(Local(dest.start));
 }
 
 void LiftLowerBuilder::emitToJSValue(const ComponentType& type,
-                                     const LocalRange& src) {
+                                     const ValueLoc& loc) {
   ComponentTypeKind kind = type.kind();
-  localGet(Local(src.start));
   switch (kind) {
     case ComponentTypeKind::Bool:
+      emitGetScalar(GetScalarMemoryOps(kind), loc);
       callBuiltin(Id::ComponentBoolToJSValue);
-      break;
+      return;
     case ComponentTypeKind::S64:
+      emitGetScalar(GetScalarMemoryOps(kind), loc);
       callBuiltin(Id::ComponentS64ToJSValue);
-      break;
+      return;
     case ComponentTypeKind::U64:
+      emitGetScalar(GetScalarMemoryOps(kind), loc);
       callBuiltin(Id::ComponentU64ToJSValue);
-      break;
+      return;
     case ComponentTypeKind::U32:
+      emitGetScalar(GetScalarMemoryOps(kind), loc);
       callBuiltin(Id::ComponentU32ToJSValue);
-      break;
+      return;
     case ComponentTypeKind::F32:
+      emitGetScalar(GetScalarMemoryOps(kind), loc);
       op(Op::F64PromoteF32);
       callBuiltin(Id::ComponentFloatToJSValue);
-      break;
+      return;
     case ComponentTypeKind::F64:
+      emitGetScalar(GetScalarMemoryOps(kind), loc);
       callBuiltin(Id::ComponentFloatToJSValue);
-      break;
+      return;
     case ComponentTypeKind::Char:
+      emitGetScalar(GetScalarMemoryOps(kind), loc);
       callBuiltin(Id::ComponentCharToJSValue);
-      break;
+      return;
+    case ComponentTypeKind::String:
+      emitToJSValueString(loc);
+      return;
     case ComponentTypeKind::S8:
     case ComponentTypeKind::U8:
     case ComponentTypeKind::S16:
     case ComponentTypeKind::U16:
     case ComponentTypeKind::S32:
+      emitGetScalar(GetScalarMemoryOps(kind), loc);
       emitWrapInteger(kind);
       callBuiltin(Id::ComponentS32ToJSValue);
-      break;
+      return;
     default:
       MOZ_CRASH("unexpected component type");
   }
+}
+
+template <typename F>
+void LiftLowerBuilder::emitRealloc(F emitOld, int32_t alignment, Local newSize,
+                                   Local ptr) {
+  MOZ_ASSERT(realloc_ != UINT32_MAX);
+  callGuest(realloc_, mozilla::Some(ValType::I32), [&]() {
+    emitOld();
+    i32Const(alignment);
+    localGet(newSize);
+  });
+  localSet(ptr);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+void LiftLowerBuilder::emitToComponentValueString(Local jsValue,
+                                                  const ValueLoc& loc) {
+  Local str = addExternRefLocal();
+  Local length = addLocal(ValType::I32);
+  Local ptr = addLocal(ValType::I32);
+  Local byteLength = addLocal(ValType::I32);
+
+  
+  localGet(jsValue);
+  callBuiltin(Id::ComponentJSValueToJSString);
+  localSet(str);
+
+  
+  localGet(str);
+  callBuiltin(Id::ComponentJSStringLength);
+  localSet(length);
+
+  
+  
+  
+  
+  switch (stringEncoding_) {
+    case ComponentStringEncoding::UTF8: {
+      
+      
+      Local asciiLength = addLocal(ValType::I32);
+      emitRealloc(
+          [&]() {
+            i32Const(0);
+            i32Const(0);
+          },
+          1, length, ptr);
+      localGet(str);
+      localGet(ptr);
+      localGet(length);
+      callBuiltin(Id::ComponentStoreStringWhileASCII);
+      localSet(asciiLength);
+      localGet(asciiLength);
+      localGet(length);
+      op(Op::I32Ne);
+      block(Op::If);
+      {
+        Local worstCase = addLocal(ValType::I32);
+        localGet(length);
+        i32Const(3);
+        op(Op::I32Mul);
+        localSet(worstCase);
+        ;
+        emitRealloc(
+            [&]() {
+              localGet(ptr);
+              localGet(length);
+            },
+            1, worstCase, ptr);
+        localGet(str);
+        localGet(ptr);
+        localGet(worstCase);
+        callBuiltin(Id::ComponentStoreStringUTF8);
+        localSet(byteLength);
+        localGet(worstCase);
+        localGet(byteLength);
+        op(Op::I32GtU);
+        block(Op::If);
+        {
+          emitRealloc(
+              [&]() {
+                localGet(ptr);
+                localGet(worstCase);
+              },
+              1, byteLength, ptr);
+          localGet(ptr);
+          localGet(byteLength);
+          i32Const(1);
+          callBuiltin(Id::ComponentCheckRange);
+        }
+        end();
+        localGet(byteLength);
+        localSet(length);
+      }
+      end();
+      break;
+    }
+    case ComponentStringEncoding::UTF16:
+      localGet(length);
+      i32Const(1);
+      op(Op::I32Shl);
+      localSet(byteLength);
+      emitRealloc(
+          [&]() {
+            i32Const(0);
+            i32Const(0);
+          },
+          2, byteLength, ptr);
+      localGet(str);
+      localGet(ptr);
+      localGet(length);
+      callBuiltin(Id::ComponentStoreStringUTF16);
+      break;
+    case ComponentStringEncoding::Latin1PlusUTF16: {
+      
+      
+      
+      Local latin1Length = addLocal(ValType::I32);
+      emitRealloc(
+          [&]() {
+            i32Const(0);
+            i32Const(0);
+          },
+          2, length, ptr);
+      localGet(str);
+      localGet(ptr);
+      localGet(length);
+      callBuiltin(Id::ComponentStoreStringWhileLatin1);
+      localSet(latin1Length);
+      localGet(latin1Length);
+      localGet(length);
+      op(Op::I32Ne);
+      block(Op::If);
+      {
+        localGet(length);
+        i32Const(1);
+        op(Op::I32Shl);
+        localSet(byteLength);
+        emitRealloc(
+            [&]() {
+              localGet(ptr);
+              localGet(length);
+            },
+            2, byteLength, ptr);
+        localGet(str);
+        localGet(ptr);
+        localGet(latin1Length);
+        callBuiltin(Id::ComponentStoreStringInflateLatin1ToUTF16);
+        localGet(length);
+        i32Const(int32_t(UTF16Tag));
+        op(Op::I32Or);
+        localSet(length);
+      }
+      end();
+      break;
+    }
+  }
+
+  
+  localGet(ptr);
+  emitSetI32(loc, 0);
+  localGet(length);
+  emitSetI32(loc, 1);
+}
+
+
+
+
+void LiftLowerBuilder::emitToJSValueString(const ValueLoc& loc) {
+  emitGetI32(loc, 0);
+  emitGetI32(loc, 1);
+  i32Const(int32_t(stringEncoding_));
+  callBuiltin(Id::ComponentStringToJSString);
 }
 
 
@@ -795,19 +1312,38 @@ static bool LiftedFunction(JSContext* cx, unsigned argc, Value* vp) {
     adapterArgs[i].set(args.get(i));
   }
 
-  if (!Call(cx, adapter, UndefinedHandleValue, adapterArgs, args.rval())) {
-    if (IsPendingTrap(cx)) {
-      instance.setTrapped();
-    }
-    return false;
+  
+  
+  
+  
+  
+  
+  
+  bool outerEnteredGuest = instance.liftCallEnteredGuest();
+  instance.setLiftCallEnteredGuest(false);
+  auto restoreEnteredGuest = mozilla::MakeScopeExit(
+      [&] { instance.setLiftCallEnteredGuest(outerEnteredGuest); });
+
+  
+  
+  if (Call(cx, adapter, UndefinedHandleValue, adapterArgs, args.rval())) {
+    return true;
   }
-  return true;
+
+  
+  
+  if (IsPendingTrap(cx) || instance.liftCallEnteredGuest()) {
+    instance.setTrapped();
+  }
+
+  return false;
 }
 
 bool wasm::CreateLiftedFunction(
     JSContext* cx, Handle<WasmComponentInstanceObject*> instanceObj,
     const ComponentLiftedFuncDesc& liftedFunc, HandleFunction callee,
-    Handle<JSAtom*> name, MutableHandleFunction result) {
+    const ComponentCanonOptValues& opts, Handle<JSAtom*> name,
+    MutableHandleFunction result) {
   const ComponentFuncType& funcType = liftedFunc.funcTypeDef().asFunc();
   if (!CheckSupportedAdapterFuncType(cx, funcType,
                                      liftedFunc.coreFlattenedFuncType())) {
@@ -825,9 +1361,13 @@ bool wasm::CreateLiftedFunction(
   RootedFunction adapter(cx);
   LiftLowerBuilder b(cx);
   uint32_t calleeIndex;
-  if (!b.init(instanceObj) || !b.importWasmFunc(callee, &calleeIndex) ||
+  mozilla::Maybe<uint32_t> postReturnFuncIndex;
+  if (!b.init(instanceObj) || !b.addLiftCallEnteredGuestGlobal(instanceObj) ||
+      !b.importWasmFunc(callee, &calleeIndex) ||
+      !b.importCanonOpts(opts, &postReturnFuncIndex) ||
       !b.defineAdapterFunc(std::move(params), std::move(results)) ||
-      !b.emitLiftAdapter(liftedFunc, calleeIndex) || !b.finish(&adapter)) {
+      !b.emitLiftAdapter(liftedFunc, calleeIndex, postReturnFuncIndex) ||
+      !b.finish(&adapter)) {
     ReportOutOfMemory(cx);
     return false;
   }
@@ -852,7 +1392,7 @@ bool wasm::CreateLoweredFunction(
     JSContext* cx, Handle<WasmComponentInstanceObject*> instanceObj,
     const ComponentFuncType& funcType,
     const ComponentLoweredFuncDesc& loweredFunc, HandleObject hostCallable,
-    MutableHandleFunction result) {
+    const ComponentCanonOptValues& opts, MutableHandleFunction result) {
   if (!CheckSupportedAdapterFuncType(cx, funcType,
                                      loweredFunc.coreFlattenedFuncType)) {
     return false;
@@ -869,9 +1409,11 @@ bool wasm::CreateLoweredFunction(
 
   LiftLowerBuilder b(cx);
   uint32_t hostIndex;
+  mozilla::Maybe<uint32_t> postReturnFuncIndex;
   if (!b.init(instanceObj) ||
       !b.importJSFunc(hostCallable, std::move(hostParams),
                       std::move(hostResults), &hostIndex) ||
+      !b.importCanonOpts(opts, &postReturnFuncIndex) ||
       !b.defineAdapterFuncWithType(
           *loweredFunc.coreFlattenedFuncType.coreFuncTypeDef) ||
       !b.emitLowerAdapter(funcType, loweredFunc, hostIndex) ||
@@ -879,7 +1421,7 @@ bool wasm::CreateLoweredFunction(
     ReportOutOfMemory(cx);
     return false;
   }
-
+  MOZ_ASSERT(!postReturnFuncIndex);
   return true;
 }
 
