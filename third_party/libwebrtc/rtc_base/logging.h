@@ -291,13 +291,6 @@ struct LogMetadataErr {
   int err;
 };
 
-#ifdef WEBRTC_ANDROID
-struct LogMetadataTag {
-  LoggingSeverity severity;
-  const char* tag;
-};
-#endif
-
 enum class LogArgType : int8_t {
   kEnd = 0,
   kInt,
@@ -314,11 +307,6 @@ enum class LogArgType : int8_t {
   kVoidP,
   kLogMetadata,
   kLogMetadataErr,
-#ifdef WEBRTC_ANDROID
-  kLogMetadataTag,
-#else
-  kReserved,
-#endif
   kStdStringView,  
 };
 
@@ -457,13 +445,6 @@ inline decltype(MakeVal(std::declval<std::underlying_type_t<T>>())) MakeVal(
   return {static_cast<std::underlying_type_t<T>>(x)};
 }
 
-#ifdef WEBRTC_ANDROID
-inline Val<LogArgType::kLogMetadataTag, LogMetadataTag> MakeVal(
-    const LogMetadataTag& x) {
-  return {x};
-}
-#endif
-
 #if RTC_LOG_ENABLED()
 
 
@@ -573,14 +554,13 @@ class LogMessage {
              LoggingSeverity sev,
              LogErrorContext err_ctx,
              int err);
-#if defined(WEBRTC_ANDROID)
-  LogMessage(const char* file, int line, LoggingSeverity sev, const char* tag);
-#endif
   ~LogMessage();
 
   LogMessage(const LogMessage&) = delete;
   LogMessage& operator=(const LogMessage&) = delete;
 
+  
+  
   void AddTag(const char* tag);
   StringBuilder& stream();
   
@@ -595,22 +575,10 @@ class LogMessage {
   
   
   static uint32_t WallClockStartTime();
-  
-  
-  
-  [[deprecated("Use InitializeLogging instead.")]]
-  static bool LogThreads(bool enabled = true);
 
   
   
 
-  
-  [[deprecated("Use LoggingConfig::set_log_timestamp() instead.")]]
-  static void LogTimestamps(bool on = true);
-  
-  
-  [[deprecated("Use LoggingConfig::set_debug_severity() instead.")]]
-  static void LogToDebug(LoggingSeverity min_sev);
   
   
   
@@ -649,10 +617,6 @@ class LogMessage {
              LoggingSeverity sev,
              LogErrorContext err_ctx,
              int err) {}
-#if defined(WEBRTC_ANDROID)
-  LogMessage(const char* file, int line, LoggingSeverity sev, const char* tag) {
-  }
-#endif
   ~LogMessage() = default;
 
   inline void AddTag(const char* tag) {}
@@ -660,15 +624,6 @@ class LogMessage {
   inline void ReserveStream(size_t size) {}
   inline static int64_t LogStartTime() { return 0; }
   inline static uint32_t WallClockStartTime() { return 0; }
-  [[deprecated("Use InitializeLogging instead.")]]
-  inline static bool LogThreads(bool enabled = true) {
-    return false;
-  }
-
-  [[deprecated("Use LoggingConfig::set_log_timestamp() instead.")]]
-  inline static void LogTimestamps(bool on = true) {}
-  [[deprecated("Use LoggingConfig::set_debug_severity() instead.")]]
-  inline static void LogToDebug(LoggingSeverity min_sev) {}
   [[deprecated(
       "Use LoggingConfig::AddSink() and InitializeLogging() instead.")]]
   inline static void AddLogToStream(LogSink* stream, LoggingSeverity min_sev) {}
@@ -795,33 +750,6 @@ inline bool LogCheckLevel(LoggingSeverity sev) {
 #define RTC_LOG_ERR_EX(sev, err) RTC_LOG_ERRNO_EX(sev, err)
 #define RTC_LOG_ERR(sev) RTC_LOG_ERRNO(sev)
 #endif  
-
-#ifdef WEBRTC_ANDROID
-
-namespace webrtc_logging_impl {
-
-inline const char* AdaptString(const char* str) {
-  return str;
-}
-inline const char* AdaptString(const std::string& str) {
-  return str.c_str();
-}
-}  
-
-#define RTC_LOG_TAG(sev, tag)                                    \
-  !::webrtc::LogMessage::IsNoop(sev) &&                          \
-      ::webrtc::webrtc_logging_impl::LogCall() &                 \
-          ::webrtc::webrtc_logging_impl::LogStreamer<>()         \
-              << ::webrtc::webrtc_logging_impl::LogMetadataTag { \
-    sev, ::webrtc::webrtc_logging_impl::AdaptString(tag)         \
-  }
-
-#else
-
-
-#define RTC_LOG_TAG(sev, tag) RTC_LOG_V(sev)
-
-#endif
 
 
 

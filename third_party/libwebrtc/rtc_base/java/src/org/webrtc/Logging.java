@@ -34,27 +34,11 @@ import org.webrtc.Loggable;
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 public class Logging {
   private static final String TAG = "Logging";
   private static final Logger fallbackLogger = createFallbackLogger();
   private static final Severity[] severities = Severity.values();
   private static volatile boolean loggingEnabled;
-  @Nullable private static Loggable loggable;
-  private static Severity loggableSeverity;
 
   private static final Object initializationLock = new Object();
 
@@ -73,17 +57,6 @@ public class Logging {
     final Logger fallbackLogger = Logger.getLogger("org.webrtc.Logging");
     fallbackLogger.setLevel(Level.ALL);
     return fallbackLogger;
-  }
-
-  static void injectLoggable(Loggable injectedLoggable, Severity severity) {
-    if (injectedLoggable != null) {
-      loggable = injectedLoggable;
-      loggableSeverity = severity;
-    }
-  }
-
-  static void deleteInjectedLoggable() {
-    loggable = null;
   }
 
   
@@ -174,53 +147,11 @@ public class Logging {
     sink.onLogMessage(message, severities[severity], tag);
   }
 
-  
-  
-  @Deprecated
-  public static void enableLogThreads() {
-    LoggingJni.get().enableLogThreads();
-  }
-
-  
-  
-  @Deprecated
-  public static void enableLogTimeStamps() {
-    LoggingJni.get().enableLogTimeStamps();
-  }
-
-  
-  
-  
-  
-  
-  
-  @Deprecated
-  @SuppressWarnings({"EnumOrdinal", "NoSynchronizedMethodCheck"})
-  public static synchronized void enableLogToDebugOutput(Severity severity) {
-    if (loggable != null) {
-      throw new IllegalStateException(
-          "Logging to native debug output not supported while Loggable is injected. "
-          + "Delete the Loggable before calling this method.");
-    }
-    LoggingJni.get().enableLogToDebugOutput(severity.ordinal());
-    loggingEnabled = true;
-  }
-
   @SuppressWarnings("EnumOrdinal")
   public static void log(Severity severity, String tag, String message) {
     if (tag == null || message == null) {
       throw new IllegalArgumentException("Logging tag or message may not be null.");
     }
-    if (loggable != null) {
-      
-      if (severity.ordinal() < loggableSeverity.ordinal()) {
-        return;
-      }
-      loggable.onLogMessage(message, severity, tag);
-      return;
-    }
-
-    
     if (loggingEnabled) {
       LoggingJni.get().log(severity.ordinal(), tag, message);
       return;
@@ -289,12 +220,6 @@ public class Logging {
     
     boolean initialize(Integer debugSeverity, Integer minSeverity, boolean logThreads,
         boolean logTimestamps, Loggable[] sinks);
-
-    void enableLogToDebugOutput(int nativeSeverity);
-
-    void enableLogThreads();
-
-    void enableLogTimeStamps();
 
     void log(int severity, String tag, String message);
   }

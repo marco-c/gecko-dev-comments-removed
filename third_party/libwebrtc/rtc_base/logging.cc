@@ -92,13 +92,6 @@ namespace {
 
 
 constinit std::atomic<LoggingSeverity> g_min_sev = kDefaultLoggingSeverity;
-constinit std::atomic<LoggingSeverity> g_dbg_sev = kDefaultLoggingSeverity;
-
-
-
-
-
-constinit bool g_log_timestamp = false;
 
 
 const char* FilenameFromPath(const char* file) {
@@ -113,7 +106,6 @@ const char* FilenameFromPath(const char* file) {
 
 
 constinit std::atomic<bool> g_reinitialize_for_testing = false;
-
 
 
 
@@ -172,9 +164,9 @@ class DynamicLogSinks {
     UpdateMinLogSeverityLocked();
   }
 
-  void SetDebugSeverity(LoggingSeverity severity) {
+  
+  void UpdateMinLogSeverity() {
     MutexLock lock(&mutex_);
-    g_dbg_sev.store(severity, std::memory_order_relaxed);
     UpdateMinLogSeverityLocked();
   }
 
@@ -202,8 +194,8 @@ class DynamicLogSinks {
   };
 
   void UpdateMinLogSeverityLocked() RTC_EXCLUSIVE_LOCKS_REQUIRED(mutex_) {
-    LoggingSeverity min_sev = g_dbg_sev.load(std::memory_order_relaxed);
     const LoggingConfig& config = GetLoggingConfig();
+    LoggingSeverity min_sev = config.debug_severity();
     if (!config.sinks().empty()) {
       min_sev = std::min(min_sev, config.min_severity());
     }
@@ -223,11 +215,6 @@ class DynamicLogSinks {
   std::vector<Entry> sinks_ RTC_GUARDED_BY(mutex_);
 };
 
-void ApplyConfigToLogMessage(const LoggingConfig& config) {
-  g_log_timestamp = config.log_timestamp();
-  DynamicLogSinks::Get().SetDebugSeverity(config.debug_severity());
-}
-
 }  
 
 bool InitializeLogging(LoggingConfig config) {
@@ -240,7 +227,7 @@ bool InitializeLogging(LoggingConfig config) {
     config_applied = true;
   }
   if (config_applied) {
-    ApplyConfigToLogMessage(active);
+    DynamicLogSinks::Get().UpdateMinLogSeverity();
   }
   return config_applied;
 }
@@ -257,7 +244,7 @@ LoggingConfig ResetLoggingForTesting(
   g_reinitialize_for_testing.store(!restore_config.has_value());
   LoggingConfig previous = std::exchange(
       active, std::move(restore_config).value_or(LoggingConfig()));
-  ApplyConfigToLogMessage(active);
+  DynamicLogSinks::Get().UpdateMinLogSeverity();
   return previous;
 }
 
@@ -324,7 +311,7 @@ LogMessage::LogMessage(const char* file,
                        int err) {
   log_line_.set_severity(sev);
   const LoggingConfig& config = GetLoggingConfig();
-  if (g_log_timestamp) {
+  if (config.log_timestamp()) {
     int64_t log_start_time = LogStartTime();
     
     
@@ -384,17 +371,6 @@ LogMessage::LogMessage(const char* file,
   }
 }
 
-#if defined(WEBRTC_ANDROID)
-LogMessage::LogMessage(const char* file,
-                       int line,
-                       LoggingSeverity sev,
-                       const char* tag)
-    : LogMessage(file, line, sev, ERRCTX_NONE, 0) {
-  log_line_.set_tag(tag);
-  print_stream_ << tag << ": ";
-}
-#endif
-
 LogMessage::~LogMessage() {
   FinishPrintStream();
 
@@ -402,9 +378,7 @@ LogMessage::~LogMessage() {
 
   const LoggingConfig& config = GetLoggingConfig();
 
-  
-  
-  if (log_line_.severity() >= g_dbg_sev.load(std::memory_order_relaxed)) {
+  if (log_line_.severity() >= config.debug_severity()) {
     OutputToDebug(log_line_, config.log_to_stderr());
   }
 
@@ -445,21 +419,6 @@ int64_t LogMessage::LogStartTime() {
 uint32_t LogMessage::WallClockStartTime() {
   static const uint32_t g_start_wallclock = time(nullptr);
   return g_start_wallclock;
-}
-
-bool LogMessage::LogThreads(bool enabled) {
-  LoggingConfig& config = GetOrInitConfig();
-  bool prev = config.log_thread();
-  config.set_log_thread(enabled);
-  return prev;
-}
-
-void LogMessage::LogTimestamps(bool on) {
-  g_log_timestamp = on;
-}
-
-void LogMessage::LogToDebug(LoggingSeverity min_sev) {
-  DynamicLogSinks::Get().SetDebugSeverity(min_sev);
 }
 
 void LogMessage::AddLogToStream(LogSink* stream, LoggingSeverity min_sev) {
@@ -616,11 +575,6 @@ size_t StringArgsSize(const LogArgType* fmt, va_list args) {
       case LogArgType::kEnd:
       case LogArgType::kLogMetadata:
       case LogArgType::kLogMetadataErr:
-#ifdef WEBRTC_ANDROID
-      case LogArgType::kLogMetadataTag:
-#else
-      case LogArgType::kReserved:
-#endif
         
         return size;
     }
@@ -635,7 +589,6 @@ void Log(size_t size_hint, const LogArgType* fmt, ...) {
   va_start(args, fmt);
 
   LogMetadataErr meta;
-  const char* tag = nullptr;
   switch (*fmt) {
     case LogArgType::kLogMetadata: {
       meta = {
@@ -646,16 +599,6 @@ void Log(size_t size_hint, const LogArgType* fmt, ...) {
       meta = va_arg(args, LogMetadataErr);
       break;
     }
-#ifdef WEBRTC_ANDROID
-    case LogArgType::kLogMetadataTag: {
-      const LogMetadataTag tag_meta = va_arg(args, LogMetadataTag);
-      meta = {{nullptr, 0, tag_meta.severity}, ERRCTX_NONE, 0};
-      tag = tag_meta.tag;
-      break;
-    }
-#else
-    case LogArgType::kReserved:
-#endif
     case LogArgType::kEnd:
     case LogArgType::kInt:
     case LogArgType::kLong:
@@ -678,9 +621,6 @@ void Log(size_t size_hint, const LogArgType* fmt, ...) {
 
   LogMessage log_message(meta.meta.File(), meta.meta.Line(),
                          meta.meta.Severity(), meta.err_ctx, meta.err);
-  if (tag) {
-    log_message.AddTag(tag);
-  }
 
   
   
@@ -736,13 +676,7 @@ void Log(size_t size_hint, const LogArgType* fmt, ...) {
         break;
       case LogArgType::kEnd:
       case LogArgType::kLogMetadata:
-      case LogArgType::kLogMetadataErr:
-#ifdef WEBRTC_ANDROID
-      case LogArgType::kLogMetadataTag:
-#else
-      case LogArgType::kReserved:
-#endif
-      {
+      case LogArgType::kLogMetadataErr: {
         RTC_DCHECK_NOTREACHED();
         va_end(args);
         return;

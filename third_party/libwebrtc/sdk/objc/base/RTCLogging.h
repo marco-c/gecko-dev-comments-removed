@@ -26,14 +26,6 @@ typedef NS_ENUM(NSInteger, RTCLoggingSeverity) {
 RTC_EXTERN void RTCLogEx(RTCLoggingSeverity severity, NSString* log_string);
 
 
-
-
-
-RTC_OBJC_DEPRECATED(
-    "Use RTCInitializeLogging() with RTCLoggingConfig.debugSeverity instead.")
-RTC_EXTERN void RTCSetMinDebugLogLevel(RTCLoggingSeverity severity);
-
-
 RTC_EXTERN NSString* RTCFileName(const char* filePath);
 
 

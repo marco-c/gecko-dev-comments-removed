@@ -508,7 +508,7 @@ TEST_F(LogTest, CopiedLogLineRefKeepsDefaultLogLine) {
 }
 
 #if defined(WEBRTC_ANDROID)
-TEST_F(LogTest, LogTagSetsTagAndroid) {
+TEST_F(LogTest, AddTagSetsTagAndroid) {
   class TagSink : public LogSink {
    public:
     void OnLogMessage(const LogLineRef& line) override {
@@ -520,7 +520,11 @@ TEST_F(LogTest, LogTagSetsTagAndroid) {
   };
   TagSink& sink = InitializeLoggingWithSink<TagSink>();
 
-  RTC_LOG_TAG(LS_INFO, "my_tag") << "INFO";
+  {
+    LogMessage log_message(nullptr, 0, LS_INFO);
+    log_message.AddTag("my_tag");
+    log_message.stream() << "INFO";
+  }
   EXPECT_EQ(sink.tag, "my_tag");
   EXPECT_THAT(sink.default_line, HasSubstr("INFO"));
 }
@@ -695,47 +699,27 @@ TEST_F(LogTest, ResetLoggingForTestingTurnsOffLogTimestamp) {
 }
 
 
-
-
-RTC_PUSH_IGNORING_WDEPRECATED_DECLARATIONS()
-
-TEST_F(LogTest, LogToDebugChangesDebugSeverityAfterInitialization) {
-  LoggingConfig config;
-  config.set_debug_severity(LS_WARNING);
-  ASSERT_TRUE(InitializeLogging(std::move(config)));
-  EXPECT_TRUE(LogMessage::IsNoop(LS_INFO));
-  EXPECT_FALSE(LogMessage::IsNoop(LS_WARNING));
-
-  LogMessage::LogToDebug(LS_INFO);
-  EXPECT_FALSE(LogMessage::IsNoop(LS_INFO));
-
-  LogMessage::LogToDebug(LS_NONE);
-  EXPECT_TRUE(LogMessage::IsNoop(LS_ERROR));
-}
-
-
 #if defined(WEBRTC_LINUX) && !defined(WEBRTC_ANDROID)
-TEST_F(LogTest, LogToDebugControlsDebugOutputAfterInitialization) {
+TEST_F(LogTest, DebugSeverityControlsDebugOutput) {
   LoggingConfig config;
+  config.set_min_severity(LS_INFO);
   config.set_debug_severity(LS_WARNING);
   config.set_log_to_stderr(true);
-  ASSERT_TRUE(InitializeLogging(std::move(config)));
+  
+  
+  TestLogSink& sink = InitializeLoggingWithSink(std::move(config));
 
   ::testing::internal::CaptureStderr();
   RTC_LOG(LS_INFO) << "debug-output-1";
-  LogMessage::LogToDebug(LS_INFO);
-  RTC_LOG(LS_INFO) << "debug-output-2";
-  LogMessage::LogToDebug(LS_NONE);
-  RTC_LOG(LS_ERROR) << "debug-output-3";
+  RTC_LOG(LS_WARNING) << "debug-output-2";
   const std::string output = ::testing::internal::GetCapturedStderr();
 
+  EXPECT_THAT(sink.data(), HasSubstr("debug-output-1"));
+  EXPECT_THAT(sink.data(), HasSubstr("debug-output-2"));
   EXPECT_THAT(output, Not(HasSubstr("debug-output-1")));
   EXPECT_THAT(output, HasSubstr("debug-output-2"));
-  EXPECT_THAT(output, Not(HasSubstr("debug-output-3")));
 }
 #endif
-
-RTC_POP_IGNORING_WDEPRECATED_DECLARATIONS()
 
 TEST_F(LogTest, LogQueueNameFromThread) {
   LoggingConfig config;
