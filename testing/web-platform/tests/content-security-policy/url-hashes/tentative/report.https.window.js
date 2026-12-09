@@ -3,6 +3,7 @@
 
 
 
+
 const scriptUrl = new URL("support/externalScript.js", location.href).href;
 
 
@@ -23,9 +24,16 @@ async function assert_violation(violation) {
   await assert_url_hash_report(violation, scriptUrl);
 }
 
+
+
+
+async function load_report_frame(t, csp, params) {
+  return load_frame(t, get_support_url('header', 'iframe', csp, params));
+}
+
 promise_test(async t => {
-  await assert_violation(await load_frame(t, get_support_url('header',
-      'iframe', await get_policy(), {script_url: scriptUrl})));
+  await assert_violation(await load_report_frame(t, await get_policy(),
+                                                 {script_url: scriptUrl}));
 }, "violation report should contain the url hash of a script blocked in a document");
 
 promise_test(async t => {
@@ -59,3 +67,50 @@ promise_test(async t => {
       });
   await assert_violation(await violation);
 }, "violation report should contain the url hash of a script blocked in a service worker");
+
+
+
+
+
+
+
+promise_test(async t => {
+  await assert_url_hash_report(await load_report_frame(t, await get_policy(),
+      {script_url: "externalScript.js"}), "externalScript.js");
+}, "violation report should contain the url hash of the relative URL string of a blocked script");
+
+promise_test(async t => {
+  
+  
+  
+  
+  
+  const { REMOTE_ORIGIN } = get_host_info();
+  const target = new URL("support/externalScript.js",
+                         `${REMOTE_ORIGIN}${location.pathname}`).href;
+  const url_string = `/common/redirect.py?location=${target}`;
+  await assert_url_hash_report(await load_report_frame(t,
+      `script-src 'nonce-forinlinescript' 'self'`, {script_url: url_string}),
+      url_string);
+}, "violation report should contain the url hash of the URL string of a script blocked after a redirect");
+
+
+
+promise_test(async t => {
+  const importer = get_importer_url("import", "./externalScript.js");
+  const csp = `${await get_policy()} ${await url_hash(importer)}`;
+  await assert_url_hash_report(await load_report_frame(t, csp,
+      {script_url: importer, script_type: "module"}), "./externalScript.js");
+}, "violation report should contain the url hash of the module specifier of a blocked import");
+
+promise_test(async t => {
+  
+  const specifier = "url-hashes-test-module";
+  const importer = get_importer_url("import", specifier);
+  const csp = `${await get_policy()} ${await url_hash(importer)}`;
+  await assert_url_hash_report(await load_report_frame(t, csp, {
+    script_url: importer,
+    script_type: "module",
+    import_map: JSON.stringify({imports: {[specifier]: "./externalScript.js"}}),
+  }), specifier);
+}, "violation report should contain the url hash of the bare specifier of a blocked import");
