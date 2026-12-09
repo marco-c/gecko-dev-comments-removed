@@ -22,7 +22,7 @@ var { expectState } = require("resource://devtools/server/actors/common.js");
 var HeapSnapshotFileUtils = require("resource://devtools/shared/heapsnapshot/HeapSnapshotFileUtils.js");
 var HeapAnalysesClient = require("resource://devtools/shared/heapsnapshot/HeapAnalysesClient.js");
 var { addDebuggerToGlobal } = ChromeUtils.importESModule(
-  "resource://gre/modules/jsdebugger.sys.mjs"
+  "moz-src:///devtools/platform/jsdebugger.sys.mjs"
 );
 var Store = require("resource://devtools/client/memory/store.js");
 var { L10N } = require("resource://devtools/client/memory/utils.js");
@@ -31,6 +31,18 @@ var SYSTEM_PRINCIPAL = Cc["@mozilla.org/systemprincipal;1"].createInstance(
 );
 
 var EXPECTED_DTU_ASSERT_FAILURE_COUNT = 0;
+
+add_setup(function () {
+  
+  
+  const { availableLocales, requestedLocales } = Services.locale;
+  Services.locale.availableLocales = ["en-US"];
+  Services.locale.requestedLocales = ["en-US"];
+  registerCleanupFunction(() => {
+    Services.locale.availableLocales = availableLocales;
+    Services.locale.requestedLocales = requestedLocales;
+  });
+});
 
 registerCleanupFunction(function () {
   equal(
