@@ -11,6 +11,7 @@
 #ifndef PC_SDP_MUNGING_DETECTOR_H_
 #define PC_SDP_MUNGING_DETECTOR_H_
 
+#include "api/field_trials_view.h"
 #include "api/jsep.h"
 #include "api/uma_metrics.h"
 
@@ -21,8 +22,16 @@ SdpMungingType DetermineSdpMungingType(
     const SessionDescriptionInterface* last_created_desc);
 
 
+
+
+
 bool HasUfragSdpMunging(const SessionDescriptionInterface* sdesc,
-                        const SessionDescriptionInterface* last_created_desc);
+                        const SessionDescriptionInterface* reference_desc);
+
+
+
+bool IsSdpMungingAllowed(SdpMungingType sdp_munging_type,
+                         const FieldTrialsView& trials);
 
 }  
 

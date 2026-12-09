@@ -3206,8 +3206,15 @@ void SdpOfferAnswerHandler::DoSetLocalDescription(
   if (!disable_sdp_munging_checks_) {
     bool reject_with_error =
         !IsSdpMungingAllowed(sdp_munging_type, pc_->trials());
+    
+    
+    
+    
+    
+    const SessionDescriptionInterface* ufrag_reference_desc =
+        last_created_desc ? last_created_desc : local_description();
     if (!reject_with_error &&
-        HasUfragSdpMunging(desc.get(), last_created_desc)) {
+        HasUfragSdpMunging(desc.get(), ufrag_reference_desc)) {
       
       
       has_sdp_munged_ufrag_ = true;
