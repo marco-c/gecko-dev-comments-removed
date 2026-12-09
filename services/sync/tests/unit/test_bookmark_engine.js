@@ -1443,6 +1443,9 @@ add_bookmark_test(async function test_unknown_fields(engine) {
 
     
     await engine.setLastSync(1);
+    
+    
+    engine.lastModified = null;
     await sync_engine_and_validate_telem(engine, true);
 
     let payloads = collection.payloads();
