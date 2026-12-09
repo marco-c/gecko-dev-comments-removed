@@ -323,7 +323,7 @@ class TestOption(unittest.TestCase):
         
         
         with self.assertRaisesRegex(TypeError, "cannot compare a"):
-            val == "foo"
+            self.assertEqual(val, "foo")
 
         
         
