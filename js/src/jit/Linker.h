@@ -41,8 +41,7 @@ class Linker {
   
   
   
-  JitCode* newCode(JSContext* cx, CodeKind kind,
-                   uint8_t localTracingSlots = 0);
+  JitCode* newCode(JSContext* cx, CodeKind kind, uint8_t localTracingSlots = 0);
 };
 
 }  
