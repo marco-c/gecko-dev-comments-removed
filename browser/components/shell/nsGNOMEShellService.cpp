@@ -14,6 +14,7 @@
 #include "prenv.h"
 #include "nsString.h"
 #include "nsIGIOService.h"
+#include "nsGIOService.h"
 #include "nsIStringBundle.h"
 #include "nsServiceManagerUtils.h"
 #include "nsIINIParser.h"
@@ -223,6 +224,13 @@ nsGNOMEShellService::IsDefaultBrowserAsync(bool aForAllTypes,
 
 bool nsGNOMEShellService::IsDefaultForSchemeHelper(
     const nsACString& aScheme, nsIGIOService* giovfs) const {
+  
+  
+  
+  if (nsGIOService::UsesPortalForURISchemes()) {
+    return false;
+  }
+
   nsCOMPtr<nsIGIOService> gioService;
   if (!giovfs) {
     gioService = do_GetService(NS_GIOSERVICE_CONTRACTID);
