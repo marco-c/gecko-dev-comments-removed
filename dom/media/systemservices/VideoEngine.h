@@ -77,6 +77,12 @@ class VideoEngine : public webrtc::VideoInputFeedBack {
   const CaptureDeviceType mCaptureDevType;
   const RefPtr<VideoCaptureFactory> mVideoCaptureFactory;
   std::shared_ptr<webrtc::VideoCaptureModule::DeviceInfo> mDeviceInfo;
+  
+  
+  
+  
+  
+  bool mUseFakeCamera = false;
   MediaEventProducer<void> mDeviceChangeEvent;
   
   webrtc::Timestamp mExpiryTime = webrtc::Timestamp::Micros(0);
