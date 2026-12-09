@@ -41,6 +41,7 @@
 #include "proxy/DeadObjectProxy.h"
 #include "proxy/DOMProxy.h"
 #include "util/Unicode.h"
+#include "vm/ArgumentsObject.h"
 #include "vm/AsyncFunction.h"
 #include "vm/AsyncIteration.h"
 #include "vm/DateObject.h"
@@ -635,7 +636,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
     DECLARE_CACHEOP_CASE(LoadFixedSlot);
     DECLARE_CACHEOP_CASE(LoadDynamicSlot);
     DECLARE_CACHEOP_CASE(AssertNoAllocationMetadataBuilder);
-    DECLARE_CACHEOP_CASE(GuardFunctionHasJitEntry);
+    DECLARE_CACHEOP_CASE(GuardFunctionHasValidJitEntry);
     DECLARE_CACHEOP_CASE(GuardFunctionHasNoJitEntry);
     DECLARE_CACHEOP_CASE(GuardFunctionIsNonBuiltinCtor);
     DECLARE_CACHEOP_CASE(GuardFunctionIsConstructor);
@@ -1692,11 +1693,14 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
         DISPATCH_CACHEOP();
       }
 
-      CACHEOP_CASE(GuardFunctionHasJitEntry) {
+      CACHEOP_CASE(GuardFunctionHasValidJitEntry) {
         ObjOperandId funId = cacheIRReader.objOperandId();
         JSObject* fun = reinterpret_cast<JSObject*>(READ_REG(funId.id()));
         uint16_t flags = FunctionFlags::HasJitEntryFlags();
         if (!fun->as<JSFunction>().flags().hasFlags(flags)) {
+          FAIL_IC();
+        }
+        if (fun->as<JSFunction>().nargs() > JIT_ARGS_LENGTH_MAX) {
           FAIL_IC();
         }
         DISPATCH_CACHEOP();
@@ -2816,8 +2820,9 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
         ObjOperandId objId = cacheIRReader.objOperandId();
         ArrayBufferViewObject* abvo =
             reinterpret_cast<ArrayBufferViewObject*>(READ_REG(objId.id()));
-        size_t len = size_t(
-            abvo->getFixedSlot(ArrayBufferViewObject::LENGTH_SLOT).toPrivate());
+        size_t len =
+            size_t(abvo->getFixedSlotTyped(ArrayBufferViewObject::LENGTH_SLOT)
+                       .toPrivate());
         if (len > size_t(INT32_MAX)) {
           FAIL_IC();
         }
@@ -2830,8 +2835,9 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
         ObjOperandId objId = cacheIRReader.objOperandId();
         ArrayBufferViewObject* abvo =
             reinterpret_cast<ArrayBufferViewObject*>(READ_REG(objId.id()));
-        size_t len = size_t(
-            abvo->getFixedSlot(ArrayBufferViewObject::LENGTH_SLOT).toPrivate());
+        size_t len =
+            size_t(abvo->getFixedSlotTyped(ArrayBufferViewObject::LENGTH_SLOT)
+                       .toPrivate());
         retValue = DoubleValue(double(len)).asRawBits();
         PREDICT_RETURN();
         DISPATCH_CACHEOP();
@@ -4906,9 +4912,9 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
         ObjOperandId objId = cacheIRReader.objOperandId();
         ArrayBufferViewObject* abvo =
             reinterpret_cast<ArrayBufferViewObject*>(READ_REG(objId.id()));
-        size_t byteOffset =
-            size_t(abvo->getFixedSlot(ArrayBufferViewObject::BYTEOFFSET_SLOT)
-                       .toPrivate());
+        size_t byteOffset = size_t(
+            abvo->getFixedSlotTyped(ArrayBufferViewObject::BYTEOFFSET_SLOT)
+                .toPrivate());
         if (byteOffset > size_t(INT32_MAX)) {
           FAIL_IC();
         }
@@ -4921,9 +4927,9 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
         ObjOperandId objId = cacheIRReader.objOperandId();
         ArrayBufferViewObject* abvo =
             reinterpret_cast<ArrayBufferViewObject*>(READ_REG(objId.id()));
-        size_t byteOffset =
-            size_t(abvo->getFixedSlot(ArrayBufferViewObject::BYTEOFFSET_SLOT)
-                       .toPrivate());
+        size_t byteOffset = size_t(
+            abvo->getFixedSlotTyped(ArrayBufferViewObject::BYTEOFFSET_SLOT)
+                .toPrivate());
         retValue = DoubleValue(double(byteOffset)).asRawBits();
         PREDICT_RETURN();
         DISPATCH_CACHEOP();
@@ -6328,7 +6334,6 @@ PBIResult PortableBaselineInterpret(
         if (!result) {
           ADVANCE(jumpOffset);
           PREDICT_NEXT(JumpTarget);
-          PREDICT_NEXT(LoopHead);
         } else {
           ADVANCE(JSOpLength_And);
         }
@@ -6354,7 +6359,6 @@ PBIResult PortableBaselineInterpret(
         if (result) {
           ADVANCE(jumpOffset);
           PREDICT_NEXT(JumpTarget);
-          PREDICT_NEXT(LoopHead);
         } else {
           ADVANCE(JSOpLength_Or);
         }
@@ -6382,7 +6386,6 @@ PBIResult PortableBaselineInterpret(
         if (result) {
           ADVANCE(jumpOffset);
           PREDICT_NEXT(JumpTarget);
-          PREDICT_NEXT(LoopHead);
         } else {
           ADVANCE(JSOpLength_JumpIfTrue);
         }
@@ -6410,7 +6413,6 @@ PBIResult PortableBaselineInterpret(
         if (!result) {
           ADVANCE(jumpOffset);
           PREDICT_NEXT(JumpTarget);
-          PREDICT_NEXT(LoopHead);
         } else {
           ADVANCE(JSOpLength_JumpIfFalse);
         }
@@ -8069,7 +8071,8 @@ PBIResult PortableBaselineInterpret(
       }
 
       CASE(Await)
-      CASE(Yield) {
+      CASE(Yield)
+      CASE(AwaitThenYield) {
         
         ReservedRooted<JSObject*> obj0(&state.obj0,
                                        &VIRTPOP().asValue().toObject());
@@ -8167,7 +8170,7 @@ PBIResult PortableBaselineInterpret(
         if (frame->framePrefix()->prevType() == FrameType::CppToJSJit) {
           ReservedRooted<Value> value0(&state.value0, VIRTSP(0).asValue());
           PUSH_EXIT_FRAME();
-          if (!CanSkipAwait(cx, value0, &result)) {
+          if (!CanSkipAwaitFromOp(cx, value0, &result)) {
             GOTO_ERROR();
           }
         }
@@ -8183,7 +8186,7 @@ PBIResult PortableBaselineInterpret(
                                        VIRTPOP().asValue());  
           if (can_skip.toBoolean()) {
             PUSH_EXIT_FRAME();
-            if (!ExtractAwaitValue(cx, value0, &value0)) {
+            if (!ExtractAwaitValueFromOp(cx, value0, &value0)) {
               GOTO_ERROR();
             }
           }

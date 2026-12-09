@@ -163,7 +163,7 @@ bool CForEmitter::emitEnd(uint32_t forPos) {
   }
 
   
-  if (!loopInfo_->emitLoopEnd(bce_, JSOp::Goto, TryNoteKind::Loop)) {
+  if (!loopInfo_->emitLoopEnd(bce_, TryNoteKind::Loop)) {
     
     return false;
   }

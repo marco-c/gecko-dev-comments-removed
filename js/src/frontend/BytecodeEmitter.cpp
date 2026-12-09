@@ -1976,6 +1976,32 @@ bool BytecodeEmitter::emitNumberOp(double dval) {
 
 
 
+static bool AnalyzeSwitchForStringCases(
+    FrontendContext* fc, ListNode* cases,
+    Vector<TaggedParserAtomIndex, 32, SystemAllocPolicy>* caseValues) {
+  for (ParseNode* item : cases->contents()) {
+    CaseClause* caseClause = &item->as<CaseClause>();
+    if (caseClause->isDefault()) {
+      continue;
+    }
+
+    ParseNode* caseValue = caseClause->caseExpression();
+    if (!caseValue->isKind(ParseNodeKind::StringExpr)) {
+      caseValues->clear();
+      return true;
+    }
+
+    if (!caseValues->append(caseValue->as<NameNode>().atom())) {
+      js::ReportOutOfMemory(fc);
+      return false;
+    }
+  }
+  return true;
+}
+
+
+
+
 
 
 MOZ_NEVER_INLINE bool BytecodeEmitter::emitSwitch(SwitchStatement* switchStmt) {
@@ -2059,8 +2085,26 @@ MOZ_NEVER_INLINE bool BytecodeEmitter::emitSwitch(SwitchStatement* switchStmt) {
   }
 
   bool isTableSwitch = tableGen.isValid();
+  bool isStringCond = false;
+  if (!isTableSwitch) {
+    Vector<TaggedParserAtomIndex, 32, SystemAllocPolicy> caseValues;
+    if (!AnalyzeSwitchForStringCases(fc, cases, &caseValues)) {
+      return false;
+    }
+    if (!caseValues.empty() &&
+        !se.canEmitStringCond(
+            mozilla::Span(caseValues.begin(), caseValues.end()),
+            &isStringCond)) {
+      return false;
+    }
+  }
+
   if (isTableSwitch) {
     if (!se.emitTable(tableGen)) {
+      return false;
+    }
+  } else if (isStringCond) {
+    if (!se.emitStringCond()) {
       return false;
     }
   } else {
@@ -5831,7 +5875,7 @@ bool BytecodeEmitter::emitSpread(SelfHostedIter selfHostedIter) {
       return false;
     }
 
-    if (!loopInfo.emitLoopEnd(this, JSOp::Goto, TryNoteKind::ForOf)) {
+    if (!loopInfo.emitLoopEnd(this, TryNoteKind::ForOf)) {
       
       return false;
     }
@@ -7346,7 +7390,7 @@ bool BytecodeEmitter::emitYieldStar(ParseNode* iter) {
     
     return false;
   }
-  if (!loopInfo.emitLoopEnd(this, JSOp::Goto, TryNoteKind::Loop)) {
+  if (!loopInfo.emitLoopEnd(this, TryNoteKind::Loop)) {
     
     return false;
   }
