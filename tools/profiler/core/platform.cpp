@@ -4006,8 +4006,8 @@ locked_profiler_stream_json_for_this_process(
 
   
   
-  nsTHashMap<SourceId, IndexIntoSourceTable> sourceIdToIndexMap =
-      buffer.StreamSourceTableToJSON(aWriter, jsSourceEntries);
+  
+  JSSourceInterner jsSourceInterner(jsSourceEntries);
 
   
   aWriter.StartArrayProperty("threads");
@@ -4036,7 +4036,7 @@ locked_profiler_stream_json_for_this_process(
       MOZ_RELEASE_ASSERT(thread.mProfiledThreadData);
       processStreamingContext.AddThreadStreamingContext(
           *thread.mProfiledThreadData, buffer, thread.mJSContext, aService,
-          std::move(progressLogger), &sourceIdToIndexMap);
+          std::move(progressLogger), &jsSourceInterner);
       if (aWriter.Failed()) {
         return Err(ProfilerError::JsonGenerationFailed);
       }
@@ -4113,6 +4113,13 @@ locked_profiler_stream_json_for_this_process(
   }
   aWriter.EndArray();
 
+  buffer.StreamSourceTableToJSON(aWriter, jsSourceEntries, jsSourceInterner);
+  nsTArray<mozilla::JSSourceEntry> usedJSSourceEntries(
+      jsSourceInterner.UsedEntries().Length());
+  for (size_t entryIndex : jsSourceInterner.UsedEntries()) {
+    usedJSSourceEntries.AppendElement(std::move(jsSourceEntries[entryIndex]));
+  }
+
   SLOW_DOWN_FOR_TESTING();
 
   aWriter.StartArrayProperty("pausedRanges");
@@ -4159,7 +4166,7 @@ locked_profiler_stream_json_for_this_process(
 #endif  
 
   return ProfileGenerationAdditionalInformation{std::move(sharedLibraryInfo),
-                                                std::move(jsSourceEntries)};
+                                                std::move(usedJSSourceEntries)};
 }
 
 

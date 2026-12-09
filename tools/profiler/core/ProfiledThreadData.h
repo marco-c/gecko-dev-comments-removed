@@ -77,8 +77,7 @@ class ProfiledThreadData final {
       mozilla::FailureLatch& aFailureLatch,
       ProfilerCodeAddressService* aService,
       mozilla::ProgressLogger aProgressLogger,
-      const nsTHashMap<SourceId, IndexIntoSourceTable>* aSourceIdToIndexMap =
-          nullptr);
+      JSSourceInterner* aJSSourceInterner = nullptr);
 
   void StreamJSON(const ProfileBuffer& aBuffer, JSContext* aCx,
                   SpliceableJSONWriter& aWriter, const nsACString& aProcessName,
@@ -171,8 +170,7 @@ struct ThreadStreamingContext {
                          mozilla::FailureLatch& aFailureLatch,
                          ProfilerCodeAddressService* aService,
                          mozilla::ProgressLogger aProgressLogger,
-                         const nsTHashMap<SourceId, IndexIntoSourceTable>*
-                             aSourceIdToIndexMap = nullptr);
+                         JSSourceInterner* aJSSourceInterner = nullptr);
 
   void FinalizeWriter();
 };
@@ -190,12 +188,11 @@ class ProcessStreamingContext final : public mozilla::FailureLatch {
 
   
   
-  void AddThreadStreamingContext(
-      ProfiledThreadData& aProfiledThreadData, const ProfileBuffer& aBuffer,
-      JSContext* aCx, ProfilerCodeAddressService* aService,
-      mozilla::ProgressLogger aProgressLogger,
-      const nsTHashMap<SourceId, IndexIntoSourceTable>* aSourceIdToIndexMap =
-          nullptr);
+  void AddThreadStreamingContext(ProfiledThreadData& aProfiledThreadData,
+                                 const ProfileBuffer& aBuffer, JSContext* aCx,
+                                 ProfilerCodeAddressService* aService,
+                                 mozilla::ProgressLogger aProgressLogger,
+                                 JSSourceInterner* aJSSourceInterner = nullptr);
 
   
   

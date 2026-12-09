@@ -353,8 +353,7 @@ bool UniqueStacks::FrameKey::JITFrameData::operator==(
 UniqueStacks::UniqueStacks(
     FailureLatch& aFailureLatch, JITFrameInfo&& aJITFrameInfo,
     ProfilerCodeAddressService* aCodeAddressService ,
-    const nsTHashMap<SourceId, IndexIntoSourceTable>*
-        aSourceIdToIndexMap )
+    JSSourceInterner* aJSSourceInterner )
     : mUniqueStrings(std::move(aJITFrameInfo)
                          .MoveUniqueStringsWithNewFailureLatch(aFailureLatch)),
       mCodeAddressService(aCodeAddressService),
@@ -362,7 +361,7 @@ UniqueStacks::UniqueStacks(
       mStackTableWriter(aFailureLatch),
       mJITInfoRanges(std::move(aJITFrameInfo)
                          .MoveRangesWithNewFailureLatch(aFailureLatch)),
-      mSourceIdToIndexMap(aSourceIdToIndexMap) {
+      mJSSourceInterner(aJSSourceInterner) {
   if (!mUniqueStrings) {
     SetFailure("Did not get mUniqueStrings from JITFrameInfo");
     return;
@@ -538,7 +537,7 @@ void UniqueStacks::StreamNonJITFrame(const FrameKey& aFrame) {
 
   const NormalFrameData& data = aFrame.mData.as<NormalFrameData>();
   writer.StringElement(LOCATION,
-                       data.GetLocationWithSourceIndex(mSourceIdToIndexMap));
+                       data.GetLocationWithSourceIndex(mJSSourceInterner));
   writer.BoolElement(RELEVANT_FOR_JS, data.mRelevantForJS);
 
   
@@ -565,11 +564,11 @@ void UniqueStacks::StreamNonJITFrame(const FrameKey& aFrame) {
   }
 }
 
-static void StreamJITFrame(
-    JSContext* , SpliceableJSONWriter& aWriter,
-    UniqueJSONStrings& aUniqueStrings, const JS::ProfiledFrameHandle& aJITFrame,
-    const nsTHashMap<SourceId, IndexIntoSourceTable>* aSourceIdToIndexMap =
-        nullptr) {
+static void StreamJITFrame(JSContext* ,
+                           SpliceableJSONWriter& aWriter,
+                           UniqueJSONStrings& aUniqueStrings,
+                           const JS::ProfiledFrameHandle& aJITFrame,
+                           JSSourceInterner* aJSSourceInterner = nullptr) {
   enum Schema : uint32_t {
     LOCATION = 0,
     RELEVANT_FOR_JS = 1,
@@ -585,8 +584,8 @@ static void StreamJITFrame(
 
   uint32_t sourceId = aJITFrame.sourceId();
   nsCString labelWithSourceIndex(aJITFrame.label());
-  if (sourceId && aSourceIdToIndexMap) {
-    auto index = aSourceIdToIndexMap->MaybeGet(sourceId);
+  if (sourceId && aJSSourceInterner) {
+    auto index = aJSSourceInterner->IndexFor(sourceId);
     if (index) {
       labelWithSourceIndex.AppendLiteral("[");
       labelWithSourceIndex.AppendInt(*index);
@@ -627,13 +626,12 @@ static void StreamJITFrame(
 static nsCString JSONForJITFrame(
     JSContext* aContext, const JS::ProfiledFrameHandle& aJITFrame,
     UniqueJSONStrings& aUniqueStrings,
-    const nsTHashMap<SourceId, IndexIntoSourceTable>* aSourceIdToIndexMap =
-        nullptr) {
+    JSSourceInterner* aJSSourceInterner = nullptr) {
   nsCString json;
   JSONStringRefWriteFunc jw(json);
   SpliceableJSONWriter writer(jw, aUniqueStrings.SourceFailureLatch());
   StreamJITFrame(aContext, writer, aUniqueStrings, aJITFrame,
-                 aSourceIdToIndexMap);
+                 aJSSourceInterner);
   return json;
 }
 
@@ -641,7 +639,7 @@ void JITFrameInfo::AddInfoForRange(
     uint64_t aRangeStart, uint64_t aRangeEnd, JSContext* aCx,
     const std::function<void(const std::function<void(void*, uint64_t)>&)>&
         aJITAddressProvider,
-    const nsTHashMap<SourceId, IndexIntoSourceTable>* aSourceIdToIndexMap) {
+    JSSourceInterner* aJSSourceInterner) {
   if (mLocalFailureLatchSource.Failed()) {
     return;
   }
@@ -696,7 +694,7 @@ void JITFrameInfo::AddInfoForRange(
         if (!jitFrameToFrameJSONMap.add(
                 frameEntry, jitFrameKey,
                 JSONForJITFrame(aCx, handle, *mUniqueStrings,
-                                aSourceIdToIndexMap))) {
+                                aJSSourceInterner))) {
           mLocalFailureLatchSource.SetFailure(
               "OOM in JITFrameInfo::AddInfoForRange adding jit->frame map");
           return;
@@ -1825,8 +1823,7 @@ void ProfileBuffer::StreamSamplesAndMarkersToJSON(
 void ProfileBuffer::AddJITInfoForRange(
     uint64_t aRangeStart, ProfilerThreadId aThreadId, JSContext* aContext,
     JITFrameInfo& aJITFrameInfo, mozilla::ProgressLogger aProgressLogger,
-    const nsTHashMap<SourceId, IndexIntoSourceTable>* aSourceIdToIndexMap)
-    const {
+    JSSourceInterner* aJSSourceInterner) const {
   
   MOZ_RELEASE_ASSERT(aContext);
 
@@ -1836,6 +1833,16 @@ void ProfileBuffer::AddJITInfoForRange(
       [&](const std::function<void(void*, uint64_t)>& aJITAddressConsumer) {
         
         
+        
+        
+        Vector<std::pair<void*, uint64_t>> jitAddresses;
+        auto collectJITAddress = [&](void* aJITAddress, uint64_t aSamplePos) {
+          if (!jitAddresses.emplaceBack(aJITAddress, aSamplePos)) {
+            aJITFrameInfo.LocalFailureLatchSource().SetFailure(
+                "OOM in ProfileBuffer::AddJITInfoForRange collecting JIT "
+                "addresses");
+          }
+        };
 
         mEntries.Read([&](ProfileChunkedBuffer::Reader* aReader) {
           MOZ_ASSERT(aReader,
@@ -1871,7 +1878,7 @@ void ProfileBuffer::AddJITInfoForRange(
               e.Next();
               while (e.Has() && !e.Get().IsThreadId()) {
                 if (e.Get().IsJitReturnAddr()) {
-                  aJITAddressConsumer(e.Get().GetPtr(), samplePos);
+                  collectJITAddress(e.Get().GetPtr(), samplePos);
                 }
                 e.Next();
               }
@@ -1899,8 +1906,8 @@ void ProfileBuffer::AddJITInfoForRange(
                         *aReader, aJITFrameInfo.LocalFailureLatchSource());
                     while (stackEntryGetter.Has()) {
                       if (stackEntryGetter.Get().IsJitReturnAddr()) {
-                        aJITAddressConsumer(stackEntryGetter.Get().GetPtr(),
-                                            samplePos);
+                        collectJITAddress(stackEntryGetter.Get().GetPtr(),
+                                          samplePos);
                       }
                       stackEntryGetter.Next();
                     }
@@ -1924,8 +1931,12 @@ void ProfileBuffer::AddJITInfoForRange(
             }
           }
         });
+
+        for (const auto& [jitAddress, samplePos] : jitAddresses) {
+          aJITAddressConsumer(jitAddress, samplePos);
+        }
       },
-      aSourceIdToIndexMap);
+      aJSSourceInterner);
 }
 
 void ProfileBuffer::StreamMarkersToJSON(
@@ -2635,10 +2646,40 @@ void ProfileBuffer::DiscardSamplesBeforeTime(double aTime) {
   (void)aTime;
 }
 
-nsTHashMap<SourceId, IndexIntoSourceTable>
-ProfileBuffer::StreamSourceTableToJSON(
+JSSourceInterner::JSSourceInterner(
+    const nsTArray<mozilla::JSSourceEntry>& aJSSourceEntries)
+    : mJSSourceEntries(aJSSourceEntries) {
+  for (size_t i = 0; i < aJSSourceEntries.Length(); ++i) {
+    const SourceId sourceId = aJSSourceEntries[i].sourceData.sourceId();
+    if (sourceId != 0) {
+      MOZ_ASSERT(!mEntryForSourceId.Contains(sourceId),
+                 "Duplicate sourceId detected! This indicates sourceId "
+                 "collision between different sources.");
+      mEntryForSourceId.InsertOrUpdate(sourceId, i);
+    }
+  }
+}
+
+mozilla::Maybe<IndexIntoSourceTable> JSSourceInterner::IndexFor(
+    SourceId aSourceId) {
+  auto entryIndex = mEntryForSourceId.MaybeGet(aSourceId);
+  if (!entryIndex) {
+    return mozilla::Nothing();
+  }
+  
+  
+  
+  return mozilla::Some(
+      mIndexForId.LookupOrInsertWith(mJSSourceEntries[*entryIndex].id, [&] {
+        mUsedEntries.AppendElement(*entryIndex);
+        return IndexIntoSourceTable(mUsedEntries.Length() - 1);
+      }));
+}
+
+void ProfileBuffer::StreamSourceTableToJSON(
     SpliceableJSONWriter& aWriter,
-    const nsTArray<mozilla::JSSourceEntry>& aJSSourceEntries) const {
+    const nsTArray<mozilla::JSSourceEntry>& aJSSourceEntries,
+    const JSSourceInterner& aJSSourceInterner) const {
   enum Schema : uint32_t {
     ID = 0,
     FILENAME = 1,
@@ -2646,7 +2687,6 @@ ProfileBuffer::StreamSourceTableToJSON(
     START_COLUMN = 3,
     SOURCE_MAP_URL = 4
   };
-  nsTHashMap<SourceId, IndexIntoSourceTable> sourceIdToIndexMap;
 
   aWriter.StartObjectProperty("sources");
   {
@@ -2660,61 +2700,30 @@ ProfileBuffer::StreamSourceTableToJSON(
       schema.WriteField("sourceMapURL");
     }
 
-    
-    
-    
-    
-    
     aWriter.StartArrayProperty("data");
-    nsTHashMap<nsCStringHashKey, IndexIntoSourceTable> hashToIndexMap;
-    uint32_t index = 0;
-    for (const auto& entry : aJSSourceEntries) {
-      IndexIntoSourceTable targetIndex;
-      auto hashEntry = hashToIndexMap.Lookup(entry.id);
-
-      if (hashEntry) {
+    for (size_t entryIndex : aJSSourceInterner.UsedEntries()) {
+      const mozilla::JSSourceEntry& entry = aJSSourceEntries[entryIndex];
+      aWriter.StartArrayElement();
+      {
         
-        targetIndex = hashEntry.Data();
-      } else {
         
-        aWriter.StartArrayElement();
-        {
-          
-          
-          
-          aWriter.StringElement(MakeStringSpan(entry.id.get()));
-          aWriter.StringElement(MakeStringSpan(entry.sourceData.filePath()));
-          aWriter.IntElement(entry.sourceData.startLine());
-          aWriter.IntElement(entry.sourceData.startColumn());
-          if (entry.sourceData.sourceMapURLLength() > 0) {
-            aWriter.StringElement(
-                NS_ConvertUTF16toUTF8(entry.sourceData.sourceMapURL()));
-          }
-          
-          
+        
+        aWriter.StringElement(MakeStringSpan(entry.id.get()));
+        aWriter.StringElement(MakeStringSpan(entry.sourceData.filePath()));
+        aWriter.IntElement(entry.sourceData.startLine());
+        aWriter.IntElement(entry.sourceData.startColumn());
+        if (entry.sourceData.sourceMapURLLength() > 0) {
+          aWriter.StringElement(
+              NS_ConvertUTF16toUTF8(entry.sourceData.sourceMapURL()));
         }
-        aWriter.EndArray();
-
-        targetIndex = index;
-        hashToIndexMap.InsertOrUpdate(entry.id, index);
-        index++;
+        
+        
       }
-
-      
-      
-      if (entry.sourceData.sourceId() != 0) {
-        MOZ_ASSERT(!sourceIdToIndexMap.Contains(entry.sourceData.sourceId()),
-                   "Duplicate sourceId detected! This indicates sourceId "
-                   "collision between different sources.");
-        sourceIdToIndexMap.InsertOrUpdate(entry.sourceData.sourceId(),
-                                          targetIndex);
-      }
+      aWriter.EndArray();
     }
     aWriter.EndArray();
   }
   aWriter.EndObject();
-
-  return sourceIdToIndexMap;
 }
 
 

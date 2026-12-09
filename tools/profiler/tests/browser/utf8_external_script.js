@@ -1,4 +1,5 @@
 
-function utf8ExternalFunction() {
+function utf8ExternalFunction(whileRunning = () => {}) {
+  whileRunning();
   return "ünïcödé漢";
 }

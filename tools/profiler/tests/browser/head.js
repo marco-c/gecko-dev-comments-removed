@@ -26,6 +26,29 @@ registerCleanupFunction(async () => {
 
 
 
+async function defineCaptureSampleInContent(aBrowser) {
+  await SpecialPowers.spawn(aBrowser, [], () => {
+    const { ProfilerTestUtils } = ChromeUtils.importESModule(
+      "resource://testing-common/ProfilerTestUtils.sys.mjs"
+    );
+    Cu.exportFunction(
+      () => {
+        ProfilerTestUtils.captureAtLeastOneJsSample();
+      },
+      content,
+      { defineAs: "captureSample" }
+    );
+  });
+}
+
+
+
+
+
+
+
+
+
 
 
 

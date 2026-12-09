@@ -19,6 +19,9 @@ add_task(async function test_js_sources_deduplication() {
     await ProfilerTestUtils.startProfiler({ features: ["js", "jssources"] });
 
     
+    await defineCaptureSampleInContent(contentBrowser);
+
+    
     
     await SpecialPowers.spawn(contentBrowser, [], async () => {
       

@@ -59,8 +59,7 @@ class ProfileBuffer final {
   void AddJITInfoForRange(uint64_t aRangeStart, ProfilerThreadId aThreadId,
                           JSContext* aContext, JITFrameInfo& aJITFrameInfo,
                           mozilla::ProgressLogger aProgressLogger,
-                          const nsTHashMap<SourceId, IndexIntoSourceTable>*
-                              aSourceIdToIndexMap = nullptr) const;
+                          JSSourceInterner* aJSSourceInterner = nullptr) const;
 
   
   
@@ -103,9 +102,10 @@ class ProfileBuffer final {
 
   
   
-  nsTHashMap<SourceId, IndexIntoSourceTable> StreamSourceTableToJSON(
+  void StreamSourceTableToJSON(
       SpliceableJSONWriter& aWriter,
-      const nsTArray<mozilla::JSSourceEntry>& aJSSourceEntries) const;
+      const nsTArray<mozilla::JSSourceEntry>& aJSSourceEntries,
+      const JSSourceInterner& aJSSourceInterner) const;
 
   
   

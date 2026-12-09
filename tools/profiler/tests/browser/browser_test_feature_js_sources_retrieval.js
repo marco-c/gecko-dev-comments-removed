@@ -12,10 +12,14 @@ add_task(async function test_js_sources_in_profile_additional_info() {
   await BrowserTestUtils.withNewTab(url, async contentBrowser => {
     await ProfilerTestUtils.startProfiler({ features: ["js", "jssources"] });
     
+    
+    
+    await defineCaptureSampleInContent(contentBrowser);
     await SpecialPowers.spawn(contentBrowser, [], () => {
       content.window.eval(`
         function testSourceFunction() {
           console.log("This is a test function");
+          captureSample();
           return 42;
         }
         testSourceFunction();
@@ -79,10 +83,12 @@ add_task(async function test_js_sources_different_types() {
   await BrowserTestUtils.withNewTab(url, async contentBrowser => {
     await ProfilerTestUtils.startProfiler({ features: ["js", "jssources"] });
     
+    await defineCaptureSampleInContent(contentBrowser);
     await SpecialPowers.spawn(contentBrowser, [], () => {
       
       content.window.eval(`
         function inlineFunction() {
+          captureSample();
           return "inline";
         }
         inlineFunction();
@@ -92,6 +98,7 @@ add_task(async function test_js_sources_different_types() {
       content.window.eval(`
         (function() {
           console.log("anonymous function");
+          captureSample();
         })();
       `);
     });
@@ -153,14 +160,18 @@ add_task(async function test_js_sources_external_scripts() {
   await BrowserTestUtils.withNewTab(url, async contentBrowser => {
     await ProfilerTestUtils.startProfiler({ features: ["js", "jssources"] });
     
+    await SpecialPowers.spawn(contentBrowser, [], async () => {
+      if (content.document.readyState !== "complete") {
+        await new Promise(resolve =>
+          content.window.addEventListener("load", resolve, { once: true })
+        );
+      }
+    });
+    await defineCaptureSampleInContent(contentBrowser);
     await SpecialPowers.spawn(contentBrowser, [], () => {
-      return new Promise(resolve => {
-        if (content.document.readyState === "complete") {
-          resolve();
-        } else {
-          content.window.addEventListener("load", resolve);
-        }
-      });
+      const page = content.wrappedJSObject;
+      page.inlineFunction(page.captureSample);
+      page.externalFunction(page.captureSample);
     });
 
     
@@ -239,7 +250,13 @@ add_task(async function test_js_sources_utf8_external_script() {
 
   await ProfilerTestUtils.startProfiler({ features: ["js", "jssources"] });
   const url = BASE_URL + "page_with_utf8_external_js.html";
-  await BrowserTestUtils.withNewTab(url, async () => {
+  await BrowserTestUtils.withNewTab(url, async contentBrowser => {
+    await defineCaptureSampleInContent(contentBrowser);
+    await SpecialPowers.spawn(contentBrowser, [], () => {
+      const page = content.wrappedJSObject;
+      page.utf8ExternalFunction(page.captureSample);
+    });
+
     Services.profiler.Pause();
     const profileData =
       await Services.profiler.getProfileDataAsGzippedArrayBuffer();
@@ -308,6 +325,57 @@ add_task(async function test_js_sources_unavailable_are_omitted() {
       Object.keys(sources).length,
       0,
       "jsSources should be empty when the jssources feature is not enabled"
+    );
+  });
+});
+
+
+
+
+
+
+add_task(async function test_js_sources_large_source_text() {
+  await ProfilerTestUtils.assertProfilerInactive();
+
+  const url = BASE_URL + "simple.html";
+  await BrowserTestUtils.withNewTab(url, async contentBrowser => {
+    await ProfilerTestUtils.startProfiler({ features: ["js", "jssources"] });
+    await defineCaptureSampleInContent(contentBrowser);
+    const { largeSources, largeSourceMapURL } = await SpecialPowers.spawn(
+      contentBrowser,
+      [],
+      () => {
+        const sourceMapURL = `data:application/json;base64,${"A".repeat(100001)}`;
+        
+        
+        const largeSources = [
+          `var largeAsciiSource = 1; captureSample(); // ${"a".repeat(100001)}`,
+          `var largeNonAsciiSource = 2; captureSample(); // ${"漢".repeat(50001)}`,
+          `var largeSourceMapSource = 3; captureSample();\n//# sourceMappingURL=${sourceMapURL}`,
+        ];
+        for (const source of largeSources) {
+          content.window.eval(source);
+        }
+        return { largeSources, largeSourceMapURL: sourceMapURL };
+      }
+    );
+
+    Services.profiler.Pause();
+    const profileData =
+      await Services.profiler.getProfileDataAsGzippedArrayBuffer();
+    await Services.profiler.StopProfiler();
+
+    const sources = Object.values(profileData.additionalInformation.jsSources);
+    const sourceTexts = sources.map(source => source?.sourceText);
+    for (const expectedSource of largeSources) {
+      Assert.ok(
+        sourceTexts.includes(expectedSource),
+        `Should find the intact source text of ${expectedSource.slice(0, 30)}`
+      );
+    }
+    Assert.ok(
+      sources.some(source => source?.sourceMapURL === largeSourceMapURL),
+      "Should find the intact source map URL"
     );
   });
 });

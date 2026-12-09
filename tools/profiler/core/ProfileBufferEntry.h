@@ -32,6 +32,34 @@ using SourceId = uint32_t;
 
 using IndexIntoSourceTable = uint32_t;
 
+namespace mozilla {
+struct JSSourceEntry;
+}
+
+
+
+
+
+
+class JSSourceInterner {
+ public:
+  explicit JSSourceInterner(
+      const nsTArray<mozilla::JSSourceEntry>& aJSSourceEntries);
+
+  
+  mozilla::Maybe<IndexIntoSourceTable> IndexFor(SourceId aSourceId);
+
+  
+  
+  const nsTArray<size_t>& UsedEntries() const { return mUsedEntries; }
+
+ private:
+  const nsTArray<mozilla::JSSourceEntry>& mJSSourceEntries;
+  nsTHashMap<SourceId, size_t> mEntryForSourceId;
+  nsTHashMap<nsCStringHashKey, IndexIntoSourceTable> mIndexForId;
+  nsTArray<size_t> mUsedEntries;
+};
+
 class ProfileBufferEntry {
  public:
   using KindUnderlyingType =
@@ -188,8 +216,7 @@ class JITFrameInfo final {
       uint64_t aRangeStart, uint64_t aRangeEnd, JSContext* aCx,
       const std::function<void(const std::function<void(void*, uint64_t)>&)>&
           aJITAddressProvider,
-      const nsTHashMap<SourceId, IndexIntoSourceTable>* aSourceIdToIndexMap =
-          nullptr);
+      JSSourceInterner* aJSSourceInterner = nullptr);
 
   
   
@@ -262,11 +289,10 @@ class UniqueStacks final : public mozilla::FailureLatch {
       bool operator==(const NormalFrameData& aOther) const;
 
       nsCString GetLocationWithSourceIndex(
-          const nsTHashMap<SourceId, IndexIntoSourceTable>* aSourceIdToIndexMap)
-          const {
+          JSSourceInterner* aJSSourceInterner) const {
         nsCString result = mLocation;
-        if (mSourceId && aSourceIdToIndexMap) {
-          auto index = aSourceIdToIndexMap->MaybeGet(mSourceId);
+        if (mSourceId && aJSSourceInterner) {
+          auto index = aJSSourceInterner->IndexFor(mSourceId);
           if (index) {
             result.AppendLiteral("[");
             result.AppendInt(*index);
@@ -388,8 +414,7 @@ class UniqueStacks final : public mozilla::FailureLatch {
   UniqueStacks(mozilla::FailureLatch& aFailureLatch,
                JITFrameInfo&& aJITFrameInfo,
                ProfilerCodeAddressService* aCodeAddressService = nullptr,
-               const nsTHashMap<SourceId, IndexIntoSourceTable>*
-                   aSourceIdToIndexMap = nullptr);
+               JSSourceInterner* aJSSourceInterner = nullptr);
 
   
   [[nodiscard]] mozilla::Maybe<StackKey> BeginStack(const FrameKey& aFrame);
@@ -447,7 +472,7 @@ class UniqueStacks final : public mozilla::FailureLatch {
 
   mozilla::Vector<JITFrameInfoForBufferRange> mJITInfoRanges;
 
-  const nsTHashMap<SourceId, IndexIntoSourceTable>* mSourceIdToIndexMap;
+  JSSourceInterner* mJSSourceInterner;
 };
 
 

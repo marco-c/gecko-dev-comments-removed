@@ -1,5 +1,6 @@
 
-function externalFunction() {
+function externalFunction(whileRunning = () => {}) {
+  whileRunning();
   
   const start = performance.now();
   let result = 0;

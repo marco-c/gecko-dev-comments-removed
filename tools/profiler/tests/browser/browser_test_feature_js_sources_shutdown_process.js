@@ -42,11 +42,14 @@ add_task(
         
         
         
+        
+        
+        await defineCaptureSampleInContent(contentBrowser);
         await SpecialPowers.spawn(contentBrowser, [token], t => {
           content.window.eval(
             "function shutdownTestFn_" +
               t +
-              "(){return 42;}" +
+              "(){captureSample();return 42;}" +
               "shutdownTestFn_" +
               t +
               "();"
