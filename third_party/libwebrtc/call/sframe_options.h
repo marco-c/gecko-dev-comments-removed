@@ -35,6 +35,7 @@ struct SframeSendOptions {
 struct SframeReceiveOptions {
   bool required = false;
   
+  
   std::optional<SframeDecryptionConfig> decryption_config;
 };
 

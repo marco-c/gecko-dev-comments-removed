@@ -40,6 +40,7 @@
 #include "api/video/video_codec_constants.h"
 #include "api/video/video_codec_type.h"
 #include "call/rtp_packet_sink_interface.h"
+#include "call/sframe_options.h"
 #include "call/syncable.h"
 #include "call/video_receive_stream.h"
 #include "modules/include/module_common_types.h"
@@ -203,6 +204,9 @@ class RtpVideoStreamReceiver2 : public RecoveredPacketReceiver,
   
   void SetFrameDecryptor(
       scoped_refptr<FrameDecryptorInterface> frame_decryptor);
+
+  
+  void UpdateSframeOptions(const SframeReceiveOptions& options);
 
   
   
@@ -392,6 +396,7 @@ class RtpVideoStreamReceiver2 : public RecoveredPacketReceiver,
 
   VideoStreamBufferControllerStatsObserver* const vcm_receive_statistics_;
   video_coding::PacketBuffer packet_buffer_ RTC_GUARDED_BY(network_queue_);
+  bool sframe_required_by_negotiation_ RTC_GUARDED_BY(network_queue_) = false;
   
   
   
