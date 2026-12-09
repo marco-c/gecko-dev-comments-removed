@@ -1881,15 +1881,21 @@ TextRenderedRun TextRenderedRunIterator::Next() {
 
     charIndex = mTextElementCharIndex;
 
-    
-    
-    
     uint32_t runStart,
         runEnd;  
     runStart = mTextElementCharIndex;
+    const uint32_t frameEndTextElementCharIndex =
+        mFrameStartTextElementCharIndex + frame->GetContentLength();
+    MOZ_ASSERT(runStart < frameEndTextElementCharIndex,
+               "run should start within the current frame");
+
+    
+    
+    
+    const uint32_t scanEnd = std::min<uint32_t>(GetRoot()->mPositions.Length(),
+                                                frameEndTextElementCharIndex);
     runEnd = runStart + 1;
-    while (runEnd < GetRoot()->mPositions.Length() &&
-           !GetRoot()->mPositions[runEnd].mRunBoundary) {
+    while (runEnd < scanEnd && !GetRoot()->mPositions[runEnd].mRunBoundary) {
       runEnd++;
     }
 
@@ -1900,17 +1906,6 @@ TextRenderedRun TextRenderedRunIterator::Next() {
     length = runEnd - runStart;
 
     
-    
-    uint32_t contentEnd = frame->GetContentEnd();
-    if (offset + length > contentEnd) {
-      length = contentEnd - offset;
-    }
-
-    NS_ASSERTION(offset >= uint32_t(frame->GetContentOffset()),
-                 "invalid offset");
-    NS_ASSERTION(offset + length <= contentEnd, "invalid offset or length");
-
-    
     frame->EnsureTextRun(nsTextFrame::eInflated);
     baseline = GetBaselinePosition(
         frame, frame->GetTextRun(nsTextFrame::eInflated),
@@ -1918,7 +1913,6 @@ TextRenderedRun TextRenderedRunIterator::Next() {
 
     
     uint32_t untrimmedOffset = offset;
-    uint32_t untrimmedLength = length;
     nsTextFrame::TrimmedOffsets trimmedOffsets =
         frame->GetTrimmedOffsets(frame->CharacterDataBuffer());
     TrimOffsets(offset, length, trimmedOffsets);
@@ -1938,11 +1932,11 @@ TextRenderedRun TextRenderedRunIterator::Next() {
 
     
     
-    mTextElementCharIndex += untrimmedLength;
+    mTextElementCharIndex = runEnd;
 
     
     
-    if (offset + untrimmedLength >= contentEnd) {
+    if (runEnd >= frameEndTextElementCharIndex) {
       mFrameIterator.GetNext();
       mTextElementCharIndex += mFrameIterator.UndisplayedCharacters();
       mFrameStartTextElementCharIndex = mTextElementCharIndex;
