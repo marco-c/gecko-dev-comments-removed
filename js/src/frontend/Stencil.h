@@ -15,12 +15,12 @@
 #include <stdint.h>  
 
 #include "builtin/ModuleObject.h"       
-#include "ds/TypedIndex.h"              
 #include "frontend/AbstractScopePtr.h"  
 #include "frontend/ObjLiteral.h"        
 #include "frontend/ParserAtom.h"        
 #include "frontend/ScriptIndex.h"       
 #include "frontend/TaggedParserAtomIndexHasher.h"  
+#include "frontend/TypedIndex.h"                   
 #include "js/AllocPolicy.h"                        
 #include "js/ColumnNumber.h"                       
 #include "js/RefCounted.h"                         

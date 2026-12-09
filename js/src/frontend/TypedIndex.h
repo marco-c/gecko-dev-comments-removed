@@ -2,14 +2,15 @@
 
 
 
-#ifndef ds_TypedIndex_h
-#define ds_TypedIndex_h
+#ifndef frontend_TypedIndex_h
+#define frontend_TypedIndex_h
 
 #include <compare>  
 #include <cstdint>
 #include <stddef.h>
 
 namespace js {
+namespace frontend {
 
 
 
@@ -31,6 +32,7 @@ struct TypedIndex {
   constexpr auto operator<=>(const TypedIndex& other) const = default;
 };
 
+}  
 }  
 
 #endif

@@ -189,10 +189,6 @@ class AnyRef {
 
   
   
-  static AnyRef fromJSValueOrInvalid(JSContext* cx, JS::HandleValue value);
-
-  
-  
   
   
   

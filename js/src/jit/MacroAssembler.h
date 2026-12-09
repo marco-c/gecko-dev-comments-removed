@@ -4300,8 +4300,6 @@ class MacroAssembler : public MacroAssemblerSpecific {
   
   
   
-  
-  
   CodeOffset wasmTrapOnFailedInstanceCall(
       Register resultRegister, wasm::FailureMode failureMode,
       wasm::Trap failureTrap, const wasm::TrapSiteDesc& trapSiteDesc);
