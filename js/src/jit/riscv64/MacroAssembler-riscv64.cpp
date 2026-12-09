@@ -3042,7 +3042,7 @@ static FaultingCodeRange AtomicExchange(MacroAssembler& masm,
     
     
     
-    AutoForbidPoolsAndNops afp(&masm,  5);
+    AutoForbidPoolsAndNops afp(&masm,  6);
 
     UseScratchRegisterScope temps(&masm);
     Register scratch2 = temps.Acquire();
@@ -3327,7 +3327,7 @@ static FaultingCodeRange AtomicFetchOrEffectOp(
     
     
     
-    AutoForbidPoolsAndNops afp(&masm,  7);
+    AutoForbidPoolsAndNops afp(&masm,  8);
 
     UseScratchRegisterScope temps(&masm);
     Register scratch2 = temps.Acquire();
@@ -3771,7 +3771,7 @@ static FaultingCodeRange CompareExchange64(MacroAssembler& masm,
     
     
     
-    AutoForbidPoolsAndNops afp(&masm,  4, 1);
+    AutoForbidPoolsAndNops afp(&masm,  6, 1);
 
     UseScratchRegisterScope temps(&masm);
     Register scratch2 = temps.Acquire();
@@ -4855,7 +4855,7 @@ static FaultingCodeRange CompareExchange(
       
       
       
-      AutoForbidPoolsAndNops afp(&masm,  4, 1);
+      AutoForbidPoolsAndNops afp(&masm,  6, 1);
 
       UseScratchRegisterScope temps(&masm);
       Register scratch2 = temps.Acquire();
@@ -4922,7 +4922,7 @@ static FaultingCodeRange CompareExchange(
     
     
     
-    AutoForbidPoolsAndNops afp(&masm,  8, 1);
+    AutoForbidPoolsAndNops afp(&masm,  10, 1);
 
     Register scratch2 = temps.Acquire();
 
@@ -5388,7 +5388,7 @@ bool MacroAssemblerRiscv64::UseShortBranch(
     
     
     
-    int32_t offset = nextInstrOffset(1, 0).getOffset();
+    int32_t offset = nextInstrOffset(2, 0).getOffset();
 
     
     if (is_intn(offset - L->offset(), bits)) {
@@ -5417,14 +5417,19 @@ void MacroAssemblerRiscv64::Branch(Label* L, JumpKind jumpKind) {
 
 BufferOffset MacroAssemblerRiscv64::BranchShort(Label* L) {
   
-  AutoForbidPoolsAndNops afp(this, 1, !L->bound());
+  
+  
+  AutoForbidPoolsAndNops afp(this, 2, !L->bound());
 
-  BufferOffset next_instr_offset = nextInstrOffset(1, !L->bound());
+  BufferOffset next_instr_offset = nextInstrOffset(2, !L->bound());
   int32_t offset = branchOffset(L, OffsetSize::kOffset21, next_instr_offset);
 
   LabelDoc doc = refLabel(L);
   BufferOffset actualOffset = Assembler::j(offset, doc);
   MOZ_ASSERT_IF(actualOffset.assigned(), next_instr_offset == actualOffset);
+  nop();
+  MOZ_ASSERT_IF(!oom(), currentOffset() - actualOffset.getOffset() >=
+                            Assembler::PatchWrite_NearCallSize());
 
   registerBranchDeadline(L, OffsetSize::kOffset21, next_instr_offset);
 
@@ -5468,9 +5473,10 @@ void MacroAssemblerRiscv64::BranchShort(Label* L, Condition cond, Register rs,
   MOZ_ASSERT(rs != rt);
 
   
-  AutoForbidPoolsAndNops afp(this, 1, !L->bound());
+  
+  AutoForbidPoolsAndNops afp(this, 2, !L->bound());
 
-  BufferOffset next_instr_offset = nextInstrOffset(1, !L->bound());
+  BufferOffset next_instr_offset = nextInstrOffset(2, !L->bound());
   int32_t offset = branchOffset(L, OffsetSize::kOffset13, next_instr_offset);
 
   LabelDoc doc = refLabel(L);
@@ -5517,6 +5523,9 @@ void MacroAssemblerRiscv64::BranchShort(Label* L, Condition cond, Register rs,
 
   MOZ_ASSERT_IF(actualOffset.value.assigned(),
                 next_instr_offset == actualOffset);
+  nop();
+  MOZ_ASSERT_IF(!oom(), currentOffset() - actualOffset.value.getOffset() >=
+                            Assembler::PatchWrite_NearCallSize());
 
   registerBranchDeadline(L, OffsetSize::kOffset13, next_instr_offset);
 }
@@ -5537,18 +5546,24 @@ void MacroAssemblerRiscv64::BranchLong(Label* L) {
 }
 
 CodeOffset MacroAssemblerRiscv64::BranchAndLink(Label* L) {
+  CodeOffset resumeOffset;
   mozilla::Maybe<AutoForbidNops> afn;
   if (UseShortBranch(L, ShortJump, OffsetSize::kOffset21, afn)) {
     
-    AutoForbidPoolsAndNops afp(this, 1, !L->bound());
+    
+    AutoForbidPoolsAndNops afp(this, 2, !L->bound());
 
-    BufferOffset next_instr_offset = nextInstrOffset(1, !L->bound());
+    BufferOffset next_instr_offset = nextInstrOffset(2, !L->bound());
     int32_t offset = branchOffset(L, OffsetSize::kOffset21, next_instr_offset);
 
     LabelDoc doc = refLabel(L);
     mozilla::DebugOnly<BufferOffset> actualOffset = jal(offset, doc);
     MOZ_ASSERT_IF(actualOffset.value.assigned(),
                   next_instr_offset == actualOffset);
+    resumeOffset = CodeOffset(currentOffset());
+    nop();
+    MOZ_ASSERT_IF(!oom(), currentOffset() - actualOffset.value.getOffset() >=
+                              Assembler::PatchWrite_NearCallSize());
 
     registerBranchDeadline(L, OffsetSize::kOffset21, next_instr_offset);
   } else {
@@ -5564,9 +5579,10 @@ CodeOffset MacroAssemblerRiscv64::BranchAndLink(Label* L) {
     auto [Hi20, Lo12] = ToHigh20Low12(imm);
     auipc(scratch, Hi20);      
     jalr(scratch, Lo12, doc);  
+    resumeOffset = CodeOffset(currentOffset());
   }
 
-  return CodeOffset(currentOffset());
+  return resumeOffset;
 }
 
 void MacroAssemblerRiscv64::ma_branch(Label* target, Condition cond,
