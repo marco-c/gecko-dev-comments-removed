@@ -608,6 +608,10 @@ struct ScopeContext {
   bool inWith = false;
 
   
+  
+  bool superCallInNestedClassBody = false;
+
+  
   bool enclosingScopeIsArrow = false;
 
   
