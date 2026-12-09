@@ -172,7 +172,6 @@ class RtpTransceiver : public RtpTransceiverInterface {
       CryptoOptions crypto_options,
       VideoBitrateAllocatorFactory* video_bitrate_allocator_factory,
       absl::AnyInvocable<RtpTransportInternal*() &&> transport_lookup,
-      ScopedOperationsBatcher& worker_tasks,
       ScopedOperationsBatcher& network_tasks);
 
   

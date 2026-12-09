@@ -421,14 +421,12 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
 
   
   
-  void UpdateTransceiverChannel(
+  void MaybeCreateTransceiverChannel(
       scoped_refptr<RtpTransceiverProxyWithInternal<RtpTransceiver>>
           transceiver,
       const ContentInfo& content,
       const ContentGroup* bundle_group,
-      ScopedOperationsBatcher& network_tasks,
-      ScopedOperationsBatcher& network_init_tasks)
-      RTC_RUN_ON(signaling_thread());
+      ScopedOperationsBatcher& network_tasks) RTC_RUN_ON(signaling_thread());
 
   
   
