@@ -246,14 +246,6 @@ void RtpTransportControllerSend::SetAllocatedSendBitrateLimits(
   streams_config_.max_total_allocated_bitrate = limits.max_allocatable_rate;
   UpdateStreamsConfig();
 }
-void RtpTransportControllerSend::SetPacingFactor(float pacing_factor) {
-  RTC_DCHECK_RUN_ON(network_thread_);
-  
-  
-  
-  streams_config_.pacing_factor = pacing_factor;
-  UpdateStreamsConfig();
-}
 void RtpTransportControllerSend::SetQueueTimeLimit(int limit_ms) {
   pacer_.SetQueueTimeLimit(TimeDelta::Millis(limit_ms));
 }
@@ -610,7 +602,6 @@ void RtpTransportControllerSend::SetPreferredRtcpCcAckType(
       rfc_8888_feedback_negotiated);
   ect1_policy_.SetFeedbackSupportsEcn(rfc_8888_feedback_negotiated);
   packet_router_.SetSendPacketsAsEct1(ect1_policy_.ShouldSendEct1());
-  
   
   
   

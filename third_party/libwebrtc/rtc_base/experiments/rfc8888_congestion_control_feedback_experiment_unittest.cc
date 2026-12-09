@@ -17,14 +17,6 @@
 namespace webrtc {
 namespace {
 
-
-
-#if defined(WEBRTC_CHROMIUM_BUILD)
-constexpr bool kEnabledByDefault = true;
-#else
-constexpr bool kEnabledByDefault = false;
-#endif
-
 TEST(Rfc8888CongestionControlFeedbackExperimentTest, EnabledWhenEnabled) {
   FieldTrials field_trials =
       CreateTestFieldTrials("WebRTC-RFC8888CongestionControlFeedback/Enabled/");
@@ -47,15 +39,12 @@ TEST(Rfc8888CongestionControlFeedbackExperimentTest, DisabledWhenDisabled) {
       "WebRTC-RFC8888CongestionControlFeedback/Disabled,force_send:true/");
   EXPECT_FALSE(IsRfc8888CongestionControlFeedbackEnabled(field_trials));
   
-  
-  EXPECT_EQ(Rfc8888CongestionControlFeedbackFieldTrialString(field_trials),
-            kEnabledByDefault ? "" : "Disabled,force_send:true");
+  EXPECT_EQ(Rfc8888CongestionControlFeedbackFieldTrialString(field_trials), "");
 }
 
 TEST(Rfc8888CongestionControlFeedbackExperimentTest, DefaultWhenUnset) {
   FieldTrials field_trials = CreateTestFieldTrials();
-  EXPECT_EQ(IsRfc8888CongestionControlFeedbackEnabled(field_trials),
-            kEnabledByDefault);
+  EXPECT_TRUE(IsRfc8888CongestionControlFeedbackEnabled(field_trials));
   EXPECT_EQ(Rfc8888CongestionControlFeedbackFieldTrialString(field_trials), "");
 }
 
@@ -64,8 +53,7 @@ TEST(Rfc8888CongestionControlFeedbackExperimentTest,
   
   FieldTrials field_trials = CreateTestFieldTrials(
       "WebRTC-RFC8888CongestionControlFeedback/force_send:true/");
-  EXPECT_EQ(IsRfc8888CongestionControlFeedbackEnabled(field_trials),
-            kEnabledByDefault);
+  EXPECT_TRUE(IsRfc8888CongestionControlFeedbackEnabled(field_trials));
   
   EXPECT_EQ(Rfc8888CongestionControlFeedbackFieldTrialString(field_trials),
             "force_send:true");

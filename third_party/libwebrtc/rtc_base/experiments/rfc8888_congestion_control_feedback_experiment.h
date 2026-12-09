@@ -30,15 +30,8 @@ inline constexpr absl::string_view kRfc8888CongestionControlFeedbackFieldTrial =
 
 
 
-
-
-
-
 bool IsRfc8888CongestionControlFeedbackEnabled(
     const FieldTrialsView& field_trials);
-
-
-
 
 
 
