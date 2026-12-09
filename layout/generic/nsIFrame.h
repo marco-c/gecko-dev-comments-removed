@@ -2196,20 +2196,8 @@ class nsIFrame : public nsQueryFrame {
 
 
 
-
-
-
-
-
-
   bool Extend3DContext(
-      const nsStyleDisplay* aStyleDisplay, const nsStyleEffects* aStyleEffects,
       mozilla::EffectSet* aEffectSetForOpacity = nullptr) const;
-  bool Extend3DContext(
-      mozilla::EffectSet* aEffectSetForOpacity = nullptr) const {
-    return Extend3DContext(StyleDisplay(), StyleEffects(),
-                           aEffectSetForOpacity);
-  }
 
   
 
