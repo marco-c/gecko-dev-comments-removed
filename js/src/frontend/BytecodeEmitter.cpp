@@ -9424,6 +9424,40 @@ bool BytecodeEmitter::emitTreeForCondition(ParseNode* cond, JSOp jumpOp,
     jumpOp = jumpOp == JSOp::JumpIfFalse ? JSOp::JumpIfTrue : JSOp::JumpIfFalse;
   }
 
+  if (cond->isKind(ParseNodeKind::AndExpr) ||
+      cond->isKind(ParseNodeKind::OrExpr)) {
+    AutoCheckRecursionLimit recursion(fc);
+    if (!recursion.check(fc)) {
+      return false;
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    JumpList afterCondition;
+    JSOp shortCircuitOp = cond->isKind(ParseNodeKind::AndExpr)
+                              ? JSOp::JumpIfFalse
+                              : JSOp::JumpIfTrue;
+    JumpList* shortCircuitJumps =
+        shortCircuitOp == jumpOp ? jumps : &afterCondition;
+    TDZCheckCache tdzCache(this);
+    ListNode* operands = &cond->as<ListNode>();
+    for (ParseNode* operand : operands->contentsTo(operands->last())) {
+      if (!emitTreeForCondition(operand, shortCircuitOp, shortCircuitJumps)) {
+        return false;
+      }
+    }
+    if (!emitTreeForCondition(operands->last(), jumpOp, jumps)) {
+      return false;
+    }
+    return emitJumpTargetAndPatch(afterCondition);
+  }
+
   if (!emitTree(cond)) {
     
     return false;
