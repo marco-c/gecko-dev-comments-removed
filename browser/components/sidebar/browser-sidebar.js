@@ -943,7 +943,11 @@ var SidebarController = {
     const items = [];
     
     for (const tool of this.getTools().filter(t => !t.hidden)) {
-      items.push({ view: tool.view, label: await resolveLabel(tool.l10nId) });
+      items.push({
+        view: tool.view,
+        label: await resolveLabel(tool.l10nId),
+        attention: tool.attention,
+      });
     }
     for (const ext of this.getExtensions()) {
       items.push({ view: ext.view, label: ext.tooltiptext ?? "" });
@@ -1597,7 +1601,10 @@ var SidebarController = {
 
       
       if (badgePref && isCurrentView && this.isOpen) {
+        
+        
         this.dismissSidebarBadge(commandID);
+        continue;
       }
 
       
