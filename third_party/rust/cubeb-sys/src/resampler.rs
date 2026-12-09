@@ -3,9 +3,9 @@
 
 
 
-use crate::callbacks::cubeb_data_callback;
-use crate::stream::{cubeb_stream, cubeb_stream_params};
+use callbacks::cubeb_data_callback;
 use std::os::raw::{c_long, c_uint, c_void};
+use stream::{cubeb_stream, cubeb_stream_params};
 
 pub enum cubeb_resampler {}
 

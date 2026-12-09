@@ -311,9 +311,7 @@ enum {
   CUBEB_ERROR_NOT_SUPPORTED =
       -4, 
   CUBEB_ERROR_DEVICE_UNAVAILABLE =
-      -5, 
-  CUBEB_ERROR_PERMISSION_DENIED =
-      -6 
+      -5 
 };
 
 
@@ -565,9 +563,6 @@ cubeb_get_supported_input_processing_params(
 
 CUBEB_EXPORT void
 cubeb_destroy(cubeb * context);
-
-
-
 
 
 

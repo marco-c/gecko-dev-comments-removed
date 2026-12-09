@@ -70,7 +70,6 @@ passthrough_resampler<T>::fill(void * input_buffer, long * input_frames_count,
   
   void * in_buf = input_buffer;
   unsigned long pop_input_count = 0u;
-  long original_input_frames_count = input_buffer ? *input_frames_count : 0;
   if (input_buffer && !output_buffer) {
     output_frames = *input_frames_count;
   } else if (input_buffer) {
@@ -114,8 +113,10 @@ passthrough_resampler<T>::fill(void * input_buffer, long * input_frames_count,
   if (input_buffer) {
     if (pop_input_count) {
       internal_input_buffer.pop(nullptr, pop_input_count);
+      *input_frames_count = samples_to_frames(pop_input_count);
+    } else {
+      *input_frames_count = output_frames;
     }
-    *input_frames_count = original_input_frames_count;
     drop_audio_if_needed();
   }
 
@@ -130,23 +131,16 @@ template <typename T, typename InputProcessor, typename OutputProcessor>
 cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::
     cubeb_resampler_speex(InputProcessor * input_processor,
                           OutputProcessor * output_processor, cubeb_stream * s,
-                          cubeb_data_callback cb, void * ptr,
-                          cubeb_resampler_direction direction,
-                          uint32_t input_channels, uint32_t target_rate)
+                          cubeb_data_callback cb, void * ptr)
     : input_processor(input_processor), output_processor(output_processor),
-      stream(s), data_callback(cb), user_ptr(ptr),
-      input_channels(input_channels), target_rate(target_rate)
+      stream(s), data_callback(cb), user_ptr(ptr)
 {
-  switch (direction) {
-  case cubeb_resampler_direction::DUPLEX:
+  if (input_processor && output_processor) {
     fill_internal = &cubeb_resampler_speex::fill_internal_duplex;
-    break;
-  case cubeb_resampler_direction::INPUT:
+  } else if (input_processor) {
     fill_internal = &cubeb_resampler_speex::fill_internal_input;
-    break;
-  case cubeb_resampler_direction::OUTPUT:
+  } else if (output_processor) {
     fill_internal = &cubeb_resampler_speex::fill_internal_output;
-    break;
   }
 }
 
@@ -218,7 +212,6 @@ cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::fill_internal_input(
   assert(input_buffer && input_frames_count && *input_frames_count &&
          !output_buffer);
 
-  long original_count = *input_frames_count;
   
 
   T * resampled_input = nullptr;
@@ -232,27 +225,21 @@ cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::fill_internal_input(
   
 
   if (resampled_frame_count == 0) {
-    *input_frames_count = original_count;
-    return original_count;
+    return *input_frames_count;
   }
 
-  resampled_input = input_processor->output(resampled_frame_count, nullptr);
+  size_t frames_resampled = 0;
+  resampled_input =
+      input_processor->output(resampled_frame_count, &frames_resampled);
+  *input_frames_count = frames_resampled;
 
   long got = data_callback(stream, user_ptr, resampled_input, nullptr,
                            resampled_frame_count);
-  if (got < 0) {
-    input_processor->drop_audio_if_needed();
-    *input_frames_count = original_count;
-    return got;
-  }
-
-  input_processor->drop_audio_if_needed();
-  *input_frames_count = original_count;
 
   
 
 
-  return original_count * (got / static_cast<long>(resampled_frame_count));
+  return (*input_frames_count) * (got / resampled_frame_count);
 }
 
 template <typename T, typename InputProcessor, typename OutputProcessor>
@@ -263,10 +250,7 @@ cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::fill_internal_duplex(
 {
   if (draining) {
     
-    if (output_processor) {
-      return output_processor->output(out_buffer, output_frames_needed);
-    }
-    return 0;
+    return output_processor->output(out_buffer, output_frames_needed);
   }
 
   
@@ -289,40 +273,23 @@ cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::fill_internal_duplex(
 
 
 
-  if (output_processor) {
-    output_frames_before_processing =
-        output_processor->input_needed_for_output(output_frames_needed);
-    
-    out_unprocessed =
-        output_processor->input_buffer(output_frames_before_processing);
-  } else {
-    output_frames_before_processing = output_frames_needed;
-    out_unprocessed = out_buffer;
-  }
+  output_frames_before_processing =
+      output_processor->input_needed_for_output(output_frames_needed);
+  
+  out_unprocessed =
+      output_processor->input_buffer(output_frames_before_processing);
 
   if (in_buffer) {
     
 
+    input_processor->input(in_buffer, *input_frames_count);
 
-    if (input_processor) {
-      long original_count = *input_frames_count;
-      input_processor->input(in_buffer, *input_frames_count);
-      resampled_input =
-          input_processor->output(output_frames_before_processing, nullptr);
-      *input_frames_count = original_count;
-    } else {
-      long original_count = *input_frames_count;
-      input_queue.push(in_buffer, *input_frames_count * input_channels);
-      long available = static_cast<long>(input_queue.length() / input_channels);
-      if (available < output_frames_before_processing) {
-        
-
-        input_queue.push_silence((output_frames_before_processing - available) *
-                                 input_channels);
-      }
-      resampled_input = input_queue.data();
-      *input_frames_count = original_count;
-    }
+    size_t frames_resampled = 0;
+    resampled_input = input_processor->output(output_frames_before_processing,
+                                              &frames_resampled);
+    *input_frames_count = frames_resampled;
+  } else {
+    resampled_input = nullptr;
   }
 
   got = data_callback(stream, user_ptr, resampled_input, out_unprocessed,
@@ -336,28 +303,15 @@ cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::fill_internal_duplex(
     }
   }
 
-  if (output_processor) {
-    output_processor->written(got);
-  }
+  output_processor->written(got);
 
-  if (input_processor) {
-    input_processor->drop_audio_if_needed();
-  } else if (in_buffer) {
-    input_queue.pop(nullptr, output_frames_before_processing * input_channels);
-    uint32_t available =
-        static_cast<uint32_t>(input_queue.length() / input_channels);
-    uint32_t to_keep = min_buffered_audio_frame(target_rate);
-    if (available > to_keep) {
-      input_queue.pop(nullptr, (available - to_keep) * input_channels);
-    }
-  }
+  input_processor->drop_audio_if_needed();
 
-  if (output_processor) {
-    
+  
 
-    got = output_processor->output(out_buffer, output_frames_needed);
-    output_processor->drop_audio_if_needed();
-  }
+  got = output_processor->output(out_buffer, output_frames_needed);
+
+  output_processor->drop_audio_if_needed();
 
   return got;
 }
@@ -416,19 +370,6 @@ long
 cubeb_resampler_latency(cubeb_resampler * resampler)
 {
   return resampler->latency();
-}
-
-long
-cubeb_resampler_input_latency(cubeb_resampler * resampler)
-{
-  return resampler->input_latency();
-}
-
-long
-cubeb_resampler_input_needed_for_output(cubeb_resampler * resampler,
-                                        long output_frames)
-{
-  return resampler->input_needed_for_output(output_frames);
 }
 
 cubeb_resampler_stats

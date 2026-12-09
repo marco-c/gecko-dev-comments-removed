@@ -5,7 +5,6 @@
 
 
 #include "cubeb-internal.h"
-#include "cubeb-jni.h"
 #include "cubeb/cubeb.h"
 #include "cubeb_android.h"
 #include "cubeb_log.h"
@@ -166,12 +165,6 @@ enum class stream_state {
   SHUTDOWN,
 };
 
-enum class slot_state {
-  FREE = 0,
-  IN_USE,
-  DESTROYING,
-};
-
 struct AAudioTimingInfo {
   
   uint64_t tstamp;
@@ -329,14 +322,11 @@ struct cubeb_stream {
   cubeb * context{};
   void * user_ptr{};
 
-  
-  
-  
-  std::atomic<slot_state> slot_state{slot_state::FREE};
-  std::atomic<int> pending_reinit{0};
+  std::atomic<bool> in_use{false};
   std::atomic<bool> latency_metrics_available{false};
   std::atomic<int64_t> drain_target{-1};
   std::atomic<stream_state> state{stream_state::INIT};
+  std::atomic<bool> in_data_callback{false};
   triple_buffer<AAudioTimingInfo> timing_info;
 
   AAudioStream * ostream{};
@@ -372,10 +362,6 @@ struct cubeb_stream {
 struct cubeb {
   struct cubeb_ops const * ops{};
 
-  
-  
-  cubeb_jni * jni{};
-
   struct {
     
     
@@ -388,44 +374,17 @@ struct cubeb {
   } state;
 
   
-  
   struct cubeb_stream streams[MAX_STREAMS];
 };
 
-static aaudio_stream_state_t
-get_stable_state(aaudio_stream_state_t state);
-
-
-static bool
-is_transitional_state(aaudio_stream_state_t state)
-{
-  return get_stable_state(state) != AAUDIO_STREAM_STATE_UNINITIALIZED;
-}
-
-
-
-
-static int
-refresh_state(AAudioStream * aaudio_stream, aaudio_stream_state_t * state)
-{
-  
-  
-  aaudio_result_t res = WRAP(AAudioStream_waitForStateChange)(
-      aaudio_stream, AAUDIO_STREAM_STATE_UNKNOWN, state, 0);
-  if (res != AAUDIO_OK) {
-    LOG("AAudioStream_waitForStateChange: %s",
-        WRAP(AAudio_convertResultToText)(res));
-    return CUBEB_ERROR;
+struct AutoInCallback {
+  AutoInCallback(cubeb_stream * stm) : stm(stm)
+  {
+    stm->in_data_callback.store(true);
   }
-
-  LOG("refresh_state: current state now: %s",
-      WRAP(AAudio_convertStreamStateToText)(*state));
-
-  return CUBEB_OK;
-}
-
-
-
+  ~AutoInCallback() { stm->in_data_callback.store(false); }
+  cubeb_stream * stm;
+};
 
 
 
@@ -434,11 +393,14 @@ refresh_state(AAudioStream * aaudio_stream, aaudio_stream_state_t * state)
 
 
 static int
-wait_for_stable_state(AAudioStream * aaudio_stream,
-                      aaudio_stream_state_t * state, int64_t poll_frequency_ns)
+wait_for_state_change(AAudioStream * aaudio_stream,
+                      aaudio_stream_state_t * desired_state,
+                      int64_t poll_frequency_ns)
 {
   aaudio_stream_state_t new_state;
   do {
+    
+    
     aaudio_result_t res = WRAP(AAudioStream_waitForStateChange)(
         aaudio_stream, AAUDIO_STREAM_STATE_UNKNOWN, &new_state,
         poll_frequency_ns);
@@ -447,74 +409,50 @@ wait_for_stable_state(AAudioStream * aaudio_stream,
           WRAP(AAudio_convertResultToText)(res));
       return CUBEB_ERROR;
     }
-  } while (is_transitional_state(new_state));
+  } while (*desired_state != AAUDIO_STREAM_STATE_UNINITIALIZED &&
+           new_state != *desired_state);
 
-  *state = new_state;
+  *desired_state = new_state;
 
-  LOG("wait_for_stable_state: settled in %s",
+  LOG("wait_for_state_change: current state now: %s",
       WRAP(AAudio_convertStreamStateToText)(new_state));
 
   return CUBEB_OK;
 }
 
 
-
-static aaudio_stream_state_t
-get_stable_state(aaudio_stream_state_t state)
-{
-  switch (state) {
-  case AAUDIO_STREAM_STATE_STARTING:
-    return AAUDIO_STREAM_STATE_STARTED;
-  case AAUDIO_STREAM_STATE_PAUSING:
-    return AAUDIO_STREAM_STATE_PAUSED;
-  case AAUDIO_STREAM_STATE_STOPPING:
-    return AAUDIO_STREAM_STATE_STOPPED;
-  case AAUDIO_STREAM_STATE_FLUSHING:
-    return AAUDIO_STREAM_STATE_FLUSHED;
-  default:
-    return AAUDIO_STREAM_STATE_UNINITIALIZED;
-  }
-}
-
-
 static void
 shutdown_with_error(cubeb_stream * stm)
 {
-  aaudio_stream_state_t istate = AAUDIO_STREAM_STATE_UNINITIALIZED;
-  aaudio_stream_state_t ostate = AAUDIO_STREAM_STATE_UNINITIALIZED;
   if (stm->istream) {
-    refresh_state(stm->istream, &istate);
-  }
-  if (stm->ostream) {
-    refresh_state(stm->ostream, &ostate);
-  }
-
-  if (istate && istate != AAUDIO_STREAM_STATE_STOPPING &&
-      istate != AAUDIO_STREAM_STATE_STOPPED) {
     WRAP(AAudioStream_requestStop)(stm->istream);
   }
-  if (ostate && ostate != AAUDIO_STREAM_STATE_STOPPING &&
-      ostate != AAUDIO_STREAM_STATE_STOPPED &&
-      ostate != AAUDIO_STREAM_STATE_PAUSING &&
-      ostate != AAUDIO_STREAM_STATE_PAUSED) {
+  if (stm->ostream) {
     WRAP(AAudioStream_requestStop)(stm->ostream);
   }
 
-  
-  
-  bool istream_done = !istate || istate == AAUDIO_STREAM_STATE_STOPPED ||
-                      istate == AAUDIO_STREAM_STATE_DISCONNECTED;
-  bool ostream_done = !ostate || ostate == AAUDIO_STREAM_STATE_STOPPED ||
-                      ostate == AAUDIO_STREAM_STATE_PAUSED ||
-                      ostate == AAUDIO_STREAM_STATE_DISCONNECTED;
-
-  if (!istream_done || !ostream_done) {
-    LOG("shutdown_with_error: waiting for streams to stop (in: %s, out: %s)",
-        WRAP(AAudio_convertStreamStateToText)(istate),
-        WRAP(AAudio_convertStreamStateToText)(ostate));
-    return;
+  int64_t poll_frequency_ns = NS_PER_S * stm->out_frame_size / stm->sample_rate;
+  int rv;
+  if (stm->istream) {
+    aaudio_stream_state_t state = AAUDIO_STREAM_STATE_STOPPED;
+    rv = wait_for_state_change(stm->istream, &state, poll_frequency_ns);
+    if (rv != CUBEB_OK) {
+      LOG("Failure when waiting for stream change on the input side when "
+          "shutting down in error");
+      
+    }
+  }
+  if (stm->ostream) {
+    aaudio_stream_state_t state = AAUDIO_STREAM_STATE_STOPPED;
+    rv = wait_for_state_change(stm->ostream, &state, poll_frequency_ns);
+    if (rv != CUBEB_OK) {
+      LOG("Failure when waiting for stream change on the output side when "
+          "shutting down in error");
+      
+    }
   }
 
+  assert(!stm->in_data_callback.load());
   stm->state_callback(stm, stm->user_ptr, CUBEB_STATE_ERROR);
   stm->state.store(stream_state::SHUTDOWN);
 }
@@ -528,7 +466,6 @@ waiting_state(stream_state state)
   case stream_state::DRAINING:
   case stream_state::STARTING:
   case stream_state::STOPPING:
-  case stream_state::ERROR:
     return true;
   default:
     return false;
@@ -583,8 +520,10 @@ update_state(cubeb_stream * stm)
     aaudio_stream_state_t istate = AAUDIO_STREAM_STATE_UNINITIALIZED;
     aaudio_stream_state_t ostate = AAUDIO_STREAM_STATE_UNINITIALIZED;
 
+    
+    
     if (stm->istream) {
-      int res = refresh_state(stm->istream, &istate);
+      int res = wait_for_state_change(stm->istream, &istate, 0);
       if (res != CUBEB_OK) {
         return;
       }
@@ -592,7 +531,7 @@ update_state(cubeb_stream * stm)
     }
 
     if (stm->ostream) {
-      int res = refresh_state(stm->ostream, &ostate);
+      int res = wait_for_state_change(stm->ostream, &ostate, 0);
       if (res != CUBEB_OK) {
         return;
       }
@@ -689,18 +628,15 @@ update_state(cubeb_stream * stm)
       
       
       
-      
       assert(!istate || istate == AAUDIO_STREAM_STATE_STARTING ||
              istate == AAUDIO_STREAM_STATE_STARTED ||
-             istate == AAUDIO_STREAM_STATE_STOPPING ||
-             istate == AAUDIO_STREAM_STATE_STOPPED);
+             istate == AAUDIO_STREAM_STATE_PAUSING ||
+             istate == AAUDIO_STREAM_STATE_PAUSED);
       assert(!ostate || ostate == AAUDIO_STREAM_STATE_STARTING ||
              ostate == AAUDIO_STREAM_STATE_STARTED ||
              ostate == AAUDIO_STREAM_STATE_PAUSING ||
              ostate == AAUDIO_STREAM_STATE_PAUSED);
-      
-      
-      if ((!istate || istate == AAUDIO_STREAM_STATE_STOPPED) &&
+      if ((!istate || istate == AAUDIO_STREAM_STATE_PAUSED) &&
           (!ostate || ostate == AAUDIO_STREAM_STATE_PAUSED)) {
         stm->state_callback(stm, stm->user_ptr, CUBEB_STATE_STOPPED);
         new_state = stream_state::STOPPED;
@@ -813,7 +749,7 @@ aaudio_destroy(cubeb * ctx)
 #ifndef NDEBUG
   
   for (auto & stream : ctx->streams) {
-    assert(stream.slot_state.load() == slot_state::FREE);
+    assert(!stream.in_use.load());
   }
 #endif
 
@@ -827,9 +763,6 @@ aaudio_destroy(cubeb * ctx)
   }
   if (ctx->state.notifier.joinable()) {
     ctx->state.notifier.join();
-  }
-  if (ctx->jni) {
-    cubeb_jni_destroy(ctx->jni);
   }
   delete ctx;
 }
@@ -959,6 +892,7 @@ aaudio_duplex_data_cb(AAudioStream * astream, void * user_data,
                       void * audio_data, int32_t num_frames)
 {
   cubeb_stream * stm = (cubeb_stream *)user_data;
+  AutoInCallback aic(stm);
   assert(stm->ostream == astream);
   assert(stm->istream);
   assert(num_frames >= 0);
@@ -1059,6 +993,7 @@ aaudio_output_data_cb(AAudioStream * astream, void * user_data,
                       void * audio_data, int32_t num_frames)
 {
   cubeb_stream * stm = (cubeb_stream *)user_data;
+  AutoInCallback aic(stm);
   assert(stm->ostream == astream);
   assert(!stm->istream);
   assert(num_frames >= 0);
@@ -1112,6 +1047,7 @@ aaudio_input_data_cb(AAudioStream * astream, void * user_data,
                      void * audio_data, int32_t num_frames)
 {
   cubeb_stream * stm = (cubeb_stream *)user_data;
+  AutoInCallback aic(stm);
   assert(stm->istream == astream);
   assert(!stm->ostream);
   assert(num_frames >= 0);
@@ -1164,27 +1100,8 @@ reinitialize_stream(cubeb_stream * stm)
   
   
   
-
-  
-  int expected = 0;
-  if (!stm->pending_reinit.compare_exchange_strong(expected, 1)) {
-    LOG("reinitialize_stream: reinit already pending, skipping");
-    return;
-  }
-
   std::thread([stm] {
-    struct PendingReinitGuard {
-      cubeb_stream * stm;
-      ~PendingReinitGuard() { stm->pending_reinit.store(0); }
-    } guard{stm};
-
     lock_guard lock(stm->mutex);
-
-    if (stm->slot_state.load() != slot_state::IN_USE) {
-      LOG("reinitialize_stream: stream destroyed, cancelling");
-      return;
-    }
-
     stream_state state = stm->state.load();
     bool was_playing = state == stream_state::STARTED ||
                        state == stream_state::STARTING ||
@@ -1204,6 +1121,8 @@ reinitialize_stream(cubeb_stream * stm)
 
     aaudio_stream_destroy_locked(stm, lock);
     err = aaudio_stream_init_impl(stm, lock);
+
+    assert(stm->in_use.load());
 
     
     stm->pos_estimate.reinit(total_frames);
@@ -1296,6 +1215,9 @@ realize_stream(AAudioStreamBuilder * sb, const cubeb_stream_params * params,
         params->rate);
   }
 
+  
+  
+  
   if (res != AAUDIO_OK) {
     LOG("AAudioStreamBuilder_openStream: %s",
         WRAP(AAudio_convertResultToText)(res));
@@ -1308,20 +1230,9 @@ realize_stream(AAudioStreamBuilder * sb, const cubeb_stream_params * params,
 static void
 aaudio_stream_destroy(cubeb_stream * stm)
 {
-  {
-    lock_guard lock(stm->mutex);
-    aaudio_stream_destroy_locked(stm, lock);
-    
-    stm->slot_state.store(slot_state::DESTROYING);
-  }
-
-  
-  while (stm->pending_reinit.load() > 0) {
-    auto dur = std::chrono::milliseconds(5);
-    std::this_thread::sleep_for(dur);
-  }
-
-  stm->slot_state.store(slot_state::FREE);
+  lock_guard lock(stm->mutex);
+  stm->in_use.store(false);
+  aaudio_stream_destroy_locked(stm, lock);
 }
 
 static void
@@ -1370,7 +1281,6 @@ aaudio_stream_destroy_locked(cubeb_stream * stm, lock_guard<mutex> & lock)
   }
 
   stm->timing_info.invalidate();
-  stm->latency_metrics_available = false;
   stm->previous_clock = 0;
   stm->pos_estimate = {};
 
@@ -1415,6 +1325,10 @@ aaudio_stream_init_impl(cubeb_stream * stm, lock_guard<mutex> & lock)
   std::unique_ptr<AAudioStreamBuilder, StreamBuilderDestructor> sbPtr(sb);
 
   WRAP(AAudioStreamBuilder_setErrorCallback)(sb, aaudio_error_cb, stm);
+  
+  
+  WRAP(AAudioStreamBuilder_setBufferCapacityInFrames)
+  (sb, static_cast<int32_t>(2 * stm->latency_frames));
 
   AAudioStream_dataCallback in_data_callback{};
   AAudioStream_dataCallback out_data_callback{};
@@ -1456,6 +1370,10 @@ aaudio_stream_init_impl(cubeb_stream * stm, lock_guard<mutex> & lock)
     WRAP(AAudioStreamBuilder_setUsage)(sb, output_preset);
     WRAP(AAudioStreamBuilder_setDirection)(sb, AAUDIO_DIRECTION_OUTPUT);
     WRAP(AAudioStreamBuilder_setDataCallback)(sb, out_data_callback, stm);
+    assert(stm->latency_frames < std::numeric_limits<int32_t>::max());
+    LOG("Frames per callback set to %d for output", stm->latency_frames);
+    WRAP(AAudioStreamBuilder_setFramesPerDataCallback)
+    (sb, static_cast<int32_t>(stm->latency_frames));
 
     int res_err = realize_stream(sb, stm->output_stream_params.get(),
                                  &stm->ostream, &frame_size);
@@ -1466,34 +1384,26 @@ aaudio_stream_init_impl(cubeb_stream * stm, lock_guard<mutex> & lock)
     int rate = WRAP(AAudioStream_getSampleRate)(stm->ostream);
     int32_t output_burst_frames =
         WRAP(AAudioStream_getFramesPerBurst)(stm->ostream);
-    int32_t output_performance_mode =
-        WRAP(AAudioStream_getPerformanceMode)(stm->ostream);
-    int32_t output_final_buffer_size_frames =
-        WRAP(AAudioStream_getBufferSizeInFrames)(stm->ostream);
-    LOG("AAudio output stream default buffer size: %d",
-        output_final_buffer_size_frames);
-    if (output_performance_mode == AAUDIO_PERFORMANCE_MODE_LOW_LATENCY) {
+    
+    int32_t output_buffer_size_frames = 3 * output_burst_frames;
+    if (stm->latency_frames > POWERSAVE_LATENCY_FRAMES_THRESHOLD) {
       
       
-      
-      
-      int32_t burst_multiple = output_burst_frames < 128 ? 3 : 2;
-      int32_t requested_output_buffer_size_frames =
-          burst_multiple * output_burst_frames;
-      int32_t actual_output_buffer_size_frames =
-          WRAP(AAudioStream_setBufferSizeInFrames)(
-              stm->ostream, requested_output_buffer_size_frames);
-      LOG("AAudio output stream buffer size requested: %d, actual: %d",
-          requested_output_buffer_size_frames,
-          actual_output_buffer_size_frames);
-      if (actual_output_buffer_size_frames > 0) {
-        output_final_buffer_size_frames = actual_output_buffer_size_frames;
-      }
+      output_buffer_size_frames = output_burst_frames;
     }
+    
+    
+    output_buffer_size_frames =
+        std::max(output_buffer_size_frames,
+                 static_cast<int32_t>(stm->latency_frames / 2));
+    int32_t output_final_buffer_size_frames =
+        WRAP(AAudioStream_setBufferSizeInFrames)(stm->ostream,
+                                                 output_buffer_size_frames);
 
     LOG("AAudio output stream sharing mode: %d",
         WRAP(AAudioStream_getSharingMode)(stm->ostream));
-    LOG("AAudio output stream performance mode: %d", output_performance_mode);
+    LOG("AAudio output stream performance mode: %d",
+        WRAP(AAudioStream_getPerformanceMode)(stm->ostream));
     LOG("AAudio output stream buffer capacity: %d",
         WRAP(AAudioStream_getBufferCapacityInFrames)(stm->ostream));
     LOG("AAudio output stream buffer size: %d",
@@ -1523,6 +1433,10 @@ aaudio_stream_init_impl(cubeb_stream * stm, lock_guard<mutex> & lock)
     WRAP(AAudioStreamBuilder_setInputPreset)(sb, input_preset);
     WRAP(AAudioStreamBuilder_setDirection)(sb, AAUDIO_DIRECTION_INPUT);
     WRAP(AAudioStreamBuilder_setDataCallback)(sb, in_data_callback, stm);
+    assert(stm->latency_frames < std::numeric_limits<int32_t>::max());
+    LOG("Frames per callback set to %d for input", stm->latency_frames);
+    WRAP(AAudioStreamBuilder_setFramesPerDataCallback)
+    (sb, static_cast<int32_t>(stm->latency_frames));
     int res_err = realize_stream(sb, stm->input_stream_params.get(),
                                  &stm->istream, &frame_size);
     if (res_err) {
@@ -1530,45 +1444,19 @@ aaudio_stream_init_impl(cubeb_stream * stm, lock_guard<mutex> & lock)
     }
 
     int rate = WRAP(AAudioStream_getSampleRate)(stm->istream);
-    int32_t input_burst_frames =
-        WRAP(AAudioStream_getFramesPerBurst)(stm->istream);
-    int32_t input_buffer_capacity =
-        WRAP(AAudioStream_getBufferCapacityInFrames)(stm->istream);
-    int32_t input_final_buffer_size_frames =
-        WRAP(AAudioStream_getBufferSizeInFrames)(stm->istream);
-    LOG("AAudio input stream default buffer size: %d",
-        input_final_buffer_size_frames);
-    if (input_buffer_capacity > 0) {
-      
-      
-      
-      int32_t actual_input_buffer_size_frames =
-          WRAP(AAudioStream_setBufferSizeInFrames)(stm->istream,
-                                                   input_buffer_capacity);
-      LOG("AAudio input stream buffer size requested: %d, actual: %d",
-          input_buffer_capacity, actual_input_buffer_size_frames);
-      if (actual_input_buffer_size_frames > 0) {
-        input_final_buffer_size_frames = actual_input_buffer_size_frames;
-      }
-    }
-    LOG("AAudio input stream burst size: %d", input_burst_frames);
+    LOG("AAudio input stream burst size: %d",
+        WRAP(AAudioStream_getFramesPerBurst)(stm->istream));
     LOG("AAudio input stream sharing mode: %d",
         WRAP(AAudioStream_getSharingMode)(stm->istream));
     LOG("AAudio input stream performance mode: %d",
         WRAP(AAudioStream_getPerformanceMode)(stm->istream));
-    LOG("AAudio input stream buffer capacity: %d", input_buffer_capacity);
-    LOG("AAudio input stream buffer size: %d", input_final_buffer_size_frames);
+    LOG("AAudio input stream buffer capacity: %d",
+        WRAP(AAudioStream_getBufferCapacityInFrames)(stm->istream));
+    LOG("AAudio input stream buffer size: %d",
+        WRAP(AAudioStream_getBufferSizeInFrames)(stm->istream));
     LOG("AAudio input stream sample-rate: %d", rate);
 
-    int32_t input_initial_frames = input_final_buffer_size_frames;
-    if (input_initial_frames <= 0) {
-      input_initial_frames = input_burst_frames;
-    }
-    if (input_initial_frames <= 0) {
-      input_initial_frames = 128;
-    }
-    stm->in_buf.resize(static_cast<size_t>(input_initial_frames) * frame_size);
-    LOG("AAudio input buffer allocated: %d frames", input_initial_frames);
+    stm->in_buf.resize(stm->latency_frames * frame_size);
     assert(!stm->sample_rate ||
            stm->sample_rate == stm->input_stream_params->rate);
 
@@ -1611,21 +1499,13 @@ aaudio_stream_init(cubeb * ctx, cubeb_stream ** stream,
   assert(!input_device);
   assert(!output_device);
 
-  if (input_stream_params &&
-      !(input_stream_params->prefs & CUBEB_STREAM_PREF_LOOPBACK) &&
-      cubeb_jni_record_audio_permission_denied()) {
-    *stream = nullptr;
-    return CUBEB_ERROR_PERMISSION_DENIED;
-  }
-
   
   cubeb_stream * stm = nullptr;
   unique_lock<mutex> lock;
   for (auto & stream : ctx->streams) {
     
     
-    
-    if (stream.slot_state.load() != slot_state::FREE) {
+    if (stream.in_use.load()) {
       continue;
     }
 
@@ -1636,7 +1516,7 @@ aaudio_stream_init(cubeb * ctx, cubeb_stream ** stream,
       continue;
     }
 
-    if (stream.slot_state.load() != slot_state::FREE) {
+    if (stream.in_use.load()) {
       lock = {};
       continue;
     }
@@ -1650,7 +1530,7 @@ aaudio_stream_init(cubeb * ctx, cubeb_stream ** stream,
     return CUBEB_ERROR;
   }
 
-  stm->slot_state.store(slot_state::IN_USE);
+  stm->in_use.store(true);
   stm->context = ctx;
   stm->user_ptr = user_ptr;
   stm->data_callback = data_callback;
@@ -1706,17 +1586,11 @@ aaudio_stream_start(cubeb_stream * stm)
 static int
 aaudio_stream_start_locked(cubeb_stream * stm, lock_guard<mutex> & lock)
 {
-  assert(stm && stm->slot_state.load() == slot_state::IN_USE);
+  assert(stm && stm->in_use.load());
   stream_state state = stm->state.load();
-  aaudio_stream_state_t istate = stm->istream
-                                     ? WRAP(AAudioStream_getState)(stm->istream)
-                                     : AAUDIO_STREAM_STATE_UNINITIALIZED;
-  aaudio_stream_state_t ostate = stm->ostream
-                                     ? WRAP(AAudioStream_getState)(stm->ostream)
-                                     : AAUDIO_STREAM_STATE_UNINITIALIZED;
-  LOG("STARTING stream %p: %d (in: %s out: %s)", (void *)stm, state,
-      WRAP(AAudio_convertStreamStateToText)(istate),
-      WRAP(AAudio_convertStreamStateToText)(ostate));
+  int istate = stm->istream ? WRAP(AAudioStream_getState)(stm->istream) : 0;
+  int ostate = stm->ostream ? WRAP(AAudioStream_getState)(stm->ostream) : 0;
+  LOGV("STARTING stream %p: %d (%d %d)", (void *)stm, state, istate, ostate);
 
   switch (state) {
   case stream_state::STARTED:
@@ -1736,31 +1610,6 @@ aaudio_stream_start_locked(cubeb_stream * stm, lock_guard<mutex> & lock)
   }
 
   aaudio_result_t res;
-
-  
-  int64_t poll_frequency_ns = 10 * NS_PER_S / 1000;
-  if (stm->ostream) {
-    ostate = WRAP(AAudioStream_getState)(stm->ostream);
-    if (is_transitional_state(ostate)) {
-      int rv = wait_for_stable_state(stm->ostream, &ostate, poll_frequency_ns);
-      if (rv != CUBEB_OK) {
-        LOG("Failure waiting for ostream to reach stable state before start");
-        stm->state.store(stream_state::ERROR);
-        return CUBEB_ERROR;
-      }
-    }
-  }
-  if (stm->istream) {
-    istate = WRAP(AAudioStream_getState)(stm->istream);
-    if (is_transitional_state(istate)) {
-      int rv = wait_for_stable_state(stm->istream, &istate, poll_frequency_ns);
-      if (rv != CUBEB_OK) {
-        LOG("Failure waiting for istream to reach stable state before start");
-        stm->state.store(stream_state::ERROR);
-        return CUBEB_ERROR;
-      }
-    }
-  }
 
   
   
@@ -1838,7 +1687,7 @@ aaudio_stream_start_locked(cubeb_stream * stm, lock_guard<mutex> & lock)
 static int
 aaudio_stream_stop(cubeb_stream * stm)
 {
-  assert(stm && stm->slot_state.load() == slot_state::IN_USE);
+  assert(stm && stm->in_use.load());
   lock_guard lock(stm->mutex);
   return aaudio_stream_stop_locked(stm, lock);
 }
@@ -1846,7 +1695,7 @@ aaudio_stream_stop(cubeb_stream * stm)
 static int
 aaudio_stream_stop_locked(cubeb_stream * stm, lock_guard<mutex> & lock)
 {
-  assert(stm && stm->slot_state.load() == slot_state::IN_USE);
+  assert(stm && stm->in_use.load());
 
   stream_state state = stm->state.load();
   aaudio_stream_state_t istate = stm->istream
@@ -1879,25 +1728,6 @@ aaudio_stream_stop_locked(cubeb_stream * stm, lock_guard<mutex> & lock)
   aaudio_result_t res;
 
   
-  int64_t poll_frequency_ns = 10 * NS_PER_S / 1000; 
-  if (stm->ostream && ostate == AAUDIO_STREAM_STATE_STARTING) {
-    int rv = wait_for_stable_state(stm->ostream, &ostate, poll_frequency_ns);
-    if (rv != CUBEB_OK) {
-      LOG("Failure waiting for ostream to reach stable state before stop");
-      stm->state.store(stream_state::ERROR);
-      return CUBEB_ERROR;
-    }
-  }
-  if (stm->istream && istate == AAUDIO_STREAM_STATE_STARTING) {
-    int rv = wait_for_stable_state(stm->istream, &istate, poll_frequency_ns);
-    if (rv != CUBEB_OK) {
-      LOG("Failure waiting for istream to reach stable state before stop");
-      stm->state.store(stream_state::ERROR);
-      return CUBEB_ERROR;
-    }
-  }
-
-  
   
   
   
@@ -1914,11 +1744,9 @@ aaudio_stream_stop_locked(cubeb_stream * stm, lock_guard<mutex> & lock)
   }
 
   if (stm->istream) {
-    
-    
-    res = WRAP(AAudioStream_requestStop)(stm->istream);
+    res = WRAP(AAudioStream_requestPause)(stm->istream);
     if (res != AAUDIO_OK) {
-      LOG("AAudioStream_requestStop (istream): %s",
+      LOG("AAudioStream_requestPause (istream): %s",
           WRAP(AAudio_convertResultToText)(res));
       stm->state.store(stream_state::ERROR);
       return CUBEB_ERROR;
@@ -1971,23 +1799,10 @@ aaudio_stream_stop_locked(cubeb_stream * stm, lock_guard<mutex> & lock)
   return ret;
 }
 
-
-
-
-static void
-clamp_monotonic_position(cubeb_stream * stm, uint64_t * position)
-{
-  if (*position < stm->previous_clock) {
-    *position = stm->previous_clock;
-  } else {
-    stm->previous_clock = *position;
-  }
-}
-
 static int
 aaudio_stream_get_position(cubeb_stream * stm, uint64_t * position)
 {
-  assert(stm && stm->slot_state.load() == slot_state::IN_USE);
+  assert(stm && stm->in_use.load());
   lock_guard lock(stm->mutex);
 
   stream_state state = stm->state.load();
@@ -2003,7 +1818,11 @@ aaudio_stream_get_position(cubeb_stream * stm, uint64_t * position)
     
     
     *position = init_position + WRAP(AAudioStream_getFramesRead)(stream);
-    clamp_monotonic_position(stm, position);
+    if (*position < stm->previous_clock) {
+      *position = stm->previous_clock;
+    } else {
+      stm->previous_clock = *position;
+    }
     return CUBEB_OK;
   case stream_state::INIT:
     assert(false && "Invalid stream");
@@ -2014,20 +1833,9 @@ aaudio_stream_get_position(cubeb_stream * stm, uint64_t * position)
   }
 
   
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  if (!stm->latency_metrics_available) {
-    LOG("No timing info yet");
-    *position = init_position + WRAP(AAudioStream_getFramesRead)(stream);
-    clamp_monotonic_position(stm, position);
+  if (stm->previous_clock == 0 && !stm->timing_info.updated()) {
+    LOG("Not timing info yet");
+    *position = init_position;
     return CUBEB_OK;
   }
 
@@ -2041,7 +1849,11 @@ aaudio_stream_get_position(cubeb_stream * stm, uint64_t * position)
        NS_PER_S);
   *position = init_position + info.output_frame_index + interpolation -
               info.output_latency;
-  clamp_monotonic_position(stm, position);
+  if (*position < stm->previous_clock) {
+    *position = stm->previous_clock;
+  } else {
+    stm->previous_clock = *position;
+  }
 
   LOG("aaudio_stream_get_position: %" PRIu64 " frames", *position);
 
@@ -2058,7 +1870,6 @@ aaudio_stream_get_latency(cubeb_stream * stm, uint32_t * latency)
 
   if (!stm->latency_metrics_available) {
     LOG("Not timing info yet (output)");
-    *latency = 0;
     return CUBEB_OK;
   }
 
@@ -2080,7 +1891,6 @@ aaudio_stream_get_input_latency(cubeb_stream * stm, uint32_t * latency)
 
   if (!stm->latency_metrics_available) {
     LOG("Not timing info yet (input)");
-    *latency = 0;
     return CUBEB_OK;
   }
 
@@ -2095,7 +1905,7 @@ aaudio_stream_get_input_latency(cubeb_stream * stm, uint32_t * latency)
 static int
 aaudio_stream_set_volume(cubeb_stream * stm, float volume)
 {
-  assert(stm && stm->slot_state.load() == slot_state::IN_USE && stm->ostream);
+  assert(stm && stm->in_use.load() && stm->ostream);
   stm->volume.store(volume);
   return CUBEB_OK;
 }
@@ -2146,16 +1956,6 @@ static int
 aaudio_get_min_latency(cubeb * ctx, cubeb_stream_params params,
                        uint32_t * latency_frames)
 {
-  
-  
-  
-  if (ctx->jni && cubeb_get_output_frames_per_buffer_from_jni(
-                      ctx->jni, latency_frames) == CUBEB_OK) {
-    LOG("aaudio_get_min_latency: %u frames", *latency_frames);
-
-    return CUBEB_OK;
-  }
-
   AAudioStream * stream = init_dummy_stream();
 
   if (!stream) {
@@ -2175,16 +1975,6 @@ aaudio_get_min_latency(cubeb * ctx, cubeb_stream_params params,
 int
 aaudio_get_preferred_sample_rate(cubeb * ctx, uint32_t * rate)
 {
-  
-  
-  
-  if (ctx->jni &&
-      cubeb_get_output_sample_rate_from_jni(ctx->jni, rate) == CUBEB_OK) {
-    LOG("aaudio_get_preferred_sample_rate %uHz", *rate);
-
-    return CUBEB_OK;
-  }
-
   AAudioStream * stream = init_dummy_stream();
 
   if (!stream) {
@@ -2240,8 +2030,6 @@ aaudio_init(cubeb ** context, char const * )
 
   cubeb * ctx = new cubeb;
   ctx->ops = &aaudio_ops;
-
-  ctx->jni = cubeb_jni_init();
 
   ctx->state.thread = std::thread(state_thread, ctx);
 

@@ -1,5 +1,5 @@
-use crate::{Context, Result};
 use std::ffi::CString;
+use {Context, Result};
 
 
 pub fn init<T: Into<Vec<u8>>>(name: T) -> Result<Context> {

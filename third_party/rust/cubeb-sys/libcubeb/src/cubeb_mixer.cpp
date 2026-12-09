@@ -591,7 +591,7 @@ struct cubeb_mixer {
   
   bool valid() const { return _context._valid; }
 
-  virtual ~cubeb_mixer() = default;
+  virtual ~cubeb_mixer(){};
 
   MixerContext _context;
 };
