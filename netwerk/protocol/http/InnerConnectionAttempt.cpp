@@ -332,6 +332,14 @@ InnerConnectionAttempt::TakeEndpoint(uint64_t aId) {
   return nullptr;
 }
 
+
+
+
+bool InnerConnectionAttempt::NeedsExtendedCONNECT(nsHttpTransaction* aTrans) {
+  return aTrans &&
+         (aTrans->IsWebsocketUpgrade() || aTrans->IsForWebTransport());
+}
+
 nsHttpTransaction* InnerConnectionAttempt::RealTransaction() const {
   return mTransaction ? mTransaction->QueryHttpTransaction() : nullptr;
 }
@@ -485,6 +493,16 @@ void InnerConnectionAttempt::Succeeded(ConnectionEntry* aEntry,
   }
 
   RefPtr<nsHttpTransaction> trans = RealTransaction();
+  if (trans && NeedsExtendedCONNECT(trans) && conn->UsingSpdy()) {
+    
+    
+    
+    
+    
+    LOG(("  leaving upgrade trans=%p pending for extended CONNECT",
+         trans.get()));
+    trans = nullptr;
+  }
   bool dispatched = false;
   if (trans) {
     RefPtr<PendingTransactionInfo> pending =

@@ -70,6 +70,8 @@ class ProxyConnectResponseHead;
 
 
 
+
+
 class InnerConnectionAttempt final : public ConnectionAttempt,
                                      public nsITimerCallback,
                                      public nsINamed {
@@ -141,9 +143,12 @@ class InnerConnectionAttempt final : public ConnectionAttempt,
   
   already_AddRefed<InnerConnectionEstablisher> TakeEndpoint(uint64_t aId);
   nsHttpTransaction* RealTransaction() const;
+  static bool NeedsExtendedCONNECT(nsHttpTransaction* aTrans);
 
   void OnEstablisherDone(
       uint64_t aId, Result<RefPtr<HttpConnectionBase>, nsresult>&& aResult);
+  
+  
   
   
   

@@ -1571,7 +1571,7 @@ static bool ShouldUseInnerConnectionAttempt(nsHttpConnectionInfo* aCi,
                                             nsHttpTransaction* aTrans) {
   return StaticPrefs::network_http_happy_eyeballs_tunnel_enabled() &&
          aCi->UsingHttpsProxy() && aCi->UsingConnect() &&
-         !aTrans->IsWebsocketUpgrade() && !aTrans->IsForWebTransport();
+         !aTrans->IsForWebTransport();
 }
 
 nsresult nsHttpConnectionMgr::TryStartInnerConnection(
