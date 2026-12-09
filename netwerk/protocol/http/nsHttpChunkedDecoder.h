@@ -5,6 +5,7 @@
 #ifndef nsHttpChunkedDecoder_h_
 #define nsHttpChunkedDecoder_h_
 
+#include "mozilla/Maybe.h"
 #include "nsError.h"
 #include "nsHttpHeaderArray.h"
 #include "nsString.h"
@@ -14,7 +15,13 @@ namespace net {
 
 class nsHttpChunkedDecoder {
  public:
-  nsHttpChunkedDecoder() = default;
+  
+  
+  static constexpr uint32_t kMaxLineLength = 16 * 1024;
+
+  
+  explicit nsHttpChunkedDecoder(bool aRequireCRLF)
+      : mRequireCRLF(aRequireCRLF) {}
   ~nsHttpChunkedDecoder() = default;
 
   bool ReachedEOF() { return mReachedEOF; }
@@ -35,12 +42,20 @@ class nsHttpChunkedDecoder {
   [[nodiscard]] nsresult ParseChunkRemaining(char* buf, uint32_t count,
                                              uint32_t* bytesConsumed);
 
+  
+  
+  
+  static Maybe<uint32_t> ParseChunkSize(const nsACString& aLine, bool aStrict);
+
  private:
   UniquePtr<nsHttpHeaderArray> mTrailers;
   uint32_t mChunkRemaining{0};
   nsCString mLineBuf;  
   bool mReachedEOF{false};
   bool mWaitEOF{false};
+  
+  bool mWaitChunkDataEnd{false};
+  const bool mRequireCRLF;
 };
 
 }  

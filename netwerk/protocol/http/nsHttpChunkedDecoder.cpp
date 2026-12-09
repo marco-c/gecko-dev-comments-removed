@@ -5,12 +5,13 @@
 
 #include "nsHttpChunkedDecoder.h"
 
-#include <errno.h>
 #include <string.h>
 
 #include <algorithm>
 
 #include "HttpLog.h"
+#include "mozilla/ScopeExit.h"
+#include "mozilla/TextUtils.h"
 
 namespace mozilla {
 namespace net {
@@ -26,6 +27,11 @@ nsresult nsHttpChunkedDecoder::HandleChunkedContent(
 
   *contentRead = 0;
 
+  
+  
+  
+  
+  
   
   
   
@@ -89,87 +95,135 @@ nsresult nsHttpChunkedDecoder::ParseChunkRemaining(char* buf, uint32_t count,
   *bytesConsumed = 0;
 
   char* p = static_cast<char*>(memchr(buf, '\n', count));
-  if (p) {
-    *p = 0;
-    count = p - buf;                        
-    *bytesConsumed = count + 1;             
-    if ((p > buf) && (*(p - 1) == '\r')) {  
-      *(p - 1) = 0;
-      count--;
-    }
-
-    
-    if (!mLineBuf.IsEmpty()) {
-      mLineBuf.Append(buf, count);
-      buf = (char*)mLineBuf.get();
-      count = mLineBuf.Length();
-    }
-
-    
-    
-    if (memchr(buf, '\0', count)) {
-      LOG(("chunked line contains embedded NUL; rejecting\n"));
-      return NS_ERROR_UNEXPECTED;
-    }
-
-    if (mWaitEOF) {
-      if (count) {
-        LOG(("got trailer: %s\n", buf));
-        
-        if (!mTrailers) {
-          mTrailers = std::make_unique<nsHttpHeaderArray>();
-        }
-
-        nsHttpAtom hdr;
-        nsAutoCString headerNameOriginal;
-        nsAutoCString val;
-        if (NS_SUCCEEDED(
-                mTrailers->ParseHeaderLine(nsDependentCSubstring(buf, count),
-                                           &hdr, &headerNameOriginal, &val))) {
-          if (hdr == nsHttp::Server_Timing) {
-            (void)mTrailers->SetHeaderFromNet(hdr, headerNameOriginal, val,
-                                              true);
-          }
-        }
-      } else {
-        mWaitEOF = false;
-        mReachedEOF = true;
-        LOG(("reached end of chunked-body\n"));
-      }
-    } else if (count) {
-      char* endptr;
-      unsigned long parsedval;  
-
-      
-      if ((p = strchr(buf, ';')) != nullptr) {
-        *p = 0;
-      }
-
-      
-      parsedval = strtoul(buf, &endptr, 16);
-      mChunkRemaining = (uint32_t)parsedval;
-
-      if ((endptr == buf) || ((errno == ERANGE) && (parsedval == ULONG_MAX)) ||
-          (parsedval != mChunkRemaining)) {
-        LOG(("failed parsing hex on string [%s]\n", buf));
-        return NS_ERROR_UNEXPECTED;
-      }
-
-      
-      if (mChunkRemaining == 0) mWaitEOF = true;
-    }
-
-    
+  uint32_t lineLen = p ? p - buf : count;  
+  MOZ_ASSERT(mLineBuf.Length() <= kMaxLineLength);
+  if (lineLen > kMaxLineLength - mLineBuf.Length()) {
+    LOG(("chunked line too long; rejecting\n"));
     mLineBuf.Truncate();
-  } else {
+    return NS_ERROR_UNEXPECTED;
+  }
+
+  if (!p) {
+    
     
     *bytesConsumed = count;
-    
-    if (buf[count - 1] == '\r') count--;
     mLineBuf.Append(buf, count);
+    return NS_OK;
+  }
+
+  *bytesConsumed = lineLen + 1;  
+
+  
+  auto clearLineBuf = MakeScopeExit([&] { mLineBuf.Truncate(); });
+  nsDependentCSubstring line(buf, lineLen);
+  if (!mLineBuf.IsEmpty()) {
+    mLineBuf.Append(buf, lineLen);
+    line.Rebind(mLineBuf.BeginReading(), mLineBuf.Length());
+  }
+
+  
+  if (!line.IsEmpty() && line.Last() == '\r') {
+    line.Rebind(line.BeginReading(), line.Length() - 1);
+  } else if (mRequireCRLF) {
+    LOG(("chunked line not terminated by CRLF; rejecting\n"));
+    return NS_ERROR_UNEXPECTED;
+  }
+
+  
+  
+  if (line.FindChar('\0') != kNotFound) {
+    LOG(("chunked line contains embedded NUL; rejecting\n"));
+    return NS_ERROR_UNEXPECTED;
+  }
+
+  
+  if (mRequireCRLF && line.FindChar('\r') != kNotFound) {
+    LOG(("chunked line contains bare CR; rejecting\n"));
+    return NS_ERROR_UNEXPECTED;
+  }
+
+  if (mWaitEOF) {
+    if (!line.IsEmpty()) {
+      LOG(("got trailer: %s\n", PromiseFlatCString(line).get()));
+      
+      if (!mTrailers) {
+        mTrailers = std::make_unique<nsHttpHeaderArray>();
+      }
+
+      nsHttpAtom hdr;
+      nsAutoCString headerNameOriginal;
+      nsAutoCString val;
+      if (NS_SUCCEEDED(mTrailers->ParseHeaderLine(line, &hdr,
+                                                  &headerNameOriginal, &val))) {
+        if (hdr == nsHttp::Server_Timing) {
+          (void)mTrailers->SetHeaderFromNet(hdr, headerNameOriginal, val, true);
+        }
+      }
+    } else {
+      mWaitEOF = false;
+      mReachedEOF = true;
+      LOG(("reached end of chunked-body\n"));
+    }
+  } else if (mWaitChunkDataEnd) {
+    if (!line.IsEmpty()) {
+      LOG(("chunk-data not followed by a line terminator; rejecting\n"));
+      return NS_ERROR_UNEXPECTED;
+    }
+    mWaitChunkDataEnd = false;
+  } else {
+    Maybe<uint32_t> size = ParseChunkSize(line, mRequireCRLF);
+    if (!size) {
+      LOG(("failed parsing chunk-size line [%s]\n",
+           PromiseFlatCString(line).get()));
+      return NS_ERROR_UNEXPECTED;
+    }
+    mChunkRemaining = *size;
+
+    
+    if (mChunkRemaining == 0) {
+      mWaitEOF = true;
+    } else {
+      mWaitChunkDataEnd = true;
+    }
   }
 
   return NS_OK;
+}
+
+
+Maybe<uint32_t> nsHttpChunkedDecoder::ParseChunkSize(const nsACString& aLine,
+                                                     bool aStrict) {
+  
+  
+  int32_t semicolon = aLine.FindChar(';');
+  if (aStrict && semicolon != kNotFound) {
+    for (char c : Span(aLine).From(semicolon + 1)) {
+      if ((uint8_t(c) < 0x20 && c != '\t') || c == 0x7f) {
+        return Nothing();
+      }
+    }
+  }
+  
+  nsDependentCSubstring size(
+      aLine, 0, semicolon == kNotFound ? aLine.Length() : uint32_t(semicolon));
+  while (!size.IsEmpty() && (size.Last() == ' ' || size.Last() == '\t')) {
+    size.Rebind(size.BeginReading(), size.Length() - 1);
+  }
+  if (size.IsEmpty()) {
+    return Nothing();
+  }
+
+  uint64_t value = 0;
+  for (char c : Span(size)) {
+    if (!IsAsciiHexDigit(c)) {
+      return Nothing();
+    }
+    value = (value << 4) | AsciiAlphanumericToNumber(c);
+    if (value > UINT32_MAX) {
+      return Nothing();
+    }
+  }
+  return Some(uint32_t(value));
 }
 
 }  

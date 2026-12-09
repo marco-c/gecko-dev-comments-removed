@@ -108,11 +108,11 @@ function completeTest2(request) {
 
 
 
-test_flags[3] = CL_ALLOW_UNKNOWN_CL;
+test_flags[3] = CL_EXPECT_LATE_FAILURE | CL_ALLOW_UNKNOWN_CL;
 
 
 function handler3(metadata, response) {
-  var body = "c junkafter\r\ndata reached\r\n0\r\n\r\n";
+  var body = "c junkafter\r\ndata never reached\r\n0\r\n\r\n";
 
   response.seizePower();
   response.write("HTTP/1.1 200 OK\r\n");
@@ -125,7 +125,7 @@ function handler3(metadata, response) {
 
 
 function completeTest3(request) {
-  Assert.equal(request.status, 0);
+  Assert.equal(request.status, Cr.NS_ERROR_UNEXPECTED);
   run_test_number(4);
 }
 
