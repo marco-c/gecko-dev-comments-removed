@@ -662,6 +662,8 @@ skip-if = [
 
 ["test_defaultURI.js"]
 
+["test_dictionary_built_in_root.js"]
+
 ["test_dictionary_compression_dcb.js"]
 
 ["test_dictionary_oa_isolation.js"]
@@ -2075,6 +2077,8 @@ skip-if = [
 ["test_trr_nat64.js"]
 
 ["test_trr_noPrefetch.js"]
+
+["test_trr_ocsp.js"]
 
 ["test_trr_preemptive_proxy_auth.js"]
 

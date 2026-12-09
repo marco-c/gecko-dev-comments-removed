@@ -25,11 +25,6 @@ const { AppConstants: TRRAppConstants } = ChromeUtils.importESModule(
 function trr_test_setup() {
   dump("start!\n");
 
-  let h2Port = Services.env.get("MOZHTTP2_PORT");
-  Assert.notEqual(h2Port, null);
-  Assert.notEqual(h2Port, "");
-
-  
   do_get_profile();
 
   Services.prefs.setBoolPref("network.http.http2.enabled", true);
@@ -61,8 +56,6 @@ function trr_test_setup() {
 
   
   
-
-  return h2Port;
 }
 
 
@@ -280,8 +273,27 @@ function answerHandler(req, resp) {
 
 
 
+function rejectInvalidDoHPost(req, resp) {
+  let method =
+    req.method || req.headers[global.http2.constants.HTTP2_HEADER_METHOD];
+  if (
+    method == "POST" &&
+    req.headers["content-type"] != "application/dns-message"
+  ) {
+    resp.writeHead(415);
+    resp.end("Unsupported Media Type");
+    return true;
+  }
+  return false;
+}
+
+
+
 
 function trrQueryHandler(req, resp) {
+  if (rejectInvalidDoHPost(req, resp)) {
+    return;
+  }
   let requestBody = Buffer.from("");
   let method =
     req.method || req.headers[global.http2.constants.HTTP2_HEADER_METHOD];
@@ -395,6 +407,9 @@ function trrQueryHandler(req, resp) {
 }
 
 function dohHandler(req, res) {
+  if (rejectInvalidDoHPost(req, res)) {
+    return;
+  }
   let u = global.url.parse(req.url, true);
 
   function handleAuth() {
@@ -841,6 +856,9 @@ function dohHandler(req, res) {
 }
 
 function cnameHandler(req, res) {
+  if (rejectInvalidDoHPost(req, res)) {
+    return;
+  }
   
 
   function createCNameContent(payload) {
@@ -979,8 +997,9 @@ class TRRServer extends TRRNodeHttp2Server {
   
   
   
-  async start(port = 0) {
-    await super.start(port);
+  
+  async start(port = 0, hostnames) {
+    await super.start(port, hostnames);
     await this.execute(`( () => {
       // key: string "name/type"
       // value: array [answer1, answer2]
@@ -1072,6 +1091,7 @@ class TRRServer extends TRRNodeHttp2Server {
     });
 
     await this.execute(getRequestCount);
+    await this.execute(rejectInvalidDoHPost);
     await this.execute(`global.serverPort = ${this.port()}`);
   }
 
@@ -1129,6 +1149,7 @@ class PlainHttpTRRServer extends TRRNodeHttpServer {
     await this.registerPathHandler("/dns-query", trrQueryHandler);
 
     await this.execute(getRequestCount);
+    await this.execute(rejectInvalidDoHPost);
     await this.execute(`global.serverPort = ${this.port()}`);
   }
 
