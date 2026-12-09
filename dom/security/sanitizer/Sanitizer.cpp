@@ -2185,6 +2185,36 @@ bool Sanitizer::ShouldRemoveAttribute(
 }
 
 
+bool Sanitizer::ShouldAllowProcessingInstruction(nsAtom* aTarget) const {
+  
+  
+
+  
+  
+  if (mIsDefaultConfig) {
+    AssertNoLists();
+    return false;
+  }
+
+  
+  
+  if (mProcessingInstructions) {
+    return mProcessingInstructions->Contains(aTarget);
+  }
+
+  
+  
+  
+  if (mRemoveProcessingInstructions &&
+      mRemoveProcessingInstructions->Contains(aTarget)) {
+    return false;
+  }
+
+  
+  return true;
+}
+
+
 template <bool IsDefaultConfig>
 void Sanitizer::SanitizeChildren(nsINode* aNode, bool aSafe) const {
   
@@ -2195,8 +2225,8 @@ void Sanitizer::SanitizeChildren(nsINode* aNode, bool aSafe) const {
 
     
     
-    
     MOZ_ASSERT(child->IsText() || child->IsComment() || child->IsElement() ||
+               child->IsProcessingInstruction() ||
                child->NodeType() == nsINode::DOCUMENT_TYPE_NODE);
 
     
@@ -2218,6 +2248,13 @@ void Sanitizer::SanitizeChildren(nsINode* aNode, bool aSafe) const {
     
     
     
+    if (child->IsProcessingInstruction()) {
+      if (!ShouldAllowProcessingInstruction(
+              child->NodeInfo()->GetExtraName())) {
+        child->Remove();
+      }
+      continue;
+    }
 
     
     MOZ_ASSERT(child->IsElement());

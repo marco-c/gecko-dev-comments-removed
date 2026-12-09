@@ -143,6 +143,11 @@ class Sanitizer final : public nsISupports, public nsWrapperCache {
   
   
   
+  bool ShouldAllowProcessingInstruction(nsAtom* aTarget) const;
+
+  
+  
+  
   
   void RecordSanitizeUse() const;
 

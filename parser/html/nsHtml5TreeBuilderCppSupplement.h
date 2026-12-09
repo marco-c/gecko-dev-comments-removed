@@ -62,6 +62,10 @@ class nsHtml5TreeBuilder::SanitizerState {
 
   bool CommentsAllowed() const { return mSanitizer->CommentsAllowed(); }
 
+  bool ShouldAllowProcessingInstruction(nsAtom* aTarget) const {
+    return mSanitizer->ShouldAllowProcessingInstruction(aTarget);
+  }
+
   
   
   
@@ -1612,7 +1616,12 @@ void nsHtml5TreeBuilder::appendProcessingInstruction(nsIContentHandle* aParent,
     nsDependentSubstring data(aBuffer, aLength);
     nsresult rv;
     if (MOZ_UNLIKELY(mSanitizerState)) {
-      if (!mSanitizerState->CommentsAllowed()) {
+      
+      
+      
+      
+      RefPtr<nsAtom> targetAtom = NS_AtomizeMainThread(target);
+      if (!mSanitizerState->ShouldAllowProcessingInstruction(targetAtom)) {
         return;
       }
       SanitizerState::Location location =
