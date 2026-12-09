@@ -9,6 +9,9 @@
 #include "mozilla/css/Rule.h"
 #include "nsICSSDeclaration.h"
 
+
+#include "nsCSSProps.h"
+
 namespace mozilla::dom {
 
 
