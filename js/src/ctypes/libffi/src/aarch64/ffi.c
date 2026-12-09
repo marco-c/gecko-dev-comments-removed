@@ -168,6 +168,13 @@ hfa_flatten (const ffi_type *ty, int *kind)
           if (n < 0)
             return -1;
           total += n;
+          
+
+
+
+
+          if (total > 4)
+            return total;
         }
       return total == 0 ? -1 : total;
 
@@ -282,9 +289,11 @@ allocate_to_stack (struct arg_state *state, void *stack,
 
   
 
+
+
 #if defined (__APPLE__)
-  if (state->allocating_variadic && alignment < 8)
-    alignment = 8;
+  if (state->allocating_variadic && alignment < sizeof (void *))
+    alignment = sizeof (void *);
 #else
   if (alignment < 8)
     alignment = 8;
@@ -324,13 +333,16 @@ static void *
 allocate_and_copy_struct_to_stack (struct arg_state *state, void *stack,
 				   size_t alignment, size_t size, void *value)
 {
-  size_t dest = state->next_struct_area - size;
+  char *dest = (char *) stack + state->next_struct_area - size;
 
   
-  dest = FFI_ALIGN_DOWN (dest, alignment);
-  state->next_struct_area = dest;
 
-  return memcpy ((char *) stack + dest, value, size);
+
+
+  dest = (char *) FFI_ALIGN_DOWN (dest, alignment);
+  state->next_struct_area = (size_t) (dest - (char *) stack);
+
+  return memcpy (dest, value, size);
 }
 
 static ffi_arg
@@ -663,12 +675,28 @@ ffi_prep_cif_machdep (ffi_cif *cif)
 
 
 
+
+
+
+
+
+
   for (i = 0, n = cif->nargs; i < n; i++)
     {
       ffi_type *ty = cif->arg_types[i];
       if (ty->size > 16 && !is_vfp_type (ty))
-	bytes += 8;
+	{
+	  bytes += 16;
+	  
+
+	  if (ty->alignment > 16)
+	    bytes += ty->alignment;
+	}
     }
+
+  
+  if (bytes > INT_MAX)
+    return FFI_BAD_TYPEDEF;
 
   
   cif->bytes = (unsigned) FFI_ALIGN(bytes, 16);
@@ -695,8 +723,31 @@ ffi_status FFI_HIDDEN
 ffi_prep_cif_machdep_var(ffi_cif *cif, unsigned int nfixedargs, unsigned int ntotalargs)
 {
   ffi_status status = ffi_prep_cif_machdep (cif);
+  if (status != FFI_OK)
+    return status;
   cif->flags |= AARCH64_FLAG_VARARG;
-  return status;
+
+  
+
+
+
+
+  if (cif->abi == FFI_WIN64)
+    {
+      size_t bytes = cif->bytes;
+      unsigned int i;
+
+      for (i = 0; i < cif->nargs; i++)
+	{
+	  ffi_type *ty = cif->arg_types[i];
+	  if (ty->size > 16 && is_vfp_type (ty))
+	    bytes += 16;
+	}
+      if (bytes > INT_MAX)
+	return FFI_BAD_TYPEDEF;
+      cif->bytes = (unsigned) FFI_ALIGN (bytes, 16);
+    }
+  return FFI_OK;
 }
 #endif 
 
@@ -708,6 +759,11 @@ extern void ffi_call_SYSV (struct call_context *context, void *frame,
 
 
 
+
+
+#if defined(_MSC_VER) && !defined(__clang__)
+#pragma runtime_checks("s", off)
+#endif
 FFI_ASAN_NO_SANITIZE
 static void
 ffi_call_int (ffi_cif *cif, void (*fn)(void), void *orig_rvalue,
@@ -748,6 +804,11 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *orig_rvalue,
   
 
   context = alloca (sizeof(struct call_context) + stack_bytes + 40 + rsize);
+  
+
+
+
+  memset (context, 0, sizeof (struct call_context));
   stack = context + 1;
   frame = (void*)((uintptr_t)stack + (uintptr_t)stack_bytes);
   rvalue = (rsize ? (void*)((uintptr_t)frame + 40) : orig_rvalue);
@@ -814,35 +875,25 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *orig_rvalue,
 	case FFI_TYPE_VECTOR:
 	case FFI_TYPE_COMPLEX:
 	  {
-	    h = is_vfp_type (ty);
+	    
+
+
+
+
+	    h = (cif->abi == FFI_WIN64 && isvariadic) ? 0 : is_vfp_type (ty);
 	    if (h)
 	      {
-              int elems = 4 - (h & 3);
-              if (cif->abi == FFI_WIN64 && isvariadic)
-              {
-                if (state.ngrn + elems <= N_X_ARG_REG)
-                {
-                  dest = &context->x[state.ngrn];
-                  state.ngrn += elems;
-                  extend_hfa_type(dest, a, h);
-                  break;
-                }
-                state.nsrn = N_X_ARG_REG;
-                dest = allocate_to_stack(&state, stack, ty->alignment, s);
-              }
-              else
-              {
-                if (state.nsrn + elems <= N_V_ARG_REG)
-                {
-                  dest = &context->v[state.nsrn];
-                  state.nsrn += elems;
-                  extend_hfa_type (dest, a, h);
-                  break;
-                }
-                state.nsrn = N_V_ARG_REG;
-                dest = (char *)allocate_to_stack (&state, stack, ty->alignment, s)
-                       + (t == FFI_TYPE_FLOAT ? BE (sizeof (UINT64) - s) : 0);
-              }
+		int elems = 4 - (h & 3);
+		if (state.nsrn + elems <= N_V_ARG_REG)
+		  {
+		    dest = &context->v[state.nsrn];
+		    state.nsrn += elems;
+		    extend_hfa_type (dest, a, h);
+		    break;
+		  }
+		state.nsrn = N_V_ARG_REG;
+		dest = (char *)allocate_to_stack (&state, stack, ty->alignment, s)
+		       + (t == FFI_TYPE_FLOAT ? BE (sizeof (UINT64) - s) : 0);
 	      }
 	    else if (s > 16)
 	      {
@@ -909,6 +960,10 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *orig_rvalue,
   if (flags & AARCH64_RET_NEED_COPY)
     memcpy (orig_rvalue, rvalue, rtype_size);
 }
+
+#if defined(_MSC_VER) && !defined(__clang__)
+#pragma runtime_checks("s", restore)
+#endif
 
 void
 ffi_call (ffi_cif *cif, void (*fn) (void), void *rvalue, void **avalue)
@@ -1109,52 +1164,32 @@ ffi_closure_SYSV_inner (ffi_cif *cif,
 	case FFI_TYPE_STRUCT:
 	case FFI_TYPE_VECTOR:
 	case FFI_TYPE_COMPLEX:
-	  h = is_vfp_type (ty);
+	  
+
+	  h = (cif->abi == FFI_WIN64 && isvariadic) ? 0 : is_vfp_type (ty);
 	  if (h)
 	    {
 	      n = 4 - (h & 3);
-              if (cif->abi == FFI_WIN64 && isvariadic)
-                {
-                  if (state.ngrn + n <= N_X_ARG_REG)
-                    {
-                      void *reg = &context->x[state.ngrn];
-                      state.ngrn += (unsigned int)n;
+	      if (state.nsrn + n <= N_V_ARG_REG)
+		{
+		  void *reg = &context->v[state.nsrn];
+		  state.nsrn += (unsigned int)n;
 
-                      
+		  
 
 
 
 
-
-
-                      avalue[i] = compress_hfa_type(reg, reg, h);
-                    }
-                  else
-                    {
-                      state.ngrn = N_X_ARG_REG;
-                      state.nsrn = N_V_ARG_REG;
-                      avalue[i] = (char *)allocate_to_stack (&state, stack,
-                                                             ty->alignment, s)
-                                  + (t == FFI_TYPE_FLOAT ? BE (sizeof (UINT64) - s) : 0);
-                    }
-                }
-              else
-                {
-                  if (state.nsrn + n <= N_V_ARG_REG)
-                    {
-                      void *reg = &context->v[state.nsrn];
-                      state.nsrn += (unsigned int)n;
-                      avalue[i] = compress_hfa_type(reg, reg, h);
-                    }
-                  else
-                    {
-                      state.nsrn = N_V_ARG_REG;
-                      avalue[i] = (char *)allocate_to_stack (&state, stack,
-                                                             ty->alignment, s)
-                                  + (t == FFI_TYPE_FLOAT ? BE (sizeof (UINT64) - s) : 0);
-                    }
-                }
-            }
+		  avalue[i] = compress_hfa_type (reg, reg, h);
+		}
+	      else
+		{
+		  state.nsrn = N_V_ARG_REG;
+		  avalue[i] = (char *)allocate_to_stack (&state, stack,
+							 ty->alignment, s)
+			      + (t == FFI_TYPE_FLOAT ? BE (sizeof (UINT64) - s) : 0);
+		}
+	    }
           else if (s > 16)
             {
               

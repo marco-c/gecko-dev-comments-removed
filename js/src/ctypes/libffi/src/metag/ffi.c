@@ -128,6 +128,12 @@ ffi_status ffi_prep_cif_machdep(ffi_cif *cif)
 		bytes = FFI_ALIGN(bytes, 8);
 	}
 
+	
+
+
+	if (bytes < 6*4)
+		bytes = 6*4;
+
 	cif->bytes = bytes;
 
 	
@@ -301,7 +307,9 @@ static void ffi_prep_incoming_args_SYSV(char *stack, void **rvalue,
 	register ffi_type **p_arg;
 
 	
-	argp = stack;
+
+
+	argp = stack + 4;
 
 	
 	if ( cif->flags == FFI_TYPE_STRUCT ) {
@@ -313,18 +321,16 @@ static void ffi_prep_incoming_args_SYSV(char *stack, void **rvalue,
 
 	for (i = cif->nargs, p_arg = cif->arg_types; (i != 0); i--, p_arg++) {
 		size_t z;
-		size_t alignment;
 
-		alignment = (*p_arg)->alignment;
-		if (alignment < 4)
-			alignment = 4;
-		if ((alignment - 1) & (unsigned)argp)
-			argp = (char *) FFI_ALIGN(argp, alignment);
-
+		
 		z = (*p_arg)->size;
+		argp -= z;
+
+		
+		argp = (char *) FFI_ALIGN_DOWN(FFI_ALIGN_DOWN(argp, (*p_arg)->alignment), 4);
+
 		*p_argv = (void*) argp;
 		p_argv++;
-		argp -= z;
 	}
 	return;
 }

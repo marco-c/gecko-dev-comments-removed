@@ -72,7 +72,7 @@ typedef struct call_builder
   int used_float;
   size_t *used_stack;	    
   size_t *stack;	    
-  size_t next_struct_area;  
+  size_t struct_area_used;  
 } call_builder;
 
 
@@ -137,7 +137,7 @@ struct_passed_as_elements (call_builder *cb, ffi_type *top)
 
   if (num_fields == 1)
     {
-      if (IS_FLOAT (fields[0]->type))
+      if (IS_FLOAT (fields[0]->type) && cb->used_float < NARGREG)
 	{
 	  ret.as_elements = 1;
 	  ret.type1 = fields[0]->type;
@@ -153,6 +153,12 @@ struct_passed_as_elements (call_builder *cb, ffi_type *top)
 	  || cb->used_integer + (2 - num_floats) > NARGREG)
 	return ret;
       if (!IS_FLOAT (fields[0]->type) && !IS_FLOAT (fields[1]->type))
+	return ret;
+      
+
+
+      if (FFI_ALIGN (fields[0]->size, fields[1]->alignment) + fields[1]->size
+	  > top->size)
 	return ret;
 
       ret.type1 = fields[0]->type;
@@ -249,18 +255,28 @@ unmarshal_atom (call_builder *cb, int type, void *data)
 
   switch (type)
     {
+    
+
     case FFI_TYPE_UINT8:
     case FFI_TYPE_SINT8:
+      *(uint8_t *) data = value;
+      break;
     case FFI_TYPE_UINT16:
     case FFI_TYPE_SINT16:
+      *(uint16_t *) data = value;
+      break;
     case FFI_TYPE_UINT32:
     case FFI_TYPE_SINT32:
+      *(uint32_t *) data = value;
+      break;
 #if __SIZEOF_POINTER__ == 8
     case FFI_TYPE_UINT64:
     case FFI_TYPE_SINT64:
+      *(uint64_t *) data = value;
+      break;
 #endif
     case FFI_TYPE_POINTER:
-      *(ffi_arg *)data = value;
+      *(size_t *) data = value;
       break;
     default:
       FFI_ASSERT (0);
@@ -274,12 +290,16 @@ static void *
 allocate_and_copy_struct_to_stack (call_builder *cb, void *data,
 				   ffi_type *type)
 {
-  size_t dest = cb->next_struct_area - type->size;
+  char *dest = (char *) cb->stack + cb->struct_area_used;
 
-  dest = FFI_ALIGN_DOWN (dest, type->alignment);
-  cb->next_struct_area = dest;
+  
 
-  return memcpy ((char *)cb->stack + dest, data, type->size);
+
+  dest = (char *) FFI_ALIGN (dest, type->alignment);
+  FFI_ASSERT (dest + type->size <= (char *) cb->aregs);
+  cb->struct_area_used = (size_t) (dest + type->size - (char *) cb->stack);
+
+  return memcpy (dest, data, type->size);
 }
 
 
@@ -321,8 +341,7 @@ marshal (call_builder *cb, ffi_type *type, int var, void *data)
   if (type->size > 2 * __SIZEOF_POINTER__)
     
     {
-      allocate_and_copy_struct_to_stack (cb, data, type);
-      data = (char *)cb->stack + cb->next_struct_area;
+      data = allocate_and_copy_struct_to_stack (cb, data, type);
       marshal_atom (cb, FFI_TYPE_POINTER, &data);
     }
   else if (IS_INT (type->type) || type->type == FFI_TYPE_POINTER)
@@ -394,7 +413,12 @@ unmarshal (call_builder *cb, ffi_type *type, int var, void *data)
     }
   else if (IS_INT (type->type) || type->type == FFI_TYPE_POINTER)
     {
-      unmarshal_atom (cb, type->type, data);
+      
+
+
+
+
+      unmarshal_atom (cb, FFI_TYPE_POINTER, data);
       return data;
     }
   else
@@ -435,10 +459,29 @@ passed_by_ref (call_builder *cb, ffi_type *type, int var)
   return type->size > 2 * __SIZEOF_POINTER__;
 }
 
+static void
+prep_cif_bytes (ffi_cif *cif)
+{
+  unsigned short struct_max_align = STKALIGN;
+  for (int i = 0; i < cif->nargs; i++)
+    if (cif->arg_types[i]->size > 2 * __SIZEOF_POINTER__
+	&& struct_max_align < cif->arg_types[i]->alignment)
+      struct_max_align = cif->arg_types[i]->alignment;
+
+  
+
+
+
+
+  cif->bytes = (unsigned) FFI_ALIGN (cif->bytes + struct_max_align - STKALIGN,
+				     STKALIGN);
+}
+
 
 ffi_status
 ffi_prep_cif_machdep (ffi_cif *cif)
 {
+  prep_cif_bytes (cif);
   cif->loongarch_nfixedargs = cif->nargs;
   return FFI_OK;
 }
@@ -449,6 +492,7 @@ ffi_status
 ffi_prep_cif_machdep_var (ffi_cif *cif, unsigned int nfixedargs,
 			  unsigned int ntotalargs)
 {
+  prep_cif_bytes (cif);
   cif->loongarch_nfixedargs = nfixedargs;
   return FFI_OK;
 }
@@ -461,7 +505,7 @@ static void
 ffi_call_int (ffi_cif *cif, void (*fn) (void), void *rvalue, void **avalue,
 	      void *closure)
 {
-  size_t arg_bytes = FFI_ALIGN (cif->bytes, STKALIGN);
+  size_t arg_bytes = cif->bytes;
 
   
 
@@ -469,15 +513,23 @@ ffi_call_int (ffi_cif *cif, void (*fn) (void), void *rvalue, void **avalue,
       FFI_ALIGN(2 * sizeof(size_t) * (cif->nargs - 3), STKALIGN);
 
   size_t rval_bytes = 0;
-  if (rvalue == NULL && cif->rtype->size > 2 * __SIZEOF_POINTER__)
+  call_builder cb;
+  cb.used_float = cb.used_integer = 0;
+  int return_by_ref = passed_by_ref (&cb, cif->rtype, 0);
+  
+
+
+
+  if (rvalue == NULL && return_by_ref)
     rval_bytes = FFI_ALIGN (cif->rtype->size, STKALIGN);
-  size_t alloc_size = arg_bytes + extra_bytes + rval_bytes + sizeof (call_context);
+  size_t alloc_size = extra_bytes + rval_bytes + arg_bytes + sizeof (call_context);
 
   
 
 
   size_t alloc_base;
   
+
   if (_Alignof(max_align_t) >= STKALIGN)
     
 
@@ -486,16 +538,20 @@ ffi_call_int (ffi_cif *cif, void (*fn) (void), void *rvalue, void **avalue,
     alloc_base = FFI_ALIGN (alloca (alloc_size + STKALIGN - 1), STKALIGN);
 
   if (rval_bytes)
-    rvalue = (void *) (alloc_base + arg_bytes);
+    rvalue = (void *) (alloc_base + extra_bytes);
 
-  call_builder cb;
-  cb.used_float = cb.used_integer = 0;
-  cb.aregs = (call_context *) (alloc_base + arg_bytes + extra_bytes + rval_bytes);
+  cb.aregs = (call_context *) (alloc_base + extra_bytes + rval_bytes + arg_bytes);
   cb.used_stack = (size_t *)((char *) alloc_base);
   cb.stack = (size_t *)((char *) alloc_base + extra_bytes + rval_bytes);
-  cb.next_struct_area = arg_bytes;
+  cb.struct_area_used = 0;
 
-  int return_by_ref = passed_by_ref (&cb, cif->rtype, 0);
+  
+
+
+
+
+  memset (cb.aregs, 0, sizeof (call_context));
+
   if (return_by_ref)
     cb.aregs->a[cb.used_integer++] = (size_t)rvalue;
 
@@ -507,8 +563,33 @@ ffi_call_int (ffi_cif *cif, void (*fn) (void), void *rvalue, void **avalue,
   ffi_call_asm ((void *) alloc_base, cb.aregs, fn, closure);
 
   cb.used_float = cb.used_integer = 0;
-  if (!return_by_ref && rvalue)
-    unmarshal (&cb, cif->rtype, 0, rvalue);
+  if (!return_by_ref && rvalue && cif->rtype->type != FFI_TYPE_VOID)
+    {
+      if (IS_INT (cif->rtype->type)
+	  && cif->rtype->size < sizeof (ffi_arg))
+	{
+	  
+	  switch (cif->rtype->type)
+	    {
+	    case FFI_TYPE_SINT8:
+	    case FFI_TYPE_SINT16:
+	    case FFI_TYPE_SINT32:
+	      unmarshal_atom (&cb, (sizeof (ffi_arg) > 4
+				    ? FFI_TYPE_SINT64 : FFI_TYPE_SINT32),
+			      rvalue);
+	      break;
+	    case FFI_TYPE_UINT8:
+	    case FFI_TYPE_UINT16:
+	    case FFI_TYPE_UINT32:
+	      unmarshal_atom (&cb, (sizeof (ffi_arg) > 4
+				    ? FFI_TYPE_UINT64 : FFI_TYPE_UINT32),
+			      rvalue);
+	      break;
+	    }
+	}
+      else
+	unmarshal (&cb, cif->rtype, 0, rvalue);
+    }
 }
 
 void

@@ -342,25 +342,19 @@ ffi_prep_args_v9(ffi_cif *cif, unsigned long *argp, void *rvalue, void **avalue)
 
   if (rvalue == NULL)
     {
-      if (flags & SPARC_FLAG_RET_IN_MEM)
-	{
-	  
+      
 
 
-	  rvalue = (char *)argp + cif->bytes;
-	}
-      else
-	{
-	  
-	  flags = SPARC_RET_VOID;
-	}
+
+      flags = (flags & ~SPARC_FLAG_RET_MASK) | SPARC_RET_VOID;
     }
 
-#ifdef USING_PURIFY
   
 
+
+
+
   memset(argp, 0, 6*8);
-#endif
 
   if (flags & SPARC_FLAG_RET_IN_MEM)
     *argp++ = (unsigned long)rvalue;
@@ -451,8 +445,10 @@ ffi_call_int(ffi_cif *cif, void (*fn)(void), void *rvalue,
 
   FFI_ASSERT (cif->abi == FFI_V9);
 
+  
+
   if (rvalue == NULL && (cif->flags & SPARC_FLAG_RET_IN_MEM))
-    bytes += FFI_ALIGN (cif->rtype->size, 16);
+    rvalue = alloca (cif->rtype->size);
 
   
 
@@ -600,11 +596,22 @@ ffi_closure_sparc_inner_v9(ffi_cif *cif,
 	    a = *(void **)a;
 	  else
 	    {
+	      
+
+	      if (ty->alignment > 8)
+		{
+		  argn = FFI_ALIGN (argn, 2);
+		  a = &gpr[argn];
+		}
 	      argx = argn + FFI_ALIGN (z, 8) / 8;
 	      if (named && argn < 16)
 		{
 		  int size_mask = ffi_struct_float_mask (ty, 0);
-		  int argn_mask = (0xffff00 >> argn) & 0xff00;
+		  
+
+
+		  int nwords = 2 * (16 - argn);
+		  int argn_mask = (nwords >= 8 ? 0xff : (1 << nwords) - 1) << 8;
 
 		  
 		  size_mask = (size_mask & 0xff) | (size_mask & argn_mask);

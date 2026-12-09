@@ -229,11 +229,15 @@ ffi_prep_cif_machdep_var(ffi_cif *cif, unsigned nfixedargs, unsigned ntotalargs)
 
 
 
+
+
+
 EM_JS_MACROS(
 void,
 unbox_small_structs, (ffi_type type_ptr), {
   type_ptr = DEC_PTR(type_ptr);
   var type_id = FFI_TYPE__TYPEID(type_ptr);
+  var orig_type_ptr = type_ptr;
   while (type_id === FFI_TYPE_STRUCT) {
     
     
@@ -254,13 +258,58 @@ unbox_small_structs, (ffi_type type_ptr), {
       type_id = FFI_TYPE_VOID;
       break;
     } else if (DEREF_PTR_NUMBER(elements, 1) === 0) {
+      
+      
+      
+      
+      if (DEC_PTR(FFI_TYPE__SIZE(first_element)) !== DEC_PTR(FFI_TYPE__SIZE(type_ptr))) {
+        break;
+      }
       type_ptr = first_element;
       type_id = FFI_TYPE__TYPEID(first_element);
     } else {
       break;
     }
   }
+  
+  
+  
+  if (type_id === FFI_TYPE_STRUCT) {
+    type_ptr = orig_type_ptr;
+  }
   return [type_ptr, type_id];
+})
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+EM_JS_MACROS(
+void,
+vararg_slot_info, (int type_id), {
+  switch (type_id) {
+  case FFI_TYPE_DOUBLE:
+  case FFI_TYPE_UINT64:
+  case FFI_TYPE_SINT64:
+    return [8, 8];
+  case FFI_TYPE_LONGDOUBLE:
+    return [16, 8];
+  case FFI_TYPE_STRUCT:
+  case FFI_TYPE_POINTER:
+    return [__SIZEOF_POINTER__, __SIZEOF_POINTER__];
+  default:
+    return [4, 4];
+  }
 })
 
 EM_JS_MACROS(
@@ -391,55 +440,60 @@ ffi_call_js, (ffi_cif *cif, ffi_fp fn, void *rvalue, void **avalue),
   
   
   
+  
   if (flags & VARARGS_FLAG) {
+    var vararg_offsets = [];
+    var varargs_size = 0;
+    for (var i = nfixedargs; i < nargs; i++) {
+      var slot = vararg_slot_info(unbox_small_structs(DEREF_PTR(arg_types_ptr, i))[1]);
+      varargs_size = (varargs_size + slot[1] - 1) & ~(slot[1] - 1);
+      vararg_offsets[i] = varargs_size;
+      varargs_size += slot[0];
+    }
+    STACK_ALLOC(cur_stack_ptr, varargs_size, 16);
+    var varargs_ptr = cur_stack_ptr;
     var struct_arg_info = [];
-    for (var i = nargs - 1;  i >= nfixedargs; i--) {
+    for (var i = nfixedargs; i < nargs; i++) {
       var arg_ptr = DEREF_PTR_NUMBER(avalue, i);
+      var arg_target = varargs_ptr + vararg_offsets[i];
       var arg_unboxed = unbox_small_structs(DEREF_PTR(arg_types_ptr, i));
       var arg_type_ptr = arg_unboxed[0];
       var arg_type_id = arg_unboxed[1];
       switch (arg_type_id) {
       case FFI_TYPE_UINT8:
       case FFI_TYPE_SINT8:
-        STACK_ALLOC(cur_stack_ptr, 1, 1);
-        DEREF_U8(cur_stack_ptr, 0) = DEREF_U8(arg_ptr, 0);
+        DEREF_U8(arg_target, 0) = DEREF_U8(arg_ptr, 0);
         break;
       case FFI_TYPE_UINT16:
       case FFI_TYPE_SINT16:
-        STACK_ALLOC(cur_stack_ptr, 2, 2);
-        DEREF_U16(cur_stack_ptr, 0) = DEREF_U16(arg_ptr, 0);
+        DEREF_U16(arg_target, 0) = DEREF_U16(arg_ptr, 0);
         break;
       case FFI_TYPE_INT:
       case FFI_TYPE_UINT32:
       case FFI_TYPE_SINT32:
       case FFI_TYPE_FLOAT:
-        STACK_ALLOC(cur_stack_ptr, 4, 4);
-        DEREF_U32(cur_stack_ptr, 0) = DEREF_U32(arg_ptr, 0);
+        DEREF_U32(arg_target, 0) = DEREF_U32(arg_ptr, 0);
         break;
       case FFI_TYPE_DOUBLE:
       case FFI_TYPE_UINT64:
       case FFI_TYPE_SINT64:
-        STACK_ALLOC(cur_stack_ptr, 8, 8);
-        DEREF_U32(cur_stack_ptr, 0) = DEREF_U32(arg_ptr, 0);
-        DEREF_U32(cur_stack_ptr, 1) = DEREF_U32(arg_ptr, 1);
+        DEREF_U32(arg_target, 0) = DEREF_U32(arg_ptr, 0);
+        DEREF_U32(arg_target, 1) = DEREF_U32(arg_ptr, 1);
         break;
       case FFI_TYPE_LONGDOUBLE:
-        STACK_ALLOC(cur_stack_ptr, 16, 8);
-        DEREF_U32(cur_stack_ptr, 0) = DEREF_U32(arg_ptr, 0);
-        DEREF_U32(cur_stack_ptr, 1) = DEREF_U32(arg_ptr, 1);
-        DEREF_U32(cur_stack_ptr, 2) = DEREF_U32(arg_ptr, 2);
-        DEREF_U32(cur_stack_ptr, 3) = DEREF_U32(arg_ptr, 3);
+        DEREF_U32(arg_target, 0) = DEREF_U32(arg_ptr, 0);
+        DEREF_U32(arg_target, 1) = DEREF_U32(arg_ptr, 1);
+        DEREF_U32(arg_target, 2) = DEREF_U32(arg_ptr, 2);
+        DEREF_U32(arg_target, 3) = DEREF_U32(arg_ptr, 3);
         break;
       case FFI_TYPE_STRUCT:
         
         
         
-        STACK_ALLOC(cur_stack_ptr, __SIZEOF_POINTER__, __SIZEOF_POINTER__);
-        struct_arg_info.push([cur_stack_ptr, arg_ptr, DEC_PTR(FFI_TYPE__SIZE(arg_type_ptr)), FFI_TYPE__ALIGN(arg_type_ptr)]);
+        struct_arg_info.push([arg_target, arg_ptr, DEC_PTR(FFI_TYPE__SIZE(arg_type_ptr)), FFI_TYPE__ALIGN(arg_type_ptr)]);
         break;
       case FFI_TYPE_POINTER:
-        STACK_ALLOC(cur_stack_ptr, __SIZEOF_POINTER__, __SIZEOF_POINTER__);
-        DEREF_PTR(cur_stack_ptr, 0) = DEREF_PTR(arg_ptr, 0);
+        DEREF_PTR(arg_target, 0) = DEREF_PTR(arg_ptr, 0);
         break;
       case FFI_TYPE_COMPLEX:
         throw new Error('complex arg marshalling nyi');
@@ -448,7 +502,7 @@ ffi_call_js, (ffi_cif *cif, ffi_fp fn, void *rvalue, void **avalue),
       }
     }
     
-    args.push(ENC_PTR(cur_stack_ptr));
+    args.push(ENC_PTR(varargs_ptr));
     
     for (var i = 0; i < struct_arg_info.length; i++) {
       var struct_info = struct_arg_info[i];
@@ -884,10 +938,12 @@ function ffi_closure_prelude(
     }
     
     var varargs = DEC_PTR(args[args.length - 1]);
+    var varargs_offset = 0;
     
     
     
 
+    
     
     
     
@@ -896,17 +952,20 @@ function ffi_closure_prelude(
       var arg_type_info = unboxed_arg_type_info_list[carg_idx];
       var arg_size = arg_type_info[0];
       var arg_align = arg_type_info[1];
+      var slot = vararg_slot_info(arg_type_id);
+      varargs_offset = (varargs_offset + slot[1] - 1) & ~(slot[1] - 1);
+      var vararg_ptr = varargs + varargs_offset;
       if (arg_type_id === FFI_TYPE_STRUCT) {
         
         
-        var struct_ptr = DEREF_PTR_NUMBER(varargs, 0);
+        var struct_ptr = DEREF_PTR_NUMBER(vararg_ptr, 0);
         STACK_ALLOC(cur_ptr, arg_size, arg_align);
         HEAP8.subarray(cur_ptr, cur_ptr + arg_size).set(HEAP8.subarray(struct_ptr, struct_ptr + arg_size));
         DEREF_PTR(args_ptr, carg_idx) = ENC_PTR(cur_ptr);
       } else {
-        DEREF_PTR(args_ptr, carg_idx) = ENC_PTR(varargs);
+        DEREF_PTR(args_ptr, carg_idx) = ENC_PTR(vararg_ptr);
       }
-      varargs += __SIZEOF_POINTER__;
+      varargs_offset += slot[0];
     }
     stackRestore(cur_ptr);
     stackAlloc(0); 

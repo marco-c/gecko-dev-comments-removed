@@ -280,9 +280,24 @@ static void ffi_size_stack_pa32(ffi_cif *cif)
 
 #ifdef PA_HPUX
 	case FFI_TYPE_LONGDOUBLE:
-#endif
-	case FFI_TYPE_STRUCT:
 	  z += 1; 
+	  break;
+#endif
+
+	case FFI_TYPE_STRUCT:
+	  
+
+
+
+
+
+	  {
+	    size_t len = (*ptr)->size;
+	    if (len <= 4 || len > 8)
+	      z += 1;
+	    else
+	      z += 2 + (z & 1);
+	  }
 	  break;
 
 	default: 
@@ -363,23 +378,31 @@ void ffi_call(ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
   extended_cif ecif;
   size_t i, nargs = cif->nargs;
   ffi_type **arg_types = cif->arg_types;
+  void **avalue_copy = NULL;
 
   ecif.cif = cif;
-  ecif.avalue = avalue;
 
   
+
 
   for (i = 0; i < nargs; i++)
     {
       ffi_type *at = arg_types[i];
-      int size = at->size;
+      size_t size = at->size;
       if (at->type == FFI_TYPE_STRUCT && size > 8)
 	{
 	  char *argcopy = alloca (size);
+	  if (avalue_copy == NULL)
+	    {
+	      avalue_copy = alloca (nargs * sizeof (void *));
+	      memcpy (avalue_copy, avalue, nargs * sizeof (void *));
+	      avalue = avalue_copy;
+	    }
 	  memcpy (argcopy, avalue[i], size);
 	  avalue[i] = argcopy;
 	}
     }
+  ecif.avalue = avalue;
 
   
 
@@ -625,7 +648,13 @@ ffi_status ffi_closure_inner_pa32(ffi_closure *closure, UINT32 *stack)
 
 
 
+#ifdef PA_LINUX
+
+
+extern void ffi_closure_pa32(void) FFI_HIDDEN;
+#else
 extern void ffi_closure_pa32(void);
+#endif
 
 ffi_status
 ffi_prep_closure_loc (ffi_closure* closure,

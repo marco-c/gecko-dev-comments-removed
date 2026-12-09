@@ -121,10 +121,16 @@ void ffi_call(ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
   int i;
   int size;
   ffi_type **arg;
+  void **avalue_copy = NULL;
 
   
 
-  for(i = 0, arg = cif->arg_types, size=0; i < cif->nargs; i++, arg++)
+
+
+
+  size = (cif->rtype->type == FFI_TYPE_STRUCT) ? 4 : 0;
+
+  for(i = 0, arg = cif->arg_types; i < cif->nargs; i++, arg++)
     {
       if ((*arg)->type == FFI_TYPE_STRUCT)
         size += 4;
@@ -132,9 +138,15 @@ void ffi_call(ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
       if ((*arg)->size <= 4)
         size += 4;
       else
-        size += 8;
+        {
+          if (size == 20) 
+            size += 4;
+          size += 8;
+        }
 
       
+
+
 
       {
         ffi_type *at = cif->arg_types[i];
@@ -142,6 +154,12 @@ void ffi_call(ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
         if (at->type == FFI_TYPE_STRUCT) 
           {
             char *argcopy = alloca (size);
+            if (avalue_copy == NULL)
+              {
+                avalue_copy = alloca (cif->nargs * sizeof (void *));
+                memcpy (avalue_copy, avalue, cif->nargs * sizeof (void *));
+                avalue = avalue_copy;
+              }
             memcpy (argcopy, avalue[i], size);
             avalue[i] = argcopy;
           }
@@ -151,10 +169,6 @@ void ffi_call(ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
   
   if (cif->nargs != cif->nfixedargs)
     size += 24;
-
-  if (cif->rtype->type == FFI_TYPE_STRUCT)
-    size += 4;
-
 
   extended_cif ecif;
   ecif.cif = cif;

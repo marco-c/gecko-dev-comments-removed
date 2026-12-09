@@ -166,6 +166,11 @@ ffi_status ffi_prep_cif_machdep(ffi_cif *cif)
   freg = 0;
   cif->flags2 = 0;
 
+  
+
+  if (greg)
+    cif->bytes += sizeof (UINT64) - sizeof (void *);
+
   for (i = j = 0; i < cif->nargs; i++)
     {
       type = (cif->arg_types)[i]->type;
@@ -200,9 +205,11 @@ ffi_status ffi_prep_cif_machdep(ffi_cif *cif)
 	      
 	default:
 	  size = (cif->arg_types)[i]->size;
-	  if (size < sizeof (UINT64))
-	    cif->bytes += sizeof (UINT64) - size;
 	  n = (size + sizeof (UINT64) - 1) / sizeof (UINT64);
+	  
+
+
+	  cif->bytes += n * sizeof (UINT64) - size;
 	  if (greg >= NGREGARG)
 	    continue;
 	  else if (greg + n - 1 >= NGREGARG)

@@ -48,6 +48,7 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <sys/mman.h>
@@ -56,6 +57,7 @@
 #ifdef __linux__
 #include <linux/limits.h>
 #include <linux/types.h>
+#include <link.h>
 #endif
 #ifdef __CYGWIN__
 #include <limits.h>
@@ -161,9 +163,14 @@ enum tramp_globals_status {
 
 
 
+
+
+
 struct tramp_globals
 {
   int fd;
+  dev_t dev;
+  ino_t ino;
   off_t offset;
   void *text;
   size_t map_size;
@@ -199,25 +206,153 @@ static struct tramp_globals tramp_globals;
 
 
 
+
+
 static int tramp_table_alloc (void);
 
 #if defined (__linux__) || defined (__CYGWIN__)
 
 
-#define FFI_TRAMP_STR_(x) #x
-#define FFI_TRAMP_STR(x)  FFI_TRAMP_STR_(x)
+
+
+
+
+
+
+
+
+
+
+
+static int
+tramp_failure (void)
+{
+  switch (errno)
+    {
+    case EMFILE:
+    case ENFILE:
+    case ENOMEM:
+    case EAGAIN:
+      return -1;
+    default:
+      return 0;
+    }
+}
+
+
+
+
+static int
+ffi_tramp_fd_remember (void)
+{
+  struct stat st;
+
+  if (fstat (tramp_globals.fd, &st) != 0)
+    return 0;
+  tramp_globals.dev = st.st_dev;
+  tramp_globals.ino = st.st_ino;
+  return 1;
+}
+
+
+
+
+
+
+
+
+
+static int
+ffi_tramp_fd_is_ours (void)
+{
+  struct stat st;
+
+  return (tramp_globals.fd != -1
+	  && fstat (tramp_globals.fd, &st) == 0
+	  && st.st_dev == tramp_globals.dev
+	  && st.st_ino == tramp_globals.ino);
+}
+
+#ifdef __linux__
+
+
+
+
+
+
+
+
+
+
+struct ffi_tramp_object
+{
+  uintptr_t addr;
+  char *name;
+  size_t name_size;
+  int found;
+};
+
+static int
+ffi_tramp_find_object (struct dl_phdr_info *info, size_t size MAYBE_UNUSED,
+		       void *data)
+{
+  struct ffi_tramp_object *obj = data;
+  size_t i;
+
+  for (i = 0; i < (size_t) info->dlpi_phnum; i++)
+    {
+      const ElfW(Phdr) *phdr = &info->dlpi_phdr[i];
+      uintptr_t start;
+
+      if (phdr->p_type != PT_LOAD)
+	continue;
+
+      start = (uintptr_t) info->dlpi_addr + phdr->p_vaddr;
+      if (obj->addr >= start && obj->addr < start + phdr->p_memsz)
+	{
+	  const char *name = info->dlpi_name;
+
+	  if (name == NULL || *name == '\0')
+	    name = "/proc/self/exe";
+
+	  if (*name == '/'
+	      && strlen (name) < obj->name_size)
+	    {
+	      strcpy (obj->name, name);
+	      obj->found = 1;
+	    }
+	  return 1;
+	}
+    }
+
+  return 0;
+}
+
+static int
+ffi_tramp_loader_path (uintptr_t addr, char *buf, size_t size)
+{
+  struct ffi_tramp_object obj;
+
+  obj.addr = addr;
+  obj.name = buf;
+  obj.name_size = size;
+  obj.found = 0;
+
+  dl_iterate_phdr (ffi_tramp_find_object, &obj);
+  return obj.found;
+}
+#endif 
 
 static int
 ffi_tramp_get_libffi (void)
 {
   FILE *fp;
-  
-
-  char file[PATH_MAX+1], line[PATH_MAX+100], perm[10], dev[10];
+  char perm[10], dev[10];
   unsigned long start, end, offset, inode;
   uintptr_t addr = (uintptr_t) tramp_globals.text;
-  int nfields, found, path_off;
-  char *path = NULL, *nl;
+  int nfields, found, path_off, ret, fd;
+  char *line = NULL, *path = NULL, *nl;
+  size_t line_size = 0;
   struct stat st;
   int open_flags = O_RDONLY;
 
@@ -225,17 +360,39 @@ ffi_tramp_get_libffi (void)
   open_flags |= O_CLOEXEC;
 #endif
 
-  snprintf (file, sizeof (file), "/proc/%d/maps", getpid());
-  fp = fopen (file, "r");
+  
+
+
+
+
+
+
+  
+
+
+
+  fd = open ("/proc/self/maps", open_flags);
+  if (fd == -1)
+    return tramp_failure ();
+  fp = fdopen (fd, "r");
   if (fp == NULL)
-    return 0;
+    {
+      ret = tramp_failure ();
+      close (fd);
+      return ret;
+    }
 
   found = 0;
   inode = 0;
-  while (feof (fp) == 0) {
-    if (fgets (line, sizeof (line), fp) == 0)
-      break;
+  
 
+
+
+
+
+
+
+  while (getline (&line, &line_size, fp) != -1) {
     
 
 
@@ -258,73 +415,181 @@ ffi_tramp_get_libffi (void)
   }
   fclose (fp);
 
-  if (!found || path == NULL || *path == '\0' || *path == '\n')
-    return 0;
+  
+
+
+
+
+  if (!found)
+    {
+      free (line);
+      return 0;
+    }
 
   
   nl = strchr (path, '\n');
   if (nl != NULL)
     *nl = '\0';
 
-  tramp_globals.fd = open (path, open_flags);
+  tramp_globals.fd = -1;
+  if (*path != '\0')
+    {
+      tramp_globals.fd = open (path, open_flags);
+      if (tramp_globals.fd == -1 && tramp_failure () < 0)
+	{
+	  
+	  free (line);
+	  return -1;
+	}
+    }
+  free (line);
+
+  
+
+
+
+
+
+
+
+
+
+
+  if (tramp_globals.fd != -1
+      && (fstat (tramp_globals.fd, &st) != 0
+	  || (unsigned long) st.st_ino != inode))
+    {
+      close (tramp_globals.fd);
+      tramp_globals.fd = -1;
+    }
+
+#ifdef __linux__
+  if (tramp_globals.fd == -1)
+    {
+      char loader_path[PATH_MAX];
+
+      
+
+
+
+
+
+
+
+
+
+      if (ffi_tramp_loader_path (addr, loader_path, sizeof (loader_path)))
+	{
+	  tramp_globals.fd = open (loader_path, open_flags);
+	  if (tramp_globals.fd == -1 && tramp_failure () < 0)
+	    return -1;
+	}
+    }
+#endif
+
   if (tramp_globals.fd == -1)
     return 0;
 
-  
-
-
-
-
-
-
-
-
-
-
-  if (fstat (tramp_globals.fd, &st) != 0
-      || (unsigned long) st.st_ino != inode)
+  if (fstat (tramp_globals.fd, &st) != 0)
     {
       close (tramp_globals.fd);
       tramp_globals.fd = -1;
       return 0;
     }
+  tramp_globals.dev = st.st_dev;
+  tramp_globals.ino = st.st_ino;
 
   
 
 
 
-  if (!tramp_table_alloc ())
+  ret = tramp_table_alloc ();
+  if (ret <= 0)
     {
       close (tramp_globals.fd);
       tramp_globals.fd = -1;
-      return 0;
     }
-  return 1;
+  return ret;
 }
 
 #endif 
 
 #if defined (__linux__) || defined (__CYGWIN__)
 
+
+
+
+
+
+
+
+
+static int
+ffi_tramp_seal_temp_file (void)
+{
+  char path[64];
+  int fd;
+  int open_flags = O_RDONLY;
+
+#ifdef F_ADD_SEALS
+  if (fcntl (tramp_globals.fd, F_ADD_SEALS,
+	     F_SEAL_WRITE | F_SEAL_GROW | F_SEAL_SHRINK | F_SEAL_SEAL) == 0)
+    return 1;
+#endif
+
+#ifdef O_CLOEXEC
+  open_flags |= O_CLOEXEC;
+#endif
+
+  
+
+
+  if (fchmod (tramp_globals.fd, S_IRUSR) != 0)
+    return 0;
+
+  snprintf (path, sizeof (path), "/proc/self/fd/%d", tramp_globals.fd);
+  fd = open (path, open_flags);
+  if (fd == -1)
+    return 0;
+
+  close (tramp_globals.fd);
+  tramp_globals.fd = fd;
+  return 1;
+}
+
 static int
 ffi_tramp_get_temp_file (void)
 {
   ssize_t count;
+  int ret;
 
   tramp_globals.offset = 0;
+
+  
+  errno = 0;
   tramp_globals.fd = open_temp_exec_file ();
+  if (tramp_globals.fd == -1)
+    return tramp_failure ();
 
   
 
 
 
+
   count = write(tramp_globals.fd, tramp_globals.text, tramp_globals.map_size);
-  if (count >=0 && (size_t)count == tramp_globals.map_size && tramp_table_alloc ())
+  if (count < 0)
+    ret = tramp_failure ();
+  else if ((size_t)count != tramp_globals.map_size
+	   || !ffi_tramp_seal_temp_file () || !ffi_tramp_fd_remember ())
+    ret = 0;
+  else
+    ret = tramp_table_alloc ();
+  if (ret > 0)
     return 1;
 
   close (tramp_globals.fd);
   tramp_globals.fd = -1;
-  return 0;
+  return ret;
 }
 
 #endif 
@@ -336,8 +601,15 @@ ffi_tramp_get_temp_file (void)
 static int
 ffi_tramp_init_os (void)
 {
-  if (ffi_tramp_get_libffi ())
-    return 1;
+  int ret;
+
+  
+
+
+
+  ret = ffi_tramp_get_libffi ();
+  if (ret != 0)
+    return ret;
   return ffi_tramp_get_temp_file ();
 }
 
@@ -386,6 +658,7 @@ static int
 tramp_table_map (struct tramp_table *table)
 {
   char *addr;
+  int ret;
 
   
 
@@ -394,7 +667,7 @@ tramp_table_map (struct tramp_table *table)
   addr = mmap (NULL, tramp_globals.map_size * 2, PROT_READ | PROT_WRITE,
     MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if (addr == MAP_FAILED)
-    return 0;
+    return tramp_failure ();
 
   
 
@@ -403,9 +676,25 @@ tramp_table_map (struct tramp_table *table)
     MAP_PRIVATE | MAP_FIXED, tramp_globals.fd, tramp_globals.offset);
   if (table->code_table == MAP_FAILED)
     {
+      ret = tramp_failure ();
+      (void) munmap (addr, tramp_globals.map_size * 2);
+      return ret;
+    }
+
+  
+
+
+
+
+
+
+  if (memcmp (table->code_table, tramp_globals.text,
+	      tramp_globals.map_size) != 0)
+    {
       (void) munmap (addr, tramp_globals.map_size * 2);
       return 0;
     }
+
   table->parm_table = table->code_table + tramp_globals.map_size;
   return 1;
 }
@@ -424,10 +713,16 @@ tramp_table_unmap (struct tramp_table *table)
 
 
 
+
+
+
+
+
 static int
 ffi_tramp_init (void)
 {
   long page_size;
+  int ret;
 
   if (tramp_globals.status == TRAMP_GLOBALS_PASSED)
     return 1;
@@ -465,14 +760,12 @@ ffi_tramp_init (void)
       return 0;
     }
 
-  if (ffi_tramp_init_os ())
-    {
-      tramp_globals.status = TRAMP_GLOBALS_PASSED;
-      return 1;
-    }
-
-  tramp_globals.status = TRAMP_GLOBALS_FAILED;
-  return 0;
+  ret = ffi_tramp_init_os ();
+  if (ret > 0)
+    tramp_globals.status = TRAMP_GLOBALS_PASSED;
+  else if (ret == 0)
+    tramp_globals.status = TRAMP_GLOBALS_FAILED;
+  return ret;
 }
 
 
@@ -484,6 +777,8 @@ static void tramp_add (struct tramp *tramp);
 
 
 
+
+
 static int
 tramp_table_alloc (void)
 {
@@ -491,7 +786,7 @@ tramp_table_alloc (void)
   struct tramp *tramp_array, *tramp;
   size_t size;
   char *code, *parm;
-  int i;
+  int i, ret;
 
   
 
@@ -505,11 +800,12 @@ tramp_table_alloc (void)
 
   table = malloc (sizeof (*table));
   if (table == NULL)
-    return 0;
+    return -1;
 
   
 
 
+  ret = -1;
   tramp_array = malloc (sizeof (*tramp) * tramp_globals.ntramp);
   if (tramp_array == NULL)
     goto free_table;
@@ -517,7 +813,8 @@ tramp_table_alloc (void)
   
 
 
-  if (!tramp_table_map (table))
+  ret = tramp_table_map (table);
+  if (ret <= 0)
     {
       
 
@@ -558,7 +855,7 @@ free_tramp_array:
   free (tramp_array);
 free_table:
   free (table);
-  return 0;
+  return ret;
 }
 
 
@@ -654,6 +951,13 @@ tramp_del (struct tramp *tramp)
 
 
 
+
+
+
+
+
+
+
 int
 ffi_tramp_is_supported(void)
 {
@@ -675,13 +979,29 @@ ffi_tramp_alloc (int flags)
 
   ffi_tramp_lock();
 
-  if (!ffi_tramp_init () || flags != 0)
+  if (ffi_tramp_init () <= 0 || flags != 0)
     {
       ffi_tramp_unlock();
       return NULL;
     }
 
-  if (!tramp_table_alloc ())
+  
+
+
+
+
+
+  if (tramp_globals.nfree_tables == 0 && !ffi_tramp_fd_is_ours ())
+    {
+      tramp_globals.fd = -1;
+      if (ffi_tramp_init_os () <= 0)
+	{
+	  ffi_tramp_unlock();
+	  return NULL;
+	}
+    }
+
+  if (tramp_table_alloc () <= 0)
     {
       ffi_tramp_unlock();
       return NULL;

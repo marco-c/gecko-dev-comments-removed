@@ -132,9 +132,13 @@ ffi_prep_args (void *stack, extended_cif *ecif)
 	}
 
       
+
+
+
+
       if (argp == stackp && a > sizeof (int))
 	{
-	  stackp = (char *) FFI_ALIGN(stackp, a);
+	  stackp = (char *) FFI_ALIGN(stackp, 2 * sizeof (int));
 	  argp = stackp;
 	}
 
@@ -318,9 +322,10 @@ ffi_prep_closure_args_OBSD (ffi_cif *cif, void **avalue, unsigned int *regp,
 	}
 
       
+
       if (argp == stackp && a > sizeof (int))
 	{
-	  stackp = (char *) FFI_ALIGN(stackp, a);
+	  stackp = (char *) FFI_ALIGN(stackp, 2 * sizeof (int));
 	  argp = stackp;
 	}
 

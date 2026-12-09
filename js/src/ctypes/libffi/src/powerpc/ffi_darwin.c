@@ -183,6 +183,14 @@ ffi_prep_args (extended_cif *ecif, unsigned long *const stack)
 
 
 
+  
+
+
+
+
+
+  memset (next_arg, 0, NUM_GPR_ARG_REGISTERS * sizeof (unsigned long));
+
   if (flags & FLAG_RETVAL_REFERENCE)
     *next_arg++ = (unsigned long) (char *) ecif->rvalue;
 
@@ -228,41 +236,34 @@ ffi_prep_args (extended_cif *ecif, unsigned long *const stack)
 #if FFI_TYPE_LONGDOUBLE != FFI_TYPE_DOUBLE
 
 	case FFI_TYPE_LONGDOUBLE:
-#  if defined(POWERPC64) && !defined(POWERPC_DARWIN64)
 	  
 
-	  if (fparg_count < NUM_FPR_ARG_REGISTERS)
-	    *(long double *) fpr_base++ = *(long double *) *p_argv;
-	  else
-	    *(long double *) next_arg = *(long double *) *p_argv;
-	  next_arg += 2;
-	  fparg_count += 2;
-#  else
+
+
 	  double_tmp = ((double *) *p_argv)[0];
 	  if (fparg_count < NUM_FPR_ARG_REGISTERS)
 	    *fpr_base++ = double_tmp;
 	  *(double *) next_arg = double_tmp;
-#    if defined(POWERPC_DARWIN64)
+#  ifdef POWERPC64
 	  next_arg++;
 	  gp_count++;
-#    else
+#  else
 	  next_arg += 2;
 	  gp_count += 2;
-#    endif
+#  endif
 	  fparg_count++;
 	  double_tmp = ((double *) *p_argv)[1];
 	  if (fparg_count < NUM_FPR_ARG_REGISTERS)
 	    *fpr_base++ = double_tmp;
 	  *(double *) next_arg = double_tmp;
-#    if defined(POWERPC_DARWIN64)
+#  ifdef POWERPC64
 	  next_arg++;
 	  gp_count++;
-#    else
+#  else
 	  next_arg += 2;
 	  gp_count += 2;
-#    endif
-	  fparg_count++;
 #  endif
+	  fparg_count++;
 	  FFI_ASSERT(flags & FLAG_FP_ARGUMENTS);
 	  break;
 #endif
@@ -514,6 +515,18 @@ darwin64_pass_struct_floats (ffi_type *s, char *src,
 
 
 
+
+static int
+darwin64_struct_is_float_p (ffi_type *s)
+{
+  while (s->type == FFI_TYPE_STRUCT && s->elements[0] != NULL)
+    s = s->elements[0];
+
+  return s->type == FFI_TYPE_FLOAT;
+}
+
+
+
 static void
 darwin64_pass_struct_by_value (ffi_type *s, char *src, unsigned size,
 			       unsigned *nfpr, double **fprs, unsigned long **arg)
@@ -528,9 +541,7 @@ darwin64_pass_struct_by_value (ffi_type *s, char *src, unsigned size,
 
   
   if (size < 3
-      || (size == 4 
-	  && s->elements[0] 
-	  && s->elements[0]->type != FFI_TYPE_FLOAT))
+      || (size == 4 && !darwin64_struct_is_float_p (s)))
     {
       
 
@@ -616,12 +627,16 @@ darwin64_struct_floats_to_mem (ffi_type *s, char *dest, double *fprs, unsigned *
 static void
 darwin_adjust_aggregate_sizes (ffi_type *s)
 {
-  int i;
+  int i, final_align = 1, stored_member_align = 1;
+  size_t size = 0;
 
   if (s->type != FFI_TYPE_STRUCT)
     return;
 
-  s->size = 0;
+  
+
+
+
   for (i = 0; s->elements[i] != NULL; i++)
     {
       ffi_type *p;
@@ -630,6 +645,8 @@ darwin_adjust_aggregate_sizes (ffi_type *s)
       p = s->elements[i];
       if (p->type == FFI_TYPE_STRUCT)
 	darwin_adjust_aggregate_sizes (p);
+      if (p->alignment > stored_member_align)
+	stored_member_align = p->alignment;
 #if defined(POWERPC_DARWIN64)
       
       align = p->alignment;
@@ -644,34 +661,96 @@ darwin_adjust_aggregate_sizes (ffi_type *s)
 	
 	align = 4;
 #endif
+      if (align > final_align)
+	final_align = align;
       
-      s->size = FFI_ALIGN(s->size, align) + p->size;
+      size = FFI_ALIGN(size, align) + p->size;
     }
+
   
-  s->size = FFI_ALIGN(s->size, s->alignment);
-  
+
+
+
+
   
   if (s->elements[0]->type == FFI_TYPE_UINT64
       || s->elements[0]->type == FFI_TYPE_SINT64
       || s->elements[0]->type == FFI_TYPE_DOUBLE
       || s->elements[0]->alignment == 8)
-    s->alignment = s->alignment > 8 ? s->alignment : 8;
+    final_align = final_align > 8 ? final_align : 8;
+
   
+
+
+
+
+  if (s->alignment > stored_member_align && s->alignment > final_align)
+    final_align = s->alignment;
+
+  
+  s->alignment = final_align;
+  s->size = FFI_ALIGN(size, final_align);
 }
 
 
 
 
 
+
+
+
+
+static size_t
+aix_generic_size_bound (const ffi_type *s, size_t *align_bound)
+{
+  size_t size = 0, align = 1;
+  int i;
+
+  for (i = 0; s->elements[i] != NULL; i++)
+    {
+      const ffi_type *m = s->elements[i];
+      size_t msize = m->size, malign = m->alignment;
+
+      if (m->type == FFI_TYPE_STRUCT)
+	{
+	  size_t a, b = aix_generic_size_bound (m, &a);
+	  if (b > msize)
+	    msize = b;
+	  if (a > malign)
+	    malign = a;
+	}
+      if (malign == 0)
+	malign = 1;
+      if (malign > align)
+	align = malign;
+      size = FFI_ALIGN(size, malign) + msize;
+    }
+
+  if (align_bound != NULL)
+    *align_bound = align;
+  return FFI_ALIGN(size, align);
+}
+
+
+
+
+
+
 static int
-aix_adjust_aggregate_sizes (ffi_type *s, int outer_most_type_or_first_member)
+aix_adjust_aggregate_sizes (ffi_type *s, int outer_most_type_or_first_member,
+			    size_t *offsets)
 {
   int i, nested_first_member=0, final_align, rc=0;
+  int first_member_align=0, member_align=1;
+  size_t size = 0;
 
   if (s->type != FFI_TYPE_STRUCT)
     return 0;
 
-  s->size = 0;
+  
+
+
+
   for (i = 0; s->elements[i] != NULL; i++)
     {
       ffi_type p;
@@ -680,31 +759,69 @@ aix_adjust_aggregate_sizes (ffi_type *s, int outer_most_type_or_first_member)
       
       p = *(s->elements[i]);
       if (i == 0)
-        nested_first_member = aix_adjust_aggregate_sizes(&p, outer_most_type_or_first_member);
+        nested_first_member = aix_adjust_aggregate_sizes(&p, outer_most_type_or_first_member, NULL);
       else
-        aix_adjust_aggregate_sizes(&p, 0);
+        aix_adjust_aggregate_sizes(&p, 0, NULL);
       align = p.alignment;
+      if (i == 0)
+        first_member_align = align;
       if (i != 0 && p.type == FFI_TYPE_DOUBLE)
         align = 4;
-      s->size = FFI_ALIGN(s->size, align) + p.size;
+      if (align > member_align)
+        member_align = align;
+      size = FFI_ALIGN(size, align);
+      if (offsets != NULL)
+        offsets[i] = size;
+      size += p.size;
     }
 
-  final_align=s->alignment;
+  
+
+
+
+
+  final_align = member_align;
   if ((s->elements[0]->type == FFI_TYPE_UINT64
           || s->elements[0]->type == FFI_TYPE_SINT64
           || s->elements[0]->type == FFI_TYPE_DOUBLE
-          || s->elements[0]->alignment == 8 || nested_first_member)) {
-      final_align = s->alignment > 8 ? s->alignment : 8;
+          || first_member_align == 8 || nested_first_member)) {
+      final_align = member_align > 8 ? member_align : 8;
       rc=1;
       
 
       if (outer_most_type_or_first_member)
-        s->alignment=final_align;
+        member_align = final_align;
   }
 
-  s->size = FFI_ALIGN(s->size, final_align);
+  
+
+
+
+
+
+  if (s->size > size && s->size > aix_generic_size_bound (s, NULL))
+    size = s->size;
+
+  s->alignment = member_align;
+  s->size = FFI_ALIGN(size, final_align);
   return rc;
 }
+
+#ifdef FFI_TARGET_SPECIFIC_STRUCT_LAYOUT
+
+
+
+
+
+
+ffi_status FFI_HIDDEN
+ffi_adjust_struct_layout_machdep (ffi_abi abi, ffi_type *s, size_t *offsets)
+{
+  if (abi == FFI_AIX)
+    aix_adjust_aggregate_sizes (s, 0, offsets);
+  return FFI_OK;
+}
+#endif
 
 
 ffi_status
@@ -731,9 +848,9 @@ ffi_prep_cif_machdep (ffi_cif *cif)
 
   if (cif->abi == FFI_AIX)
     {
-      aix_adjust_aggregate_sizes (cif->rtype, 1);
+      aix_adjust_aggregate_sizes (cif->rtype, 1, NULL);
       for (i = 0; i < cif->nargs; i++)
-	aix_adjust_aggregate_sizes (cif->arg_types[i], 1);
+	aix_adjust_aggregate_sizes (cif->arg_types[i], 1, NULL);
     }
 
   
@@ -889,9 +1006,13 @@ ffi_prep_cif_machdep (ffi_cif *cif)
 	case FFI_TYPE_STRUCT:
 	  size_al = (*ptr)->size;
 #if defined(POWERPC_DARWIN64)
+	  
+
+
+
 	  align_words = (*ptr)->alignment >> 3;
-	  if (align_words)
-	    intarg_count = FFI_ALIGN(intarg_count, align_words);
+	  if (align_words > 1)
+	    intarg_count += align_words - 1;
 	  
 	  intarg_count += (size_al + 7) / 8;
 	  
@@ -1249,14 +1370,6 @@ ffi_closure_helper_common (ffi_cif* cif,
 
 
 
-  typedef double ldbits[2];
-
-  union ldu
-  {
-    ldbits lb;
-    long double ld;
-  };
-
   void **          avalue;
   ffi_type **      arg_types;
   long             i, avn;
@@ -1277,27 +1390,17 @@ ffi_closure_helper_common (ffi_cif* cif,
 
   if (cif->rtype->type == FFI_TYPE_STRUCT)
     {
-#if defined(POWERPC_DARWIN64)
-      if (!darwin64_struct_ret_by_value_p (cif->rtype))
+      
+
+
+      if (cif->flags & FLAG_RETVAL_REFERENCE)
 	{
-    	  
+	  
 	  rvalue = (void *) *pgr;
 	  pgr++;
 	}
       else
 	struct_ret_by_value = 1;
-#elif defined(DARWIN_PPC)
-      if (cif->rtype->size > 4)
-	{
-	  rvalue = (void *) *pgr;
-	  pgr++;
-	}
-      else
-	struct_ret_by_value = 1;
-#else 
-      rvalue = (void *) *pgr;
-      pgr++;
-#endif
     }
 
   i = 0;
@@ -1344,23 +1447,22 @@ ffi_closure_helper_common (ffi_cif* cif,
 	  size_al = arg_types[i]->size;
 #if defined(POWERPC_DARWIN64)
 	  pgr = (unsigned long *)FFI_ALIGN((char *)pgr, arg_types[i]->alignment);
-	  if (size_al < 3 || size_al == 4)
-	    {
-	      avalue[i] = ((char *)pgr)+8-size_al;
-	      if (arg_types[i]->elements[0]->type == FFI_TYPE_FLOAT
-		  && fpsused < NUM_FPR_ARG_REGISTERS)
-		{
-		  *(float *)pgr = (float) *(double *)pfr;
-		  pfr++;
-		  fpsused++;
-		}
-	    }
-	  else 
+	  
+
+	  if (size_al < 3
+	      || (size_al == 4
+		  && !darwin64_struct_is_float_p (arg_types[i])))
+	    avalue[i] = ((char *)pgr)+8-size_al;
+	  else
 	    {
 	      if (size_al != 16)
-		pfr = (ffi_dblfl *) 
+		{
+		  
+		  fpsused = NUM_FPR_ARG_REGISTERS - (end_pfr - pfr);
+		  pfr = (ffi_dblfl *)
 		    darwin64_struct_floats_to_mem (arg_types[i], (char *)pgr,
 						   (double *)pfr, &fpsused);
+		}
 	      avalue[i] = pgr;
 	    }
 	  pgr += (size_al + 7) / 8;
@@ -1465,12 +1567,12 @@ ffi_closure_helper_common (ffi_cif* cif,
 	  
 
 
+
+
 	  else if (pfr + 1 == end_pfr)
 	    {
-	      union ldu temp_ld;
-	      memcpy (&temp_ld.lb[0], pfr, sizeof(ldbits));
-	      memcpy (&temp_ld.lb[1], pgr + 2, sizeof(ldbits));
-	      avalue[i] = &temp_ld.ld;
+	      memcpy (pgr, pfr, sizeof (double));
+	      avalue[i] = pgr;
 	      pfr++;
 	    }
 	  else

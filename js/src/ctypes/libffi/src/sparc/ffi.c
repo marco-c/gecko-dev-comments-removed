@@ -188,18 +188,9 @@ ffi_prep_args_v8(ffi_cif *cif, unsigned long *argp, void *rvalue, void **avalue)
 
   if (rvalue == NULL)
     {
-      if ((flags & SPARC_FLAG_RET_MASK) == SPARC_RET_STRUCT)
-	{
-	  
+      
 
-
-	  rvalue = (char *)argp + cif->bytes;
-	}
-      else
-	{
-	  
-	  flags = SPARC_RET_VOID;
-	}
+      flags = SPARC_RET_VOID;
     }
 
   
@@ -288,6 +279,7 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *rvalue,
   size_t bytes = cif->bytes;
   size_t i, nargs = cif->nargs;
   ffi_type **arg_types = cif->arg_types;
+  void **avalue_copy = NULL;
 
   FFI_ASSERT (cif->abi == FFI_V8);
 
@@ -295,9 +287,10 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *rvalue,
 
   if (rvalue == NULL
       && (cif->flags & SPARC_FLAG_RET_MASK) == SPARC_RET_STRUCT)
-    bytes += FFI_ALIGN (cif->rtype->size, 8);
+    rvalue = alloca (cif->rtype->size);
 
   
+
 
   for (i = 0; i < nargs; i++)
     {
@@ -306,6 +299,12 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *rvalue,
       if (at->type == FFI_TYPE_STRUCT)
         {
           char *argcopy = alloca (size);
+          if (avalue_copy == NULL)
+            {
+              avalue_copy = alloca (nargs * sizeof (void *));
+              memcpy (avalue_copy, avalue, nargs * sizeof (void *));
+              avalue = avalue_copy;
+            }
           memcpy (argcopy, avalue[i], size);
           avalue[i] = argcopy;
         }
