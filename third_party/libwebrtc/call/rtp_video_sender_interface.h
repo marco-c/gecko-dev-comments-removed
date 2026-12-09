@@ -60,6 +60,9 @@ class RtpVideoSenderInterface : public EncodedImageCallback,
       std::span<const uint16_t> sequence_numbers) const = 0;
 
   
+  virtual std::vector<uint32_t> GetRtpTimestampOffsets() const = 0;
+
+  
   void SetFecAllowed(bool fec_allowed) override = 0;
 };
 }  

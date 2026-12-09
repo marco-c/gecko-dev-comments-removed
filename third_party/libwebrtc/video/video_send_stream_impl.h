@@ -213,6 +213,7 @@ class VideoSendStreamImpl : public webrtc::VideoSendStream,
   std::unique_ptr<VideoStreamEncoderInterface> video_stream_encoder_;
   EncoderRtcpFeedback encoder_feedback_;
   RtpVideoSenderInterface* const rtp_video_sender_;
+  const std::vector<uint32_t> rtp_timestamp_offsets_;
   bool running_ RTC_GUARDED_BY(thread_checker_) = false;
 
   const bool has_alr_probing_;
