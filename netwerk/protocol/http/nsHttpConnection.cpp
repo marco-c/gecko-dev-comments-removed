@@ -131,7 +131,8 @@ nsresult nsHttpConnection::Init(
   mConnInfo = info;
   MOZ_ASSERT(mConnInfo);
 
-  mLastWriteTime = mLastReadTime = PR_IntervalNow();
+  mLastReadTime = PR_IntervalNow();
+  mLastWriteTime = TimeStamp::Now();
   mRtt = rtt;
   mMaxHangTime = PR_SecondsToInterval(maxHangTime);
 
@@ -591,7 +592,8 @@ nsresult nsHttpConnection::Activate(nsAHttpTransaction* trans, uint32_t caps,
   NS_ENSURE_TRUE(!mTransaction, NS_ERROR_IN_PROGRESS);
 
   
-  mLastWriteTime = mLastReadTime = PR_IntervalNow();
+  mLastReadTime = PR_IntervalNow();
+  mLastWriteTime = TimeStamp::Now();
 
   
   
@@ -1404,19 +1406,24 @@ uint32_t nsHttpConnection::ReadTimeoutTick(PRIntervalTime now) {
     return mSpdySession->ReadTimeoutTick(now);
   }
 
+  if (!mResponseTimeoutEnabled && mTlsHandshaker->NPNComplete()) {
+    return UINT32_MAX;
+  }
+
   uint32_t nextTickAfter = UINT32_MAX;
+  TimeDuration elapsed = TimeStamp::Now() - mLastWriteTime;
   
   if (mResponseTimeoutEnabled) {
     NS_WARNING_ASSERTION(
         gHttpHandler->ResponseTimeoutEnabled(),
         "Timing out a response, but response timeout is disabled!");
 
-    PRIntervalTime initialResponseDelta = now - mLastWriteTime;
+    TimeDuration responseTimeout = TimeDuration::FromMilliseconds(
+        PR_IntervalToMilliseconds(mTransaction->ResponseTimeout()));
 
-    if (initialResponseDelta > mTransaction->ResponseTimeout()) {
-      LOG(("canceling transaction: no response for %ums: timeout is %dms\n",
-           PR_IntervalToMilliseconds(initialResponseDelta),
-           PR_IntervalToMilliseconds(mTransaction->ResponseTimeout())));
+    if (elapsed > responseTimeout) {
+      LOG(("canceling transaction: no response for %.0fms: timeout is %.0fms\n",
+           elapsed.ToMilliseconds(), responseTimeout.ToMilliseconds()));
 
       mResponseTimeoutEnabled = false;
       SetCloseReason(ConnectionCloseReason::IDLE_TIMEOUT);
@@ -1424,8 +1431,8 @@ uint32_t nsHttpConnection::ReadTimeoutTick(PRIntervalTime now) {
       CloseTransaction(mTransaction, NS_ERROR_NET_TIMEOUT);
       return UINT32_MAX;
     }
-    nextTickAfter = PR_IntervalToSeconds(mTransaction->ResponseTimeout()) -
-                    PR_IntervalToSeconds(initialResponseDelta);
+    nextTickAfter = static_cast<uint32_t>(responseTimeout.ToSeconds()) -
+                    static_cast<uint32_t>(elapsed.ToSeconds());
     nextTickAfter = std::max(nextTickAfter, 1U);
   }
 
@@ -1434,14 +1441,12 @@ uint32_t nsHttpConnection::ReadTimeoutTick(PRIntervalTime now) {
     
     
     
-    PRIntervalTime initialTLSDelta = now - mLastWriteTime;
-    if (initialTLSDelta >
-        PR_MillisecondsToInterval(gHttpHandler->TLSHandshakeTimeout())) {
+    if (elapsed >
+        TimeDuration::FromMilliseconds(gHttpHandler->TLSHandshakeTimeout())) {
       LOG(
           ("canceling transaction: tls handshake takes too long: tls handshake "
-           "last %ums, timeout is %dms.",
-           PR_IntervalToMilliseconds(initialTLSDelta),
-           gHttpHandler->TLSHandshakeTimeout()));
+           "last %.0fms, timeout is %dms.",
+           elapsed.ToMilliseconds(), gHttpHandler->TLSHandshakeTimeout()));
 
       
       NoteHandshakeTimeout();
@@ -1679,7 +1684,7 @@ HttpVersion nsHttpConnection::Version() {
   return mLastHttpResponseVersion;
 }
 
-PRIntervalTime nsHttpConnection::LastWriteTime() { return mLastWriteTime; }
+TimeStamp nsHttpConnection::LastWriteTime() { return mLastWriteTime; }
 
 
 
@@ -1807,7 +1812,7 @@ nsresult nsHttpConnection::OnReadSegment(const char* buf, uint32_t count,
   } else if (*countRead == 0) {
     mSocketOutCondition = NS_BASE_STREAM_CLOSED;
   } else {
-    mLastWriteTime = PR_IntervalNow();
+    mLastWriteTime = TimeStamp::Now();
     mSocketOutCondition = NS_OK;  
     if (!TunnelSetupInProgress()) {
       mTotalBytesWritten += *countRead;

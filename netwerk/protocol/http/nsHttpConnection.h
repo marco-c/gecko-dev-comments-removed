@@ -307,7 +307,7 @@ class nsHttpConnection final : public HttpConnectionBase,
   RefPtr<nsHttpHandler> mHttpHandler;  
 
   PRIntervalTime mLastReadTime{0};
-  PRIntervalTime mLastWriteTime{0};
+  TimeStamp mLastWriteTime;
   
   PRIntervalTime mMaxHangTime{0};
   PRIntervalTime mIdleTimeout;  

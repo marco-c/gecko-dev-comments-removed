@@ -536,7 +536,7 @@ class Http3Session final : public Http3SessionBase,
 
   int64_t mTotalBytesRead = 0;     
   int64_t mTotalBytesWritten = 0;  
-  PRIntervalTime mLastWriteTime = 0;
+  TimeStamp mLastWriteTime;
   nsCString mServer;
 
   

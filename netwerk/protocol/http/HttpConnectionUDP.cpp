@@ -875,14 +875,13 @@ nsresult HttpConnectionUDP::OnHeadersAvailable(nsAHttpTransaction* trans,
   }
 
   
-  static const PRIntervalTime k1000ms = PR_MillisecondsToInterval(1000);
   if (responseStatus == 408) {
     
     
     
     
-    if (mIsReused &&
-        ((PR_IntervalNow() - mHttp3Session->LastWriteTime()) < k1000ms)) {
+    if (mIsReused && TimeStamp::Now() - mHttp3Session->LastWriteTime() <
+                         TimeDuration::FromSeconds(1)) {
       CloseTransaction(mHttp3Session, NS_ERROR_NET_RESET);
       *reset = true;
       return NS_OK;
@@ -1143,7 +1142,7 @@ nsresult HttpConnectionUDP::ForceSendNow() {
 
 HttpVersion HttpConnectionUDP::Version() { return HttpVersion::v3_0; }
 
-PRIntervalTime HttpConnectionUDP::LastWriteTime() {
+TimeStamp HttpConnectionUDP::LastWriteTime() {
   return mHttp3Session->LastWriteTime();
 }
 
