@@ -493,6 +493,7 @@ bool AdapterBuilder::finish(MutableHandleFunction result) {
   MOZ_ASSERT(startedAdapterFunc());
 
   
+  
   if (tooManyLocals_) {
     JS_ReportErrorASCII(cx_, "too many component function params");
     return false;
