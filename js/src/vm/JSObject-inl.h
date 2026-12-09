@@ -16,6 +16,7 @@
 #include "vm/JSFunction.h"
 #include "vm/PropertyResult.h"
 #include "vm/TypedArrayObject.h"
+
 #include "gc/BufferAllocator-inl.h"
 #include "gc/GCContext-inl.h"
 #include "gc/ObjectKind-inl.h"
@@ -31,7 +32,11 @@ static inline gc::AllocKind NewObjectGCKind() { return gc::AllocKind::OBJECT4; }
 
 MOZ_ALWAYS_INLINE uint32_t js::NativeObject::numDynamicSlots() const {
   uint32_t slots = getSlotsHeader()->capacity();
+#ifdef JS_GC_CONCURRENT_MARKING
+  MOZ_ASSERT(slots >= calculateDynamicSlots());
+#else
   MOZ_ASSERT(slots == calculateDynamicSlots());
+#endif
   MOZ_ASSERT_IF(hasDynamicSlots() && !hasUniqueId(), slots != 0);
 
   return slots;
@@ -440,11 +445,10 @@ inline bool IsConstructor(const Value& v) {
 
 static inline void MaybePreserveDOMWrapper(JSContext* cx, HandleObject obj) {
   const JSClass* clasp = obj->getClass();
-  
-  MOZ_ASSERT_IF(clasp->preservesWrapper(), clasp->isDOMClass());
-  if (!clasp->isDOMClass()) {
+  if (!clasp->preservesWrapper()) {
     return;
   }
+  MOZ_ASSERT(clasp->isDOMClass());
 
   if (!obj->zone()->preserveWrapper(obj.get())) {
     cx->runtime()->preserveWrapperCallback(cx, obj);

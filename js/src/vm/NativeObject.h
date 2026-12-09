@@ -100,7 +100,7 @@ class ArrayObject;
 
 
 
-extern bool ArraySetLength(JSContext* cx, Handle<ArrayObject*> obj, HandleId id,
+extern bool ArraySetLength(JSContext* cx, Handle<ArrayObject*> obj,
                            Handle<PropertyDescriptor> desc,
                            ObjectOpResult& result);
 
@@ -264,7 +264,7 @@ class ObjectElements {
                                     IntegrityLevel level);
 
   friend bool ArraySetLength(JSContext* cx, Handle<ArrayObject*> obj,
-                             HandleId id, Handle<PropertyDescriptor> desc,
+                             Handle<PropertyDescriptor> desc,
                              ObjectOpResult& result);
 
   
@@ -1477,6 +1477,11 @@ class NativeObject : public JSObject {
  private:
   void prepareElementRangeForOverwrite(size_t start, size_t end) {
     MOZ_ASSERT(end <= getDenseInitializedLength());
+    
+    
+    if (!shadowZoneFromAnyThread()->needsMarkingBarrier()) {
+      return;
+    }
     for (size_t i = start; i < end; i++) {
       elements_[i].destroy();
     }
@@ -1487,6 +1492,9 @@ class NativeObject : public JSObject {
 
 
   void prepareSlotRangeForOverwrite(size_t start, size_t end) {
+    if (!shadowZone()->needsMarkingBarrier()) {
+      return;
+    }
     for (size_t i = start; i < end; i++) {
       getSlotAddressUnchecked(i)->destroy();
     }
