@@ -345,7 +345,7 @@ def set_changed_files_env(config, jobs):
     """
     for job in jobs:
         name = job.pop("changed-files-env", None)
-        if name and config.params["repository_type"] == "git":
+        if name:
             patterns = (job.get("when") or {}).get("files-changed", [])
             files = " ".join(
                 sorted(
