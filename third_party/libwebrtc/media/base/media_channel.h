@@ -1027,7 +1027,14 @@ class VideoMediaSendChannelInterface : public MediaSendChannelInterface {
  public:
   using EncoderSwitchRequestAction = absl::AnyInvocable<void() &&>;
   using EncoderSwitchRequestCallback =
-      absl::AnyInvocable<void(EncoderSwitchRequestAction)>;
+      absl::AnyInvocable<void(EncoderSwitchRequestAction) const>;
+
+  
+  
+  static void DefaultEncoderSwitchRequestCallback(
+      EncoderSwitchRequestAction action) {
+    std::move(action)();
+  }
 
   virtual bool SetSenderParameters(const VideoSenderParameters& params) = 0;
 
