@@ -65,6 +65,11 @@ class RTC_EXPORT VideoCaptureOptions {
   void set_allow_pipewire(bool allow) { allow_pipewire_ = allow; }
   void set_pipewire_fd(int fd) { pipewire_fd_ = fd; }
   scoped_refptr<videocapturemodule::PipeWireSession> pipewire_session();
+  
+  
+  
+  
+  bool pipewire_connection_lost() const;
 #endif
 
  private:

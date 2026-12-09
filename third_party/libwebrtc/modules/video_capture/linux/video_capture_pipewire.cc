@@ -240,6 +240,10 @@ int32_t VideoCaptureModulePipeWire::StartCapture(
       .process = &OnStreamProcess,
   };
 
+  {
+    MutexLock lock(&api_lock_);
+    stream_end_reported_ = false;
+  }
   pw_stream_add_listener(stream_, &stream_listener_, &stream_events, this);
 
   spa_pod_builder builder =
@@ -432,18 +436,34 @@ void VideoCaptureModulePipeWire::OnStreamStateChanged(
   RTC_DCHECK(that);
 
   MutexLock lock(&that->api_lock_);
+  bool ended = false;
   switch (state) {
     case PW_STREAM_STATE_STREAMING:
       that->started_ = true;
       break;
     case PW_STREAM_STATE_ERROR:
       RTC_LOG(LS_ERROR) << "PipeWire stream state error: " << error_message;
-      [[fallthrough]];
-    case PW_STREAM_STATE_PAUSED:
+      that->started_ = false;
+      ended = true;
+      break;
     case PW_STREAM_STATE_UNCONNECTED:
+      
+      
+      
+      that->started_ = false;
+      ended = true;
+      break;
+    case PW_STREAM_STATE_PAUSED:
     case PW_STREAM_STATE_CONNECTING:
       that->started_ = false;
       break;
+  }
+  
+  
+  
+  if (ended && !that->stream_end_reported_) {
+    that->stream_end_reported_ = true;
+    that->ReportCaptureError();
   }
   RTC_LOG(LS_VERBOSE) << "PipeWire stream state change: "
                       << pw_stream_state_as_string(old_state) << " -> "

@@ -58,6 +58,9 @@ class VideoCaptureModulePipeWire : public VideoCaptureImpl {
       RTC_GUARDED_BY(api_checker_);
   bool initialized_ RTC_GUARDED_BY(api_checker_);
   bool started_ RTC_GUARDED_BY(api_lock_);
+  
+  
+  bool stream_end_reported_ RTC_GUARDED_BY(api_lock_) = false;
   int node_id_ RTC_GUARDED_BY(capture_checker_);
   
   int lost_connections_at_init_ RTC_GUARDED_BY(capture_checker_) = 0;

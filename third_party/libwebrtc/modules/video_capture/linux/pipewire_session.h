@@ -140,6 +140,10 @@ class PipeWireSession : public webrtc::RefCountedNonVirtual<PipeWireSession> {
     return nodes_;
   }
 
+  
+  
+  bool connection_lost() const { return connection_lost_; }
+
   friend class CameraPortalNotifier;
   friend class PipeWireNode;
   friend class VideoCaptureModulePipeWire;
@@ -217,6 +221,9 @@ class PipeWireSession : public webrtc::RefCountedNonVirtual<PipeWireSession> {
   
   
   std::atomic<int> reconnect_delay_ms_ = 0;
+
+  
+  std::atomic<bool> connection_lost_ = false;
 
   
   

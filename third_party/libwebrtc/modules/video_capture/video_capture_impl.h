@@ -106,6 +106,10 @@ class RTC_EXPORT VideoCaptureImpl : public VideoCaptureModule {
   
   VideoCaptureCapability _requestedCapability RTC_GUARDED_BY(api_checker_);
 
+  
+  
+  void ReportCaptureError() RTC_EXCLUSIVE_LOCKS_REQUIRED(api_lock_);
+
  private:
   void UpdateFrameCount();
   uint32_t CalculateFrameRate(int64_t now_ns);

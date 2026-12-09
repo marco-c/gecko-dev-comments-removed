@@ -31,6 +31,11 @@ class RawVideoSinkInterface {
                              const VideoCaptureCapability& frameInfo,
                              VideoRotation rotation,
                              int64_t captureTime) = 0;
+
+  
+  
+  
+  virtual void OnCaptureError() {}
 };
 
 }  
