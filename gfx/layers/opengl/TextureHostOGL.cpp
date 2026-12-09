@@ -166,12 +166,8 @@ already_AddRefed<TextureHost> CreateTextureHostOGL(
 static gl::TextureImage::Flags FlagsToGLFlags(TextureFlags aFlags) {
   uint32_t result = TextureImage::NoFlags;
 
-  if (aFlags & TextureFlags::USE_NEAREST_FILTER)
-    result |= TextureImage::UseNearestFilter;
   if (aFlags & TextureFlags::ORIGIN_BOTTOM_LEFT)
     result |= TextureImage::OriginBottomLeft;
-  if (aFlags & TextureFlags::DISALLOW_BIGIMAGE)
-    result |= TextureImage::DisallowBigImage;
 
   return static_cast<gl::TextureImage::Flags>(result);
 }
@@ -221,30 +217,15 @@ bool TextureImageTextureSourceOGL::Update(gfx::DataSourceSurface* aSurface,
   if (!mTexImage || (mTexImage->GetSize() != size && !aSrcOffset) ||
       mTexImage->GetContentType() !=
           gfx::ContentForFormat(aSurface->GetFormat())) {
-    if (mFlags & TextureFlags::DISALLOW_BIGIMAGE) {
-      GLint maxTextureSize;
-      gl->fGetIntegerv(LOCAL_GL_MAX_TEXTURE_SIZE, &maxTextureSize);
-      if (size.width > maxTextureSize || size.height > maxTextureSize) {
-        NS_WARNING("Texture exceeds maximum texture size, refusing upload");
-        return false;
-      }
-      
-      
-      
-      mTexImage = CreateBasicTextureImage(
-          gl, size, gfx::ContentForFormat(aSurface->GetFormat()),
-          LOCAL_GL_CLAMP_TO_EDGE, FlagsToGLFlags(mFlags));
-    } else {
-      
-      
-      
-      
-      
-      mTexImage = CreateTextureImage(
-          gl, size, gfx::ContentForFormat(aSurface->GetFormat()),
-          LOCAL_GL_CLAMP_TO_EDGE, FlagsToGLFlags(mFlags),
-          SurfaceFormatToImageFormat(aSurface->GetFormat()));
-    }
+    
+    
+    
+    
+    
+    mTexImage = CreateTextureImage(
+        gl, size, gfx::ContentForFormat(aSurface->GetFormat()),
+        LOCAL_GL_CLAMP_TO_EDGE, FlagsToGLFlags(mFlags),
+        SurfaceFormatToImageFormat(aSurface->GetFormat()));
     ClearCachedFilter();
 
     if (aDestRegion && !aSrcOffset &&

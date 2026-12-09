@@ -28,12 +28,7 @@ namespace layers {
 enum class TextureFlags : uint32_t {
   NO_FLAGS = 0,
   
-  USE_NEAREST_FILTER = 1 << 0,
-  
   ORIGIN_BOTTOM_LEFT = 1 << 1,
-  
-  
-  DISALLOW_BIGIMAGE = 1 << 2,
   
   
   NON_PREMULTIPLIED = 1 << 4,
@@ -51,13 +46,9 @@ enum class TextureFlags : uint32_t {
   
   IMMUTABLE = 1 << 9,
   
-  COMPONENT_ALPHA = 1 << 11,
-  
   SNAPSHOT = 1 << 14,
   
   NON_BLOCKING_READ_LOCK = 1 << 15,
-  
-  BLOCKING_READ_LOCK = 1 << 16,
   
   WAIT_HOST_USAGE_END = 1 << 17,
   
