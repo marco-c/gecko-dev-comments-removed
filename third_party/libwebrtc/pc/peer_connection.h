@@ -581,15 +581,6 @@ class PeerConnection : public PeerConnectionInternal,
 
   
   
-  bool StartRtcEventLog_w(std::unique_ptr<RtcEventLogOutput> output,
-                          int64_t output_period_ms);
-
-  
-  
-  void StopRtcEventLog_w();
-
-  
-  
   
   bool GetLocalCandidateMediaIndex(absl::string_view content_name,
                                    int* sdp_mline_index)
@@ -713,7 +704,6 @@ class PeerConnection : public PeerConnectionInternal,
       RTC_GUARDED_BY(worker_thread());
   ScopedTaskSafety signaling_thread_safety_;
   scoped_refptr<PendingTaskSafetyFlag> network_thread_safety_;
-  scoped_refptr<PendingTaskSafetyFlag> worker_thread_safety_;
 
   
   
