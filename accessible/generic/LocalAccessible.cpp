@@ -3492,31 +3492,37 @@ double LocalAccessible::AttrNumericValue(nsAtom* aAttr) const {
 }
 
 uint32_t LocalAccessible::GetActionRule() const {
-  if (!HasOwnContent() || (InteractiveState() & states::UNAVAILABLE)) {
+  if (!HasOwnContent()) {
     return eNoAction;
   }
 
   
+  
+  auto verifyInteractiveState = [this](uint32_t aRule) {
+    return (InteractiveState() & states::UNAVAILABLE) ? eNoAction : aRule;
+  };
+
+  
   if (mContent->IsXULElement()) {
     if (mContent->AsElement()->HasAttr(nsGkAtoms::popup)) {
-      return eClickAction;
+      return verifyInteractiveState(eClickAction);
     }
   }
 
   
   bool isOnclick = nsCoreUtils::HasClickListener(mContent);
 
-  if (isOnclick) return eClickAction;
+  if (isOnclick) return verifyInteractiveState(eClickAction);
 
   
   const nsRoleMapEntry* roleMapEntry = ARIARoleMap();
   if (roleMapEntry && roleMapEntry->actionRule != eNoAction) {
-    return roleMapEntry->actionRule;
+    return verifyInteractiveState(roleMapEntry->actionRule);
   }
 
   
   if (nsAccUtils::HasDefinedARIAToken(mContent, nsGkAtoms::aria_expanded)) {
-    return eExpandAction;
+    return verifyInteractiveState(eExpandAction);
   }
 
   return eNoAction;
