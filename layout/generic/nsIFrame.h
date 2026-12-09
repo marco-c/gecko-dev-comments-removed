@@ -2117,14 +2117,8 @@ class nsIFrame : public nsQueryFrame {
 
 
 
-
-
-
-
-  bool HasOpacity(const nsStyleDisplay* aStyleDisplay,
-                  const nsStyleEffects* aStyleEffects,
-                  mozilla::EffectSet* aEffectSet = nullptr) const {
-    return HasOpacityInternal(1.0f, aStyleDisplay, aStyleEffects, aEffectSet);
+  bool HasOpacity(mozilla::EffectSet* aEffectSet = nullptr) const {
+    return HasOpacityInternal(1.0f, aEffectSet);
   }
   
 
@@ -2133,17 +2127,11 @@ class nsIFrame : public nsQueryFrame {
 
 
 
-
-
-
-
-  bool HasVisualOpacity(const nsStyleDisplay* aStyleDisplay,
-                        const nsStyleEffects* aStyleEffects,
-                        mozilla::EffectSet* aEffectSet = nullptr) const {
+  bool HasVisualOpacity(mozilla::EffectSet* aEffectSet = nullptr) const {
     
     
     
-    return HasOpacityInternal(0.99f, aStyleDisplay, aStyleEffects, aEffectSet);
+    return HasOpacityInternal(0.99f, aEffectSet);
   }
 
   
@@ -5758,8 +5746,7 @@ class nsIFrame : public nsQueryFrame {
 
   bool SetOverflowAreas(const mozilla::OverflowAreas& aOverflowAreas);
 
-  bool HasOpacityInternal(float aThreshold, const nsStyleDisplay* aStyleDisplay,
-                          const nsStyleEffects* aStyleEffects,
+  bool HasOpacityInternal(float aThreshold,
                           mozilla::EffectSet* aEffectSet = nullptr) const;
 
   static constexpr size_t kFrameClassCount =
