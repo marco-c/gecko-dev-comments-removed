@@ -17,7 +17,6 @@
 
 #include "aom_dsp/aom_dsp_common.h"
 
-#if HAVE_X86_ASM
 
 
 #define DECL(w, opt)                                                           \
@@ -207,4 +206,3 @@ FNS(ssse3)
 
 #undef FNS
 #undef FN
-#endif  

@@ -2941,11 +2941,6 @@ typedef struct AV1_COMP {
   
 
 
-  int coeff_buffer_stride;
-
-  
-
-
 
   CoeffBufferPool coeff_buffer_pool;
 
@@ -3406,12 +3401,6 @@ typedef struct AV1_COMP {
 
 
   int is_screen_content_type;
-
-  
-
-
-
-  int sc_high_var_blocks;
 
 #if CONFIG_COLLECT_PARTITION_STATS
   

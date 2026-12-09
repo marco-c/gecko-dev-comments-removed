@@ -880,9 +880,6 @@ typedef struct SetOffsetsLoc {
 #define TOP_COMP_AVG_EST_RD_COUNT 5
 
 
-#define TOP_SMOOTH_INTERINTRA_RD_COUNT 2
-
-
 
 
 
@@ -1441,9 +1438,6 @@ typedef struct macroblock {
 
   
   int64_t top_comp_avg_est_rd[TOP_COMP_AVG_EST_RD_COUNT];
-
-  
-  int64_t top_smooth_interintra_rd[TOP_SMOOTH_INTERINTRA_RD_COUNT];
 
 #if CONFIG_PARTITION_SEARCH_ORDER
   

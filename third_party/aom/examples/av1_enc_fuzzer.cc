@@ -42,39 +42,18 @@ enum ModeFlag {
 
 
 constexpr unsigned int kNumFramesForCpuUsed[12] = {
-  12,  
-  12,  
-  12,  
-  15,  
-  15,  
-  17,  
-  17,  
-  20,  
-  20,  
-  22,  
-  22,  
-  25   
-};
-
-
-
-
-
-
-
-constexpr unsigned int kMaxSuperblocksForCpuUsed[12] = {
-  96,    
-  256,   
-  384,   
-  512,   
-  640,   
-  1024,  
-  1280,  
-  1536,  
-  1792,  
-  2048,  
-  2048,  
-  2304   
+  50,  
+  50,  
+  50,  
+  60,  
+  60,  
+  70,  
+  70,  
+  80,  
+  80,  
+  90,  
+  90,  
+  100  
 };
 
 struct FuzzReader {
@@ -164,34 +143,10 @@ uint32_t Rand(uint32_t *state) {
 
 void FillPlane(uint8_t *plane, int stride, unsigned int width,
                unsigned int height, uint32_t *state) {
-  uint8_t background = 0;
   for (unsigned int row = 0; row < height; ++row) {
-    if ((row & 15u) == 0) {
-      background = static_cast<uint8_t>(Rand(state) >> 24);
-    }
-    memset(plane + static_cast<size_t>(row) * stride, background, width);
-  }
-  
-  
-  
-  
-  constexpr unsigned int kPatchSize = 16;
-  for (unsigned int pass = 0; pass < 2; ++pass) {
-    const unsigned int patch_x = (Rand(state) >> 16) % width;
-    const unsigned int patch_y = (Rand(state) >> 16) % height;
-    const unsigned int patch_width =
-        (width - patch_x < kPatchSize) ? (width - patch_x) : kPatchSize;
-    const unsigned int patch_height =
-        (height - patch_y < kPatchSize) ? (height - patch_y) : kPatchSize;
-    for (unsigned int row = 0; row < patch_height; ++row) {
-      uint8_t *dst_row =
-          plane + static_cast<size_t>(patch_y + row) * stride + patch_x;
-      for (unsigned int col = 0; col < patch_width; ++col) {
-        dst_row[col] =
-            (pass == 0)
-                ? static_cast<uint8_t>(Rand(state) >> 24)
-                : static_cast<uint8_t>(background + row * 8u + col * 8u);
-      }
+    for (unsigned int col = 0; col < width; ++col) {
+      plane[static_cast<size_t>(row) * stride + col] =
+          static_cast<uint8_t>(Rand(state) >> 24);
     }
   }
 }
@@ -314,24 +269,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   const int cpu_used = PickCpuUsed(usage, cpu_used_raw);
   ApplyControls(&codec, usage, mode_flags, cpu_used_raw, ctl0, ctl1);
 
-  const unsigned int superblocks0 =
-      ((width0 + 63u) / 64u) * ((height0 + 63u) / 64u);
-  const unsigned int superblocks1 =
-      (mode_flags & kUseSecondResolution)
-          ? (((width1 + 63u) / 64u) * ((height1 + 63u) / 64u))
-          : superblocks0;
-  const unsigned int max_frame_superblocks =
-      (superblocks0 > superblocks1) ? superblocks0 : superblocks1;
-  const unsigned int max_frames_by_superblocks =
-      kMaxSuperblocksForCpuUsed[cpu_used] / max_frame_superblocks;
-  unsigned int num_frames = kNumFramesForCpuUsed[cpu_used];
-  if (num_frames > max_frames_by_superblocks) {
-    num_frames =
-        (max_frames_by_superblocks < 3u) ? 3u : max_frames_by_superblocks;
-  }
-
-  unsigned int width = width0;
-  unsigned int height = height0;
+  const unsigned int num_frames = kNumFramesForCpuUsed[cpu_used];
   bool config_failed = false;
   for (unsigned int frame = 0; frame < num_frames; ++frame) {
     aom_enc_frame_flags_t flags = 0;
@@ -339,15 +277,16 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       flags |= AOM_EFLAG_FORCE_KF;
     }
 
+    unsigned int width = width0;
+    unsigned int height = height0;
     if (mode_flags & kUseSecondResolution) {
       
       
       
       
-      const unsigned int window =
-          (num_frames > 4u) ? ((num_frames - 2u) / 2u) : 1u;
-      const unsigned int switch_frame = 1u + (ctl0 % window);
-      const unsigned int restore_frame = switch_frame + 1u + (ctl1 % window);
+      const unsigned int switch_frame = 1u + (ctl0 % (num_frames / 4u));
+      const unsigned int restore_frame =
+          switch_frame + 1u + (ctl1 % (num_frames / 4u));
       if (frame == switch_frame) {
         cfg.g_w = width1;
         cfg.g_h = height1;

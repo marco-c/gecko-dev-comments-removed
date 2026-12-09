@@ -21,6 +21,12 @@
 #include "av1/common/enums.h"
 #include "av1/common/idct.h"
 
+int av1_get_tx_scale(const TX_SIZE tx_size) {
+  const int pels = tx_size_2d[tx_size];
+  
+  return (pels > 256) + (pels > 1024);
+}
+
 
 
 
