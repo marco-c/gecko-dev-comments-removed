@@ -11,6 +11,7 @@
 
 #include <assert.h>
 #include <stdbool.h>
+#include <string.h>
 
 #include "config/av1_rtcd.h"
 
@@ -22,9 +23,7 @@
 
 
 
-
-
-#define kMaxAddr (6 << kSrcBits)
+#define kBucketsPerBlockSize (1 << kSrcBits)
 #define kMaxCandidatesPerHashBucket 256
 
 static void get_pixels_in_1D_char_array_by_block_2x2(const uint8_t *y_src,
@@ -93,173 +92,295 @@ void av1_hash_table_init(IntraBCHashInfo *intrabc_hash_info) {
     av1_crc32c_calculator_init(&intrabc_hash_info->crc_calculator);
     intrabc_hash_info->crc_initialized = 1;
   }
-  intrabc_hash_info->intrabc_hash_table.p_lookup_table = NULL;
 }
 
-static void clear_all(hash_table *p_hash_table) {
-  if (p_hash_table->p_lookup_table == NULL) {
-    return;
+static void hash_table_destroy(hash_table *p_hash_table) {
+  for (int i = 0; i < NELEMENTS(p_hash_table->block_hashes); i++) {
+    aom_free(p_hash_table->bucket_count[i]);
+    aom_free(p_hash_table->bucket_start[i]);
+    aom_free(p_hash_table->block_hashes[i]);
   }
-  for (int i = 0; i < kMaxAddr; i++) {
-    if (p_hash_table->p_lookup_table[i] != NULL) {
-      aom_vector_destroy(p_hash_table->p_lookup_table[i]);
-      aom_free(p_hash_table->p_lookup_table[i]);
-      p_hash_table->p_lookup_table[i] = NULL;
-    }
+  memset(p_hash_table, 0, sizeof(*p_hash_table));
+}
+
+
+static void hash_table_clear(hash_table *p_hash_table) {
+  for (int i = 0; i < NELEMENTS(p_hash_table->bucket_count); i++) {
+    if (p_hash_table->bucket_count[i] == NULL) continue;
+    memset(p_hash_table->bucket_count[i], 0,
+           kBucketsPerBlockSize * sizeof(*p_hash_table->bucket_count[i]));
   }
 }
 
-void av1_hash_table_destroy(hash_table *p_hash_table) {
-  clear_all(p_hash_table);
-  aom_free(p_hash_table->p_lookup_table);
-  p_hash_table->p_lookup_table = NULL;
+static void free_tile_tables(IntraBCHashInfo *intrabc_hash_info) {
+  for (int i = 0; i < intrabc_hash_info->num_tile_tables; i++) {
+    hash_table_destroy(&intrabc_hash_info->tile_tables[i]);
+  }
+  aom_free(intrabc_hash_info->tile_tables);
+  intrabc_hash_info->tile_tables = NULL;
+  intrabc_hash_info->num_tile_tables = 0;
 }
 
-bool av1_hash_table_create(hash_table *p_hash_table) {
-  if (p_hash_table->p_lookup_table != NULL) {
-    clear_all(p_hash_table);
-    return true;
+bool av1_hash_tables_create(IntraBCHashInfo *intrabc_hash_info,
+                            int num_tables) {
+  if (intrabc_hash_info->num_tile_tables != num_tables) {
+    free_tile_tables(intrabc_hash_info);
+    intrabc_hash_info->tile_tables = (hash_table *)aom_calloc(
+        num_tables, sizeof(*intrabc_hash_info->tile_tables));
+    if (intrabc_hash_info->tile_tables == NULL) return false;
+    intrabc_hash_info->num_tile_tables = num_tables;
   }
-  p_hash_table->p_lookup_table =
-      (Vector **)aom_calloc(kMaxAddr, sizeof(p_hash_table->p_lookup_table[0]));
-  if (!p_hash_table->p_lookup_table) return false;
+  for (int i = 0; i < num_tables; i++) {
+    hash_table_clear(&intrabc_hash_info->tile_tables[i]);
+  }
   return true;
 }
 
-static bool hash_table_add_to_table(hash_table *p_hash_table,
-                                    uint32_t hash_value,
-                                    const block_hash *curr_block_hash) {
-  if (p_hash_table->p_lookup_table[hash_value] == NULL) {
-    p_hash_table->p_lookup_table[hash_value] =
-        aom_malloc(sizeof(*p_hash_table->p_lookup_table[hash_value]));
-    if (p_hash_table->p_lookup_table[hash_value] == NULL) {
-      return false;
-    }
-    if (aom_vector_setup(p_hash_table->p_lookup_table[hash_value], 10,
-                         sizeof(*curr_block_hash)) == VECTOR_ERROR)
-      return false;
+void av1_hash_tables_destroy(IntraBCHashInfo *intrabc_hash_info) {
+  free_tile_tables(intrabc_hash_info);
+  for (int i = 0; i < 2; i++) {
+    aom_free(intrabc_hash_info->frame_hash_buffer[i]);
+    intrabc_hash_info->frame_hash_buffer[i] = NULL;
   }
-  
-  
-  
-  if (aom_vector_byte_size(p_hash_table->p_lookup_table[hash_value]) <
-      kMaxCandidatesPerHashBucket * sizeof(*curr_block_hash)) {
-    if (aom_vector_push_back(p_hash_table->p_lookup_table[hash_value],
-                             (void *)curr_block_hash) == VECTOR_ERROR)
-      return false;
+  intrabc_hash_info->frame_hash_width = 0;
+  intrabc_hash_info->frame_hash_height = 0;
+}
+
+
+
+
+static bool hash_table_reserve_buckets(hash_table *p_hash_table,
+                                       int size_index) {
+  if (p_hash_table->bucket_count[size_index] != NULL) return true;
+  p_hash_table->bucket_count[size_index] = (uint16_t *)aom_calloc(
+      kBucketsPerBlockSize, sizeof(*p_hash_table->bucket_count[size_index]));
+  p_hash_table->bucket_start[size_index] = (uint32_t *)aom_malloc(
+      kBucketsPerBlockSize * sizeof(*p_hash_table->bucket_start[size_index]));
+  if (p_hash_table->bucket_count[size_index] == NULL ||
+      p_hash_table->bucket_start[size_index] == NULL) {
+    aom_free(p_hash_table->bucket_count[size_index]);
+    aom_free(p_hash_table->bucket_start[size_index]);
+    p_hash_table->bucket_count[size_index] = NULL;
+    p_hash_table->bucket_start[size_index] = NULL;
+    return false;
   }
   return true;
+}
+
+
+
+static bool hash_table_reserve_block_hashes(hash_table *p_hash_table,
+                                            int size_index, uint32_t size) {
+  if (size <= p_hash_table->block_hashes_size[size_index]) return true;
+  aom_free(p_hash_table->block_hashes[size_index]);
+  p_hash_table->block_hashes[size_index] =
+      aom_malloc(size * sizeof(*p_hash_table->block_hashes[size_index]));
+  if (p_hash_table->block_hashes[size_index] == NULL) {
+    p_hash_table->block_hashes_size[size_index] = 0;
+    return false;
+  }
+  p_hash_table->block_hashes_size[size_index] = size;
+  return true;
+}
+
+static inline void add_to_bucket_count(uint16_t *count, int n) {
+  *count = AOMMIN(*count + n, kMaxCandidatesPerHashBucket);
 }
 
 int32_t av1_hash_table_count(const hash_table *p_hash_table,
                              uint32_t hash_value) {
-  if (p_hash_table->p_lookup_table[hash_value] == NULL) {
-    return 0;
-  } else {
-    return (int32_t)(p_hash_table->p_lookup_table[hash_value]->size);
-  }
+  const uint16_t *const bucket_count =
+      p_hash_table->bucket_count[hash_value >> kSrcBits];
+  if (bucket_count == NULL) return 0;
+  return bucket_count[hash_value % kBucketsPerBlockSize];
 }
 
-Iterator av1_hash_get_first_iterator(hash_table *p_hash_table,
-                                     uint32_t hash_value) {
+const block_hash *av1_hash_get_first_block_hash(const hash_table *p_hash_table,
+                                                uint32_t hash_value) {
   assert(av1_hash_table_count(p_hash_table, hash_value) > 0);
-  return aom_vector_begin(p_hash_table->p_lookup_table[hash_value]);
+  const int size_index = hash_value >> kSrcBits;
+  const uint32_t bucket = hash_value % kBucketsPerBlockSize;
+  const block_hash *const block_hashes = p_hash_table->block_hashes[size_index];
+  return &block_hashes[p_hash_table->bucket_start[size_index][bucket]];
 }
 
-void av1_generate_block_2x2_hash_value(const YV12_BUFFER_CONFIG *picture,
-                                       uint32_t *pic_block_hash) {
-  const int width = 2;
-  const int height = 2;
-  const int x_end = picture->y_crop_width - width + 1;
-  const int y_end = picture->y_crop_height - height + 1;
 
+static void hash_2x2_row(const YV12_BUFFER_CONFIG *picture, int x, int y,
+                         int width, uint32_t *dst) {
+  const int stride = picture->y_stride;
   if (picture->flags & YV12_FLAG_HIGHBITDEPTH) {
-    uint16_t p[4];
-    int pos = 0;
-    for (int y_pos = 0; y_pos < y_end; y_pos++) {
-      for (int x_pos = 0; x_pos < x_end; x_pos++) {
-        get_pixels_in_1D_short_array_by_block_2x2(
-            CONVERT_TO_SHORTPTR(picture->y_buffer) + y_pos * picture->y_stride +
-                x_pos,
-            picture->y_stride, p);
-        
-        
-        
-        pic_block_hash[pos] = get_xor_hash_value_hbd(p[0], p[1], p[2], p[3]);
-        pos++;
-      }
-      pos += width - 1;
+    const uint16_t *const top =
+        CONVERT_TO_SHORTPTR(picture->y_buffer) + y * stride + x;
+    const uint16_t *const bottom = top + stride;
+    for (int i = 0; i < width; i++) {
+      
+      
+      
+      dst[i] =
+          get_xor_hash_value_hbd(top[i], top[i + 1], bottom[i], bottom[i + 1]);
     }
   } else {
-    uint8_t p[4];
-    int pos = 0;
-    for (int y_pos = 0; y_pos < y_end; y_pos++) {
-      for (int x_pos = 0; x_pos < x_end; x_pos++) {
-        get_pixels_in_1D_char_array_by_block_2x2(
-            picture->y_buffer + y_pos * picture->y_stride + x_pos,
-            picture->y_stride, p);
-        
-        
-        
-        
-        pic_block_hash[pos] = get_identity_hash_value(p[0], p[1], p[2], p[3]);
-        pos++;
-      }
-      pos += width - 1;
+    const uint8_t *const top = picture->y_buffer + y * stride + x;
+    const uint8_t *const bottom = top + stride;
+    for (int i = 0; i < width; i++) {
+      
+      
+      
+      
+      dst[i] =
+          get_identity_hash_value(top[i], top[i + 1], bottom[i], bottom[i + 1]);
     }
   }
+}
+
+
+
+#define kRingRows2x2 3
+#define kRingRows4x4 5
+
+bool av1_generate_block_8x8_hash_value(IntraBCHashInfo *intrabc_hash_info,
+                                       const YV12_BUFFER_CONFIG *picture,
+                                       const IntraBCHashRegion *region,
+                                       uint32_t *hash_4x4, uint32_t *hash_8x8,
+                                       int pic_block_hash_stride) {
+  const int x_start = region->x_start;
+  const int y_start = region->y_start;
+  const int width = region->x_end - x_start;
+  const int height = region->y_end - y_start;
+  
+  
+  const int width_4x4 = width - 3;
+  const int height_4x4 = height - 3;
+  const int width_8x8 = width - 7;
+  
+  const int min_size = hash_4x4 != NULL ? 4 : 8;
+  if (width < min_size || height < min_size) return true;
+
+  
+  const int ring_rows = kRingRows2x2 + (hash_4x4 != NULL ? 0 : kRingRows4x4);
+  uint32_t *const ring =
+      (uint32_t *)aom_malloc(sizeof(*ring) * width * ring_rows);
+  if (ring == NULL) return false;
+  uint32_t *const rows_2x2 = ring;
+  
+  uint32_t *rows_4x4 = ring + kRingRows2x2 * width;
+  int rows_4x4_stride = width;
+  int num_rows_4x4 = kRingRows4x4;
+  if (hash_4x4 != NULL) {
+    rows_4x4 = hash_4x4 + y_start * pic_block_hash_stride + x_start;
+    rows_4x4_stride = pic_block_hash_stride;
+    num_rows_4x4 = height_4x4;
+  }
+  uint32_t *const out_8x8 =
+      hash_8x8 + y_start * pic_block_hash_stride + x_start;
+  CRC32C *const calc = &intrabc_hash_info->crc_calculator;
+
+  hash_2x2_row(picture, x_start, y_start, width - 1, rows_2x2);
+  hash_2x2_row(picture, x_start, y_start + 1, width - 1, rows_2x2 + width);
+  for (int y = 0; y < height_4x4; y++) {
+    uint32_t *const next_2x2 = rows_2x2 + (y + 2) % kRingRows2x2 * width;
+    hash_2x2_row(picture, x_start, y_start + y + 2, width - 1, next_2x2);
+    uint32_t *const row_4x4 = rows_4x4 + y % num_rows_4x4 * rows_4x4_stride;
+    av1_combine_block_hashes(calc, rows_2x2 + y % kRingRows2x2 * width,
+                             next_2x2, row_4x4, width_4x4, 2);
+    if (y >= 4 && width_8x8 > 0) {
+      const uint32_t *const top_4x4 =
+          rows_4x4 + (y - 4) % num_rows_4x4 * rows_4x4_stride;
+      av1_combine_block_hashes(calc, top_4x4, row_4x4,
+                               out_8x8 + (y - 4) * pic_block_hash_stride,
+                               width_8x8, 4);
+    }
+  }
+  aom_free(ring);
+  return true;
 }
 
 void av1_generate_block_hash_value(IntraBCHashInfo *intrabc_hash_info,
-                                   const YV12_BUFFER_CONFIG *picture,
+                                   const IntraBCHashRegion *region,
                                    int block_size,
                                    const uint32_t *src_pic_block_hash,
-                                   uint32_t *dst_pic_block_hash) {
-  CRC32C *calc = &intrabc_hash_info->crc_calculator;
+                                   uint32_t *dst_pic_block_hash,
+                                   int pic_block_hash_stride) {
+  const int x_end = region->x_end - block_size + 1;
+  const int y_end = region->y_end - block_size + 1;
+  if (x_end <= region->x_start || y_end <= region->y_start) return;
+  const int sub_size = block_size >> 1;
 
-  const int pic_width = picture->y_crop_width;
-  const int x_end = picture->y_crop_width - block_size + 1;
-  const int y_end = picture->y_crop_height - block_size + 1;
-  const int src_size = block_size >> 1;
-
-  uint32_t p[4];
-  const int length = sizeof(p);
-
-  int pos = 0;
-  for (int y_pos = 0; y_pos < y_end; y_pos++) {
-    for (int x_pos = 0; x_pos < x_end; x_pos++) {
-      
-      
-      
-      
-      p[0] = src_pic_block_hash[pos];
-      p[1] = src_pic_block_hash[pos + src_size];
-      p[2] = src_pic_block_hash[pos + src_size * pic_width];
-      p[3] = src_pic_block_hash[pos + src_size * pic_width + src_size];
-      
-      
-      dst_pic_block_hash[pos] =
-          av1_get_crc32c_value(calc, (uint8_t *)p, length);
-      pos++;
-    }
-    pos += block_size - 1;
+  
+  
+  
+  
+  for (int y_pos = region->y_start; y_pos < y_end; y_pos++) {
+    const int pos = y_pos * pic_block_hash_stride + region->x_start;
+    av1_combine_block_hashes(
+        &intrabc_hash_info->crc_calculator, src_pic_block_hash + pos,
+        src_pic_block_hash + pos + sub_size * pic_block_hash_stride,
+        dst_pic_block_hash + pos, x_end - region->x_start, sub_size);
   }
 }
 
-bool av1_add_to_hash_map_by_row_with_precal_data(hash_table *p_hash_table,
-                                                 const uint32_t *pic_hash,
-                                                 int pic_width, int pic_height,
-                                                 int block_size) {
-  const int x_end = pic_width - block_size + 1;
-  const int y_end = pic_height - block_size + 1;
 
-  int add_value = hash_block_size_to_index(block_size);
-  assert(add_value >= 0);
-  add_value <<= kSrcBits;
-  const int crc_mask = (1 << kSrcBits) - 1;
+
+
+bool av1_add_to_hash_map_by_row_with_precal_data(
+    hash_table *p_hash_table, const uint32_t *pic_hash, int pic_hash_stride,
+    const IntraBCHashRegion *region, int block_size) {
+  const int x_start = region->x_start;
+  const int y_start = region->y_start;
+  const int x_end = region->x_end - block_size + 1;
+  const int y_end = region->y_end - block_size + 1;
+
+  const int size_index = hash_block_size_to_index(block_size);
+  assert(size_index >= 0);
+  const int crc_mask = kBucketsPerBlockSize - 1;
   int step = block_size;
   int x_offset = 0;
   int y_offset = 0;
+
+  
+  if (x_end <= x_start || y_end <= y_start) return true;
+  if (!hash_table_reserve_buckets(p_hash_table, size_index)) return false;
+  uint16_t *const bucket_count = p_hash_table->bucket_count[size_index];
+  uint32_t *const bucket_start = p_hash_table->bucket_start[size_index];
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  for (int y_pos = y_start; y_pos < y_end; y_pos++) {
+    const uint32_t *const row_hash = pic_hash + y_pos * pic_hash_stride;
+    int bucket = row_hash[x_start] & crc_mask;
+    int run = 0;
+    for (int x_pos = x_start; x_pos < x_end; x_pos++) {
+      const int curr_bucket = row_hash[x_pos] & crc_mask;
+      if (curr_bucket != bucket) {
+        add_to_bucket_count(&bucket_count[bucket], run);
+        bucket = curr_bucket;
+        run = 0;
+      }
+      run++;
+    }
+    add_to_bucket_count(&bucket_count[bucket], run);
+  }
+
+  
+  
+  uint32_t num_block_hashes = 0;
+  for (int i = 0; i <= crc_mask; i++) {
+    bucket_start[i] = num_block_hashes;
+    num_block_hashes += bucket_count[i];
+    bucket_count[i] = 0;
+  }
+  if (!hash_table_reserve_block_hashes(p_hash_table, size_index,
+                                       num_block_hashes)) {
+    return false;
+  }
+  block_hash *const block_hashes = p_hash_table->block_hashes[size_index];
 
   
   
@@ -291,21 +412,20 @@ bool av1_add_to_hash_map_by_row_with_precal_data(hash_table *p_hash_table,
   
   
   while (step > 1) {
-    for (int x_pos = x_offset; x_pos < x_end; x_pos += step) {
-      for (int y_pos = y_offset; y_pos < y_end; y_pos += step) {
-        const int pos = y_pos * pic_width + x_pos;
-        block_hash curr_block_hash;
+    for (int x_pos = x_start + x_offset; x_pos < x_end; x_pos += step) {
+      for (int y_pos = y_start + y_offset; y_pos < y_end; y_pos += step) {
+        const int pos = y_pos * pic_hash_stride + x_pos;
+        const int bucket = pic_hash[pos] & crc_mask;
+        const int count = bucket_count[bucket];
+        assert(count <= kMaxCandidatesPerHashBucket);
+        if (count == kMaxCandidatesPerHashBucket) continue;
 
-        curr_block_hash.x = x_pos;
-        curr_block_hash.y = y_pos;
-
-        const uint32_t hash_value1 = (pic_hash[pos] & crc_mask) + add_value;
-        curr_block_hash.hash_value2 = pic_hash[pos];
-
-        if (!hash_table_add_to_table(p_hash_table, hash_value1,
-                                     &curr_block_hash)) {
-          return false;
-        }
+        block_hash *const curr_block_hash =
+            &block_hashes[bucket_start[bucket] + count];
+        curr_block_hash->x = x_pos;
+        curr_block_hash->y = y_pos;
+        curr_block_hash->hash_value2 = pic_hash[pos];
+        bucket_count[bucket] = count + 1;
       }
     }
 

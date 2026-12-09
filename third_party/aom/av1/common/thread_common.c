@@ -9,6 +9,9 @@
 
 
 
+#include <assert.h>
+#include <limits.h>
+
 #include "aom/aom_image.h"
 #include "config/aom_config.h"
 #include "config/aom_scale_rtcd.h"
@@ -202,8 +205,16 @@ static inline void cdef_row_mt_sync_write(AV1CdefSync *const cdef_sync,
 #endif  
 }
 
-static inline void sync_read(AV1LfSync *const lf_sync, int r, int c,
+
+
+#define LF_SYNC_EXIT INT_MAX
+
+
+
+
+static inline bool sync_read(AV1LfSync *const lf_sync, int r, int c,
                              int plane) {
+  bool lf_mt_continue = true;
 #if CONFIG_MULTITHREAD
   const int nsync = lf_sync->sync_range;
 
@@ -214,6 +225,7 @@ static inline void sync_read(AV1LfSync *const lf_sync, int r, int c,
     while (c > lf_sync->cur_sb_col[plane][r - 1] - nsync) {
       pthread_cond_wait(&lf_sync->cond_[plane][r - 1], mutex);
     }
+    lf_mt_continue = lf_sync->cur_sb_col[plane][r - 1] != LF_SYNC_EXIT;
     pthread_mutex_unlock(mutex);
   }
 #else
@@ -222,6 +234,7 @@ static inline void sync_read(AV1LfSync *const lf_sync, int r, int c,
   (void)c;
   (void)plane;
 #endif  
+  return lf_mt_continue;
 }
 
 static inline void sync_write(AV1LfSync *const lf_sync, int r, int c,
@@ -242,8 +255,6 @@ static inline void sync_write(AV1LfSync *const lf_sync, int r, int c,
   if (sig) {
     pthread_mutex_lock(&lf_sync->mutex_[plane][r]);
 
-    
-    
     
     
     
@@ -312,21 +323,11 @@ void av1_thread_loop_filter_rows(
       if (lf_sync != NULL) {
         
         
-        sync_read(lf_sync, r, c, plane);
+        if (!sync_read(lf_sync, r, c, plane)) return;
 
         
-        sync_read(lf_sync, r + 1, c, plane);
+        if (!sync_read(lf_sync, r + 1, c, plane)) return;
       }
-
-#if CONFIG_MULTITHREAD
-      if (lf_sync && lf_sync->num_workers > 1) {
-        pthread_mutex_lock(lf_sync->job_mutex);
-        const bool lf_mt_exit = lf_sync->lf_mt_exit;
-        pthread_mutex_unlock(lf_sync->job_mutex);
-        
-        if (lf_mt_exit) return;
-      }
-#endif
 
       av1_setup_dst_planes(planes, cm->seq_params->sb_size, frame_buffer,
                            mi_row, mi_col, plane, plane + num_planes);
@@ -350,9 +351,7 @@ void av1_thread_loop_filter_rows(
 
 void av1_set_vert_loop_filter_done(AV1_COMMON *cm, AV1LfSync *lf_sync,
                                    int num_mis_in_lpf_unit_height_log2) {
-  int plane, sb_row;
-  const int sb_cols =
-      CEIL_POWER_OF_TWO(cm->mi_params.mi_cols, num_mis_in_lpf_unit_height_log2);
+#if CONFIG_MULTITHREAD
   const int sb_rows =
       CEIL_POWER_OF_TWO(cm->mi_params.mi_rows, num_mis_in_lpf_unit_height_log2);
 
@@ -361,9 +360,19 @@ void av1_set_vert_loop_filter_done(AV1_COMMON *cm, AV1LfSync *lf_sync,
   
   
   
-  for (sb_row = 0; sb_row < sb_rows; ++sb_row)
-    for (plane = 0; plane < MAX_MB_PLANE; ++plane)
-      sync_write(lf_sync, sb_row, sb_cols - 1, sb_cols, plane);
+  for (int sb_row = 0; sb_row < sb_rows; ++sb_row) {
+    for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+      pthread_mutex_lock(&lf_sync->mutex_[plane][sb_row]);
+      lf_sync->cur_sb_col[plane][sb_row] = LF_SYNC_EXIT;
+      pthread_cond_broadcast(&lf_sync->cond_[plane][sb_row]);
+      pthread_mutex_unlock(&lf_sync->mutex_[plane][sb_row]);
+    }
+  }
+#else
+  (void)cm;
+  (void)lf_sync;
+  (void)num_mis_in_lpf_unit_height_log2;
+#endif  
 }
 
 static inline void sync_lf_workers(AVxWorker *const workers,
@@ -938,7 +947,7 @@ static void foreach_rest_unit_in_planes_mt(AV1LrStruct *lr_ctxt,
   }
 
   int i;
-  assert(MAX_MB_PLANE == 3);
+  static_assert(MAX_MB_PLANE == 3, "");
 
   if (!lr_sync->sync_range || num_rows_lr > lr_sync->rows ||
       num_workers > lr_sync->num_workers || num_planes > lr_sync->num_planes) {

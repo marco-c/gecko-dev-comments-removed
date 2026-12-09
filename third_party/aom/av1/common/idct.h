@@ -12,6 +12,8 @@
 #ifndef AOM_AV1_COMMON_IDCT_H_
 #define AOM_AV1_COMMON_IDCT_H_
 
+#include <assert.h>
+
 #include "config/aom_config.h"
 
 #include "av1/common/blockd.h"
@@ -30,7 +32,13 @@ typedef struct {
 } transform_2d;
 
 #define MAX_TX_SCALE 1
-int av1_get_tx_scale(const TX_SIZE tx_size);
+static inline int av1_get_tx_scale(const TX_SIZE tx_size) {
+  
+  static const uint8_t tx_scale[TX_SIZES_ALL] = { 0, 0, 0, 1, 2, 0, 0, 0, 0, 1,
+                                                  1, 2, 2, 0, 0, 0, 0, 1, 1 };
+  assert(tx_size < TX_SIZES_ALL);
+  return tx_scale[tx_size];
+}
 
 void av1_inverse_transform_block(const MACROBLOCKD *xd,
                                  const tran_low_t *dqcoeff, int plane,
@@ -40,7 +48,7 @@ void av1_highbd_iwht4x4_add(const tran_low_t *input, uint8_t *dest, int stride,
                             int eob, int bd);
 
 static inline const int32_t *cast_to_int32(const tran_low_t *input) {
-  assert(sizeof(int32_t) == sizeof(tran_low_t));
+  static_assert(sizeof(int32_t) == sizeof(tran_low_t), "");
   return (const int32_t *)input;
 }
 

@@ -12,6 +12,7 @@
 #include "av1/encoder/hash.h"
 
 #include <stddef.h>
+#include <string.h>
 
 #include "config/av1_rtcd.h"
 
@@ -69,4 +70,22 @@ uint32_t av1_get_crc32c_value_c(void *c, const uint8_t *buf, size_t len) {
     len--;
   }
   return (uint32_t)crc ^ 0xffffffff;
+}
+
+
+
+
+void av1_combine_block_hashes_c(void *crc_calculator, const uint32_t *top,
+                                const uint32_t *bottom, uint32_t *dst,
+                                int width, int sub_size) {
+  for (int x = 0; x < width; x++) {
+    const uint32_t v[4] = { top[x], top[x + sub_size], bottom[x],
+                            bottom[x + sub_size] };
+    
+    
+    
+    uint8_t p[sizeof(v)];
+    memcpy(p, v, sizeof(v));
+    dst[x] = av1_get_crc32c_value_c(crc_calculator, p, sizeof(p));
+  }
 }
