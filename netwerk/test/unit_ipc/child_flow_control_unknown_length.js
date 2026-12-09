@@ -5,7 +5,7 @@
 
 
 
-const BLOCK_MS = 2000;
+const SIGNAL_TIMEOUT_MS = 20000;
 
 let shouldQuit = false;
 
@@ -17,7 +17,10 @@ function run_test() {
   });
 }
 
-function makeRequest(uri) {
+
+function makeRequest(uri, signalPath) {
+  let signalFile = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+  signalFile.initWithPath(signalPath);
   let channel = NetUtil.newChannel({
     uri,
     loadUsingSystemPrincipal: true,
@@ -29,10 +32,11 @@ function makeRequest(uri) {
     onDataAvailable(request, stream, offset, count) {
       if (!received) {
         let start = Date.now();
-        while (Date.now() - start < BLOCK_MS) {
+        while (!signalFile.exists() && Date.now() - start < SIGNAL_TIMEOUT_MS) {
           
           
         }
+        Assert.ok(signalFile.exists(), "Parent sent a full send window");
       }
       NetUtil.readInputStreamToString(stream, count);
       received += count;
