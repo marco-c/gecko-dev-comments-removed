@@ -431,10 +431,6 @@ class RemoteTextureMap {
     RemoteTextureId mLatestPushedTextureId = {0};
     RemoteTextureId mLatestUsingTextureId = {0};
     CompositableTextureHostRef mLatestTextureHost;
-    CompositableTextureHostRef mLatestRenderedTextureHost;
-    
-    
-    std::deque<CompositableTextureHostRef> mReleasingRenderedTextureHosts;
     RefPtr<RemoteTextureRecycleBin> mRecycleBin;
   };
 

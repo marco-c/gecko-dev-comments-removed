@@ -393,8 +393,6 @@ void RemoteTextureMap::PushTexture(
     UniquePtr<SharedResourceWrapper>&& aResourceWrapper) {
   MOZ_RELEASE_ASSERT(aTextureHost);
 
-  std::vector<RefPtr<TextureHost>>
-      releasingTextures;  
   std::vector<std::function<void(const RemoteTextureInfo&)>>
       renderingReadyCallbacks;  
   {
@@ -441,45 +439,16 @@ void RemoteTextureMap::PushTexture(
     mMonitor.Notify();
 
     
-    
-    if (!owner->mReleasingRenderedTextureHosts.empty()) {
-      std::transform(
-          owner->mReleasingRenderedTextureHosts.begin(),
-          owner->mReleasingRenderedTextureHosts.end(),
-          std::back_inserter(releasingTextures),
-          [](CompositableTextureHostRef& aRef) { return aRef.get(); });
-      owner->mReleasingRenderedTextureHosts.clear();
-    }
-
-    
     while (!owner->mUsingTextureDataHolders.empty()) {
       auto& front = owner->mUsingTextureDataHolders.front();
+      MOZ_ASSERT(front->mTextureHost);
       
       
-      
-      
-      
-      
-      if (front->mTextureHost &&
-          front->mTextureHost->NumCompositableRefs() == 1 &&
-          front->mTextureHost == owner->mLatestRenderedTextureHost) {
-        owner->mUsingTextureDataHolders.pop_front();
-        continue;
-      }
-      
-      
-      if (front->mTextureHost &&
-          front->mTextureHost->NumCompositableRefs() == 0) {
-        owner->mReleasingTextureDataHolders.push_back(std::move(front));
-        owner->mUsingTextureDataHolders.pop_front();
-      } else if (front->mTextureHost &&
-                 front->mTextureHost->NumCompositableRefs() >= 0) {
-        
+      if (front->mTextureHost->NumCompositableRefs() != 0) {
         break;
-      } else {
-        MOZ_ASSERT_UNREACHABLE("unexpected to be called");
-        owner->mUsingTextureDataHolders.pop_front();
       }
+      owner->mReleasingTextureDataHolders.push_back(std::move(front));
+      owner->mUsingTextureDataHolders.pop_front();
     }
     while (!owner->mReleasingTextureDataHolders.empty()) {
       RecycleTexture(owner->mRecycleBin,
@@ -711,22 +680,6 @@ RemoteTextureMap::UnregisterTextureOwner(
     
     aReleasingTextures.emplace_back(owner->mLatestTextureHost);
     owner->mLatestTextureHost = nullptr;
-  }
-
-  
-  
-  
-  
-  
-  if (!owner->mReleasingRenderedTextureHosts.empty()) {
-    std::transform(owner->mReleasingRenderedTextureHosts.begin(),
-                   owner->mReleasingRenderedTextureHosts.end(),
-                   std::back_inserter(aReleasingTextures),
-                   [](CompositableTextureHostRef& aRef) { return aRef.get(); });
-    owner->mReleasingRenderedTextureHosts.clear();
-  }
-  if (owner->mLatestRenderedTextureHost) {
-    owner->mLatestRenderedTextureHost = nullptr;
   }
 
   GetAllRenderingReadyCallbacks(aProofOfLock, owner, aRenderingReadyCallbacks);
