@@ -351,24 +351,18 @@ void RtpTransportControllerSend::OnNetworkRouteChanged(
   }
   const NetworkRoute old_route = kv->second;
   kv->second = network_route;
-
-  
-  
-  bool restart_bwe = IsRelevantRouteChange(old_route, network_route);
-
-  
-  
-  
-  
-  
-  bool is_controller_supporting_ecn =
-      preferred_rtcp_cc_ack_type_ == RtcpFeedbackType::CCFB && controller_ &&
-      controller_->SupportsEcnAdaptation();
-  if (!restart_bwe && !is_controller_supporting_ecn) {
+  if (old_route.connected == network_route.connected &&
+      old_route.local == network_route.local &&
+      old_route.remote == network_route.remote &&
+      old_route.last_sent_packet_id == network_route.last_sent_packet_id) {
+    
     
     return;
   }
 
+  
+  
+  bool restart_bwe = IsRelevantRouteChange(old_route, network_route);
   if (restart_bwe) {
     BitrateConstraints bitrate_config = bitrate_configurator_.GetConfig();
     RTC_LOG(LS_INFO) << "Reset bitrates to min: "
@@ -382,10 +376,6 @@ void RtpTransportControllerSend::OnNetworkRouteChanged(
       network_route.connected, network_route.packet_overhead));
   transport_feedback_adapter_.SetNetworkRoute(network_route);
 
-  
-  is_congested_ = false;
-  pacer_.SetCongested(false);
-
   NetworkRouteChange msg;
   msg.at_time = env_.clock().CurrentTime();
   msg.constraints =
@@ -396,6 +386,7 @@ void RtpTransportControllerSend::OnNetworkRouteChanged(
   } else {
     UpdateInitialConstraints(msg.constraints);
   }
+  UpdateCongestedState();
 
   
   ect1_policy_.OnNetworkRouteChanged();
