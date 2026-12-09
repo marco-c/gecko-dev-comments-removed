@@ -306,6 +306,23 @@ class TurnServer {
   
   
   
+  void set_redirect_after_authentication(bool after_authentication) {
+    RTC_DCHECK_RUN_ON(thread_);
+    redirect_after_authentication_ = after_authentication;
+  }
+
+  
+  
+  
+  
+  void set_sign_try_alternate(bool sign) {
+    RTC_DCHECK_RUN_ON(thread_);
+    sign_try_alternate_ = sign;
+  }
+
+  
+  
+  
   void set_strip_password_algorithms_from_challenges(bool strip) {
     RTC_DCHECK_RUN_ON(thread_);
     strip_password_algorithms_ = strip;
@@ -408,9 +425,17 @@ class TurnServer {
                                           absl::string_view reason)
       RTC_RUN_ON(thread_);
 
+  
+  
+  
+  
+  bool MaybeRedirect(TurnServerConnection& conn,
+                     const StunMessage& req,
+                     absl::string_view key) RTC_RUN_ON(thread_);
   void SendErrorResponseWithAlternateServer(TurnServerConnection* conn,
                                             const StunMessage* req,
-                                            const SocketAddress& addr)
+                                            const SocketAddress& addr,
+                                            absl::string_view key)
       RTC_RUN_ON(thread_);
 
   void SendStun(TurnServerConnection* conn, StunMessage* msg, EcnMarking ecn);
@@ -450,6 +475,8 @@ class TurnServer {
   bool omit_password_algorithms_attribute_ RTC_GUARDED_BY(thread_) = false;
   bool strip_password_algorithms_ RTC_GUARDED_BY(thread_) = false;
   bool add_challenge_to_try_alternate_ RTC_GUARDED_BY(thread_) = false;
+  bool redirect_after_authentication_ RTC_GUARDED_BY(thread_) = false;
+  bool sign_try_alternate_ RTC_GUARDED_BY(thread_) = false;
   std::optional<std::string> raw_password_algorithms_override_
       RTC_GUARDED_BY(thread_);
   SuccessResponseIntegrity success_response_integrity_ RTC_GUARDED_BY(thread_) =
