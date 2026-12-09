@@ -78,6 +78,9 @@ class ReceiveSideCongestionController : public CallStatsObserver {
   GetCongestionControllerStatsPerSsrc() const;
 
   
+  std::optional<int> SentCongestionControlFeedbackCount() const;
+
+  
   
   void RemoveStream(uint32_t ssrc);
 
