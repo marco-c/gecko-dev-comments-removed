@@ -2797,8 +2797,20 @@ bool DisplaySVGText::ShouldBeActive(
     mozilla::wr::IpcResourceUpdateQueue& aResources,
     const mozilla::layers::StackingContextHelper& aSc,
     mozilla::layers::RenderRootStateManager* aManager,
-    nsDisplayListBuilder* aDisplayListBuilder) {
+    nsDisplayListBuilder* aDisplayListBuilder, bool aAllowFalsePositive) {
   auto* frame = static_cast<SVGTextFrame*>(mFrame);
+  bool usesColorFonts = false;
+  if (frame->CheckWebRenderSupport(aSc, &usesColorFonts).isErr()) {
+    return false;
+  }
+  
+  
+  
+  
+  
+  if (aAllowFalsePositive || !usesColorFonts) {
+    return true;
+  }
   return frame
       ->CreateWebRenderCommands(aBuilder, aResources, aSc, aManager,
                                 aDisplayListBuilder, this, true)
@@ -2867,7 +2879,7 @@ void SVGTextFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
     
     return;
   }
-  if (!IsVisibleForPainting() && aBuilder->IsForPainting()) {
+  if (!IsVisibleOrMayHaveVisibleDescendants() && aBuilder->IsForPainting()) {
     return;
   }
   DisplayOutline(aBuilder, aLists);
@@ -3309,12 +3321,9 @@ void SVGTextFrame::PaintSVG(gfxContext& aContext, const gfxMatrix& aTransform,
   }
 }
 
-WebRenderCommandsResult SVGTextFrame::CreateWebRenderCommands(
-    wr::DisplayListBuilder& aBuilder, wr::IpcResourceUpdateQueue& aResources,
-    const layers::StackingContextHelper& aSc,
-    layers::RenderRootStateManager* aManager,
-    nsDisplayListBuilder* aDisplayListBuilder, DisplaySVGText* aItem,
-    bool aDryRun) {
+WebRenderCommandsResult SVGTextFrame::CheckWebRenderSupport(
+    const layers::StackingContextHelper& aSc, bool* aUsesColorFonts) {
+  *aUsesColorFonts = false;
   if (!StaticPrefs::gfx_webrender_svg_text()) {
     return Err("WebRender SVG text is disabled");
   }
@@ -3339,13 +3348,6 @@ WebRenderCommandsResult SVGTextFrame::CreateWebRenderCommands(
   }
 
   nsPresContext* presContext = PresContext();
-  const int32_t auPerDevPx = presContext->AppUnitsPerDevPixel();
-
-  
-  
-  nsPoint offset = aItem->ToReferenceFrame() - GetPosition();
-  gfxMatrix currentMatrix = gfxMatrix::Translation(
-      nsLayoutUtils::PointToGfxPoint(offset, auPerDevPx));
 
   RefPtr<nsCaret> caret = presContext->PresShell()->GetActiveCaret();
   nsIFrame* caretFrame = caret->GetPaintGeometry();
@@ -3390,6 +3392,9 @@ WebRenderCommandsResult SVGTextFrame::CreateWebRenderCommands(
     if (frame->StyleText()->HasTextShadow()) {
       return Err("text-shadow is not supported");
     }
+    if (frame->StyleText()->mWebkitTextStrokeWidth != 0) {
+      return Err("-webkit-text-stroke is not supported");
+    }
     if (frame->StyleText()->mTextRendering ==
         StyleTextRendering::Geometricprecision) {
       return Err("text-rendering: geometricPrecision is not supported");
@@ -3416,7 +3421,51 @@ WebRenderCommandsResult SVGTextFrame::CreateWebRenderCommands(
         kWebRenderFontSizeLimit) {
       return Err("font size exceeds the WebRender glyph rasterization limit");
     }
+
+    
+    
+    if (!*aUsesColorFonts) {
+      frame->EnsureTextRun(nsTextFrame::eInflated);
+      if (gfxTextRun* textRun = frame->GetTextRun(nsTextFrame::eInflated)) {
+        uint32_t numGlyphRuns;
+        const gfxTextRun::GlyphRun* glyphRuns =
+            textRun->GetGlyphRuns(&numGlyphRuns);
+        for (uint32_t i = 0; i < numGlyphRuns; ++i) {
+          gfxFont* font = glyphRuns[i].mFont;
+          gfxFontEntry* fontEntry = font->GetFontEntry();
+          if (fontEntry->TryGetSVGData(font) ||
+              fontEntry->TryGetColorGlyphs()) {
+            *aUsesColorFonts = true;
+            break;
+          }
+        }
+      }
+    }
   }
+
+  return Ok();
+}
+
+WebRenderCommandsResult SVGTextFrame::CreateWebRenderCommands(
+    wr::DisplayListBuilder& aBuilder, wr::IpcResourceUpdateQueue& aResources,
+    const layers::StackingContextHelper& aSc,
+    layers::RenderRootStateManager* aManager,
+    nsDisplayListBuilder* aDisplayListBuilder, DisplaySVGText* aItem,
+    bool aDryRun) {
+  bool usesColorFonts = false;
+  MOZ_TRY(CheckWebRenderSupport(aSc, &usesColorFonts));
+
+  nsPresContext* presContext = PresContext();
+  const int32_t auPerDevPx = presContext->AppUnitsPerDevPixel();
+
+  
+  
+  nsPoint offset = aItem->ToReferenceFrame() - GetPosition();
+  gfxMatrix currentMatrix = gfxMatrix::Translation(
+      nsLayoutUtils::PointToGfxPoint(offset, auPerDevPx));
+
+  SVGContextPaint* outerContextPaint =
+      SVGContextPaint::GetContextPaint(GetContent());
 
   
   
@@ -3515,6 +3564,9 @@ WebRenderCommandsResult SVGTextFrame::CreateWebRenderCommands(
   }
 
   if (!ok) {
+    MOZ_ASSERT(usesColorFonts,
+               "CheckWebRenderSupport must predict every emission failure of "
+               "text that does not use color fonts");
     aBuilder.Restore();
     return Err("text drawer could not emit all glyph commands");
   }
