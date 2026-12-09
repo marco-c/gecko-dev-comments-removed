@@ -335,6 +335,13 @@ class RtpVideoStreamReceiver2 : public RecoveredPacketReceiver,
   
   void ReceivePacket(const RtpPacketReceived& rtp_packet)
       RTC_RUN_ON(network_queue_);
+  
+  
+  void InsertDepacketizedPacket(
+      const RtpPacketReceived& rtp_packet,
+      int64_t unwrapped_seq_num,
+      VideoRtpDepacketizer::ParsedRtpPayload parsed_payload,
+      int times_nacked) RTC_RUN_ON(network_queue_);
 
   
   
