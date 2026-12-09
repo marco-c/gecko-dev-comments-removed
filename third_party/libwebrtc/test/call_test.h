@@ -194,6 +194,8 @@ class CallTest : public ::testing::Test, public RtpPacketSinkInterface {
   void CreateAudioStreams();
   void CreateFlexfecStreams();
 
+  void MaybeSetPreferredRtcpCcAckType(bool has_transport_sequence_number);
+
   
   
   
