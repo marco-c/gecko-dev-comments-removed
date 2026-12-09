@@ -113,14 +113,9 @@ describe("Resume card loading", () => {
       );
 
       const [firstCard] = getResumeCardElements(aiWindow);
-      
-      EventUtils.synthesizeMouseAtCenter(
+      await clickResumeCardMenuItem(
         firstCard,
-        { type: "mousemove" },
-        firstCard.documentGlobal
-      );
-      synthesizeClick(
-        firstCard.shadowRoot.querySelector(".resume-card-dismiss")
+        "aiwindow-resume-card-dismiss-menu"
       );
 
       await TestUtils.waitForCondition(
