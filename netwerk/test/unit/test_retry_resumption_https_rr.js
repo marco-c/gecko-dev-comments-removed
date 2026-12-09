@@ -33,8 +33,6 @@ const { AppConstants } = ChromeUtils.importESModule(
 
 
 
-
-const kAltPort = 8443;
 const kIllegalParameterHost = "illegal-parameter-on-resume.example.com";
 const kDecryptErrorHost = "decrypt-error-on-resume.example.com";
 
@@ -65,7 +63,7 @@ async function registerHTTPSRR(host) {
             name: host,
             values: [
               { key: "alpn", value: "h2" },
-              { key: "port", value: kAltPort },
+              { key: "port", value: gTLSServerPort },
             ],
           },
         },

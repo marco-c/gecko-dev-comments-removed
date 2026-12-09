@@ -122,7 +122,7 @@ async function startRaceProxy(node, ipv6Ms, ipv4Ms) {
         ["error","end","close"].forEach(e => client.on(e, () => { dead = true; }));
         setTimeout(() => {
           if (dead) { try { client.destroy(); } catch(_) {} return; }
-          const backend = net.connect(8443, "127.0.0.1", () => {
+          const backend = net.connect(${gTLSServerPort}, "127.0.0.1", () => {
             for (const c of buf) backend.write(c);
             buf = null;
             client.removeAllListeners("data");

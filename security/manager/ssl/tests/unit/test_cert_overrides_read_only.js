@@ -15,7 +15,13 @@ function add_read_only_cert_override(aHost, aSecurityInfo) {
   ].getService(Ci.nsICertOverrideService);
   
   
-  certOverrideService.rememberValidityOverride(aHost, 8443, {}, cert, false);
+  certOverrideService.rememberValidityOverride(
+    aHost,
+    gTLSServerPort,
+    {},
+    cert,
+    false
+  );
 }
 
 

@@ -31,36 +31,26 @@ const gPromptFactory = {
   getPrompt: () => gPrompt,
 };
 
-function getTestClientCertificate() {
-  const certDB = Cc["@mozilla.org/security/x509certdb;1"].getService(
-    Ci.nsIX509CertDB
-  );
-  const certFile = do_get_file("test_certDB_import/encrypted_with_aes.p12");
-  certDB.importPKCS12File(certFile, "password");
-  for (const cert of certDB.getCerts()) {
-    if (cert.commonName == "John Doe") {
-      return cert;
-    }
-  }
-  return null;
-}
-
-function run_test() {
+add_task(async function run_test() {
   MockRegistrar.register("@mozilla.org/prompter;1", gPromptFactory);
 
   
   let token = Cc["@mozilla.org/security/internalkeytoken;1"].createInstance(
     Ci.nsIPKCS11Token
   );
-  add_test(async function setPassword() {
-    await token.changePassword("", "password");
-    run_next_test();
-  });
+  await token.changePassword("", "password");
 
   let clientAuthRememberService = Cc[
     "@mozilla.org/security/clientAuthRememberService;1"
   ].getService(Ci.nsIClientAuthRememberService);
-  let cert = getTestClientCertificate();
+
+  const certDB = Cc["@mozilla.org/security/x509certdb;1"].getService(
+    Ci.nsIX509CertDB
+  );
+  const certFile = do_get_file("test_certDB_import/encrypted_with_aes.p12");
+  certDB.importPKCS12File(certFile, "password");
+  let cert = await findCertByCommonName("John Doe");
+
   clientAuthRememberService.rememberDecisionScriptable(
     "requireclientauth.example.com",
     { partitionKey: "(https,example.com)" },
@@ -68,34 +58,30 @@ function run_test() {
     Ci.nsIClientAuthRememberService.Session
   );
 
-  add_tls_server_setup("BadCertAndPinningServer", "bad_certs");
-  add_test(async function logout() {
-    await token.logout();
-    run_next_test();
-  });
   Services.prefs.setIntPref("network.http.speculative-parallel-limit", 6);
+  await asyncStartTLSTestServer("BadCertAndPinningServer", "bad_certs");
+  await token.logout();
 
-  add_test(() => {
-    Services.prefs.setCharPref(
-      "network.dns.localDomains",
-      "requireclientauth.example.com"
-    );
-    let uri = Services.io.newURI("https://requireclientauth.example.com:8443");
-    let principal = Services.scriptSecurityManager.createContentPrincipal(
-      uri,
-      {}
-    );
+  Services.prefs.setCharPref(
+    "network.dns.localDomains",
+    "requireclientauth.example.com"
+  );
+  let uri = Services.io.newURI(
+    `https://requireclientauth.example.com:${gTLSServerPort}`
+  );
+  let principal = Services.scriptSecurityManager.createContentPrincipal(
+    uri,
+    {}
+  );
 
-    Services.io
-      .QueryInterface(Ci.nsISpeculativeConnect)
-      .speculativeConnect(uri, principal, null, false);
-    
-    
-    
-    
-    
-    setTimeout(run_next_test, 3000);
-  });
+  Services.io
+    .QueryInterface(Ci.nsISpeculativeConnect)
+    .speculativeConnect(uri, principal, null, false);
 
-  run_next_test();
-}
+  
+  
+  
+  
+  
+  await new Promise(resolve => setTimeout(resolve, 3000));
+});

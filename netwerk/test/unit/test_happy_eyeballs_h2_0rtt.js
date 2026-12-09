@@ -135,7 +135,7 @@ function fetchExpect200(url) {
 
 async function runHandshakeThenResume(host) {
   Services.prefs.setCharPref("network.dns.localDomains", host);
-  const url = `https://${host}:8443/`;
+  const url = `https://${host}:${gTLSServerPort}/`;
 
   resetCounts();
 
@@ -218,7 +218,7 @@ async function startFamilyDelayProxy(node, ipv6DelayMs, ipv4DelayMs) {
             try { clientSocket.destroy(); } catch(e) {}
             return;
           }
-          const backendSocket = net.connect(8443, "127.0.0.1", () => {
+          const backendSocket = net.connect(${gTLSServerPort}, "127.0.0.1", () => {
             for (const chunk of buffered) {
               backendSocket.write(chunk);
             }

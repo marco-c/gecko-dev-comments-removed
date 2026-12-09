@@ -69,7 +69,7 @@ add_task(
     
     {
       let beforeCallbacks = resumeCallbackCount;
-      let chan = makeChan(`https://${kHost}:8443/`);
+      let chan = makeChan(`https://${kHost}:${gTLSServerPort}/`);
       let [, buf] = await channelOpenPromise(chan, CL_ALLOW_UNKNOWN_CL);
       ok(buf, "first connection succeeded");
       equal(
@@ -88,7 +88,7 @@ add_task(
     
     {
       let beforeCallbacks = resumeCallbackCount;
-      let chan = makeChan(`https://${kHost}:8443/`);
+      let chan = makeChan(`https://${kHost}:${gTLSServerPort}/`);
       let [, buf] = await channelOpenPromise(chan, CL_ALLOW_UNKNOWN_CL);
       ok(buf, "second connection succeeded after PSK rejection retry");
       equal(
