@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef UPDATEERRORS_H
 #define UPDATEERRORS_H
 
@@ -126,5 +124,9 @@
 #define BACKGROUND_TASK_SHARING_VIOLATION 106
 
 
+
+
+
+#define ELEVATED_UPDATE_HELPER_INSTALL_ERROR 115
 
 #endif  

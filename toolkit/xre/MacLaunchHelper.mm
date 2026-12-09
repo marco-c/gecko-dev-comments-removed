@@ -35,7 +35,7 @@ static void RegisterAppWithLaunchServices(NSString* aBundlePath) {
 
 
 
-static void LaunchTask(NSString* aPath, NSArray* aArguments) {
+void LaunchTask(NSString* aPath, NSArray* aArguments) {
   MacAutoreleasePool pool;
 
   @try {
@@ -107,7 +107,8 @@ void LaunchMacAppWithBundle(NSString* aBundlePath, NSArray* aArguments) {
 
 }  
 
-void LaunchChildMac(int aArgc, char** aArgv, pid_t* aPid) {
+static void LaunchChildMacWithEnvironment(int aArgc, char** aArgv, pid_t* aPid,
+                                          NSDictionary* aEnvironment) {
   MacAutoreleasePool pool;
 
   @try {
@@ -119,6 +120,9 @@ void LaunchChildMac(int aArgc, char** aArgv, pid_t* aPid) {
     NSTask* task = [[NSTask alloc] init];
     [task setExecutableURL:[NSURL fileURLWithPath:launchPath]];
     [task setArguments:arguments];
+    if (aEnvironment) {
+      [task setEnvironment:aEnvironment];
+    }
     NSError* error = nil;
     [task launchAndReturnError:&error];
     if (!error && aPid) {
@@ -129,6 +133,10 @@ void LaunchChildMac(int aArgc, char** aArgv, pid_t* aPid) {
   } @catch (NSException* e) {
     NSLog(@"%@: %@", e.name, e.reason);
   }
+}
+
+void LaunchChildMac(int aArgc, char** aArgv, pid_t* aPid) {
+  LaunchChildMacWithEnvironment(aArgc, aArgv, aPid, nil);
 }
 
 void LaunchMacApp(int aArgc, char** aArgv) {
@@ -146,7 +154,11 @@ void LaunchMacApp(int aArgc, char** aArgv) {
   LaunchMacAppWithBundle(launchPath, arguments);
 }
 
-bool InstallPrivilegedHelper() {
+bool InstallPrivilegedHelperWithId(const char* helperId, os_log_t logger,
+                                   bool* aIsCanceled) {
+  if (aIsCanceled) {
+    *aIsCanceled = false;
+  }
   AuthorizationRef authRef = nullptr;
   OSStatus status = AuthorizationCreate(
       nullptr, kAuthorizationEmptyEnvironment,
@@ -154,8 +166,10 @@ bool InstallPrivilegedHelper() {
       &authRef);
   if (status != errAuthorizationSuccess) {
     
-    NSLog(@"AuthorizationCreate failed! NSOSStatusErrorDomain / %d",
-          (int)status);
+    os_log_error(
+        logger,
+        "AuthorizationCreate failed! NSOSStatusErrorDomain / %{public}d",
+        (int)status);
     return NO;
   }
 
@@ -169,63 +183,65 @@ bool InstallPrivilegedHelper() {
   
   status = AuthorizationCopyRights(
       authRef, &authRights, kAuthorizationEmptyEnvironment, flags, nullptr);
+  if (status == errAuthorizationCanceled && aIsCanceled) {
+    *aIsCanceled = true;
+  }
   if (status != errAuthorizationSuccess) {
-    NSLog(@"AuthorizationCopyRights failed! NSOSStatusErrorDomain / %d",
-          (int)status);
+    os_log_error(
+        logger,
+        "AuthorizationCopyRights failed! NSOSStatusErrorDomain / %{public}d",
+        (int)status);
   } else {
     CFErrorRef cfError;
+    NSString* helperIdString = [NSString stringWithUTF8String:helperId];
     
     
     
     
     
     result = (BOOL)SMJobBless(kSMDomainSystemLaunchd,
-                              (CFStringRef) @"org.mozilla.updater", authRef,
-                              &cfError);
+                              (CFStringRef)helperIdString, authRef, &cfError);
     if (!result) {
-      NSLog(@"Unable to install helper!");
+      os_log_error(logger, "Unable to install helper: %ld",
+                   CFErrorGetCode(cfError));
       CFRelease(cfError);
     }
   }
 
+  AuthorizationFree(authRef, kAuthorizationFlagDefaults);
+
   return result;
 }
 
-void AbortElevatedUpdate() {
-  mozilla::MacAutoreleasePool pool;
-
-  id updateServer = nil;
-  int currTry = 0;
-  const int numRetries = 10;  
-                              
-  while (currTry < numRetries) {
-    @try {
-      updateServer = (id)[NSConnection
-          rootProxyForConnectionWithRegisteredName:@"org.mozilla.updater.server"
-                                              host:nil
-                                   usingNameServer:[NSSocketPortNameServer
-                                                       sharedInstance]];
-      if (updateServer && [updateServer respondsToSelector:@selector(abort)]) {
-        [updateServer performSelector:@selector(abort)];
-        return;
-      }
-      NSLog(@"Server doesn't exist or doesn't provide correct selectors.");
-      sleep(1);  
-      currTry++;
-    } @catch (NSException* e) {
-      NSLog(@"Encountered exception, retrying: %@: %@", e.name, e.reason);
-      sleep(1);  
-      currTry++;
-    }
-  }
-  NSLog(@"Unable to clean up updater.");
+bool InstallElevatedUpdater(bool* aIsCanceled) {
+  return InstallPrivilegedHelperWithId("org.mozilla.updater", OS_LOG_DEFAULT,
+                                       aIsCanceled);
 }
 
 bool LaunchElevatedUpdate(int aArgc, char** aArgv, pid_t* aPid) {
-  LaunchChildMac(aArgc, aArgv, aPid);
-  bool didSucceed = InstallPrivilegedHelper();
-  if (!didSucceed) {
-    AbortElevatedUpdate();
+  
+  
+  
+  
+  
+  MacAutoreleasePool pool;
+  bool isCanceled = false;
+  bool didSucceed = InstallElevatedUpdater(&isCanceled);
+  NSMutableDictionary* environment =
+      [[[NSProcessInfo processInfo] environment] mutableCopy];
+  if (didSucceed) {
+    [environment removeObjectForKey:@"MOZ_UPDATER_HELPER_NOT_INSTALLED"];
+  } else {
+    environment[@"MOZ_UPDATER_HELPER_NOT_INSTALLED"] =
+        isCanceled ? @"canceled" : @"failed";
   }
+  
+  
+  
+  
+  
+  
+  LaunchChildMacWithEnvironment(aArgc, aArgv, aPid, environment);
+  [environment release];
   return didSucceed;
 }

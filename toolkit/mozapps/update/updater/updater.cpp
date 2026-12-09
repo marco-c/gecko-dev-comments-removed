@@ -92,7 +92,8 @@
 
 #if defined(XP_MACOSX)
 
-void CleanupElevatedMacUpdate(bool aFailureOccurred);
+[[noreturn]] void CleanupElevatedMacUpdate(bool aFailureOccurred);
+bool DidHelperRecordStatus();
 bool IsOwnedByGroupAdmin(const char* aAppBundle);
 bool IsRecursivelyWritable(const char* aPath);
 
@@ -103,8 +104,8 @@ bool ObtainUpdaterArguments(int* aArgc, char*** aArgv,
                             MARChannelStringTable* aMARStrings);
 bool ServeElevatedUpdate(int aArgc, const char** aArgv,
                          const char* aMARChannelID);
+void RemoveLeftoverHelper();
 void SetGroupOwnershipAndPermissions(const char* aAppBundle);
-bool PerformInstallationFromDMG(int argc, char** argv);
 struct UpdateServerThreadArgs {
   int argc;
   const NS_tchar** argv;
@@ -313,6 +314,9 @@ static NS_tchar gInstallDirPath[MAXPATHLEN];
 static NS_tchar gWorkingDirPath[MAXPATHLEN];
 constinit static ArchiveReader gArchiveReader;
 static bool gSucceeded = false;
+#ifdef XP_MACOSX
+static bool sDidWriteStatusFile = false;
+#endif
 static bool sStagedUpdate = false;
 static bool sReplaceRequest = false;
 
@@ -2911,8 +2915,20 @@ static bool WriteToFile(const NS_tchar* aFilename, const char* aStatus) {
 
 
 static bool WriteStatusFile(const char* aStatus) {
-  return WriteToFile(NS_T("update.status"), aStatus);
+  bool didWrite = WriteToFile(NS_T("update.status"), aStatus);
+#ifdef XP_MACOSX
+  if (didWrite) {
+    sDidWriteStatusFile = true;
+  }
+#endif
+  return didWrite;
 }
+
+#ifdef XP_MACOSX
+
+
+bool DidWriteStatusFile() { return sDidWriteStatusFile; }
+#endif
 
 
 
@@ -3537,7 +3553,7 @@ static void ServeElevatedUpdateThreadFunc(void* param) {
   UpdateServerThreadArgs* threadArgs = (UpdateServerThreadArgs*)param;
   gSucceeded = ServeElevatedUpdate(threadArgs->argc, threadArgs->argv,
                                    threadArgs->marChannelID);
-  if (!gSucceeded) {
+  if (!DidHelperRecordStatus()) {
     WriteStatusFile(ELEVATION_CANCELED);
   }
   QuitProgressUI();
@@ -3675,15 +3691,19 @@ bool ShouldRunSilently(int argc, NS_tchar** argv) {
 int NS_main(int argc, NS_tchar** argv) {
   LogToOS(NS_T("Updater started"));
 
+#ifdef XP_MACOSX
   
   
   
-  int suiArgc = argc;
-  mozilla::UniquePtr<const NS_tchar*[]> suiArgv =
-      std::make_unique<const NS_tchar*[]>(suiArgc);
-  for (int argIndex = 0; argIndex < suiArgc; argIndex++) {
-    suiArgv.get()[argIndex] = argv[argIndex];
+  const char* helperNotInstalled = getenv("MOZ_UPDATER_HELPER_NOT_INSTALLED");
+  int helperInstallError = OK;
+  if (helperNotInstalled && *helperNotInstalled) {
+    helperInstallError = strcmp(helperNotInstalled, "canceled") == 0
+                             ? ELEVATION_CANCELED
+                             : ELEVATED_UPDATE_HELPER_INSTALL_ERROR;
   }
+  unsetenv("MOZ_UPDATER_HELPER_NOT_INSTALLED");
+#endif
 
   sElevationType = getElevationType(argc, argv);
   if (sElevationType == ElevationType::Error ||
@@ -3706,10 +3726,6 @@ int NS_main(int argc, NS_tchar** argv) {
       return 0;
 #endif
   }
-
-  
-  
-  bool isDMGInstall = false;
 
 #ifdef XP_MACOSX
   if (argc > 2 && NS_tstrcmp(argv[1], NS_T("--openAppBundle")) == 0) {
@@ -3746,51 +3762,85 @@ int NS_main(int argc, NS_tchar** argv) {
       return 1;
     }
   }
+#endif
 
-  if (argc == 4 && (strstr(argv[1], "-dmgInstall") != nullptr)) {
-    isDMGInstall = true;
-    if (isElevationTypeElevated(sElevationType)) {
-      freeArguments(argc, argv);
-      CleanupElevatedMacUpdate(true);
-      return 0;
-    }
+  
+  
+  
+  
+  int suiArgc = argc;
+  mozilla::UniquePtr<const NS_tchar*[]> suiArgv =
+      std::make_unique<const NS_tchar*[]>(suiArgc);
+  for (int argIndex = 0; argIndex < suiArgc; argIndex++) {
+    suiArgv.get()[argIndex] = argv[argIndex];
+  }
+
+#if defined(MOZ_VERIFY_MAR_SIGNATURE) && defined(MAR_NSS)
+  
+  
+  if (NSS_NoDB_Init(nullptr) != SECSuccess) {
+    PRErrorCode error = PR_GetError();
+    fprintf(stderr, "Could not initialize NSS: %s (%d)", PR_ErrorToName(error),
+            (int)error);
+    _exit(1);
   }
 #endif
 
-  if (!isDMGInstall) {
-    
-
-#if defined(MOZ_VERIFY_MAR_SIGNATURE) && defined(MAR_NSS)
-    
-    
-    if (NSS_NoDB_Init(nullptr) != SECSuccess) {
-      PRErrorCode error = PR_GetError();
-      fprintf(stderr, "Could not initialize NSS: %s (%d)",
-              PR_ErrorToName(error), (int)error);
-      _exit(1);
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  if (argc < kWaitPidIndex) {
+    fprintf(stderr,
+            "Usage: updater arg-version patch-dir install-dir apply-to-dir "
+            "which-invocation [wait-pid [callback-working-dir callback-path "
+            "args...]]\n");
+#ifdef XP_MACOSX
+    if (isElevationTypeElevated(sElevationType)) {
+      freeArguments(argc, argv);
+      CleanupElevatedMacUpdate(true);
     }
 #endif
+    return 1;
+  }
 
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    if (argc < kWaitPidIndex) {
-      fprintf(stderr,
-              "Usage: updater arg-version patch-dir install-dir apply-to-dir "
-              "which-invocation [wait-pid [callback-working-dir callback-path "
-              "args...]]\n");
+#if defined(TEST_UPDATER) && defined(XP_WIN)
+  
+  
+  
+  
+  if (EnvHasValue("CURWORKDIRPATH")) {
+    const WCHAR* val = _wgetenv(L"CURWORKDIRPATH");
+    NS_tchdir(val);
+  }
+#endif
+
+  gInvocation = getUpdaterInvocationFromArg(argv[kWhichInvocationIndex]);
+  switch (gInvocation) {
+    case UpdaterInvocation::First:
+      
+      
+      suiArgv.get()[kWhichInvocationIndex] = secondUpdateInvocationArg;
+      break;
+    case UpdaterInvocation::Second:
+      
+      
+      suiArgv.get()[kWhichInvocationIndex] =
+          NS_T("SHOULD_NOT_CALL_THIRD_INSTANCE");
+      break;
+    case UpdaterInvocation::Error:
+      fprintf(stderr, "Error invocation of updater.exe\n");
 #ifdef XP_MACOSX
       if (isElevationTypeElevated(sElevationType)) {
         freeArguments(argc, argv);
@@ -3798,47 +3848,26 @@ int NS_main(int argc, NS_tchar** argv) {
       }
 #endif
       return 1;
-    }
-
-#if defined(TEST_UPDATER) && defined(XP_WIN)
-    
-    
-    
-    
-    if (EnvHasValue("CURWORKDIRPATH")) {
-      const WCHAR* val = _wgetenv(L"CURWORKDIRPATH");
-      NS_tchdir(val);
-    }
+    default:
+      fprintf(stderr, "Unknown invocation of updater.exe\n");
+#ifdef XP_MACOSX
+      if (isElevationTypeElevated(sElevationType)) {
+        freeArguments(argc, argv);
+        CleanupElevatedMacUpdate(true);
+      }
 #endif
-
-    gInvocation = getUpdaterInvocationFromArg(argv[kWhichInvocationIndex]);
-    switch (gInvocation) {
-      case UpdaterInvocation::First:
-        
-        
-        suiArgv.get()[kWhichInvocationIndex] = secondUpdateInvocationArg;
-        break;
-      case UpdaterInvocation::Second:
-        
-        
-        suiArgv.get()[kWhichInvocationIndex] =
-            NS_T("SHOULD_NOT_CALL_THIRD_INSTANCE");
-        break;
-      case UpdaterInvocation::Error:
-        fprintf(stderr, "Error invocation of updater.exe\n");
-        return 1;
-      default:
-        fprintf(stderr, "Unknown invocation of updater.exe\n");
-        return 1;
-    }
-  } else { 
-    
-    gInvocation = UpdaterInvocation::First;
+      return 1;
   }
   if (!isValidInvocationForElevationType(gInvocation, sElevationType)) {
     fprintf(stderr, "Error: invocation <%s> not valid with elevation type %s\n",
             updaterInvocationToString(gInvocation),
             elevationTypeToString(sElevationType));
+#ifdef XP_MACOSX
+    if (isElevationTypeElevated(sElevationType)) {
+      freeArguments(argc, argv);
+      CleanupElevatedMacUpdate(true);
+    }
+#endif
     return 1;
   }
 
@@ -3846,43 +3875,40 @@ int NS_main(int argc, NS_tchar** argv) {
   NS_tstrncpy(gPatchDirPath, argv[kPatchDirIndex], MAXPATHLEN);
   gPatchDirPath[MAXPATHLEN - 1] = NS_T('\0');
 
-  if (!isDMGInstall) {
+  
+  
+  if (!IsValidFullPath(argv[kPatchDirIndex])) {
     
     
-    if (!IsValidFullPath(argv[kPatchDirIndex])) {
-      
-      
-      fprintf(stderr,
-              "The patch directory path is not valid for this "
-              "application (" LOG_S ")\n",
-              argv[kPatchDirIndex]);
+    fprintf(stderr,
+            "The patch directory path is not valid for this "
+            "application (" LOG_S ")\n",
+            argv[kPatchDirIndex]);
 #ifdef XP_MACOSX
-      if (isElevationTypeElevated(sElevationType)) {
-        freeArguments(argc, argv);
-        CleanupElevatedMacUpdate(true);
-      }
-#endif
-      return 1;
+    if (isElevationTypeElevated(sElevationType)) {
+      freeArguments(argc, argv);
+      CleanupElevatedMacUpdate(true);
     }
+#endif
+    return 1;
+  }
 
-    
-    
-    if (!IsValidFullPath(argv[kInstallDirIndex])) {
-      WriteStatusFile(INVALID_INSTALL_DIR_PATH_ERROR);
-      fprintf(stderr,
-              "The install directory path is not valid for this "
-              "application (" LOG_S ")\n",
-              argv[kInstallDirIndex]);
+  
+  
+  if (!IsValidFullPath(argv[kInstallDirIndex])) {
+    WriteStatusFile(INVALID_INSTALL_DIR_PATH_ERROR);
+    fprintf(stderr,
+            "The install directory path is not valid for this "
+            "application (" LOG_S ")\n",
+            argv[kInstallDirIndex]);
 #ifdef XP_MACOSX
-      if (isElevationTypeElevated(sElevationType)) {
-        freeArguments(argc, argv);
-        CleanupElevatedMacUpdate(true);
-      }
-#endif
-      return 1;
+    if (isElevationTypeElevated(sElevationType)) {
+      freeArguments(argc, argv);
+      CleanupElevatedMacUpdate(true);
     }
-
-  }  
+#endif
+    return 1;
+  }
 
   
   
@@ -3909,44 +3935,41 @@ int NS_main(int argc, NS_tchar** argv) {
   bool forceServiceFallback = false;
 #endif
 
-  if (!isDMGInstall) {
 #ifdef XP_WIN
-    
-    
+  
+  
 #  ifdef MOZ_MAINTENANCE_SERVICE
-    useService = IsUpdateStatusPendingService();
+  useService = IsUpdateStatusPendingService();
 #    ifdef TEST_UPDATER
-    noServiceFallback = EnvHasValue("MOZ_NO_SERVICE_FALLBACK");
-    putenv(const_cast<char*>("MOZ_NO_SERVICE_FALLBACK="));
-    forceServiceFallback = EnvHasValue("MOZ_FORCE_SERVICE_FALLBACK");
-    putenv(const_cast<char*>("MOZ_FORCE_SERVICE_FALLBACK="));
-    
-    
-    
-    testOnlyFallbackKeyExists = DoesFallbackKeyExist();
+  noServiceFallback = EnvHasValue("MOZ_NO_SERVICE_FALLBACK");
+  putenv(const_cast<char*>("MOZ_NO_SERVICE_FALLBACK="));
+  forceServiceFallback = EnvHasValue("MOZ_FORCE_SERVICE_FALLBACK");
+  putenv(const_cast<char*>("MOZ_FORCE_SERVICE_FALLBACK="));
+  
+  
+  
+  testOnlyFallbackKeyExists = DoesFallbackKeyExist();
 #    endif
 #  endif
 
-    
-    {
-      HKEY hkApp = nullptr;
-      RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Classes\\Applications", 0,
-                      nullptr, REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, nullptr,
-                      &hkApp, nullptr);
+  
+  {
+    HKEY hkApp = nullptr;
+    RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Classes\\Applications", 0,
+                    nullptr, REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, nullptr,
+                    &hkApp, nullptr);
+    RegCloseKey(hkApp);
+    if (RegCreateKeyExW(HKEY_CURRENT_USER,
+                        L"Software\\Classes\\Applications\\updater.exe", 0,
+                        nullptr, REG_OPTION_VOLATILE, KEY_SET_VALUE, nullptr,
+                        &hkApp, nullptr) == ERROR_SUCCESS) {
+      RegSetValueExW(hkApp, L"IsHostApp", 0, REG_NONE, 0, 0);
+      RegSetValueExW(hkApp, L"NoOpenWith", 0, REG_NONE, 0, 0);
+      RegSetValueExW(hkApp, L"NoStartPage", 0, REG_NONE, 0, 0);
       RegCloseKey(hkApp);
-      if (RegCreateKeyExW(HKEY_CURRENT_USER,
-                          L"Software\\Classes\\Applications\\updater.exe", 0,
-                          nullptr, REG_OPTION_VOLATILE, KEY_SET_VALUE, nullptr,
-                          &hkApp, nullptr) == ERROR_SUCCESS) {
-        RegSetValueExW(hkApp, L"IsHostApp", 0, REG_NONE, 0, 0);
-        RegSetValueExW(hkApp, L"NoOpenWith", 0, REG_NONE, 0, 0);
-        RegSetValueExW(hkApp, L"NoStartPage", 0, REG_NONE, 0, 0);
-        RegCloseKey(hkApp);
-      }
     }
+  }
 #endif
-
-  }  
 
   
   
@@ -3971,15 +3994,40 @@ int NS_main(int argc, NS_tchar** argv) {
 #endif
   }
 
-  if (!isDMGInstall) {
-    
-    
-    if (!IsValidFullPath(argv[kApplyToDirIndex])) {
-      WriteStatusFile(INVALID_WORKING_DIR_PATH_ERROR);
+  
+  
+  if (!IsValidFullPath(argv[kApplyToDirIndex])) {
+    WriteStatusFile(INVALID_WORKING_DIR_PATH_ERROR);
+    fprintf(stderr,
+            "The working directory path is not valid for this "
+            "application (" LOG_S ")\n",
+            argv[kApplyToDirIndex]);
+#ifdef XP_MACOSX
+    if (isElevationTypeElevated(sElevationType)) {
+      freeArguments(argc, argv);
+      CleanupElevatedMacUpdate(true);
+    }
+#endif
+    return 1;
+  }
+  
+  
+  
+  
+  NS_tstrncpy(gWorkingDirPath, argv[kApplyToDirIndex], MAXPATHLEN);
+  gWorkingDirPath[MAXPATHLEN - 1] = NS_T('\0');
+  slash = NS_tstrrchr(gWorkingDirPath, NS_SLASH);
+  if (slash && !slash[1]) {
+    *slash = NS_T('\0');
+  }
+
+  if (argc > kCallbackIndex) {
+    if (!IsValidFullPath(argv[kCallbackIndex])) {
+      WriteStatusFile(INVALID_CALLBACK_PATH_ERROR);
       fprintf(stderr,
-              "The working directory path is not valid for this "
+              "The callback file path is not valid for this "
               "application (" LOG_S ")\n",
-              argv[kApplyToDirIndex]);
+              argv[kCallbackIndex]);
 #ifdef XP_MACOSX
       if (isElevationTypeElevated(sElevationType)) {
         freeArguments(argc, argv);
@@ -3988,58 +4036,30 @@ int NS_main(int argc, NS_tchar** argv) {
 #endif
       return 1;
     }
-    
-    
-    
-    
-    NS_tstrncpy(gWorkingDirPath, argv[kApplyToDirIndex], MAXPATHLEN);
-    gWorkingDirPath[MAXPATHLEN - 1] = NS_T('\0');
-    slash = NS_tstrrchr(gWorkingDirPath, NS_SLASH);
-    if (slash && !slash[1]) {
-      *slash = NS_T('\0');
+
+    size_t len = NS_tstrlen(gInstallDirPath);
+    NS_tchar callbackInstallDir[MAXPATHLEN] = {NS_T('\0')};
+    NS_tstrncpy(callbackInstallDir, argv[kCallbackIndex], len);
+    if (NS_tstrcmp(gInstallDirPath, callbackInstallDir) != 0) {
+      WriteStatusFile(INVALID_CALLBACK_DIR_ERROR);
+      fprintf(stderr,
+              "The callback file must be located in the "
+              "installation directory (" LOG_S ")\n",
+              argv[kCallbackIndex]);
+#ifdef XP_MACOSX
+      if (isElevationTypeElevated(sElevationType)) {
+        freeArguments(argc, argv);
+        CleanupElevatedMacUpdate(true);
+      }
+#endif
+      return 1;
     }
 
-    if (argc > kCallbackIndex) {
-      if (!IsValidFullPath(argv[kCallbackIndex])) {
-        WriteStatusFile(INVALID_CALLBACK_PATH_ERROR);
-        fprintf(stderr,
-                "The callback file path is not valid for this "
-                "application (" LOG_S ")\n",
-                argv[kCallbackIndex]);
-#ifdef XP_MACOSX
-        if (isElevationTypeElevated(sElevationType)) {
-          freeArguments(argc, argv);
-          CleanupElevatedMacUpdate(true);
-        }
-#endif
-        return 1;
-      }
+    sUpdateSilently =
+        ShouldRunSilently(argc - kCallbackIndex, argv + kCallbackIndex);
+  }
 
-      size_t len = NS_tstrlen(gInstallDirPath);
-      NS_tchar callbackInstallDir[MAXPATHLEN] = {NS_T('\0')};
-      NS_tstrncpy(callbackInstallDir, argv[kCallbackIndex], len);
-      if (NS_tstrcmp(gInstallDirPath, callbackInstallDir) != 0) {
-        WriteStatusFile(INVALID_CALLBACK_DIR_ERROR);
-        fprintf(stderr,
-                "The callback file must be located in the "
-                "installation directory (" LOG_S ")\n",
-                argv[kCallbackIndex]);
-#ifdef XP_MACOSX
-        if (isElevationTypeElevated(sElevationType)) {
-          freeArguments(argc, argv);
-          CleanupElevatedMacUpdate(true);
-        }
-#endif
-        return 1;
-      }
-
-      sUpdateSilently =
-          ShouldRunSilently(argc - kCallbackIndex, argv + kCallbackIndex);
-    }
-
-  }  
-
-  if (!sUpdateSilently && !isDMGInstall
+  if (!sUpdateSilently
 #ifdef XP_MACOSX
       && !isElevationTypeElevated(sElevationType)
 #endif
@@ -4048,8 +4068,18 @@ int NS_main(int argc, NS_tchar** argv) {
   }
 
 #ifdef XP_MACOSX
+  if (helperInstallError != OK && !isElevationTypeElevated(sElevationType)) {
+    
+    
+    LogToOS(NS_T("The privileged helper couldn't be installed. Not updating."));
+    RemoveLeftoverHelper();
+    WriteStatusFile(helperInstallError);
+    LaunchCallbackAndPostProcessApps(argc, argv, std::move(umaskContext));
+    return 1;
+  }
+
   if (!isElevationTypeElevated(sElevationType) &&
-      (!IsRecursivelyWritable(argv[kInstallDirIndex]) || isDMGInstall)) {
+      !IsRecursivelyWritable(argv[kInstallDirIndex])) {
     
     
     if (sUpdateSilently) {
@@ -4096,9 +4126,7 @@ int NS_main(int argc, NS_tchar** argv) {
       if (t1.Run(ServeElevatedUpdateThreadFunc, &threadArgs) == 0) {
         
         
-        if (!isDMGInstall) {
-          ShowProgressUI(true);
-        }
+        ShowProgressUI(true);
       }
       t1.Join();
     }
@@ -4112,38 +4140,637 @@ int NS_main(int argc, NS_tchar** argv) {
   HANDLE updateLockFileHandle = INVALID_HANDLE_VALUE;
 #endif
 
-  if (!isDMGInstall) {
-    NS_tchar logFilePath[MAXPATHLEN + 1] = {L'\0'};
+  NS_tchar logFilePath[MAXPATHLEN + 1] = {L'\0'};
 #ifdef XP_WIN
-    if (gInvocation == UpdaterInvocation::Second) {
-      
-      
-      RemoveSecureOutputFiles(gPatchDirPath);
-
-      (void)GetSecureOutputFilePath(gPatchDirPath, L".log", logFilePath);
-    } else {
-      NS_tsnprintf(logFilePath, sizeof(logFilePath) / sizeof(logFilePath[0]),
-                   NS_T("%s\\%s"), gPatchDirPath, UpdateLogFilename());
-    }
-#else
-      NS_tsnprintf(logFilePath, sizeof(logFilePath) / sizeof(logFilePath[0]),
-                   NS_T("%s/%s"), gPatchDirPath, UpdateLogFilename());
-#endif
-    LogInit(logFilePath);
-
-    LOG(("sElevationType == ElevationType::ElevatedByMMS=%s",
-         sElevationType == ElevationType::ElevatedByMMS ? "true" : "false"));
-    LOG(("sUpdateSilently=%s", sUpdateSilently ? "true" : "false"));
-#ifdef XP_WIN
+  if (gInvocation == UpdaterInvocation::Second) {
     
-    LOG(("useService=%s", useService ? "true" : "false"));
-#endif
-    LOG(("isElevationTypeElevated(sElevationType)=%s",
-         isElevationTypeElevated(sElevationType) ? "true" : "false"));
-    LOG(("gInvocation=%s", updaterInvocationToString(gInvocation)));
+    
+    RemoveSecureOutputFiles(gPatchDirPath);
 
-    if (!WriteStatusFile("applying")) {
-      LOG(("failed setting status to 'applying'"));
+    (void)GetSecureOutputFilePath(gPatchDirPath, L".log", logFilePath);
+  } else {
+    NS_tsnprintf(logFilePath, sizeof(logFilePath) / sizeof(logFilePath[0]),
+                 NS_T("%s\\%s"), gPatchDirPath, UpdateLogFilename());
+  }
+#else
+    NS_tsnprintf(logFilePath, sizeof(logFilePath) / sizeof(logFilePath[0]),
+                 NS_T("%s/%s"), gPatchDirPath, UpdateLogFilename());
+#endif
+  LogInit(logFilePath);
+
+  LOG(("sElevationType == ElevationType::ElevatedByMMS=%s",
+       sElevationType == ElevationType::ElevatedByMMS ? "true" : "false"));
+  LOG(("sUpdateSilently=%s", sUpdateSilently ? "true" : "false"));
+#ifdef XP_WIN
+  
+  LOG(("useService=%s", useService ? "true" : "false"));
+#endif
+  LOG(("isElevationTypeElevated(sElevationType)=%s",
+       isElevationTypeElevated(sElevationType) ? "true" : "false"));
+  LOG(("gInvocation=%s", updaterInvocationToString(gInvocation)));
+
+  if (!WriteStatusFile("applying")) {
+    LOG(("failed setting status to 'applying'"));
+#ifdef XP_MACOSX
+    if (isElevationTypeElevated(sElevationType)) {
+      freeArguments(argc, argv);
+      CleanupElevatedMacUpdate(true);
+    }
+#endif
+    output_finish();
+    return 1;
+  }
+
+  if (sStagedUpdate) {
+    LOG(("Performing a staged update"));
+  } else if (sReplaceRequest) {
+    LOG(("Performing a replace request"));
+  }
+
+  LOG(("PATCH DIRECTORY " LOG_S, gPatchDirPath));
+  LOG(("INSTALLATION DIRECTORY " LOG_S, gInstallDirPath));
+  LOG(("WORKING DIRECTORY " LOG_S, gWorkingDirPath));
+
+#if defined(XP_WIN)
+  
+  
+  if (_wcsnicmp(gWorkingDirPath, gInstallDirPath, MAX_PATH) != 0) {
+    if (!sStagedUpdate && !sReplaceRequest) {
+      WriteStatusFile(INVALID_APPLYTO_DIR_ERROR);
+      LOG(
+          ("Installation directory and working directory must be the same "
+           "for non-staged updates. Exiting."));
+      output_finish();
+      return 1;
+    }
+
+    NS_tchar workingDirParent[MAX_PATH];
+    NS_tsnprintf(workingDirParent,
+                 sizeof(workingDirParent) / sizeof(workingDirParent[0]),
+                 NS_T("%s"), gWorkingDirPath);
+    if (!PathRemoveFileSpecW(workingDirParent)) {
+      WriteStatusFile(REMOVE_FILE_SPEC_ERROR);
+      LOG(("Error calling PathRemoveFileSpecW: %lu", GetLastError()));
+      output_finish();
+      return 1;
+    }
+
+    if (_wcsnicmp(workingDirParent, gInstallDirPath, MAX_PATH) != 0) {
+      WriteStatusFile(INVALID_APPLYTO_DIR_STAGED_ERROR);
+      LOG(
+          ("The apply-to directory must be the same as or "
+           "a child of the installation directory! Exiting."));
+      output_finish();
+      return 1;
+    }
+  }
+#endif
+
+#ifdef XP_WIN
+  if (pid > 0) {
+    HANDLE parent = OpenProcess(SYNCHRONIZE, false, (DWORD)pid);
+    
+    
+    
+    if (parent) {
+      DWORD waitTime = PARENT_WAIT;
+#  ifdef TEST_UPDATER
+      if (EnvHasValue("MOZ_TEST_SHORTER_WAIT_PID")) {
+        
+        waitTime = 100;
+      }
+#  endif
+      DWORD result = WaitForSingleObject(parent, waitTime);
+      CloseHandle(parent);
+      if (result != WAIT_OBJECT_0) {
+        
+        
+        
+        LOG(("The parent process didn't exit! Continuing with update."));
+      }
+    }
+  }
+#endif
+
+#ifdef XP_WIN
+  if (sReplaceRequest || sStagedUpdate) {
+    
+    
+    NS_tchar sysDir[MAX_PATH + 1] = {L'\0'};
+    if (GetSystemDirectoryW(sysDir, MAX_PATH + 1)) {
+      NS_tchdir(sysDir);
+    }
+  }
+
+  
+  
+  
+  
+  
+  
+  int lastFallbackError = FALLBACKKEY_UNKNOWN_ERROR;
+
+  
+  
+  
+  if (sElevationType != ElevationType::ElevatedByMMS &&
+      (argc > kCallbackIndex || sStagedUpdate || sReplaceRequest)) {
+    LOG(("Checking whether elevation is needed"));
+
+    NS_tchar updateLockFilePath[MAXPATHLEN];
+    if (sStagedUpdate) {
+      
+      
+      NS_tsnprintf(updateLockFilePath,
+                   sizeof(updateLockFilePath) / sizeof(updateLockFilePath[0]),
+                   NS_T("%s/updated.update_in_progress.lock"), gInstallDirPath);
+    } else if (sReplaceRequest) {
+      
+      
+      NS_tchar installDir[MAXPATHLEN];
+      NS_tstrcpy(installDir, gInstallDirPath);
+      NS_tchar* slash = (NS_tchar*)NS_tstrrchr(installDir, NS_SLASH);
+      *slash = NS_T('\0');
+      NS_tsnprintf(updateLockFilePath,
+                   sizeof(updateLockFilePath) / sizeof(updateLockFilePath[0]),
+                   NS_T("%s\\moz_update_in_progress.lock"), installDir);
+    } else {
+      
+      
+      NS_tsnprintf(updateLockFilePath,
+                   sizeof(updateLockFilePath) / sizeof(updateLockFilePath[0]),
+                   NS_T("%s.update_in_progress.lock"), argv[kCallbackIndex]);
+    }
+
+    
+    
+    
+    if (NS_tremove(updateLockFilePath) && errno != ENOENT) {
+      
+      
+      if (sReplaceRequest) {
+        
+        
+        WriteStatusFile("pending");
+      } else if (sStagedUpdate) {
+        WriteStatusFile(DELETE_ERROR_STAGING_LOCK_FILE);
+      }
+      LOG(("Update already in progress! Exiting"));
+      output_finish();
+      return 1;
+    }
+
+    
+    
+    
+    
+    
+    
+    if (isElevationTypeElevated(sElevationType)) {
+      
+      
+      UACHelper::DisablePrivileges(nullptr);
+    }
+
+    updateLockFileHandle =
+        CreateFileW(updateLockFilePath, GENERIC_READ | GENERIC_WRITE, 0,
+                    nullptr, OPEN_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+
+    if (updateLockFileHandle == INVALID_HANDLE_VALUE) {
+      LOG(("Failed to open update lock file: %lu", GetLastError()));
+    } else {
+      LOG(("Successfully opened lock file"));
+    }
+
+    bool isEnterprise = EnterprisePolicies::InDistribution(gInstallDirPath) ||
+                        EnterprisePolicies::InRegistry(L"" MOZ_APP_BASENAME);
+#  ifdef TEST_UPDATER
+    const wchar_t* forceEnvVar = _wgetenv(L"MOZ_TEST_FORCE_ENTERPRISE");
+    if (forceEnvVar) {
+      isEnterprise = wcscmp(forceEnvVar, L"1") == 0;
+    }
+#  endif
+
+    if (isEnterprise) {
+      LOG(("Enterprise policies detected"));
+      EnterprisePoliciesFlagFile::Add(gPatchDirPath);
+    } else {
+      LOG(("No enterprise policies detected"));
+    }
+
+    if (updateLockFileHandle == INVALID_HANDLE_VALUE ||
+        (useService && testOnlyFallbackKeyExists &&
+         (noServiceFallback || forceServiceFallback))) {
+      LOG(("Can't open lock file - seems like we need elevation"));
+
+#  ifdef MOZ_MAINTENANCE_SERVICE
+
+
+
+#    ifndef TEST_UPDATER
+      if (useService) {
+        useService = IsProgramFilesPath(gInstallDirPath);
+        LOG(("After checking IsProgramFilesPath, useService=%s",
+             useService ? "true" : "false"));
+      }
+#    endif
+
+      
+      
+      
+      if (useService) {
+        BOOL isLocal = FALSE;
+        useService = IsLocalFile(argv[0], isLocal) && isLocal;
+        LOG(("After checking IsLocalFile, useService=%s",
+             useService ? "true" : "false"));
+      }
+
+      
+      
+      
+      
+      
+      
+      if (useService) {
+        BOOL unpromptedElevation;
+        if (IsUnpromptedElevation(unpromptedElevation)) {
+          useService = !unpromptedElevation;
+          LOG(("After checking IsUnpromptedElevation, useService=%s",
+               useService ? "true" : "false"));
+        }
+      }
+
+      
+      
+      if (useService) {
+        WCHAR maintenanceServiceKey[MAX_PATH + 1];
+        if (CalculateRegistryPathFromFilePath(gInstallDirPath,
+                                              maintenanceServiceKey)) {
+          HKEY baseKey = nullptr;
+          if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, maintenanceServiceKey, 0,
+                            KEY_READ | KEY_WOW64_64KEY,
+                            &baseKey) == ERROR_SUCCESS) {
+            RegCloseKey(baseKey);
+          } else {
+#    ifdef TEST_UPDATER
+            useService = testOnlyFallbackKeyExists;
+            LOG(("After failing to open maintenanceServiceKey, useService=%s",
+                 useService ? "true" : "false"));
+#    endif
+            if (!useService) {
+              lastFallbackError = FALLBACKKEY_NOKEY_ERROR;
+            }
+          }
+        } else {
+          useService = false;
+          lastFallbackError = FALLBACKKEY_REGPATH_ERROR;
+          LOG(("Can't get registry certificate location. useService=false"));
+        }
+      }
+
+      
+      
+      
+      
+      
+
+      
+      
+      if (useService) {
+        if (gInvocation != UpdaterInvocation::First) {
+          
+          
+          LOG(
+              ("Unexpected case! We're in the second updater invocation and "
+               "about to start a third. Bailing out"));
+          return 1;
+        }
+        
+        
+        
+        char uuidStringBefore[UUID_LEN] = {'\0'};
+        bool checkID = GetSecureID(uuidStringBefore);
+        
+        
+        WriteStatusFile(SERVICE_UPDATE_STATUS_UNCHANGED);
+
+        int serviceArgc = argc;
+        if (forceServiceFallback && serviceArgc > kPatchDirIndex) {
+          
+          
+          
+          
+          serviceArgc = kPatchDirIndex + 1;
+        }
+
+        
+        
+        DWORD launchResult = LaunchServiceSoftwareUpdateCommand(
+            serviceArgc, (LPCWSTR*)suiArgv.get());
+        useService = (launchResult == ERROR_SUCCESS);
+        
+        if (useService) {
+          LOG(("Launched service successfully"));
+          bool showProgressUI = false;
+          
+          
+          if (!sStagedUpdate && !sUpdateSilently) {
+            
+            
+            
+            showProgressUI = !InitProgressUIStrings();
+          }
+
+          
+          
+          DWORD lastState = WaitForServiceStop(SVC_NAME, 5);
+          if (lastState != SERVICE_STOPPED) {
+            Thread t1;
+            if (t1.Run(WaitForServiceFinishThread, nullptr) == 0 &&
+                showProgressUI) {
+              ShowProgressUI(true, false);
+            }
+            t1.Join();
+          }
+
+          lastState = WaitForServiceStop(SVC_NAME, 1);
+          if (lastState != SERVICE_STOPPED) {
+            
+            
+            lastFallbackError = FALLBACKKEY_SERVICE_NO_STOP_ERROR;
+            useService = false;
+            LOG(("Service didn't stop after 10 minutes. useService=false"));
+          } else {
+            LOG(("Service stop detected."));
+            
+            gCopyOutputFiles = true;
+            char uuidStringAfter[UUID_LEN] = {'\0'};
+            if (checkID && GetSecureID(uuidStringAfter) &&
+                strncmp(uuidStringBefore, uuidStringAfter,
+                        sizeof(uuidStringBefore)) == 0) {
+              LOG(
+                  ("The secure ID hasn't changed after launching the updater "
+                   "using the service"));
+              gCopyOutputFiles = false;
+            }
+            if (gCopyOutputFiles && !sStagedUpdate && !noServiceFallback) {
+              
+              
+              
+              
+              
+              
+              bool updateFailed;
+              mozilla::Maybe<int> maybeErrorCode;
+              bool success =
+                  IsSecureUpdateStatusFailed(updateFailed, &maybeErrorCode);
+              if (success && updateFailed && maybeErrorCode.isSome() &&
+                  IsServiceSpecificErrorCode(maybeErrorCode.value())) {
+                useService = false;
+                LOG(("Service-specific failure detected. useService=false"));
+              }
+            }
+          }
+        } else {
+          LOG(("Launching service failed. useService=false, launchResult=%lu",
+               launchResult));
+          lastFallbackError = FALLBACKKEY_LAUNCH_ERROR;
+        }
+      }
+#  endif
+
+      
+      
+      if (!useService && sStagedUpdate) {
+        if (updateLockFileHandle != INVALID_HANDLE_VALUE) {
+          CloseHandle(updateLockFileHandle);
+        }
+        
+        
+        
+        WriteStatusFile(UNEXPECTED_STAGING_ERROR);
+        LOG(
+            ("Non-critical update staging error! Falling back to non-staged "
+             "updates and exiting"));
+        output_finish();
+        
+        return 0;
+      }
+
+      
+      
+      if (!useService && sUpdateSilently) {
+        if (updateLockFileHandle != INVALID_HANDLE_VALUE) {
+          CloseHandle(updateLockFileHandle);
+        }
+        
+        
+        
+        WriteStatusFile(SILENT_UPDATE_NEEDED_ELEVATION_ERROR);
+        LOG(("Skipping update to avoid UAC prompt from background task."));
+        output_finish();
+
+        LaunchCallbackApp(argv[kCallbackWorkingDirIndex], argc - kCallbackIndex,
+                          argv + kCallbackIndex,
+                          sElevationType == ElevationType::ElevatedByMMS);
+        return 0;
+      }
+
+      
+      
+      
+      
+      
+      
+      if (!useService && !noServiceFallback &&
+          (updateLockFileHandle == INVALID_HANDLE_VALUE ||
+           forceServiceFallback)) {
+        LOG(("Elevating via a UAC prompt"));
+        
+        
+        char uuidStringBefore[UUID_LEN] = {'\0'};
+        bool checkID = GetSecureID(uuidStringBefore);
+        
+        
+        WriteStatusFile(UPDATE_STATUS_UNCHANGED);
+
+        SHELLEXECUTEINFO sinfo;
+        memset(&sinfo, 0, sizeof(SHELLEXECUTEINFO));
+        sinfo.cbSize = sizeof(SHELLEXECUTEINFO);
+        sinfo.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_FLAG_DDEWAIT |
+                      SEE_MASK_NOCLOSEPROCESS;
+        sinfo.hwnd = nullptr;
+        sinfo.lpFile = argv[0];
+        if (forceServiceFallback) {
+          
+          
+          
+          
+          sinfo.lpVerb = L"open";
+          
+          
+          
+          
+          
+          
+          
+          
+          
+          
+          suiArgv.get()[kWhichInvocationIndex] = firstUpdateInvocationArg;
+          
+          
+          if (updateLockFileHandle != INVALID_HANDLE_VALUE) {
+            CloseHandle(updateLockFileHandle);
+          }
+        } else {
+          sinfo.lpVerb = L"runas";
+        }
+
+        sinfo.nShow = SW_SHOWNORMAL;
+
+        auto cmdLine = mozilla::MakeCommandLine(suiArgc - 1, suiArgv.get() + 1);
+        if (!cmdLine) {
+          LOG(("Failed to make command line! Exiting"));
+          output_finish();
+          return 1;
+        }
+        sinfo.lpParameters = cmdLine.get();
+        LOG(("Using UAC to launch \"%S\"", sinfo.lpParameters));
+
+        bool result = ShellExecuteEx(&sinfo);
+
+        if (result) {
+          LOG(("Elevation successful. Waiting for elevated updater to run."));
+          WaitForSingleObject(sinfo.hProcess, INFINITE);
+          LOG(("Elevated updater has finished running."));
+          CloseHandle(sinfo.hProcess);
+
+          
+          gCopyOutputFiles = true;
+          char uuidStringAfter[UUID_LEN] = {'\0'};
+          if (checkID && GetSecureID(uuidStringAfter) &&
+              strncmp(uuidStringBefore, uuidStringAfter,
+                      sizeof(uuidStringBefore)) == 0) {
+            LOG(
+                ("The secure ID hasn't changed after launching the updater "
+                 "using runas"));
+            gCopyOutputFiles = false;
+          }
+        } else {
+          
+          
+          
+          
+          
+          gCopyOutputFiles = false;
+          WriteStatusFile(ELEVATION_CANCELED);
+          LOG(("Elevation canceled."));
+        }
+      } else {
+        LOG(("Not showing a UAC prompt."));
+        LOG(("useService=%s", useService ? "true" : "false"));
+        LOG(("noServiceFallback=%s", noServiceFallback ? "true" : "false"));
+        LOG(("updateLockFileHandle%sINVALID_HANDLE_VALUE",
+             updateLockFileHandle == INVALID_HANDLE_VALUE ? "==" : "!="));
+        LOG(("forceServiceFallback=%s",
+             forceServiceFallback ? "true" : "false"));
+      }
+
+      
+      
+      
+      
+      
+      
+      if (!sStagedUpdate) {
+        bool updateStatusSucceeded = false;
+        if (IsSecureUpdateStatusSucceeded(updateStatusSucceeded) &&
+            updateStatusSucceeded) {
+          LOG(("Running LaunchWinPostProcess"));
+          if (!LaunchWinPostProcess(gInstallDirPath, gPatchDirPath,
+                                    PostUpdateTarget::CurrentUser)) {
+            LOG(("Failed to run LaunchWinPostProcess"));
+          }
+        } else {
+          LOG(
+              ("Not running LaunchWinPostProcess because update status is not"
+               "'succeeded'."));
+        }
+      }
+
+      
+      EnterprisePoliciesFlagFile::Remove(gPatchDirPath);
+
+      if (updateLockFileHandle != INVALID_HANDLE_VALUE) {
+        CloseHandle(updateLockFileHandle);
+      }
+
+      if (!useService && noServiceFallback) {
+        
+        
+        
+        
+        
+        gCopyOutputFiles = false;
+        WriteStatusFile(lastFallbackError);
+      }
+
+      
+      
+      
+      
+      LOG(("Update complete"));
+      output_finish();
+      if (argc > kCallbackIndex) {
+        LaunchCallbackApp(argv[kCallbackWorkingDirIndex], argc - kCallbackIndex,
+                          argv + kCallbackIndex,
+                          sElevationType == ElevationType::ElevatedByMMS);
+      }
+      return 0;
+
+      
+      
+      
+      
+    }
+    
+    
+    
+  }
+  
+  
+  
+  LOG(("Going to update via this updater instance."));
+#endif
+
+  if (sStagedUpdate) {
+#ifdef TEST_UPDATER
+    
+    
+    
+    
+    if (EnvHasValue("MOZ_TEST_STAGING_ERROR")) {
+#  ifdef XP_WIN
+      if (updateLockFileHandle != INVALID_HANDLE_VALUE) {
+        CloseHandle(updateLockFileHandle);
+      }
+#  endif
+      
+      
+      WriteStatusFile(WRITE_ERROR);
+      output_finish();
+      return 0;
+    }
+#endif
+    
+    
+    ensure_remove_recursive(gWorkingDirPath);
+  }
+  if (!sReplaceRequest) {
+    
+    int rv = NS_tmkdir(gWorkingDirPath, 0755);
+    if (rv != OK && errno != EEXIST) {
 #ifdef XP_MACOSX
       if (isElevationTypeElevated(sElevationType)) {
         freeArguments(argc, argv);
@@ -4153,617 +4780,70 @@ int NS_main(int argc, NS_tchar** argv) {
       output_finish();
       return 1;
     }
-
-    if (sStagedUpdate) {
-      LOG(("Performing a staged update"));
-    } else if (sReplaceRequest) {
-      LOG(("Performing a replace request"));
-    }
-
-    LOG(("PATCH DIRECTORY " LOG_S, gPatchDirPath));
-    LOG(("INSTALLATION DIRECTORY " LOG_S, gInstallDirPath));
-    LOG(("WORKING DIRECTORY " LOG_S, gWorkingDirPath));
-
-#if defined(XP_WIN)
-    
-    
-    if (_wcsnicmp(gWorkingDirPath, gInstallDirPath, MAX_PATH) != 0) {
-      if (!sStagedUpdate && !sReplaceRequest) {
-        WriteStatusFile(INVALID_APPLYTO_DIR_ERROR);
-        LOG(
-            ("Installation directory and working directory must be the same "
-             "for non-staged updates. Exiting."));
-        output_finish();
-        return 1;
-      }
-
-      NS_tchar workingDirParent[MAX_PATH];
-      NS_tsnprintf(workingDirParent,
-                   sizeof(workingDirParent) / sizeof(workingDirParent[0]),
-                   NS_T("%s"), gWorkingDirPath);
-      if (!PathRemoveFileSpecW(workingDirParent)) {
-        WriteStatusFile(REMOVE_FILE_SPEC_ERROR);
-        LOG(("Error calling PathRemoveFileSpecW: %lu", GetLastError()));
-        output_finish();
-        return 1;
-      }
-
-      if (_wcsnicmp(workingDirParent, gInstallDirPath, MAX_PATH) != 0) {
-        WriteStatusFile(INVALID_APPLYTO_DIR_STAGED_ERROR);
-        LOG(
-            ("The apply-to directory must be the same as or "
-             "a child of the installation directory! Exiting."));
-        output_finish();
-        return 1;
-      }
-    }
-#endif
+  }
 
 #ifdef XP_WIN
-    if (pid > 0) {
-      HANDLE parent = OpenProcess(SYNCHRONIZE, false, (DWORD)pid);
-      
-      
-      
-      if (parent) {
-        DWORD waitTime = PARENT_WAIT;
-#  ifdef TEST_UPDATER
-        if (EnvHasValue("MOZ_TEST_SHORTER_WAIT_PID")) {
-          
-          waitTime = 100;
-        }
-#  endif
-        DWORD result = WaitForSingleObject(parent, waitTime);
-        CloseHandle(parent);
-        if (result != WAIT_OBJECT_0) {
-          
-          
-          
-          LOG(("The parent process didn't exit! Continuing with update."));
-        }
-      }
+  NS_tchar applyDirLongPath[MAXPATHLEN];
+  if (!GetLongPathNameW(
+          gWorkingDirPath, applyDirLongPath,
+          sizeof(applyDirLongPath) / sizeof(applyDirLongPath[0]))) {
+    WriteStatusFile(WRITE_ERROR_APPLY_DIR_PATH);
+    LOG(("NS_main: unable to find apply to dir: " LOG_S, gWorkingDirPath));
+    output_finish();
+    EXIT_IF_SECOND_UPDATER_INSTANCE(updateLockFileHandle, 1);
+    if (argc > kCallbackIndex) {
+      LaunchCallbackApp(argv[kCallbackWorkingDirIndex], argc - kCallbackIndex,
+                        argv + kCallbackIndex,
+                        sElevationType == ElevationType::ElevatedByMMS);
     }
-#endif
+    return 1;
+  }
 
-#ifdef XP_WIN
-    if (sReplaceRequest || sStagedUpdate) {
+  HANDLE callbackFile = INVALID_HANDLE_VALUE;
+  if (argc > kCallbackIndex) {
+    
+    
+    
+    
+    
+    NS_tchar callbackLongPath[MAXPATHLEN];
+    ZeroMemory(callbackLongPath, sizeof(callbackLongPath));
+    NS_tchar* targetPath = argv[kCallbackIndex];
+    NS_tchar buffer[MAXPATHLEN * 2] = {NS_T('\0')};
+    size_t bufferLeft = MAXPATHLEN * 2;
+    if (sReplaceRequest) {
       
       
-      NS_tchar sysDir[MAX_PATH + 1] = {L'\0'};
-      if (GetSystemDirectoryW(sysDir, MAX_PATH + 1)) {
-        NS_tchdir(sysDir);
-      }
+      size_t commonPrefixLength =
+          PathCommonPrefixW(argv[kCallbackIndex], gInstallDirPath, nullptr);
+      NS_tchar* p = buffer;
+      NS_tstrncpy(p, argv[kCallbackIndex], commonPrefixLength);
+      p += commonPrefixLength;
+      bufferLeft -= commonPrefixLength;
+      NS_tstrncpy(p, gInstallDirPath + commonPrefixLength, bufferLeft);
+
+      size_t len = NS_tstrlen(gInstallDirPath + commonPrefixLength);
+      p += len;
+      bufferLeft -= len;
+      *p = NS_T('\\');
+      ++p;
+      bufferLeft--;
+      *p = NS_T('\0');
+      NS_tchar installDir[MAXPATHLEN];
+      NS_tstrcpy(installDir, gInstallDirPath);
+      size_t callbackPrefixLength =
+          PathCommonPrefixW(argv[kCallbackIndex], installDir, nullptr);
+      NS_tstrncpy(p,
+                  argv[kCallbackIndex] +
+                      std::max(callbackPrefixLength, commonPrefixLength),
+                  bufferLeft);
+      targetPath = buffer;
     }
-
-    
-    
-    
-    
-    
-    
-    int lastFallbackError = FALLBACKKEY_UNKNOWN_ERROR;
-
-    
-    
-    
-    if (sElevationType != ElevationType::ElevatedByMMS &&
-        (argc > kCallbackIndex || sStagedUpdate || sReplaceRequest)) {
-      LOG(("Checking whether elevation is needed"));
-
-      NS_tchar updateLockFilePath[MAXPATHLEN];
-      if (sStagedUpdate) {
-        
-        
-        NS_tsnprintf(updateLockFilePath,
-                     sizeof(updateLockFilePath) / sizeof(updateLockFilePath[0]),
-                     NS_T("%s/updated.update_in_progress.lock"),
-                     gInstallDirPath);
-      } else if (sReplaceRequest) {
-        
-        
-        NS_tchar installDir[MAXPATHLEN];
-        NS_tstrcpy(installDir, gInstallDirPath);
-        NS_tchar* slash = (NS_tchar*)NS_tstrrchr(installDir, NS_SLASH);
-        *slash = NS_T('\0');
-        NS_tsnprintf(updateLockFilePath,
-                     sizeof(updateLockFilePath) / sizeof(updateLockFilePath[0]),
-                     NS_T("%s\\moz_update_in_progress.lock"), installDir);
-      } else {
-        
-        
-        NS_tsnprintf(updateLockFilePath,
-                     sizeof(updateLockFilePath) / sizeof(updateLockFilePath[0]),
-                     NS_T("%s.update_in_progress.lock"), argv[kCallbackIndex]);
-      }
-
-      
-      
-      
-      if (NS_tremove(updateLockFilePath) && errno != ENOENT) {
-        
-        
-        if (sReplaceRequest) {
-          
-          
-          WriteStatusFile("pending");
-        } else if (sStagedUpdate) {
-          WriteStatusFile(DELETE_ERROR_STAGING_LOCK_FILE);
-        }
-        LOG(("Update already in progress! Exiting"));
-        output_finish();
-        return 1;
-      }
-
-      
-      
-      
-      
-      
-      
-      if (isElevationTypeElevated(sElevationType)) {
-        
-        
-        UACHelper::DisablePrivileges(nullptr);
-      }
-
-      updateLockFileHandle =
-          CreateFileW(updateLockFilePath, GENERIC_READ | GENERIC_WRITE, 0,
-                      nullptr, OPEN_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
-
-      if (updateLockFileHandle == INVALID_HANDLE_VALUE) {
-        LOG(("Failed to open update lock file: %lu", GetLastError()));
-      } else {
-        LOG(("Successfully opened lock file"));
-      }
-
-      bool isEnterprise = EnterprisePolicies::InDistribution(gInstallDirPath) ||
-                          EnterprisePolicies::InRegistry(L"" MOZ_APP_BASENAME);
-#  ifdef TEST_UPDATER
-      const wchar_t* forceEnvVar = _wgetenv(L"MOZ_TEST_FORCE_ENTERPRISE");
-      if (forceEnvVar) {
-        isEnterprise = wcscmp(forceEnvVar, L"1") == 0;
-      }
-#  endif
-
-      if (isEnterprise) {
-        LOG(("Enterprise policies detected"));
-        EnterprisePoliciesFlagFile::Add(gPatchDirPath);
-      } else {
-        LOG(("No enterprise policies detected"));
-      }
-
-      if (updateLockFileHandle == INVALID_HANDLE_VALUE ||
-          (useService && testOnlyFallbackKeyExists &&
-           (noServiceFallback || forceServiceFallback))) {
-        LOG(("Can't open lock file - seems like we need elevation"));
-
-#  ifdef MOZ_MAINTENANCE_SERVICE
-
-
-
-#    ifndef TEST_UPDATER
-        if (useService) {
-          useService = IsProgramFilesPath(gInstallDirPath);
-          LOG(("After checking IsProgramFilesPath, useService=%s",
-               useService ? "true" : "false"));
-        }
-#    endif
-
-        
-        
-        
-        if (useService) {
-          BOOL isLocal = FALSE;
-          useService = IsLocalFile(argv[0], isLocal) && isLocal;
-          LOG(("After checking IsLocalFile, useService=%s",
-               useService ? "true" : "false"));
-        }
-
-        
-        
-        
-        
-        
-        
-        if (useService) {
-          BOOL unpromptedElevation;
-          if (IsUnpromptedElevation(unpromptedElevation)) {
-            useService = !unpromptedElevation;
-            LOG(("After checking IsUnpromptedElevation, useService=%s",
-                 useService ? "true" : "false"));
-          }
-        }
-
-        
-        
-        if (useService) {
-          WCHAR maintenanceServiceKey[MAX_PATH + 1];
-          if (CalculateRegistryPathFromFilePath(gInstallDirPath,
-                                                maintenanceServiceKey)) {
-            HKEY baseKey = nullptr;
-            if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, maintenanceServiceKey, 0,
-                              KEY_READ | KEY_WOW64_64KEY,
-                              &baseKey) == ERROR_SUCCESS) {
-              RegCloseKey(baseKey);
-            } else {
-#    ifdef TEST_UPDATER
-              useService = testOnlyFallbackKeyExists;
-              LOG(("After failing to open maintenanceServiceKey, useService=%s",
-                   useService ? "true" : "false"));
-#    endif
-              if (!useService) {
-                lastFallbackError = FALLBACKKEY_NOKEY_ERROR;
-              }
-            }
-          } else {
-            useService = false;
-            lastFallbackError = FALLBACKKEY_REGPATH_ERROR;
-            LOG(("Can't get registry certificate location. useService=false"));
-          }
-        }
-
-        
-        
-        
-        
-        
-
-        
-        
-        if (useService) {
-          if (gInvocation != UpdaterInvocation::First) {
-            
-            
-            LOG(
-                ("Unexpected case! We're in the second updater invocation and "
-                 "about to start a third. Bailing out"));
-            return 1;
-          }
-          
-          
-          
-          char uuidStringBefore[UUID_LEN] = {'\0'};
-          bool checkID = GetSecureID(uuidStringBefore);
-          
-          
-          WriteStatusFile(SERVICE_UPDATE_STATUS_UNCHANGED);
-
-          int serviceArgc = argc;
-          if (forceServiceFallback && serviceArgc > kPatchDirIndex) {
-            
-            
-            
-            
-            serviceArgc = kPatchDirIndex + 1;
-          }
-
-          
-          
-          DWORD launchResult = LaunchServiceSoftwareUpdateCommand(
-              serviceArgc, (LPCWSTR*)suiArgv.get());
-          useService = (launchResult == ERROR_SUCCESS);
-          
-          if (useService) {
-            LOG(("Launched service successfully"));
-            bool showProgressUI = false;
-            
-            
-            if (!sStagedUpdate && !sUpdateSilently) {
-              
-              
-              
-              showProgressUI = !InitProgressUIStrings();
-            }
-
-            
-            
-            DWORD lastState = WaitForServiceStop(SVC_NAME, 5);
-            if (lastState != SERVICE_STOPPED) {
-              Thread t1;
-              if (t1.Run(WaitForServiceFinishThread, nullptr) == 0 &&
-                  showProgressUI) {
-                ShowProgressUI(true, false);
-              }
-              t1.Join();
-            }
-
-            lastState = WaitForServiceStop(SVC_NAME, 1);
-            if (lastState != SERVICE_STOPPED) {
-              
-              
-              lastFallbackError = FALLBACKKEY_SERVICE_NO_STOP_ERROR;
-              useService = false;
-              LOG(("Service didn't stop after 10 minutes. useService=false"));
-            } else {
-              LOG(("Service stop detected."));
-              
-              gCopyOutputFiles = true;
-              char uuidStringAfter[UUID_LEN] = {'\0'};
-              if (checkID && GetSecureID(uuidStringAfter) &&
-                  strncmp(uuidStringBefore, uuidStringAfter,
-                          sizeof(uuidStringBefore)) == 0) {
-                LOG(
-                    ("The secure ID hasn't changed after launching the updater "
-                     "using the service"));
-                gCopyOutputFiles = false;
-              }
-              if (gCopyOutputFiles && !sStagedUpdate && !noServiceFallback) {
-                
-                
-                
-                
-                
-                
-                bool updateFailed;
-                mozilla::Maybe<int> maybeErrorCode;
-                bool success =
-                    IsSecureUpdateStatusFailed(updateFailed, &maybeErrorCode);
-                if (success && updateFailed && maybeErrorCode.isSome() &&
-                    IsServiceSpecificErrorCode(maybeErrorCode.value())) {
-                  useService = false;
-                  LOG(("Service-specific failure detected. useService=false"));
-                }
-              }
-            }
-          } else {
-            LOG(("Launching service failed. useService=false, launchResult=%lu",
-                 launchResult));
-            lastFallbackError = FALLBACKKEY_LAUNCH_ERROR;
-          }
-        }
-#  endif
-
-        
-        
-        if (!useService && sStagedUpdate) {
-          if (updateLockFileHandle != INVALID_HANDLE_VALUE) {
-            CloseHandle(updateLockFileHandle);
-          }
-          
-          
-          
-          WriteStatusFile(UNEXPECTED_STAGING_ERROR);
-          LOG(
-              ("Non-critical update staging error! Falling back to non-staged "
-               "updates and exiting"));
-          output_finish();
-          
-          return 0;
-        }
-
-        
-        
-        if (!useService && sUpdateSilently) {
-          if (updateLockFileHandle != INVALID_HANDLE_VALUE) {
-            CloseHandle(updateLockFileHandle);
-          }
-          
-          
-          
-          WriteStatusFile(SILENT_UPDATE_NEEDED_ELEVATION_ERROR);
-          LOG(("Skipping update to avoid UAC prompt from background task."));
-          output_finish();
-
-          LaunchCallbackApp(argv[kCallbackWorkingDirIndex],
-                            argc - kCallbackIndex, argv + kCallbackIndex,
-                            sElevationType == ElevationType::ElevatedByMMS);
-          return 0;
-        }
-
-        
-        
-        
-        
-        
-        
-        if (!useService && !noServiceFallback &&
-            (updateLockFileHandle == INVALID_HANDLE_VALUE ||
-             forceServiceFallback)) {
-          LOG(("Elevating via a UAC prompt"));
-          
-          
-          char uuidStringBefore[UUID_LEN] = {'\0'};
-          bool checkID = GetSecureID(uuidStringBefore);
-          
-          
-          WriteStatusFile(UPDATE_STATUS_UNCHANGED);
-
-          SHELLEXECUTEINFO sinfo;
-          memset(&sinfo, 0, sizeof(SHELLEXECUTEINFO));
-          sinfo.cbSize = sizeof(SHELLEXECUTEINFO);
-          sinfo.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_FLAG_DDEWAIT |
-                        SEE_MASK_NOCLOSEPROCESS;
-          sinfo.hwnd = nullptr;
-          sinfo.lpFile = argv[0];
-          if (forceServiceFallback) {
-            
-            
-            
-            
-            sinfo.lpVerb = L"open";
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            suiArgv.get()[kWhichInvocationIndex] = firstUpdateInvocationArg;
-            
-            
-            if (updateLockFileHandle != INVALID_HANDLE_VALUE) {
-              CloseHandle(updateLockFileHandle);
-            }
-          } else {
-            sinfo.lpVerb = L"runas";
-          }
-
-          sinfo.nShow = SW_SHOWNORMAL;
-
-          auto cmdLine =
-              mozilla::MakeCommandLine(suiArgc - 1, suiArgv.get() + 1);
-          if (!cmdLine) {
-            LOG(("Failed to make command line! Exiting"));
-            output_finish();
-            return 1;
-          }
-          sinfo.lpParameters = cmdLine.get();
-          LOG(("Using UAC to launch \"%S\"", sinfo.lpParameters));
-
-          bool result = ShellExecuteEx(&sinfo);
-
-          if (result) {
-            LOG(("Elevation successful. Waiting for elevated updater to run."));
-            WaitForSingleObject(sinfo.hProcess, INFINITE);
-            LOG(("Elevated updater has finished running."));
-            CloseHandle(sinfo.hProcess);
-
-            
-            gCopyOutputFiles = true;
-            char uuidStringAfter[UUID_LEN] = {'\0'};
-            if (checkID && GetSecureID(uuidStringAfter) &&
-                strncmp(uuidStringBefore, uuidStringAfter,
-                        sizeof(uuidStringBefore)) == 0) {
-              LOG(
-                  ("The secure ID hasn't changed after launching the updater "
-                   "using runas"));
-              gCopyOutputFiles = false;
-            }
-          } else {
-            
-            
-            
-            
-            
-            gCopyOutputFiles = false;
-            WriteStatusFile(ELEVATION_CANCELED);
-            LOG(("Elevation canceled."));
-          }
-        } else {
-          LOG(("Not showing a UAC prompt."));
-          LOG(("useService=%s", useService ? "true" : "false"));
-          LOG(("noServiceFallback=%s", noServiceFallback ? "true" : "false"));
-          LOG(("updateLockFileHandle%sINVALID_HANDLE_VALUE",
-               updateLockFileHandle == INVALID_HANDLE_VALUE ? "==" : "!="));
-          LOG(("forceServiceFallback=%s",
-               forceServiceFallback ? "true" : "false"));
-        }
-
-        
-        
-        
-        
-        
-        
-        if (!sStagedUpdate) {
-          bool updateStatusSucceeded = false;
-          if (IsSecureUpdateStatusSucceeded(updateStatusSucceeded) &&
-              updateStatusSucceeded) {
-            LOG(("Running LaunchWinPostProcess"));
-            if (!LaunchWinPostProcess(gInstallDirPath, gPatchDirPath,
-                                      PostUpdateTarget::CurrentUser)) {
-              LOG(("Failed to run LaunchWinPostProcess"));
-            }
-          } else {
-            LOG(
-                ("Not running LaunchWinPostProcess because update status is not"
-                 "'succeeded'."));
-          }
-        }
-
-        
-        EnterprisePoliciesFlagFile::Remove(gPatchDirPath);
-
-        if (updateLockFileHandle != INVALID_HANDLE_VALUE) {
-          CloseHandle(updateLockFileHandle);
-        }
-
-        if (!useService && noServiceFallback) {
-          
-          
-          
-          
-          
-          gCopyOutputFiles = false;
-          WriteStatusFile(lastFallbackError);
-        }
-
-        
-        
-        
-        
-        LOG(("Update complete"));
-        output_finish();
-        if (argc > kCallbackIndex) {
-          LaunchCallbackApp(argv[kCallbackWorkingDirIndex],
-                            argc - kCallbackIndex, argv + kCallbackIndex,
-                            sElevationType == ElevationType::ElevatedByMMS);
-        }
-        return 0;
-
-        
-        
-        
-        
-      }
-      
-      
-      
-    }
-    
-    
-    
-    LOG(("Going to update via this updater instance."));
-#endif
-
-    if (sStagedUpdate) {
-#ifdef TEST_UPDATER
-      
-      
-      
-      
-      if (EnvHasValue("MOZ_TEST_STAGING_ERROR")) {
-#  ifdef XP_WIN
-        if (updateLockFileHandle != INVALID_HANDLE_VALUE) {
-          CloseHandle(updateLockFileHandle);
-        }
-#  endif
-        
-        
-        WriteStatusFile(WRITE_ERROR);
-        output_finish();
-        return 0;
-      }
-#endif
-      
-      
-      ensure_remove_recursive(gWorkingDirPath);
-    }
-    if (!sReplaceRequest) {
-      
-      int rv = NS_tmkdir(gWorkingDirPath, 0755);
-      if (rv != OK && errno != EEXIST) {
-#ifdef XP_MACOSX
-        if (isElevationTypeElevated(sElevationType)) {
-          freeArguments(argc, argv);
-          CleanupElevatedMacUpdate(true);
-        }
-#endif
-        output_finish();
-        return 1;
-      }
-    }
-
-#ifdef XP_WIN
-    NS_tchar applyDirLongPath[MAXPATHLEN];
     if (!GetLongPathNameW(
-            gWorkingDirPath, applyDirLongPath,
-            sizeof(applyDirLongPath) / sizeof(applyDirLongPath[0]))) {
-      WriteStatusFile(WRITE_ERROR_APPLY_DIR_PATH);
-      LOG(("NS_main: unable to find apply to dir: " LOG_S, gWorkingDirPath));
+            targetPath, callbackLongPath,
+            sizeof(callbackLongPath) / sizeof(callbackLongPath[0]))) {
+      WriteStatusFile(WRITE_ERROR_CALLBACK_PATH);
+      LOG(("NS_main: unable to find callback file: " LOG_S, targetPath));
       output_finish();
       EXIT_IF_SECOND_UPDATER_INSTANCE(updateLockFileHandle, 1);
       if (argc > kCallbackIndex) {
@@ -4774,118 +4854,139 @@ int NS_main(int argc, NS_tchar** argv) {
       return 1;
     }
 
-    HANDLE callbackFile = INVALID_HANDLE_VALUE;
-    if (argc > kCallbackIndex) {
+    
+    if (!sReplaceRequest) {
+      int len = NS_tstrlen(applyDirLongPath);
+      NS_tchar* s = callbackLongPath;
+      NS_tchar* d = gCallbackRelPath;
       
       
-      
-      
-      
-      NS_tchar callbackLongPath[MAXPATHLEN];
-      ZeroMemory(callbackLongPath, sizeof(callbackLongPath));
-      NS_tchar* targetPath = argv[kCallbackIndex];
-      NS_tchar buffer[MAXPATHLEN * 2] = {NS_T('\0')};
-      size_t bufferLeft = MAXPATHLEN * 2;
-      if (sReplaceRequest) {
-        
-        
-        size_t commonPrefixLength =
-            PathCommonPrefixW(argv[kCallbackIndex], gInstallDirPath, nullptr);
-        NS_tchar* p = buffer;
-        NS_tstrncpy(p, argv[kCallbackIndex], commonPrefixLength);
-        p += commonPrefixLength;
-        bufferLeft -= commonPrefixLength;
-        NS_tstrncpy(p, gInstallDirPath + commonPrefixLength, bufferLeft);
-
-        size_t len = NS_tstrlen(gInstallDirPath + commonPrefixLength);
-        p += len;
-        bufferLeft -= len;
-        *p = NS_T('\\');
-        ++p;
-        bufferLeft--;
-        *p = NS_T('\0');
-        NS_tchar installDir[MAXPATHLEN];
-        NS_tstrcpy(installDir, gInstallDirPath);
-        size_t callbackPrefixLength =
-            PathCommonPrefixW(argv[kCallbackIndex], installDir, nullptr);
-        NS_tstrncpy(p,
-                    argv[kCallbackIndex] +
-                        std::max(callbackPrefixLength, commonPrefixLength),
-                    bufferLeft);
-        targetPath = buffer;
+      s += len;
+      if (*s == NS_T('\\')) {
+        ++s;
       }
-      if (!GetLongPathNameW(
-              targetPath, callbackLongPath,
-              sizeof(callbackLongPath) / sizeof(callbackLongPath[0]))) {
-        WriteStatusFile(WRITE_ERROR_CALLBACK_PATH);
-        LOG(("NS_main: unable to find callback file: " LOG_S, targetPath));
-        output_finish();
-        EXIT_IF_SECOND_UPDATER_INSTANCE(updateLockFileHandle, 1);
-        if (argc > kCallbackIndex) {
-          LaunchCallbackApp(argv[kCallbackWorkingDirIndex],
-                            argc - kCallbackIndex, argv + kCallbackIndex,
-                            sElevationType == ElevationType::ElevatedByMMS);
+
+      
+      
+      do {
+        if (*s == NS_T('\\')) {
+          *d = NS_T('/');
+        } else {
+          *d = *s;
         }
+        ++s;
+        ++d;
+      } while (*s);
+      *d = NS_T('\0');
+      ++d;
+
+      const size_t callbackBackupPathBufSize =
+          sizeof(gCallbackBackupPath) / sizeof(gCallbackBackupPath[0]);
+      const int callbackBackupPathLen =
+          NS_tsnprintf(gCallbackBackupPath, callbackBackupPathBufSize,
+                       NS_T("%s" CALLBACK_BACKUP_EXT), argv[kCallbackIndex]);
+
+      if (callbackBackupPathLen < 0 ||
+          callbackBackupPathLen >=
+              static_cast<int>(callbackBackupPathBufSize)) {
+        WriteStatusFile(USAGE_ERROR);
+        LOG(("NS_main: callback backup path truncated"));
+        output_finish();
+
+        
+        
+        EXIT_IF_SECOND_UPDATER_INSTANCE(updateLockFileHandle, 1);
         return 1;
       }
 
       
-      if (!sReplaceRequest) {
-        int len = NS_tstrlen(applyDirLongPath);
-        NS_tchar* s = callbackLongPath;
-        NS_tchar* d = gCallbackRelPath;
+      
+      if (!CopyFileW(argv[kCallbackIndex], gCallbackBackupPath, false)) {
+        DWORD copyFileError = GetLastError();
+        if (copyFileError == ERROR_ACCESS_DENIED) {
+          WriteStatusFile(WRITE_ERROR_ACCESS_DENIED);
+        } else {
+          WriteStatusFile(WRITE_ERROR_CALLBACK_APP);
+        }
+        LOG(("NS_main: failed to copy callback file " LOG_S
+             " into place at " LOG_S,
+             argv[kCallbackIndex], gCallbackBackupPath));
+        output_finish();
+        EXIT_IF_SECOND_UPDATER_INSTANCE(updateLockFileHandle, 1);
+        LaunchCallbackApp(argv[kCallbackWorkingDirIndex], argc - kCallbackIndex,
+                          argv + kCallbackIndex,
+                          sElevationType == ElevationType::ElevatedByMMS);
+        return 1;
+      }
+
+      
+      
+      
+      
+      const int max_retries = 10;
+      int retries = 1;
+      DWORD lastWriteError = 0;
+      do {
         
         
-        s += len;
-        if (*s == NS_T('\\')) {
-          ++s;
+        
+        callbackFile = CreateFileW(targetPath, DELETE | GENERIC_WRITE,
+                                   
+                                   FILE_SHARE_DELETE | FILE_SHARE_WRITE,
+                                   nullptr, OPEN_EXISTING, 0, nullptr);
+        if (callbackFile != INVALID_HANDLE_VALUE) {
+          break;
         }
 
-        
-        
-        do {
-          if (*s == NS_T('\\')) {
-            *d = NS_T('/');
-          } else {
-            *d = *s;
-          }
-          ++s;
-          ++d;
-        } while (*s);
-        *d = NS_T('\0');
-        ++d;
+        lastWriteError = GetLastError();
+        LOG(
+            ("NS_main: callback app file open attempt %d failed. "
+             "File: " LOG_S ". Last error: %lu",
+             retries, targetPath, lastWriteError));
 
-        const size_t callbackBackupPathBufSize =
-            sizeof(gCallbackBackupPath) / sizeof(gCallbackBackupPath[0]);
-        const int callbackBackupPathLen =
-            NS_tsnprintf(gCallbackBackupPath, callbackBackupPathBufSize,
-                         NS_T("%s" CALLBACK_BACKUP_EXT), argv[kCallbackIndex]);
+        Sleep(100);
+      } while (++retries <= max_retries);
 
-        if (callbackBackupPathLen < 0 ||
-            callbackBackupPathLen >=
-                static_cast<int>(callbackBackupPathBufSize)) {
-          WriteStatusFile(USAGE_ERROR);
-          LOG(("NS_main: callback backup path truncated"));
-          output_finish();
-
-          
-          
-          EXIT_IF_SECOND_UPDATER_INSTANCE(updateLockFileHandle, 1);
-          return 1;
-        }
+      
+      if (callbackFile == INVALID_HANDLE_VALUE) {
+        bool proceedWithoutExclusive = true;
 
         
-        
-        if (!CopyFileW(argv[kCallbackIndex], gCallbackBackupPath, false)) {
-          DWORD copyFileError = GetLastError();
-          if (copyFileError == ERROR_ACCESS_DENIED) {
+        if (lastWriteError != ERROR_SHARING_VIOLATION) {
+          LOG(
+              ("NS_main: callback app file in use, failed to exclusively open "
+               "executable file: " LOG_S,
+               argv[kCallbackIndex]));
+          if (lastWriteError == ERROR_ACCESS_DENIED) {
             WriteStatusFile(WRITE_ERROR_ACCESS_DENIED);
           } else {
             WriteStatusFile(WRITE_ERROR_CALLBACK_APP);
           }
-          LOG(("NS_main: failed to copy callback file " LOG_S
-               " into place at " LOG_S,
-               argv[kCallbackIndex], gCallbackBackupPath));
+
+          proceedWithoutExclusive = false;
+        }
+
+        
+        
+        
+        
+        if (lastWriteError == ERROR_SHARING_VIOLATION && sUpdateSilently) {
+          LOG(
+              ("NS_main: callback app file in use, failed to exclusively open "
+               "executable file from background task: " LOG_S,
+               argv[kCallbackIndex]));
+          WriteStatusFile(BACKGROUND_TASK_SHARING_VIOLATION);
+
+          proceedWithoutExclusive = false;
+        }
+
+        if (!proceedWithoutExclusive) {
+          if (NS_tremove(gCallbackBackupPath) && errno != ENOENT) {
+            LOG(
+                ("NS_main: unable to remove backup of callback app file, "
+                 "path: " LOG_S,
+                 gCallbackBackupPath));
+          }
           output_finish();
           EXIT_IF_SECOND_UPDATER_INSTANCE(updateLockFileHandle, 1);
           LaunchCallbackApp(argv[kCallbackWorkingDirIndex],
@@ -4894,173 +4995,95 @@ int NS_main(int argc, NS_tchar** argv) {
           return 1;
         }
 
-        
-        
-        
-        
-        const int max_retries = 10;
-        int retries = 1;
-        DWORD lastWriteError = 0;
-        do {
-          
-          
-          
-          callbackFile = CreateFileW(targetPath, DELETE | GENERIC_WRITE,
-                                     
-                                     FILE_SHARE_DELETE | FILE_SHARE_WRITE,
-                                     nullptr, OPEN_EXISTING, 0, nullptr);
-          if (callbackFile != INVALID_HANDLE_VALUE) {
-            break;
-          }
-
-          lastWriteError = GetLastError();
-          LOG(
-              ("NS_main: callback app file open attempt %d failed. "
-               "File: " LOG_S ". Last error: %lu",
-               retries, targetPath, lastWriteError));
-
-          Sleep(100);
-        } while (++retries <= max_retries);
-
-        
-        if (callbackFile == INVALID_HANDLE_VALUE) {
-          bool proceedWithoutExclusive = true;
-
-          
-          if (lastWriteError != ERROR_SHARING_VIOLATION) {
-            LOG((
-                "NS_main: callback app file in use, failed to exclusively open "
-                "executable file: " LOG_S,
-                argv[kCallbackIndex]));
-            if (lastWriteError == ERROR_ACCESS_DENIED) {
-              WriteStatusFile(WRITE_ERROR_ACCESS_DENIED);
-            } else {
-              WriteStatusFile(WRITE_ERROR_CALLBACK_APP);
-            }
-
-            proceedWithoutExclusive = false;
-          }
-
-          
-          
-          
-          
-          if (lastWriteError == ERROR_SHARING_VIOLATION && sUpdateSilently) {
-            LOG((
-                "NS_main: callback app file in use, failed to exclusively open "
-                "executable file from background task: " LOG_S,
-                argv[kCallbackIndex]));
-            WriteStatusFile(BACKGROUND_TASK_SHARING_VIOLATION);
-
-            proceedWithoutExclusive = false;
-          }
-
-          if (!proceedWithoutExclusive) {
-            if (NS_tremove(gCallbackBackupPath) && errno != ENOENT) {
-              LOG(
-                  ("NS_main: unable to remove backup of callback app file, "
-                   "path: " LOG_S,
-                   gCallbackBackupPath));
-            }
-            output_finish();
-            EXIT_IF_SECOND_UPDATER_INSTANCE(updateLockFileHandle, 1);
-            LaunchCallbackApp(argv[kCallbackWorkingDirIndex],
-                              argc - kCallbackIndex, argv + kCallbackIndex,
-                              sElevationType == ElevationType::ElevatedByMMS);
-            return 1;
-          }
-
-          LOG(
-              ("NS_main: callback app file in use, continuing without "
-               "exclusive access for executable file: " LOG_S,
-               argv[kCallbackIndex]));
-        }
+        LOG(
+            ("NS_main: callback app file in use, continuing without "
+             "exclusive access for executable file: " LOG_S,
+             argv[kCallbackIndex]));
       }
     }
+  }
 
+  
+  
+  
+  if (!sStagedUpdate && !sReplaceRequest) {
     
     
     
-    if (!sStagedUpdate && !sReplaceRequest) {
-      
-      
-      
-      
-      
-      
-      
-      NS_tsnprintf(gDeleteDirPath,
-                   sizeof(gDeleteDirPath) / sizeof(gDeleteDirPath[0]),
-                   NS_T("%s/%s"), gWorkingDirPath, DELETE_DIR);
+    
+    
+    
+    
+    NS_tsnprintf(gDeleteDirPath,
+                 sizeof(gDeleteDirPath) / sizeof(gDeleteDirPath[0]),
+                 NS_T("%s/%s"), gWorkingDirPath, DELETE_DIR);
 
-      if (NS_taccess(gDeleteDirPath, F_OK)) {
-        NS_tmkdir(gDeleteDirPath, 0755);
-      }
+    if (NS_taccess(gDeleteDirPath, F_OK)) {
+      NS_tmkdir(gDeleteDirPath, 0755);
     }
+  }
 #endif 
 
-    
-    
-    
-    
-    Thread t;
-    if (t.Run(UpdateThreadFunc, nullptr) == 0) {
-      if (!sStagedUpdate && !sReplaceRequest && !sUpdateSilently
+  
+  
+  
+  
+  Thread t;
+  if (t.Run(UpdateThreadFunc, nullptr) == 0) {
+    if (!sStagedUpdate && !sReplaceRequest && !sUpdateSilently
 #ifdef XP_MACOSX
-          && !isElevationTypeElevated(sElevationType)
+        && !isElevationTypeElevated(sElevationType)
 #endif
-      ) {
-        ShowProgressUI();
-      }
+    ) {
+      ShowProgressUI();
     }
-    t.Join();
+  }
+  t.Join();
 
 #ifdef XP_WIN
-    if (argc > kCallbackIndex && !sReplaceRequest) {
-      if (callbackFile != INVALID_HANDLE_VALUE) {
-        CloseHandle(callbackFile);
-      }
-      
-      if (NS_tremove(gCallbackBackupPath) && errno != ENOENT) {
-        LOG(
-            ("NS_main: non-fatal error removing backup of callback app file, "
-             "path: " LOG_S,
-             gCallbackBackupPath));
-      }
+  if (argc > kCallbackIndex && !sReplaceRequest) {
+    if (callbackFile != INVALID_HANDLE_VALUE) {
+      CloseHandle(callbackFile);
     }
+    
+    if (NS_tremove(gCallbackBackupPath) && errno != ENOENT) {
+      LOG(
+          ("NS_main: non-fatal error removing backup of callback app file, "
+           "path: " LOG_S,
+           gCallbackBackupPath));
+    }
+  }
 
-    if (!sStagedUpdate && !sReplaceRequest && _wrmdir(gDeleteDirPath)) {
-      LOG(("NS_main: unable to remove directory: " LOG_S ", err: %d",
-           DELETE_DIR, errno));
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      if (MoveFileEx(gDeleteDirPath, nullptr, MOVEFILE_DELAY_UNTIL_REBOOT)) {
-        LOG(("NS_main: directory will be removed on OS reboot: " LOG_S,
-             DELETE_DIR));
-      } else {
-        LOG(
-            ("NS_main: failed to schedule OS reboot removal of "
-             "directory: " LOG_S,
-             DELETE_DIR));
-      }
+  if (!sStagedUpdate && !sReplaceRequest && _wrmdir(gDeleteDirPath)) {
+    LOG(("NS_main: unable to remove directory: " LOG_S ", err: %d", DELETE_DIR,
+         errno));
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    if (MoveFileEx(gDeleteDirPath, nullptr, MOVEFILE_DELAY_UNTIL_REBOOT)) {
+      LOG(("NS_main: directory will be removed on OS reboot: " LOG_S,
+           DELETE_DIR));
+    } else {
+      LOG(
+          ("NS_main: failed to schedule OS reboot removal of "
+           "directory: " LOG_S,
+           DELETE_DIR));
     }
+  }
 #endif 
-
-  }  
 
 #ifdef XP_MACOSX
   if (isElevationTypeElevated(sElevationType)) {
     SetGroupOwnershipAndPermissions(gInstallDirPath);
     freeArguments(argc, argv);
-    CleanupElevatedMacUpdate(false);
+    CleanupElevatedMacUpdate(!gSucceeded);
   } else if (IsOwnedByGroupAdmin(gInstallDirPath)) {
     
     
