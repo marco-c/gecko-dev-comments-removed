@@ -2428,7 +2428,22 @@ RefPtr<PrefetchMatchPromise> WindowGlobalParent::WaitForMatchingPrefetchRecord(
   
   
   
-  if (!HasPotentialPrefetchMatch(aURI)) {
+  bool hasPotentialRecord = false;
+  bool hasNonImmediatePotentialRecord = false;
+  nsTArray<PPrefetchRecordParent*> managed;
+  ManagedPPrefetchRecordParent(managed);
+  for (auto* p : managed) {
+    auto* rec = static_cast<PrefetchRecordParent*>(p);
+    if (rec->State() == PrefetchState::Ongoing &&
+        rec->IsExpectedToMatch(aURI)) {
+      hasPotentialRecord = true;
+      if (!rec->IsImmediate()) {
+        hasNonImmediatePotentialRecord = true;
+        break;
+      }
+    }
+  }
+  if (!hasPotentialRecord) {
     LOG_SPECRULES(
         ("WindowGlobalParent::WaitForMatchingPrefetchRecord: "
          "this=%p no potential records",
@@ -2440,15 +2455,18 @@ RefPtr<PrefetchMatchPromise> WindowGlobalParent::WaitForMatchingPrefetchRecord(
   
   
   
+  
+  uint32_t timeoutMs =
+      hasNonImmediatePotentialRecord
+          ? StaticPrefs::dom_speculation_rules_wait_timeout_non_immediate_ms()
+          : StaticPrefs::dom_speculation_rules_wait_timeout_immediate_ms();
   RefPtr<PrefetchMatchWaiter> waiter = PrefetchMatchWaiter::Create(
-      this, aURI,
-      TimeDuration::FromMilliseconds(
-          StaticPrefs::dom_speculation_rules_wait_timeout_ms()));
+      this, aURI, TimeDuration::FromMilliseconds(timeoutMs));
   mPrefetchWaiters.AppendElement(waiter);
   LOG_SPECRULES(
       ("WindowGlobalParent::WaitForMatchingPrefetchRecord: "
-       "this=%p registered waiter=%p",
-       this, waiter.get()));
+       "this=%p registered waiter=%p timeout=%ums",
+       this, waiter.get(), timeoutMs));
   return waiter->Promise();
 }
 

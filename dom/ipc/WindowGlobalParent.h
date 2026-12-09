@@ -502,9 +502,9 @@ class WindowGlobalParent final : public WindowContext,
   
   
   
+  
   RefPtr<PrefetchMatchPromise> WaitForMatchingPrefetchRecord(nsIURI* aURI);
 
-  
   
   
   

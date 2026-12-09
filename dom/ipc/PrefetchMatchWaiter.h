@@ -76,6 +76,10 @@ class PrefetchMatchWaiter final {
   RefPtr<WindowGlobalParent> mWGP;
   nsCOMPtr<nsIURI> mURI;
   nsCOMPtr<nsITimer> mTimer;
+  TimeStamp mStartTime;
+  
+  
+  bool mTimedOut = false;
   MozPromiseHolder<PrefetchMatchPromise> mPromiseHolder;
   
   
