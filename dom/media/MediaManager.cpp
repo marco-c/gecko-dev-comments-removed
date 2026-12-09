@@ -3260,20 +3260,6 @@ RefPtr<MediaManager::StreamPromise> MediaManager::GetUserMedia(
   if (isChrome) {
     flags += EnumerationFlag::ChromeCaller;
   }
-  if (privileged && videoType == MediaSourceEnum::Browser &&
-      c.mVideo.IsMediaTrackConstraints() &&
-      c.mVideo.GetAsMediaTrackConstraints().mDeviceId.WasPassed()) {
-    
-    
-    
-    
-    MOZ_ALWAYS_SUCCEEDS(mMediaThread->Dispatch(NS_NewRunnableFunction(
-        __func__, [self = RefPtr(this), this, videoType] {
-          if (mBackend) {
-            mBackend->InvalidateDesktopCaptureDeviceCache(videoType);
-          }
-        })));
-  }
   RefPtr<MediaManager> self = this;
   return EnumerateDevicesImpl(
              aWindow, CreateEnumerationParams(videoType, audioType, flags))
