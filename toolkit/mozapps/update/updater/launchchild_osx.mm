@@ -4,7 +4,6 @@
 
 #include <Cocoa/Cocoa.h>
 #include <CoreServices/CoreServices.h>
-#include <Security/Security.h>
 #include <crt_externs.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -14,16 +13,6 @@
 #include <sys/sysctl.h>
 #include <unistd.h>
 #include "readstrings.h"
-#include "updatecommon.h"
-#include "UpdaterCodeSigningRequirements.h"
-#import "UpdaterHelperProtocol.h"
-
-
-
-
-@interface NSXPCConnection (PrivateAuditToken)
-@property(nonatomic, readonly) audit_token_t auditToken;
-@end
 
 #define ARCH_PATH "/usr/bin/arch"
 #if defined(__x86_64__)
@@ -260,391 +249,218 @@ void LaunchMacPostProcess(const char* aAppBundle) {
   [task release];
 }
 
+id ConnectToUpdateServer() {
+  MacAutoreleasePool pool;
 
-
-
-static dispatch_semaphore_t gApplyUpdateSemaphore = nullptr;
-static NSXPCListener* gUpdaterHelperListener = nil;
-
-
-
-
-
-static bool gHasTakenRequest = false;
-
-
-
-static NSXPCConnection* gRequestConnection = nil;
-
-static dispatch_semaphore_t gClientDisconnectedSemaphore = nullptr;
-static NSObject* gConnectionLock = nil;
-static NSArray<NSString*>* gPendingUpdaterArguments = nil;
-static NSString* gPendingMARChannelID = nil;
-static void (^gApplyUpdateReplyBlock)(UpdaterHelperApplyResult) = nil;
-
-
-static const int64_t kApplyUpdateWaitSeconds = 60;
-
-
-static UpdaterHelperApplyResult gApplyUpdateResult =
-    UpdaterHelperApplyResultNotRecorded;
-
-bool DidHelperRecordStatus() {
-  return gApplyUpdateResult == UpdaterHelperApplyResultSucceeded ||
-         gApplyUpdateResult == UpdaterHelperApplyResultFailed;
-}
-
-
-bool DidWriteStatusFile();
-
-
-
-
-static bool ValidatePeerWithRequirement(audit_token_t aToken,
-                                        NSString* aRequirementStr) {
-  if (!aRequirementStr.length) {
-    return false;
-  }
-  NSData* tokenData = [NSData dataWithBytes:&aToken length:sizeof(aToken)];
-  NSDictionary* attrs =
-      @{(__bridge NSString*)kSecGuestAttributeAudit : tokenData};
-  SecCodeRef code = nullptr;
-  if (SecCodeCopyGuestWithAttributes(nullptr, (__bridge CFDictionaryRef)attrs,
-                                     kSecCSDefaultFlags,
-                                     &code) != errSecSuccess ||
-      !code) {
-    return false;
-  }
-  SecRequirementRef req = nullptr;
-  bool ok = false;
-  if (SecRequirementCreateWithString((__bridge CFStringRef)aRequirementStr,
-                                     kSecCSDefaultFlags,
-                                     &req) == errSecSuccess &&
-      req) {
-    ok = (SecCodeCheckValidityWithErrors(code, kSecCSDefaultFlags, req,
-                                         nullptr) == errSecSuccess);
-    CFRelease(req);
-  }
-  if (ok) {
-    
-    ok = false;
-    CFDictionaryRef info = nullptr;
-    if (SecCodeCopySigningInformation(code, kSecCSDynamicInformation, &info) ==
-            errSecSuccess &&
-        info) {
-      NSNumber* status = ((
-          __bridge NSDictionary*)info)[(__bridge NSString*)kSecCodeInfoStatus];
-      ok = (status.unsignedIntValue &
-            (kSecCodeStatusHard | kSecCodeStatusKill)) ==
-           (kSecCodeStatusHard | kSecCodeStatusKill);
-      CFRelease(info);
-    }
-  }
-  CFRelease(code);
-  return ok;
-}
-
-@interface UpdaterHelperListenerDelegate
-    : NSObject <NSXPCListenerDelegate, UpdaterHelperProtocol>
-@end
-
-@implementation UpdaterHelperListenerDelegate
-
-- (BOOL)listener:(NSXPCListener*)listener
-    shouldAcceptNewConnection:(NSXPCConnection*)aConn {
-  
-  
-  
-  
-  
-  
-  
-  
-  bool hasAuditToken = [aConn respondsToSelector:@selector(auditToken)];
-  if (hasAuditToken &&
-      !ValidatePeerWithRequirement(
-          aConn.auditToken,
-          @MOZ_UPDATER_SMPRIVILEGEDEXECUTABLE_REQUIREMENT_STR)) {
-    LogToOS(NS_T("Updater helper rejecting connection from unauthorized "
-                 "client."));
-    return NO;
-  }
-  if (@available(macOS 13.0, *)) {
-    [aConn setCodeSigningRequirement:
-               @MOZ_UPDATER_SMPRIVILEGEDEXECUTABLE_REQUIREMENT_STR];
-  } else if (!hasAuditToken) {
-    LogToOS(NS_T("Updater helper rejecting connection: unable to identify "
-                 "the connecting process."));
-    return NO;
-  }
-  
-  
-  
-  
-  
-  aConn.invalidationHandler = ^{
-    bool isRequestConnection = false;
-    bool shouldRemoveHelper = false;
-    @synchronized(gConnectionLock) {
-      if (gRequestConnection == aConn) {
-        gRequestConnection = nil;
-        isRequestConnection = true;
-      } else if (!gHasTakenRequest) {
-        
-        
-        gHasTakenRequest = true;
-        shouldRemoveHelper = true;
+  id updateServer = nil;
+  BOOL isConnected = NO;
+  int currTry = 0;
+  const int numRetries = 10;  
+                              
+  while (!isConnected && currTry < numRetries) {
+    @try {
+      updateServer = (id)[NSConnection
+          rootProxyForConnectionWithRegisteredName:@"org.mozilla.updater.server"
+                                              host:nil
+                                   usingNameServer:[NSSocketPortNameServer
+                                                       sharedInstance]];
+      if (!updateServer ||
+          ![updateServer respondsToSelector:@selector(abort)] ||
+          ![updateServer respondsToSelector:@selector(getArguments)] ||
+          ![updateServer respondsToSelector:@selector(shutdown)]) {
+        NSLog(@"Server doesn't exist or doesn't provide correct selectors.");
+        sleep(1);  
+        currTry++;
+      } else {
+        isConnected = YES;
       }
-    }
-    if (isRequestConnection) {
-      dispatch_semaphore_signal(gClientDisconnectedSemaphore);
-    }
-    if (shouldRemoveHelper) {
-      dispatch_semaphore_signal(gApplyUpdateSemaphore);
-    }
-  };
-  aConn.exportedInterface =
-      [NSXPCInterface interfaceWithProtocol:@protocol(UpdaterHelperProtocol)];
-  aConn.exportedObject = self;
-  [aConn resume];
-  return YES;
-}
-
-- (void)applyUpdate:(NSArray<NSString*>*)aArguments
-       marChannelID:(NSString*)aMARChannelID
-              reply:(void (^)(UpdaterHelperApplyResult))aReply {
-  bool isBusy;
-  @synchronized(gConnectionLock) {
-    isBusy = gHasTakenRequest;
-    if (!isBusy) {
-      gHasTakenRequest = true;
-      gRequestConnection = [NSXPCConnection currentConnection];
-      gPendingUpdaterArguments = [aArguments copy];
-      gPendingMARChannelID = [aMARChannelID copy];
-      gApplyUpdateReplyBlock = [aReply copy];
+    } @catch (NSException* e) {
+      NSLog(@"Encountered exception, retrying: %@: %@", e.name, e.reason);
+      sleep(1);  
+      currTry++;
     }
   }
-  if (isBusy) {
-    aReply(UpdaterHelperApplyResultBusy);
-    return;
+  if (!isConnected) {
+    NSLog(@"Failed to connect to update server after several retries.");
+    return nil;
   }
-  dispatch_semaphore_signal(gApplyUpdateSemaphore);
+  return updateServer;
 }
 
-- (void)removeHelperWithReply:(void (^)(void))aReply {
+void CleanupElevatedMacUpdate(bool aFailureOccurred) {
+  MacAutoreleasePool pool;
+
+  id updateServer = ConnectToUpdateServer();
+  if (updateServer) {
+    @try {
+      if (aFailureOccurred) {
+        [updateServer performSelector:@selector(abort)];
+      } else {
+        [updateServer performSelector:@selector(shutdown)];
+      }
+    } @catch (NSException* e) {
+    }
+  }
+
+  NSFileManager* manager = [NSFileManager defaultManager];
+  [manager
+      removeItemAtPath:@"/Library/PrivilegedHelperTools/org.mozilla.updater"
+                 error:nil];
+  [manager removeItemAtPath:@"/Library/LaunchDaemons/org.mozilla.updater.plist"
+                      error:nil];
+
   
   
-  
-  aReply();
+  LaunchTask(@"/bin/launchctl", @[ @"remove", @"org.mozilla.updater" ]);
 }
-
-@end
-
-
-[[noreturn]] void CleanupElevatedMacUpdate(bool aFailureOccurred);
 
 
 bool ObtainUpdaterArguments(int* aArgc, char*** aArgv,
                             MARChannelStringTable* aMARStrings) {
   MacAutoreleasePool pool;
 
-  gApplyUpdateSemaphore = dispatch_semaphore_create(0);
-  gClientDisconnectedSemaphore = dispatch_semaphore_create(0);
-  gConnectionLock = [[NSObject alloc] init];
-  UpdaterHelperListenerDelegate* delegate =
-      [[UpdaterHelperListenerDelegate alloc] init];
-  gUpdaterHelperListener = [[NSXPCListener alloc]
-      initWithMachServiceName:kUpdaterHelperMachServiceName];
-  gUpdaterHelperListener.delegate = delegate;
-  [gUpdaterHelperListener resume];
-
-  
-  
-  
-  if (dispatch_semaphore_wait(
-          gApplyUpdateSemaphore,
-          dispatch_time(DISPATCH_TIME_NOW,
-                        kApplyUpdateWaitSeconds * NSEC_PER_SEC)) != 0) {
-    @synchronized(gConnectionLock) {
-      
-      gHasTakenRequest = true;
-    }
-  }
-
-  NSArray<NSString*>* arguments;
-  @synchronized(gConnectionLock) {
-    arguments = gPendingUpdaterArguments;
-  }
-  if (!arguments) {
+  id updateServer = ConnectToUpdateServer();
+  if (!updateServer) {
+    
     CleanupElevatedMacUpdate(true);
+    return false;  
   }
 
-  *aArgc = (int)arguments.count;
-  char** tempArgv = (char**)malloc(sizeof(char*) * (*aArgc));
-  for (int i = 0; i < *aArgc; i++) {
-    const char* utf8Arg = arguments[i].UTF8String;
-    size_t argLen = strlen(utf8Arg) + 1;
-    tempArgv[i] = (char*)malloc(argLen);
-    memcpy(tempArgv[i], utf8Arg, argLen);
-  }
-  *aArgv = tempArgv;
+  @try {
+    NSArray* updaterArguments =
+        [updateServer performSelector:@selector(getArguments)];
+    *aArgc = [updaterArguments count];
+    char** tempArgv = (char**)malloc(sizeof(char*) * (*aArgc));
+    for (int i = 0; i < *aArgc; i++) {
+      int argLen = [[updaterArguments objectAtIndex:i] length] + 1;
+      tempArgv[i] = (char*)malloc(argLen);
+      strncpy(tempArgv[i], [[updaterArguments objectAtIndex:i] UTF8String],
+              argLen);
+    }
+    *aArgv = tempArgv;
 
-  NSString* channelID;
-  @synchronized(gConnectionLock) {
-    channelID = gPendingMARChannelID;
+    NSString* channelID =
+        [updateServer performSelector:@selector(getMARChannelID)];
+    const char* channelIDStr = [channelID UTF8String];
+    aMARStrings->MARChannelID =
+        std::make_unique<char[]>(strlen(channelIDStr) + 1);
+    strcpy(aMARStrings->MARChannelID.get(), channelIDStr);
+  } @catch (NSException* e) {
+    
+    CleanupElevatedMacUpdate(true);
+    return false;  
   }
-  const char* channelIDStr = channelID ? channelID.UTF8String : "";
-  aMARStrings->MARChannelID =
-      std::make_unique<char[]>(strlen(channelIDStr) + 1);
-  strcpy(aMARStrings->MARChannelID.get(), channelIDStr);
   return true;
 }
 
-void CleanupElevatedMacUpdate(bool aFailureOccurred) {
-  MacAutoreleasePool pool;
 
-  void (^reply)(UpdaterHelperApplyResult) = nil;
-  @synchronized(gConnectionLock) {
-    reply = gApplyUpdateReplyBlock;
-    gApplyUpdateReplyBlock = nil;
-  }
-  if (reply) {
-    
-    
-    if (!DidWriteStatusFile()) {
-      reply(UpdaterHelperApplyResultNotRecorded);
-    } else if (aFailureOccurred) {
-      reply(UpdaterHelperApplyResultFailed);
-    } else {
-      reply(UpdaterHelperApplyResultSucceeded);
-    }
-    [reply release];
-  }
 
-  
-  
-  
-  
-  
-  
-  bool clientConnected;
-  @synchronized(gConnectionLock) {
-    clientConnected = (gRequestConnection != nil);
-  }
-  if (clientConnected &&
-      dispatch_semaphore_wait(
-          gClientDisconnectedSemaphore,
-          dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) != 0) {
-    LogToOS(NS_T("Updater helper: timed out waiting for the client to "
-                 "disconnect after the applyUpdate reply."));
-  }
 
-  NSString* helperPath = [@"/Library/PrivilegedHelperTools/"
-      stringByAppendingString:kUpdaterHelperMachServiceName];
-  NSString* daemonPath =
-      [NSString stringWithFormat:@"/Library/LaunchDaemons/%@.plist",
-                                 kUpdaterHelperMachServiceName];
-  NSFileManager* manager = [NSFileManager defaultManager];
-  [manager removeItemAtPath:helperPath error:nil];
-  [manager removeItemAtPath:daemonPath error:nil];
 
-  
-  LaunchTask(@"/bin/launchctl", @[ @"remove", kUpdaterHelperMachServiceName ]);
-  exit(aFailureOccurred ? 1 : 0);
+
+
+@interface ElevatedUpdateServer : NSObject {
+  NSArray* mUpdaterArguments;
+  BOOL mShouldKeepRunning;
+  BOOL mAborted;
+  NSString* mMARChannelID;
 }
+- (id)initWithArgs:(NSArray*)aArgs marChannelID:(NSString*)aMARChannelID;
+- (BOOL)runServer;
+- (NSArray*)getArguments;
+- (NSString*)getMARChannelID;
+- (void)abort;
+- (BOOL)wasAborted;
+- (void)shutdown;
+- (BOOL)shouldKeepRunning;
+@end
 
+@implementation ElevatedUpdateServer
 
-
-static NSXPCConnection* CreateHelperConnection() {
-  NSXPCConnection* connection = [[NSXPCConnection alloc]
-      initWithMachServiceName:kUpdaterHelperMachServiceName
-                      options:NSXPCConnectionPrivileged];
-  if (!connection) {
+- (id)initWithArgs:(NSArray*)aArgs marChannelID:(NSString*)aMARChannelID {
+  self = [super init];
+  if (!self) {
     return nil;
   }
-  
-  
-  
-  
-  
-  
-  if (@available(macOS 13.0, *)) {
-    [connection setCodeSigningRequirement:
-                    @MOZ_UPDATER_SMPRIVILEGEDEXECUTABLE_REQUIREMENT_STR];
-  }
-  connection.remoteObjectInterface =
-      [NSXPCInterface interfaceWithProtocol:@protocol(UpdaterHelperProtocol)];
-  [connection resume];
-  return connection;
+  mUpdaterArguments = aArgs;
+  mMARChannelID = aMARChannelID;
+  mShouldKeepRunning = YES;
+  mAborted = NO;
+  return self;
 }
+
+- (BOOL)runServer {
+  NSPort* serverPort = [NSSocketPort port];
+  NSConnection* server = [NSConnection connectionWithReceivePort:serverPort
+                                                        sendPort:serverPort];
+  [server setRootObject:self];
+  if ([server registerName:@"org.mozilla.updater.server"
+            withNameServer:[NSSocketPortNameServer sharedInstance]] == NO) {
+    NSLog(@"Unable to register as DirectoryServer.");
+    NSLog(@"Is another copy running?");
+    return NO;
+  }
+
+  while ([self shouldKeepRunning] &&
+         [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                                  beforeDate:[NSDate distantFuture]]);
+  return ![self wasAborted];
+}
+
+- (NSArray*)getArguments {
+  return mUpdaterArguments;
+}
+
+
+
+
+
+
+
+
+
+
+
+- (NSString*)getMARChannelID {
+  return mMARChannelID;
+}
+
+- (void)abort {
+  mAborted = YES;
+  [self shutdown];
+}
+
+- (BOOL)wasAborted {
+  return mAborted;
+}
+
+- (void)shutdown {
+  mShouldKeepRunning = NO;
+}
+
+- (BOOL)shouldKeepRunning {
+  return mShouldKeepRunning;
+}
+
+@end
 
 bool ServeElevatedUpdate(int aArgc, const char** aArgv,
                          const char* aMARChannelID) {
   MacAutoreleasePool pool;
 
-  NSMutableArray<NSString*>* updaterArguments =
-      [NSMutableArray arrayWithCapacity:aArgc];
+  NSMutableArray* updaterArguments = [NSMutableArray arrayWithCapacity:aArgc];
   for (int i = 0; i < aArgc; i++) {
     [updaterArguments addObject:[NSString stringWithUTF8String:aArgv[i]]];
   }
-  NSString* channelID =
-      aMARChannelID ? [NSString stringWithUTF8String:aMARChannelID] : @"";
 
-  NSXPCConnection* connection = CreateHelperConnection();
-  if (!connection) {
-    return false;
-  }
+  NSString* channelID = [NSString stringWithUTF8String:aMARChannelID];
+  ElevatedUpdateServer* updater =
+      [[ElevatedUpdateServer alloc] initWithArgs:updaterArguments
+                                    marChannelID:channelID];
+  bool didSucceed = [updater runServer];
 
-  __block bool didSucceed = false;
-  
-  
-  
-  id<UpdaterHelperProtocol> proxy = [connection
-      synchronousRemoteObjectProxyWithErrorHandler:^(NSError* error) {
-        LogToOS([NSString stringWithFormat:@"Updater client XPC error: %@ %ld",
-                                           error.domain, (long)error.code]
-                    .UTF8String);
-      }];
-
-  [proxy applyUpdate:updaterArguments
-        marChannelID:channelID
-               reply:^(UpdaterHelperApplyResult aResult) {
-                 gApplyUpdateResult = aResult;
-                 didSucceed = (aResult == UpdaterHelperApplyResultSucceeded);
-               }];
-
-  [connection invalidate];
-  [connection release];
+  [updater release];
   return didSucceed;
-}
-
-void RemoveLeftoverHelper() {
-  MacAutoreleasePool pool;
-
-  NSXPCConnection* connection = CreateHelperConnection();
-  if (!connection) {
-    return;
-  }
-  
-  
-  
-  
-  dispatch_semaphore_t done = dispatch_semaphore_create(0);
-  id<UpdaterHelperProtocol> proxy =
-      [connection remoteObjectProxyWithErrorHandler:^(NSError*) {
-        dispatch_semaphore_signal(done);
-      }];
-  [proxy removeHelperWithReply:^{
-    LogToOS(NS_T("A leftover helper acknowledged the removal request"));
-    dispatch_semaphore_signal(done);
-  }];
-  if (dispatch_semaphore_wait(
-          done, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) != 0) {
-    LogToOS(NS_T("Timed out waiting for a leftover helper"));
-  }
-  [connection invalidate];
-  [connection release];
-  dispatch_release(done);
 }
 
 bool IsOwnedByGroupAdmin(const char* aAppBundle) {
