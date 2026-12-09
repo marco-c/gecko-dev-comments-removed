@@ -597,10 +597,9 @@ void ReflowInput::Init(nsPresContext* aPresContext,
 }
 
 static bool MightBeContainingBlockFor(nsIFrame* aMaybeContainingBlock,
-                                      nsIFrame* aFrame,
-                                      const nsStyleDisplay* aStyleDisplay) {
+                                      nsIFrame* aFrame) {
   
-  if (aFrame->IsAbsolutelyPositioned(aStyleDisplay) &&
+  if (aFrame->IsAbsolutelyPositioned() &&
       aMaybeContainingBlock == aFrame->GetParent()) {
     return true;
   }
@@ -614,8 +613,7 @@ void ReflowInput::InitCBReflowInput() {
   }
   
   
-  if (MightBeContainingBlockFor(mCBReflowInput->mFrame, mFrame,
-                                mStyleDisplay) &&
+  if (MightBeContainingBlockFor(mCBReflowInput->mFrame, mFrame) &&
       mCBReflowInput->mFrame == mFrame->GetContainingBlock(0, mStyleDisplay)) {
     
     
@@ -644,7 +642,7 @@ static bool IsQuirkContainingBlockHeight(const ReflowInput* rs,
     
     
     if (NS_UNCONSTRAINEDSIZE == rs->ComputedHeight()) {
-      if (!rs->mFrame->IsAbsolutelyPositioned(rs->mStyleDisplay)) {
+      if (!rs->mFrame->IsAbsolutelyPositioned()) {
         return false;
       }
     }
@@ -901,8 +899,7 @@ void ReflowInput::InitResizeFlags(nsPresContext* aPresContext,
   
   
   
-  if (dependsOnCBBSize && mCBReflowInput &&
-      !mFrame->IsAbsolutelyPositioned(mStyleDisplay)) {
+  if (dependsOnCBBSize && mCBReflowInput && !mFrame->IsAbsolutelyPositioned()) {
     const ReflowInput* rs = this;
     bool hitCBReflowInput = false;
     do {
@@ -1648,7 +1645,7 @@ void ReflowInput::InitAbsoluteConstraints(const ReflowInput* aCBReflowInput,
   NS_ASSERTION(!mFrame->IsTableFrame(),
                "InitAbsoluteConstraints should not be called on table frames");
   MOZ_ASSERT(
-      mFrame->IsAbsolutelyPositioned(mStyleDisplay),
+      mFrame->IsAbsolutelyPositioned(),
       "InitAbsoluteConstraints should be called on abspos or fixedpos frames!");
 
   const auto anchorResolutionParams =
@@ -1931,7 +1928,7 @@ static nscoord CalcQuirkContainingBlockHeight(
       
       if (ri->ComputedHeight() == NS_UNCONSTRAINEDSIZE ||
           ri->mFlags.mTreatBSizeAsIndefinite) {
-        if (ri->mFrame->IsAbsolutelyPositioned(ri->mStyleDisplay)) {
+        if (ri->mFrame->IsAbsolutelyPositioned()) {
           break;
         } else {
           continue;
@@ -2207,7 +2204,7 @@ void ReflowInput::InitConstraints(
       mComputedMinSize.SizeTo(mWritingMode, 0, 0);
       mComputedMaxSize.SizeTo(mWritingMode, NS_UNCONSTRAINEDSIZE,
                               NS_UNCONSTRAINEDSIZE);
-    } else if (mFrame->IsAbsolutelyPositioned(mStyleDisplay) &&
+    } else if (mFrame->IsAbsolutelyPositioned() &&
                
                
                !mFrame->GetPrevInFlow()) {
