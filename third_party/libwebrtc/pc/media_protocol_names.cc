@@ -54,9 +54,6 @@ const char kMediaProtocolUdpTlsSavp[] = "UDP/TLS/RTP/SAVP";
 const char kMediaProtocolTcpDtlsSavpf[] = "TCP/DTLS/RTP/SAVPF";
 const char kMediaProtocolTcpDtlsSavp[] = "TCP/DTLS/RTP/SAVP";
 
-const char kMediaProtocolTcpTlsSavpf[] = "TCP/TLS/RTP/SAVPF";
-const char kMediaProtocolTcpTlsSavp[] = "TCP/TLS/RTP/SAVP";
-
 }  
 
 bool IsDtlsSctp(absl::string_view protocol) {
@@ -97,9 +94,7 @@ bool IsDtlsRtp(absl::string_view protocol) {
   return protocol == kMediaProtocolDtlsSavpf ||
          protocol == kMediaProtocolTcpDtlsSavpf ||
          protocol == kMediaProtocolUdpTlsSavp ||
-         protocol == kMediaProtocolTcpDtlsSavp ||
-         protocol == kMediaProtocolTcpTlsSavpf ||
-         protocol == kMediaProtocolTcpTlsSavp;
+         protocol == kMediaProtocolTcpDtlsSavp;
 }
 
 bool IsPlainRtp(absl::string_view protocol) {
