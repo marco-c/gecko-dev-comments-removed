@@ -171,11 +171,7 @@ enum ConvolveMatrixAtts {
   ATT_CONVOLVE_MATRIX_PRESERVE_ALPHA,      
 };
 
-enum ConvolveMatrixEdgeMode {
-  EDGE_MODE_DUPLICATE = 0,
-  EDGE_MODE_WRAP,
-  EDGE_MODE_NONE
-};
+enum EdgeMode { EDGE_MODE_DUPLICATE = 0, EDGE_MODE_WRAP, EDGE_MODE_NONE };
 
 enum ConvolveMatrixInputs { IN_CONVOLVE_MATRIX_IN = 0 };
 
