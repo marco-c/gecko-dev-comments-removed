@@ -7,31 +7,37 @@
 
 #include "nsContainerFrame.h"
 
+static nscoord GetInlineIntrinsicISizeMarginBorderPadding(
+    const nsContainerFrame* aFrame, mozilla::Side aSide) {
+  const nsStyleMargin* const styleMargin = aFrame->StyleMargin();
+  const nsStyleBorder* const styleBorder = aFrame->StyleBorder();
+  const nsStylePadding* const stylePadding = aFrame->StylePadding();
+  const auto anchorResolutionParams = AnchorPosResolutionParams::From(aFrame);
+
+  const AnchorResolvedMargin margin =
+      styleMargin->GetMargin(aSide, anchorResolutionParams);
+  
+  nscoord mbp = std::max(stylePadding->mPadding.Get(aSide).Resolve(0), 0);
+  if (margin->IsLengthPercentage()) {
+    mbp += margin->AsLengthPercentage().Resolve(0);
+  } else {
+    MOZ_ASSERT(margin->IsAuto(), "Didn't resolve anchor functions first?");
+  }
+  return mbp + styleBorder->GetComputedBorderWidth(aSide);
+}
+
 template <typename ISizeData, typename F>
 void nsContainerFrame::DoInlineIntrinsicISize(ISizeData* aData,
                                               F& aHandleChildren) {
   using namespace mozilla;
 
-  auto GetMargin = [](const AnchorResolvedMargin& aCoord) -> nscoord {
-    if (!aCoord->IsLengthPercentage()) {
-      MOZ_ASSERT(aCoord->IsAuto(), "Didn't resolve anchor functions first?");
-      return 0;
-    }
-    return aCoord->AsLengthPercentage().Resolve(0);
-  };
-
   if (GetPrevInFlow()) {
     return;  
   }
 
-  WritingMode wm = GetWritingMode();
-  Side startSide = wm.PhysicalSideForInlineAxis(LogicalEdge::Start);
-  Side endSide = wm.PhysicalSideForInlineAxis(LogicalEdge::End);
-
-  const nsStylePadding* stylePadding = StylePadding();
-  const nsStyleBorder* styleBorder = StyleBorder();
-  const nsStyleMargin* styleMargin = StyleMargin();
-  const auto anchorResolutionParams = AnchorPosResolutionParams::From(this);
+  const WritingMode wm = GetWritingMode();
+  const Side startSide = wm.PhysicalSideForInlineAxis(LogicalEdge::Start);
+  const Side endSide = wm.PhysicalSideForInlineAxis(LogicalEdge::End);
 
   
   
@@ -42,30 +48,24 @@ void nsContainerFrame::DoInlineIntrinsicISize(ISizeData* aData,
   
   
   
-  nscoord clonePBM = 0;  
+  nscoord cloneMBP = 0;  
   const bool sliceBreak =
-      styleBorder->mBoxDecorationBreak == StyleBoxDecorationBreak::Slice;
+      StyleBorder()->mBoxDecorationBreak == StyleBoxDecorationBreak::Slice;
   if (!GetPrevContinuation() || MOZ_UNLIKELY(!sliceBreak)) {
-    nscoord startPBM =
-        
-        std::max(stylePadding->mPadding.Get(startSide).Resolve(0), 0) +
-        styleBorder->GetComputedBorderWidth(startSide) +
-        GetMargin(styleMargin->GetMargin(startSide, anchorResolutionParams));
+    const nscoord startMBP =
+        GetInlineIntrinsicISizeMarginBorderPadding(this, startSide);
     if (MOZ_LIKELY(sliceBreak)) {
-      aData->mCurrentLine += startPBM;
+      aData->mCurrentLine += startMBP;
     } else {
-      clonePBM = startPBM;
+      cloneMBP = startMBP;
     }
   }
 
-  nscoord endPBM =
-      
-      std::max(stylePadding->mPadding.Get(endSide).Resolve(0), 0) +
-      styleBorder->GetComputedBorderWidth(endSide) +
-      GetMargin(styleMargin->GetMargin(endSide, anchorResolutionParams));
+  const nscoord endMBP =
+      GetInlineIntrinsicISizeMarginBorderPadding(this, endSide);
   if (MOZ_UNLIKELY(!sliceBreak)) {
-    clonePBM += endPBM;
-    aData->mCurrentLine += clonePBM;
+    cloneMBP += endMBP;
+    aData->mCurrentLine += cloneMBP;
   }
 
   const LineListIterator* savedLine = aData->mLine;
@@ -75,7 +75,7 @@ void nsContainerFrame::DoInlineIntrinsicISize(ISizeData* aData,
   for (nsContainerFrame* nif = this; nif;
        nif = static_cast<nsContainerFrame*>(nif->GetNextInFlow())) {
     if (aData->mCurrentLine == 0) {
-      aData->mCurrentLine = clonePBM;
+      aData->mCurrentLine = cloneMBP;
     }
     aHandleChildren(nif, aData);
 
@@ -98,7 +98,7 @@ void nsContainerFrame::DoInlineIntrinsicISize(ISizeData* aData,
   
   
   if (MOZ_LIKELY(!lastInFlow->GetNextContinuation() && sliceBreak)) {
-    aData->mCurrentLine += endPBM;
+    aData->mCurrentLine += endMBP;
   }
 }
 
