@@ -213,6 +213,14 @@ DataTransfer::DataTransfer(nsISupports* aParent,
   
   
   AutoTArray<nsCString, std::size(kNonPlainTextExternalFormats)> typesArray;
+  
+  for (const auto& flavor : flavors) {
+    if (StringBeginsWith(flavor, nsLiteralCString(kWebCustomFormatPrefix))) {
+      MOZ_ASSERT(StaticPrefs::dom_clipboard_customFormatSupport_enabled());
+      typesArray.AppendElement(flavor);
+    }
+  }
+  
   for (const auto& format : kNonPlainTextExternalFormats) {
     if (flavors.Contains(format)) {
       typesArray.AppendElement(format);
@@ -360,7 +368,11 @@ DataTransfer::WaitForClipboardDataSnapshotAndCreate(
       MakeRefPtr<ClipboardGetDataSnapshotCallback>(
           doc->GetScopeObject(), nsIClipboard::kGlobalClipboard);
 
-  AutoTArray<nsCString, std::size(kNonPlainTextExternalFormats)> types;
+  AutoTArray<nsCString, std::size(kNonPlainTextExternalFormats) + 1> types;
+  if (StaticPrefs::dom_clipboard_customFormatSupport_enabled()) {
+    
+    types.AppendElement(kWebCustomFormatMapType);
+  }
   types.AppendElements(
       Span<const nsLiteralCString>(kNonPlainTextExternalFormats));
 
@@ -882,6 +894,7 @@ void DataTransfer::GetExternalClipboardFormats(const bool& aPlainTextOnly,
   
   for (const auto& flavor : flavors) {
     if (StringBeginsWith(flavor, nsLiteralCString(kWebCustomFormatPrefix))) {
+      MOZ_ASSERT(StaticPrefs::dom_clipboard_customFormatSupport_enabled());
       aResult.AppendElement(flavor);
     }
   }

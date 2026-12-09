@@ -60,15 +60,12 @@ add_task(async function test_data_from_page() {
   await writeCustomFormatFromPage(kSameOriginUrl, text);
 
   
-  
-  await testReadClipboardDataFromPage(kSameOriginUrl, text, false);
-  
-  
+  await testReadClipboardDataFromPage(kSameOriginUrl, text, true);
   await testReadClipboardDataFromExtensionContentScript(
     kSameOriginUrl,
     false,
     text,
-    false
+    true
   );
   await testReadClipboardDataFromExtensionContentScript(
     kSameOriginUrl,
@@ -99,15 +96,12 @@ add_task(async function test_data_from_extension_content_script() {
   await writeCustomFormatFromExtensionContentScript(kSameOriginUrl, text);
 
   
-  
-  await testReadClipboardDataFromPage(kSameOriginUrl, text, false);
-  
-  
+  await testReadClipboardDataFromPage(kSameOriginUrl, text, true);
   await testReadClipboardDataFromExtensionContentScript(
     kSameOriginUrl,
     false,
     text,
-    false
+    true
   );
   await testReadClipboardDataFromExtensionContentScript(
     kSameOriginUrl,
@@ -195,14 +189,12 @@ add_task(async function test_cross_origin_pref_enabled() {
 
   
   for (const url of [kSameOriginUrl, kCrossOriginUrl]) {
-    
-    await testReadClipboardDataFromPage(url, text, false);
-    
+    await testReadClipboardDataFromPage(url, text, true);
     await testReadClipboardDataFromExtensionContentScript(
       url,
       false,
       text,
-      false
+      true
     );
     await testReadClipboardDataFromExtensionContentScript(
       url,
