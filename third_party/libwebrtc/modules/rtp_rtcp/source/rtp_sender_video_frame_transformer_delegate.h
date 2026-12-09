@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "absl/base/nullability.h"
 #include "api/frame_transformer_interface.h"
 #include "api/scoped_refptr.h"
 #include "api/sequence_checker.h"
@@ -72,12 +73,25 @@ class RTPVideoFrameSenderInterface {
 
 class RTPSenderVideoFrameTransformerDelegate : public TransformedFrameCallback {
  public:
+  
+  
   RTPSenderVideoFrameTransformerDelegate(
       RTPVideoFrameSenderInterface* sender,
       scoped_refptr<FrameTransformerInterface> frame_transformer,
       uint32_t ssrc,
       std::string rid,
-      TaskQueueFactory* send_transport_queue,
+      TaskQueueBase* absl_nonnull send_queue);
+
+  
+  
+  
+  
+  RTPSenderVideoFrameTransformerDelegate(
+      RTPVideoFrameSenderInterface* sender,
+      scoped_refptr<FrameTransformerInterface> frame_transformer,
+      uint32_t ssrc,
+      std::string rid,
+      TaskQueueFactory* task_queue_factory,
       TaskQueueFactory::Priority transformation_queue_priority =
           TaskQueueFactory::Priority::kNormal);
 
@@ -123,8 +137,6 @@ class RTPSenderVideoFrameTransformerDelegate : public TransformedFrameCallback {
   ~RTPSenderVideoFrameTransformerDelegate() override = default;
 
  private:
-  void EnsureEncoderQueueCreated();
-
   mutable Mutex sender_lock_;
   RTPVideoFrameSenderInterface* sender_ RTC_GUARDED_BY(sender_lock_);
   scoped_refptr<FrameTransformerInterface> frame_transformer_;
@@ -132,7 +144,10 @@ class RTPSenderVideoFrameTransformerDelegate : public TransformedFrameCallback {
   const std::string rid_;
   
   
-  std::unique_ptr<TaskQueueBase, TaskQueueDeleter> transformation_queue_;
+  const std::unique_ptr<TaskQueueBase, TaskQueueDeleter>
+      owned_transformation_queue_;
+  
+  TaskQueueBase& transformation_queue_;
   bool short_circuit_ RTC_GUARDED_BY(sender_lock_) = false;
 };
 

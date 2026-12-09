@@ -23,6 +23,7 @@
 #include "api/frame_transformer_interface.h"
 #include "api/scoped_refptr.h"
 #include "api/sframe/sframe_types.h"
+#include "api/task_queue/task_queue_base.h"
 #include "api/task_queue/task_queue_factory.h"
 #include "api/transport/rtp/dependency_descriptor.h"
 #include "api/units/data_rate.h"
@@ -91,6 +92,13 @@ class RTPSenderVideo : public RTPVideoFrameSenderInterface {
     std::optional<int> red_payload_type;
     const FieldTrialsView* field_trials = nullptr;
     scoped_refptr<FrameTransformerInterface> frame_transformer;
+    
+    
+    TaskQueueBase* send_queue = nullptr;
+    
+    
+    
+    
     TaskQueueFactory* task_queue_factory = nullptr;
     bool raw_packetization = false;
     
