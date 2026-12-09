@@ -11,8 +11,8 @@ const { NodeHTTP2Server, HTTP3Server } = ChromeUtils.importESModule(
   "resource://testing-common/NodeServer.sys.mjs"
 );
 
-const { setTimeout } = ChromeUtils.importESModule(
-  "resource://gre/modules/Timer.sys.mjs"
+const { TestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/TestUtils.sys.mjs"
 );
 
 let h2Server;
@@ -130,26 +130,20 @@ function requestOnce(uri) {
   });
 }
 
-const MAX_POLL_RETRIES = 50;
-
-function waitMs(ms) {
-  
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-
-
-async function pollUntilH3(uri) {
-  for (let i = 0; i < MAX_POLL_RETRIES; i++) {
-    let { protocol, route } = await requestOnce(uri);
-    info(`follow-up #${i}: protocol=${protocol} route=${route}`);
-    if (protocol == "h3") {
-      Assert.equal(route, h3Route, "request routed over the alt-svc h3 route");
-      return true;
-    }
-    await waitMs(500);
-  }
-  return false;
+function h3MappingValidated() {
+  return new Promise(resolve => {
+    let dashboard = Cc["@mozilla.org/network/dashboard;1"].getService(
+      Ci.nsIDashboard
+    );
+    dashboard.requestAltSvcCache(data => {
+      resolve(
+        data.entries.some(
+          e =>
+            e.alpn == "h3" && e.alternatePort == h3Server.port() && e.validated
+        )
+      );
+    });
+  });
 }
 
 add_task(async function test_altsvc_validation_creates_reusable_h3() {
@@ -164,9 +158,23 @@ add_task(async function test_altsvc_validation_creates_reusable_h3() {
 
   
   
-  let usedH3 = await pollUntilH3(uri);
-  Assert.ok(
-    usedH3,
-    "a follow-up request reused the eagerly-validated h3 connection"
+  
+  
+  await TestUtils.waitForCondition(
+    h3MappingValidated,
+    "the Alt-Svc h3 mapping was validated",
+    100,
+    250
+  );
+
+  
+  
+  let followUp = await requestOnce(uri);
+  info(`follow-up: protocol=${followUp.protocol} route=${followUp.route}`);
+  Assert.equal(followUp.protocol, "h3", "follow-up request is served over h3");
+  Assert.equal(
+    followUp.route,
+    h3Route,
+    "follow-up request routed over the alt-svc h3 route"
   );
 });
