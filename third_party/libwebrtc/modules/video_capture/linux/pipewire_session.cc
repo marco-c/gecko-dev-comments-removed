@@ -478,15 +478,26 @@ void PipeWireSession::OnCoreDone(void* data, uint32_t id, int seq) {
     if (seq == that->sync_seq_) {
       RTC_LOG(LS_VERBOSE) << "Enumerating PipeWire camera devices complete.";
 
+      bool listed_cameras;
       {
-        
         webrtc::MutexLock lock(&that->nodes_lock_);
+        const size_t listed_before = that->nodes_.size();
+        
+        
+        for (PipeWireNode::PipeWireNodePtr& node : that->pending_nodes_)
+          that->nodes_.push_back(std::move(node));
+        that->pending_nodes_.clear();
+
+        
         std::erase_if(that->nodes_,
                       [](const PipeWireNode::PipeWireNodePtr& node) {
                         return node->capabilities().empty();
                       });
+        listed_cameras = that->nodes_.size() > listed_before;
       }
 
+      if (listed_cameras)
+        that->NotifyDeviceChange();
       that->Finish(VideoCaptureOptions::Status::SUCCESS);
     }
   }
@@ -504,10 +515,11 @@ void PipeWireSession::OnRegistryGlobal(void* data,
   webrtc::MutexLock lock(&that->nodes_lock_);
 
   
-  if (std::find_if(that->nodes_.begin(), that->nodes_.end(),
-                   [id](const PipeWireNode::PipeWireNodePtr& node) {
-                     return node->id() == id;
-                   }) != that->nodes_.end())
+  auto has_id = [id](const PipeWireNode::PipeWireNodePtr& node) {
+    return node->id() == id;
+  };
+  if (std::ranges::any_of(that->nodes_, has_id) ||
+      std::ranges::any_of(that->pending_nodes_, has_id))
     return;
 
   if (type != absl::string_view(PW_TYPE_INTERFACE_Node))
@@ -520,10 +532,8 @@ void PipeWireSession::OnRegistryGlobal(void* data,
   if (!node_role || strcmp(node_role, "Camera"))
     return;
 
-  that->nodes_.push_back(PipeWireNode::Create(that, id, props));
+  that->pending_nodes_.push_back(PipeWireNode::Create(that, id, props));
   that->PipeWireSync();
-
-  that->NotifyDeviceChange();
 }
 
 
@@ -531,9 +541,11 @@ void PipeWireSession::OnRegistryGlobalRemove(void* data, uint32_t id) {
   PipeWireSession* that = static_cast<PipeWireSession*>(data);
   webrtc::MutexLock lock(&that->nodes_lock_);
 
-  std::erase_if(that->nodes_, [id](const PipeWireNode::PipeWireNodePtr& node) {
+  auto has_id = [id](const PipeWireNode::PipeWireNodePtr& node) {
     return node->id() == id;
-  });
+  };
+  std::erase_if(that->nodes_, has_id);
+  std::erase_if(that->pending_nodes_, has_id);
 
   that->NotifyDeviceChange();
 }

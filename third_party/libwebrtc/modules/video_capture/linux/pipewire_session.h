@@ -197,6 +197,10 @@ class PipeWireSession : public webrtc::RefCountedNonVirtual<PipeWireSession> {
   
   webrtc::Mutex nodes_lock_;
   std::deque<PipeWireNode::PipeWireNodePtr> nodes_ RTC_GUARDED_BY(&nodes_lock_);
+  
+  
+  std::deque<PipeWireNode::PipeWireNodePtr> pending_nodes_
+      RTC_GUARDED_BY(&nodes_lock_);
   std::unique_ptr<CameraPortal> portal_;
   std::unique_ptr<CameraPortalNotifier> portal_notifier_;
 };
