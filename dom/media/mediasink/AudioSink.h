@@ -132,6 +132,12 @@ class AudioSink : private AudioStream::DataSource {
   
   
   
+  void DiscardPreSeekSamples();
+
+  
+  
+  
+  
   
   
   
@@ -163,7 +169,6 @@ class AudioSink : private AudioStream::DataSource {
   
   Atomic<bool> mErrored;
 
-  
   
   
   

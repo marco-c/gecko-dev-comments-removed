@@ -214,6 +214,7 @@ void AudioSink::ReenqueueUnplayedAudioDataIfNeeded() {
   
   
   mProcessedSPSCQueue->ResetConsumerThreadId();
+  DiscardPreSeekSamples();
 
   
   int sampleInRingbuffer = mProcessedSPSCQueue->AvailableRead();
@@ -427,21 +428,7 @@ TimeUnit AudioSink::GetEndTime() const {
   return std::min(mLastEndTime, played);
 }
 
-uint32_t AudioSink::PopFrames(AudioDataValue* aBuffer, uint32_t aFrames,
-                              bool aAudioThreadChanged) {
-  
-  
-  
-  
-  if (aAudioThreadChanged) {
-    mProcessedSPSCQueue->ResetConsumerThreadId();
-  }
-
-  
-  
-  
-  
-  
+void AudioSink::DiscardPreSeekSamples() {
   if (int64_t discardUntil = mDiscardUpToSampleCount;
       mTotalSamplesPopped < discardUntil) {
     
@@ -454,6 +441,18 @@ uint32_t AudioSink::PopFrames(AudioDataValue* aBuffer, uint32_t aFrames,
         "Dropping stale pre-seek audio: requested {}, dropped {} samples",
         toDrop, dropped);
   }
+}
+
+uint32_t AudioSink::PopFrames(AudioDataValue* aBuffer, uint32_t aFrames,
+                              bool aAudioThreadChanged) {
+  
+  
+  
+  
+  if (aAudioThreadChanged) {
+    mProcessedSPSCQueue->ResetConsumerThreadId();
+  }
+  DiscardPreSeekSamples();
 
   TRACE_COMMENT("AudioSink::PopFrames", "%u frames (ringbuffer: %u/%u)",
                 aFrames, SampleToFrame(mProcessedSPSCQueue->AvailableRead()),
