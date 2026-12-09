@@ -13,7 +13,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <atomic>
 #include <map>
 #include <memory>
 #include <optional>
@@ -31,7 +30,6 @@
 #include "api/rtp_sender_interface.h"
 #include "api/scoped_refptr.h"
 #include "api/sequence_checker.h"
-#include "api/task_queue/pending_task_safety_flag.h"
 #include "api/task_queue/task_queue_base.h"
 #include "api/units/data_rate.h"
 #include "api/units/time_delta.h"
@@ -75,8 +73,6 @@ struct PacingConfig {
   ~PacingConfig();
   FieldTrialParameter<TimeDelta> max_pacing_delay;
 };
-
-
 
 
 
@@ -172,8 +168,8 @@ class VideoSendStreamImpl : public webrtc::VideoSendStream,
   void OnVideoLayersAllocationUpdated(
       VideoLayersAllocation allocation) override;
 
-  
-  
+  std::vector<uint32_t> GetRtpTimestampOffsets() const override;
+
   
   EncodedImageCallback::Result OnEncodedImage(
       const EncodedImage& encoded_image,
@@ -223,7 +219,7 @@ class VideoSendStreamImpl : public webrtc::VideoSendStream,
   RepeatingTaskHandle check_encoder_activity_task_
       RTC_GUARDED_BY(thread_checker_);
 
-  std::atomic_bool activity_;
+  bool activity_ RTC_GUARDED_BY(thread_checker_) = false;
   bool timed_out_ RTC_GUARDED_BY(thread_checker_);
 
   BitrateAllocatorInterface* const bitrate_allocator_;
@@ -245,8 +241,6 @@ class VideoSendStreamImpl : public webrtc::VideoSendStream,
   
   std::vector<scoped_refptr<Resource>> adaptation_resources_
       RTC_GUARDED_BY(thread_checker_);
-
-  ScopedTaskSafety network_queue_safety_;
 };
 }  
 }  

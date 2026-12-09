@@ -46,6 +46,7 @@ class VideoStreamEncoderInterface {
  public:
   
   
+  
   class EncoderSink : public EncodedImageCallback {
    public:
     virtual void OnEncoderConfigurationChanged(
@@ -56,6 +57,11 @@ class VideoStreamEncoderInterface {
 
     virtual void OnVideoLayersAllocationUpdated(
         VideoLayersAllocation allocation) = 0;
+
+    
+    
+    
+    virtual std::vector<uint32_t> GetRtpTimestampOffsets() const { return {}; }
   };
 
   virtual ~VideoStreamEncoderInterface() = default;

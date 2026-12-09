@@ -32,7 +32,6 @@
 #include "api/rtp_sender_interface.h"
 #include "api/scoped_refptr.h"
 #include "api/sequence_checker.h"
-#include "api/task_queue/pending_task_safety_flag.h"
 #include "api/task_queue/task_queue_base.h"
 #include "api/task_queue/task_queue_factory.h"
 #include "api/units/data_rate.h"
@@ -680,15 +679,13 @@ void VideoSendStreamImpl::SignalEncoderTimedOut() {
 
 void VideoSendStreamImpl::OnVideoLayersAllocationUpdated(
     VideoLayersAllocation allocation) {
-  
-  
-  
-  RTC_DCHECK(!network_queue_->IsCurrent());
-  network_queue_->PostTask(SafeTask(
-      network_queue_safety_.flag(), [this, allocation = std::move(allocation)] {
-        RTC_DCHECK_RUN_ON(&thread_checker_);
-        rtp_video_sender_->OnVideoLayersAllocationUpdated(allocation);
-      }));
+  RTC_DCHECK_RUN_ON(&thread_checker_);
+  rtp_video_sender_->OnVideoLayersAllocationUpdated(allocation);
+}
+
+std::vector<uint32_t> VideoSendStreamImpl::GetRtpTimestampOffsets() const {
+  RTC_DCHECK_RUN_ON(&thread_checker_);
+  return rtp_timestamp_offsets_;
 }
 
 void VideoSendStreamImpl::SignalEncoderActive() {
@@ -720,129 +717,93 @@ void VideoSendStreamImpl::OnEncoderConfigurationChanged(
     bool is_svc,
     VideoEncoderConfig::ContentType content_type,
     int min_transmit_bitrate_bps) {
+  RTC_DCHECK_RUN_ON(&thread_checker_);
+  RTC_DCHECK_GE(config_.rtp.ssrcs.size(), streams.size());
+  TRACE_EVENT0("webrtc", "VideoSendStream::OnEncoderConfigurationChanged");
+
+  const VideoCodecType codec_type =
+      PayloadStringToCodecType(config_.rtp.payload_name);
+
+  const std::optional<DataRate> experimental_min_bitrate =
+      GetExperimentalMinVideoBitrate(env_.field_trials(), codec_type);
+  if (experimental_min_bitrate.has_value()) {
+    encoder_min_bitrate_ = *experimental_min_bitrate;
+  } else {
+    DataRate min_bitrate =
+        streams[0].min_bitrate_bps > 0
+            ? DataRate::BitsPerSec(streams[0].min_bitrate_bps)
+            : DataRate::Zero();
+    encoder_min_bitrate_ =
+        std::max(min_bitrate, GetDefaultMinVideoBitrate(codec_type));
+  }
+  double stream_bitrate_priority_sum = 0;
+  for (const auto& stream : streams) {
+    if (stream.bitrate_priority) {
+      RTC_DCHECK_GT(*stream.bitrate_priority, 0);
+      stream_bitrate_priority_sum += *stream.bitrate_priority;
+    }
+  }
+  RTC_DCHECK_GT(stream_bitrate_priority_sum, 0);
+  encoder_bitrate_priority_ = stream_bitrate_priority_sum;
+
   
-  RTC_DCHECK(!network_queue_->IsCurrent());
-  auto closure = [this, streams = std::move(streams), is_svc, content_type,
-                  min_transmit_bitrate_bps]() mutable {
-    RTC_DCHECK_GE(config_.rtp.ssrcs.size(), streams.size());
-    TRACE_EVENT0("webrtc", "VideoSendStream::OnEncoderConfigurationChanged");
-    RTC_DCHECK_RUN_ON(&thread_checker_);
+  
+  
+  encoder_max_bitrate_ = CalculateMaxBitrate(
+      streams, [](const VideoStream& s) { return s.active; },
+      [](const VideoStream& s) {
+        return s.max_bitrate_bps > 0 ? DataRate::BitsPerSec(s.max_bitrate_bps)
+                                     : DataRate::Zero();
+      },
+      configured_max_bitrate_);
 
-    const VideoCodecType codec_type =
-        PayloadStringToCodecType(config_.rtp.payload_name);
+  if (encoder_max_bitrate_.has_value()) {
+    encoder_max_bitrate_ =
+        std::max(encoder_min_bitrate_, *encoder_max_bitrate_);
+  }
 
-    const std::optional<DataRate> experimental_min_bitrate =
-        GetExperimentalMinVideoBitrate(env_.field_trials(), codec_type);
-    if (experimental_min_bitrate.has_value()) {
-      encoder_min_bitrate_ = *experimental_min_bitrate;
-    } else {
-      DataRate min_bitrate =
-          streams[0].min_bitrate_bps > 0
-              ? DataRate::BitsPerSec(streams[0].min_bitrate_bps)
-              : DataRate::Zero();
-      encoder_min_bitrate_ =
-          std::max(min_bitrate, GetDefaultMinVideoBitrate(codec_type));
-    }
-    double stream_bitrate_priority_sum = 0;
-    for (const auto& stream : streams) {
-      if (stream.bitrate_priority) {
-        RTC_DCHECK_GT(*stream.bitrate_priority, 0);
-        stream_bitrate_priority_sum += *stream.bitrate_priority;
-      }
-    }
-    RTC_DCHECK_GT(stream_bitrate_priority_sum, 0);
-    encoder_bitrate_priority_ = stream_bitrate_priority_sum;
+  
+  max_padding_bitrate_ = CalculateMaxPadBitrateBps(
+      streams, is_svc, content_type, min_transmit_bitrate_bps,
+      config_.suspend_below_min_bitrate, has_alr_probing_);
 
+  
+  for (size_t i = streams.size(); i < config_.rtp.ssrcs.size(); ++i) {
+    stats_proxy_.OnInactiveSsrc(config_.rtp.ssrcs[i]);
+  }
+
+  const size_t num_temporal_layers =
+      streams.back().num_temporal_layers.value_or(1);
+
+  rtp_video_sender_->SetEncodingData(streams[0].width, streams[0].height,
+                                     num_temporal_layers);
+
+  if (IsRunning()) {
     
     
-    
-    encoder_max_bitrate_ = CalculateMaxBitrate(
-        streams, [](const VideoStream& s) { return s.active; },
-        [](const VideoStream& s) {
-          return s.max_bitrate_bps > 0 ? DataRate::BitsPerSec(s.max_bitrate_bps)
-                                       : DataRate::Zero();
-        },
-        configured_max_bitrate_);
-
-    if (encoder_max_bitrate_.has_value()) {
-      encoder_max_bitrate_ =
-          std::max(encoder_min_bitrate_, *encoder_max_bitrate_);
-    }
-
-    
-    max_padding_bitrate_ = CalculateMaxPadBitrateBps(
-        streams, is_svc, content_type, min_transmit_bitrate_bps,
-        config_.suspend_below_min_bitrate, has_alr_probing_);
-
-    
-    for (size_t i = streams.size(); i < config_.rtp.ssrcs.size(); ++i) {
-      stats_proxy_.OnInactiveSsrc(config_.rtp.ssrcs[i]);
-    }
-
-    const size_t num_temporal_layers =
-        streams.back().num_temporal_layers.value_or(1);
-
-    rtp_video_sender_->SetEncodingData(streams[0].width, streams[0].height,
-                                       num_temporal_layers);
-
-    if (IsRunning()) {
-      
-      
-      bitrate_allocator_->AddObserver(this, GetAllocationConfig());
-    }
-  };
-
-  network_queue_->PostTask(
-      SafeTask(network_queue_safety_.flag(), std::move(closure)));
+    bitrate_allocator_->AddObserver(this, GetAllocationConfig());
+  }
 }
 
 EncodedImageCallback::Result VideoSendStreamImpl::OnEncodedImage(
     const EncodedImage& encoded_image,
     const CodecSpecificInfo* codec_specific_info) {
-  
-  
-  
-
+  RTC_DCHECK_RUN_ON(&thread_checker_);
   
   activity_ = true;
-  RTC_DCHECK(!network_queue_->IsCurrent());
 
-  size_t simulcast_index = encoded_image.SimulcastIndex().value_or(0);
-  if (simulcast_index >= rtp_timestamp_offsets_.size()) {
-    RTC_DCHECK_NOTREACHED();
-    return Result(Result::ERROR_SEND_FAILED);
+  if (disable_padding_) {
+    disable_padding_ = false;
+    
+    SignalEncoderActive();
   }
-  uint32_t frame_id =
-      encoded_image.RtpTimestamp() + rtp_timestamp_offsets_[simulcast_index];
-
-  
-  
-  
-  auto task_to_run_on_network =
-      [this, encoded_image,
-       codec_specific = codec_specific_info
-                            ? std::make_optional(*codec_specific_info)
-                            : std::nullopt]() {
-        RTC_DCHECK_RUN_ON(&thread_checker_);
-        if (disable_padding_) {
-          disable_padding_ = false;
-          
-          
-          SignalEncoderActive();
-        }
-        rtp_video_sender_->OnEncodedImage(
-            encoded_image, codec_specific ? &*codec_specific : nullptr);
-      };
-  network_queue_->PostTask(SafeTask(network_queue_safety_.flag(),
-                                    std::move(task_to_run_on_network)));
-
-  
-  return Result(Result::OK, frame_id);
+  return rtp_video_sender_->OnEncodedImage(encoded_image, codec_specific_info);
 }
 
 void VideoSendStreamImpl::OnFrameDropped(uint32_t rtp_timestamp,
                                          int spatial_id,
                                          bool is_end_of_temporal_unit) {
+  RTC_DCHECK_RUN_ON(&thread_checker_);
   activity_ = true;
 }
 
