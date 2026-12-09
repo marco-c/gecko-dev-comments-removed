@@ -118,6 +118,10 @@ async function openAITabTestWindow() {
       ["ui.prefersReducedMotion", 1],
     ],
   });
+  
+  _setRemoteClientForTesting({
+    get: async () => [...MOCK_RS_RECORDS, ...AITAB_GENERATION_RECORDS],
+  });
   const restoreSignIn = skipSignIn();
   const mockEngineManager = new MockEngineManager();
 
@@ -127,6 +131,7 @@ async function openAITabTestWindow() {
   } catch (error) {
     await mockEngineManager.cleanupMocks();
     restoreSignIn();
+    _setRemoteClientForTesting({ get: async () => MOCK_RS_RECORDS });
     await SpecialPowers.popPrefEnv();
     throw error;
   }
@@ -138,6 +143,7 @@ async function openAITabTestWindow() {
       await BrowserTestUtils.closeWindow(win);
       await mockEngineManager.cleanupMocks();
       restoreSignIn();
+      _setRemoteClientForTesting({ get: async () => MOCK_RS_RECORDS });
       await SpecialPowers.popPrefEnv();
     },
   };
@@ -195,9 +201,10 @@ async function selectAITabTestTab(tab) {
 
 
 
-function getTabConversation(tab) {
-  return tab.linkedBrowser.contentDocument?.querySelector("ai-window")
-    ?.conversation;
+function getAITabNotification(tab, value) {
+  return tab.documentGlobal.gBrowser
+    .getNotificationBox(tab.linkedBrowser)
+    .getNotificationWithValue(value);
 }
 
 
@@ -208,58 +215,20 @@ function getTabConversation(tab) {
 
 
 
-
-
-
-async function activateAndWaitForAITab(
-  win,
-  activate,
-  { expectCurrentChatUntouched = true } = {}
-) {
-  const selectedTab = win.gBrowser.selectedTab;
-  const tabOpened = BrowserTestUtils.waitForEvent(
-    win.gBrowser.tabContainer,
-    "TabOpen"
-  );
+async function activateAndWaitForAITabCreation(win, activate) {
+  const tab = win.gBrowser.selectedTab;
+  const tabCount = win.gBrowser.tabs.length;
   await activate();
-  const tab = (await tabOpened).target;
-
-  let conversation;
-  try {
-    
-    
-    await TestUtils.waitForCondition(
-      () => {
-        conversation = getTabConversation(tab);
-        return conversation?.messages.some(m => m.role === MESSAGE_ROLE.USER);
-      },
-      "Wait for the new tab's chat to submit its conversation",
-      100,
-      150
-    );
-  } catch (e) {
-    throw new Error(
-      `${e.message ?? e} | url=${tab.linkedBrowser.currentURI.spec}` +
-        ` conversation=${conversation?.id} messages=${conversation?.messageCount}`
-    );
-  }
-
-  Assert.equal(
-    tab.linkedBrowser.currentURI.spec,
-    AIWINDOW_URL,
-    "The new tab is a full page chat"
+  await TestUtils.waitForCondition(
+    () => getAITabNotification(tab, "aitab-creating"),
+    "Wait for the selected tab to show the creating infobar"
   );
-  Assert.equal(
-    win.gBrowser.selectedTab,
-    selectedTab,
-    "The new tab opened in the background"
+  Assert.equal(win.gBrowser.tabs.length, tabCount, "No tab opens");
+  Assert.equal(win.gBrowser.selectedTab, tab, "The tab stays selected");
+  Assert.ok(
+    !AIWindow.getActiveConversation(win)?.messageCount,
+    "The tab's chat is left alone"
   );
-  if (expectCurrentChatUntouched) {
-    Assert.ok(
-      !AIWindow.getActiveConversation(win)?.messageCount,
-      "The current tab's chat is left alone"
-    );
-  }
   return tab;
 }
 
@@ -272,30 +241,38 @@ async function activateAndWaitForAITab(
 
 
 
-
-async function assertAITabCreationPrompt(tab, urls, mockEngineManager) {
-  const l10n = new Localization(["preview/aiWindow.ftl"]);
-  const userMessages = getTabConversation(tab).messages.filter(
-    m => m.role === MESSAGE_ROLE.USER
+async function assertAITabCreatedFrom(tab, urls, mockEngineManager) {
+  const { AITabStore } = ChromeUtils.importESModule(
+    "moz-src:///browser/components/aiwindow/ui/modules/AITabStore.sys.mjs"
   );
-  Assert.equal(userMessages.length, 1, "The conversation has one user turn");
-  const prompt = await l10n.formatValue("ai-tab-create-page-prompt", {
-    tabCount: urls.length,
-  });
-  Assert.equal(
-    userMessages[0].content.body,
-    [prompt, ...urls].join("\n"),
-    "The user turn is the localized prompt followed by the tab URLs"
-  );
-  Assert.ok(
-    !userMessages[0].content.contextPageUrl,
-    "The user turn carries no page context besides the listed URLs"
-  );
-  const { request, respond } = await mockEngineManager.captureRequest({
-    purpose: "chat",
-  });
-  Assert.ok(request, "The submitted conversation requested a model response");
-  respond("Mock AI Tab reply.");
+  const create = sinon.spy(AITabStore, "create");
+  try {
+    const title = "Page from tabs";
+    await mockEngineManager.respondTo({
+      purpose: "aitab",
+      response: JSON.stringify(makeAITabSurface(title)),
+    });
+    const ready = await TestUtils.waitForCondition(
+      () => getAITabNotification(tab, "aitab-ready"),
+      "Wait for the tab to show the ready infobar"
+    );
+    Assert.ok(
+      !getAITabNotification(tab, "aitab-creating"),
+      "The creating infobar is gone"
+    );
+    Assert.deepEqual(
+      ready.messageL10nArgs,
+      { title },
+      "The ready infobar names the page"
+    );
+    Assert.deepEqual(
+      create.lastCall.args[0].context.urlsUsed.map(source => source.url),
+      urls,
+      "The page is built from the expected URLs, in order"
+    );
+  } finally {
+    create.restore();
+  }
 }
 
 
