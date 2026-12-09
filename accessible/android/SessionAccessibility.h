@@ -98,6 +98,11 @@ class SessionAccessibility final
   static void UnregisterAccessible(Accessible* aAccessible);
   static void UnregisterAll(PresShell* aPresShell);
 
+  
+  
+  
+  void RegisterExistingTopLevelDocs();
+
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(SessionAccessibility)
 
  private:
@@ -105,6 +110,15 @@ class SessionAccessibility final
 
   void PopulateNodeInfo(Accessible* aAccessible,
                         mozilla::jni::Object::Param aNodeInfo);
+
+  
+  
+  
+  void AssignVirtualViewID(Accessible* aAccessible);
+
+  
+  
+  int32_t GetOrAssignVirtualViewID(Accessible* aAccessible);
 
   void SetAttached(bool aAttached, already_AddRefed<Runnable> aRunnable);
 

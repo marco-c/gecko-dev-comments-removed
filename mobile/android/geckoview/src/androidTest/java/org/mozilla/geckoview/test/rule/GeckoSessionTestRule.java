@@ -2631,6 +2631,26 @@ public class GeckoSessionTestRule implements TestRule {
         });
   }
 
+  
+
+
+
+
+
+
+
+  public int waitForTopLevelRemoteAccessibleDoc(
+      final @NonNull GeckoSession session, final @NonNull String url) {
+    return ((Number)
+            webExtensionApiCall(
+                session,
+                "WaitForTopLevelRemoteAccessibleDoc",
+                args -> {
+                  args.put("url", url);
+                }))
+        .intValue();
+  }
+
   public boolean getActive(final @NonNull GeckoSession session) {
     return (Boolean) webExtensionApiCall(session, "GetActive", null);
   }

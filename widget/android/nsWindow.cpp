@@ -2041,6 +2041,12 @@ void GeckoViewSupport::AttachAccessibility(
       "GeckoViewSupport::AttachAccessibility",
       [sa = java::SessionAccessibility::NativeProvider::GlobalRef(
            sessionAccessibility)] { sa->SetAttached(true); });
+
+  
+  if (RefPtr<a11y::SessionAccessibility> sa =
+          mWindow->GetSessionAccessibility()) {
+    sa->RegisterExistingTopLevelDocs();
+  }
 }
 
 auto GeckoViewSupport::OnLoadRequest(mozilla::jni::String::Param aUri,
