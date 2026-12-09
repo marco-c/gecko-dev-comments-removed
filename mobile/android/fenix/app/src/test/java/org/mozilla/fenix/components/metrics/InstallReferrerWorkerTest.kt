@@ -11,6 +11,7 @@ import com.android.installreferrer.api.InstallReferrerClient
 import com.android.installreferrer.api.InstallReferrerStateListener
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
@@ -48,8 +49,8 @@ class InstallReferrerWorkerTest {
     @Test
     fun `WHEN retrieving minimum UTM params from setting THEN result should match`() {
         val settings = Settings(context)
-        val expected = UTMParams(source = "", medium = "", campaign = "", content = "", term = "")
-        val observed = UTMParams.fromSettings(settings)
+        val expected = UtmParams(source = "", medium = "", campaign = "", content = "", term = "")
+        val observed = UtmParams.fromSettings(settings)
 
         assertEquals(observed, expected)
         assertTrue(observed.isEmpty())
@@ -58,11 +59,11 @@ class InstallReferrerWorkerTest {
     @Test
     fun `WHEN retrieving maximum UTM params from setting THEN result should match`() {
         val expected =
-            UTMParams(source = "source", medium = "medium", campaign = "campaign", content = "content", term = "term")
+            UtmParams(source = "source", medium = "medium", campaign = "campaign", content = "content", term = "term")
         val settings = Settings(context)
 
         expected.intoSettings(settings)
-        val observed = UTMParams.fromSettings(settings)
+        val observed = UtmParams.fromSettings(settings)
 
         assertEquals(observed, expected)
 
@@ -72,11 +73,11 @@ class InstallReferrerWorkerTest {
     @Test
     fun `WHEN parsing referrer response with no UTM params from setting THEN UTM params in settings should set to empty strings`() {
         val settings = Settings(context)
-        val params = UTMParams.parseUTMParameters("")
+        val params = UtmParams.parseUTMParameters("")
         params.recordInstallReferrer(settings)
 
-        val expected = UTMParams(source = "", medium = "", campaign = "", content = "", term = "")
-        val observed = UTMParams.fromSettings(settings)
+        val expected = UtmParams(source = "", medium = "", campaign = "", content = "", term = "")
+        val observed = UtmParams.fromSettings(settings)
         assertEquals(observed, expected)
 
         assertNull(PlayStoreAttribution.source.testGetValue())
@@ -91,11 +92,11 @@ class InstallReferrerWorkerTest {
     @Test
     fun `WHEN parsing referrer response with partial UTM params from setting THEN UTM params in settings should match expected`() {
         val settings = Settings(context)
-        val params = UTMParams.parseUTMParameters("utm_campaign=CAMPAIGN")
+        val params = UtmParams.parseUTMParameters("utm_campaign=CAMPAIGN")
         params.recordInstallReferrer(settings)
 
-        val expected = UTMParams(source = "", medium = "", campaign = "CAMPAIGN", content = "", term = "")
-        val observed = UTMParams.fromSettings(settings)
+        val expected = UtmParams(source = "", medium = "", campaign = "CAMPAIGN", content = "", term = "")
+        val observed = UtmParams.fromSettings(settings)
         assertEquals(observed, expected)
 
         assertEquals("", PlayStoreAttribution.source.testGetValue())
@@ -111,14 +112,14 @@ class InstallReferrerWorkerTest {
     fun `WHEN parsing referrer response with full UTM params from setting THEN UTM params in settings should match expected`() {
         val settings = Settings(context)
         val params =
-            UTMParams.parseUTMParameters(
+            UtmParams.parseUTMParameters(
                 "utm_source=SOURCE&utm_medium=MEDIUM&utm_campaign=CAMPAIGN&utm_content=CONTENT&utm_term=TERM"
             )
         params.recordInstallReferrer(settings)
 
         val expected =
-            UTMParams(source = "SOURCE", medium = "MEDIUM", campaign = "CAMPAIGN", content = "CONTENT", term = "TERM")
-        val observed = UTMParams.fromSettings(settings)
+            UtmParams(source = "SOURCE", medium = "MEDIUM", campaign = "CAMPAIGN", content = "CONTENT", term = "TERM")
+        val observed = UtmParams.fromSettings(settings)
         assertEquals(expected, observed)
 
         assertEquals("SOURCE", PlayStoreAttribution.source.testGetValue())
@@ -139,7 +140,7 @@ class InstallReferrerWorkerTest {
     @Test
     fun `WHEN recording install referrer with no UTM params THEN Glean attribution is not updated`() {
         val settings = Settings(context)
-        val params = UTMParams.parseUTMParameters("")
+        val params = UtmParams.parseUTMParameters("")
         params.recordInstallReferrer(settings)
 
         assertNull(Glean.testGetAttribution().source)
@@ -186,7 +187,7 @@ class InstallReferrerWorkerTest {
 
     @Test
     fun `WHEN a referrer value contains an equals sign THEN it is preserved`() {
-        val params = UTMParams.parseInstallReferrer("k=val=ue&other=plain")
+        val params = UtmParams.parseInstallReferrer("k=val=ue&other=plain")
 
         assertEquals("val=ue", params["k"])
         assertEquals("plain", params["other"])
@@ -194,14 +195,14 @@ class InstallReferrerWorkerTest {
 
     @Test
     fun `WHEN a referrer carries a base64 padded value THEN the padding is preserved`() {
-        val params = UTMParams.parseInstallReferrer("""utm_content={"data":"abc=="}""")
+        val params = UtmParams.parseInstallReferrer("""utm_content={"data":"abc=="}""")
 
         assertEquals("""{"data":"abc=="}""", params["utm_content"])
     }
 
     @Test
     fun `WHEN a referrer segment is malformed THEN sibling params still parse`() {
-        val params = UTMParams.parseInstallReferrer("k1=v1&malformed&k2=v2")
+        val params = UtmParams.parseInstallReferrer("k1=v1&malformed&k2=v2")
 
         assertEquals("v1", params["k1"])
         assertEquals("v2", params["k2"])
@@ -210,12 +211,12 @@ class InstallReferrerWorkerTest {
 
     @Test
     fun `WHEN the referrer response is empty THEN an empty map is returned`() {
-        assertEquals(emptyMap<String, String>(), UTMParams.parseInstallReferrer(""))
+        assertEquals(emptyMap<String, String>(), UtmParams.parseInstallReferrer(""))
     }
 
     @Test
-    fun `WHEN utm_content contains an equals sign THEN it is preserved on UTMParams`() {
-        val utmParams = UTMParams.parseUTMParameters("utm_source=foo&utm_content=abc==")
+    fun `WHEN utm_content contains an equals sign THEN it is preserved on UtmParams`() {
+        val utmParams = UtmParams.parseUTMParameters("utm_source=foo&utm_content=abc==")
 
         assertEquals("foo", utmParams.source)
         assertEquals("abc==", utmParams.content)
@@ -224,11 +225,11 @@ class InstallReferrerWorkerTest {
     @Test
     fun `WHEN parsing referrer response with meta attribution THEN both UTM and Meta params should match expected`() {
         val utmParams =
-            UTMParams.parseUTMParameters(
+            UtmParams.parseUTMParameters(
                 """utm_content={"app":12345, "t":1234567890,"source":{"data":"DATA","nonce":"NONCE"}}"""
             )
         val expectedUtmParams =
-            UTMParams(
+            UtmParams(
                 source = "",
                 medium = "",
                 campaign = "",
@@ -334,7 +335,7 @@ class InstallReferrerWorkerTest {
     }
 
     @Test
-    fun `WHEN service disconnects THEN returns SERVICE_UNAVAILABLE with null response`() = runTest {
+    fun `WHEN service disconnects THEN returns SERVICE_UNAVAILABLE with null response and ends connection`() = runTest {
         val fakeClient = FakeInstallReferrerClient(simulateDisconnect = true)
 
         val (responseCode, referrerResponse) = InstallReferrerWorker.fetchInstallReferrer(fakeClient)
@@ -342,7 +343,7 @@ class InstallReferrerWorkerTest {
         assertEquals(InstallReferrerClient.InstallReferrerResponse.SERVICE_UNAVAILABLE, responseCode)
         assertNull(referrerResponse)
         assertTrue(fakeClient.connectionStarted)
-        assertFalse(fakeClient.connectionEnded)
+        assertTrue(fakeClient.connectionEnded)
     }
 
     @Test
@@ -403,6 +404,81 @@ class InstallReferrerWorkerTest {
         yield()
 
         assertTrue(fakeClient.connectionEnded)
+    }
+
+    @Test
+    fun `GIVEN client throws IllegalStateException WHEN setup finishes OK THEN returns SERVICE_UNAVAILABLE with null response and ends connection`() =
+        runTest {
+            val fakeClient =
+                FakeInstallReferrerClient(
+                    responseCode = InstallReferrerClient.InstallReferrerResponse.OK,
+                    throwIllegalStateException = true,
+                )
+
+            val (responseCode, referrerResponse) = InstallReferrerWorker.fetchInstallReferrer(fakeClient)
+
+            assertEquals(InstallReferrerClient.InstallReferrerResponse.SERVICE_UNAVAILABLE, responseCode)
+            assertNull(referrerResponse)
+            assertTrue(fakeClient.connectionEnded)
+        }
+
+    @Test
+    fun `GIVEN the coroutine was cancelled WHEN setup finishes afterwards THEN getInstallReferrer is not called`() =
+        runTest {
+            val fakeClient =
+                FakeInstallReferrerClient(
+                    responseCode = InstallReferrerClient.InstallReferrerResponse.OK,
+                    throwIllegalStateException = true,
+                    delayCallback = true,
+                )
+
+            val job =
+                launch(start = CoroutineStart.UNDISPATCHED) { InstallReferrerWorker.fetchInstallReferrer(fakeClient) }
+            job.cancel()
+            job.join()
+
+            fakeClient.fireSetupFinished()
+
+            assertFalse(fakeClient.getInstallReferrerCalled)
+        }
+
+    @Test
+    fun `GIVEN setup already finished WHEN service disconnects afterwards THEN the original result is kept`() =
+        runTest {
+            val fakeClient =
+                FakeInstallReferrerClient(
+                    responseCode = InstallReferrerClient.InstallReferrerResponse.OK,
+                    referrerResponse = "test",
+                    delayCallback = true,
+                )
+
+            val result =
+                async(start = CoroutineStart.UNDISPATCHED) { InstallReferrerWorker.fetchInstallReferrer(fakeClient) }
+            fakeClient.fireSetupFinished()
+            fakeClient.fireServiceDisconnected()
+
+            assertEquals(Pair(InstallReferrerClient.InstallReferrerResponse.OK, "test"), result.await())
+        }
+
+    @Test
+    fun `GIVEN service disconnected WHEN setup finishes again after a rebind THEN the connection is ended`() = runTest {
+        val fakeClient =
+            FakeInstallReferrerClient(
+                responseCode = InstallReferrerClient.InstallReferrerResponse.OK,
+                referrerResponse = "test",
+                delayCallback = true,
+            )
+
+        val result =
+            async(start = CoroutineStart.UNDISPATCHED) { InstallReferrerWorker.fetchInstallReferrer(fakeClient) }
+        fakeClient.fireServiceDisconnected()
+        fakeClient.connectionEnded = false
+
+        fakeClient.fireSetupFinished()
+
+        assertEquals(Pair(InstallReferrerClient.InstallReferrerResponse.SERVICE_UNAVAILABLE, null), result.await())
+        assertTrue(fakeClient.connectionEnded)
+        assertFalse(fakeClient.getInstallReferrerCalled)
     }
 
     @Test
@@ -776,7 +852,7 @@ class InstallReferrerWorkerTest {
         )
 
         job.join()
-        assertTrue(UTMParams.fromSettings(settings).isEmpty())
+        assertTrue(UtmParams.fromSettings(settings).isEmpty())
     }
 
     @Test
@@ -901,11 +977,21 @@ private class FakeInstallReferrerClient(
     private val simulateDisconnect: Boolean = false,
     private val throwRemoteException: Boolean = false,
     private val throwSecurityException: Boolean = false,
+    private val throwIllegalStateException: Boolean = false,
     private val delayCallback: Boolean = false,
 ) : InstallReferrerClientWrapper {
     var connectionStarted = false
     var connectionEnded = false
+    var getInstallReferrerCalled = false
     private var storedListener: InstallReferrerStateListener? = null
+
+    fun fireSetupFinished() {
+        storedListener?.onInstallReferrerSetupFinished(responseCode)
+    }
+
+    fun fireServiceDisconnected() {
+        storedListener?.onInstallReferrerServiceDisconnected()
+    }
 
     override fun startConnection(listener: InstallReferrerStateListener) {
         connectionStarted = true
@@ -921,6 +1007,10 @@ private class FakeInstallReferrerClient(
     }
 
     override fun getInstallReferrer(): String? {
+        getInstallReferrerCalled = true
+        if (throwIllegalStateException) {
+            throw IllegalStateException("Service not connected. Please start a connection before using the service.")
+        }
         if (throwRemoteException) {
             throw android.os.RemoteException("Test remote exception")
         }

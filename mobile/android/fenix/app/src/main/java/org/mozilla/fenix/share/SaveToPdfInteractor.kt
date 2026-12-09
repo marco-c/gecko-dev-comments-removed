@@ -4,18 +4,18 @@
 
 package org.mozilla.fenix.share
 
-/**
- * Callbacks for possible user interactions on the [SaveToPDFItem]
- */
-interface SaveToPDFInteractor {
+/** Callbacks for possible user interactions on the [SaveToPDFItem] */
+interface SaveToPdfInteractor {
     /**
      * Generates a PDF from the given [tabId].
+     *
      * @param tabId The ID of the tab to save as PDF.
      */
     fun onSaveToPDF(tabId: String?)
 
     /**
      * Prints from the given [tabId].
+     *
      * @param tabId The ID of the tab to print.
      */
     fun onPrint(tabId: String?)

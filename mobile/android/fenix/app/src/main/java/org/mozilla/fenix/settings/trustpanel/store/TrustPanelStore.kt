@@ -130,7 +130,7 @@ private fun reducer(state: TrustPanelState, action: TrustPanelAction): TrustPane
         is TrustPanelAction.UpdateTrackersBlocked,
         is TrustPanelAction.TogglePermission,
         is TrustPanelAction.UpdateAutoplayValue,
-        is TrustPanelAction.RequestQWAC -> state
+        is TrustPanelAction.RequestQwac -> state
 
         is TrustPanelAction.UpdateIPProtectionMenuState -> state.copy(ipProtectionMenuState = action.state)
 
@@ -151,7 +151,26 @@ private fun reducer(state: TrustPanelState, action: TrustPanelAction): TrustPane
         is TrustPanelAction.UpdateNumberOfTrackersBlocked ->
             state.copy(numberOfTrackersBlocked = action.newNumberOfTrackersBlocked)
         is TrustPanelAction.UpdateSitePermissions -> state.copy(sitePermissions = action.sitePermissions)
-        is TrustPanelAction.UpdateQWAC -> state.copy(websiteInfoState = state.websiteInfoState.copy(qwac = action.qwac))
+        is TrustPanelAction.UpdateQwac ->
+            if (action.forCertificate == state.websiteInfoState.certificate) {
+                state.copy(websiteInfoState = state.websiteInfoState.copy(qwac = action.qwac))
+            } else {
+                state
+            }
+        is TrustPanelAction.UpdateSecurityInfo -> {
+            val websiteInfoState = state.websiteInfoState
+            // A QWAC only applies to the certificate it was determined for, so drop it when the certificate changes.
+            // TrustPanelMiddleware then requests the QWAC status of the new certificate.
+            val isSameCertificate = action.certificate == websiteInfoState.certificate
+            state.copy(
+                websiteInfoState =
+                    websiteInfoState.copy(
+                        isSecured = action.isSecured,
+                        certificate = action.certificate,
+                        qwac = websiteInfoState.qwac.takeIf { isSameCertificate },
+                    )
+            )
+        }
     }
 }
 

@@ -14,6 +14,7 @@ import com.android.installreferrer.api.InstallReferrerStateListener
 import java.io.UnsupportedEncodingException
 import java.net.URLDecoder
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import mozilla.components.support.base.log.logger.Logger
 import mozilla.telemetry.glean.Glean
@@ -32,7 +33,7 @@ import org.mozilla.fenix.utils.Settings
  * A WorkManager Worker that handles retrying install referrer attribution requests. This worker uses exponential
  * backoff for retries.
  *
- * The [UTMParams] and/or [MetaParams] are derived from the install referrer URL and stored in settings.
+ * The [UtmParams] and/or [MetaParams] are derived from the install referrer URL and stored in settings.
  *
  * @param context The application context.
  * @param workerParameters Setup parameters for a [CoroutineWorker].
@@ -78,7 +79,7 @@ class InstallReferrerWorker(
         settings: Settings,
     ) {
         if (!installReferrerResponse.isNullOrBlank()) {
-            var utmParams = UTMParams.parseUTMParameters(installReferrerResponse)
+            var utmParams = UtmParams.parseUTMParameters(installReferrerResponse)
 
             // A referral code must not reach attribution data, so it is pulled out and reported on
             // its own ping before anything else consumes utm_content. See bug 2062793.
@@ -161,17 +162,31 @@ class InstallReferrerWorker(
         private fun createReferrerStateListener(
             timerId: GleanTimerId,
             referrerClient: InstallReferrerClientWrapper,
-            continuation: kotlin.coroutines.Continuation<Pair<Int, String?>>,
+            continuation: CancellableContinuation<Pair<Int, String?>>,
         ) =
             object : InstallReferrerStateListener {
                 override fun onInstallReferrerSetupFinished(responseCode: Int) {
                     PlayStoreAttribution.attributionTime.stopAndAccumulate(timerId)
-                    val referrerResponse = getReferrerResponseIfOk(responseCode, referrerClient)
+                    if (!continuation.isActive) {
+                        safelyEndConnection(referrerClient)
+                        return
+                    }
+                    val result =
+                        try {
+                            Pair(responseCode, getReferrerResponseIfOk(responseCode, referrerClient))
+                        } catch (e: IllegalStateException) {
+                            logger.error("Install referrer client not ready", e)
+                            Pair(InstallReferrerClient.InstallReferrerResponse.SERVICE_UNAVAILABLE, null)
+                        }
                     safelyEndConnection(referrerClient)
-                    continuation.resume(Pair(responseCode, referrerResponse))
+                    continuation.resume(result)
                 }
 
                 override fun onInstallReferrerServiceDisconnected() {
+                    safelyEndConnection(referrerClient)
+                    if (!continuation.isActive) {
+                        return
+                    }
                     continuation.resume(
                         Pair(
                             InstallReferrerClient.InstallReferrerResponse.SERVICE_UNAVAILABLE,
@@ -223,7 +238,7 @@ class InstallReferrerWorker(
  *   call-to-action links within the same email message, you can use utm_content and set different values for each so
  *   you can tell which version is more effective.
  */
-data class UTMParams(
+data class UtmParams(
     val source: String,
     val medium: String,
     val campaign: String,
@@ -252,10 +267,10 @@ data class UTMParams(
             return params
         }
 
-        /** Extract the [UTMParams] from the install referrer response. */
-        fun parseUTMParameters(installReferrerResponse: String): UTMParams {
+        /** Extract the [UtmParams] from the install referrer response. */
+        fun parseUTMParameters(installReferrerResponse: String): UtmParams {
             val utmParams = parseInstallReferrer(installReferrerResponse)
-            return UTMParams(
+            return UtmParams(
                 source = utmParams[UTM_SOURCE] ?: "",
                 medium = utmParams[UTM_MEDIUM] ?: "",
                 campaign = utmParams[UTM_CAMPAIGN] ?: "",
@@ -265,9 +280,9 @@ data class UTMParams(
         }
 
         /** Derive the set of UTM parameters stored in Settings. */
-        fun fromSettings(settings: Settings): UTMParams =
+        fun fromSettings(settings: Settings): UtmParams =
             with(settings) {
-                UTMParams(
+                UtmParams(
                     source = utmSource,
                     medium = utmMedium,
                     campaign = utmCampaign,
