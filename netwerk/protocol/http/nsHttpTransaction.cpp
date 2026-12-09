@@ -24,6 +24,7 @@
 #include "mozilla/glean/NetwerkProtocolHttpMetrics.h"
 #include "mozilla/net/SSLTokensCache.h"
 #include "nsCRT.h"
+#include "nsCharSeparatedTokenizer.h"
 #include "nsComponentManagerUtils.h"  
 #include "nsHttpBasicAuth.h"
 #include "nsHttpChannel.h"
@@ -2624,6 +2625,21 @@ bool nsHttpTransaction::HandleWebTransportResponse(uint16_t aStatus) {
   return true;
 }
 
+static bool IsChunkedFinalCoding(const nsHttpResponseHead* aHead) {
+  nsAutoCString te;
+  if (NS_FAILED(aHead->GetHeader(nsHttp::Transfer_Encoding, te))) {
+    return false;
+  }
+  nsAutoCString last;
+  for (const nsACString& coding :
+       nsCCharSeparatedTokenizer(te, ',').ToRange()) {
+    if (!coding.IsEmpty()) {
+      last = coding;
+    }
+  }
+  return last.LowerCaseEqualsLiteral("chunked");
+}
+
 nsresult nsHttpTransaction::HandleContentStart() {
   LOG(("nsHttpTransaction::HandleContentStart [this=%p]\n", this));
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
@@ -2831,6 +2847,12 @@ nsresult nsHttpTransaction::HandleContentStart() {
                     : nsHttpChunkedDecoder::Connection::Direct,
             requireCRLF);
         LOG(("nsHttpTransaction %p chunked decoder created\n", this));
+        
+        
+        if (!IsChunkedFinalCoding(mResponseHead) && mConnection) {
+          LOG(("nsHttpTransaction %p chunked is not the final coding\n", this));
+          mConnection->DontReuse();
+        }
         
         if (mContentLength != int64_t(-1)) {
           LOG(("nsHttpTransaction %p chunked with C-L ignores C-L\n", this));
