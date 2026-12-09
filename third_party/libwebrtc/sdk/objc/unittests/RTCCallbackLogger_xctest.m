@@ -12,6 +12,11 @@
 
 #import <XCTest/XCTest.h>
 
+
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
 @interface RTCCallbackLoggerTests : XCTestCase
 
 @property(nonatomic, strong) RTC_OBJC_TYPE(RTCCallbackLogger) * logger;
@@ -259,3 +264,5 @@
 }
 
 @end
+
+#pragma clang diagnostic pop

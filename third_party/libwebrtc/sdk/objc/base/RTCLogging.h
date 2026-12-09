@@ -27,6 +27,10 @@ RTC_EXTERN void RTCLogEx(RTCLoggingSeverity severity, NSString* log_string);
 
 
 
+
+
+RTC_OBJC_DEPRECATED(
+    "Use RTCInitializeLogging() with RTCLoggingConfig.debugSeverity instead.")
 RTC_EXTERN void RTCSetMinDebugLogLevel(RTCLoggingSeverity severity);
 
 

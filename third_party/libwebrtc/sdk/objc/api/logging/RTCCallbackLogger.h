@@ -21,6 +21,10 @@ typedef void (^RTCCallbackLoggerMessageAndSeverityHandler)(
 
 
 
+
+
+
+
 RTC_OBJC_EXPORT
 @interface RTC_OBJC_TYPE (RTCCallbackLogger) : NSObject
 
@@ -30,9 +34,13 @@ RTC_OBJC_EXPORT
 
 
 
-- (void)start:(nullable RTCCallbackLoggerMessageHandler)handler;
+- (void)start:(nullable RTCCallbackLoggerMessageHandler)handler
+    RTC_OBJC_DEPRECATED("Use RTCInitializeLogging() with "
+                        "-[RTCLoggingConfig addSinkWithHandler:] instead.");
 - (void)startWithMessageAndSeverityHandler:
-    (nullable RTCCallbackLoggerMessageAndSeverityHandler)handler;
+    (nullable RTCCallbackLoggerMessageAndSeverityHandler)handler
+    RTC_OBJC_DEPRECATED("Use RTCInitializeLogging() with "
+                        "-[RTCLoggingConfig addSinkWithHandler:] instead.");
 
 - (void)stop;
 

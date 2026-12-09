@@ -39,6 +39,13 @@ class NativeLibrary {
       }
       Logging.d(TAG, "Loading native library: " + libraryName);
       libraryLoaded = loader.load(libraryName);
+      if (libraryLoaded) {
+        
+        
+        
+        
+        Logging.onNativeLibraryLoaded();
+      }
     }
   }
 

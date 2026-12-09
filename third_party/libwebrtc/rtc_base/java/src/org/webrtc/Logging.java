@@ -10,12 +10,15 @@
 
 package org.webrtc;
 
+import androidx.annotation.GuardedBy;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.EnumSet;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.jni_zero.CalledByNative;
 import org.jni_zero.NativeMethods;
 import org.webrtc.Loggable;
 
@@ -40,11 +43,31 @@ import org.webrtc.Loggable;
 
 
 
+
+
+
+
+
 public class Logging {
+  private static final String TAG = "Logging";
   private static final Logger fallbackLogger = createFallbackLogger();
+  private static final Severity[] severities = Severity.values();
   private static volatile boolean loggingEnabled;
   @Nullable private static Loggable loggable;
   private static Severity loggableSeverity;
+
+  private static final Object initializationLock = new Object();
+
+  
+  @GuardedBy("initializationLock")
+  @Nullable
+  private static LoggingConfig pendingConfig;
+
+  @GuardedBy("initializationLock")
+  private static boolean initializeCalled;
+
+  @GuardedBy("initializationLock")
+  private static boolean nativeLibraryLoaded;
 
   private static Logger createFallbackLogger() {
     final Logger fallbackLogger = Logger.getLogger("org.webrtc.Logging");
@@ -66,10 +89,101 @@ public class Logging {
   
   public enum Severity { LS_VERBOSE, LS_INFO, LS_WARNING, LS_ERROR, LS_NONE }
 
+  
+
+
+
+
+
+
+
+
+
+
+
+
+  public static boolean initialize(LoggingConfig config) {
+    if (config == null) {
+      throw new IllegalArgumentException("config may not be null.");
+    }
+    synchronized (initializationLock) {
+      if (initializeCalled) {
+        return false;
+      }
+      initializeCalled = true;
+      if (!nativeLibraryLoaded) {
+        pendingConfig = config;
+        return true;
+      }
+      return applyConfig(config);
+    }
+  }
+
+  
+
+
+
+
+
+
+  @CalledByNative
+  static void onNativeLibraryLoaded() {
+    synchronized (initializationLock) {
+      nativeLibraryLoaded = true;
+      if (pendingConfig != null) {
+        final LoggingConfig config = pendingConfig;
+        pendingConfig = null;
+        if (!applyConfig(config)) {
+          
+          
+          w(TAG, "Native logging was already initialized. The LoggingConfig is ignored.");
+        }
+      }
+      
+      loggingEnabled = true;
+    }
+  }
+
+  
+
+
+
+  @VisibleForTesting
+  static void resetForTesting() {
+    synchronized (initializationLock) {
+      pendingConfig = null;
+      initializeCalled = false;
+      nativeLibraryLoaded = false;
+      loggingEnabled = false;
+    }
+  }
+
+  @SuppressWarnings("EnumOrdinal")
+  private static boolean applyConfig(LoggingConfig config) {
+    return LoggingJni.get().initialize(
+        config.debugSeverity == null ? null : config.debugSeverity.ordinal(),
+        config.minSeverity == null ? null : config.minSeverity.ordinal(),
+        config.logThreads,
+        config.logTimestamps,
+        config.sinks);
+  }
+
+  
+  @CalledByNative
+  static void onNativeLogMessage(Loggable sink, String message, int severity, String tag) {
+    sink.onLogMessage(message, severities[severity], tag);
+  }
+
+  
+  
+  @Deprecated
   public static void enableLogThreads() {
     LoggingJni.get().enableLogThreads();
   }
 
+  
+  
+  @Deprecated
   public static void enableLogTimeStamps() {
     LoggingJni.get().enableLogTimeStamps();
   }
@@ -78,6 +192,9 @@ public class Logging {
   
   
   
+  
+  
+  @Deprecated
   @SuppressWarnings({"EnumOrdinal", "NoSynchronizedMethodCheck"})
   public static synchronized void enableLogToDebugOutput(Severity severity) {
     if (loggable != null) {
@@ -169,6 +286,10 @@ public class Logging {
 
   @NativeMethods
   interface Natives {
+    
+    boolean initialize(Integer debugSeverity, Integer minSeverity, boolean logThreads,
+        boolean logTimestamps, Loggable[] sinks);
+
     void enableLogToDebugOutput(int nativeSeverity);
 
     void enableLogThreads();

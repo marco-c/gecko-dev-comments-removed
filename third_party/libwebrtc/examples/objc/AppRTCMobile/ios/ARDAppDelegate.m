@@ -10,7 +10,7 @@
 
 #import "ARDAppDelegate.h"
 
-#import "sdk/objc/api/peerconnection/RTCFieldTrials.h"
+#import "sdk/objc/api/logging/RTCLoggingConfig.h"
 #import "sdk/objc/api/peerconnection/RTCSSLAdapter.h"
 #import "sdk/objc/api/peerconnection/RTCTracing.h"
 #import "sdk/objc/base/RTCLogging.h"
@@ -25,8 +25,18 @@
 
 - (BOOL)application:(UIApplication *)application
     didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
-  NSDictionary *fieldTrials = @{};
-  RTCInitFieldTrialDictionary(fieldTrials);
+#if defined(NDEBUG)
+  
+  
+  
+  
+  
+  RTC_OBJC_TYPE(RTCLoggingConfig) *loggingConfig =
+      [[RTC_OBJC_TYPE(RTCLoggingConfig) alloc] init];
+  loggingConfig.debugSeverity = RTCLoggingSeverityWarning;
+  RTCInitializeLogging(loggingConfig);
+#endif
+
   RTCInitializeSSL();
   RTCSetupInternalTracer();
   _window = [[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
@@ -37,13 +47,6 @@
       initWithRootViewController:viewController];
   root.navigationBar.translucent = NO;
   _window.rootViewController = root;
-
-#if defined(NDEBUG)
-  
-  
-  
-  RTCSetMinDebugLogLevel(RTCLoggingSeverityWarning);
-#endif
 
   return YES;
 }
