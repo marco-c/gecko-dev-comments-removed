@@ -5,6 +5,7 @@
 
 import os
 import sys
+from pathlib import Path
 
 import mozinfo
 
@@ -52,15 +53,17 @@ POLICIES_CONTENT_OFF = """{
 
 
 try:
-    DEFAULT_CERT_PATH = os.path.join(
-        os.getenv("HOME"), ".mitmproxy", "mitmproxy-ca-cert.cer"
+    DEFAULT_CERT_PATH = str(
+        Path(os.getenv("HOME"), ".mitmproxy", "mitmproxy-ca-cert.cer")
     )
 except Exception:
-    DEFAULT_CERT_PATH = os.path.join(
-        os.getenv("HOMEDRIVE"),
-        os.getenv("HOMEPATH"),
-        ".mitmproxy",
-        "mitmproxy-ca-cert.cer",
+    DEFAULT_CERT_PATH = str(
+        Path(
+            os.getenv("HOMEDRIVE"),
+            os.getenv("HOMEPATH"),
+            ".mitmproxy",
+            "mitmproxy-ca-cert.cer",
+        )
     )
 
 
@@ -96,9 +99,9 @@ class MitmproxyDesktop(Mitmproxy):
         
         
         if "mac" in self.config["platform"]:
-            self.policies_dir = os.path.join(self.policies_dir[:-6], "Resources")
+            self.policies_dir = str(Path(self.policies_dir[:-6], "Resources"))
         
-        self.policies_dir = os.path.join(self.policies_dir, "distribution")
+        self.policies_dir = str(Path(self.policies_dir, "distribution"))
 
         self.cert_path = DEFAULT_CERT_PATH
         
@@ -133,14 +136,14 @@ class MitmproxyDesktop(Mitmproxy):
         }
 
     def write_policies_json(self, location, policies_content):
-        policies_file = os.path.join(location, "policies.json")
+        policies_file = Path(location, "policies.json")
         LOG.info(f"writing: {policies_file}")
 
         with open(policies_file, "w") as fd:
             fd.write(policies_content)
 
     def read_policies_json(self, location):
-        policies_file = os.path.join(location, "policies.json")
+        policies_file = Path(location, "policies.json")
         LOG.info(f"reading: {policies_file}")
 
         with open(policies_file) as fd:

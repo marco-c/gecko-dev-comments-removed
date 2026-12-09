@@ -11,12 +11,12 @@ import tempfile
 import pytest
 
 here = os.path.realpath(__file__)
-__TESTS_DIR = os.path.join(os.path.dirname(os.path.dirname(here)), "tests")
+__TESTS_DIR = pathlib.Path(os.path.dirname(os.path.dirname(here)), "tests")
 
 
 def remove_develop_files(starting_dir=__TESTS_DIR):
     for file_name in os.listdir(starting_dir):
-        file_path = os.path.join(starting_dir, file_name)
+        file_path = pathlib.Path(starting_dir, file_name)
 
         if file_name.endswith(".develop") and os.path.isfile(file_path):
             os.remove(file_path)
@@ -65,7 +65,9 @@ def pdfpaint_dir_info():
             pdf_count = 101
             pdf_manifest_json = []
             for i in range(pdf_count):
-                pdf_manifest_json.append({"file": str(i)})
+                pdf_manifest_json.append({"file": str(i), "talos": True})
+            pdf_manifest_json.append({"file": "not_marked"})
+            pdf_manifest_json.append({"file": "not_for_talos", "talos": False})
 
             pdf_manifest = talos_pdfs_dir / "test_manifest.json"
             with pdf_manifest.open("w", encoding="utf-8") as f:

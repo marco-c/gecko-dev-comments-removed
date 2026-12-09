@@ -6,6 +6,7 @@
 
 import os
 from collections.abc import Iterable
+from pathlib import Path
 
 import yaml
 from logger.logger import RaptorLogger
@@ -18,7 +19,7 @@ external_tools_path = os.environ.get("EXTERNALTOOLSPATH", None)
 
 if external_tools_path is not None:
     
-    TOOLTOOL_PATH = os.path.join(external_tools_path, "tooltool.py")
+    TOOLTOOL_PATH = Path(external_tools_path, "tooltool.py")
 
 
 def strtobool(value: str):
@@ -171,7 +172,7 @@ def write_yml_file(yml_file, yml_data):
         with open(yml_file, "w") as outfile:
             yaml.dump(yml_data, outfile, default_flow_style=False)
     except Exception as e:
-        LOG.critical(f"failed to write yaml file, exeption: {e}")
+        LOG.critical(f"failed to write yaml file, exception: {e}")
 
 
 def bool_from_str(boolean_string):

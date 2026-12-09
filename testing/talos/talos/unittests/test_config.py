@@ -107,10 +107,10 @@ class PyTest_get_active_tests:
 
 class PyTest_get_test:
     global_overrides = {
-        "tpmozafterpaint": "overriden",
-        "firstpaint": "overriden",
-        "userready": "overriden",
-        "fnbpaint": "overriden",
+        "tpmozafterpaint": "overridden",
+        "firstpaint": "overridden",
+        "userready": "overridden",
+        "fnbpaint": "overridden",
     }
 
     config = {"webserver": "test_webserver"}
@@ -130,10 +130,10 @@ class PyTest_get_test:
         )
         test_dict = get_test({}, self.global_overrides, [], test_instance)
 
-        assert test_dict["tpmozafterpaint"] == "overriden"
-        assert test_dict["firstpaint"] == "overriden"
-        assert test_dict["userready"] == "overriden"
-        assert test_dict["fnbpaint"] == "overriden"
+        assert test_dict["tpmozafterpaint"] == "overridden"
+        assert test_dict["firstpaint"] == "overridden"
+        assert test_dict["userready"] == "overridden"
+        assert test_dict["fnbpaint"] == "overridden"
 
     @mock.patch("talos.config.open", create=True)
     def test_interpolate_keys(self, mock_open):
@@ -564,8 +564,8 @@ class PyTest_get_config:
         assert test_config["gecko_profile_entries"] == DEFAULT_GECKO_PROFILE_ENTRIES
         assert test_config["tploadnocache"] is True
         assert test_config["preferences"] == {
-            "addon.test.tabswitch.urlfile": os.path.join(
-                "${talos}", "tests", "tp5o.html"
+            "addon.test.tabswitch.urlfile": str(
+                pathlib.Path("${talos}", "tests", "tp5o.html")
             ),
             "addon.test.tabswitch.webserver": "${webserver}",
             "addon.test.tabswitch.maxurls": -1,

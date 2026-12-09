@@ -4,7 +4,7 @@
 
 
 
-import os
+from pathlib import Path, PurePosixPath
 
 from cmdline import CHROME_ANDROID_APPS, FIREFOX_ANDROID_APPS
 from logger.logger import RaptorLogger
@@ -74,15 +74,17 @@ class BrowsertimeAndroid(PerftestAndroid, Browsertime):
             self._initialize_device()
 
             external_storage = self.device.shell_output("echo $EXTERNAL_STORAGE")
-            per_app_dir = os.path.join(
-                external_storage,
-                "Android",
-                "data",
-                self.config["binary"],
-                "files",
-                "test_root",
+            per_app_dir = str(
+                PurePosixPath(
+                    external_storage,
+                    "Android",
+                    "data",
+                    self.config["binary"],
+                    "files",
+                    "test_root",
+                )
             )
-            download_dir = os.path.join(external_storage, "Download")
+            download_dir = str(PurePosixPath(external_storage, "Download"))
 
             
             
@@ -232,7 +234,7 @@ class BrowsertimeAndroid(PerftestAndroid, Browsertime):
 
         if self.config["app"] in FIREFOX_ANDROID_APPS:
             
-            path = os.path.join(self.profile_data_dir, "raptor-android")
+            path = str(Path(self.profile_data_dir, "raptor-android"))
             LOG.info(f"Merging profile: {path}")
             self.profile.merge(path)
 
@@ -267,9 +269,11 @@ class BrowsertimeAndroid(PerftestAndroid, Browsertime):
                 "--android-storage sdcard for the geckodriver profile."
             )
 
-        self.geckodriver_profile = os.path.join(
-            self.android_external_storage,
-            f"{self.config['binary']}-geckodriver-profile",
+        self.geckodriver_profile = str(
+            PurePosixPath(
+                self.android_external_storage,
+                f"{self.config['binary']}-geckodriver-profile",
+            )
         )
 
         
