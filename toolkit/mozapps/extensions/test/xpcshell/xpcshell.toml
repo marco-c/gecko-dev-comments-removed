@@ -17,6 +17,8 @@ run-if = [
 
 ["test_AMGuardApprovals.js"]
 
+["test_AMRemoteSettings_startup.js"]
+
 ["test_AbuseReporter.js"]
 
 ["test_AddonRepository.js"]
@@ -244,9 +246,6 @@ run-if = [
 ["test_reinstall_disabled_addon.js"]
 
 ["test_reload.js"]
-skip-if = [
-  "os == 'win'", # There's a problem removing a temp file without manually clearing the cache on Windows
-]
 tags = "webextensions"
 
 ["test_remote_pref_telemetry.js"]
