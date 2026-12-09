@@ -7,24 +7,20 @@ const PAGE_1 = "https://example.com/";
 const PAGE_3 = "https://example.net/";
 
 describe("Back after an assistant search", () => {
+  const tabs = useTabs();
   let tab;
 
   beforeEach(async () => {
     
     
     
-    tab = await BrowserTestUtils.openNewForegroundTab({
-      gBrowser,
-      url: PAGE_1,
-      waitForStateStop: true,
-    });
-  });
-
-  afterEach(() => {
-    if (tab) {
-      BrowserTestUtils.removeTab(tab, { skipSessionStore: true });
-    }
-    tab = null;
+    tab = tabs.track(
+      await BrowserTestUtils.openNewForegroundTab({
+        gBrowser,
+        url: PAGE_1,
+        waitForStateStop: true,
+      })
+    );
   });
 
   it("marks the results entry as interacted", async () => {

@@ -12,13 +12,6 @@ Services.scriptloader.loadSubScript(
 
 
 
-const { MockEngineManager } = ChromeUtils.importESModule(
-  "resource://testing-common/AIWindowTestUtils.sys.mjs"
-);
-
-
-
-
 const OPEN_TABS_ACTION_LOG = {
   uiType: "action-log",
   label: { l10nId: "action-log-got-open-tabs" },
@@ -36,11 +29,9 @@ const OPEN_TABS_ACTION_LOG = {
 
 
 
+
 async function openChatContentTab() {
-  const tab = await BrowserTestUtils.openNewForegroundTab(
-    gBrowser,
-    "about:aichatcontent"
-  );
+  const tab = await useTabs().open("about:aichatcontent");
   await SpecialPowers.spawn(tab.linkedBrowser, [], async () => {
     await content.customElements.whenDefined("ai-chat-content");
   });

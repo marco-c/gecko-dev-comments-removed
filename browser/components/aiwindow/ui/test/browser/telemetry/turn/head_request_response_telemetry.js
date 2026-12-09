@@ -5,15 +5,17 @@
 
 
 
-const { PromiseTestUtils } = ChromeUtils.importESModule(
-  "resource://testing-common/PromiseTestUtils.sys.mjs"
-);
-
 let win;
 let sb = null;
-let mockEngineManager;
 
-function setupRequestResponseTelemetry() {
+
+
+
+
+
+
+
+function useRequestResponseTelemetry({ mockEngine = false } = {}) {
   
   
   
@@ -26,36 +28,26 @@ function setupRequestResponseTelemetry() {
   
   PromiseTestUtils.allowMatchingRejectionsGlobally(/400 Bad request/);
 
-  let prefsPushed = false;
+  usePrefs([
+    ["browser.smartwindow.firstrun.modelChoice", "0"],
+    ["browser.smartwindow.customEndpoint", "http://localhost:0/v1"],
+  ]);
+  sb = useSandbox();
 
-  beforeEach(async () => {
-    sb = sinon.createSandbox();
+  beforeEach(() => {
     sb.stub(IntentClassifier, "getPromptIntent").resolves("chat");
-    await SpecialPowers.pushPrefEnv({
-      set: [
-        ["browser.smartwindow.firstrun.modelChoice", "0"],
-        ["browser.smartwindow.customEndpoint", "http://localhost:0/v1"],
-      ],
-    });
-    prefsPushed = true;
-    Services.fog.testResetFOG();
   });
+
+  useTelemetry();
+
+  const mock = mockEngine ? useMockEngine() : null;
 
   afterEach(async () => {
-    try {
-      if (win) {
-        await BrowserTestUtils.closeWindow(win);
-      }
-    } finally {
-      await mockEngineManager?.cleanupMocks();
-      mockEngineManager = null;
+    if (win) {
+      await BrowserTestUtils.closeWindow(win);
       win = null;
-      sb?.restore();
-      sb = null;
-      if (prefsPushed) {
-        prefsPushed = false;
-        await SpecialPowers.popPrefEnv();
-      }
     }
   });
+
+  return mock;
 }

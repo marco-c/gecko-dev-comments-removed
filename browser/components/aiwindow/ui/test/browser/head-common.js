@@ -1,52 +1,81 @@
 
 
 
-
-
-
-
 "use strict";
 
 ChromeUtils.defineESModuleGetters(this, {
+  AITabStore:
+    "moz-src:///browser/components/aiwindow/ui/modules/AITabStore.sys.mjs",
   AIWindow:
     "moz-src:///browser/components/aiwindow/ui/modules/AIWindow.sys.mjs",
+  AIWindowTestUtils: "resource://testing-common/AIWindowTestUtils.sys.mjs",
   AIWindowToolbarButtons:
     "moz-src:///browser/components/aiwindow/ui/modules/AIWindowToolbarButtons.sys.mjs",
   AIWindowUI:
     "moz-src:///browser/components/aiwindow/ui/modules/AIWindowUI.sys.mjs",
-  AIWindowTestUtils: "resource://testing-common/AIWindowTestUtils.sys.mjs",
+  AssistantRoleOpts:
+    "moz-src:///browser/components/aiwindow/ui/modules/ChatMessage.sys.mjs",
   AuthProvider:
     "moz-src:///browser/components/aiwindow/models/AuthProvider.sys.mjs",
   Chat: "moz-src:///browser/components/aiwindow/models/Chat.sys.mjs",
   ChatConversation:
     "moz-src:///browser/components/aiwindow/ui/modules/ChatConversation.sys.mjs",
+  ChatMessage:
+    "moz-src:///browser/components/aiwindow/ui/modules/ChatMessage.sys.mjs",
+  ChatStore:
+    "moz-src:///browser/components/aiwindow/ui/modules/ChatStore.sys.mjs",
+  Conversation:
+    "moz-src:///browser/components/aiwindow/models/Conversation.sys.mjs",
+  DIGEST_STATUS:
+    "moz-src:///browser/components/aiwindow/models/memories/digests/DigestConstants.sys.mjs",
+  DigestManager:
+    "moz-src:///browser/components/aiwindow/models/memories/digests/DigestManager.sys.mjs",
   GET_OPEN_TABS: "moz-src:///browser/components/aiwindow/models/Tools.sys.mjs",
+  GET_PAGE_CONTENT:
+    "moz-src:///browser/components/aiwindow/models/Tools.sys.mjs",
   getModelForChoice:
     "moz-src:///browser/components/aiwindow/models/Utils.sys.mjs",
   IntentClassifier:
     "moz-src:///browser/components/aiwindow/models/IntentClassifier.sys.mjs",
   MemoriesManager:
     "moz-src:///browser/components/aiwindow/models/memories/MemoriesManager.sys.mjs",
-  NewTabPagePreloading:
-    "moz-src:///browser/components/tabbrowser/NewTabPagePreloading.sys.mjs",
   MEMORY_SENSITIVITY_CATEGORY_NOT_SENSITIVE:
     "moz-src:///browser/components/aiwindow/models/memories/MemoriesConstants.sys.mjs",
+  MemoryStore:
+    "moz-src:///browser/components/aiwindow/models/memories/MemoryStore.sys.mjs",
   MENTION_TYPE:
     "moz-src:///browser/components/urlbar/SmartbarMentionsPanelSearch.sys.mjs",
   MESSAGE_ROLE:
     "moz-src:///browser/components/aiwindow/ui/modules/ChatEnums.sys.mjs",
+  MLTestUtils: "resource://testing-common/MLTestUtils.sys.mjs",
+  MockEngineManager: "resource://testing-common/AIWindowTestUtils.sys.mjs",
+  MODEL_FEATURES: "moz-src:///browser/components/aiwindow/models/Utils.sys.mjs",
+  NewTabPagePreloading:
+    "moz-src:///browser/components/tabbrowser/NewTabPagePreloading.sys.mjs",
   openAIEngine: "moz-src:///browser/components/aiwindow/models/Utils.sys.mjs",
-  SmartbarMentionsPanelSearch:
-    "moz-src:///browser/components/urlbar/SmartbarMentionsPanelSearch.sys.mjs",
+  PageExtractorParent: "resource://gre/actors/PageExtractorParent.sys.mjs",
   PlacesTestUtils: "resource://testing-common/PlacesTestUtils.sys.mjs",
+  PromiseTestUtils: "resource://testing-common/PromiseTestUtils.sys.mjs",
   promptRecordVersion: "resource://testing-common/AIWindowTestUtils.sys.mjs",
   Region: "resource://gre/modules/Region.sys.mjs",
+  RemoteSettings: "resource://services-settings/remote-settings.sys.mjs",
+  sanitizeUntrustedContent:
+    "moz-src:///browser/components/aiwindow/models/ChatUtils.sys.mjs",
   SearchTestUtils: "resource://testing-common/SearchTestUtils.sys.mjs",
   SessionStore:
     "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
   SessionWindowUI:
     "moz-src:///browser/components/sessionstore/SessionWindowUI.sys.mjs",
   sinon: "resource://testing-common/Sinon.sys.mjs",
+  SmartbarMentionsPanelSearch:
+    "moz-src:///browser/components/urlbar/SmartbarMentionsPanelSearch.sys.mjs",
+  SpecialMessageActions:
+    "resource://messaging-system/lib/SpecialMessageActions.sys.mjs",
+  TabStateFlusher:
+    "moz-src:///browser/components/sessionstore/TabStateFlusher.sys.mjs",
+  toolFns: "moz-src:///browser/components/aiwindow/models/Tools.sys.mjs",
+  ToolTabActions:
+    "moz-src:///browser/components/aiwindow/ui/modules/ToolTabActions.sys.mjs",
 });
 
 SearchTestUtils.init(this);
@@ -308,7 +337,65 @@ const MOCK_RS_RECORDS = [
 
 const gSharedWindows = new Set();
 
+const gTestCleanups = [];
+let gInTest = false;
+
+let gCollectingTests = true;
+
+
+
+
+
+
+
+
+
+function onTestFinished(cleanup) {
+  if (!gInTest) {
+    throw new Error(
+      "onTestFinished only works in a test or its hooks; use registerCleanupFunction in add_setup"
+    );
+  }
+  gTestCleanups.push(cleanup);
+}
+
+
+
+
+
+
+
+function cleanupAfterScope(cleanup) {
+  if (gInTest) {
+    gTestCleanups.push(cleanup);
+  } else {
+    registerCleanupFunction(cleanup);
+  }
+}
+
+
+
+beforeEach(() => {
+  gInTest = true;
+});
+
+afterEach(async () => {
+  while (gTestCleanups.length) {
+    const cleanup = gTestCleanups.pop();
+    try {
+      await cleanup();
+    } catch (error) {
+      Assert.ok(false, `Test cleanup failed: ${error}`);
+    }
+  }
+  gInTest = false;
+});
+
 add_setup(async function () {
+  gCollectingTests = false;
+  
+  
+  Services.fog.testResetFOG();
   registerCleanupFunction(async () => {
     for (const win of gSharedWindows) {
       await BrowserTestUtils.closeWindow(win);
@@ -497,9 +584,6 @@ async function openSharedAIWindow() {
 
 
 async function withMockedEngines(task) {
-  const { MockEngineManager } = ChromeUtils.importESModule(
-    "resource://testing-common/AIWindowTestUtils.sys.mjs"
-  );
   const mockEngine = new MockEngineManager();
   try {
     return await task(mockEngine);
@@ -527,6 +611,350 @@ async function openOnlyAIWindowTab(win) {
   return TestUtils.waitForCondition(
     () => tab.linkedBrowser.contentDocument?.querySelector("ai-window"),
     "Wait for ai-window element"
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function useSharedAIWindow({ engine } = {}) {
+  const context = new AIWindowTestPage(
+    engine ? useMockEngine(engine === true ? {} : engine) : null
+  );
+
+  add_setup(async () => {
+    context.win = await withMockedEngines(openSharedAIWindow);
+  });
+
+  beforeEach(async () => {
+    await SimpleTest.promiseFocus(context.win);
+    await openOnlyAIWindowTab(context.win);
+    context.browser = context.win.gBrowser.selectedBrowser;
+  });
+
+  afterEach(async () => {
+    await closeOpenPopups(context.win);
+  });
+
+  return context;
+}
+
+
+
+
+
+
+async function closeOpenPopups(win) {
+  for (const popup of win.document.querySelectorAll("menupopup, panel")) {
+    if (popup.state == "open" || popup.state == "showing") {
+      const hidden = BrowserTestUtils.waitForPopupEvent(popup, "hidden");
+      popup.hidePopup();
+      await hidden;
+    }
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function useAIWindowPerTest({ prefs, engine, ...openOptions } = {}) {
+  const context = new AIWindowTestPage(
+    engine ? useMockEngine(engine === true ? {} : engine) : null
+  );
+  if (prefs) {
+    usePrefs(prefs);
+  }
+
+  beforeEach(async () => {
+    context.win = await openAIWindow(openOptions);
+    context.browser = context.win.gBrowser.selectedBrowser;
+  });
+
+  afterEach(async () => {
+    if (context.win) {
+      await BrowserTestUtils.closeWindow(context.win);
+    }
+    context.win = null;
+    context.browser = null;
+  });
+
+  return context;
+}
+
+
+
+
+
+class AIWindowTestPage {
+  
+  win = null;
+
+  
+  browser = null;
+
+  #mock = null;
+
+  
+
+
+  constructor(mock) {
+    this.#mock = mock;
+  }
+
+  
+
+
+
+  get engine() {
+    return this.#mock?.engine ?? null;
+  }
+
+  
+
+
+
+  get aiWindow() {
+    return AIWindowUI.findAiWindow(this.browser);
+  }
+
+  
+
+
+  get smartbar() {
+    return this.aiWindow?.smartbar ?? null;
+  }
+
+  
+
+
+
+
+
+
+  openTab(url, options) {
+    return useTabs().open(url, { win: this.win, ...options });
+  }
+
+  
+
+
+
+
+
+  async openSidebar(url) {
+    const { win } = this;
+    cleanupAfterScope(() => {
+      if (!win.closed && AIWindowUI.isSidebarOpen(win)) {
+        AIWindowUI.closeSidebar(win);
+      }
+    });
+    return openAIWindowSidebar(win, url);
+  }
+}
+
+
+
+
+
+
+
+
+
+function useTabs() {
+  const remove = tab => {
+    const win = tab.documentGlobal;
+    if (tab.isConnected && win && !win.closed && !win.closing && !tab.closing) {
+      BrowserTestUtils.removeTab(tab, { skipSessionStore: true });
+    }
+  };
+  let opened = null;
+  if (gCollectingTests) {
+    opened = [];
+    afterEach(() => {
+      for (const tab of opened.splice(0).reverse()) {
+        remove(tab);
+      }
+    });
+  }
+  const removeAfter = tab =>
+    opened ? opened.push(tab) : cleanupAfterScope(() => remove(tab));
+  return {
+    
+
+
+
+
+
+
+    async open(url, { win = window, background = false } = {}) {
+      let tab;
+      if (background) {
+        tab = BrowserTestUtils.addTab(win.gBrowser, url);
+        removeAfter(tab);
+        await BrowserTestUtils.browserLoaded(tab.linkedBrowser);
+      } else {
+        tab = await BrowserTestUtils.openNewForegroundTab(win.gBrowser, url);
+        removeAfter(tab);
+      }
+      return tab;
+    },
+
+    
+
+
+
+
+
+
+    track(tab) {
+      removeAfter(tab);
+      return tab;
+    },
+  };
+}
+
+
+
+
+
+
+
+
+
+
+function waitForChange(node, condition, msg) {
+  return BrowserTestUtils.waitForMutationCondition(
+    node,
+    { childList: true, subtree: true, attributes: true, characterData: true },
+    condition,
+    { msg }
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+function waitForAttribute(element, name, condition, msg) {
+  return BrowserTestUtils.waitForMutationCondition(
+    element,
+    { attributes: true, attributeFilter: [name] },
+    condition,
+    { msg }
+  );
+}
+
+
+
+
+
+
+
+function useSandbox() {
+  const sandbox = sinon.createSandbox();
+  afterEach(() => {
+    sandbox.restore();
+  });
+  return sandbox;
+}
+
+
+
+
+
+
+
+function useHomeRegion(region) {
+  let originalRegion;
+  let changed = false;
+  beforeEach(() => {
+    originalRegion = Region.home;
+    Region._setHomeRegion(region, false);
+    changed = true;
+  });
+  afterEach(() => {
+    if (!changed) {
+      return;
+    }
+    changed = false;
+    Region._setHomeRegion(originalRegion ?? "", false);
+    if (!originalRegion) {
+      Services.prefs.clearUserPref("browser.search.region");
+    }
+  });
+}
+
+
+
+
+
+function useTelemetry() {
+  beforeEach(() => {
+    Services.fog.testResetFOG();
+  });
+}
+
+
+
+
+
+
+
+function getChatConversation(browser) {
+  return AIWindowUI.findAiWindow(browser)?.conversation ?? null;
+}
+
+
+
+
+
+
+
+async function waitForAssistantReply(browser) {
+  const aichatBrowser = await getAichatBrowser(browser);
+  return SpecialPowers.spawn(aichatBrowser, [], () =>
+    ContentTaskUtils.waitForCondition(() => {
+      const reply = Array.from(
+        content.document
+          .querySelector("ai-chat-content")
+          ?.shadowRoot?.querySelectorAll("ai-chat-message") ?? []
+      ).find(
+        el =>
+          el.wrappedJSObject.role === "assistant" &&
+          el.shadowRoot?.querySelector(".message-assistant, .message-user")
+      );
+      return reply && { message: reply.wrappedJSObject.message };
+    }, "Wait for the assistant's reply to render")
   );
 }
 
@@ -746,39 +1174,39 @@ async function stubResumeActivityGeneration(sb, { token } = {}) {
 
 
 
-
-
-
-
-async function testResumeActivityClick(sb, run, { token } = {}) {
-  await SpecialPowers.pushPrefEnv({
-    set: [
-      ["browser.smartwindow.memories.generateFromConversation", true],
-      ["browser.smartwindow.memories.generateFromHistory", true],
-    ],
+function useResumeActivityCard(getWindow) {
+  const context = Object.assign(new AIWindowTestPage(null), {
+    resumeCard: null,
   });
-  const since = Date.now();
-  const resumeActivityStubs = await stubResumeActivityGeneration(sb, {
-    token,
-  });
-  let win;
-  try {
-    win = await openAIWindow();
-    const browser = win.gBrowser.selectedBrowser;
-    const aiWindow = browser.contentDocument.querySelector("ai-window");
-    await waitForResumeCards(browser);
-    const resumeCard = await TestUtils.waitForCondition(
-      () => getResumeCardElements(aiWindow)[0],
+  const sandbox = sinon.createSandbox();
+  let stubs = null;
+  usePrefs([
+    ["browser.smartwindow.memories.generateFromConversation", true],
+    ["browser.smartwindow.memories.generateFromHistory", true],
+  ]);
+
+  beforeEach(async () => {
+    stubs = await stubResumeActivityGeneration(sandbox);
+    context.win = getWindow();
+    await openOnlyAIWindowTab(context.win);
+    context.browser = context.win.gBrowser.selectedBrowser;
+    await waitForResumeCards(context.browser);
+    context.resumeCard = await TestUtils.waitForCondition(
+      () => getResumeCardElements(context.aiWindow)[0],
       "Wait for a resume card to render"
     );
-    await run({ win, browser, aiWindow, resumeCard, since });
-  } finally {
-    if (win) {
-      await BrowserTestUtils.closeWindow(win);
-    }
-    await resumeActivityStubs.cleanup();
-    await SpecialPowers.popPrefEnv();
-  }
+  });
+
+  afterEach(async () => {
+    await stubs?.cleanup();
+    stubs = null;
+    sandbox.restore();
+    context.win = null;
+    context.browser = null;
+    context.resumeCard = null;
+  });
+
+  return context;
 }
 
 
@@ -790,6 +1218,120 @@ async function testResumeActivityClick(sb, run, { token } = {}) {
 function skipSignIn() {
   const stub = sinon.stub(AuthProvider, "maybeSignIn").resolves(true);
   return () => stub.restore();
+}
+
+
+
+
+function useSkipSignIn() {
+  let restore = null;
+  beforeEach(() => {
+    restore = skipSignIn();
+  });
+  afterEach(() => {
+    restore?.();
+    restore = null;
+  });
+}
+
+
+
+
+
+
+
+
+function useFilePrefs(prefs) {
+  add_setup(async () => {
+    await SpecialPowers.pushPrefEnv(prefEnv(prefs));
+  });
+}
+
+
+
+
+
+
+
+function usePrefs(prefs) {
+  let pushed = false;
+  beforeEach(async () => {
+    await SpecialPowers.pushPrefEnv(prefEnv(prefs));
+    pushed = true;
+  });
+  afterEach(async () => {
+    if (pushed) {
+      await SpecialPowers.popPrefEnv();
+      pushed = false;
+    }
+  });
+}
+
+
+
+
+
+
+function prefEnv(prefs) {
+  return Array.isArray(prefs) ? { set: prefs } : prefs;
+}
+
+
+
+
+
+
+
+
+
+
+function useMockEngine({ signIn = false } = {}) {
+  const mock = { engine: null };
+  let restoreSignIn = null;
+
+  beforeEach(() => {
+    mock.engine = new MockEngineManager();
+    if (!signIn) {
+      restoreSignIn = skipSignIn();
+    }
+  });
+
+  afterEach(async () => {
+    restoreSignIn?.();
+    restoreSignIn = null;
+    await mock.engine?.cleanupMocks();
+    mock.engine = null;
+  });
+
+  return mock;
+}
+
+
+
+
+
+
+function createMockConversation(id = "test-conv-id") {
+  const conversation = new ChatConversation({
+    id,
+    title: "Test Conversation",
+    pageUrl: new URL("https://example.com/"),
+  });
+
+  conversation.messages = [
+    new ChatMessage({
+      ordinal: 0,
+      role: MESSAGE_ROLE.USER,
+      content: { text: "Hello" },
+    }),
+    new ChatMessage({
+      ordinal: 1,
+      role: MESSAGE_ROLE.ASSISTANT,
+      content: { text: "Hi there" },
+    }),
+  ];
+
+  return conversation;
 }
 
 
@@ -850,19 +1392,32 @@ async function openTabContextMenuAndClickTabByLabel(sidebarBrowser, label) {
 
 
 async function assertSmartbarValue(browser, expectedValue, message) {
-  await SpecialPowers.spawn(
-    browser,
-    [expectedValue, message],
-    async (val, msg) => {
-      const aiWindow = content.document.querySelector("ai-window");
-      await ContentTaskUtils.waitForMutationCondition(
-        aiWindow.shadowRoot,
-        { childList: true, subtree: true },
-        () => aiWindow.smartbar
-      );
-      const smartbar = aiWindow.smartbar;
-      Assert.equal(smartbar.value, val, msg);
-    }
+  const aiWindow = await AIWindowUI.waitForAiWindow(browser);
+  const smartbar = await waitForChange(
+    aiWindow.shadowRoot,
+    () => aiWindow.smartbar,
+    "Wait for the Smartbar"
+  );
+  Assert.equal(smartbar.value, expectedValue, message);
+}
+
+
+
+
+
+
+
+async function waitForSmartbarIdle(
+  browser,
+  msg = "The Smartbar finishes generating"
+) {
+  const inputCta =
+    AIWindowUI.findAiWindow(browser).smartbar.querySelector("input-cta");
+  await waitForAttribute(
+    inputCta,
+    "action",
+    () => inputCta.getAttribute("action") !== "stop",
+    msg
   );
 }
 
@@ -881,41 +1436,30 @@ async function submitSmartbar(
   browser,
   { useButton = false, action = "chat" } = {}
 ) {
-  await SpecialPowers.spawn(
-    browser,
-    [useButton, action],
-    async (clickButton, pickedAction) => {
-      const aiWindow = content.document.querySelector("ai-window");
-      await ContentTaskUtils.waitForMutationCondition(
-        aiWindow.shadowRoot,
-        { childList: true, subtree: true },
-        () => aiWindow.smartbar
-      );
-      const smartbar = aiWindow.smartbar;
-      const inputCta = smartbar.querySelector("input-cta");
-      if (!clickButton) {
-        await ContentTaskUtils.waitForCondition(
-          () => inputCta.getAttribute("action") !== "stop",
-          "Wait for generation to complete before submitting via Enter"
-        );
-      }
-      const shownAction = inputCta.getAttribute("action");
-      if (pickedAction && shownAction && shownAction != "stop") {
-        inputCta.shadowRoot
-          .querySelector(`panel-item[icon="${pickedAction}"]`)
-          .click();
-      }
-      if (clickButton) {
-        const mozButton = inputCta.shadowRoot.querySelector("moz-button");
-        const button = mozButton.shadowRoot.querySelector("button");
-        button.click();
-      } else {
-        const inputField = smartbar.inputField;
-        inputField.focus();
-        EventUtils.synthesizeKey("KEY_Enter", {}, content);
-      }
-    }
+  const aiWindow = await AIWindowUI.waitForAiWindow(browser);
+  const smartbar = await waitForChange(
+    aiWindow.shadowRoot,
+    () => aiWindow.smartbar,
+    "Wait for the Smartbar"
   );
+  const inputCta = smartbar.querySelector("input-cta");
+  if (!useButton) {
+    await waitForSmartbarIdle(
+      browser,
+      "Wait for generation to complete before submitting via Enter"
+    );
+  }
+  const shownAction = inputCta.getAttribute("action");
+  if (action && shownAction && shownAction != "stop") {
+    inputCta.shadowRoot.querySelector(`panel-item[icon="${action}"]`).click();
+  }
+  if (useButton) {
+    const mozButton = inputCta.shadowRoot.querySelector("moz-button");
+    mozButton.shadowRoot.querySelector("button").click();
+  } else {
+    smartbar.inputField.focus();
+    EventUtils.synthesizeKey("KEY_Enter", {}, browser.contentWindow);
+  }
 }
 
 
@@ -1124,7 +1668,7 @@ async function promiseSmartbarSuggestionsClose(browser) {
 
 
 
-async function useLocalizedWatchKeywords(locale, keywords) {
+async function setLocalizedWatchKeywords(locale, keywords) {
   const response = await fetch(
     "resource://app/localization/en-US/preview/aiWindow.ftl"
   );
@@ -1160,32 +1704,6 @@ async function useLocalizedWatchKeywords(locale, keywords) {
 
 
 async function waitForPanelOpen(browser) {
-  return SpecialPowers.spawn(browser, [], async () => {
-    const aiWindowElement = content.document.querySelector("ai-window");
-    const smartbar = await ContentTaskUtils.waitForCondition(
-      () => aiWindowElement.smartbar,
-      "Wait for Smartbar to be rendered"
-    );
-    const panelList = smartbar.querySelector("smartwindow-panel-list");
-    const panel = panelList.shadowRoot.querySelector("panel-list");
-
-    await ContentTaskUtils.waitForMutationCondition(
-      panel,
-      { attributes: true, attributeFilter: ["open"] },
-      () => panel.hasAttribute("open")
-    );
-
-    return panel.hasAttribute("open");
-  });
-}
-
-
-
-
-
-
-
-async function waitForMentionsOpen(browser) {
   return SpecialPowers.spawn(browser, [], async () => {
     const aiWindowElement = content.document.querySelector("ai-window");
     const smartbar = await ContentTaskUtils.waitForCondition(
@@ -1477,6 +1995,7 @@ async function openComponentTestPage(page, ...elementNames) {
     gBrowser,
     new URL(page, getRootDirectory(gTestPath)).href
   );
+  useTabs().track(tab);
   await SpecialPowers.spawn(tab.linkedBrowser, [elementNames], async names => {
     await Promise.all(
       names.map(name => content.customElements.whenDefined(name))

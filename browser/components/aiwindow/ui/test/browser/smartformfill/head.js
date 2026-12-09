@@ -9,9 +9,6 @@ Services.scriptloader.loadSubScript(
   this
 );
 
-const { MockEngineManager } = ChromeUtils.importESModule(
-  "resource://testing-common/AIWindowTestUtils.sys.mjs"
-);
 const { UrlTokenizer } = ChromeUtils.importESModule(
   "moz-src:///browser/components/aiwindow/ui/modules/UrlTokenizer.sys.mjs"
 );
@@ -74,92 +71,46 @@ const SMART_FORM_FILL_REMOTE_SETTINGS_RECORDS = [
 
 
 
+function useSmartFormFillAutocompleteTest() {
+  useHomeRegion("US");
 
-
-
-
-
-
-
-async function setupSmartFormFillAutocompleteTest() {
-  const context = {
-    originalRegion: Region.home,
-    mockEngineManager: null,
-    win: null,
-    prefEnvPushed: false,
-  };
-
-  try {
-    Region._setHomeRegion("US", false);
-
-    await SpecialPowers.pushPrefEnv({
-      set: [
-        [SMART_FORM_FILL_PREF, true],
-        
-        [MIN_FORM_FIELDS_PREF, 1],
-        ["signon.rememberSignons", true],
-        ["signon.showAutoCompleteFooter", true],
-        
-        
-        
-        ["signon.autofillForms", false],
-      ],
-    });
-    context.prefEnvPushed = true;
-
+  beforeEach(() => {
     _setRemoteClientForTesting({
       get: async () => [
         ...MOCK_RS_RECORDS,
         ...SMART_FORM_FILL_REMOTE_SETTINGS_RECORDS,
       ],
     });
-
-    context.win = await openAIWindow();
-    context.mockEngineManager = new MockEngineManager();
-
-    return context;
-  } catch (error) {
-    await cleanupSmartFormFillAutocompleteTest(context);
-    throw error;
-  }
-}
-
-
-
-
-
-
-
-
-async function cleanupSmartFormFillAutocompleteTest(context) {
-  if (!context) {
-    return;
-  }
-
-  _setRemoteClientForTesting({
-    get: async () => MOCK_RS_RECORDS,
   });
 
-  await context.mockEngineManager?.cleanupMocks();
+  afterEach(() => {
+    _setRemoteClientForTesting({
+      get: async () => MOCK_RS_RECORDS,
+    });
+  });
 
-  try {
-    if (context.win && !context.win.closed) {
-      await closeAutocomplete(context.win.gBrowser.selectedBrowser);
-    }
-  } finally {
-    try {
-      if (context.prefEnvPushed) {
-        context.prefEnvPushed = false;
-        await SpecialPowers.popPrefEnv();
-      }
-    } finally {
-      Region._setHomeRegion(context.originalRegion, false);
+  const page = useAIWindowPerTest({
+    engine: true,
+    prefs: [
+      [SMART_FORM_FILL_PREF, true],
+      
+      [MIN_FORM_FIELDS_PREF, 1],
+      ["signon.rememberSignons", true],
+      ["signon.showAutoCompleteFooter", true],
+      
+      
+      
+      ["signon.autofillForms", false],
+    ],
+  });
 
-      if (context.win && !context.win.closed) {
-        await BrowserTestUtils.closeWindow(context.win);
-      }
+  afterEach(async () => {
+    if (page.win && !page.win.closed) {
+      await closeAutocomplete(page.win.gBrowser.selectedBrowser);
     }
-  }
+  });
+
+  return page;
 }
 
 
@@ -256,7 +207,7 @@ function respondToMetadataRequest(
 
 
 async function captureMetadataRequests(
-  mockEngineManager,
+  engine,
   {
     expectedSchemas = [FIELD_CLASSIFICATION_SCHEMA, RELEVANT_TABS_SCHEMA],
     selectedSourceUrl = null,
@@ -265,7 +216,7 @@ async function captureMetadataRequests(
   const requestDataBySchema = new Map();
 
   while (expectedSchemas.some(schema => !requestDataBySchema.has(schema))) {
-    const { request, respond } = await mockEngineManager.captureRequest({
+    const { request, respond } = await engine.captureRequest({
       purpose: SMART_FORM_FILL_MODEL_PURPOSE,
     });
     const schemaName = getModelRequestSchema(request);
@@ -304,19 +255,21 @@ async function captureMetadataRequests(
 
 
 function settlePendingMetadataRequests(
-  mockEngineManager,
+  engine,
   handledSchemas,
   selectedSourceUrl,
   failedSchemas,
   schemasToSettle = [FIELD_CLASSIFICATION_SCHEMA, RELEVANT_TABS_SCHEMA],
   requestDataBySchema = null
 ) {
-  const engine = mockEngineManager.engines.get(SMART_FORM_FILL_MODEL_PURPOSE);
-  if (!engine) {
+  const purposeEngine = engine.engines.get(SMART_FORM_FILL_MODEL_PURPOSE);
+  if (!purposeEngine) {
     return;
   }
 
-  for (const [requestId, { request, reject }] of [...engine.runRequests]) {
+  for (const [requestId, { request, reject }] of [
+    ...purposeEngine.runRequests,
+  ]) {
     const schemaName = getModelRequestSchema(request);
     if (!schemasToSettle.includes(schemaName)) {
       continue;
@@ -326,13 +279,13 @@ function settlePendingMetadataRequests(
     requestDataBySchema?.set(schemaName, requestData);
 
     if (failedSchemas.includes(schemaName)) {
-      engine.runRequests.delete(requestId);
+      purposeEngine.runRequests.delete(requestId);
       reject(new Error(`Test failure for ${schemaName}`));
     } else {
       respondToMetadataRequest(
         schemaName,
         requestData,
-        response => engine.respond(requestId, response),
+        response => purposeEngine.respond(requestId, response),
         selectedSourceUrl
       );
     }
@@ -357,7 +310,7 @@ function settlePendingMetadataRequests(
 
 async function waitForMetadataAndUpdatedRow(
   popup,
-  mockEngineManager,
+  engine,
   expectedSchemas,
   selectedSourceUrl,
   failedSchemas
@@ -368,7 +321,7 @@ async function waitForMetadataAndUpdatedRow(
 
   await TestUtils.waitForCondition(() => {
     settlePendingMetadataRequests(
-      mockEngineManager,
+      engine,
       handledSchemas,
       selectedSourceUrl,
       failedSchemas,
@@ -545,10 +498,10 @@ async function openLoadingAutocomplete(win, selector) {
 
   let item = popup.querySelector('[originaltype="smartFormFill"]');
   if (!item) {
-    await BrowserTestUtils.waitForMutationCondition(
+    item = await waitForChange(
       popup.richlistbox,
-      { childList: true, subtree: true },
-      () => (item = popup.querySelector('[originaltype="smartFormFill"]'))
+      () => popup.querySelector('[originaltype="smartFormFill"]'),
+      "The Smart Form Fill autocomplete row"
     );
   }
 
@@ -579,7 +532,7 @@ async function openLoadingAutocomplete(win, selector) {
 async function openAutocomplete(
   win,
   selector,
-  mockEngineManager,
+  engine,
   {
     expectedSchemas = [FIELD_CLASSIFICATION_SCHEMA, RELEVANT_TABS_SCHEMA],
     failedSchemas = [],
@@ -589,7 +542,7 @@ async function openAutocomplete(
   const { browser, popup, item } = await openLoadingAutocomplete(win, selector);
   const metadata = await waitForMetadataAndUpdatedRow(
     popup,
-    mockEngineManager,
+    engine,
     expectedSchemas,
     selectedSourceUrl,
     failedSchemas

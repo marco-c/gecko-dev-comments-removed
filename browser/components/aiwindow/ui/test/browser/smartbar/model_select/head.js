@@ -13,12 +13,8 @@ const {
   _clearModelsDataCacheForTesting,
   AUTO_MODEL_CHOICE_ID,
   FALLBACK_MODELS,
-  MODEL_FEATURES,
 } = ChromeUtils.importESModule(
   "moz-src:///browser/components/aiwindow/models/Utils.sys.mjs"
-);
-const { MockEngineManager } = ChromeUtils.importESModule(
-  "resource://testing-common/AIWindowTestUtils.sys.mjs"
 );
 
 
@@ -49,47 +45,34 @@ const DEFAULT_MODEL_CHOICE_ID = "2";
 
 
 
-async function withModelChoiceWindow(
-  {
-    enabled = true,
-    modelChoice = Services.prefs.getStringPref(
-      "browser.smartwindow.firstrun.modelChoice",
-      ""
-    ),
-    autoRecord = MOCK_AUTO_RS_RECORD,
-  },
-  task
-) {
-  let prefsPushed = false;
-  let engineManager;
-  let win;
-  try {
-    await SpecialPowers.pushPrefEnv({
-      set: [
-        [AUTO_MODEL_PREF, enabled],
-        ["browser.smartwindow.firstrun.modelChoice", modelChoice],
-      ],
-    });
-    prefsPushed = true;
-    engineManager = new MockEngineManager();
+
+
+
+function useModelChoiceWindow({
+  enabled = true,
+  modelChoice,
+  autoRecord = MOCK_AUTO_RS_RECORD,
+  engine,
+}) {
+  usePrefs([
+    [AUTO_MODEL_PREF, enabled],
+    ["browser.smartwindow.firstrun.modelChoice", modelChoice],
+  ]);
+
+  beforeEach(() => {
     _setRemoteClientForTesting({
       get: async () =>
         autoRecord ? [...MOCK_RS_RECORDS, autoRecord] : MOCK_RS_RECORDS,
     });
     _clearModelsDataCacheForTesting();
-    win = await openAIWindow();
-    await task({ win, browser: win.gBrowser.selectedBrowser, engineManager });
-  } finally {
-    if (win) {
-      await BrowserTestUtils.closeWindow(win);
-    }
-    await engineManager?.cleanupMocks();
+  });
+
+  afterEach(() => {
     _setRemoteClientForTesting({ get: async () => MOCK_RS_RECORDS });
     _clearModelsDataCacheForTesting();
-    if (prefsPushed) {
-      await SpecialPowers.popPrefEnv();
-    }
-  }
+  });
+
+  return useAIWindowPerTest({ engine });
 }
 
 

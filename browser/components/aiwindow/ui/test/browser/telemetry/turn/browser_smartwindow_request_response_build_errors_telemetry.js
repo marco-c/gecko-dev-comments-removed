@@ -5,17 +5,13 @@
 
 
 
-add_setup(async () => {
-  await SpecialPowers.pushPrefEnv({
-    set: [
-      ["browser.smartwindow.firstrun.modelChoice", "0"],
-      ["browser.smartwindow.customEndpoint", "http://localhost:0/v1"],
-    ],
-  });
-});
+useFilePrefs([
+  ["browser.smartwindow.firstrun.modelChoice", "0"],
+  ["browser.smartwindow.customEndpoint", "http://localhost:0/v1"],
+]);
 
 describe("SmartWindowRequestResponseTelemetry", () => {
-  setupRequestResponseTelemetry();
+  useRequestResponseTelemetry();
 
   it("createEngine error path receives flowId matching chat_id", async () => {
     const createError = new Error("engine process unavailable");
@@ -158,8 +154,9 @@ describe("SmartWindowRequestResponseTelemetry", () => {
         });
       }
       errorWindow ??= await openAIWindow();
-      Services.fog.testResetFOG();
     });
+
+    useTelemetry();
 
     it("records upstreamRateLimit and http_status 429 for error code 5", async () => {
       await assertBuildErrorTelemetry(

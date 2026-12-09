@@ -3,37 +3,25 @@
 
 "use strict";
 
-const { UserRoleOpts, AssistantRoleOpts } = ChromeUtils.importESModule(
+const { UserRoleOpts } = ChromeUtils.importESModule(
   "moz-src:///browser/components/aiwindow/ui/modules/ChatMessage.sys.mjs"
 );
 
-let win;
-
-add_setup(async function () {
-  win = await withMockedEngines(openSharedAIWindow);
-});
-
 describe("retrying an assistant reply", () => {
-  let sb;
-  let fetchWithHistoryStub;
+  const sb = useSandbox();
   let injectRealTimeContextStub;
   let aiWindow;
 
-  beforeEach(async () => {
-    sb = sinon.createSandbox();
-    fetchWithHistoryStub = sb.stub(Chat, "fetchWithHistory");
-    sb.stub(openAIEngine, "build").resolves({
-      loadPrompt: () => Promise.resolve("Mock system prompt"),
-    });
+  beforeEach(() => {
     injectRealTimeContextStub = sb
       .stub(ChatConversation.prototype, "injectRealTimeContext")
       .resolves();
-    aiWindow = await openOnlyAIWindowTab(win);
   });
 
-  afterEach(() => {
-    sb?.restore();
-    sb = null;
+  const page = useSharedAIWindow({ engine: true });
+
+  beforeEach(() => {
+    aiWindow = page.browser.contentDocument.querySelector("ai-window");
   });
 
   
@@ -65,8 +53,7 @@ describe("retrying an assistant reply", () => {
       messageId: assistantMessageId,
     });
 
-    const retryConversation =
-      await waitForRetryConversation(fetchWithHistoryStub);
+    const retryConversation = await waitForRetryConversation(page.engine);
     const userMessage = retryConversation.messages.findLast(
       m => m.role === MESSAGE_ROLE.USER
     );
@@ -112,8 +99,7 @@ describe("retrying an assistant reply", () => {
 
     aiWindow.handleFooterAction({ action: "retry", messageId: reply.id });
 
-    const retryConversation =
-      await waitForRetryConversation(fetchWithHistoryStub);
+    const retryConversation = await waitForRetryConversation(page.engine);
     Assert.equal(
       retryConversation.messages.findLast(m => m.role === MESSAGE_ROLE.USER)
         ?.content?.body,
@@ -133,10 +119,11 @@ describe("retrying an assistant reply", () => {
 
 
 
-async function waitForRetryConversation(fetchWithHistoryStub) {
-  await TestUtils.waitForCondition(
-    () => fetchWithHistoryStub.calledOnce,
+async function waitForRetryConversation(engine) {
+  await engine.captureRequest({ purpose: "chat" });
+  Assert.ok(
+    engine.fetchWithHistory.calledOnce,
     "fetchWithHistory should be called once for the retry"
   );
-  return fetchWithHistoryStub.firstCall.args[0].conversation;
+  return engine.fetchWithHistory.firstCall.args[0].conversation;
 }

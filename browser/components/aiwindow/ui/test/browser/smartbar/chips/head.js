@@ -9,10 +9,6 @@ Services.scriptloader.loadSubScript(
   this
 );
 
-const { MockEngineManager } = ChromeUtils.importESModule(
-  "resource://testing-common/AIWindowTestUtils.sys.mjs"
-);
-
 const CHIPS = [
   { url: "https://example.com/1", label: "Page 1" },
   { url: "https://example.com/2", label: "Page 2" },
@@ -32,8 +28,8 @@ const TRIP_PLANNING_GROUP = {
 
 
 
-async function openOnlyAIWindowSmartbar(win) {
-  const aiWindow = await openOnlyAIWindowTab(win);
+function waitForSmartbar(browser) {
+  const aiWindow = browser.contentDocument.querySelector("ai-window");
   return TestUtils.waitForCondition(
     () => aiWindow.smartbar,
     "Wait for Smartbar to be rendered"
