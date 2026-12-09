@@ -6,7 +6,7 @@ const lazy = {};
 
 ChromeUtils.defineLazyGetter(lazy, "logConsole", function () {
   return console.createInstance({
-    prefix: "BackupUIChild",
+    logModule: "BackupUIChild",
     maxLogLevel: Services.prefs.getBoolPref("browser.backup.log", false)
       ? "Debug"
       : "Warn",
@@ -92,6 +92,7 @@ export class BackupUIChild extends JSWindowActorChild {
         filter: event.detail?.filter,
         existingBackupPath: event.detail?.existingBackupPath,
         alsoDeleteLastBackup: event.detail?.alsoDeleteLastBackup,
+        deferSave: event.detail?.deferSave,
       });
 
       let widget = this.#findWidget(targetNodeName);
@@ -147,10 +148,8 @@ export class BackupUIChild extends JSWindowActorChild {
       }
     } else if (event.type == "BackupUI:ShowBackupLocation") {
       this.sendAsyncMessage("ShowBackupLocation");
-    } else if (event.type == "BackupUI:SetEmbeddedComponentPersistentData") {
-      this.sendAsyncMessage("SetEmbeddedComponentPersistentData", event.detail);
-    } else if (event.type == "BackupUI:FlushEmbeddedComponentPersistentData") {
-      this.sendAsyncMessage("FlushEmbeddedComponentPersistentData");
+    } else if (event.type == "BackupUI:ClearPendingBackupLocation") {
+      this.sendAsyncMessage("ClearPendingBackupLocation");
     } else if (event.type == "BackupUI:ErrorBarDismissed") {
       this.sendAsyncMessage("ErrorBarDismissed");
     } else if (event.type == "BackupUI:FindBackupsInWellKnownLocations") {

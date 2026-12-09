@@ -4,6 +4,7 @@
 "use strict";
 
 const SCHEDULED_BACKUPS_ENABLED_PREF = "browser.backup.scheduled.enabled";
+const BACKUP_LOCATION_PREF = "browser.backup.location";
 
 
 
@@ -64,7 +65,13 @@ add_setup(async () => {
 
 
 
+
 add_task(async function test_turn_off_scheduled_backups_confirm() {
+  Services.prefs.setStringPref(
+    BACKUP_LOCATION_PREF,
+    PathUtils.join(PathUtils.tempDir, "custom backup dir")
+  );
+
   await BrowserTestUtils.withNewTab("about:preferences#sync", async browser => {
     Services.telemetry.clearEvents();
     Services.fog.testResetFOG();
@@ -85,6 +92,11 @@ add_task(async function test_turn_off_scheduled_backups_confirm() {
         "BackupService was called to delete the latest backup file"
       );
     });
+
+    await TestUtils.waitForCondition(
+      () => !Services.prefs.prefHasUserValue(BACKUP_LOCATION_PREF),
+      "Backup location pref should be cleared"
+    );
 
     let events = Glean.browserBackup.toggleOff.testGetValue();
     Assert.equal(events.length, 1, "Found the toggleOff Glean event.");
