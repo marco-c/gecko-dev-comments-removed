@@ -818,7 +818,8 @@ class nsNavHistoryFolderResultNode final
 
 
 
-  nsresult AppendRowAsChild(mozIStorageValueArray* aRow,
+
+  nsresult AppendRowAsChild(mozilla::places::ResultRowReader& aRow,
                             int32_t& aCurrentIndex);
 
   bool mIsRegisteredFolderObserver;

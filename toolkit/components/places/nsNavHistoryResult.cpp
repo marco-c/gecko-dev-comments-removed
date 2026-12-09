@@ -2763,16 +2763,14 @@ nsresult nsNavHistoryFolderResultNode::FillChildrenInternal(
   
   
   
-  
-  
   bool isAsync = !!aPendingStmt;
   
   
   bool fetchTags = !isAsync && !mOptions->ExcludeItems();
   nsCString sql =
       "SELECT "
-      "  h.id, h.url, b.title, h.rev_host, h.visit_count, h.last_visit_date, "
-      "  null, b.id, b.dateAdded, b.lastModified, b.parent, "_ns +
+      "  h.url, b.title AS page_title, h.visit_count, h.last_visit_date, "
+      "  b.id AS item_id, b.dateAdded, b.lastModified, "_ns +
       nsCString(fetchTags ? " (SELECT group_concat(p.title ORDER BY p.title) "
                             "  FROM moz_bookmarks bt "
                             "  JOIN moz_bookmarks p ON p.id = bt.parent "
@@ -2781,9 +2779,9 @@ nsresult nsNavHistoryFolderResultNode::FillChildrenInternal(
                             "    WHERE guid = " SQL_QUOTE(TAGS_ROOT_GUID) " "
                             "  ) "
                             " ) AS tags, "
-                          : " null, ") +
-      "  h.frecency, h.hidden, h.guid, null, null, null, b.guid, b.position, "
-      "  b.type, b.fk, t.guid, t.id, t.title "
+                          : "") +
+      "  h.frecency, h.hidden, h.guid, b.guid AS bm_guid, b.type, "
+      "  t.guid AS target_guid, t.id AS target_id, t.title AS target_title "
       "FROM moz_bookmarks b "
       "LEFT JOIN moz_places h ON b.fk = h.id "
       "LEFT JOIN moz_bookmarks t ON t.guid = target_folder_guid(h.url) "
@@ -2827,8 +2825,7 @@ nsresult nsNavHistoryFolderResultNode::FillChildrenInternal(
     nsCOMPtr<mozIStorageStatement> sync = do_QueryInterface(stmt, &rv);
     NS_ENSURE_SUCCESS(rv, rv);
     mozStorageStatementScoper scoper(sync);
-    nsCOMPtr<mozIStorageValueArray> row = do_QueryInterface(sync, &rv);
-    NS_ENSURE_SUCCESS(rv, rv);
+    ResultRowReader row(sync);
 
     int32_t index = -1;
     bool hasResult;
@@ -2842,28 +2839,21 @@ nsresult nsNavHistoryFolderResultNode::FillChildrenInternal(
 }
 
 nsresult nsNavHistoryFolderResultNode::AppendRowAsChild(
-    mozIStorageValueArray* aRow, int32_t& aCurrentIndex) {
-  NS_ENSURE_ARG_POINTER(aRow);
-
+    ResultRowReader& aRow, int32_t& aCurrentIndex) {
   
   
   
   aCurrentIndex++;
 
-  int32_t itemType;
-  nsresult rv =
-      aRow->GetInt32(nsNavBookmarks::kGetChildrenIndex_Type, &itemType);
-  NS_ENSURE_SUCCESS(rv, rv);
-  int64_t id;
-  rv = aRow->GetInt64(nsNavHistory::kGetInfoIndex_ItemId, &id);
-  NS_ENSURE_SUCCESS(rv, rv);
+  int32_t itemType = aRow.AsInt32("type"_ns);
+  int64_t id = aRow.AsInt64("item_id"_ns);
 
   RefPtr<nsNavHistoryResultNode> node;
 
   if (itemType == nsINavBookmarksService::TYPE_BOOKMARK) {
     nsNavHistory* history = nsNavHistory::GetHistoryService();
     NS_ENSURE_TRUE(history, NS_ERROR_OUT_OF_MEMORY);
-    rv = history->RowToResult(aRow, mOptions, getter_AddRefs(node));
+    nsresult rv = history->RowToResult(aRow, mOptions, getter_AddRefs(node));
     NS_ENSURE_SUCCESS(rv, rv);
     uint32_t nodeType;
     node->GetType(&nodeType);
@@ -2871,45 +2861,30 @@ nsresult nsNavHistoryFolderResultNode::AppendRowAsChild(
         mOptions->ExcludeQueries()) {
       return NS_OK;
     }
-  } else if (itemType == nsINavBookmarksService::TYPE_FOLDER) {
-    nsAutoCString title;
-    bool isNull;
-    rv = aRow->GetIsNull(nsNavHistory::kGetInfoIndex_Title, &isNull);
-    NS_ENSURE_SUCCESS(rv, rv);
-    if (!isNull) {
-      rv = aRow->GetUTF8String(nsNavHistory::kGetInfoIndex_Title, title);
-      NS_ENSURE_SUCCESS(rv, rv);
-    }
-
-    nsAutoCString guid;
-    rv = aRow->GetUTF8String(nsNavBookmarks::kGetChildrenIndex_Guid, guid);
-    NS_ENSURE_SUCCESS(rv, rv);
-
-    
-    
-    node = new nsNavHistoryFolderResultNode(id, guid, id, guid, title,
-                                            new nsNavHistoryQueryOptions());
-
-    rv = aRow->GetInt64(nsNavHistory::kGetInfoIndex_ItemDateAdded,
-                        reinterpret_cast<int64_t*>(&node->mDateAdded));
-    NS_ENSURE_SUCCESS(rv, rv);
-    rv = aRow->GetInt64(nsNavHistory::kGetInfoIndex_ItemLastModified,
-                        reinterpret_cast<int64_t*>(&node->mLastModified));
-    NS_ENSURE_SUCCESS(rv, rv);
   } else {
-    
-    node = new nsNavHistorySeparatorResultNode();
+    nsAutoCString guid;
+    nsresult rv = aRow.GetUTF8String("bm_guid"_ns, guid);
+    NS_ENSURE_SUCCESS(rv, rv);
 
-    node->mItemId = id;
-    rv = aRow->GetUTF8String(nsNavBookmarks::kGetChildrenIndex_Guid,
-                             node->mBookmarkGuid);
-    NS_ENSURE_SUCCESS(rv, rv);
-    rv = aRow->GetInt64(nsNavHistory::kGetInfoIndex_ItemDateAdded,
-                        reinterpret_cast<int64_t*>(&node->mDateAdded));
-    NS_ENSURE_SUCCESS(rv, rv);
-    rv = aRow->GetInt64(nsNavHistory::kGetInfoIndex_ItemLastModified,
-                        reinterpret_cast<int64_t*>(&node->mLastModified));
-    NS_ENSURE_SUCCESS(rv, rv);
+    if (itemType == nsINavBookmarksService::TYPE_FOLDER) {
+      nsAutoCString title;
+      if (!aRow.IsNull("page_title"_ns)) {
+        rv = aRow.GetUTF8String("page_title"_ns, title);
+        NS_ENSURE_SUCCESS(rv, rv);
+      }
+
+      
+      
+      node = new nsNavHistoryFolderResultNode(id, guid, id, guid, title,
+                                              new nsNavHistoryQueryOptions());
+    } else {
+      
+      node = new nsNavHistorySeparatorResultNode();
+      node->mItemId = id;
+      node->mBookmarkGuid = guid;
+    }
+    node->mDateAdded = aRow.AsInt64("dateAdded"_ns);
+    node->mLastModified = aRow.AsInt64("lastModified"_ns);
   }
 
   
@@ -2932,9 +2907,15 @@ nsNavHistoryFolderResultNode::HandleResult(mozIStorageResultSet* aResultSet) {
   NS_ENSURE_ARG_POINTER(aResultSet);
 
   
+  Maybe<ResultRowReader> reader;
   nsCOMPtr<mozIStorageRow> row;
   while (NS_SUCCEEDED(aResultSet->GetNextRow(getter_AddRefs(row))) && row) {
-    nsresult rv = AppendRowAsChild(row, mAsyncBookmarkIndex);
+    if (reader) {
+      reader->SetRow(row);
+    } else {
+      reader.emplace(row);
+    }
+    nsresult rv = AppendRowAsChild(*reader, mAsyncBookmarkIndex);
     if (NS_FAILED(rv)) {
       CancelAsyncOpen(false);
       return rv;
