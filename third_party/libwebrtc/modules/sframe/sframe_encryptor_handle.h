@@ -18,28 +18,51 @@
 #include "api/rtc_error.h"
 #include "api/scoped_refptr.h"
 #include "api/sframe/sframe_encryptor_interface.h"
+#include "api/sframe/sframe_types.h"
+#include "api/task_queue/pending_task_safety_flag.h"
+#include "api/task_queue/task_queue_base.h"
 #include "modules/sframe/sframe_media_encryptor_interface.h"
 
 namespace webrtc {
 
 
 
+
+
+
 class SframeEncryptorHandle : public SframeEncryptorInterface {
  public:
   static absl_nonnull scoped_refptr<SframeEncryptorHandle> Create(
+      TaskQueueBase* absl_nonnull callback_queue,
+      TaskQueueBase* absl_nonnull encryptor_queue,
       absl_nonnull scoped_refptr<SframeMediaEncryptorInterface> encryptor);
 
+  
+  
   ~SframeEncryptorHandle() override;
 
+  
+  void SetEncryptionKey(uint64_t key_id,
+                        std::span<const uint8_t> key_material,
+                        absl_nonnull SframeKeyUpdateCallback callback) override;
+  
   
   RTCError SetEncryptionKey(uint64_t key_id,
                             std::span<const uint8_t> key_material) override;
 
  protected:
-  explicit SframeEncryptorHandle(
+  SframeEncryptorHandle(
+      TaskQueueBase* absl_nonnull callback_queue,
+      TaskQueueBase* absl_nonnull encryptor_queue,
       absl_nonnull scoped_refptr<SframeMediaEncryptorInterface> encryptor);
 
  private:
+  TaskQueueBase& callback_queue_;
+  TaskQueueBase& encryptor_queue_;
+
+  
+  const absl_nonnull scoped_refptr<PendingTaskSafetyFlag> callback_safety_;
+
   const absl_nonnull scoped_refptr<SframeMediaEncryptorInterface> encryptor_;
 };
 

@@ -14,9 +14,11 @@
 #include <cstdint>
 #include <span>
 
+#include "absl/base/nullability.h"
 #include "api/ref_count.h"
 #include "api/rtc_error.h"
 #include "api/sframe/sframe_types.h"
+#include "rtc_base/checks.h"
 
 namespace webrtc {
 
@@ -26,10 +28,29 @@ struct SframeEncryptorInit {
 };
 
 
+
+
+
 class SframeEncryptorInterface : public RefCountInterface {
  public:
+  
+  
+  virtual void SetEncryptionKey(uint64_t key_id,
+                                std::span<const uint8_t> key_material,
+                                absl_nonnull SframeKeyUpdateCallback callback) {
+    RTC_DCHECK_NOTREACHED();
+  }
+
+  
+  
+  
+  
+  [[deprecated("Use the overload that takes a callback")]]
   virtual RTCError SetEncryptionKey(uint64_t key_id,
-                                    std::span<const uint8_t> key_material) = 0;
+                                    std::span<const uint8_t> key_material) {
+    RTC_DCHECK_NOTREACHED();
+    return RTCError::InternalError();
+  }
 
  protected:
   ~SframeEncryptorInterface() override = default;
