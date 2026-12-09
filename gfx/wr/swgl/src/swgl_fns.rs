@@ -255,6 +255,7 @@ extern "C" {
     );
     fn SetTextureParameter(tex: GLuint, pname: GLenum, param: GLint);
     fn DeleteTexture(n: GLuint);
+    fn DeleteTextureInContext(ctx: *mut c_void, n: GLuint);
     fn DeleteRenderbuffer(n: GLuint);
     fn DeleteFramebuffer(n: GLuint);
     fn DeleteBuffer(n: GLuint);
@@ -348,6 +349,13 @@ impl Context {
     pub fn make_current(&self) {
         unsafe {
             MakeCurrent(self.0);
+        }
+    }
+
+    
+    pub fn delete_texture_in_context(&self, tex: GLuint) {
+        unsafe {
+            DeleteTextureInContext(self.0, tex);
         }
     }
 
@@ -2341,6 +2349,41 @@ impl Gl for Context {
     }
 
     fn end_tiling_qcom(&self, preserve_mask: GLbitfield) {
+        unimplemented!("Not supported by SWGL");
+    }
+
+    fn draw_arrays_instanced_base_instance(
+        &self,
+        mode: GLenum,
+        first: GLint,
+        count: GLsizei,
+        instance_count: GLsizei,
+        base_instance: GLuint
+    ) {
+        unimplemented!("Not supported by SWGL");
+    }
+
+    fn draw_elements_instanced_base_instance(
+        &self,
+        mode: GLenum,
+        count: GLsizei,
+        element_type: GLenum,
+        indices_offset: GLuint,
+        instance_count: GLsizei,
+        base_instance: GLuint
+    ) {
+        unimplemented!("Not supported by SWGL");
+    }
+
+    fn draw_elements_instanced_base_vertex_base_instance(
+        &self, mode: GLenum,
+        count: GLsizei,
+        element_type: GLenum,
+        indices_offset: GLuint,
+        instance_count: GLsizei,
+        base_vertex: GLint,
+        base_instance: GLuint
+    ) {
         unimplemented!("Not supported by SWGL");
     }
 }

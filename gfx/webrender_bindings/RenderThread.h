@@ -261,6 +261,12 @@ class RenderThread final {
       const wr::ExternalImageId& aExternalImageId);
 
   
+  
+  
+  RenderTextureHost* GetRenderTextureForUnlock(
+      const wr::ExternalImageId& aExternalImageId);
+
+  
   std::tuple<RenderTextureHost*, RefPtr<RenderTextureHostUsageInfo>>
   GetRenderTextureAndUsageInfo(const wr::ExternalImageId& aExternalImageId);
 
@@ -571,8 +577,8 @@ class RenderThread final {
   
   
   
-  std::list<RefPtr<RenderTextureHost>> mRenderTexturesDeferred
-      MOZ_GUARDED_BY(mRenderTextureMapLock);
+  std::list<std::pair<wr::ExternalImageId, RefPtr<RenderTextureHost>>>
+      mRenderTexturesDeferred MOZ_GUARDED_BY(mRenderTextureMapLock);
 
   RefPtr<nsIRunnable> mRenderTextureOpsRunnable
       MOZ_GUARDED_BY(mRenderTextureMapLock);
