@@ -990,6 +990,11 @@ const getTurnHostname = turnUrl => {
 
 
 
+const getTurnPortSuffix = turnUrl =>
+  (turnUrl.split("?")[0].match(/:\d+$/) || [""])[0];
+
+
+
 
 
 
