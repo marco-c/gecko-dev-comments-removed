@@ -4,6 +4,7 @@
 
 #include "base/process_util.h"
 
+#include <string.h>
 #include <string>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -38,6 +39,19 @@
 namespace {
 
 MOZ_RUNINIT static mozilla::EnvironmentLog gProcessLog("MOZ_PROCESS_LOG");
+
+
+
+
+void ChildDebugLog(const char* aMsg, const char* aArg = nullptr) {
+#ifdef DEBUG
+  (void)HANDLE_EINTR(write(STDERR_FILENO, aMsg, strlen(aMsg)));
+  if (aArg) {
+    (void)HANDLE_EINTR(write(STDERR_FILENO, aArg, strlen(aArg)));
+  }
+  (void)HANDLE_EINTR(write(STDERR_FILENO, "\n", 1));
+#endif
+}
 
 }  
 
@@ -101,8 +115,7 @@ Result<Ok, LaunchError> LaunchApp(const std::vector<std::string>& argv,
     
     if (!options.workdir.empty()) {
       if (chdir(options.workdir.c_str()) != 0) {
-        
-        DLOG(ERROR) << "chdir failed " << options.workdir;
+        ChildDebugLog("chdir failed ", options.workdir.c_str());
         _exit(127);
       }
     }
@@ -110,8 +123,7 @@ Result<Ok, LaunchError> LaunchApp(const std::vector<std::string>& argv,
     for (const auto& fds : shuffle.Dup2Sequence()) {
       if (HANDLE_EINTR(dup2(fds.first, fds.second)) != fds.second) {
         
-        
-        DLOG(ERROR) << "dup2 failed";
+        ChildDebugLog("dup2 failed");
         _exit(127);
       }
     }
@@ -141,9 +153,7 @@ Result<Ok, LaunchError> LaunchApp(const std::vector<std::string>& argv,
 
     execve(argv_cstr[0], argv_cstr.get(), envp.get());
     
-    
-    
-    DLOG(ERROR) << "FAILED TO exec() CHILD PROCESS, path: " << argv_cstr[0];
+    ChildDebugLog("FAILED TO exec() CHILD PROCESS, path: ", argv_cstr[0]);
     _exit(127);
   }
 
