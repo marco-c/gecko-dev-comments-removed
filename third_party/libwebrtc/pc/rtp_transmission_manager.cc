@@ -290,16 +290,13 @@ RtpTransmissionManager::CreateAndAddTransceiver(
   RTC_DCHECK(!FindSenderById(sender_id));
   std::vector<RtpHeaderExtensionCapability> header_extensions =
       std::move(header_extensions_to_negotiate);
-  if (!env_.field_trials().IsDisabled(
-          "WebRTC-HeaderExtensionNegotiateMemory")) {
-    
-    
-    
-    for (const auto& transceiver : transceivers()->List()) {
-      if (transceiver->media_type() == media_type && !transceiver->stopping()) {
-        header_extensions = transceiver->GetHeaderExtensionsToNegotiate();
-        break;
-      }
+  
+  
+  
+  for (const auto& transceiver : transceivers()->List()) {
+    if (transceiver->media_type() == media_type && !transceiver->stopping()) {
+      header_extensions = transceiver->GetHeaderExtensionsToNegotiate();
+      break;
     }
   }
   if (header_extensions.empty()) {
