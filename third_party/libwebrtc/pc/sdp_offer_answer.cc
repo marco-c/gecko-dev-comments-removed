@@ -2369,21 +2369,7 @@ RTCError SdpOfferAnswerHandler::ApplyLocalDescription(
     RemoveUnusedChannels(local_description()->description());
   }
 
-  error = UpdateSessionState(type, CS_LOCAL, local_description()->description(),
-                             bundle_groups_by_mid);
-  if (!error.ok()) {
-    return RTC_LOG_ERROR(error);
-  }
-
   
-  UseCandidatesInRemoteDescription();
-
-  pending_ice_restarts_.clear();
-  if (session_error() != SessionError::kNone) {
-    return RTC_LOG_ERROR(RTCError(RTCErrorType::INTERNAL_ERROR)
-                         << GetSessionErrorMsg());
-  }
-
   
   if (ConfiguredForMedia()) {
     flat_set<uint32_t> used_ssrcs;
@@ -2401,9 +2387,24 @@ RTCError SdpOfferAnswerHandler::ApplyLocalDescription(
     }
   }
 
-  if (IsUnifiedPlan()) {
-    UpdateSenderSsrcsFromLocalDescription();
-  } else {
+  error = UpdateSessionState(type, CS_LOCAL, local_description()->description(),
+                             bundle_groups_by_mid);
+  if (!error.ok()) {
+    return RTC_LOG_ERROR(error);
+  }
+
+  
+  UseCandidatesInRemoteDescription();
+
+  pending_ice_restarts_.clear();
+  if (session_error() != SessionError::kNone) {
+    return RTC_LOG_ERROR(RTCError(RTCErrorType::INTERNAL_ERROR)
+                         << GetSessionErrorMsg());
+  }
+
+  
+  
+  if (!IsUnifiedPlan()) {
     
 
     
@@ -3770,6 +3771,13 @@ RTCError SdpOfferAnswerHandler::UpdateSessionState(
   
   
   RTCError error = PushdownMediaDescription(type, source, bundle_groups_by_mid);
+
+  
+  
+  
+  if (error.ok() && source == CS_LOCAL && IsUnifiedPlan()) {
+    UpdateSenderSsrcsFromLocalDescription();
+  }
 
   
   

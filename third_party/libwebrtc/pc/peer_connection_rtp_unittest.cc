@@ -76,8 +76,16 @@
 namespace webrtc {
 
 using RTCConfiguration = PeerConnectionInterface::RTCConfiguration;
+using ::testing::AllOf;
+using ::testing::Each;
 using ::testing::ElementsAre;
 using ::testing::Eq;
+using ::testing::Field;
+using ::testing::IsEmpty;
+using ::testing::Matcher;
+using ::testing::Ne;
+using ::testing::Not;
+using ::testing::Pair;
 using ::testing::UnorderedElementsAre;
 using ::testing::Values;
 
@@ -2199,8 +2207,27 @@ class SignalingChangeHookObserver : public MockPeerConnectionObserver {
 
 
 
+
+Matcher<const RtpParameters&> SenderParametersAre(bool has_codecs,
+                                                  bool has_ssrc) {
+  using CodecsMatcher = Matcher<const std::vector<RtpCodecParameters>&>;
+  using SsrcMatcher = Matcher<const std::optional<uint32_t>&>;
+  return AllOf(
+      Field("codecs", &RtpParameters::codecs,
+            has_codecs ? CodecsMatcher(Not(IsEmpty()))
+                       : CodecsMatcher(IsEmpty())),
+      Field("encodings", &RtpParameters::encodings,
+            AllOf(Not(IsEmpty()),
+                  Each(Field("ssrc", &RtpEncodingParameters::ssrc,
+                             has_ssrc ? SsrcMatcher(Ne(std::nullopt))
+                                      : SsrcMatcher(Eq(std::nullopt)))))));
+}
+
+
+
+
 TEST_F(PeerConnectionRtpTestUnifiedPlan,
-       SendCodecsAreAppliedBeforeOnSignalingChange) {
+       SendCodecsAreAppliedBeforeOnSignalingChangeWhenStartingWithLocalOffer) {
   auto observer = std::make_unique<SignalingChangeHookObserver>();
   SignalingChangeHookObserver* hook = observer.get();
   auto caller = CreatePeerConnectionWithObserver(std::move(observer));
@@ -2209,23 +2236,83 @@ TEST_F(PeerConnectionRtpTestUnifiedPlan,
   auto video_sender = caller->AddVideoTrack("v");
 
   
-  std::optional<RtpParameters> audio_parameters;
-  std::optional<RtpParameters> video_parameters;
+  std::vector<std::pair<PeerConnectionInterface::SignalingState, RtpParameters>>
+      audio;
+  std::vector<std::pair<PeerConnectionInterface::SignalingState, RtpParameters>>
+      video;
   hook->on_signaling_change =
       [&](PeerConnectionInterface::SignalingState state) {
-        if (state == PeerConnectionInterface::kStable) {
-          audio_parameters = audio_sender->GetParameters();
-          video_parameters = video_sender->GetParameters();
-        }
+        audio.emplace_back(state, audio_sender->GetParameters());
+        video.emplace_back(state, video_sender->GetParameters());
       };
-  ASSERT_TRUE(caller->ExchangeOfferAnswerWith(callee.get()));
+
+  
+  
+  ASSERT_TRUE(callee->SetRemoteDescription(caller->CreateOfferAndSetAsLocal()));
+  std::unique_ptr<SessionDescriptionInterface> answer =
+      callee->CreateAnswerAndSetAsLocal();
+  std::string answer_sdp;
+  ASSERT_TRUE(answer->ToString(&answer_sdp));
+  ASSERT_TRUE(caller->SetRemoteDescription(
+      CreateSessionDescription(SdpType::kPrAnswer, answer_sdp)));
+  ASSERT_TRUE(caller->SetRemoteDescription(std::move(answer)));
+  
+  ASSERT_TRUE(caller->SetRemoteDescription(callee->CreateOfferAndSetAsLocal()));
   hook->on_signaling_change = nullptr;
 
   
-  ASSERT_TRUE(audio_parameters.has_value());
-  ASSERT_TRUE(video_parameters.has_value());
-  EXPECT_FALSE(audio_parameters->codecs.empty());
-  EXPECT_FALSE(video_parameters->codecs.empty());
+  
+  const auto expected = ElementsAre(
+      Pair(PeerConnectionInterface::kHaveLocalOffer,
+           SenderParametersAre(false, true)),
+      Pair(PeerConnectionInterface::kHaveRemotePrAnswer,
+           SenderParametersAre(true, true)),
+      Pair(PeerConnectionInterface::kStable,
+           SenderParametersAre(true, true)),
+      Pair(PeerConnectionInterface::kHaveRemoteOffer,
+           SenderParametersAre(true, true)));
+  EXPECT_THAT(audio, expected);
+  EXPECT_THAT(video, expected);
+}
+
+
+
+
+TEST_F(PeerConnectionRtpTestUnifiedPlan,
+       SendCodecsAreAppliedBeforeOnSignalingChangeWhenStartingWithRemoteOffer) {
+  auto observer = std::make_unique<SignalingChangeHookObserver>();
+  SignalingChangeHookObserver* hook = observer.get();
+  auto callee = CreatePeerConnectionWithObserver(std::move(observer));
+  auto caller = CreatePeerConnection();
+  caller->AddAudioTrack("a");
+  caller->AddVideoTrack("v");
+  auto audio_sender = callee->AddAudioTrack("a");
+  auto video_sender = callee->AddVideoTrack("v");
+
+  
+  std::vector<std::pair<PeerConnectionInterface::SignalingState, RtpParameters>>
+      audio;
+  std::vector<std::pair<PeerConnectionInterface::SignalingState, RtpParameters>>
+      video;
+  hook->on_signaling_change =
+      [&](PeerConnectionInterface::SignalingState state) {
+        audio.emplace_back(state, audio_sender->GetParameters());
+        video.emplace_back(state, video_sender->GetParameters());
+      };
+
+  ASSERT_TRUE(callee->SetRemoteDescription(caller->CreateOfferAndSetAsLocal()));
+  ASSERT_TRUE(callee->CreateAnswerAndSetAsLocal());
+  hook->on_signaling_change = nullptr;
+
+  
+  
+  const auto expected = ElementsAre(
+      Pair(PeerConnectionInterface::kHaveRemoteOffer,
+           SenderParametersAre(false, false)),
+      Pair(PeerConnectionInterface::kStable,
+           SenderParametersAre(true, true)));
+  EXPECT_THAT(audio, expected);
+  EXPECT_THAT(video, expected);
 }
 
 TEST_F(PeerConnectionRtpTestUnifiedPlan,
