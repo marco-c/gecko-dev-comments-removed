@@ -125,12 +125,7 @@ void ffi_call(ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
 
   
 
-
-
-
-  size = (cif->rtype->type == FFI_TYPE_STRUCT) ? 4 : 0;
-
-  for(i = 0, arg = cif->arg_types; i < cif->nargs; i++, arg++)
+  for(i = 0, arg = cif->arg_types, size=0; i < cif->nargs; i++, arg++)
     {
       if ((*arg)->type == FFI_TYPE_STRUCT)
         size += 4;
@@ -138,11 +133,7 @@ void ffi_call(ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
       if ((*arg)->size <= 4)
         size += 4;
       else
-        {
-          if (size == 20) 
-            size += 4;
-          size += 8;
-        }
+        size += 8;
 
       
 
@@ -169,6 +160,10 @@ void ffi_call(ffi_cif *cif, void (*fn)(void), void *rvalue, void **avalue)
   
   if (cif->nargs != cif->nfixedargs)
     size += 24;
+
+  if (cif->rtype->type == FFI_TYPE_STRUCT)
+    size += 4;
+
 
   extended_cif ecif;
   ecif.cif = cif;

@@ -120,28 +120,6 @@ void ffi_type_test(ffi_type *a, const char *file, int line);
 #define FFI_ALIGN_DOWN(v, a) (((size_t) (v)) & -a)
 
 
-
-
-
-
-#define FFI_MAX_TYPE_SIZE (((size_t) -1) / 4)
-
-
-
-
-
-
-
-#define FFI_MAX_ARG_BYTES ((size_t) 256 << 20)
-#define FFI_MAX_NARGS (FFI_MAX_ARG_BYTES / 8)
-
-
-
-
-
-#define FFI_MAX_AGGREGATE_NESTING 256
-
-
 ffi_status ffi_prep_cif_machdep(ffi_cif *cif);
 ffi_status ffi_prep_cif_machdep_var(ffi_cif *cif,
 	 unsigned int nfixedargs, unsigned int ntotalargs);
@@ -150,8 +128,6 @@ ffi_status ffi_prep_cif_machdep_var(ffi_cif *cif,
 #if HAVE_LONG_DOUBLE_VARIANT
 
 void ffi_prep_types (ffi_abi abi);
-
-size_t ffi_long_double_size (ffi_abi abi) FFI_HIDDEN;
 #endif
 
 
@@ -162,26 +138,6 @@ ffi_status ffi_prep_cif_core(ffi_cif *cif,
 			     unsigned int ntotalargs,
 			     ffi_type *rtype,
 			     ffi_type **atypes);
-
-
-
-#if defined (POWERPC_AIX) && !defined (FFI_TARGET_SPECIFIC_STRUCT_LAYOUT)
-# define FFI_TARGET_SPECIFIC_STRUCT_LAYOUT 1
-#endif
-
-#ifdef FFI_TARGET_SPECIFIC_STRUCT_LAYOUT
-
-
-
-
-
-ffi_status ffi_adjust_struct_layout_machdep (ffi_abi abi,
-					     ffi_type *struct_type,
-					     size_t *offsets) FFI_HIDDEN;
-#endif
-
-
-int ffi_type_contains_vector (ffi_type *ty) FFI_HIDDEN;
 
 
 

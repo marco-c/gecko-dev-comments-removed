@@ -27,18 +27,10 @@
 #include <ffi.h>
 #include <ffi_common.h>
 #include <stdlib.h>
-#include <string.h>
 
 
 
 #define STACK_ARG_SIZE(x) FFI_ALIGN(x, FFI_SIZEOF_ARG)
-
-
-
-
-
-
-typedef char ffi_check_sizeof_arg[sizeof (ffi_raw) == FFI_SIZEOF_ARG ? 1 : -1];
 
 
 
@@ -94,15 +86,12 @@ initialize_vector (ffi_type *arg)
       count++;
     }
 
-  if (UNLIKELY (count < 1 || elem->size == 0
-		|| elem->size > FFI_MAX_TYPE_SIZE / count))
+  if (UNLIKELY (count < 1 || elem->size == 0))
     return FFI_BAD_TYPEDEF;
 
   total = elem->size * count;
   for (p2 = 1; p2 < total; p2 <<= 1)
     ;
-  if (UNLIKELY (p2 > FFI_MAX_TYPE_SIZE))
-    return FFI_BAD_TYPEDEF;
 
   arg->size = p2;
   arg->alignment = p2 < 16 ? p2 : 16;
@@ -112,16 +101,11 @@ initialize_vector (ffi_type *arg)
 
 
 
-
-static ffi_status
-initialize_aggregate_1 (ffi_type *arg, size_t *offsets, unsigned int depth)
+static ffi_status initialize_aggregate(ffi_type *arg, size_t *offsets)
 {
   ffi_type **ptr;
 
   if (UNLIKELY(arg == NULL || arg->elements == NULL))
-    return FFI_BAD_TYPEDEF;
-
-  if (UNLIKELY(depth >= FFI_MAX_AGGREGATE_NESTING))
     return FFI_BAD_TYPEDEF;
 
   if (arg->type == FFI_TYPE_VECTOR)
@@ -138,21 +122,13 @@ initialize_aggregate_1 (ffi_type *arg, size_t *offsets, unsigned int depth)
   while ((*ptr) != NULL)
     {
       if (UNLIKELY(((*ptr)->size == 0)
-		    && (initialize_aggregate_1((*ptr), NULL, depth + 1)
-			!= FFI_OK)))
+		    && (initialize_aggregate((*ptr), NULL) != FFI_OK)))
 	return FFI_BAD_TYPEDEF;
 
       
       FFI_ASSERT_VALID_TYPE(*ptr);
 
       arg->size = FFI_ALIGN(arg->size, (*ptr)->alignment);
-
-      
-
-      if (UNLIKELY((*ptr)->size > FFI_MAX_TYPE_SIZE
-		   || arg->size > FFI_MAX_TYPE_SIZE - (*ptr)->size))
-	return FFI_BAD_TYPEDEF;
-
       if (offsets)
 	*offsets++ = arg->size;
       arg->size += (*ptr)->size;
@@ -179,112 +155,33 @@ initialize_aggregate_1 (ffi_type *arg, size_t *offsets, unsigned int depth)
     arg->alignment = FFI_AGGREGATE_ALIGNMENT;
 #endif
 
-  if (arg->size == 0 || arg->size > FFI_MAX_TYPE_SIZE)
+  if (arg->size == 0)
     return FFI_BAD_TYPEDEF;
   else
     return FFI_OK;
 }
 
-static ffi_status
-initialize_aggregate (ffi_type *arg, size_t *offsets)
-{
-  return initialize_aggregate_1 (arg, offsets, 0);
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-struct vector_scan
-{
-  ffi_type **seen;
-  size_t count, capacity;
-  ffi_type *inline_seen[16];
-};
-
-
+#ifndef FFI_TARGET_HAS_VECTOR_TYPE
 
 
 
 
 static int
-type_contains_vector_1 (ffi_type *ty, unsigned int depth,
-			struct vector_scan *scan)
+ffi_type_contains_vector (ffi_type *ty)
 {
   ffi_type **p;
-  size_t i;
 
   if (ty == NULL)
     return 0;
   if (ty->type == FFI_TYPE_VECTOR)
     return 1;
-  if (ty->type != FFI_TYPE_STRUCT || ty->elements == NULL)
-    return 0;
-  if (depth >= FFI_MAX_AGGREGATE_NESTING)
-    return 1;
-
-  for (i = 0; i < scan->count; i++)
-    if (scan->seen[i] == ty)
-      return 0;
-  if (scan->count == scan->capacity)
-    {
-      size_t capacity = 2 * scan->capacity;
-      ffi_type **seen;
-
-      if (scan->seen == scan->inline_seen)
-	{
-	  seen = malloc (capacity * sizeof (ffi_type *));
-	  if (seen != NULL)
-	    memcpy (seen, scan->inline_seen, sizeof (scan->inline_seen));
-	}
-      else
-	seen = realloc (scan->seen, capacity * sizeof (ffi_type *));
-      if (UNLIKELY (seen == NULL))
-	
+  if (ty->type == FFI_TYPE_STRUCT && ty->elements != NULL)
+    for (p = ty->elements; *p != NULL; p++)
+      if (ffi_type_contains_vector (*p))
 	return 1;
-      scan->seen = seen;
-      scan->capacity = capacity;
-    }
-  scan->seen[scan->count++] = ty;
-
-  for (p = ty->elements; *p != NULL; p++)
-    {
-      
-      if (p != ty->elements && *p == *(p - 1))
-	continue;
-      if (type_contains_vector_1 (*p, depth + 1, scan))
-	return 1;
-    }
   return 0;
 }
-
-int FFI_HIDDEN
-ffi_type_contains_vector (ffi_type *ty)
-{
-  struct vector_scan scan;
-  int found;
-
-  scan.seen = scan.inline_seen;
-  scan.count = 0;
-  scan.capacity = sizeof (scan.inline_seen) / sizeof (scan.inline_seen[0]);
-
-  found = type_contains_vector_1 (ty, 0, &scan);
-
-  if (scan.seen != scan.inline_seen)
-    free (scan.seen);
-  return found;
-}
+#endif 
 
 #ifndef __CRIS__
 
@@ -308,7 +205,6 @@ ffi_status FFI_HIDDEN ffi_prep_cif_core(ffi_cif *cif, ffi_abi abi,
 			     ffi_type *rtype, ffi_type **atypes)
 {
   unsigned bytes = 0;
-  size_t arg_bytes = 0;
   unsigned int i;
   ffi_type **ptr;
 
@@ -323,9 +219,6 @@ ffi_status FFI_HIDDEN ffi_prep_cif_core(ffi_cif *cif, ffi_abi abi,
   cif->arg_types = atypes;
   cif->nargs = ntotalargs;
   cif->rtype = rtype;
-
-  if (ntotalargs > FFI_MAX_NARGS)
-    return FFI_BAD_TYPEDEF;
 
 #ifndef FFI_TARGET_HAS_VECTOR_TYPE
   
@@ -355,8 +248,6 @@ ffi_status FFI_HIDDEN ffi_prep_cif_core(ffi_cif *cif, ffi_abi abi,
 #endif
   
   FFI_ASSERT_VALID_TYPE(cif->rtype);
-  if (cif->rtype->size > FFI_MAX_ARG_BYTES)
-    return FFI_BAD_TYPEDEF;
 
   
 #if !defined FFI_TARGET_SPECIFIC_STACK_SPACE_ALLOCATION
@@ -389,12 +280,6 @@ ffi_status FFI_HIDDEN ffi_prep_cif_core(ffi_cif *cif, ffi_abi abi,
 
       FFI_ASSERT_VALID_TYPE(*ptr);
 
-      
-      if ((*ptr)->size > FFI_MAX_ARG_BYTES
-	  || FFI_ALIGN ((*ptr)->size, 16) > FFI_MAX_ARG_BYTES - arg_bytes)
-	return FFI_BAD_TYPEDEF;
-      arg_bytes += FFI_ALIGN ((*ptr)->size, 16);
-
 #if !defined FFI_TARGET_SPECIFIC_STACK_SPACE_ALLOCATION
 	{
 	  
@@ -415,10 +300,6 @@ ffi_status FFI_HIDDEN ffi_prep_cif_core(ffi_cif *cif, ffi_abi abi,
 	    bytes = 6*4;
 #endif
 
-	  
-
-	  if (bytes > INT_MAX || (*ptr)->size > INT_MAX - bytes)
-	    return FFI_BAD_TYPEDEF;
 	  bytes += (unsigned int)STACK_ARG_SIZE((*ptr)->size);
 	}
 #endif
@@ -487,9 +368,6 @@ ffi_prep_closure (ffi_closure* closure,
 ffi_status
 ffi_get_struct_offsets (ffi_abi abi, ffi_type *struct_type, size_t *offsets)
 {
-  ffi_type tmp;
-  ffi_status status;
-
   if (! (abi > FFI_FIRST_ABI && abi < FFI_LAST_ABI))
     return FFI_BAD_ABI;
   if (struct_type->type != FFI_TYPE_STRUCT)
@@ -499,26 +377,7 @@ ffi_get_struct_offsets (ffi_abi abi, ffi_type *struct_type, size_t *offsets)
   ffi_prep_types (abi);
 #endif
 
-  
-
-
-
-
-  if (struct_type->size != 0)
-    {
-      tmp = *struct_type;
-      struct_type = &tmp;
-    }
-
-  status = initialize_aggregate(struct_type, offsets);
-#ifdef FFI_TARGET_SPECIFIC_STRUCT_LAYOUT
-  
-
-
-  if (status == FFI_OK)
-    status = ffi_adjust_struct_layout_machdep (abi, struct_type, offsets);
-#endif
-  return status;
+  return initialize_aggregate(struct_type, offsets);
 }
 
 

@@ -130,9 +130,7 @@ void ffi_prep_args(void* stack, extended_cif* ecif)
 			case FFI_TYPE_UINT64:
 			case FFI_TYPE_DOUBLE:
 			default:
-				
-
-				memcpy(addr, value, size);
+				memcpy(addr, value, aligned_size);
 		}
 	}
 }

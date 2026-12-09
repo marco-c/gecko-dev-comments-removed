@@ -119,7 +119,7 @@ static float_struct_info struct_passed_as_elements(call_builder *cb, ffi_type *t
     int num_fields = flatten_struct(top, fields, fields + 3) - fields;
 
     if (num_fields == 1) {
-        if (IS_FLOAT(fields[0]->type) && cb->used_float < NARGREG) {
+        if (IS_FLOAT(fields[0]->type)) {
             ret.as_elements = 1;
             ret.type1 = fields[0]->type;
         }
@@ -131,11 +131,6 @@ static float_struct_info struct_passed_as_elements(call_builder *cb, ffi_type *t
         if (cb->used_float + num_floats > NARGREG || cb->used_integer + (2 - num_floats) > NARGREG)
             return ret;
         if (!IS_FLOAT(fields[0]->type) && !IS_FLOAT(fields[1]->type))
-            return ret;
-        
-
-
-        if (FFI_ALIGN(fields[0]->size, fields[1]->alignment) + fields[1]->size > top->size)
             return ret;
 
         ret.type1 = fields[0]->type;
@@ -389,14 +384,7 @@ ffi_call_int (ffi_cif *cif, void (*fn) (void), void *rvalue, void **avalue,
     
     size_t struct_bytes = FFI_ALIGN (cif->bytes, STKALIGN);
     size_t rval_bytes = 0;
-    call_builder cb;
-    cb.used_float = cb.used_integer = 0;
-    int return_by_ref = passed_by_ref(&cb, cif->rtype, 0);
-    
-
-
-
-    if (rvalue == NULL && return_by_ref)
+    if (rvalue == NULL && cif->rtype->size > 2*__SIZEOF_POINTER__)
         rval_bytes = FFI_ALIGN(cif->rtype->size, STKALIGN);
     size_t alloc_size = arg_bytes + rval_bytes + struct_bytes + sizeof(call_context);
 
@@ -416,17 +404,13 @@ ffi_call_int (ffi_cif *cif, void (*fn) (void), void *rvalue, void **avalue,
     if (rval_bytes)
         rvalue = (void*)(alloc_base + arg_bytes);
 
+    call_builder cb;
+    cb.used_float = cb.used_integer = 0;
     cb.aregs = (call_context*)(alloc_base + arg_bytes + rval_bytes + struct_bytes);
     cb.used_stack = (void*)alloc_base;
     cb.struct_stack = (void *) (alloc_base + arg_bytes + rval_bytes);
 
-    
-
-
-
-
-    memset(cb.aregs, 0, sizeof(call_context));
-
+    int return_by_ref = passed_by_ref(&cb, cif->rtype, 0);
     if (return_by_ref)
         marshal(&cb, &ffi_type_pointer, 0, &rvalue);
 

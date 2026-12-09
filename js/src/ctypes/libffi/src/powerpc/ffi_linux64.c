@@ -134,14 +134,8 @@ discover_homogeneous_aggregate (ffi_abi abi,
 
     case FFI_TYPE_STRUCT:;
       {
-	unsigned int base_elt = 0, max_elnum = 0;
-	size_t total_elnum = 0, elt_size, size, count;
+	unsigned int base_elt = 0, total_elnum = 0;
 	ffi_type **el = t->elements;
-#if _CALL_ELF == 2
-	
-	if (t->size > 8 * sizeof (float128))
-	  return 0;
-#endif
 	while (*el)
 	  {
 	    unsigned int el_elt, el_elnum = 0;
@@ -151,87 +145,22 @@ discover_homogeneous_aggregate (ffi_abi abi,
 	      return 0;
 	    base_elt = el_elt;
 	    total_elnum += el_elnum;
-	    if (el_elnum > max_elnum)
-	      max_elnum = el_elnum;
-#if _CALL_ELF != 2
-	    
-
-
-
-	    if (el != t->elements
-		|| (total_elnum > 1
-		    && !(el_elt == FFI_TYPE_LONGDOUBLE && total_elnum == 2)))
+#if _CALL_ELF == 2
+	    if (total_elnum > 8)
+	      return 0;
+#else
+	    if (total_elnum > 1)
 	      return 0;
 #endif
 	    el++;
 	  }
-	if (base_elt == 0)
-	  return 0;
-
-	
-
-
-
-
-
-	if (base_elt == FFI_TYPE_FLOAT)
-	  elt_size = sizeof (float);
-#if FFI_TYPE_LONGDOUBLE != FFI_TYPE_DOUBLE
-	else if (base_elt == FFI_TYPE_LONGDOUBLE
-		 && (abi & FFI_LINUX_LONG_DOUBLE_IEEE128) != 0)
-	  elt_size = sizeof (float128);
-#endif
-	else
-	  
-	  elt_size = sizeof (double);
-	if (t->size == 0)
-	  
-
-	  count = total_elnum;
-	else
-	  {
-	    size = FFI_ALIGN (t->size, t->alignment);
-	    count = size / elt_size;
-	    if (size != count * elt_size
-		|| (count != total_elnum && count != max_elnum))
-	      return 0;
-	  }
-#if _CALL_ELF == 2
-	if (count > 8)
-	  return 0;
-#endif
-	*elnum = count;
+	*elnum = total_elnum;
 	return base_elt;
       }
 
     default:
       return 0;
     }
-}
-
-
-
-
-
-
-
-
-
-
-
-static int
-struct_align_applies (ffi_abi abi, unsigned int elt)
-{
-  if ((abi & FFI_LINUX_STRUCT_ALIGN) == 0)
-    return 0;
-  if (elt == FFI_TYPE_FLOAT || elt == FFI_TYPE_DOUBLE)
-    return 0;
-#if FFI_TYPE_LONGDOUBLE != FFI_TYPE_DOUBLE
-  if (elt == FFI_TYPE_LONGDOUBLE
-      && (abi & FFI_LINUX_LONG_DOUBLE_IEEE128) == 0)
-    return 0;
-#endif
-  return 1;
 }
 
 
@@ -410,18 +339,12 @@ homogeneous:
 	case FFI_TYPE_FLOAT:
 	  fparg_count++;
 	  intarg_count++;
-	  
-
-
-
-	  if (fparg_count > NUM_FPR_ARG_REGISTERS64
-	      && intarg_count > NUM_GPR_ARG_REGISTERS64)
+	  if (fparg_count > NUM_FPR_ARG_REGISTERS64)
 	    flags |= FLAG_ARG_NEEDS_PSAVE;
 	  break;
 
 	case FFI_TYPE_STRUCT:
-	  elt = discover_homogeneous_aggregate (cif->abi, *ptr, &elnum);
-	  if (struct_align_applies (cif->abi, elt))
+	  if ((cif->abi & FFI_LINUX_STRUCT_ALIGN) != 0)
 	    {
 	      align = (*ptr)->alignment;
 	      if (align > 16)
@@ -430,17 +353,8 @@ homogeneous:
 	      if (align > 1)
 		intarg_count = FFI_ALIGN (intarg_count, align);
 	    }
-#if _CALL_ELF == 2 && FFI_TYPE_LONGDOUBLE != FFI_TYPE_DOUBLE
-	  
-
-
-
-
-	  if (elt == FFI_TYPE_LONGDOUBLE
-	      && (cif->abi & FFI_LINUX_LONG_DOUBLE_IEEE128) != 0)
-	    intarg_count = FFI_ALIGN (intarg_count, 2);
-#endif
 	  intarg_count += ((*ptr)->size + 7) / 8;
+	  elt = discover_homogeneous_aggregate (cif->abi, *ptr, &elnum);
 #if FFI_TYPE_LONGDOUBLE != FFI_TYPE_DOUBLE
           if (elt == FFI_TYPE_LONGDOUBLE &&
               (cif->abi & FFI_LINUX_LONG_DOUBLE_IEEE128) != 0)
@@ -454,12 +368,8 @@ homogeneous:
 #endif
 	  if (elt)
 	    {
-	      
-
-
 	      fparg_count += elnum;
-	      if (fparg_count > NUM_FPR_ARG_REGISTERS64
-		  && intarg_count > NUM_GPR_ARG_REGISTERS64)
+	      if (fparg_count > NUM_FPR_ARG_REGISTERS64)
 		flags |= FLAG_ARG_NEEDS_PSAVE;
 	    }
 	  else
@@ -506,8 +416,7 @@ homogeneous:
 	    case FFI_TYPE_DOUBLE:
 	      fparg_count += 2;
 	      intarg_count += 2;
-	      if (fparg_count > NUM_FPR_ARG_REGISTERS64
-		  && intarg_count > NUM_GPR_ARG_REGISTERS64)
+	      if (fparg_count > NUM_FPR_ARG_REGISTERS64)
 		flags |= FLAG_ARG_NEEDS_PSAVE;
 	      break;
 #if FFI_TYPE_LONGDOUBLE != FFI_TYPE_DOUBLE
@@ -527,8 +436,7 @@ homogeneous:
 
 	      fparg_count += 4;
 	      intarg_count += 4;
-	      if (fparg_count > NUM_FPR_ARG_REGISTERS64
-		  && intarg_count > NUM_GPR_ARG_REGISTERS64)
+	      if (fparg_count > NUM_FPR_ARG_REGISTERS64)
 		flags |= FLAG_ARG_NEEDS_PSAVE;
 	      break;
 #endif
@@ -539,12 +447,12 @@ homogeneous:
 	    case FFI_TYPE_SINT64: case FFI_TYPE_UINT64:
 	    case FFI_TYPE_POINTER:
 	      intarg_count += 2;
-	      if (intarg_count > NUM_GPR_ARG_REGISTERS64)
-		flags |= FLAG_ARG_NEEDS_PSAVE;
 	      break;
 	    default:
 	      return FFI_BAD_TYPEDEF;
 	    }
+	  if (intarg_count > NUM_GPR_ARG_REGISTERS64)
+	    flags |= FLAG_ARG_NEEDS_PSAVE;
 	  break;
 #endif
 
@@ -793,9 +701,6 @@ ffi_prep_args64 (extended_cif *ecif, unsigned long *const stack)
             }
 	  if ((ecif->cif->abi & FFI_LINUX_LONG_DOUBLE_128) != 0)
 	    {
-# if _CALL_ELF != 2
-	    do_ibm_longdouble:
-# endif
 	      double_tmp = (*p_argv.d)[0];
 	      if (fparg_count < NUM_FPR_ARG_REGISTERS64 && i < nfixedargs)
 		{
@@ -1022,8 +927,7 @@ ffi_prep_args64 (extended_cif *ecif, unsigned long *const stack)
 #endif
 
 	case FFI_TYPE_STRUCT:
-	  elt = discover_homogeneous_aggregate (ecif->cif->abi, *ptr, &elnum);
-	  if (struct_align_applies (ecif->cif->abi, elt))
+	  if ((ecif->cif->abi & FFI_LINUX_STRUCT_ALIGN) != 0)
 	    {
 	      align = (*ptr)->alignment;
 	      if (align > 16)
@@ -1035,6 +939,7 @@ ffi_prep_args64 (extended_cif *ecif, unsigned long *const stack)
                     next_arg.ul = rest.ul;
                 }
 	    }
+	  elt = discover_homogeneous_aggregate (ecif->cif->abi, *ptr, &elnum);
 	  if (elt)
 	    {
 #if _CALL_ELF == 2
@@ -1050,14 +955,6 @@ ffi_prep_args64 (extended_cif *ecif, unsigned long *const stack)
               if (elt == FFI_TYPE_LONGDOUBLE &&
                   (ecif->cif->abi & FFI_LINUX_LONG_DOUBLE_IEEE128) != 0)
                 {
-		  
-
-
-
-
-		  next_arg.p = FFI_ALIGN (next_arg.p, 16);
-		  if (next_arg.ul == gpr_end.ul)
-		    next_arg.ul = rest.ul;
                   do
                     {
                       if (vecarg_count < NUM_VEC_ARG_REGISTERS64
@@ -1108,10 +1005,6 @@ ffi_prep_args64 (extended_cif *ecif, unsigned long *const stack)
 #else
 	      if (elt == FFI_TYPE_FLOAT)
 		goto do_float;
-# if FFI_TYPE_LONGDOUBLE != FFI_TYPE_DOUBLE
-	      else if (elt == FFI_TYPE_LONGDOUBLE && elnum == 2)
-		goto do_ibm_longdouble;
-# endif
 	      else
 		goto do_double;
 #endif
@@ -1328,8 +1221,7 @@ ffi_closure_helper_LINUX64 (ffi_cif *cif,
 	  break;
 
 	case FFI_TYPE_STRUCT:
-	  elt = discover_homogeneous_aggregate (cif->abi, arg_types[i], &elnum);
-	  if (struct_align_applies (cif->abi, elt))
+	  if ((cif->abi & FFI_LINUX_STRUCT_ALIGN) != 0)
 	    {
 	      align = arg_types[i]->alignment;
 	      if (align > 16)
@@ -1337,6 +1229,7 @@ ffi_closure_helper_LINUX64 (ffi_cif *cif,
 	      if (align > 1)
 		pst = (unsigned long *) FFI_ALIGN ((size_t) pst, align);
 	    }
+	  elt = discover_homogeneous_aggregate (cif->abi, arg_types[i], &elnum);
 	  if (elt)
 	    {
 #if _CALL_ELF == 2
@@ -1357,9 +1250,6 @@ ffi_closure_helper_LINUX64 (ffi_cif *cif,
               if (elt == FFI_TYPE_LONGDOUBLE &&
                   (cif->abi & FFI_LINUX_LONG_DOUBLE_IEEE128) != 0)
                 {
-		  
-
-		  pst = (unsigned long *) FFI_ALIGN ((size_t) pst, 16);
                   if (pvec + elnum <= end_pvec)
                     to.v = pvec;
                   else
@@ -1371,15 +1261,6 @@ ffi_closure_helper_LINUX64 (ffi_cif *cif,
 		to.v = pfr;
 	      else
 		to.v = pst;
-
-	      
-
-
-	      if (((size_t) to.v & (arg_types[i]->alignment - 1)) != 0)
-		to.v = (void *) FFI_ALIGN (alloca (arg_types[i]->size
-						   + arg_types[i]->alignment
-						   - 1),
-					   arg_types[i]->alignment);
 
 	      avalue[i] = to.v;
 	      from.ul = pst;
@@ -1435,10 +1316,6 @@ ffi_closure_helper_LINUX64 (ffi_cif *cif,
 #else
 	      if (elt == FFI_TYPE_FLOAT)
 		goto do_float;
-# if FFI_TYPE_LONGDOUBLE != FFI_TYPE_DOUBLE
-	      else if (elt == FFI_TYPE_LONGDOUBLE && elnum == 2)
-		goto do_ibm_longdouble;
-# endif
 	      else
 		goto do_double;
 #endif
@@ -1472,9 +1349,6 @@ ffi_closure_helper_LINUX64 (ffi_cif *cif,
             }
           else if ((cif->abi & FFI_LINUX_LONG_DOUBLE_128) != 0)
 	    {
-# if _CALL_ELF != 2
-	    do_ibm_longdouble:
-# endif
 	      if (pfr + 1 < end_pfr && i + 1 < nfixedargs)
 		{
 		  avalue[i] = pfr;

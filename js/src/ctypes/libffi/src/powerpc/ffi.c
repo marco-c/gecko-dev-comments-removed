@@ -47,21 +47,6 @@ ffi_prep_types (ffi_abi abi)
 #  endif
 # endif
 }
-
-# if FFI_TYPE_LONGDOUBLE != FFI_TYPE_DOUBLE
-
-
-
-size_t FFI_HIDDEN
-ffi_long_double_size (ffi_abi abi)
-{
-#  ifdef POWERPC64
-  return (abi & (FFI_LINUX | FFI_LINUX_LONG_DOUBLE_128)) == FFI_LINUX ? 8 : 16;
-#  else
-  return (abi & (FFI_SYSV | FFI_SYSV_LONG_DOUBLE_128)) == FFI_SYSV ? 8 : 16;
-#  endif
-}
-# endif
 #endif
 
 
@@ -130,15 +115,6 @@ ffi_call_int (ffi_cif *cif,
     {
       unsigned int rsize = cif->rtype->size;
 #if defined (FFI_TARGET_HAS_COMPLEX_TYPE) && defined (POWERPC64)
-# if FFI_TYPE_LONGDOUBLE != FFI_TYPE_DOUBLE
-      
-
-
-
-      if (cif->rtype->type == FFI_TYPE_COMPLEX
-	  && cif->rtype->elements[0]->type == FFI_TYPE_LONGDOUBLE)
-	rsize = (cif->abi & FFI_LINUX_LONG_DOUBLE_128) != 0 ? 32 : 16;
-# endif
       
 
 
@@ -220,20 +196,19 @@ ffi_prep_go_closure (ffi_go_closure *closure,
   return FFI_OK;
 }
 
-
-
-
-
-
-
-#if defined (FFI_EXEC_STATIC_TRAMP) \
-    && !(defined (POWERPC64) && (!defined (_CALL_ELF) || _CALL_ELF != 2))
+#ifdef FFI_EXEC_STATIC_TRAMP
 void *
 ffi_tramp_arch (size_t *tramp_size, size_t *map_size)
 {
   extern void *trampoline_code_table;
   *tramp_size = PPC_TRAMP_SIZE;
   *map_size = PPC_TRAMP_MAP_SIZE;
+#if defined (_CALL_AIX) || _CALL_ELF == 1
+  
+
+  return *(void **)trampoline_code_table;
+#else
   return &trampoline_code_table;
+#endif
 }
 #endif

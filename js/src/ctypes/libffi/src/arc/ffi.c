@@ -140,20 +140,16 @@ static void marshal(call_builder *cb, ffi_type *type, int var, void *data) {
   }
 #else
   if (type->type == FFI_TYPE_STRUCT) {
-    
-
-
-    size_t size = type->size;
-    size_t i, n;
-
-    if (var && size > sizeof(size_t))
-      size = sizeof(size_t);
-
-    for (i = 0; i < size; i += sizeof(size_t)) {
-      n = size - i < sizeof(size_t) ? size - i : sizeof(size_t);
-      realign[0] = 0;
-      memcpy(realign, (char *) data + i, n);
-      marshal_atom(cb, FFI_TYPE_POINTER, realign);
+    if (var) {
+      if (type->size > 0)
+        marshal_atom(cb, FFI_TYPE_POINTER, data);
+    } else {
+      int i;
+      
+      for (i = 0; i < type->size; i += sizeof(size_t)) {
+        marshal_atom(cb, FFI_TYPE_POINTER, data);
+        data += sizeof(size_t);
+      }
     }
   }
 #endif
@@ -438,14 +434,8 @@ ffi_closure_inner (ffi_cif *cif,
       rvalue = alloca(cif->rtype->size);
 
     for (i = 0; i < cif->nargs; i++) {
-      ffi_type *ty = cif->arg_types[i];
-
-      
-
-
-      ptr = astorage + FFI_ALIGN (ptr - astorage, ty->alignment);
-      avalue[i] = unmarshal(&cb, ty, 1, ptr);
-      ptr += FFI_ALIGN (ty->size, sizeof(size_t));
+      avalue[i] = unmarshal(&cb, cif->arg_types[i], 1, ptr);
+      ptr += cif->arg_types[i]->size;
     }
 
     fun (cif, rvalue, avalue, user_data);

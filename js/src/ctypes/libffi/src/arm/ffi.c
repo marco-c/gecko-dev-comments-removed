@@ -69,12 +69,6 @@ extern unsigned char ffi_arm_trampoline[12] FFI_HIDDEN;
 #endif
 
 
-
-#if defined(__APPLE__) && !defined(__ARM_PCS) && !defined(__ARM_PCS_VFP)
-#define ARM_APCS 1
-#endif
-
-
 static int vfp_type_p (const ffi_type *);
 static void layout_vfp_args (ffi_cif *);
 
@@ -87,23 +81,6 @@ ffi_align (ffi_type *ty, void *p)
   alignment = 4;
 #else
   alignment = ty->alignment;
-  
-
-
-
-
-  if (alignment > 8)
-    {
-      ffi_type **p;
-
-      alignment = 4;
-      if (ty->elements != NULL)
-	for (p = ty->elements; *p != NULL; p++)
-	  if ((*p)->alignment > alignment)
-	    alignment = (*p)->alignment;
-      if (alignment > 8)
-	alignment = 8;
-    }
   if (alignment < 4)
     alignment = 4;
 #endif
@@ -257,9 +234,6 @@ ffi_prep_args_VFP (ffi_cif *cif, int flags, void *rvalue,
 	      FFI_ASSERT (eo_regp < argp);
 	      continue;
 	    }
-	  
-
-	  done_with_regs = 1;
 	}
       
       stack_used = 1;
@@ -268,61 +242,12 @@ ffi_prep_args_VFP (ffi_cif *cif, int flags, void *rvalue,
     }
 }
 
-#ifdef ARM_APCS
-
-
-
-
-
-static int
-apcs_integer_like_p (const ffi_type *ty)
-{
-  if (ty->size > 4)
-    return 0;
-  switch (ty->type)
-    {
-    case FFI_TYPE_FLOAT:
-    case FFI_TYPE_COMPLEX:
-      return 0;
-    case FFI_TYPE_STRUCT:
-      return (ty->elements[0] != NULL && ty->elements[1] == NULL
-	      && apcs_integer_like_p (ty->elements[0]));
-    default:
-      return 1;
-    }
-}
-#endif
-
 
 ffi_status FFI_HIDDEN
 ffi_prep_cif_machdep (ffi_cif *cif)
 {
   int flags = 0, cabi = cif->abi;
   size_t bytes = cif->bytes;
-
-#if defined(__APPLE__) && defined(__ARM_ARCH_7K__)
-  
-
-
-
-
-
-  {
-    ffi_type *rtype = cif->rtype;
-    unsigned i;
-
-    for (i = 0; i < cif->nargs; i++)
-      if (cif->arg_types[i]->type == FFI_TYPE_STRUCT
-	  && cif->arg_types[i]->size > 16
-	  && !vfp_type_p (cif->arg_types[i]))
-	return FFI_BAD_TYPEDEF;
-
-    if ((rtype->type == FFI_TYPE_STRUCT || rtype->type == FFI_TYPE_COMPLEX)
-	&& rtype->size > 4 && rtype->size <= 16
-	&& (cabi != FFI_VFP || !vfp_type_p (rtype)))
-      return FFI_BAD_TYPEDEF;
-  }
-#endif
 
   
 
@@ -380,15 +305,7 @@ ffi_prep_cif_machdep (ffi_cif *cif)
 
 
 
-#ifdef ARM_APCS
-      
-
-      if (cif->rtype->type == FFI_TYPE_COMPLEX && cif->rtype->size == 8)
-	flags = ARM_TYPE_INT64;
-      else if (apcs_integer_like_p (cif->rtype))
-#else
       if (cif->rtype->size <= 4)
-#endif
 	flags = ARM_TYPE_INT;
       else
 	{
@@ -638,9 +555,6 @@ ffi_prep_incoming_args_VFP (ffi_cif *cif, void *rvalue, char *stack,
 		}
 	      continue;
 	    }
-	  
-
-	  done_with_regs = 1;
 	}
 
       stack_used = 1;
@@ -843,10 +757,8 @@ is_hfa0 (const ffi_type *ty)
 
 
 
-#define HFA_WALK_LIMIT 1024
-
 static int
-is_hfa1 (const ffi_type *ty, int candidate, unsigned *budget)
+is_hfa1 (const ffi_type *ty, int candidate)
 {
   ffi_type **elements = ty->elements;
   int i;
@@ -855,19 +767,9 @@ is_hfa1 (const ffi_type *ty, int candidate, unsigned *budget)
     for (i = 0; elements[i]; ++i)
       {
         int t = elements[i]->type;
-
-        
-
-
-
-
-        if (*budget == 0)
-          return 0;
-        --*budget;
-
         if (t == FFI_TYPE_STRUCT || t == FFI_TYPE_COMPLEX)
           {
-            if (!is_hfa1 (elements[i], candidate, budget))
+            if (!is_hfa1 (elements[i], candidate))
               return 0;
           }
         else if (t != candidate)
@@ -890,7 +792,6 @@ vfp_type_p (const ffi_type *ty)
   ffi_type **elements;
   int candidate, i;
   size_t size, ele_count;
-  unsigned budget = HFA_WALK_LIMIT;
 
   
   candidate = ty->type;
@@ -956,7 +857,7 @@ vfp_type_p (const ffi_type *ty)
       int t = elements[i]->type;
       if (t == FFI_TYPE_STRUCT || t == FFI_TYPE_COMPLEX)
         {
-          if (!is_hfa1 (elements[i], candidate, &budget))
+          if (!is_hfa1 (elements[i], candidate))
             return 0;
         }
       else if (t != candidate)

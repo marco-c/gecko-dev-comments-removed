@@ -188,9 +188,18 @@ ffi_prep_args_v8(ffi_cif *cif, unsigned long *argp, void *rvalue, void **avalue)
 
   if (rvalue == NULL)
     {
-      
+      if ((flags & SPARC_FLAG_RET_MASK) == SPARC_RET_STRUCT)
+	{
+	  
 
-      flags = SPARC_RET_VOID;
+
+	  rvalue = (char *)argp + cif->bytes;
+	}
+      else
+	{
+	  
+	  flags = SPARC_RET_VOID;
+	}
     }
 
   
@@ -287,7 +296,7 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *rvalue,
 
   if (rvalue == NULL
       && (cif->flags & SPARC_FLAG_RET_MASK) == SPARC_RET_STRUCT)
-    rvalue = alloca (cif->rtype->size);
+    bytes += FFI_ALIGN (cif->rtype->size, 8);
 
   
 

@@ -59,26 +59,6 @@
 #define STACK_ALIGN(bytes) FFI_ALIGN (bytes, 16)
 #endif
 
-#if defined(X86_DARWIN) || defined(X86_FREEBSD)
-
-
-
-
-static int
-struct_fits_regs (ffi_type *ty)
-{
-  ffi_type **ptr;
-
-  if (ty->size != 1 && ty->size != 2 && ty->size != 4 && ty->size != 8)
-    return 0;
-  if (ty->type == FFI_TYPE_STRUCT)
-    for (ptr = ty->elements; *ptr != NULL; ptr++)
-      if (!struct_fits_regs (*ptr))
-	return 0;
-  return 1;
-}
-#endif
-
 
 ffi_status FFI_HIDDEN
 ffi_prep_cif_machdep(ffi_cif *cif)
@@ -140,22 +120,6 @@ ffi_prep_cif_machdep(ffi_cif *cif)
       {
 #if defined(X86_WIN32) || defined(X86_DARWIN) || defined(X86_FREEBSD)
         size_t size = cif->rtype->size;
-# if defined(X86_DARWIN) || defined(X86_FREEBSD)
-        ffi_type *t = cif->rtype;
-
-        
-
-        while (t->type == FFI_TYPE_STRUCT
-               && t->elements[0] != NULL && t->elements[1] == NULL)
-          t = t->elements[0];
-        if (t->type == FFI_TYPE_FLOAT)
-          flags = X86_RET_FLOAT;
-        else if (t->type == FFI_TYPE_DOUBLE)
-          flags = X86_RET_DOUBLE;
-        else if (!struct_fits_regs (cif->rtype))
-          goto do_struct;
-        else
-# endif
         if (size == 1)
           flags = X86_RET_STRUCT_1B;
         else if (size == 2)
@@ -226,10 +190,6 @@ ffi_prep_cif_machdep(ffi_cif *cif)
       else
 #endif
         bytes = FFI_ALIGN (bytes, t->alignment);
-      
-
-      if (bytes > INT_MAX || t->size > INT_MAX - bytes)
-	return FFI_BAD_TYPEDEF;
       bytes += FFI_ALIGN (t->size, FFI_SIZEOF_ARG);
     }
   cif->bytes = bytes;
@@ -313,25 +273,6 @@ extern void FFI_DECLARE_FASTCALL ffi_call_i386(struct call_frame *, char *) FFI_
 
 
 FFI_ASAN_NO_SANITIZE
-
-
-
-
-static int
-struct_has_aligned_member (ffi_type *ty)
-{
-  ffi_type **p;
-
-  if (ty->elements == NULL)
-    return 0;
-  for (p = ty->elements; *p != NULL; p++)
-    if ((*p)->type == FFI_TYPE_STRUCT
-	? struct_has_aligned_member (*p)
-	: (*p)->alignment >= 16)
-      return 1;
-  return 0;
-}
-
 static void
 ffi_call_int (ffi_cif *cif, void (*fn)(void), void *rvalue,
 	      void **avalue, void *closure)
@@ -432,16 +373,11 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *rvalue,
 	  
 
 
-
-
-
-#ifndef _MSC_VER
 	  if ((cabi == FFI_THISCALL || cabi == FFI_FASTCALL)
 	      && (t == FFI_TYPE_SINT64
 		  || t == FFI_TYPE_UINT64
 		  || t == FFI_TYPE_STRUCT))
 	    narg_reg = 2;
-#endif
 
 	  
 
@@ -450,9 +386,7 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *rvalue,
 
 
 
-
-
-	  if (t == FFI_TYPE_STRUCT && struct_has_aligned_member (ty))
+	  if (t == FFI_TYPE_STRUCT && ty->alignment >= 16)
 	    align = 16;
 
 	  if (dir < 0)
@@ -582,20 +516,17 @@ ffi_closure_inner (struct closure_frame *frame, char *stack)
 	  size_t align = FFI_SIZEOF_ARG;
 
 	  
-	  if (t == FFI_TYPE_STRUCT && struct_has_aligned_member (ty))
+	  if (t == FFI_TYPE_STRUCT && ty->alignment >= 16)
 	    align = 16;
 
 	  
 
 
-
-#ifndef _MSC_VER
 	  if ((cabi == FFI_THISCALL || cabi == FFI_FASTCALL)
 	      && (t == FFI_TYPE_SINT64
 		  || t == FFI_TYPE_UINT64
 		  || t == FFI_TYPE_STRUCT))
 	    narg_reg = 2;
-#endif
 
 	  if (dir < 0)
 	    {
@@ -609,20 +540,6 @@ ffi_closure_inner (struct closure_frame *frame, char *stack)
 	      argp = (char *)FFI_ALIGN (argp, align);
 	      valp = argp;
 	      argp += za;
-	    }
-
-	  
-
-
-
-
-	  if (((size_t) valp & (ty->alignment - 1)) != 0)
-	    {
-	      char *copy = alloca (z + ty->alignment - 1);
-
-	      copy = (char *)FFI_ALIGN (copy, ty->alignment);
-	      memcpy (copy, valp, z);
-	      valp = copy;
 	    }
 	}
 
@@ -784,51 +701,20 @@ ffi_prep_raw_closure_loc (ffi_raw_closure *closure,
 
 
 
-
-
   for (i = cif->nargs-1; i >= 0; i--)
     switch (cif->arg_types[i]->type)
       {
       case FFI_TYPE_STRUCT:
-      case FFI_TYPE_COMPLEX:
       case FFI_TYPE_LONGDOUBLE:
 	return FFI_BAD_TYPEDEF;
       }
 
-  
-
-
-
-  switch (cif->flags)
-    {
-    case X86_RET_STRUCTPOP:
-    case X86_RET_STRUCTARG:
-      return FFI_BAD_TYPEDEF;
-    }
-
   switch (cif->abi)
     {
     case FFI_THISCALL:
-      
-
-
-
-
-
-
-
-      if (cif->nargs > 0
-	  && (cif->arg_types[0]->type == FFI_TYPE_FLOAT
-	      || cif->arg_types[0]->size > FFI_SIZEOF_ARG))
-	return FFI_BAD_TYPEDEF;
-      if (cif->bytes != ffi_raw_size (cif))
-	return FFI_BAD_TYPEDEF;
       dest = ffi_closure_raw_THISCALL;
       break;
     case FFI_SYSV:
-    case FFI_MS_CDECL:
-      
-
       dest = ffi_closure_raw_SYSV;
       break;
     default:
@@ -871,62 +757,19 @@ out:
   return FFI_OK;
 }
 
-
-
-
-
-
-
-static int
-raw_is_stack_image (ffi_cif *cif)
-{
-  const struct abi_params *pabi = &abi_params[cif->abi];
-  size_t bytes = cif->bytes;
-  int i;
-
-  if (pabi->nregs > 0 || pabi->dir < 0)
-    return 0;
-
-  for (i = cif->nargs - 1; i >= 0; i--)
-    switch (cif->arg_types[i]->type)
-      {
-      case FFI_TYPE_STRUCT:
-      case FFI_TYPE_COMPLEX:
-      case FFI_TYPE_VECTOR:
-	return 0;
-      }
-
-  
-  switch (cif->flags)
-    {
-    case X86_RET_STRUCTPOP:
-    case X86_RET_STRUCTARG:
-      bytes -= sizeof (void *);
-      break;
-    }
-  return bytes == ffi_raw_size (cif);
-}
-
 void
 ffi_raw_call(ffi_cif *cif, void (*fn)(void), void *rvalue, ffi_raw *avalue)
 {
   size_t rsize, bytes;
   struct call_frame *frame;
   char *stack, *argp;
-  int flags;
-
-  
-
-  if (!raw_is_stack_image (cif))
-    {
-      void **ptrs = alloca (cif->nargs * sizeof (void *));
-
-      ffi_raw_to_ptrarray (cif, avalue, ptrs);
-      ffi_call_int (cif, fn, rvalue, ptrs, NULL);
-      return;
-    }
+  ffi_type **arg_types;
+  int flags, cabi, i, n, narg_reg;
+  const struct abi_params *pabi;
 
   flags = cif->flags;
+  cabi = cif->abi;
+  pabi = &abi_params[cabi];
 
   rsize = 0;
   if (rvalue == NULL)
@@ -951,7 +794,7 @@ ffi_raw_call(ffi_cif *cif, void (*fn)(void), void *rvalue, ffi_raw *avalue)
 
   bytes = STACK_ALIGN (cif->bytes);
   argp = stack =
-      (void *) FFI_ALIGN (alloca (bytes + sizeof(*frame) + rsize + 15), 16);
+      (void *)((uintptr_t)alloca(bytes + sizeof(*frame) + rsize + 15) & ~16);
   frame = (struct call_frame *)(stack + bytes);
   if (rsize)
     rvalue = frame + 1;
@@ -960,20 +803,49 @@ ffi_raw_call(ffi_cif *cif, void (*fn)(void), void *rvalue, ffi_raw *avalue)
   frame->flags = flags;
   frame->rvalue = rvalue;
 
-  
-
+  narg_reg = 0;
   switch (flags)
     {
     case X86_RET_STRUCTARG:
+      
+      if (pabi->nregs > 0)
+	{
+	  frame->regs[pabi->regs[0]] = (unsigned)rvalue;
+	  narg_reg = 1;
+	  break;
+	}
+      
     case X86_RET_STRUCTPOP:
       *(void **)argp = rvalue;
       argp += sizeof(void *);
+      bytes -= sizeof(void *);
       break;
     }
 
-  
+  arg_types = cif->arg_types;
+  for (i = 0, n = cif->nargs; narg_reg < pabi->nregs && i < n; i++)
+    {
+      ffi_type *ty = arg_types[i];
+      size_t z = ty->size;
+      int t = ty->type;
 
-  memcpy (argp, avalue, ffi_raw_size (cif));
+      if (z <= FFI_SIZEOF_ARG && t != FFI_TYPE_STRUCT && t != FFI_TYPE_FLOAT)
+	{
+	  ffi_arg val = extend_basic_type (avalue, t);
+	  frame->regs[pabi->regs[narg_reg++]] = val;
+	  z = FFI_SIZEOF_ARG;
+	}
+      else
+	{
+	  memcpy (argp, avalue, z);
+	  z = FFI_ALIGN (z, FFI_SIZEOF_ARG);
+	  argp += z;
+	}
+      avalue += z;
+      bytes -= z;
+    }
+  if (i < n)
+    memcpy (argp, avalue, bytes);
 
   ffi_call_i386 (frame, stack);
 }

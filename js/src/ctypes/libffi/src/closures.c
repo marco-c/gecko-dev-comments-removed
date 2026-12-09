@@ -612,49 +612,13 @@ static int execfd = -1;
 
 static size_t execsize = 0;
 
-
-static dev_t execfd_dev;
-static ino_t execfd_ino;
-
-
-static int
-execfd_remember (void)
-{
-  struct stat st;
-
-  if (fstat (execfd, &st) != 0)
-    return 0;
-  execfd_dev = st.st_dev;
-  execfd_ino = st.st_ino;
-  return 1;
-}
-
-
-
-
-
-static int
-execfd_is_ours (void)
-{
-  struct stat st;
-
-  return (fstat (execfd, &st) == 0
-	  && st.st_dev == execfd_dev
-	  && st.st_ino == execfd_ino);
-}
-
 #ifdef HAVE_MEMFD_CREATE
 
 static int
 open_temp_exec_file_memfd (const char *name)
 {
   int fd;
-#ifdef MFD_ALLOW_SEALING
-  
-  fd = memfd_create (name, MFD_CLOEXEC | MFD_ALLOW_SEALING);
-#else
   fd = memfd_create (name, MFD_CLOEXEC);
-#endif
   return fd;
 }
 #endif
@@ -669,12 +633,6 @@ open_temp_exec_file_name (char *name, int flags MAYBE_UNUSED)
   fd = mkostemp (name, flags);
 #else
   fd = mkstemp (name);
-  
-
-# ifdef FD_CLOEXEC
-  if (fd != -1)
-    (void) fcntl (fd, F_SETFD, FD_CLOEXEC);
-# endif
 #endif
 
   if (fd != -1)
@@ -860,7 +818,7 @@ open_temp_exec_file (void)
 
 
 static int
-allocate_space (int fd, off_t offset, off_t len)
+allocate_space (int fd, off_t len)
 {
   static long page_size;
 
@@ -876,199 +834,12 @@ allocate_space (int fd, off_t offset, off_t len)
   while (len > 0)
     {
       off_t to_write = (len < page_size) ? len : page_size;
-      
-
-      if (pwrite (fd, buf, to_write, offset) < to_write)
+      if (write (fd, buf, to_write) < to_write)
         return -1;
-      offset += to_write;
       len -= to_write;
     }
 
   return 0;
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-static int dlmmap_fork_handlers_registered = 0;
-
-
-
-
-struct dlmmap_fork_segment
-{
-  char *base;
-  size_t size;
-  ptrdiff_t exec_offset;
-};
-
-static struct dlmmap_fork_segment *dlmmap_fork_segments = NULL;
-static size_t dlmmap_fork_nsegments = 0;
-static size_t dlmmap_fork_map_size = 0;
-
-
-static int dlmmap_fork_fd = -1;
-
-
-
-static int
-dlmmap_fork_copy_segments (int fd)
-{
-  size_t i;
-  void *probe;
-
-  for (i = 0; i < dlmmap_fork_nsegments; i++)
-    {
-      const char *p = dlmmap_fork_segments[i].base;
-      size_t left = dlmmap_fork_segments[i].size;
-
-      while (left > 0)
-	{
-	  ssize_t n = write (fd, p, left);
-	  if (n < 0 && errno == EINTR)
-	    continue;
-	  if (n <= 0)
-	    return -1;
-	  p += n;
-	  left -= n;
-	}
-    }
-
-  probe = mmap (NULL, malloc_getpagesize, PROT_READ | PROT_EXEC, MAP_SHARED,
-		fd, 0);
-  if (probe == MAP_FAILED)
-    return -1;
-  munmap (probe, malloc_getpagesize);
-
-  return 0;
-}
-
-static void
-dlmmap_fork_reset (void)
-{
-  if (dlmmap_fork_segments != NULL)
-    munmap (dlmmap_fork_segments, dlmmap_fork_map_size);
-  dlmmap_fork_segments = NULL;
-  dlmmap_fork_nsegments = 0;
-  dlmmap_fork_map_size = 0;
-  dlmmap_fork_fd = -1;
-}
-
-static void
-dlmmap_fork_prepare (void)
-{
-  msegmentptr seg;
-  size_t i, n = 0;
-  void *map;
-
-  (void) PREACTION (gm);
-  pthread_mutex_lock (&open_temp_exec_file_mutex);
-
-  for (seg = &gm->seg; seg != NULL; seg = seg->next)
-    if (seg->exec_offset != 0)
-      n++;
-
-  if (n == 0)
-    return;
-
-  
-
-  map = mmap (NULL, n * sizeof (*dlmmap_fork_segments),
-	      PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-  if (map == MAP_FAILED)
-    return;
-  dlmmap_fork_segments = map;
-  dlmmap_fork_map_size = n * sizeof (*dlmmap_fork_segments);
-
-  i = 0;
-  for (seg = &gm->seg; seg != NULL; seg = seg->next)
-    if (seg->exec_offset != 0)
-      {
-	dlmmap_fork_segments[i].base = seg->base;
-	dlmmap_fork_segments[i].size = seg->size;
-	dlmmap_fork_segments[i].exec_offset = seg->exec_offset;
-	i++;
-      }
-  dlmmap_fork_nsegments = n;
-
-  open_temp_exec_file_opts_idx = 0;
-  while ((dlmmap_fork_fd = open_temp_exec_file ()) != -1
-	 && dlmmap_fork_copy_segments (dlmmap_fork_fd) != 0)
-    close (dlmmap_fork_fd);
-  if (open_temp_exec_file_opts_idx < OPEN_TEMP_EXEC_FILE_OPTS_COUNT
-      && open_temp_exec_file_opts[open_temp_exec_file_opts_idx].repeat)
-    open_temp_exec_file_opts_next ();
-}
-
-static void
-dlmmap_fork_parent (void)
-{
-  if (dlmmap_fork_fd != -1)
-    close (dlmmap_fork_fd);
-  dlmmap_fork_reset ();
-
-  pthread_mutex_unlock (&open_temp_exec_file_mutex);
-  POSTACTION (gm);
-}
-
-static void
-dlmmap_fork_child (void)
-{
-  size_t i;
-  off_t offset = 0;
-
-  
-
-
-
-
-
-
-  for (i = 0; i < dlmmap_fork_nsegments; i++)
-    {
-      struct dlmmap_fork_segment *s = &dlmmap_fork_segments[i];
-
-      if (dlmmap_fork_fd == -1
-	  || mmap (s->base + s->exec_offset, s->size, PROT_READ | PROT_EXEC,
-		   MAP_SHARED | MAP_FIXED, dlmmap_fork_fd, offset) == MAP_FAILED
-	  || mmap (s->base, s->size, PROT_READ | PROT_WRITE,
-		   MAP_SHARED | MAP_FIXED, dlmmap_fork_fd, offset) == MAP_FAILED)
-	{
-	  (void) mmap (s->base + s->exec_offset, s->size, PROT_NONE,
-		       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
-	  (void) mmap (s->base, s->size, PROT_NONE,
-		       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
-	}
-
-      offset += s->size;
-    }
-
-  
-
-  if (execfd != -1)
-    close (execfd);
-  execfd = dlmmap_fork_fd;
-  execsize = execfd != -1 ? (size_t) offset : 0;
-  if (execfd != -1 && !execfd_remember ())
-    {
-      close (execfd);
-      execfd = -1;
-      execsize = 0;
-    }
-
-  dlmmap_fork_reset ();
-
-  pthread_mutex_unlock (&open_temp_exec_file_mutex);
-  POSTACTION (gm);
 }
 
 
@@ -1081,24 +852,6 @@ dlmmap_locked (void *start, size_t length, int prot, int flags, off_t offset)
 {
   void *ptr;
 
-  
-  if (!dlmmap_fork_handlers_registered)
-    {
-      if (pthread_atfork (dlmmap_fork_prepare, dlmmap_fork_parent,
-			  dlmmap_fork_child) != 0)
-	return MFAIL;
-      dlmmap_fork_handlers_registered = 1;
-    }
-
-  if (execfd != -1 && !execfd_is_ours ())
-    {
-      
-
-
-      execfd = -1;
-      execsize = 0;
-    }
-
   if (execfd == -1)
     {
       open_temp_exec_file_opts_idx = 0;
@@ -1106,25 +859,11 @@ dlmmap_locked (void *start, size_t length, int prot, int flags, off_t offset)
       execfd = open_temp_exec_file ();
       if (execfd == -1)
 	return MFAIL;
-      if (!execfd_remember ())
-	{
-	  close (execfd);
-	  execfd = -1;
-	  return MFAIL;
-	}
     }
-
-  
-
-
-  if (length > MAX_SIZE_T - execsize
-      || (off_t) (execsize + length) < 0
-      || (size_t) (off_t) (execsize + length) != execsize + length)
-    return MFAIL;
 
   offset = execsize;
 
-  if (allocate_space (execfd, offset, length))
+  if (allocate_space (execfd, length))
     return MFAIL;
 
   flags &= ~(MAP_PRIVATE | MAP_ANONYMOUS);
@@ -1188,41 +927,10 @@ dlmmap (void *start, size_t length, int prot,
 	  && flags == (MAP_PRIVATE | MAP_ANONYMOUS)
 	  && fd == -1 && offset == 0);
 
-#if defined (POWERPC) && defined (POWERPC64) \
-    && (!defined (_CALL_ELF) || _CALL_ELF != 2)
-  
-
-
-
-
-  ptr = mmap (start, length, prot & ~PROT_EXEC, flags, fd, offset);
-  return ptr;
-#else
-  if (execfd == -1)
+  if (execfd == -1 && ffi_tramp_is_supported ())
     {
-      int supported = ffi_tramp_is_supported ();
-
-      if (supported < 0)
-	{
-	  
-
-
-
-
-	  pthread_mutex_lock (&open_temp_exec_file_mutex);
-	  if (open_temp_exec_file_opts_idx < OPEN_TEMP_EXEC_FILE_OPTS_COUNT
-	      && open_temp_exec_file_opts[open_temp_exec_file_opts_idx].repeat)
-	    open_temp_exec_file_opts_next ();
-	  open_temp_exec_file_opts_idx = 0;
-	  pthread_mutex_unlock (&open_temp_exec_file_mutex);
-	  return MFAIL;
-	}
-
-      if (supported)
-	{
-	  ptr = mmap (start, length, prot & ~PROT_EXEC, flags, fd, offset);
-	  return ptr;
-	}
+      ptr = mmap (start, length, prot & ~PROT_EXEC, flags, fd, offset);
+      return ptr;
     }
 
   
@@ -1259,7 +967,6 @@ dlmmap (void *start, size_t length, int prot,
   pthread_mutex_unlock (&open_temp_exec_file_mutex);
 
   return ptr;
-#endif
 }
 
 
@@ -1267,20 +974,21 @@ dlmmap (void *start, size_t length, int prot,
 static int
 dlmunmap (void *start, size_t length)
 {
-  msegmentptr seg = segment_holding (gm, start);
-
   
 
 
 
 
 
+  msegmentptr seg = segment_holding (gm, start);
+  void *code;
 
-
-
-
-  if (seg && seg->exec_offset != 0)
-    return -1;
+  if (seg && (code = add_segment_exec_offset (start, seg)) != start)
+    {
+      int ret = munmap (code, length);
+      if (ret)
+	return ret;
+    }
 
   return munmap (start, length);
 }
@@ -1306,37 +1014,10 @@ segment_holding_code (mstate m, char* addr)
 
 
 
-
-
-static int
-closure_exec_offset (void *ptr, ptrdiff_t *exec_offset)
-{
-  msegmentptr seg;
-  int found = 0;
-
-  ensure_initialization ();
-  if (!PREACTION (gm))
-    {
-      seg = segment_holding (gm, ptr);
-      if (seg)
-	{
-	  found = 1;
-	  *exec_offset = seg->exec_offset;
-	}
-      POSTACTION (gm);
-    }
-
-  return found;
-}
-
-
-
-
 void *
 ffi_closure_alloc (size_t size, void **code)
 {
   void *ptr, *ftramp;
-  ptrdiff_t exec_offset = 0;
 
   if (!code)
     return NULL;
@@ -1345,12 +1026,9 @@ ffi_closure_alloc (size_t size, void **code)
 
   if (ptr)
     {
-      closure_exec_offset (ptr, &exec_offset);
-      
+      msegmentptr seg = segment_holding (gm, ptr);
 
-
-
-      *code = FFI_FN (((char *) ptr + exec_offset));
+      *code = FFI_FN (add_segment_exec_offset (ptr, seg));
       if (!ffi_tramp_is_supported ())
         return ptr;
 
@@ -1370,16 +1048,15 @@ ffi_closure_alloc (size_t size, void **code)
 void *
 ffi_data_to_code_pointer (void *data)
 {
-  ptrdiff_t exec_offset;
-
+  msegmentptr seg = segment_holding (gm, data);
   
 
 
 
-  if (closure_exec_offset (data, &exec_offset))
+  if (seg)
     {
       if (!ffi_tramp_is_supported ())
-        return (char *) data + exec_offset;
+        return add_segment_exec_offset (data, seg);
       return ffi_tramp_get_addr (((ffi_closure *) data)->ftramp);
     }
   else
@@ -1394,16 +1071,10 @@ void
 ffi_closure_free (void *ptr)
 {
 #if FFI_CLOSURE_FREE_CODE
-  msegmentptr seg;
+  msegmentptr seg = segment_holding_code (gm, ptr);
 
-  ensure_initialization ();
-  if (!PREACTION (gm))
-    {
-      seg = segment_holding_code (gm, ptr);
-      if (seg)
-	ptr = sub_segment_exec_offset (ptr, seg);
-      POSTACTION (gm);
-    }
+  if (seg)
+    ptr = sub_segment_exec_offset (ptr, seg);
 #endif
   if (ffi_tramp_is_supported ())
     ffi_tramp_free (((ffi_closure *) ptr)->ftramp);
@@ -1414,9 +1085,8 @@ ffi_closure_free (void *ptr)
 int
 ffi_tramp_is_present (void *ptr)
 {
-  ptrdiff_t exec_offset;
-
-  return closure_exec_offset (ptr, &exec_offset) && ffi_tramp_is_supported();
+  msegmentptr seg = segment_holding (gm, ptr);
+  return seg != NULL && ffi_tramp_is_supported();
 }
 
 # else 
