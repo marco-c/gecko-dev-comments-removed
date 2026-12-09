@@ -396,8 +396,6 @@ class gfxFcPlatformFontList final : public gfxPlatformFontList {
 
   
 #ifdef MOZ_WIDGET_GTK
-  
-  
   cairo_font_options_t* mSystemFontOptions = nullptr;
   int32_t mFreetypeLcdSetting = -1;  
 
