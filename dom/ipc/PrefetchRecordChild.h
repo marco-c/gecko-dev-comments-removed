@@ -35,6 +35,11 @@ class PrefetchRecordChild final : public PPrefetchRecordChild {
   
   void ActorDestroy(ActorDestroyReason aReason) override;
 
+  
+  
+  mozilla::ipc::IPCResult RecvReportSizeLimitExceeded(
+      const bool& aDocumentTotal, const uint32_t& aLimit);
+
  private:
   ~PrefetchRecordChild() = default;
 

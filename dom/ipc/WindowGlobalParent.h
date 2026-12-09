@@ -480,6 +480,14 @@ class WindowGlobalParent final : public WindowContext,
   
   void RemoveQueuedPrefetch(dom::PrefetchRecordParent* aRec);
 
+  
+  
+  void AddPrefetchBytesReceived(uint32_t aCount);
+
+  
+  
+  bool PrefetchBytesBudgetExceeded() const;
+
   static void ClearPrefetchCache(nsIPrincipal* aPartitionedPrincipal);
 
   
@@ -622,6 +630,7 @@ class WindowGlobalParent final : public WindowContext,
 
   
   
+  
   void TryStartPrefetch(dom::PrefetchRecordParent* aRec);
   uint32_t InFlightPrefetchCount();
 
@@ -632,6 +641,9 @@ class WindowGlobalParent final : public WindowContext,
   
   
   bool mPrefetchQueueBusy = false;
+  
+  
+  uint64_t mPrefetchBytesReceived = 0;
 
   
   UniquePtr<PageUseCounters> mPageUseCounters;

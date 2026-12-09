@@ -2608,6 +2608,7 @@ void WindowGlobalParent::AdmitPrefetchRecord(PrefetchRecordParent* aRec) {
   
   
   
+  
   if (InFlightPrefetchCount() >=
       StaticPrefs::
           dom_speculation_rules_max_inflight_prefetches_per_document()) {
@@ -2666,7 +2667,25 @@ void WindowGlobalParent::RemoveQueuedPrefetch(PrefetchRecordParent* aRec) {
   mQueuedImmediatePrefetches.RemoveElement(aRec);
 }
 
+void WindowGlobalParent::AddPrefetchBytesReceived(uint32_t aCount) {
+  mPrefetchBytesReceived += aCount;
+}
+
+bool WindowGlobalParent::PrefetchBytesBudgetExceeded() const {
+  return mPrefetchBytesReceived >
+         StaticPrefs::dom_speculation_rules_max_total_bytes_per_document();
+}
+
 void WindowGlobalParent::TryStartPrefetch(PrefetchRecordParent* aRec) {
+  if (PrefetchBytesBudgetExceeded()) {
+    LOG_SPECRULES(
+        ("WindowGlobalParent::TryStartPrefetch: this=%p rec=%p rejected, "
+         "total bytes budget used up (%" PRIu64 ")",
+         this, aRec, mPrefetchBytesReceived));
+    aRec->MarkCanceled();
+    return;
+  }
+
   
   
   
