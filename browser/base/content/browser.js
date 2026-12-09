@@ -3288,11 +3288,7 @@ var gUIDensity = {
       
       
       
-      
-      if (
-        !this.novaEnabled ||
-        Services.prefs.prefHasUserValue(this.uiDensityPref)
-      ) {
+      if (Services.prefs.prefHasUserValue(this.uiDensityPref)) {
         return;
       }
       this.update();
@@ -3417,11 +3413,8 @@ var gUIDensity = {
     
     
     
-    
     if (this._inTabletMode()) {
-      const isAutomatic =
-        this.novaEnabled &&
-        !Services.prefs.prefHasUserValue(this.uiDensityPref);
+      const isAutomatic = !Services.prefs.prefHasUserValue(this.uiDensityPref);
       const normalWithAutoTouch =
         Services.prefs.getIntPref(this.uiDensityPref) == this.MODE_NORMAL &&
         Services.prefs.getBoolPref(this.autoTouchModePref);
@@ -3432,7 +3425,6 @@ var gUIDensity = {
     
     
     if (
-      this.novaEnabled &&
       !Services.prefs.prefHasUserValue(this.uiDensityPref) &&
       this._shouldAutoCompact()
     ) {
@@ -3507,13 +3499,6 @@ var gUIDensity = {
     }
   },
 };
-
-XPCOMUtils.defineLazyPreferenceGetter(
-  gUIDensity,
-  "novaEnabled",
-  "browser.nova.enabled",
-  false
-);
 
 const DynamicShortcutTooltip = {
   nodeToTooltipMap: {
@@ -5105,6 +5090,11 @@ var ConfirmationHint = {
       messageId === "confirmation-hint-ipprotection-navigated-to-included-site"
     ) {
       MozXULElement.insertFTLIfNeeded("browser/ipProtection.ftl");
+    }
+
+    
+    if (messageId === "confirmation-hint-digest-updated") {
+      MozXULElement.insertFTLIfNeeded("preview/aiWindow.ftl");
     }
 
     document.l10n.setAttributes(this._message, messageId, l10nArgs);

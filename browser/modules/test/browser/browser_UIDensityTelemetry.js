@@ -11,7 +11,6 @@
 
 const PREF_UI_DENSITY = "browser.uidensity";
 const PREF_AUTO_TOUCH_MODE = "browser.touchmode.auto";
-const PREF_NOVA = "browser.nova.enabled";
 const PREF_COMPACT_THRESHOLD = "browser.compactmode.auto.threshold";
 
 
@@ -109,10 +108,7 @@ add_setup(async function () {
   window.gUIDensity._inTabletMode = () => false;
 
   await SpecialPowers.pushPrefEnv({
-    set: [
-      [PREF_NOVA, true],
-      [PREF_COMPACT_THRESHOLD, THRESHOLD_NEVER_COMPACT],
-    ],
+    set: [[PREF_COMPACT_THRESHOLD, THRESHOLD_NEVER_COMPACT]],
   });
   Services.prefs.setBoolPref(PREF_AUTO_TOUCH_MODE, false);
   Services.prefs.clearUserPref(PREF_UI_DENSITY);
@@ -294,7 +290,6 @@ add_task(async function test_effective_density_is_tracked_per_window() {
   let extra = await restartTelemetry();
   Assert.equal(extra.effective, "compact", "This window resolved to compact.");
 
-  
   
   
   

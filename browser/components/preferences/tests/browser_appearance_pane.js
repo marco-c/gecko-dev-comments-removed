@@ -132,9 +132,6 @@ function autoTouchModeAvailable() {
 }
 
 async function withWindowDensityPane(callback) {
-  await SpecialPowers.pushPrefEnv({
-    set: [["browser.nova.enabled", true]],
-  });
   
   
   
@@ -157,7 +154,6 @@ async function withWindowDensityPane(callback) {
     await callback({ tab, win, doc });
   } finally {
     BrowserTestUtils.removeTab(tab);
-    await SpecialPowers.popPrefEnv();
   }
 }
 
@@ -185,7 +181,7 @@ async function selectDensityOption(control, value) {
   );
 }
 
-add_task(async function test_window_density_group_visible_with_nova() {
+add_task(async function test_window_density_group_visible() {
   await withWindowDensityPane(async ({ win }) => {
     let group = win.document.querySelector(
       'setting-group[groupid="windowDensity"]'
