@@ -8163,8 +8163,6 @@ interface mozILocaleService extends nsISupports {
   
   readonly lastFallbackLocale: string;
   
-  readonly appLocalesAsLangTags: string[];
-  
   readonly appLocalesAsBCP47: string[];
   
   readonly regionalPrefsLocales: string[];
@@ -8172,8 +8170,6 @@ interface mozILocaleService extends nsISupports {
   readonly webExposedLocales: string[];
   
   negotiateLanguages(aRequested: string[], aAvailable: string[], aDefaultLocale?: string, langNegStrategy?: i32): string[];
-  
-  readonly appLocaleAsLangTag: string;
   
   readonly appLocaleAsBCP47: string;
   

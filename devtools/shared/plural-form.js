@@ -78,15 +78,7 @@ const PluralForm = {
 
   getPluralRule()
   {
-    let appLocale = Services.locale.appLocalesAsLangTags[0];
-
-    
-    
-    if (appLocale === "ja-JP-mac") {
-      appLocale = "ja-JP-macos";
-    }
-
-    const locale = new Intl.Locale(appLocale);
+    const locale = new Intl.Locale(Services.locale.appLocaleAsBCP47);
     switch (locale.language) {
       case "bo":
       case "id":
