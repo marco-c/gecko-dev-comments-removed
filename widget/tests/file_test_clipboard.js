@@ -332,12 +332,7 @@ clipboardTypes.forEach(function (clipboardType) {
 
 
 
-
-
-
-
-
-add_task(async function test_read_custom_formats_from_clipboard_pref() {
+add_task(async function test_read_custom_formats_from_clipboard() {
   if (SpecialPowers.isHeadless) {
     info("Skipping: HeadlessClipboard does not support web custom formats");
     return;
@@ -350,20 +345,14 @@ add_task(async function test_read_custom_formats_from_clipboard_pref() {
   let inputFormats = ["web text/plain"];
   writeMultipleDataToClipboard(inputFormats, clipboard.kGlobalClipboard);
 
-  for (let prefValue of [true, false]) {
-    await SpecialPowers.pushPrefEnv({
-      set: [["clipboard.readCustomFormatsFromClipboard.enabled", prefValue]],
-    });
-    let request = clipboard.getDataSnapshotSync(
-      ["application/x-moz-web-custom-format-map"],
-      clipboard.kGlobalClipboard
-    );
-    ok(
-      request.flavorList.includes("web text/plain"),
-      `Own web custom format should be exposed when pref is ${prefValue}`
-    );
-    await SpecialPowers.popPrefEnv();
-  }
+  let request = clipboard.getDataSnapshotSync(
+    ["application/x-moz-web-custom-format-map"],
+    clipboard.kGlobalClipboard
+  );
+  ok(
+    request.flavorList.includes("web text/plain"),
+    "Own web custom format should be exposed"
+  );
 
   await SpecialPowers.popPrefEnv();
 });

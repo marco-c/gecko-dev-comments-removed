@@ -443,7 +443,6 @@ class nsBaseClipboard : public nsIClipboard {
   
   
   
-  
   bool CanReadWebCustomFormats(ClipboardType aClipboardType,
                                nsIPrincipal* aRequestingPrincipal);
 

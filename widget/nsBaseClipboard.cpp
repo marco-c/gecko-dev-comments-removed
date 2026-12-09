@@ -1308,22 +1308,6 @@ nsTArray<nsCString> nsBaseClipboard::GetWebCustomFormatsFromClipboard(
 
   nsTArray<nsCString> results;
 
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  if (!GetClipboardCacheIfValid(aWhichClipboard) &&
-      !mozilla::StaticPrefs::
-          clipboard_readCustomFormatsFromClipboard_enabled()) {
-    return results;
-  }
-
   auto customFormatsOrErr = GetNativeClipboardData(
       nsLiteralCString(kWebCustomFormatMapType), aWhichClipboard);
 
@@ -1899,22 +1883,17 @@ nsBaseClipboard::ClipboardCache* nsBaseClipboard::GetClipboardCacheIfValid(
 
 bool nsBaseClipboard::CanReadWebCustomFormats(
     ClipboardType aClipboardType, nsIPrincipal* aRequestingPrincipal) {
-  const bool allowCrossOrigin =
-      mozilla::StaticPrefs::clipboard_readCrossOriginCustomFormats_enabled() ||
+  if (mozilla::StaticPrefs::clipboard_readCrossOriginCustomFormats_enabled() ||
       (aRequestingPrincipal &&
        nsContentUtils::PrincipalHasPermission(*aRequestingPrincipal,
-                                              nsGkAtoms::clipboardRead));
+                                              nsGkAtoms::clipboardRead))) {
+    return true;
+  }
 
   
   const auto* clipboardCache = GetClipboardCacheIfValid(aClipboardType);
   if (!clipboardCache) {
-    return allowCrossOrigin &&
-           mozilla::StaticPrefs::
-               clipboard_readCustomFormatsFromClipboard_enabled();
-  }
-
-  if (allowCrossOrigin) {
-    return true;
+    return false;
   }
 
   if (!aRequestingPrincipal) {
