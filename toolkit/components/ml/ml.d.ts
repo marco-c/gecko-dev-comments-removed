@@ -12,6 +12,35 @@
 
 import { type PipelineOptions } from "chrome://global/content/ml/EngineProcess.sys.mjs";
 import { MLEngine } from "./actors/MLEngineParent.sys.mjs";
+import { ONNXPipeline } from "./content/backends/ONNXPipeline.mjs";
+import { LlamaCppPipeline } from "./content/backends/LlamaCppPipeline.mjs";
+import { OpenAIPipeline } from "./content/backends/OpenAIPipeline.mjs";
+import { StaticEmbeddingsPipeline } from "./content/backends/StaticEmbeddingsPipeline.mjs";
+
+
+
+
+
+export type Backend =
+  | ONNXPipeline
+  | LlamaCppPipeline
+  | OpenAIPipeline
+  | StaticEmbeddingsPipeline;
+
+
+
+
+
+
+export interface BackendHandle {
+  run(
+    request: any,
+    requestId: string,
+    inferenceProgressCallback: ((data: any) => void) | null
+  ): any;
+
+  cancel?(requestId: string): Promise<void>;
+}
 
 export type EngineStatus =
   
