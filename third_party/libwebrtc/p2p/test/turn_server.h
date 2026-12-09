@@ -16,9 +16,11 @@
 #include <list>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "absl/strings/string_view.h"
 #include "api/environment/environment.h"
@@ -162,6 +164,16 @@ class TurnAuthInterface {
   virtual bool GetKey(absl::string_view username,
                       absl::string_view realm,
                       std::string* key) = 0;
+  
+  
+  
+  virtual bool GetKeyForAlgorithm(StunPasswordAlgorithm algorithm,
+                                  absl::string_view username,
+                                  absl::string_view realm,
+                                  std::string* key) {
+    return algorithm == StunPasswordAlgorithm::kMd5 &&
+           GetKey(username, realm, key);
+  }
   virtual ~TurnAuthInterface() = default;
 };
 
@@ -250,6 +262,76 @@ class TurnServer {
   }
 
   
+  
+  
+  
+  
+  
+  void set_password_algorithms(std::vector<StunPasswordAlgorithm> algorithms) {
+    RTC_DCHECK_RUN_ON(thread_);
+    password_algorithms_ = std::move(algorithms);
+  }
+
+  
+  
+  
+  void set_tampered_password_algorithms(
+      std::optional<std::vector<StunPasswordAlgorithm>> algorithms) {
+    RTC_DCHECK_RUN_ON(thread_);
+    tampered_password_algorithms_ = std::move(algorithms);
+  }
+
+  
+  
+  void set_omit_password_algorithms_attribute(bool omit) {
+    RTC_DCHECK_RUN_ON(thread_);
+    omit_password_algorithms_attribute_ = omit;
+  }
+
+  
+  
+  void set_raw_password_algorithms_override(
+      std::optional<std::string> raw_value) {
+    RTC_DCHECK_RUN_ON(thread_);
+    raw_password_algorithms_override_ = std::move(raw_value);
+  }
+
+  
+  
+  void set_add_challenge_to_try_alternate(bool add) {
+    RTC_DCHECK_RUN_ON(thread_);
+    add_challenge_to_try_alternate_ = add;
+  }
+
+  
+  
+  
+  void set_strip_password_algorithms_from_challenges(bool strip) {
+    RTC_DCHECK_RUN_ON(thread_);
+    strip_password_algorithms_ = strip;
+  }
+
+  
+  
+  enum class SuccessResponseIntegrity {
+    kMessageIntegritySha256,  
+    kMessageIntegrity,
+    kBoth,  
+    kNone,
+  };
+  void set_success_response_integrity(SuccessResponseIntegrity integrity) {
+    RTC_DCHECK_RUN_ON(thread_);
+    success_response_integrity_ = integrity;
+  }
+
+  
+  
+  void ExpireNonceForNextRequest() {
+    RTC_DCHECK_RUN_ON(thread_);
+    force_stale_nonce_ = true;
+  }
+
+  
   void AddInternalSocket(std::unique_ptr<AsyncPacketSocket> socket,
                          ProtocolType protocol);
   
@@ -283,6 +365,8 @@ class TurnServer {
   
 
   std::string GenerateNonce(int64_t now) const RTC_RUN_ON(thread_);
+  static std::string EncodePasswordAlgorithms(
+      const std::vector<StunPasswordAlgorithm>& algorithms);
   void OnInternalPacket(AsyncPacketSocket* socket,
                         const ReceivedIpPacket& packet) RTC_RUN_ON(thread_);
 
@@ -317,6 +401,7 @@ class TurnServer {
                          int code,
                          absl::string_view reason);
 
+  void AddChallengeAttributes(TurnMessage* resp) RTC_RUN_ON(thread_);
   void SendErrorResponseWithRealmAndNonce(TurnServerConnection* conn,
                                           const StunMessage* req,
                                           int code,
@@ -358,6 +443,29 @@ class TurnServer {
   
   bool enable_permission_checks_ = true;
 
+  std::vector<StunPasswordAlgorithm> password_algorithms_
+      RTC_GUARDED_BY(thread_);
+  std::optional<std::vector<StunPasswordAlgorithm>>
+      tampered_password_algorithms_ RTC_GUARDED_BY(thread_);
+  bool omit_password_algorithms_attribute_ RTC_GUARDED_BY(thread_) = false;
+  bool strip_password_algorithms_ RTC_GUARDED_BY(thread_) = false;
+  bool add_challenge_to_try_alternate_ RTC_GUARDED_BY(thread_) = false;
+  std::optional<std::string> raw_password_algorithms_override_
+      RTC_GUARDED_BY(thread_);
+  SuccessResponseIntegrity success_response_integrity_ RTC_GUARDED_BY(thread_) =
+      SuccessResponseIntegrity::kMessageIntegritySha256;
+  bool force_stale_nonce_ RTC_GUARDED_BY(thread_) = false;
+  
+  std::map<std::string, std::string> nonce_password_algorithms_
+      RTC_GUARDED_BY(thread_);
+  
+  
+  
+  std::optional<std::string> response_sha256_key_;
+  
+  SuccessResponseIntegrity response_integrity_ =
+      SuccessResponseIntegrity::kMessageIntegritySha256;
+
   ServerSocketMap server_sockets_ RTC_GUARDED_BY(thread_);
   std::map<std::unique_ptr<Socket>, ServerSocketInfo, less_unique_ptr>
       server_listen_sockets_ RTC_GUARDED_BY(thread_);
@@ -379,6 +487,5 @@ class TurnServer {
 };
 
 }  
-
 
 #endif  

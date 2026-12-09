@@ -154,9 +154,17 @@ bool StunRequestManager::CheckResponse(StunMessage* msg) {
     RTC_DCHECK(false)
         << "CheckResponse called on a passwordless request. Fix test!";
   } else {
+    
+    
+    const bool sha256 = request->msg()->GetByteString(
+                            STUN_ATTR_MESSAGE_INTEGRITY_SHA256) != nullptr;
     if (msg->integrity() == StunMessage::IntegrityStatus::kNotSet) {
       
-      msg->ValidateMessageIntegrity(request->msg()->password());
+      if (sha256) {
+        msg->ValidateMessageIntegritySha256(request->msg()->password());
+      } else {
+        msg->ValidateMessageIntegrity(request->msg()->password());
+      }
     } else if (msg->password() == request->msg()->password()) {
       
       
@@ -165,7 +173,11 @@ bool StunRequestManager::CheckResponse(StunMessage* msg) {
       
       
       
-      msg->RevalidateMessageIntegrity(request->msg()->password());
+      if (sha256) {
+        msg->RevalidateMessageIntegritySha256(request->msg()->password());
+      } else {
+        msg->RevalidateMessageIntegrity(request->msg()->password());
+      }
     }
   }
 

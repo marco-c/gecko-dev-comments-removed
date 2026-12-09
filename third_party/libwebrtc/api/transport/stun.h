@@ -61,11 +61,15 @@ enum StunAttributeType {
   STUN_ATTR_UNKNOWN_ATTRIBUTES = 0x000a,  
   STUN_ATTR_REALM = 0x0014,               
   STUN_ATTR_NONCE = 0x0015,               
-  STUN_ATTR_XOR_MAPPED_ADDRESS = 0x0020,  
-  STUN_ATTR_SOFTWARE = 0x8022,            
-  STUN_ATTR_ALTERNATE_SERVER = 0x8023,    
-  STUN_ATTR_FINGERPRINT = 0x8028,         
-  STUN_ATTR_RETRANSMIT_COUNT = 0xFF00     
+  
+  STUN_ATTR_MESSAGE_INTEGRITY_SHA256 = 0x001C,
+  STUN_ATTR_PASSWORD_ALGORITHM = 0x001D,   
+  STUN_ATTR_XOR_MAPPED_ADDRESS = 0x0020,   
+  STUN_ATTR_PASSWORD_ALGORITHMS = 0x8002,  
+  STUN_ATTR_SOFTWARE = 0x8022,             
+  STUN_ATTR_ALTERNATE_SERVER = 0x8023,     
+  STUN_ATTR_FINGERPRINT = 0x8028,          
+  STUN_ATTR_RETRANSMIT_COUNT = 0xFF00      
 };
 
 
@@ -136,6 +140,9 @@ const size_t kStunMessageIntegritySize = 20;
 
 const size_t kStunMessageIntegrity32Size = 4;
 
+
+const size_t kStunMessageIntegritySha256Size = 32;
+
 class StunAddressAttribute;
 class StunAttribute;
 class StunByteStringAttribute;
@@ -187,7 +194,6 @@ class StunMessage {
   
   bool IsLegacy() const;
 
-
   
   
   std::vector<uint16_t> GetNonComprehendedAttributes() const;
@@ -222,7 +228,15 @@ class StunMessage {
   
   
   
+  
+  IntegrityStatus ValidateMessageIntegritySha256(const std::string& password);
+
+  
+  
+  
   IntegrityStatus RevalidateMessageIntegrity(const std::string& password);
+  
+  IntegrityStatus RevalidateMessageIntegritySha256(const std::string& password);
 
   
   IntegrityStatus integrity() const { return integrity_; }
@@ -241,6 +255,11 @@ class StunMessage {
 
   
   bool AddMessageIntegrity(absl::string_view password);
+
+  
+  
+  
+  bool AddMessageIntegritySha256(absl::string_view key);
 
   
   
@@ -291,6 +310,12 @@ class StunMessage {
                                                  std::span<const uint8_t> data);
 
   
+  
+  static bool ValidateMessageIntegritySha256ForTesting(
+      const std::string& password,
+      std::span<const uint8_t> data);
+
+  
   static bool ValidateMessageIntegrity32ForTesting(
       const std::string& password,
       std::span<const uint8_t> data);
@@ -312,6 +337,7 @@ class StunMessage {
                                              size_t mi_attr_size,
                                              std::span<const uint8_t> data,
                                              const std::string& password);
+  void RecordIntegrityHistogram();
 
   uint16_t type_ = STUN_INVALID_MESSAGE_TYPE;
   uint16_t length_ = 0;
@@ -612,6 +638,54 @@ bool ComputeStunCredentialHash(const std::string& username,
                                std::string* hash);
 
 
+enum class StunPasswordAlgorithm : uint16_t {
+  kMd5 = 0x0001,
+  kSha256 = 0x0002,
+};
+
+
+
+
+
+
+bool ComputeStunCredentialHash(StunPasswordAlgorithm algorithm,
+                               const std::string& username,
+                               const std::string& realm,
+                               const std::string& password,
+                               std::string* hash);
+
+
+
+
+struct StunPasswordAlgorithmEntry {
+  uint16_t algorithm = 0;
+  std::string parameters;
+
+  bool operator==(const StunPasswordAlgorithmEntry&) const = default;
+};
+
+
+
+
+std::optional<std::vector<StunPasswordAlgorithmEntry>>
+ParseStunPasswordAlgorithms(absl::string_view value);
+
+
+
+
+std::string EncodeStunPasswordAlgorithm(uint16_t algorithm,
+                                        absl::string_view parameters = "");
+
+
+
+
+
+std::optional<uint32_t> GetStunNonceSecurityFeatures(absl::string_view nonce);
+
+
+bool StunNonceHasPasswordAlgorithmsBit(absl::string_view nonce);
+
+
 
 
 
@@ -660,7 +734,6 @@ enum TurnErrorType {
   STUN_ERROR_WRONG_CREDENTIALS = 441,
   STUN_ERROR_UNSUPPORTED_PROTOCOL = 442
 };
-
 
 extern const char STUN_ERROR_REASON_FORBIDDEN[];
 extern const char STUN_ERROR_REASON_ALLOCATION_MISMATCH[];
@@ -741,6 +814,5 @@ class IceMessage : public StunMessage {
 };
 
 }  
-
 
 #endif  

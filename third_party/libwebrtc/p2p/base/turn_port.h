@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -312,8 +313,34 @@ class TurnPort : public Port {
   int Send(std::span<const uint8_t> data,
            const AsyncSocketPacketOptions& options);
   void UpdateHash();
-  bool UpdateNonce(StunMessage* response);
+  enum class AuthChallengeResult {
+    kOk,
+    
+    kMissingAttribute,
+    
+    
+    kNegotiationFailed,
+  };
+  struct PasswordAlgorithmChoice {
+    
+    std::optional<StunPasswordAlgorithm> algorithm;
+    
+    std::string algorithms_value;
+  };
+  AuthChallengeResult UpdateNonce(StunMessage* response);
   void ResetNonce();
+  
+  
+  
+  AuthChallengeResult ApplyAuthChallenge(const StunMessage& response,
+                                         bool attributes_required,
+                                         absl::string_view what);
+  
+  
+  std::optional<PasswordAlgorithmChoice> NegotiatePasswordAlgorithm(
+      const StunMessage& response,
+      absl::string_view nonce,
+      absl::string_view realm) const;
 
   bool HasPermission(const IPAddress& ipaddr) const;
   TurnEntry* FindEntry(const SocketAddress& address) const;
@@ -353,7 +380,14 @@ class TurnPort : public Port {
   StunRequestManager request_manager_;
   std::string realm_;  
   std::string nonce_;  
-  std::string hash_;   
+  
+  
+  std::string hash_;
+  
+  
+  std::optional<StunPasswordAlgorithm> password_algorithm_;
+  
+  std::string password_algorithms_value_;
 
   int next_channel_number_;
   std::vector<std::unique_ptr<TurnEntry>> entries_;
@@ -385,6 +419,5 @@ class TurnPort : public Port {
 };
 
 }  
-
 
 #endif  
