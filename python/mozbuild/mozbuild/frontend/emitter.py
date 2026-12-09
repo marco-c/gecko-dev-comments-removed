@@ -1134,8 +1134,6 @@ class TreeMetadataEmitter(LoggingMixin):
 
         
         
-        
-        
         self._compile_dirs.add(context.objdir)
 
         if host_linkables or any(
