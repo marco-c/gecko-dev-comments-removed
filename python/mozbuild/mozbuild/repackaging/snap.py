@@ -23,7 +23,7 @@ DEPS = [
 ]
 
 
-def repackage_snap(
+def repackage_snap(  
     log,
     srcdir,
     objdir,

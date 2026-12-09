@@ -531,7 +531,7 @@ class VendorManifest(MozbuildObject):
         ]
         return final_paths
 
-    def fetch_and_unpack(self, revision):
+    def fetch_and_unpack(self, revision):  
         """Fetch and unpack upstream source"""
 
         release_artifact = self.manifest["vendoring"].get("release-artifact", False)

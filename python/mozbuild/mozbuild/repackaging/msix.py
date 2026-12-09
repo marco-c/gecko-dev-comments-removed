@@ -330,7 +330,7 @@ def unpack_msix(input_msix, output, log=None, verbose=False):
     return mozpath.normpath(mozpath.join(output, relpath))
 
 
-def repackage_msix(
+def repackage_msix(  
     dir_or_package,
     topsrcdir,
     channel=None,

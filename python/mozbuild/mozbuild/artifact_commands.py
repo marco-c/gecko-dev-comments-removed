@@ -14,7 +14,6 @@ import shutil
 import mozversioncontrol
 from mach.decorators import Command, CommandArgument, SubCommand
 
-from mozbuild.artifact_builds import JOB_CHOICES
 from mozbuild.base import MachCommandConditions as conditions
 from mozbuild.dirutils import ensureParentDir
 from mozbuild.util import get_root_url, get_taskcluster_client
@@ -43,7 +42,10 @@ class ArtifactSubCommand(SubCommand):
         args = [
             CommandArgument("--tree", metavar="TREE", type=str, help="Firefox tree."),
             CommandArgument(
-                "--job", metavar="JOB", choices=JOB_CHOICES, help="Build job."
+                "--job",
+                metavar="JOB",
+                help="Build job for artifacts. Overrides --with-artifact-job, "
+                "which defaults to the build target's job.",
             ),
             CommandArgument(
                 "--verbose", "-v", action="store_true", help="Print verbose output."
@@ -180,7 +182,7 @@ def _make_artifacts(
     action="append",
     help="Filter artifacts by full path (e.g., 'public/build/target.maven.zip'). Can specify multiple times.",
 )
-def artifact_install(
+def artifact_install(  
     command_context,
     source=None,
     skip_cache=False,
@@ -194,19 +196,36 @@ def artifact_install(
     unfiltered_project_package=False,
     artifact_filters=None,
 ):
+    from mozbuild.build_markers import build_marker
+
+    try:
+        import psutil
+
+        created = psutil.Process().create_time()
+    except Exception:
+        created = None
+    if created:
+        with build_marker(
+            "ArtifactStartup", "mach artifact install", created, log=command_context.log
+        ):
+            pass
+
     artifact_filters = artifact_filters or []
     command_context._set_log_level(verbose)
-    artifacts = _make_artifacts(
-        command_context,
-        tree=tree,
-        job=job,
-        skip_cache=skip_cache,
-        download_tests=not no_tests,
-        download_symbols=symbols,
-        artifact_filters=artifact_filters,
-        no_process=no_process,
-        unfiltered_project_package=unfiltered_project_package,
-    )
+    with build_marker(
+        "ArtifactSetup", "mach artifact install", log=command_context.log
+    ):
+        artifacts = _make_artifacts(
+            command_context,
+            tree=tree,
+            job=job,
+            skip_cache=skip_cache,
+            download_tests=not no_tests,
+            download_symbols=symbols,
+            artifact_filters=artifact_filters,
+            no_process=no_process,
+            unfiltered_project_package=unfiltered_project_package,
+        )
 
     return artifacts.install_from(source, distdir or command_context.distdir)
 
@@ -274,7 +293,7 @@ def artifact_clear_cache(command_context, tree=None, job=None, verbose=False):
     metavar="FILE",
     help="Store a manifest about the downloaded taskcluster artifacts",
 )
-def artifact_toolchain(
+def artifact_toolchain(  
     command_context,
     verbose=False,
     cache_dir=None,
@@ -480,7 +499,7 @@ def artifact_toolchain(
                             "artifact",
                             {},
                             "Hint: consider reverting your local changes "
-                            "to the following files: %s" % sorted(changed_files),
+                            f"to the following files: {sorted(changed_files)}",
                         )
                 if "TASKCLUSTER_ROOT_URL" in os.environ:
                     command_context.log(

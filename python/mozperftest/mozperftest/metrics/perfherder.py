@@ -184,7 +184,7 @@ class Perfherder(Layer):
         metadata.set_output(write_json(all_perfherder_data, output, perfherder_file))
         return metadata
 
-    def _build_blob(
+    def _build_blob(  
         self,
         subtests,
         name="browsertime",
@@ -254,7 +254,7 @@ class Perfherder(Layer):
             summary value is set.
         :param metrics_info dict: Contains a mapping of metric names to the
             options that are used on the metric.
-        :param transformer str: The name of a predefined tranformer, a module
+        :param transformer str: The name of a predefined transformer, a module
             path to a transform, or a path to the file containing the transformer.
 
         :return dict: The PerfHerder data blob.
