@@ -152,7 +152,7 @@ struct RtpConfig {
     int payload_type = -1;
 
     
-    uint32_t ssrc = 0;
+    std::optional<uint32_t> ssrc;
 
     
     
