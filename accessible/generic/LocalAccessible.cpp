@@ -1398,6 +1398,11 @@ void LocalAccessible::DOMAttributeChanged(int32_t aNameSpaceID,
     return;
   }
 
+  if (aAttribute == nsGkAtoms::lang) {
+    mDoc->QueueCacheUpdate(this, CacheDomain::Text);
+    return;
+  }
+
   
   
   
