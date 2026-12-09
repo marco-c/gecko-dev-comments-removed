@@ -4,6 +4,7 @@
 
 #include "SHMBufSurface.h"
 
+#include <libdrm/drm_fourcc.h>
 #include <string.h>
 
 #include "GLContextEGL.h"
@@ -376,7 +377,7 @@ bool SHMBufSurfaceYUV::CreateImpl(uint8_t* aBuffer,
     mHDRMetadata = descriptor.hdrMetadata().value();
   }
   mColorDepth = Some(descriptor.colorDepth());
-  mFOURCCFormat = VA_FOURCC_I420;
+  mFOURCCFormat = DRM_FORMAT_YUV420;
   
   
   mBufferPlaneCount = 3;
