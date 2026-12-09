@@ -85,19 +85,28 @@ static nsSize GetScrollContainerSize(
   return aScrollContainer->GetScrolledFrameSize();
 }
 
+StickyScrollContainer::StickyScrollport
+StickyScrollContainer::GetStickyScrollport() const {
+  ScrollContainerFrame* scrollContainerFrame = ScrollContainer();
+  nsIFrame* scrolledFrame = scrollContainerFrame->GetScrolledFrame();
+  const nsMargin padding = scrolledFrame->GetUsedPadding();
+  return {scrolledFrame, nsRect(nsPoint(padding.left, padding.top),
+                                GetScrollContainerSize(scrollContainerFrame))};
+}
+
 void StickyScrollContainer::ComputeStickyOffsets(nsIFrame* aFrame) const {
-  nsSize scrollContainerSize = GetScrollContainerSize(mScrollContainerFrame);
+  const nsSize scrollportSize = GetStickyScrollport().mRect.Size();
   nsMargin computedOffsets;
   const nsStylePosition* position = aFrame->StylePosition();
 
   computedOffsets.left =
-      ComputeStickySideOffset(eSideLeft, *position, scrollContainerSize.width);
+      ComputeStickySideOffset(eSideLeft, *position, scrollportSize.width);
   computedOffsets.right =
-      ComputeStickySideOffset(eSideRight, *position, scrollContainerSize.width);
+      ComputeStickySideOffset(eSideRight, *position, scrollportSize.width);
   computedOffsets.top =
-      ComputeStickySideOffset(eSideTop, *position, scrollContainerSize.height);
-  computedOffsets.bottom = ComputeStickySideOffset(eSideBottom, *position,
-                                                   scrollContainerSize.height);
+      ComputeStickySideOffset(eSideTop, *position, scrollportSize.height);
+  computedOffsets.bottom =
+      ComputeStickySideOffset(eSideBottom, *position, scrollportSize.height);
 
   aFrame->SetOrUpdateDeletableProperty(nsIFrame::ComputedOffsetProperty(),
                                        computedOffsets);
@@ -129,11 +138,12 @@ StickyScrollContainer::StickyLimits StickyScrollContainer::ComputeStickyLimits(
     return limits;
   }
 
-  nsIFrame* scrolledFrame = mScrollContainerFrame->GetScrolledFrame();
+  const StickyScrollport scrollport = GetStickyScrollport();
   nsIFrame* cbFrame = aFrame->GetContainingBlock();
-  NS_ASSERTION(cbFrame == scrolledFrame ||
-                   nsLayoutUtils::IsProperAncestorFrame(scrolledFrame, cbFrame),
-               "Scroll frame should be an ancestor of the containing block");
+  NS_ASSERTION(
+      cbFrame == scrollport.mFrame ||
+          nsLayoutUtils::IsProperAncestorFrame(scrollport.mFrame, cbFrame),
+      "Scroll frame should be an ancestor of the containing block");
 
   nsRect rect =
       nsLayoutUtils::GetAllInFlowRectsUnion(aFrame, aFrame->GetParent());
@@ -143,14 +153,14 @@ StickyScrollContainer::StickyLimits StickyScrollContainer::ComputeStickyLimits(
   
   
   
-  if (cbFrame != scrolledFrame && cbFrame->IsTableRowGroupFrame()) {
+  if (cbFrame != scrollport.mFrame && cbFrame->IsTableRowGroupFrame()) {
     cbFrame = cbFrame->GetContainingBlock();
   }
 
   
   
   
-  if (cbFrame == scrolledFrame) {
+  if (cbFrame == scrollport.mFrame) {
     
     
     
@@ -181,9 +191,8 @@ StickyScrollContainer::StickyLimits StickyScrollContainer::ComputeStickyLimits(
   
   limits.mContain.Deflate(nsMargin(0, rect.width, rect.height, 0));
 
-  nsMargin sfPadding = scrolledFrame->GetUsedPadding();
-  nsPoint sfOffset = aFrame->GetParent()->GetOffsetTo(scrolledFrame);
-  nsSize sfSize = GetScrollContainerSize(mScrollContainerFrame);
+  const nsPoint offsetToScrollportFrame =
+      aFrame->GetParent()->GetOffsetTo(scrollport.mFrame);
   StyleDirection direction = cbFrame->StyleVisibility()->mDirection;
   nsMargin effectiveOffsets = *computedOffsets;
 
@@ -192,7 +201,8 @@ StickyScrollContainer::StickyLimits StickyScrollContainer::ComputeStickyLimits(
     
     
     
-    nscoord stickyViewHeight = sfSize.height - computedOffsets->TopBottom();
+    nscoord stickyViewHeight =
+        scrollport.mRect.height - computedOffsets->TopBottom();
     if (rect.height > stickyViewHeight) {
       nscoord delta = rect.height - stickyViewHeight;
       effectiveOffsets.bottom -= delta;
@@ -204,7 +214,8 @@ StickyScrollContainer::StickyLimits StickyScrollContainer::ComputeStickyLimits(
     
     
     
-    nscoord stickyViewWidth = sfSize.width - computedOffsets->LeftRight();
+    nscoord stickyViewWidth =
+        scrollport.mRect.width - computedOffsets->LeftRight();
     if (rect.width > stickyViewWidth) {
       nscoord delta = rect.width - stickyViewWidth;
       if (direction == StyleDirection::Ltr) {
@@ -228,29 +239,30 @@ StickyScrollContainer::StickyLimits StickyScrollContainer::ComputeStickyLimits(
 
   
   if (computedOffsets->top != NS_AUTOOFFSET) {
-    limits.mStick.SetTopEdge(scrollPosition.y + sfPadding.top +
-                             effectiveOffsets.top - sfOffset.y + frameOffset.y);
+    limits.mStick.SetTopEdge(scrollPosition.y + scrollport.mRect.y +
+                             effectiveOffsets.top - offsetToScrollportFrame.y +
+                             frameOffset.y);
   }
 
   
   if (computedOffsets->bottom != NS_AUTOOFFSET) {
-    limits.mStick.SetBottomEdge(scrollPosition.y + sfPadding.top +
-                                sfSize.height - effectiveOffsets.bottom -
-                                rect.height - sfOffset.y + frameOffset.y);
+    limits.mStick.SetBottomEdge(scrollPosition.y + scrollport.mRect.YMost() -
+                                effectiveOffsets.bottom - rect.height -
+                                offsetToScrollportFrame.y + frameOffset.y);
   }
 
   
   if (computedOffsets->left != NS_AUTOOFFSET) {
-    limits.mStick.SetLeftEdge(scrollPosition.x + sfPadding.left +
-                              effectiveOffsets.left - sfOffset.x +
-                              frameOffset.x);
+    limits.mStick.SetLeftEdge(scrollPosition.x + scrollport.mRect.x +
+                              effectiveOffsets.left -
+                              offsetToScrollportFrame.x + frameOffset.x);
   }
 
   
   if (computedOffsets->right != NS_AUTOOFFSET) {
-    limits.mStick.SetRightEdge(scrollPosition.x + sfPadding.left +
-                               sfSize.width - effectiveOffsets.right -
-                               rect.width - sfOffset.x + frameOffset.x);
+    limits.mStick.SetRightEdge(scrollPosition.x + scrollport.mRect.XMost() -
+                               effectiveOffsets.right - rect.width -
+                               offsetToScrollportFrame.x + frameOffset.x);
   }
 
   return limits;

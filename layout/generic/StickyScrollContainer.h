@@ -184,6 +184,16 @@ class StickyScrollContainer final {
 
   nsPoint DoComputePosition(nsIFrame* aFrame, StickyLimitSpace aSpace) const;
 
+  struct StickyScrollport {
+    
+    const nsIFrame* mFrame;
+    
+    
+    
+    nsRect mRect;
+  };
+  StickyScrollport GetStickyScrollport() const;
+
   ScrollContainerFrame* const mScrollContainerFrame;
   DepthOrderedFrameList mFrames;
   nsPoint mScrollPosition;
