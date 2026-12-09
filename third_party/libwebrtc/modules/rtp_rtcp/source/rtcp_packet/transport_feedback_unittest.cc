@@ -459,9 +459,32 @@ TEST(RtcpPacketTest, TransportFeedbackLimits) {
   EXPECT_FALSE(packet->AddReceivedPacket(
       1, kBaseTime + kMaxNegativeTimeDelta - TransportFeedback::kDeltaTick));
   EXPECT_TRUE(packet->AddReceivedPacket(1, kBaseTime + kMaxNegativeTimeDelta));
+}
 
+TEST(RtcpPacketTest, TransportFeedbackRespectsMaxSize) {
+  
+  constexpr size_t kMaxSizeBytes = 101;
+  TransportFeedback feedback(true, kMaxSizeBytes);
+  feedback.SetBase(0, Timestamp::Zero());
   
   
+  int num_received = 0;
+  while (feedback.AddReceivedPacket(static_cast<uint16_t>(2 * num_received),
+                                    Timestamp::Millis(100 * num_received))) {
+    ++num_received;
+  }
+  EXPECT_GT(num_received, 10);
+  EXPECT_LE(feedback.BlockLength(), kMaxSizeBytes);
+  
+  
+  const size_t num_statuses = 2 * num_received - 1;
+  EXPECT_EQ(feedback.GetPacketStatusCount(), num_statuses);
+
+  Buffer packet = feedback.Build();
+  EXPECT_LE(packet.size(), kMaxSizeBytes);
+  const TransportFeedback parsed = Parse(packet);
+  EXPECT_THAT(parsed.GetReceivedPackets(), SizeIs(num_received));
+  EXPECT_EQ(parsed.GetPacketStatusCount(), num_statuses);
 }
 
 TEST(RtcpPacketTest, BaseTimeIsConsistentAcrossMultiplePackets) {

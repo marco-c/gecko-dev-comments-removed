@@ -55,6 +55,9 @@ class TransportFeedback : public Rtpfb {
   
   
   explicit TransportFeedback(bool include_timestamps);
+  
+  
+  TransportFeedback(bool include_timestamps, size_t max_size_bytes);
   TransportFeedback(const TransportFeedback&);
   TransportFeedback(TransportFeedback&&);
 
@@ -165,6 +168,10 @@ class TransportFeedback : public Rtpfb {
   bool AddDeltaSize(DeltaSize delta_size);
   
   bool AddMissingPackets(size_t num_missing_packets);
+  
+  
+  bool AddMissingPacketsAndDeltaSize(size_t num_missing_packets,
+                                     DeltaSize delta_size);
 
   uint16_t base_seq_no_;
   uint16_t num_seq_no_;
@@ -179,6 +186,8 @@ class TransportFeedback : public Rtpfb {
   std::vector<uint16_t> encoded_chunks_;
   LastChunk last_chunk_;
   size_t size_bytes_;
+  
+  const size_t max_size_bytes_;
 };
 
 }  

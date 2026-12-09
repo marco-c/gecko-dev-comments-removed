@@ -72,12 +72,11 @@ class TransportSequenceNumberFeedbackGenenerator
   
   
   
-  
   std::unique_ptr<rtcp::TransportFeedback> MaybeBuildFeedbackPacket(
       bool include_timestamps,
-      int64_t begin_sequence_number_inclusive,
-      int64_t end_sequence_number_exclusive,
-      bool is_periodic_update) RTC_EXCLUSIVE_LOCKS_REQUIRED(&lock_);
+      int64_t& begin_sequence_number,
+      int64_t end_sequence_number_exclusive)
+      RTC_EXCLUSIVE_LOCKS_REQUIRED(&lock_);
 
   const RtcpSender feedback_sender_;
   Timestamp last_process_time_;
