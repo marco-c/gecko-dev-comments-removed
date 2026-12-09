@@ -312,6 +312,13 @@ export class AIWindow extends MozLitElement {
   #abortController = null;
 
   /**
+   * The conversation the in-flight response is for, while isGenerating.
+   *
+   * @type {?ChatConversation}
+   */
+  #generatingConversation = null;
+
+  /**
    * Context for a response awaiting its first displayed character, allowing
    * that character to be associated with the request telemetry.
    *
@@ -385,11 +392,17 @@ export class AIWindow extends MozLitElement {
     );
   }
 
+  get #isShownConversationGenerating() {
+    return (
+      this.isGenerating && this.#generatingConversation === this.#conversation
+    );
+  }
+
   #isNewChatLoadCurrent(selectedTab) {
     return (
       selectedTab === this.#getCurrentTab() &&
       this.isConnected &&
-      !this.isGenerating &&
+      !this.#isShownConversationGenerating &&
       !this.#conversation?.messageCount
     );
   }
@@ -2922,6 +2935,7 @@ export class AIWindow extends MozLitElement {
       this.#watchTabCloseForAbort(browsingContext, this.#abortController) ??
       (() => {});
     this.isGenerating = true;
+    this.#generatingConversation = conversation;
     const isAutoModel =
       this.#selectedModelChoiceId === lazy.AUTO_MODEL_CHOICE_ID;
     this.#showLoadingIndicator({ isDecidingModel: isAutoModel });
@@ -3073,6 +3087,7 @@ export class AIWindow extends MozLitElement {
       conversation.off("chat-conversation:message-update", onModelAnswer);
       if (this.#abortController?.signal === signal) {
         this.isGenerating = false;
+        this.#generatingConversation = null;
         this.#abortController = null;
       }
     }
@@ -4049,20 +4064,30 @@ export class AIWindow extends MozLitElement {
     );
   }
 
-  #retryAfterError() {
+  async #retryAfterError() {
     if (this._isRetrying) {
       console.warn("ai-window: retry already in progress");
       return;
     }
 
     this._isRetrying = true;
-    this.#fetchAIResponse("", { isRetry: true })
-      .catch(error => {
-        console.error("Error retrying after error:", error);
-      })
-      .finally(() => {
-        this._isRetrying = false;
-      });
+    try {
+      // Regenerate a reply the failure left half-written rather than append
+      // to it.
+      const unfinished = this.#conversation?.discardUnfinishedReply();
+      if (unfinished) {
+        this.#getAIChatContentActor()?.dispatchRemoveMessageToChatContent({
+          messageId: unfinished.id,
+        });
+        await lazy.AIWindow.chatStore.deleteMessages([unfinished]);
+        await this.#updateConversation();
+      }
+      await this.#fetchAIResponse("", { isRetry: true });
+    } catch (error) {
+      console.error("Error retrying after error:", error);
+    } finally {
+      this._isRetrying = false;
+    }
   }
 
   async #retryFromAssistantMessageId(assistantMessageId, withMemories) {
@@ -4201,7 +4226,7 @@ export class AIWindow extends MozLitElement {
         : ""}
       <div id="browser-container"></div>
       ${this.#isSmartPageSidebar &&
-      !this.isGenerating &&
+      !this.#isShownConversationGenerating &&
       !this.#conversation?.messageCount &&
       this.smartPageType?.editable
         ? html`

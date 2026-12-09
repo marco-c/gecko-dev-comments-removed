@@ -1215,12 +1215,15 @@ function readRequestBody(request) {
 
 
 
+
+
 function startMockOpenAI({
   echo = "This gets echoed.",
   onRequest = null,
   holdStreamOpenAfterFinish = false,
   errorResponse = null,
   holdResponses = false,
+  streamFinishReason = "stop",
 } = {}) {
   const server = new HttpServer();
 
@@ -1482,7 +1485,7 @@ function startMockOpenAI({
           {
             index: 0,
             delta: { content: "" },
-            finish_reason: "stop",
+            finish_reason: streamFinishReason,
           },
         ],
       });

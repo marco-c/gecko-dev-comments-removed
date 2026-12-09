@@ -610,6 +610,11 @@ export interface ChunkResponse {
     completion_tokens: number;
     total_tokens: number;
   };
+  
+
+
+
+  finishReason?: string | null;
 }
 
 export type TypedArray =
