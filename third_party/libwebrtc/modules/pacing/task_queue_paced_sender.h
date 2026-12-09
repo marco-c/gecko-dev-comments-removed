@@ -70,6 +70,9 @@ class TaskQueuePacedSender : public RtpPacketPacer, public RtpPacketSender {
 
   
   
+  
+  
+  
   void EnqueuePackets(
       std::vector<std::unique_ptr<RtpPacketToSend>> packets) override;
   
@@ -140,6 +143,10 @@ class TaskQueuePacedSender : public RtpPacketPacer, public RtpPacketSender {
                        TaskQueueBase* task_queue,
                        PacingController::Configuration pacing_config);
 
+  
+  void EnqueueAndMaybeProcessPackets(
+      std::vector<std::unique_ptr<RtpPacketToSend>> packets)
+      RTC_RUN_ON(task_queue_);
   
   
   

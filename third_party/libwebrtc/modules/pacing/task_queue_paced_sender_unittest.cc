@@ -140,8 +140,6 @@ TEST(TaskQueuePacedSenderTest, PacesPackets) {
           DataRate::BitsPerSec(kDefaultPacketSize * 8 * kPacketsToSend),
           DataRate::Zero()));
   pacer.EnsureStarted();
-  pacer.EnqueuePackets(
-      GeneratePackets(RtpPacketMediaType::kVideo, kPacketsToSend));
 
   
   size_t packets_sent = 0;
@@ -157,6 +155,10 @@ TEST(TaskQueuePacedSenderTest, PacesPackets) {
       });
 
   const Timestamp start_time = time_controller.GetClock()->CurrentTime();
+  
+  
+  pacer.EnqueuePackets(
+      GeneratePackets(RtpPacketMediaType::kVideo, kPacketsToSend));
 
   
   
@@ -185,8 +187,6 @@ TEST(TaskQueuePacedSenderTest, PacesPacketsWithBurst) {
           DataRate::Zero(),
           TimeDelta::Seconds(0.5)));
   pacer.EnsureStarted();
-  pacer.EnqueuePackets(
-      GeneratePackets(RtpPacketMediaType::kVideo, kPacketsToSend));
 
   
   size_t packets_sent = 0;
@@ -202,6 +202,10 @@ TEST(TaskQueuePacedSenderTest, PacesPacketsWithBurst) {
       });
 
   const Timestamp start_time = time_controller.GetClock()->CurrentTime();
+  
+  
+  pacer.EnqueuePackets(
+      GeneratePackets(RtpPacketMediaType::kVideo, kPacketsToSend));
 
   
   
@@ -400,11 +404,11 @@ TEST(TaskQueuePacedSenderTest, SchedulesProbeAtSentTime) {
 
   
   
-  pacer.EnqueuePackets(GeneratePackets(RtpPacketMediaType::kVideo, 2));
   const int kNotAProbe = PacedPacketInfo::kNotAProbe;
   EXPECT_CALL(packet_router,
               SendPacket(_, ::testing::Field(&PacedPacketInfo::probe_cluster_id,
                                              kNotAProbe)));
+  pacer.EnqueuePackets(GeneratePackets(RtpPacketMediaType::kVideo, 2));
   
   time_controller.AdvanceTime(TimeDelta::Micros(1001));
 
@@ -811,6 +815,42 @@ TEST(TaskQueuePacedSenderTest,
   pacer.EnqueuePackets(
       GeneratePackets(RtpPacketMediaType::kVideo, 2));
   time_controller.AdvanceTime(TimeDelta::Millis(10));
+}
+
+TEST(TaskQueuePacedSenderTest, SendsPacketsEnqueuedOnTaskQueueBeforeReturning) {
+  FieldTrials trials = CreateTestFieldTrials();
+  GlobalSimulatedTimeController time_controller(Timestamp::Millis(1234));
+  MockPacketRouter packet_router;
+  TaskQueuePacedSender pacer(
+      time_controller.GetClock(), &packet_router, trials,
+      PacingController::kMinSleepTime, TaskQueuePacedSender::kNoPacketHoldback,
+      time_controller.GetMainThread(),
+      PacerConfig::Create(time_controller.GetClock()->CurrentTime(),
+                          DataRate::KilobitsPerSec(500),
+                          DataRate::Zero()));
+  pacer.EnsureStarted();
+
+  int packets_sent = 0;
+  bool send_packet_stack = false;
+  EXPECT_CALL(packet_router, SendPacket)
+      .Times(2)
+      .WillRepeatedly([&](std::unique_ptr<RtpPacketToSend> ,
+                          const PacedPacketInfo& ) {
+        EXPECT_FALSE(send_packet_stack);
+        send_packet_stack = true;
+        absl::Cleanup cleanup = [&] { send_packet_stack = false; };
+        if (++packets_sent == 1) {
+          pacer.EnqueuePackets(GeneratePackets(RtpPacketMediaType::kAudio, 1));
+        }
+      });
+
+  
+  
+  
+  pacer.EnqueuePackets(GeneratePackets(RtpPacketMediaType::kAudio, 1));
+  EXPECT_EQ(packets_sent, 1);
+  time_controller.AdvanceTime(TimeDelta::Zero());
+  EXPECT_EQ(packets_sent, 2);
 }
 
 }  
