@@ -450,7 +450,7 @@ static const unsigned JS_FUNCTION_INTERPRETED_BITS = 0x0060;
 
 
 class MOZ_RAII JS_PUBLIC_API AutoAllowScriptInInterrupt {
-  JS::Realm* realm_;
+  JS::Compartment* compartment_;
   bool wasHandling_;
 
  public:

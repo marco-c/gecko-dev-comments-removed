@@ -252,6 +252,13 @@ class JS::Compartment {
   JSRuntime* runtime_;
   bool invisibleToDebugger_;
 
+  
+  
+  
+  
+  
+  bool handlingInterrupt_ = false;
+
   js::ObjectWrapperMap crossCompartmentObjectWrappers;
 
   using RealmVector = js::Vector<JS::Realm*, 1, js::ZoneAllocPolicy>;
@@ -311,6 +318,9 @@ class JS::Compartment {
   
   
   bool invisibleToDebugger() const { return invisibleToDebugger_; }
+
+  bool handlingInterrupt() const { return handlingInterrupt_; }
+  void setHandlingInterrupt(bool handling) { handlingInterrupt_ = handling; }
 
   RealmVector& realms() { return realms_; }
 

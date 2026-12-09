@@ -445,7 +445,7 @@ bool js::RunScript(JSContext* cx, RunState& state) {
   MOZ_ASSERT(cx->realm() == state.script()->realm());
 
   
-  MOZ_RELEASE_ASSERT(!cx->realm()->handlingInterrupt());
+  MOZ_RELEASE_ASSERT(!cx->compartment()->handlingInterrupt());
 
   MOZ_DIAGNOSTIC_ASSERT(cx->realm()->isSystem() ||
                         cx->runtime()->allowContentJS());
@@ -527,7 +527,7 @@ MOZ_ALWAYS_INLINE bool CallJSNative(JSContext* cx, Native native,
     ar.emplace(cx, &args.callee());
 
     
-    MOZ_RELEASE_ASSERT(!cx->realm()->handlingInterrupt());
+    MOZ_RELEASE_ASSERT(!cx->compartment()->handlingInterrupt());
   }
 
   bool ok = native(cx, args.length(), args.base());
