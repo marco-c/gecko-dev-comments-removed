@@ -1,8 +1,11 @@
 /* Any copyright is dedicated to the Public Domain.
 http://creativecommons.org/publicdomain/zero/1.0/ */
 
+@file:OptIn(ExperimentalGeckoViewApi::class)
+
 package org.mozilla.geckoview.test
 
+import androidx.annotation.OptIn
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import junit.framework.TestCase.assertEquals
@@ -17,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mozilla.gecko.EventDispatcher
 import org.mozilla.geckoview.AIFeaturesController.RuntimeAIFeatures
+import org.mozilla.geckoview.ExperimentalGeckoViewApi
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.TranslationsController
@@ -79,13 +83,9 @@ class TranslationsTest : BaseSessionTest() {
         mainSession.loadTestPath(TRANSLATIONS_ES)
         mainSession.waitForPageStop()
 
-        val handled = GeckoResult<Void>()
         sessionRule.delegateUntilTestEnd(
             object : Delegate {
-                @AssertCalled(count = 1)
-                override fun onExpectedTranslate(session: GeckoSession) {
-                    handled.complete(null)
-                }
+                @AssertCalled(count = 1) override fun onExpectedTranslate(session: GeckoSession) {}
             }
         )
         val expectedTranslateEvent =
@@ -110,7 +110,7 @@ class TranslationsTest : BaseSessionTest() {
                     .trimIndent()
             )
         mainSession.triggerLanguageStateChange(expectedTranslateEvent)
-        sessionRule.waitForResult(handled)
+        mainSession.waitUntilCalled(Delegate::class, "onExpectedTranslate")
     }
 
     @Test
@@ -118,18 +118,14 @@ class TranslationsTest : BaseSessionTest() {
         mainSession.loadTestPath(TRANSLATIONS_ES)
         mainSession.waitForPageStop()
 
-        val handled = GeckoResult<Void>()
         sessionRule.delegateUntilTestEnd(
             object : Delegate {
-                @AssertCalled(count = 1)
-                override fun onOfferTranslate(session: GeckoSession) {
-                    handled.complete(null)
-                }
+                @AssertCalled(count = 1) override fun onOfferTranslate(session: GeckoSession) {}
             }
         )
 
         mainSession.triggerTranslationsOffer()
-        sessionRule.waitForResult(handled)
+        mainSession.waitUntilCalled(Delegate::class, "onOfferTranslate")
     }
 
     @Test
@@ -348,7 +344,6 @@ class TranslationsTest : BaseSessionTest() {
         var delegateCalled = 0
         sessionRule.delegateUntilTestEnd(
             object : Delegate {
-                @AssertCalled(count = 4)
                 override fun onTranslationStateChange(
                     session: GeckoSession,
                     translationState: TranslationState?,
@@ -403,6 +398,11 @@ class TranslationsTest : BaseSessionTest() {
                 assertTrue("Expect an exception while translating in automation.", true)
             }
         }
+        assertEquals(
+            "onTranslationStateChange should be called the expected number of times.",
+            if (sessionRule.env.isAutomation) 2 else 4,
+            delegateCalled,
+        )
     }
 
     @Test
@@ -864,7 +864,6 @@ class TranslationsTest : BaseSessionTest() {
         mainSession.loadTestPath(TRANSLATIONS_ES)
         mainSession.waitForPageStop()
 
-        val handled = GeckoResult<Void>()
         var delegateCalled = 0
         sessionRule.delegateUntilTestEnd(
             object : Delegate {
@@ -884,7 +883,6 @@ class TranslationsTest : BaseSessionTest() {
                             "After a translation, the DOM should be visibly changed.",
                             translationState!!.hasVisibleChange,
                         )
-                        handled.complete(null)
                     }
                 }
             }
@@ -934,7 +932,15 @@ class TranslationsTest : BaseSessionTest() {
                     .trimIndent()
             )
         mainSession.triggerLanguageStateChange(translated)
-        sessionRule.waitForResult(handled)
+        mainSession.waitUntilCalled(
+            object : Delegate {
+                @AssertCalled(count = 2)
+                override fun onTranslationStateChange(
+                    session: GeckoSession,
+                    translationState: TranslationState?,
+                ) {}
+            }
+        )
     }
 
     @Test
@@ -999,7 +1005,6 @@ class TranslationsTest : BaseSessionTest() {
         mainSession.loadTestPath(TRANSLATIONS_ES)
         mainSession.waitForPageStop()
 
-        val handled = GeckoResult<Void>()
         sessionRule.delegateUntilTestEnd(
             object : Delegate {
                 @AssertCalled(count = 1)
@@ -1045,7 +1050,6 @@ class TranslationsTest : BaseSessionTest() {
                         true,
                         translationState.isEngineReady,
                     )
-                    handled.complete(null)
                 }
             }
         )
@@ -1072,6 +1076,6 @@ class TranslationsTest : BaseSessionTest() {
                     .trimIndent()
             )
         mainSession.triggerLanguageStateChange(translated)
-        sessionRule.waitForResult(handled)
+        mainSession.waitUntilCalled(Delegate::class, "onTranslationStateChange")
     }
 }
