@@ -53,13 +53,20 @@ class SFramePacketBuffer {
     kBufferCleared,
   };
 
+  
+  struct Packet {
+    
+    std::unique_ptr<RtpPacketReceived> rtp_packet;
+    
+    int times_nacked = -1;
+  };
+
   struct AssembledFrame {
     
     SframeEncryptionLevel encryption_level = SframeEncryptionLevel::kFrame;
 
     
-    
-    std::vector<std::unique_ptr<RtpPacketReceived>> packets;
+    std::vector<Packet> packets;
   };
 
   explicit SFramePacketBuffer(size_t buffer_size = 2048);
@@ -68,8 +75,10 @@ class SFramePacketBuffer {
   
   
   
+  
   std::variant<AssembledFrame, InsertResult> InsertPacket(
-      std::unique_ptr<SframeRtpPacketReceived> packet);
+      std::unique_ptr<SframeRtpPacketReceived> packet,
+      int times_nacked);
 
   
   void ClearTo(uint16_t seq_num);
@@ -114,8 +123,13 @@ class SFramePacketBuffer {
     return static_cast<size_t>(seq_num) % buffer_.size();
   }
 
+  struct BufferedPacket {
+    std::unique_ptr<SframeRtpPacketReceived> packet;
+    int times_nacked = -1;
+  };
+
   
-  std::vector<std::unique_ptr<SframeRtpPacketReceived>> buffer_;
+  std::vector<BufferedPacket> buffer_;
 
   std::optional<int64_t> first_seq_num_;
 
