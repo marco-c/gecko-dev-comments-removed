@@ -855,16 +855,69 @@ function generateOCSPResponses(ocspRespArray, nssDBlocation) {
 
 
 
-function getFailingHttpServer(serverPort, serverIdentities) {
+
+const OCSP_PORT = 8888;
+let gOCSPPortFilter = null;
+
+
+function routeOCSPPortTo(port) {
+  let pps = Cc["@mozilla.org/network/protocol-proxy-service;1"].getService(
+    Ci.nsIProtocolProxyService
+  );
+  if (!gOCSPPortFilter) {
+    gOCSPPortFilter = {
+      proxyInfo: null,
+      applyFilter(uri, defaultProxyInfo, callback) {
+        callback.onProxyFilterResult(
+          uri.schemeIs("http") && uri.port == OCSP_PORT
+            ? this.proxyInfo
+            : defaultProxyInfo
+        );
+      },
+    };
+    pps.registerFilter(gOCSPPortFilter, 0);
+    
+    Services.prefs.setBoolPref("network.proxy.allow_hijacking_localhost", true);
+    registerCleanupFunction(() => {
+      pps.unregisterFilter(gOCSPPortFilter);
+      Services.prefs.clearUserPref("network.proxy.allow_hijacking_localhost");
+    });
+  }
+  gOCSPPortFilter.proxyInfo = pps.newProxyInfo(
+    "http",
+    "127.0.0.1",
+    port,
+    "",
+    "",
+    0,
+    4096,
+    null
+  );
+}
+
+
+
+
+
+function startHttpServerOnOCSPPort(httpServer, hosts = ["localhost"]) {
+  httpServer.start(-1);
+  routeOCSPPortTo(httpServer.identity.primaryPort);
+  httpServer.identity.setPrimary("http", hosts[0], OCSP_PORT);
+  for (let host of [...hosts.slice(1), "localhost", "127.0.0.1"]) {
+    httpServer.identity.add("http", host, OCSP_PORT);
+  }
+}
+
+
+
+
+
+function getFailingHttpServer(serverIdentities) {
   let httpServer = new HttpServer();
   httpServer.registerPrefixHandler("/", function () {
     Assert.ok(false, "HTTP responder should not have been queried");
   });
-  httpServer.identity.setPrimary("http", serverIdentities.shift(), serverPort);
-  serverIdentities.forEach(function (identity) {
-    httpServer.identity.add("http", identity, serverPort);
-  });
-  httpServer.start(serverPort);
+  startHttpServerOnOCSPPort(httpServer, serverIdentities);
   return httpServer;
 }
 
@@ -892,7 +945,6 @@ function getFailingHttpServer(serverPort, serverIdentities) {
 
 
 function startOCSPResponder(
-  serverPort,
   identity,
   nssDBLocation,
   expectedCertNames,
@@ -957,8 +1009,7 @@ function startOCSPResponder(
       aResponse.write(ocspResponses.shift());
     }
   );
-  httpServer.identity.setPrimary("http", identity, serverPort);
-  httpServer.start(serverPort);
+  startHttpServerOnOCSPPort(httpServer, [identity]);
   return {
     stop(callback) {
       

@@ -23,8 +23,6 @@ Services.prefs.setIntPref("security.OCSP.enabled", 1);
 addCertFromFile(certdb, "bad_certs/evroot.pem", "CTu,,");
 addCertFromFile(certdb, "bad_certs/ev-test-intermediate.pem", ",,");
 
-const SERVER_PORT = 8888;
-
 
 
 
@@ -37,7 +35,8 @@ function startConnectionRejector() {
   gConnectionRejector = Cc[
     "@mozilla.org/network/server-socket;1"
   ].createInstance(Ci.nsIServerSocket);
-  gConnectionRejector.init(SERVER_PORT, true, -1);
+  gConnectionRejector.init(-1, true, -1);
+  routeOCSPPortTo(gConnectionRejector.port);
   gConnectionRejector.asyncListen({
     onSocketAccepted(_socket, transport) {
       transport.close(Cr.NS_OK);
@@ -168,7 +167,6 @@ function add_resume_ev_test() {
   add_test(() => {
     stopConnectionRejector();
     ocspResponder = startOCSPResponder(
-      SERVER_PORT,
       "localhost",
       "bad_certs",
       expectedRequestPaths,
