@@ -111,7 +111,13 @@ class Preferences final : public nsIPrefService,
   static void FinishInitializingUserPrefs();
 
   
-  static already_AddRefed<Preferences> GetInstanceForService();
+  
+  
+  
+  
+  
+  static already_AddRefed<Preferences> GetInstanceForService(
+      nsresult* aRv = nullptr);
 
   
   static void Shutdown();

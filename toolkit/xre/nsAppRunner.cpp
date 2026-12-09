@@ -6212,6 +6212,8 @@ static bool IsSystemPrincipalException(JS::Handle<JS::Value> aExn) {
   return nsContentUtils::ObjectPrincipal(obj)->IsSystemPrincipal();
 }
 
+
+
 static void AnnotateOmnijarCanaryFailure(JSContext* aCx, nsresult aRv,
                                          mozilla::Omnijar::Type aOmnijar,
                                          const nsACString& aEntry) {
@@ -6221,16 +6223,21 @@ static void AnnotateOmnijarCanaryFailure(JSContext* aCx, nsresult aRv,
   nsAutoCString rvName;
   mozilla::GetErrorName(aRv, rvName);
   w.StringProperty("rv", rvName);
+  w.StringProperty("entryName", aEntry);
 
-  JS::ExceptionStack exnStack(aCx);
-  bool hasException = JS_IsExceptionPending(aCx) &&
-                      JS::StealPendingExceptionStack(aCx, &exnStack);
-  w.BoolProperty("exn", hasException);
+  Maybe<JS::ExceptionStack> exnStack;
+  bool hasException = false;
+  if (aCx) {
+    exnStack.emplace(aCx);
+    hasException = JS_IsExceptionPending(aCx) &&
+                   JS::StealPendingExceptionStack(aCx, exnStack.ptr());
+    w.BoolProperty("exn", hasException);
+  }
   if (hasException) {
-    bool isChrome = IsSystemPrincipalException(exnStack.exception());
+    bool isChrome = IsSystemPrincipalException(exnStack->exception());
     w.BoolProperty("exnChrome", isChrome);
     JS::ErrorReportBuilder builder(aCx);
-    if (builder.init(aCx, exnStack, JS::ErrorReportBuilder::NoSideEffects)) {
+    if (builder.init(aCx, *exnStack, JS::ErrorReportBuilder::NoSideEffects)) {
       if (JSErrorReport* report = builder.report()) {
         w.IntProperty("exnNumber", report->errorNumber);
         if (isChrome && report->filename) {
@@ -6305,19 +6312,30 @@ nsresult XREMain::XRE_mainRun() {
     CrashReporter::RecordXPCOMPlatformAnnotations();
 
     
+    nsresult initRv = NS_OK;
     nsCOMPtr<nsIPrefService> prefs =
-        do_GetService("@mozilla.org/preferences-service;1", &rv);
-    if (NS_SUCCEEDED(rv)) {
-      nsCOMPtr<nsIPrefBranch> defaultPrefBranch;
-      rv = prefs->GetDefaultBranch(nullptr, getter_AddRefs(defaultPrefBranch));
+        Preferences::GetInstanceForService(&initRv);
+    if (!prefs || NS_FAILED(initRv)) {
+      
+      
+      
+      AnnotateOmnijarCanaryFailure(
+          nullptr, NS_FAILED(initRv) ? initRv : NS_ERROR_NOT_AVAILABLE,
+          mozilla::Omnijar::GRE, "greprefs.js"_ns);
+      if (initRv == NS_ERROR_OMNIJAR_CORRUPT) {
+        return NS_ERROR_OMNIJAR_OR_DIR_MISSING;
+      }
+      MOZ_CRASH("Preferences service unavailable");
+    }
 
+    nsCOMPtr<nsIPrefBranch> defaultPrefBranch;
+    rv = prefs->GetDefaultBranch(nullptr, getter_AddRefs(defaultPrefBranch));
+    if (NS_SUCCEEDED(rv)) {
+      nsAutoCString sval;
+      rv = defaultPrefBranch->GetCharPref("app.update.channel", sval);
       if (NS_SUCCEEDED(rv)) {
-        nsAutoCString sval;
-        rv = defaultPrefBranch->GetCharPref("app.update.channel", sval);
-        if (NS_SUCCEEDED(rv)) {
-          CrashReporter::RecordAnnotationNSCString(
-              CrashReporter::Annotation::ReleaseChannel, sval);
-        }
+        CrashReporter::RecordAnnotationNSCString(
+            CrashReporter::Annotation::ReleaseChannel, sval);
       }
     }
     
