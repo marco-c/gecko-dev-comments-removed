@@ -201,13 +201,13 @@ class LookupCache {
   bool IsPrimed() const { return mPrimed; };
 
   
-  void InvalidateExpiredCacheEntries();
+  virtual void InvalidateExpiredCacheEntries();
 
   
-  void CopyFullHashCache(const LookupCache* aSource);
+  virtual void CopyFullHashCache(const LookupCache* aSource);
 
   
-  void ClearCache();
+  virtual void ClearCache();
 
   
   
@@ -221,7 +221,7 @@ class LookupCache {
   void DumpCache() const;
 #endif
 
-  void GetCacheInfo(nsIUrlClassifierCacheInfo** aCache) const;
+  virtual void GetCacheInfo(nsIUrlClassifierCacheInfo** aCache) const;
 
   bool MaybeVerifyCRC32();
   nsresult VerifyCRC32(nsCOMPtr<nsIInputStream>& aIn);
@@ -281,8 +281,8 @@ class LookupCache {
 
   
   
-  nsresult CheckCache(const Completion& aCompletion, bool* aHas,
-                      bool* aConfirmed);
+  virtual nsresult CheckCache(const Completion& aCompletion, bool* aHas,
+                              bool* aConfirmed);
 
   bool mPrimed;  
   bool mNeedCRC32Verification;  
