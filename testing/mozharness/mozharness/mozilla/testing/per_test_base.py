@@ -414,6 +414,9 @@ class SingleTestMixin:
         mozinfo.update({"condprof": self.config.get("conditioned_profile", False)})
 
         mozinfo.update({"verify": True})
+        
+        
+        mozinfo.update({"standalone": True})
         self.info("Per-test run using mozinfo: %s" % str(mozinfo.info))
 
         
