@@ -186,12 +186,18 @@ bool GlobalObject::skipDeselectedConstructor(JSContext* cx, JSProtoKey key) {
 #ifdef ENABLE_WASM_TYPE_REFLECTIONS
     case JSProto_WasmFunction:
 #endif
-#ifdef ENABLE_WASM_JSPI
-    case JSProto_WasmSuspending:
-    case JSProto_SuspendError:
-#endif
     case JSProto_WasmException:
       return false;
+    case JSProto_WasmSuspending:
+    case JSProto_SuspendError:
+#ifdef ENABLE_WASM_JSPI
+      return false;
+#else
+      
+      
+      
+      return true;
+#endif
 
 #ifdef JS_HAS_INTL_API
     case JSProto_Intl:
@@ -303,6 +309,12 @@ bool GlobalObject::resolveConstructor(JSContext* cx,
   
   if (!clasp->specDefined()) {
     return true;
+  }
+
+  
+  
+  if (clasp->specShouldDefineConstructor()) {
+    MOZ_RELEASE_ASSERT(!global->compartment()->handlingInterrupt());
   }
 
   bool isObjectOrFunction = key == JSProto_Function || key == JSProto_Object;
