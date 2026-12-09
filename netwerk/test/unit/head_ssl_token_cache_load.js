@@ -39,7 +39,7 @@ function seedCacheRows(aKeys) {
   let conn = Services.storage.openUnsharedDatabase(getCacheFile());
   try {
     if (!conn.tableExists("ssl_tokens")) {
-      conn.schemaVersion = 5;
+      conn.schemaVersion = 3;
       conn.executeSimpleSQL(
         "CREATE TABLE ssl_tokens (key TEXT NOT NULL," +
           "expiration_time INTEGER NOT NULL," +
@@ -61,7 +61,8 @@ function seedCacheRows(aKeys) {
         stmt.bindByName("expiration_time", (Date.now() + 3600 * 1000) * 1000);
         
         
-        stmt.bindBlobByName("payload", [0xde, 0xad, 0xbe, 0xef]);
+        
+        stmt.bindBlobByName("payload", [4, 0, 0, 0, 0xde, 0xad, 0xbe, 0xef]);
         stmt.execute();
       }
     } finally {

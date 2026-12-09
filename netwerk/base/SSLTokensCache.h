@@ -109,14 +109,19 @@ class SSLTokensCache : public nsIMemoryReporter,
   
   
   static uint32_t RecordSize(const nsACString& aKey,
-                             Span<const uint8_t> aPayload,
+                             Span<const uint8_t> aCompressedPayload,
                              const CertHashChain& aSucceededHashes,
                              const CertHashChain& aHandshakeHashes);
   static uint32_t CertSize(Span<const uint8_t> aDER);
 
-  static bool DecodePayload(const SSLTokensCacheRecordInfo& aRec,
-                            const CertDERByFingerprint& aCerts,
-                            nsTArray<uint8_t>& aToken, SessionCacheInfo& aInfo);
+  
+  
+  
+  static bool DecodeCompressedPayload(const SSLTokensCacheRecordInfo& aRec,
+                                      const CertDERByFingerprint& aCerts,
+                                      nsTArray<uint8_t>& aToken,
+                                      SessionCacheInfo& aInfo,
+                                      uint32_t* aDecompressedLength = nullptr);
 
 #ifdef ENABLE_TESTS
   
@@ -222,7 +227,7 @@ class SSLTokensCache : public nsIMemoryReporter,
   static UniquePtr<TokenCacheRecord> MakeRecord(
       const nsACString& aKey, PRTime aExpirationTime, uint8_t aOverridableError,
       bool aRestored, bool aPlaintextSecret, CertHashChain&& aSucceededHashes,
-      CertHashChain&& aHandshakeHashes, nsTArray<uint8_t>&& aPayload);
+      CertHashChain&& aHandshakeHashes, nsTArray<uint8_t>&& aCompressedPayload);
 
   
   
@@ -338,7 +343,9 @@ class SSLTokensCache : public nsIMemoryReporter,
     CertHashChain mSucceededHashes;
     CertHashChain mHandshakeHashes;
     
-    nsTArray<uint8_t> mPayload;
+    
+    
+    nsTArray<uint8_t> mCompressedPayload;
     
     
     uint8_t mOverridableError = 0;

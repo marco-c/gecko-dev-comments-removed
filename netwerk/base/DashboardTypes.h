@@ -7,7 +7,6 @@
 
 #include "ipc/IPCMessageUtils.h"
 #include "ipc/IPCMessageUtilsSpecializations.h"
-#include "mozilla/Array.h"
 #include "mozilla/Maybe.h"
 #include "nsHttp.h"
 #include "nsString.h"
@@ -101,7 +100,7 @@ struct Http3ConnectionStatsParams {
   CopyableTArray<Http3ConnStats> stats;
 };
 
-using SSLTokensCacheCertHash = Array<uint8_t, 32>;  
+using SSLTokensCacheCertHash = CopyableTArray<uint8_t>;  
 
 using SSLTokensCacheCertDERByFingerprint =
     nsTHashMap<nsCStringHashKey, nsTArray<uint8_t>>;
@@ -114,8 +113,9 @@ struct SSLTokensCacheRecordInfo {
   uint64_t id;
   Maybe<CopyableTArray<SSLTokensCacheCertHash>> succeededHashes;
   Maybe<CopyableTArray<SSLTokensCacheCertHash>> handshakeHashes;
-  CopyableTArray<uint8_t> payload;
+  CopyableTArray<uint8_t> compressedPayload;
 };
+
 
 
 
