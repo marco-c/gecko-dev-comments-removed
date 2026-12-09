@@ -114,7 +114,7 @@ static void PopulateTopLevelInfoFromURI(const bool aIsTopLevelDocument,
   
   
   
-  if (scheme.EqualsLiteral("moz-extension") || scheme.EqualsLiteral("ai")) {
+  if (scheme.EqualsLiteral("moz-extension")) {
     return;
   }
 

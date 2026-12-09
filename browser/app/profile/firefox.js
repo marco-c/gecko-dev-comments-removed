@@ -2547,9 +2547,6 @@ pref("browser.smartwindow.aitab.menus", false);
 #endif
 
 
-pref("browser.smartwindow.aitab.ai-scheme.enabled", false);
-
-
 pref("browser.smartwindow.manageTabs.includeChatTab", false);
 
 

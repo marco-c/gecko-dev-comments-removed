@@ -108,16 +108,6 @@ static bool IsResourceDocumentLoadingTrustedURI(ModuleLoadRequest* aRequest) {
   return nsContentSecurityUtils::IsTrustedScheme(aRequest->URI());
 }
 
-
-
-
-static bool IsAIDocumentLoadingChromeURI(ModuleLoadRequest* aRequest) {
-  nsIPrincipal* triggeringPrincipal = aRequest->TriggeringPrincipal();
-  return triggeringPrincipal->GetIsContentPrincipal() &&
-         triggeringPrincipal->SchemeIs("ai") &&
-         aRequest->URI()->SchemeIs("chrome");
-}
-
 nsresult ModuleLoader::StartFetch(ModuleLoadRequest* aRequest) {
   if (aRequest->IsRetrievedFromMemoryCache()) {
     GetScriptLoader()->EmulateNetworkEvents(aRequest);
@@ -131,7 +121,6 @@ nsresult ModuleLoader::StartFetch(ModuleLoadRequest* aRequest) {
   
   bool skipCORSChecks = ScriptLoader::IsAboutPageLoadingChromeURI(
                             aRequest, GetScriptLoader()->GetDocument()) ||
-                        IsAIDocumentLoadingChromeURI(aRequest) ||
                         IsResourceDocumentLoadingTrustedURI(aRequest);
 
   nsContentSecurityManager::CORSSecurityMapping corsMapping =

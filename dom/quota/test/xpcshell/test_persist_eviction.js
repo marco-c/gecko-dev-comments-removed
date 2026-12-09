@@ -23,78 +23,62 @@ async function testSteps() {
   let request = clear();
   await requestFinished(request);
 
-  const nonEvictableOrigins = [
+  for (let persistOldestOrigin of [false, true]) {
+    info(
+      "Testing " +
+        (persistOldestOrigin ? "with" : "without") +
+        " persisting the oldest origin"
+    );
+
+    info(
+      "Step 0: Filling a moz-extension origin as the oldest origin with non-persisted data"
+    );
+
     
-    {
-      spec: "moz-extension://20445ca5-75f9-420e-a1d4-9cccccb5e891",
-      path: "storage/default/moz-extension+++20445ca5-75f9-420e-a1d4-9cccccb5e891",
-    },
-    {
-      spec: "ai://cookie-recipes",
-      path: "storage/default/ai+++cookie-recipes",
-    },
-  ];
+    let extUUID = "20445ca5-75f9-420e-a1d4-9cccccb5e891";
+    let spec = `moz-extension://${extUUID}`;
+    await fillOrigin(getPrincipal(spec), groupLimitKB * 1024);
 
-  for (const nonEvictableOrigin of nonEvictableOrigins) {
-    for (let persistOldestOrigin of [false, true]) {
-      info(
-        "Testing " +
-          (persistOldestOrigin ? "with" : "without") +
-          " persisting the oldest origin"
-      );
+    info(
+      "Step 1: Filling five separate web origins to reach the global limit " +
+        "and trigger eviction"
+    );
 
-      info(
-        `Step 0: Filling ${nonEvictableOrigin.spec} as the oldest origin with non-persisted data`
-      );
-
-      await fillOrigin(
-        getPrincipal(nonEvictableOrigin.spec),
-        groupLimitKB * 1024
-      );
-
-      info(
-        "Step 1: Filling five separate web origins to reach the global limit " +
-          "and trigger eviction"
-      );
-
-      for (let index = 1; index <= 5; index++) {
-        let spec = "http://example" + index + ".com";
-        if (index == 1 && persistOldestOrigin) {
-          request = persist(getPrincipal(spec));
-          await requestFinished(request);
-        }
-        await fillOrigin(getPrincipal(spec), groupLimitKB * 1024);
+    for (let index = 1; index <= 5; index++) {
+      let spec = "http://example" + index + ".com";
+      if (index == 1 && persistOldestOrigin) {
+        request = persist(getPrincipal(spec));
+        await requestFinished(request);
       }
-
-      info("Step 2: Verifying origin directories");
-
-      for (let index = 1; index <= 5; index++) {
-        let path = "storage/default/http+++example" + index + ".com";
-        let file = getRelativeFile(path);
-        if (index == (persistOldestOrigin ? 2 : 1)) {
-          ok(!file.exists(), "The origin directory " + path + " doesn't exist");
-
-          let spec = "http://example" + index + ".com";
-          request = initTemporaryOrigin("default", getPrincipal(spec));
-          await requestFinished(request);
-
-          ok(file.exists(), "The origin directory " + path + " does exist");
-        } else {
-          ok(file.exists(), "The origin directory " + path + " does exist");
-        }
-      }
-
-      
-      
-      let file = getRelativeFile(nonEvictableOrigin.path);
-      ok(
-        file.exists(),
-        "The origin directory " + nonEvictableOrigin.path + " does exist"
-      );
-
-      request = clear();
-      await requestFinished(request);
+      await fillOrigin(getPrincipal(spec), groupLimitKB * 1024);
     }
+
+    info("Step 2: Verifying origin directories");
+
+    for (let index = 1; index <= 5; index++) {
+      let path = "storage/default/http+++example" + index + ".com";
+      let file = getRelativeFile(path);
+      if (index == (persistOldestOrigin ? 2 : 1)) {
+        ok(!file.exists(), "The origin directory " + path + " doesn't exist");
+
+        let spec = "http://example" + index + ".com";
+        request = initTemporaryOrigin("default", getPrincipal(spec));
+        await requestFinished(request);
+
+        ok(file.exists(), "The origin directory " + path + " does exist");
+      } else {
+        ok(file.exists(), "The origin directory " + path + " does exist");
+      }
+    }
+
+    
+    
+    let path = `storage/default/moz-extension+++${extUUID}`;
+    let file = getRelativeFile(path);
+    ok(file.exists(), "The origin directory " + path + "does exist");
+
+    request = clear();
+    await requestFinished(request);
   }
 
   resetGlobalLimit();
