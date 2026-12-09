@@ -50,10 +50,7 @@ def test(mod, path, entity=None):
 
     if mod == "dom":
         
-        if path in (
-            "chrome/accessibility/AccessFu.properties",
-            "chrome/dom/dom.properties",
-        ):
+        if path in ("chrome/dom/dom.properties",):
             return "error"
         if re.match(r"dom/[^/]*\.ftl", path):
             
