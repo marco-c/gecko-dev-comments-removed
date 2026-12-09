@@ -1316,9 +1316,11 @@ bool PeerConnection::GetStats(StatsObserver* observer,
   }
   RTC_LOG_THREAD_BLOCK_COUNT();
 
+  legacy_stats_requested_ = true;
   legacy_stats_->UpdateStats(level);
 
-  RTC_DCHECK_BLOCK_COUNT_NO_MORE_THAN(4);
+  
+  RTC_DCHECK_BLOCK_COUNT_NO_MORE_THAN(3);
 
   
   
@@ -1957,7 +1959,9 @@ void PeerConnection::Close() {
     }
     
     
-    legacy_stats_->UpdateStats(kStatsOutputLevelStandard);
+    if (legacy_stats_requested_) {
+      legacy_stats_->UpdateStats(kStatsOutputLevelStandard);
+    }
     ice_connection_state_ = PeerConnectionInterface::kIceConnectionClosed;
     if (!RunWithObserver([&](auto observer) {
           RTC_DCHECK_RUN_ON(signaling_thread());

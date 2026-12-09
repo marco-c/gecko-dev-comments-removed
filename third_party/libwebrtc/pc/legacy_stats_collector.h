@@ -34,6 +34,7 @@
 #include "p2p/base/port.h"
 #include "pc/legacy_stats_collector_interface.h"
 #include "pc/peer_connection_internal.h"
+#include "pc/scoped_operations_batcher.h"
 #include "pc/transport_stats.h"
 #include "rtc_base/network_constants.h"
 #include "rtc_base/ssl_certificate.h"
@@ -174,12 +175,9 @@ class LegacyStatsCollector : public LegacyStatsCollectorInterface {
   
   
   
-  
-  std::map<std::string, std::string> ExtractSessionAndDataInfo();
-
-  void ExtractBweInfo();
-  void ExtractMediaInfo(
-      const std::map<std::string, std::string>& transport_names_by_mid);
+  ScopedOperationsBatcher::BatchTaskWithFinalizer ExtractSessionAndDataInfo();
+  ScopedOperationsBatcher::BatchTaskWithFinalizer ExtractBweInfo();
+  ScopedOperationsBatcher::BatchTaskWithFinalizer ExtractMediaInfo();
   void ExtractSenderInfo();
   StatsReport* GetReport(const StatsReport::StatsType& type,
                          const std::string& id,
