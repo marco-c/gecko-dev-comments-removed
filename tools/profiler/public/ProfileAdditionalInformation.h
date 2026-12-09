@@ -91,7 +91,14 @@ struct ProfileGenerationAdditionalInformation {
     mJSSourceEntries.AppendElements(std::move(aOther.mJSSourceEntries));
   }
 
-  void FinishGathering() { mSharedLibraries.DeduplicateEntries(); }
+  void FinishGathering() {
+    mSharedLibraries.DeduplicateEntries();
+    DeduplicateJSSourceEntries();
+  }
+
+  
+  
+  void DeduplicateJSSourceEntries();
 
   void ToJSValue(JSContext* aCx, JS::MutableHandle<JS::Value> aRetVal) const;
 
