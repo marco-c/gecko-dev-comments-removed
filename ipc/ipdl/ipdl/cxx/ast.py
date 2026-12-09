@@ -357,7 +357,7 @@ class Namespace(Block):
 
 
 class Type(Node):
-    def __init__(  
+    def __init__(
         self,
         name,
         const=False,

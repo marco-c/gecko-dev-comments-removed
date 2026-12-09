@@ -47,7 +47,7 @@ class _MachCommand:
         "hidden",
     )
 
-    def __init__(  
+    def __init__(
         self,
         name=None,
         subcommand=None,

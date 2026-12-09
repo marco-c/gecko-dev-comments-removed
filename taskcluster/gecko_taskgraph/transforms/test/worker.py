@@ -175,7 +175,7 @@ transforms = TransformSequence()
 
 
 @transforms.add
-def set_worker_type(config, tasks):  
+def set_worker_type(config, tasks):
     """Set the worker type based on the test platform."""
     for task in tasks:
         

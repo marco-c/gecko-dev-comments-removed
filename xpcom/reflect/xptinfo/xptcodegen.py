@@ -179,7 +179,7 @@ utility_types = [
 
 
 
-def link_to_cpp(interfaces, fd, header_fd):  
+def link_to_cpp(interfaces, fd, header_fd):
     
     iid_phf = PerfectHash(interfaces, key=lambda i: iid_bytes(i["uuid"]))
     for idx, iface in enumerate(iid_phf.entries):

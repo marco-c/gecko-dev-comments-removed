@@ -2677,7 +2677,7 @@ def _effectiveMemberType(f):
 
 
 
-def _generateCxxUnion(ud):  
+def _generateCxxUnion(ud):
     
     
     
@@ -3494,7 +3494,7 @@ class _GenerateProtocolActorCode(ipdl.ast.Visitor):
         if ud.decl.fullname is not None:
             self.typedefSet.add(Typedef(Type(ud.fqClassName()), ud.name))
 
-    def visitProtocol(self, p):  
+    def visitProtocol(self, p):
         self.hdrfile.addcode(
             """
             #ifdef DEBUG

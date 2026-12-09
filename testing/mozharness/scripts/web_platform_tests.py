@@ -379,7 +379,7 @@ class WebPlatformTest(TestingMixin, MercurialScript, CodeCoverageMixin, AndroidM
             path = path % repl_dict
         return path
 
-    def _query_cmd(self, test_types):  
+    def _query_cmd(self, test_types):
         if not self.binary_path:
             self.fatal("Binary path could not be determined")
             

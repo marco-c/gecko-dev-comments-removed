@@ -323,7 +323,7 @@ class TestInfoReport(TestInfo):
         path = path.split(":")[-1]
         return path
 
-    def description(  
+    def description(
         self,
         components,
         flavor,
@@ -592,7 +592,7 @@ class TestInfoReport(TestInfo):
                 )
         return retVal
 
-    def report(  
+    def report(
         self,
         components,
         flavor,

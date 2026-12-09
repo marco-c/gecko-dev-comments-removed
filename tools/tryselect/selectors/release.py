@@ -83,7 +83,7 @@ class ReleaseParser(BaseTryParser):
         self.set_defaults(migrations=[])
 
 
-def run(  
+def run(
     metrics,
     version,
     migrations,

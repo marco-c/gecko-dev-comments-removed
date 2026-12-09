@@ -339,7 +339,7 @@ class FileCopier(FileRegistry):
     directory.
     """
 
-    def copy(  
+    def copy(
         self,
         destination,
         skip_if_older=True,

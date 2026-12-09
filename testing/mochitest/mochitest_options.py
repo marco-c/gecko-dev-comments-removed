@@ -969,7 +969,7 @@ class MochitestArguments(ArgumentContainer):
         "isolated_process": False,
     }
 
-    def validate(self, parser, options, context):  
+    def validate(self, parser, options, context):
         """Validate generic options."""
 
         

@@ -335,7 +335,7 @@ class MochiRemote(MochitestDesktop):
 
         return browserEnv
 
-    def runApp(  
+    def runApp(
         self,
         testUrl,
         env,

@@ -108,7 +108,7 @@ def skip_test(test_instance_dict, config):
     return None
 
 
-def run_tests(config, browser_config):  
+def run_tests(config, browser_config):
     """Runs the talos tests on the given configuration and generates a report."""
     
     tests = config["tests"]
