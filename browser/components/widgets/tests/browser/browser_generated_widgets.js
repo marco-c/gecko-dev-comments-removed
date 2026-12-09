@@ -16,14 +16,8 @@ const { GeneratedWidgetsProvider } = ChromeUtils.importESModule(
 const { WidgetManager } = ChromeUtils.importESModule(
   "moz-src:///toolkit/components/widgets/WidgetManager.sys.mjs"
 );
-const { MockEngineManager } = ChromeUtils.importESModule(
-  "resource://testing-common/AIWindowTestUtils.sys.mjs"
-);
 const { PURPOSES } = ChromeUtils.importESModule(
   "moz-src:///browser/components/aiwindow/models/Utils.sys.mjs"
-);
-const { openAIEngine } = ChromeUtils.importESModule(
-  "moz-src:///browser/components/aiwindow/models/openAIEngine.sys.mjs"
 );
 
 const ZipReader = Components.Constructor(
@@ -31,8 +25,6 @@ const ZipReader = Components.Constructor(
   "nsIZipReader",
   "open"
 );
-
-const PROVIDER_PREF = "extensions.widgets.generated.enabled";
 
 const LOCAL_PROMPT_PREF = "browser.widgets.generated.localPrompt";
 
@@ -77,7 +69,7 @@ async function generate(
   { generator = WidgetGenerator, ...options },
   ...responses
 ) {
-  let [path] = await Promise.all([
+  let [{ path }] = await Promise.all([
     generator.generate(options),
     answer(...responses),
   ]);
@@ -208,19 +200,9 @@ async function openNewTab() {
 }
 
 add_setup(async function () {
-  mockEngine = new MockEngineManager();
-  
-  
-  build = sinon.stub(openAIEngine, "build").callsFake(options =>
-    build.wrappedMethod.call(openAIEngine, {
-      ...options,
-      purpose: PURPOSES.WIDGET_GENERATION,
-    })
-  );
-  await setGeneratorRecords();
+  ({ mockEngine, build } = await mockWidgetCreation());
   await SpecialPowers.pushPrefEnv({
     set: [
-      [PROVIDER_PREF, true],
       [`${NEW_TAB_BRANCH}feeds.discoverystreamfeed`, true],
       [`${NEW_TAB_BRANCH}discoverystream.endpoints`, "data:"],
       [
@@ -237,11 +219,6 @@ add_setup(async function () {
     ],
   });
   BrowserTestUtils.removePreloadedBrowser(gBrowser);
-
-  registerCleanupFunction(async () => {
-    build.restore();
-    await mockEngine.cleanupMocks();
-  });
 });
 
 add_task(async function test_the_model_writes_the_files() {
@@ -284,7 +261,7 @@ add_task(async function test_the_model_writes_the_files() {
   );
   Assert.equal(replayed.request.chatId, asked.request.chatId, "Same chat id");
   replayed.respond("Done.");
-  cleanup(await making);
+  cleanup((await making).path);
 });
 
 add_task(async function test_the_zip_file_goes_to_the_generator_directory() {
@@ -799,7 +776,7 @@ add_task(async function test_only_this_major_version_is_read() {
   });
   respond(simulateWriteFileResponse(FILES));
   await answer("Done.");
-  cleanup(await generating);
+  cleanup((await generating).path);
   Assert.equal(
     withoutDate(request.args.find(message => message.role == "system").content),
     "Newer",
@@ -989,7 +966,7 @@ add_task(async function test_cancel_after_generating_skips_the_install() {
     .callsFake(async () => {
       await TestUtils.waitForTick();
       WidgetCreator.cancel();
-      return "widget.zip";
+      return { path: "widget.zip" };
     });
   let install = sinon.spy(GeneratedWidgetsProvider, "install");
   try {
