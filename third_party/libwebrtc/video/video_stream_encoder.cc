@@ -866,13 +866,14 @@ void VideoStreamEncoderImpl::AddAdaptationResource(
   
   
   
-  TRACE_EVENT_ASYNC_BEGIN0(
-      "webrtc", "VideoStreamEncoder::AddAdaptationResource(latency)", this);
+  TRACE_EVENT_BEGIN("webrtc",
+                    "VideoStreamEncoder::AddAdaptationResource(latency)",
+                    perfetto::Track::FromPointer(this));
   encoder_queue_->PostTask(
       SafeTask(encoder_task_safety_, [this, resource = std::move(resource)] {
-        TRACE_EVENT_ASYNC_END0(
-            "webrtc", "VideoStreamEncoder::AddAdaptationResource(latency)",
-            this);
+        TRACE_EVENT_END("webrtc",
+                        
+                        perfetto::Track::FromPointer(this));
         RTC_DCHECK_RUN_ON(encoder_queue_.get());
         additional_resources_.push_back(resource);
         stream_resource_manager_.AddResource(resource,
@@ -1836,7 +1837,8 @@ void VideoStreamEncoderImpl::TraceFrameDropStart() {
   RTC_DCHECK_RUN_ON(encoder_queue_.get());
   
   if (!encoder_paused_and_dropped_frame_) {
-    TRACE_EVENT_ASYNC_BEGIN0("webrtc", "EncoderPaused", this);
+    TRACE_EVENT_BEGIN("webrtc", "EncoderPaused",
+                      perfetto::Track::FromPointer(this));
   }
   encoder_paused_and_dropped_frame_ = true;
 }
@@ -1845,7 +1847,8 @@ void VideoStreamEncoderImpl::TraceFrameDropEnd() {
   RTC_DCHECK_RUN_ON(encoder_queue_.get());
   
   if (encoder_paused_and_dropped_frame_) {
-    TRACE_EVENT_ASYNC_END0("webrtc", "EncoderPaused", this);
+    TRACE_EVENT_END("webrtc", 
+                    perfetto::Track::FromPointer(this));
   }
   encoder_paused_and_dropped_frame_ = false;
 }
@@ -2301,8 +2304,8 @@ void VideoStreamEncoderImpl::EncodeVideoFrame(const VideoFrame& video_frame,
   }
   accumulated_update_rect_is_valid_ = true;
 
-  TRACE_EVENT_ASYNC_STEP_INTO0("webrtc", "Video", video_frame.render_time_ms(),
-                               "Encode");
+  TRACE_EVENT_INSTANT("webrtc", "Encode", perfetto::Track::FromPointer(this),
+                      "render_time", video_frame.render_time_ms());
 
   stream_resource_manager_.OnEncodeStarted(out_frame, time_when_posted_us);
 
