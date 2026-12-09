@@ -112,26 +112,32 @@ int opus_repacketizer_get_nb_frames(OpusRepacketizer *rp)
 }
 
 opus_int32 opus_repacketizer_out_range_impl(OpusRepacketizer *rp, int begin, int end,
-      unsigned char *data, opus_int32 maxlen, int self_delimited, int pad, const opus_extension_data *extensions, int nb_extensions)
+      unsigned char *data, opus_int32 maxlen, int self_delimited, int pad, const opus_extension_data *extensions, opus_int32 nb_extensions)
 {
-   int i, count;
+   int nb_iters;
+   opus_int32 i;
+   int count;
+   opus_int32 code012_tot_size;
    opus_int32 tot_size;
    opus_int16 *len;
    const unsigned char **frames;
    unsigned char * ptr;
-   int ones_begin=0, ones_end=0;
-   int ext_begin=0, ext_len=0;
-   int ext_count, total_ext_count;
-   VARDECL(opus_extension_data, all_extensions);
-   SAVE_STACK;
+   opus_int32 ones_begin=0, ones_end=0;
+   opus_int32 ext_begin=0, ext_len=0;
+   opus_int32 pad_begin=0;
+   int needs_padding;
+   VARDECL(opus_ext_iterator_range, iters);
+   ALLOC_STACK;
 
-   if (begin<0 || begin>=end || end>rp->nb_frames)
+   if (begin<0 || begin>=end || end>rp->nb_frames || nb_extensions<0
+    || (nb_extensions>0 && extensions==NULL))
    {
       
       RESTORE_STACK;
       return OPUS_BAD_ARG;
    }
    count = end-begin;
+   ALLOC(iters, count, opus_ext_iterator_range);
 
    len = rp->len+begin;
    frames = rp->frames+begin;
@@ -141,39 +147,19 @@ opus_int32 opus_repacketizer_out_range_impl(OpusRepacketizer *rp, int begin, int
       tot_size = 0;
 
    
-   total_ext_count = nb_extensions;
-   for (i=begin;i<end;i++)
+   nb_iters = 0;
+   for (i=0;i<end;i++)
    {
-      int n = opus_packet_extensions_count(rp->paddings[i], rp->padding_len[i],
-       rp->padding_nb_frames[i]);
-      if (n > 0) total_ext_count += n;
-   }
-   ALLOC(all_extensions, total_ext_count ? total_ext_count : ALLOC_NONE, opus_extension_data);
-   
-   for (ext_count=0;ext_count<nb_extensions;ext_count++)
-   {
-      all_extensions[ext_count] = extensions[ext_count];
-   }
-
-   
-   for (i=begin;i<end;i++)
-   {
-      int j, ret;
-      opus_int32 frame_ext_count;
-      frame_ext_count = total_ext_count - ext_count;
-      ret = opus_packet_extensions_parse(rp->paddings[i], rp->padding_len[i],
-         &all_extensions[ext_count], &frame_ext_count, rp->padding_nb_frames[i]);
-      if (ret<0)
-      {
-         RESTORE_STACK;
-         return OPUS_INTERNAL_ERROR;
-      }
+      if (rp->padding_len[i] == 0 || i + rp->padding_nb_frames[i] <= begin)
+         continue;
+      opus_extension_iterator_init(&iters[nb_iters].iter, rp->paddings[i],
+       rp->padding_len[i], rp->padding_nb_frames[i]);
       
-      for (j=0;j<frame_ext_count;j++)
-      {
-         all_extensions[ext_count+j].frame += i-begin;
-      }
-      ext_count += frame_ext_count;
+
+      opus_extension_iterator_set_frame_max(&iters[nb_iters].iter, end - i);
+      iters[nb_iters].frame_min = IMAX(begin - i, 0);
+      iters[nb_iters].frame_offs = i - begin;
+      nb_iters++;
    }
 
    ptr = data;
@@ -211,14 +197,16 @@ opus_int32 opus_repacketizer_out_range_impl(OpusRepacketizer *rp, int begin, int
          ptr += encode_size(len[0], ptr);
       }
    }
-   if (count > 2 || (pad && tot_size < maxlen) || ext_count > 0)
+
+   needs_padding = pad && tot_size < maxlen;
+   if (count > 2 || needs_padding || nb_extensions > 0 || nb_iters > 0)
    {
       
       int vbr;
-      int pad_amount=0;
+      opus_int32 pad_amount=0;
 
       
-      ptr = data;
+      code012_tot_size = tot_size;
       if (self_delimited)
          tot_size = 1 + (len[count-1]>=252);
       else
@@ -238,57 +226,86 @@ opus_int32 opus_repacketizer_out_range_impl(OpusRepacketizer *rp, int begin, int
          for (i=0;i<count-1;i++)
             tot_size += 1 + (len[i]>=252) + len[i];
          tot_size += len[count-1];
+      } else {
+         tot_size += count*len[0]+2;
+      }
+      pad_amount = pad ? (maxlen-tot_size) : 0;
+      if (nb_extensions>0 || nb_iters>0)
+      {
+         
+
+
+
+
+         pad_begin = tot_size < maxlen ? tot_size : maxlen;
+         
+
+
+
+         ext_len = opus_packet_extensions_generate_from_iterators(
+          &data[pad_begin], maxlen-pad_begin, extensions, nb_extensions,
+          iters, nb_iters, count, 0);
+         if (ext_len < 0)
+         {
+            RESTORE_STACK;
+            return ext_len;
+         }
+         if (!(count > 2 || needs_padding || ext_len > 0)) {
+            
+
+
+
+            tot_size = code012_tot_size;
+         }
+         else if (ext_len > 0 && !pad)
+         {
+            opus_int32 pad_hdr = 1 + (ext_len-1)/254;
+            if (ext_len > maxlen - tot_size - pad_hdr)
+            {
+               RESTORE_STACK;
+               return OPUS_BUFFER_TOO_SMALL;
+            }
+            pad_amount = ext_len + pad_hdr;
+         }
+      }
+      if (count > 2 || needs_padding || ext_len > 0)
+      {
+         
 
          if (tot_size > maxlen)
          {
             RESTORE_STACK;
             return OPUS_BUFFER_TOO_SMALL;
          }
+         ptr = data;
          *ptr++ = (rp->toc&0xFC) | 0x3;
-         *ptr++ = count | 0x80;
-      } else {
-         tot_size += count*len[0]+2;
-         if (tot_size > maxlen)
+         *ptr++ = count | (vbr ? 0x80 : 0x00);
+         celt_assert(pad_amount >= 0);
+         if (pad_amount != 0)
          {
-            RESTORE_STACK;
-            return OPUS_BUFFER_TOO_SMALL;
+            opus_int32 nb_255s;
+            data[1] |= 0x40;
+            nb_255s = (pad_amount-1)/255;
+            if (maxlen - tot_size - ext_len < nb_255s + 1)
+            {
+               RESTORE_STACK;
+               return OPUS_BUFFER_TOO_SMALL;
+            }
+            ext_begin = tot_size+pad_amount-ext_len;
+            OPUS_MOVE(&data[ext_begin], &data[pad_begin], ext_len);
+            
+            ones_begin = tot_size+nb_255s+1;
+            ones_end = tot_size+pad_amount-ext_len;
+            for (i=0;i<nb_255s;i++)
+               *ptr++ = 255;
+            *ptr++ = pad_amount-255*nb_255s-1;
+            tot_size += pad_amount;
          }
-         *ptr++ = (rp->toc&0xFC) | 0x3;
-         *ptr++ = count;
-      }
-      pad_amount = pad ? (maxlen-tot_size) : 0;
-      if (ext_count>0)
-      {
-         
-         ext_len = opus_packet_extensions_generate(NULL, maxlen-tot_size,
-          all_extensions, ext_count, count, 0);
-         if (ext_len < 0) return ext_len;
-         if (!pad)
-            pad_amount = ext_len + (ext_len ? (ext_len+253)/254 : 1);
-      }
-      if (pad_amount != 0)
-      {
-         int nb_255s;
-         data[1] |= 0x40;
-         nb_255s = (pad_amount-1)/255;
-         if (tot_size + ext_len + nb_255s + 1 > maxlen)
+         if (vbr)
          {
-            RESTORE_STACK;
-            return OPUS_BUFFER_TOO_SMALL;
+            for (i=0;i<count-1;i++)
+               ptr += encode_size(len[i], ptr);
          }
-         ext_begin = tot_size+pad_amount-ext_len;
-         
-         ones_begin = tot_size+nb_255s+1;
-         ones_end = tot_size+pad_amount-ext_len;
-         for (i=0;i<nb_255s;i++)
-            *ptr++ = 255;
-         *ptr++ = pad_amount-255*nb_255s-1;
-         tot_size += pad_amount;
-      }
-      if (vbr)
-      {
-         for (i=0;i<count-1;i++)
-            ptr += encode_size(len[i], ptr);
       }
    }
    if (self_delimited) {
@@ -305,14 +322,9 @@ opus_int32 opus_repacketizer_out_range_impl(OpusRepacketizer *rp, int begin, int
       OPUS_MOVE(ptr, frames[i], len[i]);
       ptr += len[i];
    }
-   if (ext_len > 0) {
-      int ret = opus_packet_extensions_generate(&data[ext_begin], ext_len,
-       all_extensions, ext_count, count, 0);
-      celt_assert(ret == ext_len);
-   }
    for (i=ones_begin;i<ones_end;i++)
       data[i] = 0x01;
-   if (pad && ext_count==0)
+   if (pad && ext_len==0)
    {
       
       while (ptr<data+maxlen)
@@ -332,7 +344,7 @@ opus_int32 opus_repacketizer_out(OpusRepacketizer *rp, unsigned char *data, opus
    return opus_repacketizer_out_range_impl(rp, 0, rp->nb_frames, data, maxlen, 0, 0, NULL, 0);
 }
 
-opus_int32 opus_packet_pad_impl(unsigned char *data, opus_int32 len, opus_int32 new_len, int pad, const opus_extension_data  *extensions, int nb_extensions)
+opus_int32 opus_packet_pad_impl(unsigned char *data, opus_int32 len, opus_int32 new_len, int pad, const opus_extension_data  *extensions, opus_int32 nb_extensions)
 {
    OpusRepacketizer rp;
    opus_int32 ret;
@@ -347,10 +359,14 @@ opus_int32 opus_packet_pad_impl(unsigned char *data, opus_int32 len, opus_int32 
    ALLOC(copy, len, unsigned char);
    opus_repacketizer_init(&rp);
    
+
    OPUS_COPY(copy, data, len);
    ret = opus_repacketizer_cat(&rp, copy, len);
    if (ret != OPUS_OK)
+   {
+      RESTORE_STACK;
       return ret;
+   }
    ret = opus_repacketizer_out_range_impl(&rp, 0, rp.nb_frames, data, new_len, 0, pad, extensions, nb_extensions);
    RESTORE_STACK;
    return ret;
