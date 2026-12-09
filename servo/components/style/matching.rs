@@ -837,8 +837,17 @@ fn need_to_unconditionally_recascade_for_reset_change(
         
         
         #[cfg(feature = "gecko")]
-        if old_display.is_ruby_type() != new_display.is_ruby_type() {
-            return true;
+        {
+            if old_display.is_ruby_type() != new_display.is_ruby_type() {
+                return true;
+            }
+            if new_values
+                .flags
+                .contains(ComputedValueFlags::SHOULD_SUPPRESS_LINEBREAK)
+                && old_display.is_line_participant() != new_display.is_line_participant()
+            {
+                return true;
+            }
         }
     }
 

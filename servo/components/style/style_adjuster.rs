@@ -615,6 +615,8 @@ impl<'a, 'b: 'a> StyleAdjuster<'a, 'b> {
         {
             return false;
         }
+        
+        
         let parent_display = *self.style.get_parent_box().get_display();
         if self
             .style
