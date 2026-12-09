@@ -1355,10 +1355,9 @@ nsresult Dashboard::GetSSLTokensCache(SSLTokensCacheData* aData) {
     entry->mOverridableErrorCategory = rec.overridableError;
     
     
-    entry->mCompressedLength = rec.compressedPayload.Length();
-    entry->mSize =
-        SSLTokensCache::RecordSize(rec.key, rec.compressedPayload,
-                                   rec.succeededHashes, rec.handshakeHashes);
+    entry->mPayloadLength = rec.payload.Length();
+    entry->mSize = SSLTokensCache::RecordSize(
+        rec.key, rec.payload, rec.succeededHashes, rec.handshakeHashes);
     nsresult rv =
         SetCertHashes(cx, rec.succeededHashes, entry->mSucceededHashes);
     NS_ENSURE_SUCCESS(rv, rv);
@@ -1367,14 +1366,12 @@ nsresult Dashboard::GetSSLTokensCache(SSLTokensCacheData* aData) {
 
     nsTArray<uint8_t> token;
     SessionCacheInfo info;
-    uint32_t decompressedLength = 0;
-    if (!SSLTokensCache::DecodeCompressedPayload(rec, data->mData.certs, token,
-                                                 info, &decompressedLength)) {
+    if (!SSLTokensCache::DecodePayload(rec, data->mData.certs, token, info)) {
       continue;
     }
 
+    entry->mDecoded = true;
     entry->mTokenLength = token.Length();
-    entry->mDecompressedLength = decompressedLength;
     if (IsQuicPeerId(rec.key)) {
       
       entry->mAlpn.Construct(u"h3"_ns);
