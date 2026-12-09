@@ -51,10 +51,8 @@ wr::WrExternalImage RenderBufferTextureHost::Lock(uint8_t aChannelIndex,
                                                   gl::GLContext* aGL) {
   if (!mLocked) {
     if (!GetBuffer()) {
-      if (!mDestroyed) {
-        
-        gfxCriticalNote << "GetBuffer Failed";
-      }
+      
+      gfxCriticalNote << "GetBuffer Failed";
       return InvalidToWrExternalImage();
     }
     if (mFormat != gfx::SurfaceFormat::YUV420) {
@@ -174,9 +172,13 @@ size_t RenderBufferTextureHost::GetPlaneCount() const {
 gfx::SurfaceFormat RenderBufferTextureHost::GetFormat() const {
   switch (mDescriptor.type()) {
     case layers::BufferDescriptor::TYCbCrDescriptor:
-      return gfx::SurfaceFormat::YUV420;
-    default:
+      return mFormat;
+    case layers::BufferDescriptor::TRGBDescriptor:
       return mDescriptor.get_RGBDescriptor().format();
+    default:
+      gfxCriticalError() << "Bad buffer host descriptor "
+                         << (int)mDescriptor.type();
+      MOZ_CRASH("GFX: Bad descriptor");
   }
 }
 
@@ -198,14 +200,25 @@ gfx::YUVRangedColorSpace RenderBufferTextureHost::GetYUVColorSpace() const {
   }
 }
 
+gfx::TransferFunction RenderBufferTextureHost::GetTransferFunction() const {
+  switch (mDescriptor.type()) {
+    case layers::BufferDescriptor::TYCbCrDescriptor:
+      return mDescriptor.get_YCbCrDescriptor().transferFunction();
+    case layers::BufferDescriptor::TRGBDescriptor:
+      return mDescriptor.get_RGBDescriptor().transferFunction();
+    default:
+      gfxCriticalError() << "Bad buffer host descriptor "
+                         << (int)mDescriptor.type();
+      MOZ_CRASH("GFX: Bad descriptor");
+  }
+}
+
 bool RenderBufferTextureHost::MapPlane(RenderCompositor* aCompositor,
                                        uint8_t aChannelIndex,
                                        PlaneInfo& aPlaneInfo) {
   if (!mBuffer) {
-    if (!mDestroyed) {
-      
-      gfxCriticalNote << "GetBuffer Failed";
-    }
+    
+    gfxCriticalNote << "GetBuffer Failed";
     return false;
   }
 
@@ -253,11 +266,6 @@ bool RenderBufferTextureHost::MapPlane(RenderCompositor* aCompositor,
 }
 
 void RenderBufferTextureHost::UnmapPlanes() {}
-
-void RenderBufferTextureHost::Destroy() {
-  mBuffer = nullptr;
-  mDestroyed = true;
-}
 
 }  
 }  
