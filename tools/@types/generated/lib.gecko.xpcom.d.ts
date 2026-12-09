@@ -10872,10 +10872,6 @@ interface nsILoadInfo extends nsISupports, Enums<typeof nsILoadInfo_StoragePermi
   
   documentHasUserInteracted: boolean;
   
-  allowListFutureDocumentsCreatedFromThisRedirectChain: boolean;
-  
-  needForCheckingAntiTrackingHeuristic: boolean;
-  
   cspNonce: string;
   
   integrityMetadata: string;
