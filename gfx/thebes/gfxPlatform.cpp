@@ -95,7 +95,6 @@
 #include "GLContext.h"
 #include "GLContextProvider.h"
 #include "MainThreadUtils.h"
-#include "cairo.h"
 #include "gfx2DGlue.h"
 #include "gfxContext.h"
 #include "gfxFontMissingGlyphs.h"
@@ -1465,17 +1464,6 @@ void gfxPlatform::WillShutdown() {
   
   
   SkGraphics::PurgeFontCache();
-
-  
-  
-  
-  
-  
-  
-  
-#ifdef NS_FREE_PERMANENT_DATA
-  cairo_debug_reset_static_data();
-#endif
 }
 
 gfxPlatform::~gfxPlatform() = default;
