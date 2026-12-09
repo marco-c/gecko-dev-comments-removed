@@ -7,11 +7,12 @@
 import os
 import sys
 import traceback
+from pathlib import Path
 
 import mozinfo
 
 
-here = os.path.abspath(os.path.dirname(__file__))
+here = os.path.abspath(Path(__file__).parent)
 
 try:
     from mozbuild.base import MozbuildObject

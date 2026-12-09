@@ -10,6 +10,7 @@ import re
 import string
 import time
 import urllib.parse
+from pathlib import Path
 from sys import stdout
 
 try:
@@ -20,7 +21,7 @@ except ModuleNotFoundError:
     LOG = stdout
 
 
-here = os.path.dirname(os.path.realpath(__file__))
+here = str(Path(os.path.realpath(__file__)).parent)
 
 
 class Timer:
@@ -68,7 +69,7 @@ def interpolate(template, **kwargs):
 
 
 def findall(string, token):
-    """find all occurences in a string"""
+    """find all occurrences in a string"""
     return [m.start() for m in re.finditer(re.escape(token), string)]
 
 

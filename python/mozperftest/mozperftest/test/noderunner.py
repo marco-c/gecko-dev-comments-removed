@@ -2,6 +2,7 @@
 
 
 import os
+from pathlib import Path
 
 import mozpack.path as mozpath
 
@@ -43,7 +44,7 @@ class NodeRunner(Layer):
         
         
         path = os.environ.get("PATH", "").split(os.pathsep) if append_path else []
-        node_dir = os.path.dirname(self.node_path)
+        node_dir = str(Path(self.node_path).parent)
         path = [node_dir] + path
 
         return {

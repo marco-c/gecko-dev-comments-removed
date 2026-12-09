@@ -8,9 +8,9 @@ import mozunit
 import pytest
 
 
-here = os.path.abspath(os.path.dirname(__file__))
+here = os.path.abspath(Path(__file__).parent)
 
-raptor_dir = str(Path(os.path.dirname(here), "raptor"))
+raptor_dir = str(Path(here).parent / "raptor")
 sys.path.insert(0, raptor_dir)
 
 from benchmark import Benchmark

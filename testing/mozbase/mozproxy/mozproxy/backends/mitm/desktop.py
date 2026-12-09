@@ -95,7 +95,7 @@ class MitmproxyDesktop(Mitmproxy):
         self.wait_for_ca_cert(DEFAULT_CERT_PATH)
 
         
-        self.policies_dir = os.path.dirname(browser_path)
+        self.policies_dir = str(Path(browser_path).parent)
         
         
         if "mac" in self.config["platform"]:

@@ -11,8 +11,8 @@ import pytest
 from mozprofile import BaseProfile
 
 
-here = os.path.abspath(os.path.dirname(__file__))
-raptor_dir = str(Path(os.path.dirname(here), "raptor"))
+here = os.path.abspath(Path(__file__).parent)
+raptor_dir = str(Path(here).parent / "raptor")
 sys.path.insert(0, raptor_dir)
 
 

@@ -23,7 +23,7 @@ from mozperftest.utils import (
 )
 
 LOG = get_proxy_logger(component="proxy")
-HERE = os.path.dirname(__file__)
+HERE = pathlib.Path(__file__).parent
 
 
 class OutputHandler:
@@ -89,7 +89,7 @@ class ProxyRunner(Layer):
             "help": "The playback files to replay, or the file that a recording will be saved to. "
             "For playback, it can be any combination of the following: zip file, manifest file, "
             "or a URL to zip/manifest file. "
-            "For recording, it's a zip fle.",
+            "For recording, it's a zip file.",
         },
         "perftest-page": {
             "type": str,

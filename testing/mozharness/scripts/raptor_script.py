@@ -5,11 +5,11 @@
 
 """raptor"""
 
-import os
 import sys
+from pathlib import Path
 
 
-sys.path.insert(1, os.path.dirname(sys.path[0]))
+sys.path.insert(1, str(Path(sys.path[0]).parent))
 
 from mozharness.mozilla.testing.raptor import Raptor
 
