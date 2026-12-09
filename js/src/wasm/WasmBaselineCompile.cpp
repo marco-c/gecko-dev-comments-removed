@@ -2048,7 +2048,7 @@ bool BaseCompiler::pushStackResultsForWasmCall(const ResultType& type,
 
   *loc = StackResultsLoc(bytes, count, height);
 
-  return true;
+  return checkStackHeight();
 }
 
 
@@ -4871,7 +4871,7 @@ bool BaseCompiler::emitTryTable() {
   MOZ_ASSERT(stk_.length() == controlItem().stackSize);
 
   
-  Label skipLandingPad;
+  NonAssertingLabel skipLandingPad;
   masm.jump(&skipLandingPad);
 
   StackHeight prePadHeight = fr.stackHeight();
@@ -4934,7 +4934,7 @@ bool BaseCompiler::emitTryTable() {
 
     
     
-    Label skipCatch;
+    NonAssertingLabel skipCatch;
     loadTag(instance, tryTableCatch.tagIndex, catchTag);
     masm.branchPtr(Assembler::NotEqual, exnTag, catchTag, &skipCatch);
 
@@ -5008,6 +5008,10 @@ bool BaseCompiler::emitTryTable() {
     
     
     freePtr(data);
+
+    if (!checkStackHeight()) {
+      return false;
+    }
 
     
     if (tryTableCatch.captureExnRef) {
@@ -5241,7 +5245,7 @@ bool BaseCompiler::emitCatch() {
   }
   freePtr(data);
 
-  return true;
+  return checkStackHeight();
 }
 
 bool BaseCompiler::emitCatchAll() {
@@ -12957,6 +12961,8 @@ void BaseCompiler::performRegisterLeakCheck() {
 }
 
 void BaseCompiler::assertStackInvariants() const {
+  MOZ_ASSERT(fr.maxFramePushed() <= MaxUncheckedFramePushed);
+
   if (deadCode_) {
     
     
