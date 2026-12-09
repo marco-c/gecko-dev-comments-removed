@@ -199,7 +199,7 @@ void DriftController::UpdateClock(media::TimeUnit aSourceDuration,
     mDurationNearDesired = media::TimeUnit::Zero();
   } else {
     
-    mDurationNearDesired += mTargetClock;
+    mDurationNearDesired += targetDuration;
   };
 
   if (mTargetClock >= mAdjustmentInterval) {
