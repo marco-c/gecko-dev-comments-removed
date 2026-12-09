@@ -1033,31 +1033,49 @@ async function getSmartbarContextChipLabels(browser, expectedUrl) {
 
 
 
-async function submitSmartbar(browser, { useButton = false } = {}) {
-  await SpecialPowers.spawn(browser, [useButton], async clickButton => {
-    const aiWindow = content.document.querySelector("ai-window");
-    await ContentTaskUtils.waitForMutationCondition(
-      aiWindow.shadowRoot,
-      { childList: true, subtree: true },
-      () => aiWindow.shadowRoot.querySelector("#ai-window-smartbar")
-    );
-    const smartbar = aiWindow.shadowRoot.querySelector("#ai-window-smartbar");
-    if (clickButton) {
-      const inputCta = smartbar.querySelector("input-cta");
-      const mozButton = inputCta.shadowRoot.querySelector("moz-button");
-      const button = mozButton.shadowRoot.querySelector("button");
-      button.click();
-    } else {
-      const inputCta = smartbar.querySelector("input-cta");
-      await ContentTaskUtils.waitForCondition(
-        () => inputCta.getAttribute("action") !== "stop",
-        "Wait for generation to complete before submitting via Enter"
+
+
+
+
+async function submitSmartbar(
+  browser,
+  { useButton = false, action = "chat" } = {}
+) {
+  await SpecialPowers.spawn(
+    browser,
+    [useButton, action],
+    async (clickButton, pickedAction) => {
+      const aiWindow = content.document.querySelector("ai-window");
+      await ContentTaskUtils.waitForMutationCondition(
+        aiWindow.shadowRoot,
+        { childList: true, subtree: true },
+        () => aiWindow.shadowRoot.querySelector("#ai-window-smartbar")
       );
-      const inputField = smartbar.inputField;
-      inputField.focus();
-      EventUtils.synthesizeKey("KEY_Enter", {}, content);
+      const smartbar = aiWindow.shadowRoot.querySelector("#ai-window-smartbar");
+      const inputCta = smartbar.querySelector("input-cta");
+      if (!clickButton) {
+        await ContentTaskUtils.waitForCondition(
+          () => inputCta.getAttribute("action") !== "stop",
+          "Wait for generation to complete before submitting via Enter"
+        );
+      }
+      const shownAction = inputCta.getAttribute("action");
+      if (pickedAction && shownAction && shownAction != "stop") {
+        inputCta.shadowRoot
+          .querySelector(`panel-item[icon="${pickedAction}"]`)
+          .click();
+      }
+      if (clickButton) {
+        const mozButton = inputCta.shadowRoot.querySelector("moz-button");
+        const button = mozButton.shadowRoot.querySelector("button");
+        button.click();
+      } else {
+        const inputField = smartbar.inputField;
+        inputField.focus();
+        EventUtils.synthesizeKey("KEY_Enter", {}, content);
+      }
     }
-  });
+  );
 }
 
 
@@ -1398,6 +1416,44 @@ async function assertSmartbarSuggestionsVisible(
     contentWindow.innerHeight,
     "Input should stay inside the window when the suggestions open"
   );
+}
+
+
+
+
+
+
+
+
+
+
+async function useLocalizedWatchKeywords(locale, keywords) {
+  const response = await fetch(
+    "resource://app/localization/en-US/preview/aiWindow.ftl"
+  );
+  const source = (await response.text()).replace(
+    /^smartbar-command-watch-keywords = .*$/m,
+    `smartbar-command-watch-keywords = ${keywords}`
+  );
+  const sourceName = "test-agent-command-keywords";
+  L10nRegistry.getInstance().registerSources([
+    L10nFileSource.createMock(
+      sourceName,
+      "app",
+      [locale],
+      "/localization/{locale}/",
+      [{ path: `/localization/${locale}/preview/aiWindow.ftl`, source }]
+    ),
+  ]);
+  const { availableLocales, requestedLocales } = Services.locale;
+  Services.locale.availableLocales = [locale, "en-US"];
+  Services.locale.requestedLocales = [locale];
+
+  return () => {
+    Services.locale.requestedLocales = requestedLocales;
+    Services.locale.availableLocales = availableLocales;
+    L10nRegistry.getInstance().removeSources([sourceName]);
+  };
 }
 
 

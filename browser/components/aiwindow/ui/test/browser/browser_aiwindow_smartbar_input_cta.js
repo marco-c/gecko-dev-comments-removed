@@ -24,7 +24,7 @@ add_setup(async function () {
 
   const fakeIntentEngine = {
     run({ args: [[query]] }) {
-      const searchKeywords = ["search", "hello"];
+      const searchKeywords = ["search"];
       const formattedPrompt = query.toLowerCase();
       const isSearch = searchKeywords.some(keyword =>
         formattedPrompt.includes(keyword)
@@ -124,7 +124,7 @@ add_task(async function test_search_with_locks_and_remembers_engine() {
     "Selecting a search engine should not submit on its own"
   );
 
-  await submitSmartbar(browser);
+  await submitSmartbar(browser, { action: null });
   const searchResult = await getStubOpenSERPResult(browser);
   Assert.ok(
     searchResult.called,
@@ -204,7 +204,7 @@ add_task(async function test_smartbar_resets_after_submit() {
   await typeInSmartbar(browser, "tell me about cats");
   await selectExplicitSmartbarAction(browser, "search");
   await waitForSmartbarAction(browser, "search");
-  await submitSmartbar(browser);
+  await submitSmartbar(browser, { action: null });
 
   
   
@@ -235,7 +235,7 @@ add_task(async function test_smartbar_go_guardrail() {
     () => inputCta.hasAttribute("submit-disabled")
   );
 
-  await submitSmartbar(browser);
+  await submitSmartbar(browser, { action: null });
   const blocked = await getStubLoadURLResult(browser);
   Assert.ok(!blocked.called, "Blocked Go submission should do nothing");
 
@@ -270,26 +270,22 @@ add_task(async function test_smartbar_cta_intent() {
     { query: "mozilla.com", expectedAction: "navigate" },
   ];
   for (const { query, expectedAction } of TEST_QUERIES) {
-    smartbar.focus();
-
-    info("Waiting for action to update to " + expectedAction);
-    let toExpected = BrowserTestUtils.waitForMutationCondition(
-      inputCta,
-      { attributes: true, subtree: true },
-      () => inputCta.action == expectedAction
+    await typeInSmartbar(browser, query);
+    await TestUtils.waitForCondition(
+      () => inputCta.action == expectedAction,
+      `The CTA shows ${expectedAction} for "${query}"`
     );
-    EventUtils.sendString(query, browser.contentWindow);
-    await toExpected;
 
     info("Backspace the whole string; the action falls back to the default.");
+    const emptied = BrowserTestUtils.waitForEvent(smartbar.inputField, "input");
     smartbar.setSelectionRange(0, query.length);
-    let toDefault = BrowserTestUtils.waitForMutationCondition(
-      inputCta,
-      { attributes: true, subtree: true },
-      () => inputCta.action == "chat"
-    );
     EventUtils.sendKey("BACK_SPACE", browser.contentWindow);
-    await toDefault;
+    await emptied;
+    await smartbar.lastQueryContextPromise;
+    await TestUtils.waitForCondition(
+      () => inputCta.action == "chat",
+      `The CTA falls back to chat after clearing "${query}"`
+    );
   }
 
   await BrowserTestUtils.closeWindow(win);
@@ -366,7 +362,7 @@ add_task(
       await searchExtension.unload();
       extensionUnloaded = true;
 
-      await submitSmartbar(browser, { useButton: true });
+      await submitSmartbar(browser, { useButton: true, action: null });
 
       const searchResult = await getStubOpenSERPResult(browser);
       Assert.ok(
