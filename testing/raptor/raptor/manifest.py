@@ -216,9 +216,7 @@ def add_test_url_params(url, extra_params):
 
 def write_test_settings_json(args, test_details, oskey):
     
-    
     test_url = transform_platform(test_details["test_url"], oskey)
-    
     
     test_details["test_url"] = test_url
 
@@ -520,6 +518,7 @@ def get_raptor_test_list(args, oskey):
 
         
         
+        
         if args.page_cycles is not None:
             next_test["page_cycles"] = args.page_cycles
             LOG.info(
@@ -558,7 +557,6 @@ def get_raptor_test_list(args, oskey):
 
         
         if args.cold or next_test.get("cold"):
-            
             
             _running_cold = True
         else:
@@ -601,7 +599,6 @@ def get_raptor_test_list(args, oskey):
             LOG.info("using live sites so turning playback off!")
             next_test["playback"] = None
             
-            
             if "raptor-youtube-playback" in next_test["name"]:
                 next_test["name"] = next_test["name"] + "-live"
             
@@ -618,7 +615,6 @@ def get_raptor_test_list(args, oskey):
                 "--browsertime"
             )
 
-        
         
         
         

@@ -4,7 +4,6 @@
 
 """output formats for Talos"""
 
-
 import simplejson as json
 from mozlog import get_proxy_logger
 

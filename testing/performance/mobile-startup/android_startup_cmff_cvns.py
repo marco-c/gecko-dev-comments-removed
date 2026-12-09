@@ -83,7 +83,7 @@ TEST_LIST = [
 
 class AndroidStartUpUnknownTestError(Exception):
     """
-    Test name provided is not one avaiable to test, this is either because
+    Test name provided is not one available to test, this is either because
     the test is currently not being tested or a typo in the spelling
     """
 
@@ -126,7 +126,6 @@ class Startup_test:
 
     def run_tests(self):
         measurements = {}
-        
         print(f"Running {self.test_name} on {self.package_id}...")
         self.device.shell("mkdir -p /sdcard/Download")
         time.sleep(self.get_warmup_delay_seconds())
@@ -254,8 +253,8 @@ class Startup_test:
     def get_warmup_delay_seconds(self):
         """
         We've been told the start up cache is populated ~60s after first start up. As such,
-        we should measure start up with the start up cache populated. If the
-        args say we shouldn't wait, we only wait a short duration ~= visual completeness.
+        we should measure start up with the start up cache populated. run() always
+        sets self.startup_cache, so the short wait (~= visual completeness) is unused.
         """
         return 60 if self.startup_cache else 5
 

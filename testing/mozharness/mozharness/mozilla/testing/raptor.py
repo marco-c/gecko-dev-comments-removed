@@ -768,8 +768,6 @@ class Raptor(TestingMixin, MercurialScript, CodeCoverageMixin, AndroidMixin):
                     "-a", "--activity", default=None, dest="activity"
                 )
 
-                
-                
                 known, unknown = sub_parser.parse_known_args(
                     self.config["raptor_cmd_line_args"]
                 )
@@ -1112,7 +1110,6 @@ class Raptor(TestingMixin, MercurialScript, CodeCoverageMixin, AndroidMixin):
             kw_options["binary"] = "org.chromium.chrome"
         
         elif not self.run_local:
-            
             
             
             kw_options["binary"] = self.chromium_dist_path or ""

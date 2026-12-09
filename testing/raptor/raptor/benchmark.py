@@ -132,7 +132,6 @@ class Benchmark:
     def _get_benchmark_folder(self, benchmark_dest, run_local):
         if not run_local:
             
-            
             return pathlib.Path(benchmark_dest, "tests", "webkit", "PerformanceTests")
         return pathlib.Path(benchmark_dest, "testing", "raptor", "benchmarks")
 
@@ -285,6 +284,7 @@ class Benchmark:
             
             
             
+            
             use_sparse_checkout = (
                 self.test.get("sparse_checkout", False) and not run_local
             )
@@ -374,8 +374,7 @@ class Benchmark:
     def _setup_in_tree_benchmarks(self, topsrc_path, benchmark_dest, run_local=True):
         """Setup a benchmakr that is found in-tree.
 
-        This method will be deprecated once bug 1804578 is resolved (copying our
-        in-tree benchmarks into a repo) to have a standard way of running benchmarks.
+        The in-tree benchmarks are kept because PGO uses them (bug 1804578).
         """
         benchmark_dest = self._get_benchmark_folder(benchmark_dest, run_local)
         if not run_local:

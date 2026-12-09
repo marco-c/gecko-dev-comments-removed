@@ -1,9 +1,6 @@
 
 
 
-
-
-
 """
 Maintains a unique file that lists all artifacts operations.
 """

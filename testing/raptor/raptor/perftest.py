@@ -67,8 +67,7 @@ POST_DELAY_DEFAULT = 30000
 
 
 class Perftest(metaclass=ABCMeta):
-    """Abstract base class for perftests that execute via a subharness,
-    either Raptor or browsertime."""
+    """Abstract base class for perftests that execute via browsertime."""
 
     def __init__(
         self,
@@ -355,8 +354,8 @@ class Perftest(metaclass=ABCMeta):
         return self.conditioned_profile_copy
 
     def get_conditioned_profile(self, binary=None):
-        """Downloads a platform-specific conditioned profile, using the
-        condprofile client API; returns a self.conditioned_profile_dir"""
+        """Downloads (artifact:) or builds a platform-specific conditioned
+        profile; returns a temporary copy of self.conditioned_profile_dir"""
         
         
         from condprof.client import ProfileNotFoundError, get_profile
@@ -649,7 +648,6 @@ class Perftest(metaclass=ABCMeta):
 
         
         
-        
         if self.config.get("simpleperf") and self.simpleperf_profiler:
             self.simpleperf_profiler.symbolicate()
             self.simpleperf_profiler.clean()
@@ -839,10 +837,8 @@ class PerftestAndroid(Perftest):
     def get_browser_meta(self):
         """Returns the browser name and version in a tuple (name, version).
 
-        Uses mozversion as the primary method to get this meta data and for
-        android this is the only method which exists to get this data. With android,
-        we use the installerpath attribute to determine this and this only works
-        with Firefox browsers.
+        For Firefox apps, uses mozversion on the installerpath attribute. For
+        Chrome apps, reads versionName from `dumpsys package` on the device.
         """
         browser_name = None
         browser_version = None
@@ -995,8 +991,8 @@ class PerftestDesktop(Perftest):
 
     def desktop_chrome_args(self, test):
         """Returns cmd line options required to run pageload tests on Desktop Chrome
-        and Chromium as Release (CaR). Also add the cmd line options to turn on the
-        proxy and ignore security certificate errors if using host localhost, 127.0.0.1.
+        and Chromium as Release (CaR). Also add the cmd line options to use the playback
+        server and ignore security certificate errors if the test uses playback.
         """
         chrome_args = ["--use-mock-keychain", "--no-default-browser-check"]
 

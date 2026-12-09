@@ -7,7 +7,6 @@
 
 
 
-
 function dumpLog(msg) {
   dump(msg);
   MozillaFileLogger.log(msg);

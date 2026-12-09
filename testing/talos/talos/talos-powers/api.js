@@ -227,8 +227,6 @@ TalosPowersService.prototype = {
         this.profilerBegin(data);
         
         
-        
-        
         mm.sendAsyncMessage(ACK_NAME, { name });
         break;
       }

@@ -234,8 +234,6 @@ function FindProxyForURL(url, host) {{
     
     if not browser_config["develop"] and not config["gecko_profile"]:
         results_urls = dict(
-            
-            
             output_urls=["local.json"],
         )
     else:

@@ -121,7 +121,7 @@ class HTMLScriptParser(HTMLParser):
 
 
 class ScriptInfo(defaultdict):
-    """Loads and parses a Browsertime test script."""
+    """Loads and parses a perftest script, or an alert summary ID."""
 
     def __init__(self, path):
         super().__init__()
@@ -185,7 +185,7 @@ class ScriptInfo(defaultdict):
         Analyzes the test script to find global functions, variables, and object method calls.
         Returns:
             tuple:
-                - undeclared_funcs (set[str]): Function names that are called but not declared.
+                - undeclared_funcs (set[str]): Function names that are called directly.
                 - undeclared_vars (set[str]): Identifiers used but not declared or built-in.
                 - member_calls (dict[str, set[str]]): Object method calls (e.g., Assert.ok → {'Assert': {'ok'}}).
         """

@@ -219,7 +219,6 @@ function testScroll(target, stepSize, opt_reportFunc, opt_numSteps) {
             
             
             
-            
 
             durations.pop(); 
             durations.pop(); 

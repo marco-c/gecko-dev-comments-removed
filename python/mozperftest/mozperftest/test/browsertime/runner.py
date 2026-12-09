@@ -54,7 +54,7 @@ class BrowsertimeRunner(NodeRunner):
         "binary": {
             "type": str,
             "default": None,
-            "help": "Path to the desktop browser, or Android app name.",
+            "help": "Path to the desktop browser.",
         },
         "clobber": {
             "action": "store_true",

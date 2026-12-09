@@ -667,6 +667,7 @@ function plLoadHandlerCapturing(evt) {
   }
 
   
+  
   gBrowser.contentWindow.wrappedJSObject.tpRecordTime = function (
     time,
     startTime,

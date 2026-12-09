@@ -115,10 +115,10 @@ class Results:
     def filter(self, testname, filters):
         """
         filter the results set;
-        applies each of the filters in order to the results data
-        filters should be callables that take a list
+        applies the ignore* filters first, then the other filters
+        filters are filter.Filter objects (see filter.prepare)
         the last filter should return a scalar (float or int)
-        returns a list of [[data, page], ...]
+        returns a list of [[{"filtered": value, "value": value}, page], ...]
         """
         retval = []
         for result in self.results:
@@ -225,7 +225,7 @@ class PageloaderResults(Results):
 
     def __init__(self, string, counter_results=None, format_pagename=True):
         """
-        - string : string of relevent part of browser dump
+        - string : string of relevant part of browser dump
         - counter_results : counter results dictionary
         """
 

@@ -1183,8 +1183,6 @@ class PerfParser(CompareParser):
             PerfParser.push_info.base_revision
             or PerfParser.push_info.base_lando_commit_id
         ):
-            
-            
             env["PERF_BASE_REVISION"] = str(
                 PerfParser.push_info.base_lando_commit_id
                 or PerfParser.push_info.base_revision

@@ -3,6 +3,7 @@
 
 
 
+
 function findCommonPrefixLength(strs) {
   if (strs.every(str => str.includes("/pdfs/"))) {
     

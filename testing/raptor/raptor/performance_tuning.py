@@ -158,8 +158,6 @@ class PerformanceTuner:
             )
 
         
-        
-        
         if device_name == "SM-A515F":
             commands.update({
                 "/sys/devices/system/cpu/cpufreq/policy0/scaling_governor": "performance",
@@ -191,9 +189,6 @@ class PerformanceTuner:
                 "getprop ro.product.model", timeout=self.timeout
             )
 
-        
-        
-        
         self.log.info(
             f"GPU for device with ro.product.model '{device_name}' unknown, not setting devfreq"
         )

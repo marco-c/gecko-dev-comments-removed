@@ -3,22 +3,22 @@
 
 """Drives an android device."""
 
+import contextlib
+import logging
 import os
 import posixpath
 import tempfile
-import contextlib
 import time
-import logging
 
 import attr
 from arsenic.services import Geckodriver, free_port, subprocess_based_service
 from mozdevice import ADBDeviceFactory, ADBError
 
 from condprof.util import (
-    write_yml_file,
-    logger,
     DEFAULT_PREFS,
     BaseEnv,
+    logger,
+    write_yml_file,
 )
 
 
@@ -214,7 +214,7 @@ class AndroidDevice:
         write_yml_file(yml_on_host, yml_data)
         tmp_on_device = posixpath.join("/data", "local", "tmp")
         if not device.exists(tmp_on_device):
-            raise IOError(f"{tmp_on_device} does not exists on the device")
+            raise OSError(f"{tmp_on_device} does not exists on the device")
         yml_on_device = posixpath.join(tmp_on_device, yml_name)
         try:
             device.rm(yml_on_device, force=True, recursive=True)

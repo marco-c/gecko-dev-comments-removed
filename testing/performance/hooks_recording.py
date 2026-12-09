@@ -28,7 +28,6 @@ RECORDING_LIST = Path(Path(__file__).parent, "pageload_sites.json")
 
 
 
-
 if os.environ.get("PERFTEST_RECORDING_LIST"):
     RECORDING_LIST = Path(os.environ["PERFTEST_RECORDING_LIST"])
 
@@ -47,7 +46,6 @@ def before_iterations(kw):
 
     with RECORDING_LIST.open() as f:
         site_list = json.load(f)
-    
     if kw.get("android"):
         site_list = site_list["mobile"]
     else:
