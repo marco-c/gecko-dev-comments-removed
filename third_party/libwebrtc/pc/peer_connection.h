@@ -515,7 +515,7 @@ class PeerConnection : public PeerConnectionInternal,
   void CompleteClose() RTC_RUN_ON(signaling_thread());
   
   
-  void StopTransceivers(ScopedOperationsBatcher& worker_tasks)
+  void StopTransceivers(ScopedOperationsBatcher& tasks)
       RTC_RUN_ON(signaling_thread());
   JsepTransportController* InitializeTransportController_n(
       std::unique_ptr<JsepTransportController> controller,

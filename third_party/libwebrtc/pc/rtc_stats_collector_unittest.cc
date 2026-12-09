@@ -886,11 +886,7 @@ TEST_P(RTCStatsCollectorTest, StatsPreservedWhenChannelClearedConcurrently) {
   auto* transceiver = transceivers[0]->internal();
   EXPECT_TRUE(transceiver->HasChannel());
 
-  auto network_task = transceiver->GetClearChannelNetworkTask();
-  pc_->network_thread()->BlockingCall([&]() { std::move(network_task)(); });
-
-  auto delete_worker_task =
-      transceiver->GetDeleteChannelWorkerTask(false);
+  auto teardown_task = transceiver->GetTeardownChannelTask();
   
   
   
@@ -900,10 +896,10 @@ TEST_P(RTCStatsCollectorTest, StatsPreservedWhenChannelClearedConcurrently) {
   
   
   EXPECT_FALSE(transceiver->HasChannel());
-  Event worker_task_done;
-  pc_->worker_thread()->PostTask([&]() {
-    std::move(delete_worker_task)();
-    worker_task_done.Set();
+  Event teardown_done;
+  pc_->network_thread()->PostTask([&]() {
+    std::move(teardown_task)();
+    teardown_done.Set();
   });
 
   main_thread_.Run();
@@ -912,7 +908,7 @@ TEST_P(RTCStatsCollectorTest, StatsPreservedWhenChannelClearedConcurrently) {
   auto inbound_rtps = report->GetStatsOfType<RTCInboundRtpStreamStats>();
   EXPECT_EQ(inbound_rtps.size(), 1u);
   
-  worker_task_done.Wait(Event::kForever);
+  teardown_done.Wait(Event::kForever);
 }
 
 TEST_P(RTCStatsCollectorTest, ToJsonProducesParseableJson) {

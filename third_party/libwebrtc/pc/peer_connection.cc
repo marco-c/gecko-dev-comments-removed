@@ -589,26 +589,25 @@ PeerConnection::~PeerConnection() {
   data_channel_controller_.PrepareForShutdown();
 
   ScopedOperationsBatcher network_tasks(network_thread());
-  ScopedOperationsBatcher worker_tasks(worker_thread());
 
   
   
   
   
-  StopTransceivers(worker_tasks);
+  StopTransceivers(network_tasks);
 
   
   
   
   
-  sdp_handler_->GetMediaChannelTeardownTasks(network_tasks, worker_tasks);
+  sdp_handler_->GetMediaChannelTeardownTasks(network_tasks);
 
   legacy_stats_.reset(nullptr);
   stats_collector_.CancelPendingRequestAndGetShutdownTasks(network_tasks);
   network_tasks.AddWithFinalizer(MakeCloseOnNetworkThreadTask());
 
   
-  worker_tasks.Add([this]() {
+  network_tasks.Add([this]() {
     RTC_DCHECK_RUN_ON(worker_thread());
     worker_thread_safety_->SetNotAlive();
     call_.reset();
@@ -616,7 +615,6 @@ PeerConnection::~PeerConnection() {
   });
 
   network_tasks.Run();
-  worker_tasks.Run();
 
   if (sdp_handler_) {
     sdp_handler_->ResetSessionDescFactory();
@@ -2003,23 +2001,25 @@ void PeerConnection::CompleteClose() {
 
   NoteUsageEvent(UsageEvent::CLOSE_CALLED);
 
-  ScopedOperationsBatcher worker_tasks(worker_thread());
-  StopTransceivers(worker_tasks);
-
-  
-  
-  
-  
-  
   
   
   {
     ScopedOperationsBatcher network_tasks(network_thread());
-    sdp_handler_->GetMediaChannelTeardownTasks(network_tasks, worker_tasks);
+    
+    
+    StopTransceivers(network_tasks);
+    sdp_handler_->GetMediaChannelTeardownTasks(network_tasks);
     network_tasks.AddWithFinalizer(MakeCloseOnNetworkThreadTask());
+    
+    
+    network_tasks.Add([this]() {
+      RTC_DCHECK_RUN_ON(worker_thread());
+      worker_thread_safety_->SetNotAlive();
+      call_.reset();
+      StopRtcEventLog_w();
+    });
   }
 
-  
   
   
   
@@ -2029,14 +2029,6 @@ void PeerConnection::CompleteClose() {
     rtp_manager_->Close();
   }
 
-  worker_tasks.Add([this]() {
-    RTC_DCHECK_RUN_ON(worker_thread());
-    worker_thread_safety_->SetNotAlive();
-    call_.reset();
-    StopRtcEventLog_w();
-  });
-
-  worker_tasks.Run();
   ReportCloseUsageMetrics();
 
   
@@ -2051,7 +2043,7 @@ void PeerConnection::CompleteClose() {
   usage_pattern_.ReportUsagePattern(std::exchange(observer_, nullptr));
 }
 
-void PeerConnection::StopTransceivers(ScopedOperationsBatcher& worker_tasks) {
+void PeerConnection::StopTransceivers(ScopedOperationsBatcher& tasks) {
   RTC_DCHECK_RUN_ON(signaling_thread());
   if (!ConfiguredForMedia()) {
     return;
@@ -2059,7 +2051,7 @@ void PeerConnection::StopTransceivers(ScopedOperationsBatcher& worker_tasks) {
   for (RtpTransceiver* transceiver :
        rtp_manager()->transceivers()->ListInternal()) {
     if (!transceiver->stopped()) {
-      worker_tasks.Add(transceiver->GetStopTransceiverProcedure());
+      tasks.Add(transceiver->GetStopTransceiverProcedure());
     }
   }
 }

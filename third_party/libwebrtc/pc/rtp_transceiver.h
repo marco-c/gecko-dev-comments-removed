@@ -212,14 +212,7 @@ class RtpTransceiver : public RtpTransceiverInterface {
   
   
   
-  
-  absl::AnyInvocable<void() &&> GetClearChannelNetworkTask();
-
-  
-  
-  
-  
-  absl::AnyInvocable<void() &&> GetDeleteChannelWorkerTask(bool stop_senders);
+  absl::AnyInvocable<void() &&> GetTeardownChannelTask();
 
   
   PLAN_B_ONLY scoped_refptr<RtpSenderProxyWithInternal<RtpSenderInternal>>

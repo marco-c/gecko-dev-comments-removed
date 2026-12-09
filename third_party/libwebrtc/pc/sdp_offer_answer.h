@@ -205,8 +205,7 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
   
   
   
-  void GetMediaChannelTeardownTasks(ScopedOperationsBatcher& network_tasks,
-                                    ScopedOperationsBatcher& worker_tasks);
+  void GetMediaChannelTeardownTasks(ScopedOperationsBatcher& network_tasks);
 
   PLAN_B_ONLY scoped_refptr<StreamCollectionInterface> local_streams();
   PLAN_B_ONLY scoped_refptr<StreamCollectionInterface> remote_streams();
@@ -427,8 +426,7 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
           transceiver,
       const ContentInfo& content,
       const ContentGroup* bundle_group,
-      ScopedOperationsBatcher& network_teardown_tasks,
-      ScopedOperationsBatcher& worker_tasks,
+      ScopedOperationsBatcher& network_tasks,
       ScopedOperationsBatcher& network_init_tasks)
       RTC_RUN_ON(signaling_thread());
 

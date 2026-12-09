@@ -127,7 +127,7 @@ void MaybeHandleLocallyRejectedTransceiver(
     const SessionDescriptionInterface& new_session,
     const ContentInfo& new_content,
     scoped_refptr<RtpTransceiverProxyWithInternal<RtpTransceiver>> transceiver,
-    ScopedOperationsBatcher& worker_tasks) {
+    ScopedOperationsBatcher& network_tasks) {
   if (source != ContentSource::CS_LOCAL || !new_content.rejected) {
     return;
   }
@@ -139,7 +139,7 @@ void MaybeHandleLocallyRejectedTransceiver(
       
       
       
-      worker_tasks.Add(transceiver->internal()->GetStopSendingAndReceiving());
+      network_tasks.Add(transceiver->internal()->GetStopSendingAndReceiving());
     }
     RTC_DCHECK(transceiver->internal()->stopping());
   } else {
@@ -153,7 +153,7 @@ void MaybeHandleLocallyRejectedTransceiver(
     
     
     if (!transceiver->internal()->stopped()) {
-      worker_tasks.Add(transceiver->internal()->GetStopTransceiverProcedure());
+      network_tasks.Add(transceiver->internal()->GetStopTransceiverProcedure());
     }
     RTC_DCHECK(transceiver->internal()->stopped());
   }
@@ -2787,7 +2787,6 @@ bool SdpOfferAnswerHandler::ApplyRemoteDescriptionUpdateTransceiverState(
   std::vector<scoped_refptr<MediaStreamInterface>> added_streams;
   std::vector<scoped_refptr<MediaStreamInterface>> removed_streams;
   ScopedOperationsBatcher network_tasks(context_->network_thread());
-  ScopedOperationsBatcher worker_tasks(context_->network_thread());
   flat_map<std::string, DtlsTransportAndName> dtls_transports_by_mid =
       GetDtlsTransports(*transceivers(), transport_controller_s());
 
@@ -2880,7 +2879,7 @@ bool SdpOfferAnswerHandler::ApplyRemoteDescriptionUpdateTransceiverState(
     if (content->rejected && !transceiver->stopped()) {
       RTC_LOG(LS_INFO) << "Stopping transceiver for MID=" << content->mid()
                        << " since the media section was rejected.";
-      worker_tasks.Add(transceiver->GetStopTransceiverProcedure());
+      network_tasks.Add(transceiver->GetStopTransceiverProcedure());
     }
     
     
@@ -2892,10 +2891,8 @@ bool SdpOfferAnswerHandler::ApplyRemoteDescriptionUpdateTransceiverState(
           !media_desc->sframe_enabled() && !transceiver->stopped()) {
         RTC_LOG(LS_INFO) << "Stopping transceiver for MID=" << content->mid()
                          << " since the remote answer does not include Sframe.";
-        network_tasks.Add(transceiver->GetClearChannelNetworkTask());
-        worker_tasks.Add(transceiver->GetDeleteChannelWorkerTask(
-            false));
-        worker_tasks.Add(transceiver->GetStopTransceiverProcedure());
+        network_tasks.Add(transceiver->GetTeardownChannelTask());
+        network_tasks.Add(transceiver->GetStopTransceiverProcedure());
       }
     }
     if (!content->rejected && !transceiver->stopped() &&
@@ -2903,18 +2900,16 @@ bool SdpOfferAnswerHandler::ApplyRemoteDescriptionUpdateTransceiverState(
       if (!media_desc->streams().empty() &&
           media_desc->streams()[0].has_ssrcs()) {
         uint32_t ssrc = media_desc->streams()[0].first_ssrc();
-        worker_tasks.Add(
+        network_tasks.Add(
             transceiver->receiver_internal()->GetSetupForMediaChannel(ssrc));
       } else {
-        worker_tasks.Add(transceiver->receiver_internal()
-                             ->GetSetupForUnsignaledMediaChannel());
+        network_tasks.Add(transceiver->receiver_internal()
+                              ->GetSetupForUnsignaledMediaChannel());
       }
     }
   }
 
   RTCError error = network_tasks.Run();
-  RTC_DCHECK(error.ok());
-  error = worker_tasks.Run();
   RTC_DCHECK(error.ok());
 
   if (auto* tracer = pc_->tracer()) {
@@ -4071,11 +4066,6 @@ RTCError SdpOfferAnswerHandler::Rollback(SdpType desc_type) {
   
   
   std::vector<RtpTransceiverProxyRefPtr> transceivers_to_remove;
-  
-  
-  
-  
-  ScopedOperationsBatcher worker_tasks(context_->network_thread());
   ScopedOperationsBatcher network_tasks(context_->network_thread());
 
   for (auto&& transceivers_stable_state_pair : transceivers()->StableStates()) {
@@ -4135,16 +4125,14 @@ RTCError SdpOfferAnswerHandler::Rollback(SdpType desc_type) {
     
 
     RTC_DCHECK(transceiver->internal()->mid().has_value());
-    network_tasks.Add(transceiver->internal()->GetClearChannelNetworkTask());
     auto sender_internal = transceiver->internal()->sender_internal();
     
     
     
     
-    worker_tasks.AddWithFinalizer(
+    network_tasks.AddWithFinalizer(
         sender_internal->SetSsrcTask(0, 0));
-    worker_tasks.Add(transceiver->internal()->GetDeleteChannelWorkerTask(
-        false));
+    network_tasks.Add(transceiver->internal()->GetTeardownChannelTask());
 
     if (signaling_state() == PeerConnectionInterface::kHaveRemoteOffer &&
         transceiver->receiver()) {
@@ -4154,7 +4142,7 @@ RTCError SdpOfferAnswerHandler::Rollback(SdpType desc_type) {
       if (transceiver->internal()->reused_for_addtrack()) {
         transceiver->internal()->set_created_by_addtrack(true);
       } else {
-        worker_tasks.Add(
+        network_tasks.Add(
             transceiver->internal()->GetStopTransceiverProcedure());
         transceivers_to_remove.push_back(transceiver);
       }
@@ -4179,11 +4167,10 @@ RTCError SdpOfferAnswerHandler::Rollback(SdpType desc_type) {
   
   
   
+  
   network_tasks.AddWithFinalizer(transport_controller_s()->MakeRollbackTask());
 
   RTCError rollback_error = network_tasks.Run();
-  RTCError e = worker_tasks.Run();
-  RTC_DCHECK(e.ok());  
 
   
   
@@ -4809,13 +4796,7 @@ RTCError SdpOfferAnswerHandler::UpdateTransceiversAndDataChannels(
   
   
   
-  
-  
-  
-  
-  
-  ScopedOperationsBatcher network_teardown_tasks(context_->network_thread());
-  ScopedOperationsBatcher worker_tasks(context_->network_thread());
+  ScopedOperationsBatcher network_tasks(context_->network_thread());
   ScopedOperationsBatcher network_init_tasks(context_->network_thread());
   const ContentInfos& new_contents = new_session.description()->contents();
   struct TransceiverUpdate {
@@ -4885,8 +4866,7 @@ RTCError SdpOfferAnswerHandler::UpdateTransceiversAndDataChannels(
         it != bundle_groups_by_mid.end() ? it->second : nullptr;
 
     UpdateTransceiverChannel(update.transceiver, update.content, bundle_group,
-                             network_teardown_tasks, worker_tasks,
-                             network_init_tasks);
+                             network_tasks, network_init_tasks);
     
     
     
@@ -4894,12 +4874,10 @@ RTCError SdpOfferAnswerHandler::UpdateTransceiversAndDataChannels(
     
     
     MaybeHandleLocallyRejectedTransceiver(source, new_session, update.content,
-                                          update.transceiver, worker_tasks);
+                                          update.transceiver, network_tasks);
   }
 
-  RTCError error = network_teardown_tasks.Run();
-  RTC_DCHECK(error.ok());  
-  error = worker_tasks.Run();
+  RTCError error = network_tasks.Run();
   RTC_DCHECK(error.ok());  
   return network_init_tasks.Run();
 }
@@ -5054,8 +5032,7 @@ void SdpOfferAnswerHandler::UpdateTransceiverChannel(
     scoped_refptr<RtpTransceiverProxyWithInternal<RtpTransceiver>> transceiver,
     const ContentInfo& content,
     const ContentGroup* bundle_group,
-    ScopedOperationsBatcher& network_teardown_tasks,
-    ScopedOperationsBatcher& worker_tasks,
+    ScopedOperationsBatcher& network_tasks,
     ScopedOperationsBatcher& network_init_tasks) {
   TRACE_EVENT0("webrtc", "SdpOfferAnswerHandler::UpdateTransceiverChannel");
   RTC_DCHECK(IsUnifiedPlan());
@@ -5063,10 +5040,7 @@ void SdpOfferAnswerHandler::UpdateTransceiverChannel(
   
   if (content.rejected || transceiver->internal()->stopped()) {
     if (transceiver->internal()->HasChannel()) {
-      network_teardown_tasks.Add(
-          transceiver->internal()->GetClearChannelNetworkTask());
-      worker_tasks.Add(transceiver->internal()->GetDeleteChannelWorkerTask(
-          false));
+      network_tasks.Add(transceiver->internal()->GetTeardownChannelTask());
     }
   } else {
     if (!transceiver->internal()->HasChannel()) {
@@ -5078,7 +5052,7 @@ void SdpOfferAnswerHandler::UpdateTransceiverChannel(
             RTC_DCHECK_RUN_ON(network_thread());
             return transport_controller_n()->GetRtpTransport(mid);
           },
-          worker_tasks, network_init_tasks);
+          network_tasks, network_init_tasks);
     }
   }
 }
@@ -6170,11 +6144,6 @@ void SdpOfferAnswerHandler::RemoveStoppedTransceivers() {
   
   
   ScopedOperationsBatcher network_teardown_tasks(context_->network_thread());
-  
-  
-  
-  
-  ScopedOperationsBatcher worker_tasks(context_->network_thread());
   for (const auto& transceiver : transceiver_list) {
     
     
@@ -6203,15 +6172,11 @@ void SdpOfferAnswerHandler::RemoveStoppedTransceivers() {
     
     if (transceiver->internal()->HasChannel()) {
       network_teardown_tasks.Add(
-          transceiver->internal()->GetClearChannelNetworkTask());
-      worker_tasks.Add(transceiver->internal()->GetDeleteChannelWorkerTask(
-          false));
+          transceiver->internal()->GetTeardownChannelTask());
     }
     transceivers()->Remove(transceiver);
   }
   RTCError error = network_teardown_tasks.Run();
-  RTC_DCHECK(error.ok());
-  error = worker_tasks.Run();
   RTC_DCHECK(error.ok());
 }
 
@@ -6479,8 +6444,7 @@ RTCError SdpOfferAnswerHandler::CreateChannels(const SessionDescription& desc) {
 }
 
 void SdpOfferAnswerHandler::GetMediaChannelTeardownTasks(
-    ScopedOperationsBatcher& network_tasks,
-    ScopedOperationsBatcher& worker_tasks) {
+    ScopedOperationsBatcher& network_tasks) {
   RTC_DCHECK_RUN_ON(signaling_thread());
   RTC_DCHECK_DISALLOW_THREAD_BLOCKING_CALLS();
   if (!transceivers()) {
@@ -6488,17 +6452,14 @@ void SdpOfferAnswerHandler::GetMediaChannelTeardownTasks(
   }
   auto list = transceivers()->List();
   for (const auto& transceiver : list) {
+    RTC_DCHECK(transceiver->internal()->stopped());
     if (transceiver->media_type() == MediaType::VIDEO) {
-      network_tasks.Add(transceiver->internal()->GetClearChannelNetworkTask());
-      worker_tasks.Add(transceiver->internal()->GetDeleteChannelWorkerTask(
-          true));
+      network_tasks.Add(transceiver->internal()->GetTeardownChannelTask());
     }
   }
   for (const auto& transceiver : list) {
     if (transceiver->media_type() == MediaType::AUDIO) {
-      network_tasks.Add(transceiver->internal()->GetClearChannelNetworkTask());
-      worker_tasks.Add(transceiver->internal()->GetDeleteChannelWorkerTask(
-          true));
+      network_tasks.Add(transceiver->internal()->GetTeardownChannelTask());
     }
   }
 }
