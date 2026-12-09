@@ -264,7 +264,12 @@ bool ScriptElement::MaybeProcessScript(const nsAString& aSourceText) {
   nsAutoString type;
   bool hasType = GetScriptType(type);
   if (!type.IsEmpty()) {
-    if (!nsContentUtils::IsJavascriptMIMEType(type) &&
+    
+    
+    
+    nsAutoString trimmedType(type);
+    trimmedType.Trim("\t\n\f\r ");
+    if (!nsContentUtils::IsJavascriptMIMEType(trimmedType) &&
         !type.LowerCaseEqualsASCII("module") &&
         !type.LowerCaseEqualsASCII("importmap") &&
         !(StaticPrefs::dom_speculation_rules_enabled() &&
@@ -323,29 +328,7 @@ bool ScriptElement::MaybeProcessScript(const nsAString& aSourceText) {
 }
 
 bool ScriptElement::GetScriptType(nsAString& aType) {
-  Element* element = GetAsContent()->AsElement();
-
-  nsAutoString type;
-  if (!element->GetAttr(nsGkAtoms::type, type)) {
-    return false;
-  }
-
-  
-  
-  static const char kASCIIWhitespace[] = "\t\n\f\r ";
-
-  const bool wasEmptyBeforeTrim = type.IsEmpty();
-  type.Trim(kASCIIWhitespace);
-
-  
-  
-  
-  if (!wasEmptyBeforeTrim && type.IsEmpty()) {
-    return element->GetAttr(nsGkAtoms::type, aType);
-  }
-
-  aType.Assign(type);
-  return true;
+  return GetAsContent()->AsElement()->GetAttr(nsGkAtoms::type, aType);
 }
 
 void ScriptElement::UpdateTrustWorthiness(

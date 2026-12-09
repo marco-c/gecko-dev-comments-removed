@@ -5727,16 +5727,17 @@ void ScriptLoader::PreloadURI(
 
   ScriptKind scriptKind = ScriptKind::eClassic;
 
-  static const char kASCIIWhitespace[] = "\t\n\f\r ";
-
-  nsAutoString type(aType);
-  type.Trim(kASCIIWhitespace);
-  if (type.LowerCaseEqualsASCII("module")) {
+  if (aType.LowerCaseEqualsASCII("module")) {
     scriptKind = ScriptKind::eModule;
   }
 
+  
+  
+  
+  nsAutoString trimmedType(aType);
+  trimmedType.Trim("\t\n\f\r ");
   if (scriptKind == ScriptKind::eClassic && !aType.IsEmpty() &&
-      !nsContentUtils::IsJavascriptMIMEType(aType)) {
+      !nsContentUtils::IsJavascriptMIMEType(trimmedType)) {
     
     return;
   }
