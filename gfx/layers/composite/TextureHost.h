@@ -9,7 +9,6 @@
 #include <stdint.h>  
 
 #include "mozilla/Assertions.h"  
-#include "mozilla/Attributes.h"  
 #include "mozilla/Range.h"
 #include "mozilla/RefPtr.h"               
 #include "mozilla/UniquePtr.h"            
@@ -429,15 +428,6 @@ class TextureHost : public AtomicRefCountedWithFinalize<TextureHost> {
   
 
 
-  virtual bool LockWithoutCompositor() { return true; }
-  
-
-
-  virtual void UnlockWithoutCompositor() {}
-
-  
-
-
 
 
   virtual gfx::SurfaceFormat GetFormat() const = 0;
@@ -508,11 +498,6 @@ class TextureHost : public AtomicRefCountedWithFinalize<TextureHost> {
   
 
 
-  virtual void SetCropRect(nsIntRect aCropRect) {}
-
-  
-
-
 
 
 
@@ -570,13 +555,6 @@ class TextureHost : public AtomicRefCountedWithFinalize<TextureHost> {
 
   PTextureParent* GetIPDLActor();
 
-  
-  
-  virtual void OnShutdown() {}
-
-  
-  virtual void ForgetBufferActor() {}
-
   virtual const char* Name() { return "TextureHost"; }
 
   
@@ -619,15 +597,7 @@ class TextureHost : public AtomicRefCountedWithFinalize<TextureHost> {
   }
   virtual WebRenderTextureHost* AsWebRenderTextureHost() { return nullptr; }
   virtual SurfaceTextureHost* AsSurfaceTextureHost() { return nullptr; }
-  virtual AndroidHardwareBufferTextureHost*
-  AsAndroidHardwareBufferTextureHost() {
-    return nullptr;
-  }
   virtual RemoteTextureHostWrapper* AsRemoteTextureHostWrapper() {
-    return nullptr;
-  }
-
-  virtual TextureHostWrapperD3D11* AsTextureHostWrapperD3D11() {
     return nullptr;
   }
 
@@ -762,9 +732,6 @@ class TextureHost : public AtomicRefCountedWithFinalize<TextureHost> {
 
 
   virtual void NotifyNotUsed();
-
-  
-  void CallNotifyNotUsed();
 
   TextureHostType mTextureHostType;
   RefPtr<TextureParent> mActor;
@@ -915,8 +882,6 @@ class ShmemTextureHost : public BufferTextureHost {
 
   const char* Name() override { return "ShmemTextureHost"; }
 
-  void OnShutdown() override;
-
   ShmemTextureHost* AsShmemTextureHost() override { return this; }
 
  protected:
@@ -975,26 +940,6 @@ class MemoryTextureHost : public BufferTextureHost {
 
   uint8_t* mBuffer;
   RefPtr<BufferOwner> mBufferOwner;
-};
-
-class MOZ_STACK_CLASS AutoLockTextureHostWithoutCompositor {
- public:
-  explicit AutoLockTextureHostWithoutCompositor(TextureHost* aTexture)
-      : mTexture(aTexture) {
-    mLocked = mTexture ? mTexture->LockWithoutCompositor() : false;
-  }
-
-  ~AutoLockTextureHostWithoutCompositor() {
-    if (mTexture && mLocked) {
-      mTexture->UnlockWithoutCompositor();
-    }
-  }
-
-  bool Failed() { return mTexture && !mLocked; }
-
- private:
-  RefPtr<TextureHost> mTexture;
-  bool mLocked;
 };
 
 
