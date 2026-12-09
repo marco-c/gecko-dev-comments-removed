@@ -23,7 +23,7 @@ namespace webrtc {
 
 scoped_refptr<VideoTrackSourceInterface> RTC_EXPORT
 CreateVideoTrackSourceProxy(Thread* signaling_thread,
-                            Thread* worker_thread,
+                            Thread* network_thread,
                             VideoTrackSourceInterface* source);
 
 }  

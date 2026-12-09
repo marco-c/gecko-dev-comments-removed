@@ -62,7 +62,7 @@ class RTC_EXPORT RTCCertificateGenerator
       const std::optional<uint64_t>& expires_ms);
 
   RTCCertificateGenerator(TaskQueueBase* signaling_thread,
-                          TaskQueueBase* worker_thread);
+                          TaskQueueBase* generation_queue);
   ~RTCCertificateGenerator() override {}
 
   
@@ -76,7 +76,7 @@ class RTC_EXPORT RTCCertificateGenerator
 
  private:
   TaskQueueBase* const signaling_thread_;
-  TaskQueueBase* const worker_thread_;
+  TaskQueueBase* const generation_queue_;
 };
 
 }  
