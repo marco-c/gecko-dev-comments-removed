@@ -172,7 +172,9 @@ class FFmpegVideoDecoder<LIBAV_VER>
 #endif
   
   
-  bool MaybeDropFrame(int64_t aPts, int64_t aDuration);
+  
+  bool MaybeDropFrame(int64_t aOffset, int64_t aPts, int64_t aDuration,
+                      MediaDataDecoder::DecodedData& aResults);
 
   
   Maybe<media::TimeUnit> mSeekTarget;
