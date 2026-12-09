@@ -8646,7 +8646,7 @@
 # destination. Requires gfx.webrender.paths (or gfx.webrender.paths.swgl).
 - name: gfx.webrender.svg-path-solid
   type: RelaxedAtomicBool
-  value: false
+  value: true
   mirror: always
 
 # Same as gfx.webrender.svg-path-solid, for the other cases: gradient fills
@@ -11175,7 +11175,7 @@
 # https://drafts.csswg.org/css-anchor-position-1/#determining
 - name: layout.css.anchor-positioning.follows-transforms.enabled
   type: RelaxedAtomicBool
-  value: @IS_NIGHTLY_BUILD@
+  value: true
   mirror: always
   rust: true
 
@@ -18128,6 +18128,15 @@
   value: true
   mirror: always
 
+# Only store compression dictionaries received over connections whose
+# certificate chain ends in a built-in root (or to loopback hosts).  TLS
+# intercepting middleboxes may strip dcb/dcz from Accept-Encoding or mangle
+# dictionary-compressed responses.
+- name: network.http.dictionaries.require_built_in_root
+  type: RelaxedAtomicBool
+  value: true
+  mirror: always
+
 # Whether to collect telemetry about Akamai responses and Akamai WAF blocks.
 - name: network.http.akamai_waf_telemetry.enabled
   type: RelaxedAtomicBool
@@ -20015,6 +20024,14 @@
   mirror: always
   rust: true
 
+# Whether to send a P-384 key share, in place of a P-256 key share, in TLS and
+# HTTP/3 client hellos.
+- name: security.tls.client_hello.send_p384_keyshare
+  type: RelaxedAtomicBool
+  value: @IS_NIGHTLY_BUILD@
+  mirror: always
+  rust: true
+
 # Whether to enable ML-DSA in TLS and in certificate verification.
 - name: security.tls.enable_mldsa
   type: RelaxedAtomicBool
@@ -21872,8 +21889,9 @@
 #  - 0: never
 #  - 1: always
 #  - 2: auto (for now only true for flatpak, see bug 1516290)
+# Atomic, so that nsIGIOService::GetAppForURIScheme() can read it on any thread.
 - name: widget.use-xdg-desktop-portal.mime-handler
-  type: int32_t
+  type: RelaxedAtomicInt32
   value: 2
   mirror: always
 
