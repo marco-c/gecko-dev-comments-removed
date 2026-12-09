@@ -1609,7 +1609,10 @@ bool HttpChannelParent::NeedFlowControl() {
   if (gHttpHandler->SendWindowSize() == 0 || !httpChannelImpl ||
       httpChannelImpl->IsReadingFromCache() ||
       NS_FAILED(httpChannelImpl->GetContentLength(&contentLength)) ||
-      contentLength < gHttpHandler->SendWindowSize()) {
+      (contentLength < 0
+           ? !StaticPrefs::
+                 network_http_flow_control_unknown_content_length_AtStartup()
+           : contentLength < gHttpHandler->SendWindowSize())) {
     mNeedFlowControl = false;
   }
   mCacheNeedFlowControlInitialized = true;
