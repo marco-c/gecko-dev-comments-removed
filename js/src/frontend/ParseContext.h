@@ -83,6 +83,9 @@ class MOZ_STACK_CLASS ParseContext : public Nestable<ParseContext> {
   struct ClassStatement : public Statement {
     FunctionBox* constructorBox;
 
+    
+    bool inBody = false;
+
     explicit ClassStatement(ParseContext* pc)
         : Statement(pc, StatementKind::Class), constructorBox(nullptr) {}
   };
@@ -653,6 +656,10 @@ class MOZ_STACK_CLASS ParseContext : public Nestable<ParseContext> {
   }
 
   uint32_t scriptId() const { return scriptId_; }
+
+  
+  
+  bool isInNestedClassBody();
 
   bool computeAnnexBAppliesToLexicalFunctionInInnermostScope(
       FunctionBox* funbox, ParserBase* parser, bool* annexBApplies);
