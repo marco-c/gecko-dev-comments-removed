@@ -434,6 +434,10 @@ void nsFieldSetFrame::Reflow(nsPresContext* aPresContext,
                               sizeOverrides, sizeFlags);
   }
   const bool avoidBreakInside = ShouldAvoidBreakInside(aReflowInput);
+  
+  const bool canBreakBefore =
+      aReflowInput.AvailableBSize() != NS_UNCONSTRAINEDSIZE &&
+      CanBreakBefore(aReflowInput);
   if (reflowLegend) {
     ReflowOutput legendDesiredSize(aReflowInput);
 
@@ -444,10 +448,7 @@ void nsFieldSetFrame::Reflow(nsPresContext* aPresContext,
                 LogicalPoint(wm), dummyContainerSize,
                 ReflowChildFlags::NoMoveFrame, aStatus);
 
-    if (aReflowInput.AvailableBSize() != NS_UNCONSTRAINEDSIZE &&
-        !(HasAnyStateBits(NS_FRAME_OUT_OF_FLOW) &&
-          aReflowInput.mStyleDisplay->IsAbsolutelyPositionedStyle()) &&
-        !prevInFlow && !aReflowInput.mFlags.mIsTopOfPage) {
+    if (canBreakBefore) {
       
       if (legend->StyleDisplay()->BreakBefore() ||
           aStatus.IsInlineBreakBefore()) {
@@ -569,10 +570,9 @@ void nsFieldSetFrame::Reflow(nsPresContext* aPresContext,
       kidReflowInput.mFlags.mIsBSizeSetByAspectRatio = true;
     }
 
-    if (kidReflowInput.mFlags.mIsTopOfPage) {
-      
-      kidReflowInput.mFlags.mIsTopOfPage = !legend;
-    }
+    
+    
+    kidReflowInput.mFlags.mIsTopOfPage = !canBreakBefore;
     
     
     
@@ -612,14 +612,15 @@ void nsFieldSetFrame::Reflow(nsPresContext* aPresContext,
     ReflowChild(inner, aPresContext, kidDesiredSize, kidReflowInput, wm, pt,
                 dummyContainerSize, flags, status);
 
+    MOZ_ASSERT(canBreakBefore || !status.IsInlineBreakBefore(),
+               "|inner| shouldn't break before if we can't propagate it");
     
-    if (MOZ_UNLIKELY(avoidBreakInside) && !prevInFlow &&
-        !aReflowInput.mFlags.mIsTopOfPage &&
-        availSize.BSize(wm) != NS_UNCONSTRAINEDSIZE) {
-      if (status.IsInlineBreakBefore() || !status.IsFullyComplete()) {
-        aStatus.SetInlineLineBreakBeforeAndReset();
-        return;
-      }
+    
+    if (canBreakBefore &&
+        (status.IsInlineBreakBefore() ||
+         (MOZ_UNLIKELY(avoidBreakInside) && !status.IsFullyComplete()))) {
+      aStatus.SetInlineLineBreakBeforeAndReset();
+      return;
     }
 
     
@@ -741,13 +742,11 @@ void nsFieldSetFrame::Reflow(nsPresContext* aPresContext,
     if (MOZ_UNLIKELY(avoidBreakInside)) {
       aStatus.SetInlineLineBreakBeforeAndReset();
       return;
-    } else {
-      if (StyleBorder()->mBoxDecorationBreak ==
-          StyleBoxDecorationBreak::Slice) {
-        finalSize.BSize(wm) -= border.BEnd(wm);
-      }
-      aStatus.SetIncomplete();
     }
+    if (StyleBorder()->mBoxDecorationBreak == StyleBoxDecorationBreak::Slice) {
+      finalSize.BSize(wm) -= border.BEnd(wm);
+    }
+    aStatus.SetIncomplete();
   }
 
   if (!aStatus.IsComplete()) {

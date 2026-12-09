@@ -5873,7 +5873,7 @@ std::tuple<nscoord, nsReflowStatus> nsFlexContainerFrame::ReflowChildren(
               lineHasBreakBefore = true;
             } else if (isSingleLine) {
               if (&item == startmostItem) {
-                if (!GetPrevInFlow() && !aReflowInput.mFlags.mIsTopOfPage) {
+                if (CanBreakBefore(aReflowInput)) {
                   
                   
                   
@@ -6044,7 +6044,7 @@ std::tuple<nscoord, nsReflowStatus> nsFlexContainerFrame::ReflowChildren(
       
       if (lineHasBreakBefore) {
         if (&line == &startmostLine) {
-          if (!GetPrevInFlow() && !aReflowInput.mFlags.mIsTopOfPage) {
+          if (CanBreakBefore(aReflowInput)) {
             
             
             

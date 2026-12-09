@@ -913,6 +913,13 @@ class nsContainerFrame : public nsSplittableFrame {
 
 
 
+  bool CanBreakBefore(const ReflowInput& aReflowInput) const;
+
+  
+
+
+
+
 
   void DisplaySelectionOverlay(
       nsDisplayListBuilder* aBuilder, nsDisplayList* aList,

@@ -8369,7 +8369,8 @@ nscoord nsGridContainerFrame::ReflowInFragmentainer(
       if (disp->BreakBefore()) {
         
         
-        if ((itemStartRow == 0 && !isTopOfPage) || avoidBreakInside) {
+        if ((itemStartRow == 0 && CanBreakBefore(*aGridRI.mReflowInput)) ||
+            avoidBreakInside) {
           aStatus.SetInlineLineBreakBeforeAndReset();
           return aGridRI.mFragBStart;
         }
