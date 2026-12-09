@@ -16,6 +16,7 @@
 #include <spa/utils/dict.h>
 #include <spa/utils/hook.h>
 
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <memory>
@@ -23,7 +24,9 @@
 #include <vector>
 
 #include "api/ref_counted_base.h"
+#include "api/scoped_refptr.h"
 #include "modules/portal/pipewire_utils.h"
+#include "modules/portal/portal_guard.h"
 #include "modules/portal/portal_request_response.h"
 #include "modules/video_capture/linux/camera_portal.h"
 #include "modules/video_capture/video_capture_defines.h"
@@ -144,6 +147,7 @@ class PipeWireSession : public webrtc::RefCountedNonVirtual<PipeWireSession> {
  private:
   void InitPipeWire(int fd);
   bool StartPipeWire(int fd);
+  bool ConnectPipeWire(int fd);
   void StopPipeWire();
   void PipeWireSync();
 
@@ -155,6 +159,16 @@ class PipeWireSession : public webrtc::RefCountedNonVirtual<PipeWireSession> {
                           int res,
                           const char* message);
   static void OnCoreDone(void* data, uint32_t id, int seq);
+
+  
+  void OnConnectionLost();
+  
+  
+  
+  void ScheduleReconnect(int delay_ms);
+  static gboolean OnReconnect(gpointer user_data);
+  void Reconnect();
+  void OnReconnectResult(xdg_portal::RequestResponse result, int fd);
 
   static void OnRegistryGlobal(void* data,
                                uint32_t id,
@@ -193,6 +207,20 @@ class PipeWireSession : public webrtc::RefCountedNonVirtual<PipeWireSession> {
   
   
   
+  GMainContext* portal_context_ = nullptr;
+  
+  
+  scoped_refptr<PortalGuard> reconnect_guard_;
+  
+  
+  bool reconnecting_ = false;
+  
+  
+  std::atomic<int> reconnect_delay_ms_ = 0;
+
+  
+  
+  
   
   
   webrtc::Mutex nodes_lock_;
@@ -201,6 +229,9 @@ class PipeWireSession : public webrtc::RefCountedNonVirtual<PipeWireSession> {
   
   std::deque<PipeWireNode::PipeWireNodePtr> pending_nodes_
       RTC_GUARDED_BY(&nodes_lock_);
+  
+  
+  int lost_connections_ RTC_GUARDED_BY(&nodes_lock_) = 0;
   std::unique_ptr<CameraPortal> portal_;
   std::unique_ptr<CameraPortalNotifier> portal_notifier_;
 };
