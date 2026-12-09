@@ -2,7 +2,7 @@
 
 
 
-use compact_symbol_table::CompactSymbolTable;
+use crate::compact_symbol_table::CompactSymbolTable;
 use object::read::{NativeFile, Object};
 use object::{ObjectSection, ObjectSymbol, SectionKind, SymbolKind};
 use std::cmp;
