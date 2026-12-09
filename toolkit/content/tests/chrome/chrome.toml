@@ -200,6 +200,7 @@ skip-if = [
 ["test_menu.xhtml"]
 
 ["test_menu_accesskey_conflicts.xhtml"]
+support-files = ["window_menu_accesskey_conflicts.xhtml"]
 
 ["test_menu_activateitem.xhtml"]
 
@@ -297,9 +298,6 @@ support-files = "window_panel_focus.xhtml"
 ["test_popuphidden.xhtml"]
 
 ["test_popupincontent.xhtml"]
-skip-if = [
-  "os == 'win' && standalone", # Bug 2026600
-]
 
 ["test_popupremoving.xhtml"]
 
