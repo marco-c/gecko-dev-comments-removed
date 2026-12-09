@@ -13,20 +13,6 @@ Services.scriptloader.loadSubScript(
 
 
 
-
-
-
-const { MockEngineManager } = ChromeUtils.importESModule(
-  "resource://testing-common/AIWindowTestUtils.sys.mjs"
-);
-
-
-
-
-const { MLTestUtils } = ChromeUtils.importESModule(
-  "resource://testing-common/MLTestUtils.sys.mjs"
-);
-
 const INJECTION_PAGE_URL =
   getRootDirectory(gTestPath).replace(
     "chrome://mochitests/content",

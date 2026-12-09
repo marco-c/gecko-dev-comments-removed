@@ -9,20 +9,16 @@ Services.scriptloader.loadSubScript(
   this
 );
 
-const { MockEngineManager } = ChromeUtils.importESModule(
-  "resource://testing-common/AIWindowTestUtils.sys.mjs"
-);
 
 
 
 
 
 
-async function openSidebarTestWindow() {
-  await SpecialPowers.pushPrefEnv({
-    set: [["browser.smartwindow.sidebar.openByDefault", true]],
-  });
-  return withMockedEngines(openSharedAIWindow);
+
+function useSidebarTestWindow(options) {
+  useFilePrefs([["browser.smartwindow.sidebar.openByDefault", true]]);
+  return useSharedAIWindow(options);
 }
 
 

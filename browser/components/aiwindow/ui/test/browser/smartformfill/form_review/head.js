@@ -70,10 +70,6 @@ const { FORM_REVIEW_ERRORS, FORM_REVIEW_STATES } = ChromeUtils.importESModule(
 
 
 
-
-
-
-
 function respondToFormReviewMetadataRequest(schemaName, requestData, respond) {
   switch (schemaName) {
     case FIELD_CLASSIFICATION_SCHEMA:
@@ -118,13 +114,13 @@ function respondToFormReviewMetadataRequest(schemaName, requestData, respond) {
 
 
 
-function respondToPendingFormReviewMetadataRequests(mockEngineManager) {
-  const engine = mockEngineManager.engines.get(SMART_FORM_FILL_MODEL_PURPOSE);
-  if (!engine) {
+function respondToPendingFormReviewMetadataRequests(engine) {
+  const purposeEngine = engine.engines.get(SMART_FORM_FILL_MODEL_PURPOSE);
+  if (!purposeEngine) {
     return;
   }
 
-  for (const [requestId, { request }] of [...engine.runRequests]) {
+  for (const [requestId, { request }] of [...purposeEngine.runRequests]) {
     const schemaName = getModelRequestSchema(request);
     if (
       schemaName !== FIELD_CLASSIFICATION_SCHEMA &&
@@ -136,7 +132,7 @@ function respondToPendingFormReviewMetadataRequests(mockEngineManager) {
     respondToFormReviewMetadataRequest(
       schemaName,
       getModelRequestData(request),
-      response => engine.respond(requestId, response)
+      response => purposeEngine.respond(requestId, response)
     );
   }
 }
@@ -151,9 +147,9 @@ function respondToPendingFormReviewMetadataRequests(mockEngineManager) {
 
 
 
-async function captureFormReviewRequest(mockEngineManager, expectedSchema) {
+async function captureFormReviewRequest(engine, expectedSchema) {
   while (true) {
-    const captured = await mockEngineManager.captureRequest({
+    const captured = await engine.captureRequest({
       purpose: SMART_FORM_FILL_MODEL_PURPOSE,
     });
     const schemaName = getModelRequestSchema(captured.request);
@@ -189,7 +185,7 @@ async function captureFormReviewRequest(mockEngineManager, expectedSchema) {
 
 
 
-async function getFormReviewAutocomplete(win, selector, mockEngineManager) {
+async function getFormReviewAutocomplete(win, selector, engine) {
   const browser = win.gBrowser.selectedBrowser;
   const popup = browser.autoCompletePopup;
 
@@ -206,19 +202,16 @@ async function getFormReviewAutocomplete(win, selector, mockEngineManager) {
 
   let item = popup.querySelector('[originaltype="smartFormFill"]');
   if (!item) {
-    item = await BrowserTestUtils.waitForMutationCondition(
+    item = await waitForChange(
       popup.richlistbox,
-      {
-        childList: true,
-        subtree: true,
-      },
-      () => popup.querySelector('[originaltype="smartFormFill"]')
+      () => popup.querySelector('[originaltype="smartFormFill"]'),
+      "The Smart Form Fill autocomplete row"
     );
   }
 
   let row;
   await TestUtils.waitForCondition(() => {
-    respondToPendingFormReviewMetadataRequests(mockEngineManager);
+    respondToPendingFormReviewMetadataRequests(engine);
     item = popup.querySelector('[originaltype="smartFormFill"]');
     row = item?.querySelector("autocomplete-row-item");
     return row && !row.loading;
@@ -255,90 +248,55 @@ async function openTabAndWaitForTabList(win, url) {
 
 
 
-async function setupFormReviewTest() {
-  const context = {
-    originalRegion: Region.home,
-    mockEngineManager: new MockEngineManager(),
-    win: null,
-    prefEnvPushed: false,
-  };
 
-  try {
-    Region._setHomeRegion("US", false);
 
-    await SpecialPowers.pushPrefEnv({
-      set: [
-        [SMART_FORM_FILL_PREF, true],
-        
-        [MIN_FORM_FIELDS_PREF, 1],
-      ],
-    });
-    context.prefEnvPushed = true;
+function useFormReviewTest() {
+  useHomeRegion("US");
 
+  beforeEach(() => {
     _setRemoteClientForTesting({
       get: async () => [
         ...MOCK_RS_RECORDS,
         ...SMART_FORM_FILL_REMOTE_SETTINGS_RECORDS,
       ],
     });
+  });
 
-    context.win = await openAIWindow();
+  afterEach(() => {
+    _setRemoteClientForTesting({
+      get: async () => MOCK_RS_RECORDS,
+    });
+  });
 
-    await openTabAndWaitForTabList(context.win, SOURCE_URL);
-    await openTabAndWaitForTabList(context.win, FORM_URL);
+  const page = useAIWindowPerTest({
+    engine: true,
+    prefs: [
+      [SMART_FORM_FILL_PREF, true],
+      
+      [MIN_FORM_FIELDS_PREF, 1],
+    ],
+  });
 
-    const sidebarBrowser = await BrowserTestUtils.waitForMutationCondition(
-      context.win.document.documentElement,
-      {
-        childList: true,
-        subtree: true,
-      },
-      () => context.win.document.getElementById("ai-window-browser")
+  beforeEach(async () => {
+    await openTabAndWaitForTabList(page.win, SOURCE_URL);
+    await openTabAndWaitForTabList(page.win, FORM_URL);
+
+    const sidebarBrowser = await waitForChange(
+      page.win.document.documentElement,
+      () => page.win.document.getElementById("ai-window-browser"),
+      "The Smart Window sidebar"
     );
 
     await Promise.all([
       getAichatBrowser(sidebarBrowser),
-      context.mockEngineManager.respondTo({
+      page.engine.respondTo({
         purpose: "convo-starters-sidebar",
         response: "Test conversation starter",
       }),
     ]);
-
-    return context;
-  } catch (error) {
-    await cleanupFormReviewTest(context);
-    throw error;
-  }
-}
-
-
-
-
-
-
-
-async function cleanupFormReviewTest(context) {
-  if (!context) {
-    return;
-  }
-
-  _setRemoteClientForTesting({
-    get: async () => MOCK_RS_RECORDS,
   });
-  await context.mockEngineManager.cleanupMocks();
 
-  try {
-    if (context.win && !context.win.closed) {
-      await BrowserTestUtils.closeWindow(context.win);
-    }
-  } finally {
-    if (context.prefEnvPushed) {
-      await SpecialPowers.popPrefEnv();
-      context.prefEnvPushed = false;
-    }
-
-    Region._setHomeRegion(context.originalRegion, false);
-  }
+  return page;
 }
 
 
@@ -354,21 +312,11 @@ async function waitForFormReviewState(reviewBrowser, expectedState) {
       content.document.querySelector("ai-sff-form-review")
     );
 
-    if (review.state !== state) {
-      await new Promise(resolve => {
-        const observer = new content.MutationObserver(() => {
-          if (review.state === state) {
-            observer.disconnect();
-            resolve();
-          }
-        });
-        observer.observe(review.renderRoot, {
-          attributes: true,
-          childList: true,
-          subtree: true,
-        });
-      });
-    }
+    await ContentTaskUtils.waitForMutationCondition(
+      Cu.unwaiveXrays(review.renderRoot),
+      { attributes: true, childList: true, subtree: true },
+      () => review.state === state
+    );
 
     await review.updateComplete;
     await ContentTaskUtils.waitForCondition(
@@ -465,9 +413,10 @@ async function activateFormReviewButton(reviewBrowser, l10nId) {
         throw new Error(`Could not find form review button "${id}"`);
       }
 
-      await ContentTaskUtils.waitForCondition(
-        () => !button.disabled,
-        `Waiting for form review button "${id}" to be enabled`
+      await ContentTaskUtils.waitForMutationCondition(
+        Cu.unwaiveXrays(button),
+        { attributes: true, attributeFilter: ["disabled"] },
+        () => !button.disabled
       );
 
       const rect = button.buttonEl.getBoundingClientRect();
@@ -637,7 +586,7 @@ async function openFormReview(context) {
   const { browser, item } = await getFormReviewAutocomplete(
     context.win,
     "#email",
-    context.mockEngineManager
+    context.engine
   );
   const dialogManager = context.win.gBrowser
     .getTabDialogBox(browser)
@@ -646,7 +595,9 @@ async function openFormReview(context) {
   const row = item.querySelector("autocomplete-row-item");
 
   EventUtils.synthesizeMouseAtCenter(row, { type: "mousemove" }, context.win);
-  await TestUtils.waitForCondition(
+  await waitForAttribute(
+    item,
+    "selected",
     () => item.hasAttribute("selected"),
     "Waiting for the Smart Form Fill row to be pointer-selected"
   );
@@ -702,9 +653,9 @@ function waitForFormReviewClose(win, dialog) {
 
 
 
-async function respondWithGeneratedFields(mockEngineManager, fields) {
+async function respondWithGeneratedFields(engine, fields) {
   const { request, respond } = await captureFormReviewRequest(
-    mockEngineManager,
+    engine,
     FORM_VALUES_SCHEMA
   );
   const requestData = getModelRequestData(request);

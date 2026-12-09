@@ -3,14 +3,8 @@
 
 "use strict";
 
-const { DigestManager } = ChromeUtils.importESModule(
-  "moz-src:///browser/components/aiwindow/models/memories/digests/DigestManager.sys.mjs"
-);
 const { PlacesTestUtils } = ChromeUtils.importESModule(
   "resource://testing-common/PlacesTestUtils.sys.mjs"
-);
-const { DIGEST_STATUS } = ChromeUtils.importESModule(
-  "moz-src:///browser/components/aiwindow/models/memories/digests/DigestConstants.sys.mjs"
 );
 
 const FORM_PAGE =
@@ -86,16 +80,14 @@ async function clickSubmit(win, el) {
   EventUtils.synthesizeMouseAtCenter(button, {}, win);
 }
 
-add_setup(async function () {
-  
-  
-  await SpecialPowers.pushPrefEnv({
-    set: [["widget.macos.allow-native-select", false]],
-  });
-});
+
+
+useFilePrefs([["widget.macos.allow-native-select", false]]);
 
 describe("smartwindow-digest-form", () => {
-  let tab, win, el;
+  let win, el;
+
+  const tabs = useTabs();
 
   
 
@@ -104,7 +96,7 @@ describe("smartwindow-digest-form", () => {
 
 
   async function openForm(props) {
-    tab = await BrowserTestUtils.openNewForegroundTab(gBrowser, FORM_PAGE);
+    const tab = await tabs.open(FORM_PAGE);
     win = tab.linkedBrowser.contentWindow;
     await win.customElements.whenDefined("smartwindow-digest-form");
     el = win.document.createElement("smartwindow-digest-form");
@@ -118,10 +110,6 @@ describe("smartwindow-digest-form", () => {
   });
 
   afterEach(async () => {
-    if (tab) {
-      BrowserTestUtils.removeTab(tab);
-    }
-    tab = win = el = null;
     await deleteAllDigests();
   });
 
@@ -185,7 +173,7 @@ describe("smartwindow-digest-form", () => {
       await clickSubmit(win, el);
       const description = $(el, ".description-input");
       await TestUtils.waitForCondition(
-        () => el.shadowRoot.activeElement == description,
+        () => el.shadowRoot?.activeElement == description,
         "Focus moves to the description"
       );
 
@@ -306,15 +294,6 @@ describe("smartwindow-digest-form", () => {
   });
 
   describe("memory-tooltip", () => {
-    let settingsTab;
-
-    afterEach(() => {
-      if (settingsTab) {
-        BrowserTestUtils.removeTab(settingsTab);
-      }
-      settingsTab = null;
-    });
-
     it("opens on click, closes on Escape and links to memory settings", async () => {
       await openForm({ digest: await suggestedDigest() });
       const button = $(el, ".memory-tooltip-trigger");
@@ -346,9 +325,15 @@ describe("smartwindow-digest-form", () => {
         () => tooltip.matches(":popover-open"),
         "The memory-tooltip opens again"
       );
-      const link = tooltip.querySelector("a");
-      await TestUtils.waitForCondition(
-        () => link.getBoundingClientRect().width,
+      
+      
+      const paragraph = tooltip.querySelector("[data-l10n-id]");
+      const link = await waitForChange(
+        paragraph,
+        () => {
+          const anchor = paragraph.querySelector("a");
+          return anchor?.getBoundingClientRect().width && anchor;
+        },
         "The memories link has rendered"
       );
       const newTab = BrowserTestUtils.waitForNewTab(
@@ -359,7 +344,7 @@ describe("smartwindow-digest-form", () => {
         true
       );
       EventUtils.synthesizeMouseAtCenter(link, {}, win);
-      settingsTab = await newTab;
+      const settingsTab = tabs.track(await newTab);
       ok(
         settingsTab.linkedBrowser.currentURI.spec.includes("manageMemories"),
         "The link opens the memory settings"
@@ -483,6 +468,91 @@ describe("smartwindow-digest-form", () => {
       is(detail.mode, "edit", "The event reports the mode");
       ok(detail.error, "The event carries the error");
       ok(!$(el, ".submit-button").disabled, "The form can be submitted again");
+    });
+  });
+
+  describe("notifications", () => {
+    const toasts = () => [
+      ...win.document.querySelectorAll("smartwindow-digest-toast"),
+    ];
+    const hintShown = () =>
+      BrowserTestUtils.waitForEvent(
+        document,
+        "popupshown",
+        true,
+        event => event.target.id == "confirmation-hint"
+      );
+
+    afterEach(async () => {
+      const hint = document.getElementById("confirmation-hint");
+      if (hint && hint.state != "closed") {
+        const hidden = BrowserTestUtils.waitForPopupEvent(hint, "hidden");
+        hint.hidePopup();
+        await hidden;
+      }
+    });
+
+    it("shows a success toast after creating a digest", async () => {
+      const suggested = await suggestedDigest();
+      await openForm({ digest: suggested });
+      await typeInto(win, $(el, ".description-input"), "Dietary guidance");
+
+      const saved = BrowserTestUtils.waitForEvent(
+        el,
+        "digest-form:save-success"
+      );
+      await clickSubmit(win, el);
+      await saved;
+
+      const [toast] = toasts();
+      is(toast?.type, "success", "A success toast is shown");
+      is(toast.digest.id, suggested.id, "The toast is for the new digest");
+      await TestUtils.waitForCondition(
+        () => toast.matches(":popover-open"),
+        "The toast opens"
+      );
+    });
+
+    it("shows a confirmation hint below the toolbar after saving changes", async () => {
+      const existing = await DigestManager.enableDigest(
+        (await suggestedDigest()).id
+      );
+      await openForm({ mode: "edit", digest: existing });
+
+      const shown = hintShown();
+      await clickSubmit(win, el);
+      const { target: hint } = await shown;
+
+      is(
+        hint.getAttribute("data-message-id"),
+        "confirmation-hint-digest-updated",
+        "The hint confirms the digest was updated"
+      );
+      is(
+        hint.anchorNode,
+        document.getElementById("navigator-toolbox"),
+        "The hint is anchored to the toolbar"
+      );
+      is(toasts().length, 0, "No toast is shown for saved changes");
+    });
+
+    it("shows an error toast when saving fails", async () => {
+      const existing = await DigestManager.enableDigest(
+        (await suggestedDigest()).id
+      );
+      await openForm({ mode: "edit", digest: existing });
+      await DigestManager.deleteDigest(existing.id);
+
+      const failed = BrowserTestUtils.waitForEvent(
+        el,
+        "digest-form:save-error"
+      );
+      await clickSubmit(win, el);
+      await failed;
+
+      const [toast] = toasts();
+      is(toast?.type, "error", "An error toast is shown");
+      is(toast.mode, "edit", "The toast is for saving changes");
     });
   });
 });

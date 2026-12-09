@@ -3,9 +3,6 @@
 
 "use strict";
 
-const { PromiseTestUtils } = ChromeUtils.importESModule(
-  "resource://testing-common/PromiseTestUtils.sys.mjs"
-);
 
 
 PromiseTestUtils.allowMatchingRejectionsGlobally(
@@ -16,29 +13,19 @@ const EXAMPLE_URL = "https://example.com/";
 
 let win;
 
-add_setup(async function setup() {
-  win = await openSidebarTestWindow();
-});
-
 describe("Smart Window Ask button", () => {
-  let mockEngine;
+  const page = useSidebarTestWindow({ engine: true });
   let askButton;
   let sidebar;
 
   beforeEach(() => {
-    mockEngine = new MockEngineManager();
+    ({ win } = page);
     askButton = win.document.getElementById("smartwindow-ask-button-inner");
     sidebar = win.document.getElementById("ai-window-box");
   });
 
-  afterEach(async () => {
-    await mockEngine.cleanupMocks();
-  });
-
   describe("on a new Smart Window tab", () => {
     it("is hidden in the immersive view", async () => {
-      await openOnlyAIWindowTab(win);
-
       await assertHiddenInImmersiveView(win);
     });
   });
@@ -47,8 +34,7 @@ describe("Smart Window Ask button", () => {
     let browser;
 
     beforeEach(async () => {
-      await openOnlyAIWindowTab(win);
-      browser = win.gBrowser.selectedBrowser;
+      browser = page.browser;
       await promiseNavigateAndLoad(browser, EXAMPLE_URL);
       
       
@@ -215,25 +201,12 @@ describe("Smart Window Ask button", () => {
   });
 
   describe("in a Smart Window with vertical tabs", () => {
-    let verticalTabsWin;
-
-    beforeEach(async () => {
-      await SpecialPowers.pushPrefEnv({
-        set: [["sidebar.verticalTabs", true]],
-      });
-      verticalTabsWin = await openAIWindow();
-    });
-
-    afterEach(async () => {
-      if (verticalTabsWin) {
-        await BrowserTestUtils.closeWindow(verticalTabsWin);
-        verticalTabsWin = null;
-      }
-      await SpecialPowers.popPrefEnv();
+    const verticalTabs = useAIWindowPerTest({
+      prefs: [["sidebar.verticalTabs", true]],
     });
 
     it("is hidden in the immersive view", async () => {
-      await assertHiddenInImmersiveView(verticalTabsWin);
+      await assertHiddenInImmersiveView(verticalTabs.win);
     });
   });
 
@@ -275,7 +248,9 @@ describe("Smart Window Ask button", () => {
 
 async function assertHiddenInImmersiveView(targetWin) {
   const chromeRoot = targetWin.document.documentElement;
-  await TestUtils.waitForCondition(
+  await waitForAttribute(
+    chromeRoot,
+    "aiwindow-immersive-view",
     () => chromeRoot.hasAttribute("aiwindow-immersive-view"),
     "Wait for the immersive view"
   );
@@ -309,9 +284,10 @@ function focusAskButton(button) {
 
 
 async function waitForAriaExpanded(button, expanded) {
-  await BrowserTestUtils.waitForMutationCondition(
+  await waitForAttribute(
     button,
-    { attributes: true, attributeFilter: ["aria-expanded"] },
-    () => button.getAttribute("aria-expanded") === expanded
+    "aria-expanded",
+    () => button.getAttribute("aria-expanded") === expanded,
+    `Wait for aria-expanded=${expanded}`
   );
 }

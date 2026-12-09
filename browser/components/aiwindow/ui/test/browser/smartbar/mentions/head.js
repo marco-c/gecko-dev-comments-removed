@@ -9,10 +9,6 @@ Services.scriptloader.loadSubScript(
   this
 );
 
-const { MockEngineManager } = ChromeUtils.importESModule(
-  "resource://testing-common/AIWindowTestUtils.sys.mjs"
-);
-
 
 const MENTION_SUGGESTIONS = [
   {
@@ -66,9 +62,8 @@ async function stubMentionSearch() {
 
 
 
-
-async function openOnlySmartbarTab(win) {
-  const aiWindow = await openOnlyAIWindowTab(win);
+async function waitForSmartbarEditor(browser) {
+  const aiWindow = browser.contentDocument.querySelector("ai-window");
   await TestUtils.waitForCondition(
     () => aiWindow.smartbar?.inputField?.view,
     "Wait for the Smartbar editor"

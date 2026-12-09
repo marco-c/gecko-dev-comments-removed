@@ -14,23 +14,7 @@ Services.scriptloader.loadSubScript(
 
 
 
+
 function openFirstrunPage() {
-  return BrowserTestUtils.openNewForegroundTab(gBrowser, FIRSTRUN_URL);
-}
-
-
-
-
-
-
-function withHomeRegion(region) {
-  const originalRegion = Region.home;
-  Region._setHomeRegion(region, false);
-  registerCleanupFunction(() => {
-    if (originalRegion) {
-      Region._setHomeRegion(originalRegion, false);
-    } else {
-      Services.prefs.clearUserPref("browser.search.region");
-    }
-  });
+  return useTabs().open(FIRSTRUN_URL);
 }
