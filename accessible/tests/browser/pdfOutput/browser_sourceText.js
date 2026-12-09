@@ -42,17 +42,11 @@ addSourceTextTest("testNonBmpLigature", `<p>&#x1D400;&#x1D401;</p>`, [
 
 
 
-
-
-
-
-
-
 addSourceTextTest(
   "testLigatureAcrossTextNodes",
   `<p>xxf<!---->ix</p>`,
   texts => {
-    is(texts.join(""), "xxffx", "PDF text correct");
+    is(texts.join(""), "xxfix", "PDF text correct");
   }
 );
 
