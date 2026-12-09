@@ -3950,6 +3950,13 @@ already_AddRefed<AccAttributes> LocalAccessible::BundleFieldsForCache(
               parent ? parent->AsHyperText() : nullptr) {
         if (RefPtr<AccAttributes> parentAttrs =
                 htParent->DefaultTextAttributes()) {
+          if (mContent->IsElement() &&
+              mContent->AsElement()->HasAttr(nsGkAtoms::lang)) {
+            
+            
+            
+            parentAttrs->Remove(nsGkAtoms::language);
+          }
           
           attrs->RemoveIdentical(parentAttrs);
         }
