@@ -10,7 +10,6 @@
 
 
 
-
 add_task(async function test_loader_suppression_across_states() {
   await SpecialPowers.pushPrefEnv({
     set: [["browser.smartwindow.enabled", true]],
@@ -125,12 +124,6 @@ add_task(async function test_loader_suppression_across_states() {
       const actionCards = () =>
         chatContent.shadowRoot.querySelectorAll("ai-action-result");
       dispatch({
-        role: "loading",
-        convId: "c1",
-        isDecidingModel: true,
-        content: { body: "" },
-      });
-      dispatch({
         role: "user",
         convId: "c1",
         ordinal: 4,
@@ -139,15 +132,12 @@ add_task(async function test_loader_suppression_across_states() {
       setGenerating(true);
       await settle();
 
-      const card = actionCards()[1];
-      Assert.ok(card, "An action log shows while the model is picked");
+      Assert.ok(loader(), "The spinner shows while the model is picked");
       Assert.equal(
-        card.wrappedJSObject.labelL10nId,
-        "action-log-deciding-model",
-        "The action log says the model is being picked"
+        actionCards().length,
+        1,
+        "No action log shows while the model is picked"
       );
-      Assert.ok(card.hasAttribute("is-loading"), "The action log is loading");
-      Assert.ok(!loader(), "The action log replaces the spinner");
 
       dispatch({
         role: "tool",
@@ -162,11 +152,9 @@ add_task(async function test_loader_suppression_across_states() {
         },
       });
       await settle();
-      Assert.equal(
-        actionCards()[1],
-        card,
-        "The same action log shows the tool"
-      );
+      const card = actionCards()[1];
+      Assert.ok(card, "The tool's action log shows");
+      Assert.ok(!loader(), "The action log replaces the spinner");
       Assert.equal(
         card.wrappedJSObject.labelL10nId,
         "action-log-getting-open-tabs",
