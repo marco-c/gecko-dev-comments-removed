@@ -7,7 +7,6 @@
 #include "gfxPlatform.h"
 #include "mozilla/VsyncDispatcher.h"
 #include "mozilla/gfx/GPUProcessManager.h"
-#include "mozilla/layers/APZCTreeManagerChild.h"
 #include "mozilla/layers/APZChild.h"
 #include "mozilla/layers/CompositorBridgeChild.h"
 #include "mozilla/layers/GeckoContentController.h"
@@ -24,8 +23,8 @@ using namespace widget;
 
 RemoteCompositorSession::RemoteCompositorSession(
     nsIWidget* aWidget, CompositorBridgeChild* aChild,
-    CompositorWidgetDelegate* aWidgetDelegate,
-    RefPtr<APZCTreeManagerChild>&& aAPZ, const LayersId& aRootLayerTreeId)
+    CompositorWidgetDelegate* aWidgetDelegate, RefPtr<APZChild>&& aAPZ,
+    const LayersId& aRootLayerTreeId)
     : CompositorSession(aWidget, aWidgetDelegate, aChild, aRootLayerTreeId),
       mAPZ(std::move(aAPZ)) {
   GPUProcessManager::Get()->RegisterRemoteProcessSession(this);
@@ -61,9 +60,18 @@ void RemoteCompositorSession::SetContentController(
   MOZ_ASSERT(mAPZ);
 
   mContentController = aController;
-  auto apzChild = MakeRefPtr<APZChild>(aController);
-  mAPZ->SetAPZChild(apzChild);
-  mCompositorBridgeChild->SendPAPZConstructor(apzChild, LayersId{0});
+  mAPZ->SetController(aController);
+
+  
+  
+  
+  
+  if (!mCompositorBridgeChild->SendPAPZConstructor(mAPZ, LayersId{0})) {
+    
+    
+    
+    mAPZ->ReleaseController();
+  }
 }
 
 GeckoContentController* RemoteCompositorSession::GetContentController() {

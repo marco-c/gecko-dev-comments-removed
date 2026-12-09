@@ -7,6 +7,7 @@
 #include "InputData.h"  
 #include "mozilla/dom/BrowserChild.h"
 #include "mozilla/ipc/ProtocolUtils.h"
+#include "mozilla/layers/APZBridgeChild.h"
 #include "mozilla/layers/APZCCallbackHelper.h"
 #include "mozilla/layers/GeckoContentController.h"
 #include "nsXULAppAPI.h"
@@ -14,15 +15,16 @@
 namespace mozilla {
 namespace layers {
 
-APZChild::APZChild(RefPtr<GeckoContentController> aController)
-    : mController(aController) {
-  MOZ_RELEASE_ASSERT(mController);
-}
+APZChild::APZChild() = default;
 
 APZChild::~APZChild() {
   
   
   MOZ_ASSERT(NS_IsMainThread() || XRE_IsParentProcess());
+  ReleaseController();
+}
+
+void APZChild::ReleaseController() {
   if (mAPZTaskRunnable) {
     mAPZTaskRunnable->Revoke();
     mAPZTaskRunnable = nullptr;
@@ -31,6 +33,48 @@ APZChild::~APZChild() {
     mController->Destroy();
     mController = nullptr;
   }
+}
+
+void APZChild::ActorDestroy(ActorDestroyReason aWhy) {
+  
+  
+  
+  ReleaseController();
+}
+
+void APZChild::SetController(RefPtr<GeckoContentController> aController) {
+  MOZ_RELEASE_ASSERT(aController);
+  MOZ_RELEASE_ASSERT(!mController);
+  mController = std::move(aController);
+}
+
+void APZChild::SetCompositorSession(RemoteCompositorSession* aSession) {
+  if (mBridge) {
+    mBridge->SetCompositorSession(aSession);
+  }
+}
+
+void APZChild::SetBridge(RefPtr<APZBridgeChild>&& aBridge) {
+  
+  MOZ_RELEASE_ASSERT(XRE_IsParentProcess());
+  MOZ_RELEASE_ASSERT(!mBridge);
+
+  mBridge = std::move(aBridge);
+}
+
+void APZChild::Destroy() {
+  MOZ_RELEASE_ASSERT(NS_IsMainThread());
+  if (mBridge) {
+    mBridge->Destroy();
+    mBridge = nullptr;
+  }
+}
+
+RefPtr<APZBridge> APZChild::Bridge() {
+  MOZ_RELEASE_ASSERT(XRE_IsParentProcess());
+  MOZ_RELEASE_ASSERT(mBridge);
+
+  return mBridge;
 }
 
 void APZChild::ZoomToRect(const ScrollableLayerGuid& aGuid,

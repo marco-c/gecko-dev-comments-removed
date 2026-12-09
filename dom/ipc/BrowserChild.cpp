@@ -3277,7 +3277,8 @@ void BrowserChild::InitAPZState() {
   
   
   auto contentController = MakeRefPtr<ContentProcessController>(this);
-  auto apzChild = MakeRefPtr<APZChild>(contentController);
+  auto apzChild = MakeRefPtr<APZChild>();
+  apzChild->SetController(contentController);
   cbc->SendPAPZConstructor(apzChild, mLayersId);
 
   
