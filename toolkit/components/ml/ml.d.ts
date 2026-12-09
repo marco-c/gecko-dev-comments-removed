@@ -306,6 +306,9 @@ export interface MLPerfScenarioInvocationOptions {
 
   
   peakMemorySampleIntervalMs?: number;
+
+  
+  peakMemoryProcess?: string;
 }
 
 

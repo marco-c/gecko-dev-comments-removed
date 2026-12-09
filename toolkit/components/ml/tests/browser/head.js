@@ -330,7 +330,6 @@ async function setup({
       ["browser.ml.checkForMemory", false],
       ["browser.ml.queueWaitTimeout", 2],
       ["javascript.options.wasm_lazy_tiering", true],
-      ...hwInferencePrefs(),
       ...prefs,
     ],
   });
@@ -673,7 +672,6 @@ async function perfSetup({ disabled = false, prefs = [], backend } = {}) {
     ["browser.ml.modelCacheTimeout", 1000],
     ["browser.ml.checkForMemory", false],
     ["javascript.options.wasm_lazy_tiering", true],
-    ...hwInferencePrefs(),
     ...prefs,
   ];
 
@@ -773,38 +771,20 @@ async function perfSetup({ disabled = false, prefs = [], backend } = {}) {
 
 
 
-const LLAMA_HW_INFERENCE_ENV = "MOZ_ML_LLAMA_HWINFERENCE";
-const LLAMA_HW_INFERENCE_PREF = "browser.ml.llama.hwInference";
 
-function usesHWInferenceProcess() {
-  return (
-    Services.env.get(LLAMA_HW_INFERENCE_ENV) === "1" ||
-    Services.prefs.getBoolPref(LLAMA_HW_INFERENCE_PREF, false)
-  );
-}
 
-function hwInferencePrefs() {
-  return Services.env.get(LLAMA_HW_INFERENCE_ENV) === "1"
-    ? [[LLAMA_HW_INFERENCE_PREF, true]]
-    : [];
+
+
+function inferenceProcessName(backend) {
+  return backend === "llama.cpp" ? "hwInference" : "inference";
 }
 
 
 
 
 
-
-function hwInferenceSuffix() {
-  return usesHWInferenceProcess() ? "_hwinf" : "";
-}
-
-
-
-
-async function getTotalMemoryUsage() {
-  const procInfo = await getInferenceProcessInfo(
-    usesHWInferenceProcess() ? "hwInference" : "inference"
-  );
+async function getTotalMemoryUsage(backend) {
+  const procInfo = await getInferenceProcessInfo(inferenceProcessName(backend));
   return Math.round(procInfo.memory / ONE_MIB);
 }
 
@@ -895,7 +875,7 @@ async function runInference({
     }
     metrics = fetchMetrics(res.metrics?.runTimestamps || [], isFirstRun);
     metrics[`${isFirstRun ? COLD_START_PREFIX : ""}${TOTAL_MEMORY_USAGE}`] =
-      await getTotalMemoryUsage();
+      await getTotalMemoryUsage(pipelineOptions.backend);
 
     metrics[`${isFirstRun ? COLD_START_PREFIX : ""}${E2E_INIT_LATENCY}`] =
       e2eInitTime;
@@ -928,16 +908,15 @@ async function runInference({
 
 
 class PeakMemoryTracker {
-  constructor(interval = 500) {
+  constructor(interval = 500, backend) {
+    this._process = inferenceProcessName(backend);
     this._memory = 0;
     this._intervalId = null;
     this._interval = interval;
   }
 
   async collectPeakMemory() {
-    const procInfo = await getInferenceProcessInfo(
-      usesHWInferenceProcess() ? "hwInference" : "inference"
-    );
+    const procInfo = await getInferenceProcessInfo(this._process);
     if (procInfo.memory && procInfo.memory > this._memory) {
       this._memory = procInfo.memory;
     }
@@ -1140,7 +1119,10 @@ async function runMLPerfTestOnBackend({
   let nIterations = addColdStart ? iterations + 1 : iterations;
   for (let i = 0; i < nIterations; i++) {
     if (trackPeakMemory) {
-      tracker = new PeakMemoryTracker(peakMemoryInterval);
+      tracker = new PeakMemoryTracker(
+        peakMemoryInterval,
+        pipelineOptions.backend
+      );
       tracker.start();
     }
     const shouldAddColdStart = addColdStart && i === 0;
