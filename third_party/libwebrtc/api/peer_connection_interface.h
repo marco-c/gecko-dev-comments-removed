@@ -786,14 +786,17 @@ class RTC_EXPORT PeerConnectionInterface : public RefCountInterface {
   
   
   
-  PLAN_B_ONLY virtual scoped_refptr<StreamCollectionInterface>
-  local_streams() = 0;
+  PLAN_B_ONLY virtual scoped_refptr<StreamCollectionInterface> local_streams() {
+    return nullptr;
+  }
 
   
   
   
   PLAN_B_ONLY virtual scoped_refptr<StreamCollectionInterface>
-  remote_streams() = 0;
+  remote_streams() {
+    return nullptr;
+  }
 
   
   
@@ -807,7 +810,9 @@ class RTC_EXPORT PeerConnectionInterface : public RefCountInterface {
   
   
   
-  PLAN_B_ONLY virtual bool AddStream(MediaStreamInterface* stream) = 0;
+  PLAN_B_ONLY virtual bool AddStream(MediaStreamInterface* stream) {
+    return false;
+  }
 
   
   
@@ -815,7 +820,7 @@ class RTC_EXPORT PeerConnectionInterface : public RefCountInterface {
   
   
   
-  PLAN_B_ONLY virtual void RemoveStream(MediaStreamInterface* stream) = 0;
+  PLAN_B_ONLY virtual void RemoveStream(MediaStreamInterface* stream) {}
 
   
   

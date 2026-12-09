@@ -101,16 +101,6 @@ RTC_OBJC_EXPORT
     : (RTCSignalingState)stateChanged;
 
 
-- (void)peerConnection:(RTC_OBJC_TYPE(RTCPeerConnection) *)peerConnection
-          didAddStream:(RTC_OBJC_TYPE(RTCMediaStream) *)stream;
-
-
-
-
-- (void)peerConnection:(RTC_OBJC_TYPE(RTCPeerConnection) *)peerConnection
-       didRemoveStream:(RTC_OBJC_TYPE(RTCMediaStream) *)stream;
-
-
 - (void)peerConnectionShouldNegotiate:
     (RTC_OBJC_TYPE(RTCPeerConnection) *)peerConnection;
 
@@ -140,6 +130,16 @@ RTC_OBJC_EXPORT
 
 
 @optional
+
+- (void)peerConnection:(RTC_OBJC_TYPE(RTCPeerConnection) *)peerConnection
+          didAddStream:(RTC_OBJC_TYPE(RTCMediaStream) *)stream;
+
+
+
+
+- (void)peerConnection:(RTC_OBJC_TYPE(RTCPeerConnection) *)peerConnection
+       didRemoveStream:(RTC_OBJC_TYPE(RTCMediaStream) *)stream;
+
 
 
 - (void)peerConnection:(RTC_OBJC_TYPE(RTCPeerConnection) *)peerConnection
