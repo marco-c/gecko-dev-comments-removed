@@ -50,6 +50,25 @@ class ThrowingGetterProcessProcessor extends AudioWorkletProcessor {
 
 
 
+class ThrowingProcessProcessor extends AudioWorkletProcessor {
+  process(inputs, outputs) {
+    for (const channel of outputs[0]) {
+      channel.fill(1);
+    }
+    if (currentFrame > 0) {
+      throw new Error('process error');
+    }
+    return true;
+  }
+}
+
+
+
+
+
+
+
+
 class LateBoundProcessProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -70,4 +89,5 @@ registerProcessor('non-callable-data-process', NonCallableDataProcessProcessor);
 registerProcessor('non-callable-getter-process',
                   NonCallableGetterProcessProcessor);
 registerProcessor('throwing-getter-process', ThrowingGetterProcessProcessor);
+registerProcessor('throwing-process', ThrowingProcessProcessor);
 registerProcessor('late-bound-process', LateBoundProcessProcessor);
