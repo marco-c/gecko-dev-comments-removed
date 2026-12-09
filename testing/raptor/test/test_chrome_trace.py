@@ -13,9 +13,9 @@ from unittest.mock import patch
 import mozunit
 
 
-here = os.path.abspath(Path(__file__).parent)
+here = Path(__file__).absolute().parent
 
-raptor_dir = str(Path(here).parent / "raptor")
+raptor_dir = str(here.parent / "raptor")
 sys.path.insert(0, raptor_dir)
 
 from chrome_trace import ChromeTrace
@@ -29,7 +29,7 @@ def test_browsertime_trace_collection(mock_log_info, mock_log_critical):
     """
     result_dir = tempfile.mkdtemp()
     
-    with tarfile.open(Path(here, "chromeTraceTest.tar")) as f:
+    with tarfile.open(here / "chromeTraceTest.tar") as f:
         f.extractall(path=result_dir)
 
     

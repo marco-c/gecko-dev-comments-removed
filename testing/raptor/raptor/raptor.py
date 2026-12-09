@@ -12,7 +12,7 @@ from pathlib import Path
 import mozinfo
 
 
-here = os.path.abspath(Path(__file__).parent)
+here = str(Path(__file__).absolute().parent)
 
 try:
     from mozbuild.base import MozbuildObject
