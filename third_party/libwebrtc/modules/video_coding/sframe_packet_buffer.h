@@ -51,6 +51,9 @@ class SFramePacketBuffer {
     
     
     kBufferCleared,
+    
+    
+    kFrameDropped,
   };
 
   
@@ -89,7 +92,7 @@ class SFramePacketBuffer {
  private:
   
   
-  std::optional<AssembledFrame> FindFrame(int64_t seq_num);
+  std::variant<AssembledFrame, InsertResult> FindFrame(int64_t seq_num);
 
   
   std::optional<int64_t> FindFrameStart(int64_t seq_num);

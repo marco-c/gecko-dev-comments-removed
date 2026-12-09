@@ -447,7 +447,9 @@ TEST_F(SFramePacketBufferTest, InterleavedFramesAssembleIndependently) {
 TEST_F(SFramePacketBufferTest, FrameAfterDroppedFrameStillAssembles) {
   
   Insert(100, kStart, kNotEnd, 1000);
-  Insert(101, kNotStart, kEnd, 9999);  
+  EXPECT_EQ(
+      Insert(101, kNotStart, kEnd, 9999).status,  
+      SFramePacketBuffer::InsertResult::kFrameDropped);
 
   
   auto result = Insert(102, kStart, kEnd, 2000);
@@ -580,6 +582,7 @@ TEST_F(SFramePacketBufferTest, TBitMismatchInMiddlePacketDropsFrame) {
   auto result =
       Insert(102, kNotStart, kEnd, 1000, 96, SframeEncryptionLevel::kFrame);
   EXPECT_TRUE(result.packets.empty());
+  EXPECT_EQ(result.status, SFramePacketBuffer::InsertResult::kFrameDropped);
   
   auto r2 = Insert(100, kStart, kEnd, 5000);
   ASSERT_EQ(r2.packets.size(), 1u);
