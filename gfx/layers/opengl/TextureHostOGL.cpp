@@ -431,7 +431,9 @@ SurfaceTextureHost::SurfaceTextureHost(
   
   MOZ_ASSERT(!mSurfTex->IsSingleBuffer() || !mContinuousUpdate);
 
-  mSurfTex->IncrementUse();
+  if (!mSurfTex->IncrementUse()) {
+    mSurfTex = nullptr;
+  }
 }
 
 SurfaceTextureHost::~SurfaceTextureHost() {
