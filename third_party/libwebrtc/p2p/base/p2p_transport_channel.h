@@ -134,6 +134,7 @@ class RTC_EXPORT P2PTransportChannel : public IceTransportInternal,
   void AddRemoteCandidate(const Candidate& candidate) override;
   void RemoveRemoteCandidate(const Candidate& candidate) override;
   void RemoveAllRemoteCandidates() override;
+  void RestrictRemoteCandidateAddresses() override;
   
   
   
@@ -522,6 +523,9 @@ class RTC_EXPORT P2PTransportChannel : public IceTransportInternal,
 
   
   DtlsStunPiggybackCallbacks dtls_stun_piggyback_callbacks_;
+
+  bool restrict_remote_candidate_addresses_ RTC_GUARDED_BY(&network_thread_) =
+      false;
 };
 
 }  

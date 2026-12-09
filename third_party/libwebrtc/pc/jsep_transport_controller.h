@@ -284,6 +284,14 @@ class JsepTransportController final {
   void RemoveRemoteCandidate(const IceCandidate* absl_nonnull candidate);
 
   
+  
+  
+  
+  
+  
+  void RestrictRemoteCandidateAddresses();
+
+  
 
 
   
@@ -346,6 +354,9 @@ class JsepTransportController final {
   void RemoveRemoteCandidate_n(absl::string_view mid,
                                const Candidate& candidate)
       RTC_RUN_ON(network_thread_);
+
+  
+  void RestrictRemoteCandidateAddresses_n() RTC_RUN_ON(network_thread_);
 
   
   RTCError RollbackTransports_n() RTC_RUN_ON(network_thread_);
@@ -439,10 +450,10 @@ class JsepTransportController final {
 
   std::unique_ptr<DtlsTransportInternal> CreateDtlsTransport(
       const ContentInfo& content_info,
-      bool rtcp);
+      bool rtcp) RTC_RUN_ON(network_thread_);
   scoped_refptr<IceTransportInterface> CreateIceTransport(
       absl::string_view transport_name,
-      bool rtcp);
+      bool rtcp) RTC_RUN_ON(network_thread_);
   std::unique_ptr<RtpTransport> CreateUnencryptedRtpTransport(
       absl::string_view transport_name,
       std::unique_ptr<PacketTransportInternal> rtp_packet_transport,
@@ -527,6 +538,8 @@ class JsepTransportController final {
   const Config config_;
 
   bool ice_role_initialized_ RTC_GUARDED_BY(network_thread_) = false;
+  bool restrict_remote_candidate_addresses_ RTC_GUARDED_BY(network_thread_) =
+      false;
 
   IceConfig ice_config_;
   IceRole ice_role_ = ICEROLE_CONTROLLING;

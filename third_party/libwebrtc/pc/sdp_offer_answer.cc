@@ -30,7 +30,6 @@
 #include "absl/memory/memory.h"
 #include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/str_split.h"
 #include "absl/strings/string_view.h"
 #include "api/audio_options.h"
 #include "api/candidate.h"
@@ -1184,21 +1183,6 @@ bool ContentHasHeaderExtension(const ContentInfo& content_info,
     }
   }
   return false;
-}
-
-
-
-
-
-bool WildcardHostPrefixMatch(absl::string_view host,
-                             absl::string_view wildcard_host) {
-  for (size_t i = 0; i < std::min(host.size(), wildcard_host.size()); ++i) {
-    if (host[i] == wildcard_host[i]) {
-      continue;
-    }
-    return wildcard_host[i] == '*';
-  }
-  return host.size() == wildcard_host.size();
 }
 
 #if RTC_DCHECK_IS_ON
@@ -3198,12 +3182,10 @@ void SdpOfferAnswerHandler::DoSetLocalDescription(
     
     const SessionDescriptionInterface* ufrag_reference_desc =
         last_created_desc ? last_created_desc : local_description();
+    bool has_ufrag_munging = false;
     if (!reject_with_error &&
         HasUfragSdpMunging(desc.get(), ufrag_reference_desc)) {
-      
-      
-      has_sdp_munged_ufrag_ = true;
-
+      has_ufrag_munging = true;
       if (pc_->trials().IsEnabled("WebRTC-NoSdpMangleUfrag")) {
         RTC_LOG(LS_ERROR) << "Rejecting SDP because of ufrag modification";
         reject_with_error = true;
@@ -3228,6 +3210,12 @@ void SdpOfferAnswerHandler::DoSetLocalDescription(
       TraceSetLocalDescriptionComplete(error);
       observer->OnSetLocalDescriptionComplete(std::move(error));
       return;
+    }
+    if (has_ufrag_munging) {
+      
+      
+      has_sdp_munged_ufrag_ = true;
+      transport_controller_s()->RestrictRemoteCandidateAddresses();
     }
     if (sdp_munging_type != kNoModification) {
       RTC_HISTOGRAM_ENUMERATION_SPARSE(
@@ -6347,38 +6335,13 @@ bool SdpOfferAnswerHandler::ReadyToUseRemoteCandidate(
     return false;
   }
 
-  if (has_sdp_munged_ufrag_) {
-    
-    
-    
-    
-    constexpr absl::string_view kDefaultRestrictedAddresses =
-        "127.0.0.1:12580|127.0.0.1:12581|127.0.0.1:12582|127.0.0.1:12583|"
-        "127.0.0.1:12584|127.0.0.1:12585";
-    const std::string field_trial_restricted_addresses =
-        pc_->trials().Lookup("WebRTC-NoSdpMangleUfragRestrictedAddresses");
-    const absl::string_view restricted_addresses =
-        field_trial_restricted_addresses.empty()
-            ? kDefaultRestrictedAddresses
-            : absl::string_view(field_trial_restricted_addresses);
-    const std::string port = candidate->candidate().address().PortAsString();
-    const std::string host = candidate->candidate().address().HostAsURIString();
-    const std::vector<absl::string_view> restricted_address_list =
-        absl::StrSplit(restricted_addresses, '|');
-    bool allowed = true;
-    for (const absl::string_view restricted_address : restricted_address_list) {
-      const std::pair<absl::string_view, absl::string_view> address =
-          absl::StrSplit(restricted_address, ':');
-      if ((address.second == port || address.second == "*") &&
-          WildcardHostPrefixMatch(host, address.first)) {
-        RTC_LOG(LS_ERROR) << "ReadyToUseRemoteCandidate: Candidate not valid "
-                             "because of SDP munging.";
-        *valid = false;
-        allowed = false;
-        break;
-      }
-    }
-    return allowed;
+  if (has_sdp_munged_ufrag_ &&
+      IsRestrictedRemoteCandidateAddress(candidate->candidate().address(),
+                                         pc_->trials())) {
+    RTC_LOG(LS_ERROR) << "ReadyToUseRemoteCandidate: Candidate not valid "
+                         "because of SDP munging.";
+    *valid = false;
+    return false;
   }
   return true;
 }
