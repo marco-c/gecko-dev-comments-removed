@@ -219,6 +219,10 @@ class DataTransfer final : public nsISupports, public nsWrapperCache {
   bool HasType(const nsAString& aType) const;
   bool HasFile() const;
 
+  
+  
+  bool ShouldExposeMozFileTypeForCompat() const;
+
   void GetData(const nsAString& aFormat, nsAString& aData,
                nsIPrincipal& aSubjectPrincipal, ErrorResult& aRv) const;
 
