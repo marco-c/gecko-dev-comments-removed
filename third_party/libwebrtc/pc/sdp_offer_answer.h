@@ -81,6 +81,11 @@ class ScopedOperationsBatcher;
 
 
 
+
+
+
+
+
 class SdpOfferAnswerHandler : public SdpStateProvider {
  public:
   ~SdpOfferAnswerHandler() override;
@@ -113,7 +118,8 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
   const VideoOptions& video_options() const { return video_options_; }
 
   
-  void Close();
+  
+  bool Close();
 
   
   void PrepareForShutdown();
@@ -187,7 +193,7 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
   
   
   
-  void UpdateNegotiationNeeded();
+  bool UpdateNegotiationNeeded();
   void AllocateSctpSids();
   
   
@@ -288,14 +294,14 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
       RTC_RUN_ON(signaling_thread());
 
   
-  void ApplyRemoteDescriptionUpdateTransceiverState(SdpType sdp_type);
+  bool ApplyRemoteDescriptionUpdateTransceiverState(SdpType sdp_type);
 
   
   
   void UpdateSenderSsrcsFromLocalDescription() RTC_RUN_ON(signaling_thread());
 
   
-  PLAN_B_ONLY void PlanBUpdateSendersAndReceivers(
+  PLAN_B_ONLY bool PlanBUpdateSendersAndReceivers(
       const ContentInfo* audio_content,
       const AudioContentDescription* audio_desc,
       const ContentInfo* video_content,
@@ -336,7 +342,7 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
                               std::vector<IceParameters> credentials);
 
   
-  void ChangeSignalingState(
+  bool ChangeSignalingState(
       PeerConnectionInterface::SignalingState signaling_state);
 
   RTCError UpdateSessionState(
@@ -376,7 +382,10 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
       std::vector<scoped_refptr<MediaStreamInterface>>* removed_streams);
 
   bool CheckIfNegotiationIsNeeded();
-  void GenerateNegotiationNeededEvent();
+  
+  
+  bool FireNegotiationNeeded();
+  bool GenerateNegotiationNeededEvent();
   
   RTCError ValidateSessionDescription(
       const SessionDescriptionInterface* sdesc,
@@ -513,7 +522,7 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
 
   
   
-  PLAN_B_ONLY void RemoveSenders(webrtc::MediaType media_type);
+  PLAN_B_ONLY bool RemoveSenders(webrtc::MediaType media_type);
 
   
   
@@ -529,7 +538,7 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
   
   
   
-  PLAN_B_ONLY void UpdateRemoteSendersListPlanB(
+  PLAN_B_ONLY bool UpdateRemoteSendersListPlanB(
       const std::vector<StreamParams>& streams,
       bool default_track_needed,
       webrtc::MediaType media_type,
@@ -555,7 +564,7 @@ class SdpOfferAnswerHandler : public SdpStateProvider {
   
   
   
-  void UpdateEndedRemoteMediaStreams();
+  bool UpdateEndedRemoteMediaStreams();
 
   
   

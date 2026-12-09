@@ -361,7 +361,11 @@ class RtpTransceiver : public RtpTransceiverInterface {
   
   
   
-  ScopedOperationsBatcher::BatchTaskWithFinalizer StopStandardAsync();
+  
+  
+  
+  [[nodiscard]] absl_nonnull absl::AnyInvocable<void() &&>
+  GetStopSendingAndReceiving();
 
   
   MediaType media_type() const override;
@@ -493,11 +497,6 @@ class RtpTransceiver : public RtpTransceiverInterface {
   void ClearRtpTransportState() RTC_RUN_ON(context()->network_thread());
   void SetRtpTransportState(RtpTransportInternal* transport)
       RTC_RUN_ON(context()->network_thread());
-
-  
-  
-  [[nodiscard]] absl_nonnull absl::AnyInvocable<void() &&>
-  GetStopSendingAndReceiving();
 
   void SetMediaChannels(MediaSendChannelInterface* send,
                         MediaReceiveChannelInterface* receive)

@@ -102,11 +102,15 @@ class PeerConnectionSdpMethods {
   virtual const PeerConnectionTracerInterface* tracer() const = 0;
   
   
-  virtual void RunWithObserver(
+  
+  
+  virtual bool RunWithObserver(
       absl::AnyInvocable<void(webrtc::PeerConnectionObserver*) &&>) = 0;
   virtual PeerConnectionInterface::IceConnectionState
   ice_connection_state_internal() = 0;
-  virtual void SetIceConnectionState(
+  
+  
+  virtual bool SetIceConnectionState(
       PeerConnectionInterface::IceConnectionState new_state) = 0;
   virtual void NoteUsageEvent(UsageEvent event) = 0;
   virtual bool IsClosed() const = 0;

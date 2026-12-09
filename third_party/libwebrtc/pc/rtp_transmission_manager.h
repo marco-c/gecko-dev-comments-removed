@@ -79,13 +79,19 @@ struct RtpSenderInfo {
 
 class RtpTransmissionManager : public RtpSenderBase::SetStreamsObserver {
  public:
+  
+  
+  
+  using RunWithObserverFunction = absl::AnyInvocable<bool(
+      absl::AnyInvocable<void(PeerConnectionObserver*) &&>)>;  
+
   RtpTransmissionManager(const Environment& env,
                          Call* call,
                          bool is_unified_plan,
                          ConnectionContext* context,
                          CodecLookupHelper* codec_lookup_helper,
                          UsagePattern* usage_pattern,
-                         PeerConnectionObserver* observer,
+                         RunWithObserverFunction run_with_observer,
                          LegacyStatsCollectorInterface* legacy_stats,
                          absl::AnyInvocable<void()> on_negotiation_needed);
 
@@ -144,14 +150,14 @@ class RtpTransmissionManager : public RtpSenderBase::SetStreamsObserver {
   
   
   
-  PLAN_B_ONLY void OnRemoteSenderAddedPlanB(const RtpSenderInfo& sender_info,
+  PLAN_B_ONLY bool OnRemoteSenderAddedPlanB(const RtpSenderInfo& sender_info,
                                             MediaStreamInterface* stream,
                                             MediaType media_type);
 
   
   
   
-  PLAN_B_ONLY void OnRemoteSenderRemovedPlanB(const RtpSenderInfo& sender_info,
+  PLAN_B_ONLY bool OnRemoteSenderRemovedPlanB(const RtpSenderInfo& sender_info,
                                               MediaStreamInterface* stream,
                                               MediaType media_type);
 
@@ -232,18 +238,18 @@ class RtpTransmissionManager : public RtpSenderBase::SetStreamsObserver {
       const std::vector<RtpEncodingParameters>* init_send_encodings);
 
   
-  PLAN_B_ONLY void CreateAudioReceiverPlanB(
+  PLAN_B_ONLY bool CreateAudioReceiverPlanB(
       MediaStreamInterface* stream,
       const RtpSenderInfo& remote_sender_info) RTC_RUN_ON(signaling_thread());
 
   
-  PLAN_B_ONLY void CreateVideoReceiverPlanB(
+  PLAN_B_ONLY bool CreateVideoReceiverPlanB(
       MediaStreamInterface* stream,
       const RtpSenderInfo& remote_sender_info) RTC_RUN_ON(signaling_thread());
   PLAN_B_ONLY scoped_refptr<RtpReceiverInterface> RemoveAndStopReceiver(
       const RtpSenderInfo& remote_sender_info) RTC_RUN_ON(signaling_thread());
 
-  void RunWithObserver(
+  bool RunWithObserver(
       absl::AnyInvocable<void(PeerConnectionObserver*) &&>);  
   void OnNegotiationNeeded();
 
@@ -272,7 +278,7 @@ class RtpTransmissionManager : public RtpSenderBase::SetStreamsObserver {
   ConnectionContext* context_;
   CodecLookupHelper* codec_lookup_helper_;
   UsagePattern* usage_pattern_;
-  PeerConnectionObserver* observer_;
+  RunWithObserverFunction run_with_observer_;
   LegacyStatsCollectorInterface* const legacy_stats_;
   absl::AnyInvocable<void()> on_negotiation_needed_;
   WeakPtrFactory<RtpTransmissionManager> weak_ptr_factory_

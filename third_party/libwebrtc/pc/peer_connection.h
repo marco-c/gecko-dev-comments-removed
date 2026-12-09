@@ -326,7 +326,7 @@ class PeerConnection : public PeerConnectionInternal,
   
   void NoteDataAddedEvent() override { NoteUsageEvent(UsageEvent::DATA_ADDED); }
 
-  void RunWithObserver(
+  bool RunWithObserver(
       absl::AnyInvocable<void(webrtc::PeerConnectionObserver*) &&>) override
       RTC_RUN_ON(signaling_thread());
 
@@ -399,7 +399,7 @@ class PeerConnection : public PeerConnectionInternal,
   const PeerConnectionFactoryInterface::Options* options() const override {
     return &options_;
   }
-  void SetIceConnectionState(IceConnectionState new_state) override;
+  bool SetIceConnectionState(IceConnectionState new_state) override;
   void NoteUsageEvent(UsageEvent event) override;
 
   
@@ -508,6 +508,14 @@ class PeerConnection : public PeerConnectionInternal,
                           const std::vector<RelayServerConfig>& turn_servers);
   ScopedOperationsBatcher::BatchTaskWithFinalizer
   MakeCloseOnNetworkThreadTask();
+  
+  
+  
+  void CompleteClose() RTC_RUN_ON(signaling_thread());
+  
+  
+  void StopTransceivers(ScopedOperationsBatcher& worker_tasks)
+      RTC_RUN_ON(signaling_thread());
   JsepTransportController* InitializeTransportController_n(
       std::unique_ptr<JsepTransportController> controller,
       const RTCConfiguration& configuration) RTC_RUN_ON(network_thread());
@@ -527,7 +535,8 @@ class PeerConnection : public PeerConnectionInternal,
   void OnIceGatheringChange(IceGatheringState new_state)
       RTC_RUN_ON(signaling_thread());
   
-  void OnIceCandidate(std::unique_ptr<IceCandidate> candidate)
+  
+  bool OnIceCandidate(std::unique_ptr<IceCandidate> candidate)
       RTC_RUN_ON(signaling_thread());
   
   void OnIceCandidateError(const std::string& address,
@@ -655,6 +664,8 @@ class PeerConnection : public PeerConnectionInternal,
   const PeerConnectionFactoryInterface::Options options_;
   PeerConnectionObserver* observer_ RTC_GUARDED_BY(signaling_thread()) =
       nullptr;
+  
+  bool close_completion_started_ RTC_GUARDED_BY(signaling_thread()) = false;
 
   const bool is_unified_plan_;
   const bool dtls_enabled_;
