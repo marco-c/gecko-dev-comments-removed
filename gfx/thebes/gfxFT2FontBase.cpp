@@ -555,10 +555,23 @@ void gfxFT2FontBase::FinishInitFontMetrics() {
 uint32_t gfxFT2FontBase::GetGlyph(uint32_t unicode,
                                   uint32_t variation_selector) {
   if (variation_selector) {
-    uint32_t id =
-        gfxFT2LockedFace(this).GetUVSGlyph(unicode, variation_selector);
-    if (id) {
-      return id;
+    bool checkedSkrifa = false;
+#ifdef MOZ_FONTATIONS
+    if (const SkrifaFontRef* font = mFontEntry->GetSkrifaFont()) {
+      checkedSkrifa = true;
+      const uint32_t id =
+          skrifa_font_get_glyph_variant(font, unicode, variation_selector);
+      if (id) {
+        return id;
+      }
+    }
+#endif
+    if (!checkedSkrifa) {
+      const uint32_t id =
+          gfxFT2LockedFace(this).GetUVSGlyph(unicode, variation_selector);
+      if (id) {
+        return id;
+      }
     }
     unicode = gfxFontUtils::GetUVSFallback(unicode, variation_selector);
     if (unicode) {
@@ -570,8 +583,7 @@ uint32_t gfxFT2FontBase::GetGlyph(uint32_t unicode,
   return GetGlyph(unicode);
 }
 
-bool gfxFT2FontBase::ShouldRoundXOffset(cairo_t* aCairo) const {
-  
+bool gfxFT2FontBase::ShouldRoundXOffset() const {
   
   
   
@@ -583,7 +595,7 @@ bool gfxFT2FontBase::ShouldRoundXOffset(cairo_t* aCairo) const {
   return MOZ_UNLIKELY(
              StaticPrefs::
                  gfx_text_subpixel_position_force_disabled_AtStartup()) ||
-         aCairo != nullptr || !mFTFace || !FT_IS_SCALABLE(mFTFace->GetFace()) ||
+         !mFTFace || !FT_IS_SCALABLE(mFTFace->GetFace()) ||
          (mFTLoadFlags & FT_LOAD_MONOCHROME) ||
          !((mFTLoadFlags & FT_LOAD_NO_HINTING) ||
            FT_LOAD_TARGET_MODE(mFTLoadFlags) == FT_RENDER_MODE_LIGHT ||
@@ -638,7 +650,7 @@ bool gfxFT2FontBase::GetFTGlyphExtents(uint16_t aGID, int32_t* aAdvance,
   }
 
   
-  bool roundX = ShouldRoundXOffset(nullptr);
+  bool roundX = ShouldRoundXOffset();
 
   
   

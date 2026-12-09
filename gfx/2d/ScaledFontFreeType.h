@@ -2,10 +2,11 @@
 
 
 
-#ifndef MOZILLA_GFX_SCALEDFONTCAIRO_H_
-#define MOZILLA_GFX_SCALEDFONTCAIRO_H_
+#ifndef MOZILLA_GFX_SCALEDFONTFREETYPE_H_
+#define MOZILLA_GFX_SCALEDFONTFREETYPE_H_
 
-#include <cairo-ft.h>
+#include <ft2build.h>
+#include FT_FREETYPE_H
 
 #include "ScaledFontBase.h"
 
@@ -45,9 +46,6 @@ class ScaledFontFreeType : public ScaledFontBase {
   bool HasVariationSettings() override;
 
  protected:
-  cairo_font_face_t* CreateCairoFontFace(
-      cairo_font_options_t* aFontOptions) override;
-
  private:
   friend UnscaledFontFreeType;
 
