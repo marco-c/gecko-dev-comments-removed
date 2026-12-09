@@ -161,6 +161,10 @@ class MOZ_STACK_CLASS CForEmitter {
   
   [[nodiscard]] bool emitInit(const mozilla::Maybe<uint32_t>& initPos);
   [[nodiscard]] bool emitCond(const mozilla::Maybe<uint32_t>& condPos);
+
+  
+  JumpList* condFalseJumps();
+
   [[nodiscard]] bool emitBody(Cond cond);
   [[nodiscard]] bool emitUpdate(Update update,
                                 const mozilla::Maybe<uint32_t>& updatePos);

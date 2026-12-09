@@ -54,6 +54,10 @@ class MOZ_STACK_CLASS DoWhileEmitter {
     End
   };
   State state_ = State::Start;
+
+  
+  
+  BytecodeOffset lastBreakBeforeCond_;
 #endif
 
  public:
@@ -69,6 +73,11 @@ class MOZ_STACK_CLASS DoWhileEmitter {
   
   [[nodiscard]] bool emitBody(uint32_t doPos, uint32_t bodyPos);
   [[nodiscard]] bool emitCond();
+
+  
+  
+  JumpList* condFalseJumps();
+
   [[nodiscard]] bool emitEnd();
 };
 

@@ -55,7 +55,9 @@ class MOZ_STACK_CLASS BranchEmitterBase {
   
   int32_t thenDepth_ = 0;
 
-  enum class ConditionKind { Positive, Negative };
+  
+  
+  enum class ConditionKind { Positive, Negative, Emitted };
   LexicalKind lexicalKind_;
 
   mozilla::Maybe<TDZCheckCache> tdzCache_;
@@ -87,6 +89,14 @@ class MOZ_STACK_CLASS BranchEmitterBase {
   int32_t popped() const { return -pushed_; }
 #endif
 };
+
+
+
+
+
+
+
+
 
 
 
@@ -212,6 +222,10 @@ class MOZ_STACK_CLASS IfEmitter : public BranchEmitterBase {
   
   [[nodiscard]] bool emitIf(const mozilla::Maybe<uint32_t>& ifPos);
 
+  
+  
+  JumpList* condFalseJumps();
+
   [[nodiscard]] bool emitThen(
       ConditionKind conditionKind = ConditionKind::Positive);
   [[nodiscard]] bool emitThenElse(
@@ -301,8 +315,11 @@ class MOZ_STACK_CLASS CondEmitter : public BranchEmitterBase {
   explicit CondEmitter(BytecodeEmitter* bce);
 
   [[nodiscard]] bool emitCond();
-  [[nodiscard]] bool emitThenElse(
-      ConditionKind conditionKind = ConditionKind::Positive);
+
+  
+  JumpList* condFalseJumps();
+
+  [[nodiscard]] bool emitThenElse();
   [[nodiscard]] bool emitElse();
   [[nodiscard]] bool emitEnd();
 };

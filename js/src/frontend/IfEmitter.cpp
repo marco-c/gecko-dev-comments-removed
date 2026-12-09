@@ -28,11 +28,17 @@ bool BranchEmitterBase::emitThenInternal(ConditionKind conditionKind) {
     tdzCache_.reset();
   }
 
-  
-  JSOp op = conditionKind == ConditionKind::Positive ? JSOp::JumpIfFalse
-                                                     : JSOp::JumpIfTrue;
-  if (!bce_->emitJump(op, &jumpAroundThen_)) {
-    return false;
+  if (conditionKind == ConditionKind::Emitted) {
+    
+    MOZ_ASSERT(jumpAroundThen_.offset.valid());
+  } else {
+    
+    MOZ_ASSERT(!jumpAroundThen_.offset.valid());
+    JSOp op = conditionKind == ConditionKind::Positive ? JSOp::JumpIfFalse
+                                                       : JSOp::JumpIfTrue;
+    if (!bce_->emitJump(op, &jumpAroundThen_)) {
+      return false;
+    }
   }
 
   
@@ -133,6 +139,11 @@ bool IfEmitter::emitIf(const Maybe<uint32_t>& ifPos) {
   state_ = State::If;
 #endif
   return true;
+}
+
+JumpList* IfEmitter::condFalseJumps() {
+  MOZ_ASSERT(state_ == State::If || state_ == State::ElseIf);
+  return &jumpAroundThen_;
 }
 
 bool IfEmitter::emitThen(
@@ -244,10 +255,14 @@ bool CondEmitter::emitCond() {
   return true;
 }
 
-bool CondEmitter::emitThenElse(
-    ConditionKind conditionKind ) {
+JumpList* CondEmitter::condFalseJumps() {
   MOZ_ASSERT(state_ == State::Cond);
-  if (!emitThenInternal(conditionKind)) {
+  return &jumpAroundThen_;
+}
+
+bool CondEmitter::emitThenElse() {
+  MOZ_ASSERT(state_ == State::Cond);
+  if (!emitThenInternal(ConditionKind::Emitted)) {
     return false;
   }
 

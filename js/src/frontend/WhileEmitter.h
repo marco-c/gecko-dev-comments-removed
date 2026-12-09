@@ -79,9 +79,23 @@ class MOZ_STACK_CLASS WhileEmitter {
   
   [[nodiscard]] bool emitCond(uint32_t whilePos, uint32_t condPos,
                               uint32_t endPos);
+
+  
+  JumpList* condFalseJumps();
+
   [[nodiscard]] bool emitBody();
   [[nodiscard]] bool emitEnd();
 };
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -89,6 +103,9 @@ class MOZ_STACK_CLASS InternalWhileEmitter : public WhileEmitter {
  public:
   explicit InternalWhileEmitter(BytecodeEmitter* bce) : WhileEmitter(bce) {}
   [[nodiscard]] bool emitCond();
+
+  
+  [[nodiscard]] bool emitBody();
 };
 
 } 
