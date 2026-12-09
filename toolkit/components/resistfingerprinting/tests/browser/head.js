@@ -132,6 +132,7 @@ function runFunctionInWorker(browser, fn) {
 
 
 
+
 function runFunctionInServiceWorker(browser, fn) {
   return SpecialPowers.spawn(browser, [fn.toString()], async callback => {
     
@@ -155,6 +156,40 @@ function runFunctionInServiceWorker(browser, fn) {
       });
     });
   });
+}
+
+
+
+
+
+
+
+
+
+function registerTesterServiceWorker(browser) {
+  return SpecialPowers.spawn(browser, [], async () => {
+    await content.navigator.serviceWorker.register("serviceWorkerTester.js", {
+      scope: content.location.pathname,
+    });
+    await content.navigator.serviceWorker.ready;
+  });
+}
+
+
+
+
+
+
+
+
+
+
+
+
+function runFunctionInWindow(browser, fn) {
+  return SpecialPowers.spawn(browser, [fn.toString()], async fnStr =>
+    content.eval(`(${fnStr})`)()
+  );
 }
 
 
