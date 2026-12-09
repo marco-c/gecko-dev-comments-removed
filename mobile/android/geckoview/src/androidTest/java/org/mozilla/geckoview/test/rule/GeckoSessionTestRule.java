@@ -7,6 +7,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.junit.Assert.fail;
 
+import android.annotation.SuppressLint;
 import android.app.Instrumentation;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -2318,6 +2319,8 @@ public class GeckoSessionTestRule implements TestRule {
     }
 
     
+    
+    @SuppressLint("InlinedApi")
     @SuppressWarnings("deprecation")
     private void addMockLocationProvider() {
       
@@ -2404,6 +2407,8 @@ public class GeckoSessionTestRule implements TestRule {
 
 
 
+    
+    @SuppressLint("DiscouragedApi")
     public void postLocation() {
       if (!isActiveTestProvider) {
         throw new IllegalStateException("The mock test provider is not active.");

@@ -4,6 +4,7 @@
 
 package mozilla.components.support.ktx.kotlin
 
+import android.annotation.SuppressLint
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.Calendar
 import java.util.Calendar.MILLISECOND
@@ -497,6 +498,8 @@ class StringTest {
     }
 
     @Test
+    // Fake credentials in a URL the test sanitizes.
+    @SuppressLint("AuthLeak")
     fun `url username and password fields should not be displayed`() {
         // See https://url.spec.whatwg.org/#url-rendering-simplification
         // See
@@ -528,6 +531,8 @@ class StringTest {
     }
 
     @Test
+    // Fake credentials in a URL the test sanitizes.
+    @SuppressLint("AuthLeak")
     fun `encoded userinfo should still be considered userinfo`() {
         "https://user:password%40really.evil.domain%2F@mail.google.com" shortenedShouldBecome "mail.google.com"
     }
@@ -795,6 +800,19 @@ class StringTest {
         assertEquals("ready", "Ready".toSnakeCase())
         assertEquals("a_b_test", "ABTest".toSnakeCase())
         assertEquals("", "".toSnakeCase())
+    }
+
+    @Test
+    fun `toWellFormed only replaces unpaired surrogates`() {
+        val valid = "abc \uD83D\uDE00 def"
+        assertSame(valid, valid.toWellFormed())
+        assertEquals("", "".toWellFormed())
+        assertEquals("\uFFFD", "\uD83D".toWellFormed())
+        assertEquals("\uFFFD", "\uDE00".toWellFormed())
+        assertEquals("a\uFFFDb", "a\uD83Db".toWellFormed())
+        assertEquals("\uFFFD\uFFFD", "\uDE00\uD83D".toWellFormed())
+        assertEquals("\uFFFD\uD83D\uDE00", "\uD83D\uD83D\uDE00".toWellFormed())
+        assertEquals("\uD83D\uDE00\uFFFD", "\uD83D\uDE00\uDE00".toWellFormed())
     }
 
     private infix fun String.shortenedShouldBecome(expect: String) {
