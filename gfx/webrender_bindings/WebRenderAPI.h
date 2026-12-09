@@ -354,6 +354,9 @@ class WebRenderAPI final {
   layers::RemoteTextureInfoList* GetPendingRemoteTextureInfoList();
   layers::AsyncImagePipelineOps* GetPendingAsyncImagePipelineOps(
       TransactionBuilder& aTxn);
+  
+  
+  bool HasPendingAsyncImageWork() const;
 
   void FlushPendingWrTransactionEventsWithoutWait();
   void FlushPendingWrTransactionEventsWithWait();
@@ -599,6 +602,12 @@ struct MOZ_STACK_CLASS StackingContextParams : public WrStackingContextParams {
   
   
   bool mAnimated = false;
+  
+  
+  bool mIsFrameTransform = false;
+  
+  
+  bool mIsAsyncZoom = false;
 };
 
 
@@ -674,6 +683,17 @@ class DisplayListBuilder final {
                               const wr::LayoutRect& aRect,
                               wr::FillRule aFillRule);
 
+  
+  wr::WrSpatialId DefineStickyFrame(wr::WrSpatialId aParentSpatialId,
+                                    const wr::LayoutRect& aContentRect,
+                                    const float* aTopMargin,
+                                    const float* aRightMargin,
+                                    const float* aBottomMargin,
+                                    const float* aLeftMargin,
+                                    const StickyOffsetBounds& aVerticalBounds,
+                                    const StickyOffsetBounds& aHorizontalBounds,
+                                    const wr::LayoutVector2D& aAppliedOffset,
+                                    const WrAnimationProperty* aAnimation);
   wr::WrSpatialId DefineStickyFrame(const ActiveScrolledRoot* aStickyAsr,
                                     Maybe<wr::WrSpatialId> aParentSpatialId,
                                     const wr::LayoutRect& aContentRect,

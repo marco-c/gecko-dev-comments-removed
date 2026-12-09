@@ -19,6 +19,7 @@ class nsIFrame;
 
 namespace mozilla {
 
+class ScrollContainerFrame;
 class nsDisplayItem;
 class nsDisplayListBuilder;
 class EffectSet;
@@ -36,10 +37,24 @@ namespace layers {
 
 class Animation;
 class CompositorAnimations;
+class RenderRootStateManager;
 class Layer;
 class WebRenderLayerManager;
 struct CompositorAnimationData;
 struct PropertyAnimationGroup;
+
+
+
+struct PartialPrerenderParams {
+  
+  nsRect mPrerenderRect;
+  
+  const ScrollContainerFrame* mNearestScrollFrame = nullptr;
+  ScrollableLayerGuid::ViewID mNearestScrollViewId =
+      ScrollableLayerGuid::NULL_SCROLL_ID;
+  
+  LayoutDevicePoint mPosition;
+};
 
 class AnimationInfo final {
   typedef nsTArray<Animation> AnimationArray;
@@ -74,6 +89,11 @@ class AnimationInfo final {
   void ClearAnimations();
   void ClearAnimationsForNextTransaction();
   uint64_t GetCompositorAnimationsId() { return mCompositorAnimationsId; }
+
+  
+  
+  
+  uint64_t SendToCompositor(RenderRootStateManager* aManager);
   
   
   AnimationArray& GetAnimations() { return mAnimations; }
@@ -113,11 +133,27 @@ class AnimationInfo final {
       DisplayItemType aType, WebRenderLayerManager* aLayerManager,
       const Maybe<LayoutDevicePoint>& aPosition = Nothing());
 
+  
+  
+  
+  
+  
+  void AddAnimationsForFrame(nsIFrame* aFrame, DisplayItemType aType,
+                             FunctionRef<bool()> aCanUseAsyncAnimations,
+                             WebRenderLayerManager* aLayerManager,
+                             const PartialPrerenderParams* aPartialPrerender);
+
  private:
   enum class Send {
     NextTransaction,
     Immediate,
   };
+  void AddAnimations(nsIFrame* aFrame, nsDisplayItem* aItem,
+                     DisplayItemType aType, Send aSendFlag,
+                     FunctionRef<bool()> aCanUseAsyncAnimations,
+                     WebRenderLayerManager* aLayerManager,
+                     const Maybe<LayoutDevicePoint>& aPosition,
+                     const PartialPrerenderParams* aPartialPrerender);
   void AddAnimationForProperty(nsIFrame* aFrame,
                                const AnimationProperty& aProperty,
                                dom::Animation* aAnimation,

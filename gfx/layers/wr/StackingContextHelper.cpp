@@ -4,6 +4,8 @@
 
 #include "mozilla/layers/StackingContextHelper.h"
 
+#include <cmath>
+
 #include "ActiveLayerTracker.h"
 #include "UnitTransforms.h"
 #include "mozilla/PresShell.h"
@@ -39,8 +41,7 @@ static nsSize ComputeDesiredDisplaySizeForAnimation(nsIFrame* aContainerFrame) {
 }
 
 
-MatrixScales ChooseScale(nsIFrame* aContainerFrame,
-                         nsDisplayItem* aContainerItem,
+MatrixScales ChooseScale(nsIFrame* aContainerFrame, bool aIsFrameTransform,
                          const nsRect& aVisibleRect, float aXScale,
                          float aYScale, const Matrix& aTransform2d,
                          bool aCanDraw2D, bool* aOutDegenerate) {
@@ -51,8 +52,7 @@ MatrixScales ChooseScale(nsIFrame* aContainerFrame,
       !aContainerFrame->HasPerspective()) {
     
     
-    if (aContainerItem &&
-        aContainerItem->GetType() == DisplayItemType::TYPE_TRANSFORM &&
+    if (aIsFrameTransform &&
         
         
         
@@ -130,7 +130,8 @@ StackingContextHelper::StackingContextHelper(
     const StackingContextHelper& aParentSC, const ActiveScrolledRoot* aAsr,
     nsIFrame* aContainerFrame, nsDisplayItem* aContainerItem,
     wr::DisplayListBuilder& aBuilder, const wr::StackingContextParams& aParams,
-    const LayoutDeviceRect& aBounds)
+    const Maybe<DefinedReferenceFrame>& aReferenceFrame,
+    const LayoutDeviceSize& aBoundsSize)
     : mBuilder(&aBuilder),
       mScale(1.0f, 1.0f),
       mRasterScaleIsDegenerate(false),
@@ -140,18 +141,35 @@ StackingContextHelper::StackingContextHelper(
   
   
 
+  
+  
+  gfx::Matrix localTransform;
+  bool inheritsTransform = true;
+
+  nsIFrame* asyncZoomFrame = nullptr;
+  if (aContainerItem &&
+      aContainerItem->GetType() == DisplayItemType::TYPE_ASYNC_ZOOM) {
+    asyncZoomFrame = aContainerItem->Frame();
+  } else if (aParams.mIsAsyncZoom) {
+    asyncZoomFrame = aContainerFrame;
+  }
+
   if (aParams.mBoundTransform) {
     gfx::Matrix transform2d;
     bool canDraw2D = aParams.mBoundTransform->CanDraw2D(&transform2d);
-    if (canDraw2D &&
-        aParams.reference_frame_kind != wr::WrReferenceFrameKind::Perspective &&
-        !aContainerFrame->Combines3DTransformWithAncestors()) {
+    if (canDraw2D && !aContainerFrame->Combines3DTransformWithAncestors()) {
       mInheritedTransform = transform2d * aParentSC.mInheritedTransform;
+      localTransform = transform2d;
 
       int32_t apd = aContainerFrame->PresContext()->AppUnitsPerDevPixel();
-      nsRect r = LayoutDevicePixel::ToAppUnits(aBounds, apd);
+      nsRect r = LayoutDevicePixel::ToAppUnits(
+          LayoutDeviceRect(LayoutDevicePoint(), aBoundsSize), apd);
       bool degenerate = false;
-      mScale = ChooseScale(aContainerFrame, aContainerItem, r,
+      const bool isFrameTransform =
+          aParams.mIsFrameTransform ||
+          (aContainerItem &&
+           aContainerItem->GetType() == DisplayItemType::TYPE_TRANSFORM);
+      mScale = ChooseScale(aContainerFrame, isFrameTransform, r,
                            aParentSC.mScale.xScale, aParentSC.mScale.yScale,
                            transform2d,
                             true, &degenerate);
@@ -164,6 +182,7 @@ StackingContextHelper::StackingContextHelper(
       
       mScale = gfx::MatrixScales(1.0f, 1.0f);
       mInheritedTransform = gfx::Matrix::Scaling(1.f, 1.f);
+      inheritsTransform = false;
     }
 
     if (aParams.mAnimated) {
@@ -173,15 +192,12 @@ StackingContextHelper::StackingContextHelper(
           transform2d * aParentSC.mSnappingSurfaceTransform;
     }
 
-  } else if (aParams.reference_frame_kind ==
-                 wr::WrReferenceFrameKind::Transform &&
-             aContainerItem &&
-             aContainerItem->GetType() == DisplayItemType::TYPE_ASYNC_ZOOM &&
-             aContainerItem->Frame()) {
-    float resolution = aContainerItem->Frame()->PresShell()->GetResolution();
+  } else if (asyncZoomFrame) {
+    float resolution = asyncZoomFrame->PresShell()->GetResolution();
     gfx::Matrix transform = gfx::Matrix::Scaling(resolution, resolution);
 
     mInheritedTransform = transform * aParentSC.mInheritedTransform;
+    localTransform = transform;
     mScale =
         ScaleFactor<UnknownUnits, UnknownUnits>(resolution) * aParentSC.mScale;
     mRasterScaleIsDegenerate = aParentSC.mRasterScaleIsDegenerate;
@@ -205,6 +221,7 @@ StackingContextHelper::StackingContextHelper(
         gfx::Matrix::Scaling(resolution.xScale, resolution.yScale);
 
     mInheritedTransform = transform * aParentSC.mInheritedTransform;
+    localTransform = transform;
     mScale = aParentSC.mScale * resolution;
     mRasterScaleIsDegenerate = aParentSC.mRasterScaleIsDegenerate;
 
@@ -224,15 +241,40 @@ StackingContextHelper::StackingContextHelper(
   auto rasterSpace = wr::RasterSpace::Screen();
 
   MOZ_ASSERT(!aParams.clip.IsNone());
-  mReferenceFrameId = mBuilder->PushStackingContext(
-      aParams, wr::ToLayoutRect(aBounds), rasterSpace);
+  if (aReferenceFrame) {
+    mReferenceFrameId = Some(aReferenceFrame->mId);
+  }
+  mBuilder->PushStackingContext(aParams, rasterSpace, mReferenceFrameId);
 
-  if (mReferenceFrameId) {
-    mSpaceAndClipChainHelper.emplace(aBuilder, mReferenceFrameId.ref());
+  if (aReferenceFrame) {
+    mSpaceAndClipChainHelper.emplace(aBuilder, aReferenceFrame->mId);
+
+    
+    
+    
+    if (inheritsTransform) {
+      mInheritedTransform =
+          localTransform *
+          gfx::Matrix::Translation(aReferenceFrame->mOrigin.x,
+                                   aReferenceFrame->mOrigin.y) *
+          aParentSC.mInheritedTransform;
+
+      
+      
+      
+      if (aReferenceFrame->mShouldSnap && mInheritedTransform._12 == 0.0f &&
+          mInheritedTransform._21 == 0.0f) {
+        auto snap = [](float aOffset) {
+          constexpr float kQuantum = 1.0f / 128.0f;
+          return std::round(std::round(aOffset / kQuantum) * kQuantum);
+        };
+        mInheritedTransform._31 = snap(mInheritedTransform._31);
+        mInheritedTransform._32 = snap(mInheritedTransform._32);
+      }
+    }
   }
 
-  mAffectsClipPositioning =
-      mReferenceFrameId.isSome() || (aBounds.TopLeft() != LayoutDevicePoint());
+  mAffectsClipPositioning = mReferenceFrameId.isSome();
 
   
   
@@ -256,7 +298,7 @@ StackingContextHelper::StackingContextHelper(
 StackingContextHelper::~StackingContextHelper() {
   if (mBuilder) {
     mSpaceAndClipChainHelper.reset();
-    mBuilder->PopStackingContext(mReferenceFrameId.isSome());
+    mBuilder->PopStackingContext();
   }
 }
 

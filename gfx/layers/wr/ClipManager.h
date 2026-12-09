@@ -67,6 +67,24 @@ class ClipManager {
                           const wr::WrSpatialId& aSpatialId);
   void PopOverrideForASR(const ActiveScrolledRoot* aASR);
 
+  
+  
+  
+  
+  struct StickyFrameParams {
+    LayoutDeviceRect mBounds;
+    Maybe<float> mTopMargin;
+    Maybe<float> mRightMargin;
+    Maybe<float> mBottomMargin;
+    Maybe<float> mLeftMargin;
+    wr::StickyOffsetBounds mVerticalBounds = {0.0, 0.0};
+    wr::StickyOffsetBounds mHorizontalBounds = {0.0, 0.0};
+    wr::LayoutVector2D mAppliedOffset = {0.0, 0.0};
+  };
+  static StickyFrameParams ComputeStickyFrameParams(
+      nsIFrame* aStickyFrame, StickyScrollContainer* aStickyScrollContainer,
+      const nsRect& aItemBounds, const nsRect& aScrollPort);
+
  private:
   void PushCacheScope();
   void PopCacheScope();
