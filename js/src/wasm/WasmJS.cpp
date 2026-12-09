@@ -1070,20 +1070,25 @@ bool js::WasmModuleExecute(JSContext* cx, Handle<ModuleObject*> record) {
     
     
     if (resolvedBinding->isNamespace()) {
-      UniqueChars moduleNameQuoted = imp.module.toQuotedString(cx);
-      UniqueChars nameQuoted = imp.field.toQuotedString(cx);
-      if (!moduleNameQuoted || !nameQuoted) {
-        ReportOutOfMemory(cx);
+      
+      Rooted<JSObject*> ns(
+          cx, GetOrCreateModuleNamespace(cx, resolvedModule,
+                                         resolvedBinding->namespacePhase()));
+      if (!ns) {
         return false;
       }
 
-      JS_ReportErrorNumberUTF8(cx, GetErrorMessage, nullptr,
-                               JSMSG_WASM_ESM_NAMESPACE_IMPORT,
-                               moduleNameQuoted.get(), nameQuoted.get());
-      return false;
+      
+      RootedValue v(cx, ObjectValue(*ns));
+      if (!AppendImportValue(cx, imp, importTypeIndex, importCodeMeta, v,
+                             imports.address())) {
+        return false;
+      }
+
+      
+      continue;
     }
 
-    
     RootedId resolvedName(cx, AtomToId(resolvedBinding->bindingName()));
 
     
@@ -1309,6 +1314,53 @@ bool js::WasmModuleExecute(JSContext* cx, Handle<ModuleObject*> record) {
 
   return true;
 }
+
+
+static bool WebAssembly_namespaceInstance(JSContext* cx, unsigned argc,
+                                          Value* vp) {
+  CallArgs args = CallArgsFromVp(argc, vp);
+
+  
+  
+  JSObject* unwrapped = args.get(0).isObject()
+                            ? CheckedUnwrapStatic(&args[0].toObject())
+                            : nullptr;
+  if (!unwrapped || !unwrapped->is<ModuleNamespaceObject>()) {
+    JS_ReportErrorNumberASCII(cx, GetErrorMessage, nullptr,
+                              JSMSG_WASM_ESM_BAD_NAMESPACE);
+    return false;
+  }
+
+  
+  
+  
+  ModuleObject& module = unwrapped->as<ModuleNamespaceObject>().module();
+  if (!module.isWasmModule()) {
+    JS_ReportErrorNumberASCII(cx, GetErrorMessage, nullptr,
+                              JSMSG_WASM_ESM_BAD_NAMESPACE);
+    return false;
+  }
+
+  
+  
+  
+  
+  JSObject* instance = module.wasmInstance();
+  if (!instance) {
+    JS_ReportErrorNumberASCII(cx, GetErrorMessage, nullptr,
+                              JSMSG_WASM_ESM_NAMESPACE_NOT_INSTANTIATED);
+    return false;
+  }
+
+  args.rval().setObject(*instance);
+  return cx->compartment()->wrap(cx, args.rval());
+}
+
+static const JSFunctionSpec WebAssembly_esm_integration_methods[] = {
+    JS_FN("namespaceInstance", WebAssembly_namespaceInstance, 1,
+          JSPROP_ENUMERATE),
+    JS_FS_END,
+};
 #endif
 
 
@@ -6949,6 +7001,13 @@ static bool WebAssemblyClassFinish(JSContext* cx, HandleObject object,
 #ifdef ENABLE_WASM_MOZ_INTGEMM
   if (MozIntGemmAvailable(cx) &&
       !JS_DefineFunctions(cx, wasm, WebAssembly_mozIntGemm_methods)) {
+    return false;
+  }
+#endif
+
+#ifdef NIGHTLY_BUILD
+  if (JS::Prefs::experimental_wasm_esm_integration() &&
+      !JS_DefineFunctions(cx, wasm, WebAssembly_esm_integration_methods)) {
     return false;
   }
 #endif
