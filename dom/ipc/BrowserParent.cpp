@@ -1031,7 +1031,7 @@ void BrowserParent::ResumeLoad(uint64_t aPendingSwitchID) {
 }
 
 void BrowserParent::InitRendering() {
-  if (!CanSend()) {
+  if (!CanSend() || mIsDestroyed) [[unlikely]] {
     return;
   }
   if (mRemoteLayerTreeOwner.IsInitialized()) {
@@ -3035,7 +3035,7 @@ mozilla::ipc::IPCResult BrowserParent::RecvOnProgressChange(
   
   
   
-  if (!GetBrowsingContext()->IsTopContent() ||
+  if (mIsDestroyed || !GetBrowsingContext()->IsTopContent() ||
       !GetBrowsingContext()->GetWebProgress()) {
     return IPC_OK();
   }
@@ -3108,6 +3108,10 @@ mozilla::ipc::IPCResult BrowserParent::RecvOnLocationChange(
 
 mozilla::ipc::IPCResult BrowserParent::RecvOnStatusChange(
     const nsString& aMessage) {
+  if (mIsDestroyed) {
+    return IPC_OK();
+  }
+
   
   
   if (auto* listener = GetBrowsingContext()->Top()->GetWebProgress()) {
@@ -3141,7 +3145,7 @@ mozilla::ipc::IPCResult BrowserParent::RecvNotifyContentBlockingEvent(
     const Maybe<CanvasFingerprintingEvent>& aCanvasFingerprintingEvent) {
   RefPtr<BrowsingContext> bc = GetBrowsingContext();
 
-  if (!bc || bc->IsDiscarded()) {
+  if (mIsDestroyed || !bc || bc->IsDiscarded()) {
     return IPC_OK();
   }
 
@@ -3196,6 +3200,12 @@ bool BrowserParent::ReceiveProgressListenerData(
   *aBrowsingContext = nullptr;
   *aRequest = nullptr;
 
+  if (mIsDestroyed) {
+    MOZ_LOG(gBCWebProgressLog, LogLevel::Warning,
+            ("WebProgress Ignored: BrowserParent is destroyed"));
+    return false;
+  }
+
   
   if (aWebProgressData.browsingContext().IsNullOrDiscarded()) {
     MOZ_LOG(gBCWebProgressLog, LogLevel::Warning,
@@ -3221,6 +3231,11 @@ bool BrowserParent::ReceiveProgressListenerData(
   
   
   
+  if (!browsingContext->IsOwnedByProcess(Manager()->ChildID())) {
+    MOZ_LOG(gBCWebProgressLog, LogLevel::Warning,
+            ("WebProgress Ignored: BrowsingContext owned by another process"));
+    return false;
+  }
   if (RefPtr<WindowGlobalParent> current =
           browsingContext->GetCurrentWindowGlobal();
       current && current->GetBrowserParent() != this) {
