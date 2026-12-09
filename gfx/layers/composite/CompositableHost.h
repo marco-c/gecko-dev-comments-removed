@@ -90,11 +90,6 @@ class CompositableHost {
   const AsyncCompositableRef& GetAsyncRef() const { return mAsyncRef; }
   void SetAsyncRef(const AsyncCompositableRef& aRef) { mAsyncRef = aRef; }
 
-  
-  
-  
-  virtual void CleanupResources() {}
-
   virtual void OnReleased() {}
 
   virtual uint32_t GetDroppedFrames() { return 0; }
