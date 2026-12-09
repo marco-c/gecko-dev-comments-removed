@@ -26,6 +26,14 @@ const PDFJS_MENUITEMS = [
   "context-pdfjs-comment-selection",
 ];
 
+add_setup(async function enableHeadlessClipboardCache() {
+  if (Cc["@mozilla.org/gfx/info;1"].getService(Ci.nsIGfxInfo).isHeadless) {
+    await SpecialPowers.pushPrefEnv({
+      set: [["widget.clipboard.use-cached-data.enabled", true]],
+    });
+  }
+});
+
 
 
 

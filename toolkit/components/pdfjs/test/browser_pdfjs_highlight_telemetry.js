@@ -32,6 +32,7 @@ add_task(async function test() {
       await SpecialPowers.pushPrefEnv({
         set: [
           ["pdfjs.annotationEditorMode", 0],
+          ["pdfjs.defaultZoomValue", "page-fit"],
           ["pdfjs.enableHighlight", true],
           
           
