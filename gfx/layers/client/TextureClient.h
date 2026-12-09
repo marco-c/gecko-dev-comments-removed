@@ -275,13 +275,6 @@ class TextureData {
 
   virtual void OnForwardedToHost() {}
 
-  virtual TextureData* CreateSimilar(
-      LayersIPCChannel* aAllocator, LayersBackend aLayersBackend,
-      TextureFlags aFlags = TextureFlags::DEFAULT,
-      TextureAllocationFlags aAllocFlags = ALLOC_DEFAULT) const {
-    return nullptr;
-  }
-
   virtual bool UpdateFromSurface(gfx::SourceSurface* aSurface) {
     return false;
   };
@@ -299,24 +292,7 @@ class TextureData {
 
   virtual BufferTextureData* AsBufferTextureData() { return nullptr; }
 
-  virtual GPUVideoTextureData* AsGPUVideoTextureData() { return nullptr; }
-
-  virtual AndroidHardwareBufferTextureData*
-  AsAndroidHardwareBufferTextureData() {
-    return nullptr;
-  }
-
   virtual RecordedTextureData* AsRecordedTextureData() { return nullptr; }
-
-  
-  
-  
-  virtual Maybe<uint64_t> GetBufferId() const { return Nothing(); }
-
-  
-  
-  
-  virtual UniqueFileHandle GetAcquireFence() { return UniqueFileHandle(); }
 
   virtual bool RequiresRefresh() const { return false; }
 
@@ -390,12 +366,6 @@ class TextureClient : public AtomicRefCountedWithFinalize<TextureClient> {
       KnowsCompositor* aAllocator, gfx::SurfaceFormat aFormat,
       gfx::IntSize aSize, gfx::BackendType aMoz2dBackend,
       TextureFlags aTextureFlags, TextureAllocationFlags flags = ALLOC_DEFAULT);
-
-  
-  already_AddRefed<TextureClient> CreateSimilar(
-      LayersBackend aLayersBackend = LayersBackend::LAYERS_NONE,
-      TextureFlags aFlags = TextureFlags::DEFAULT,
-      TextureAllocationFlags aAllocFlags = ALLOC_DEFAULT) const;
 
   
 
@@ -598,14 +568,6 @@ class TextureClient : public AtomicRefCountedWithFinalize<TextureClient> {
 
   void Destroy();
 
-  
-
-
-
-  void SetWaste(int aWasteArea) {
-    mWasteTracker.Update(aWasteArea, BytesPerPixel(GetFormat()));
-  }
-
   void SyncWithObject(RefPtr<SyncObjectClient> aSyncObject) {
     mData->SyncWithObject(aSyncObject);
   }
@@ -652,22 +614,6 @@ class TextureClient : public AtomicRefCountedWithFinalize<TextureClient> {
 
   uint64_t GetLastFwdTransactionId() { return mFwdTransactionId; }
 
-  bool HasReadLock() const {
-    MutexAutoLock lock(mMutex);
-    return !!mReadLock;
-  }
-
-  int32_t GetNonBlockingReadLockCount() {
-    MutexAutoLock lock(mMutex);
-    if (NS_WARN_IF(!mReadLock)) {
-      MOZ_ASSERT_UNREACHABLE("No read lock created yet?");
-      return 0;
-    }
-    MOZ_ASSERT(mReadLock->AsNonBlockingLock(),
-               "Can only check locked for non-blocking locks!");
-    return mReadLock->AsNonBlockingLock()->GetReadCount();
-  }
-
   bool IsReadLocked();
 
   bool ShouldReadLock() const {
@@ -682,15 +628,6 @@ class TextureClient : public AtomicRefCountedWithFinalize<TextureClient> {
   void OnPrepareForwardToHost();
   void OnAbandonForwardToHost();
   bool OnForwardedToHost();
-
-  
-  
-  
-  void AddPaintThreadRef();
-
-  
-  
-  void DropPaintThreadRef();
 
   wr::MaybeExternalImageId GetExternalImageKey() { return mExternalImageId; }
 
@@ -747,8 +684,6 @@ class TextureClient : public AtomicRefCountedWithFinalize<TextureClient> {
 
   TextureFlags mFlags;
 
-  gl::GfxTextureWasteTracker mWasteTracker;
-
   OpenMode mOpenMode;
   bool mIsLocked;
   bool mIsReadLocked MOZ_GUARDED_BY(mMutex);
@@ -765,9 +700,6 @@ class TextureClient : public AtomicRefCountedWithFinalize<TextureClient> {
 
   
   const uint64_t mSerial;
-
-  
-  mozilla::Atomic<uintptr_t> mPaintThreadRefs;
 
   
   

@@ -482,9 +482,6 @@ void DeallocateTextureClient(TextureDeallocParams& params) {
 
 void TextureClient::Destroy() {
   
-  MOZ_RELEASE_ASSERT(mPaintThreadRefs == 0);
-
-  
   
   
   RefPtr<TextureChild> actor;
@@ -900,9 +897,6 @@ bool TextureClient::OnForwardedToHost() {
 }
 
 TextureClient::~TextureClient() {
-  
-  
-  MOZ_ASSERT(mPaintThreadRefs == 0);
   mReadLock = nullptr;
   Destroy();
 }
@@ -936,28 +930,6 @@ void TextureClient::UpdateFromSurface(gfx::SourceSurface* aSurface) {
     }
   }
   NS_WARNING("TextureClient::UpdateFromSurface failed");
-}
-
-already_AddRefed<TextureClient> TextureClient::CreateSimilar(
-    LayersBackend aLayersBackend, TextureFlags aFlags,
-    TextureAllocationFlags aAllocFlags) const {
-  MOZ_ASSERT(IsValid());
-
-  MOZ_ASSERT(!mIsLocked);
-  if (mIsLocked) {
-    return nullptr;
-  }
-
-  LockActor();
-  TextureData* data =
-      mData->CreateSimilar(mAllocator, aLayersBackend, aFlags, aAllocFlags);
-  UnlockActor();
-
-  if (!data) {
-    return nullptr;
-  }
-
-  return MakeAndAddRef<TextureClient>(data, aFlags, mAllocator);
 }
 
 gfx::DrawTarget* TextureClient::BorrowDrawTarget() {
