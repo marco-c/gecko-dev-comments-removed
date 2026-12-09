@@ -146,6 +146,10 @@ class Http3SessionBase {
   virtual void FinishTunnelSetup(nsAHttpTransaction* aTransaction) = 0;
 
   virtual void CloseStream(Http3StreamBase* aStream, nsresult aResult) {}
+  
+  
+  virtual void ForgetTunnelStream(Http3StreamBase* aStream,
+                                  nsAHttpTransaction* aTransaction) {}
 
   
   virtual void CloseWebTransportConn() = 0;
@@ -288,6 +292,8 @@ class Http3Session final : public Http3SessionBase,
                                     uint64_t* aStreamId);
   void CloseStream(Http3StreamBase* aStream, nsresult aResult) override;
   void CloseStreamInternal(Http3StreamBase* aStream, nsresult aResult);
+  void ForgetTunnelStream(Http3StreamBase* aStream,
+                          nsAHttpTransaction* aTransaction) override;
 
   void SetCleanShutdown(bool aCleanShutdown) {
     mCleanShutdown = aCleanShutdown;

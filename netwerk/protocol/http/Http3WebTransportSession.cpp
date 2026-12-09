@@ -169,9 +169,15 @@ nsresult Http3TunnelStreamBase::WriteSegments() {
     return NS_OK;
   }
 
+  
+  if (!mTransaction) {
+    return NS_OK;
+  }
+
   do {
     mSocketInCondition = NS_OK;
     countWrittenSingle = 0;
+    
     
     
     
