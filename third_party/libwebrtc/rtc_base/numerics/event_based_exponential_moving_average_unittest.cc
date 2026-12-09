@@ -14,6 +14,8 @@
 #include <cstdint>
 #include <limits>
 
+#include "api/field_trials.h"
+#include "test/create_test_field_trials.h"
 #include "test/gtest.h"
 
 namespace webrtc {
@@ -24,6 +26,8 @@ constexpr int kHalfTime = 500;
 constexpr double kError = 0.1;
 
 }  
+
+
 
 TEST(EventBasedExponentialMovingAverageTest, NoValue) {
   EventBasedExponentialMovingAverage average(kHalfTime);
@@ -44,18 +48,6 @@ TEST(EventBasedExponentialMovingAverageTest, FirstValue) {
   EXPECT_EQ(std::numeric_limits<double>::infinity(), average.GetVariance());
   EXPECT_EQ(std::numeric_limits<double>::infinity(),
             average.GetConfidenceInterval());
-}
-
-TEST(EventBasedExponentialMovingAverageTest, Half) {
-  EventBasedExponentialMovingAverage average(kHalfTime);
-
-  int64_t time = 23;
-  constexpr int value = 1000;
-  average.AddSample(time, value);
-  average.AddSample(time + kHalfTime, 0);
-  EXPECT_NEAR(666.7, average.GetAverage(), kError);
-  EXPECT_NEAR(1000000, average.GetVariance(), kError);
-  EXPECT_NEAR(1460.9, average.GetConfidenceInterval(), kError);
 }
 
 TEST(EventBasedExponentialMovingAverageTest, Same) {
@@ -111,7 +103,7 @@ TEST(EventBasedExponentialMovingAverageTest, AlmostSameTime) {
   {
     EventBasedExponentialMovingAverage average(kHalfTime);
     average.AddSample(time + 0, 0);
-    average.AddSample(time + 1, 100);
+    average.AddSample(time + 1, value);
     EXPECT_NEAR(50, average.GetAverage(), kError);
     EXPECT_NEAR(10000, average.GetVariance(), kError);
     EXPECT_NEAR(138.6, average.GetConfidenceInterval(),
@@ -225,5 +217,120 @@ TEST(EventBasedExponentialMovingAverageTest, SimultaneousSamples) {
   
   average.AddSample(time, value);
 }
+
+
+
+class EventBasedExponentialMovingAverageWithInversionTest
+    : public ::testing::Test {
+ protected:
+  EventBasedExponentialMovingAverage CreateAverage(int half_time) const {
+    return EventBasedExponentialMovingAverage(half_time, field_trials_);
+  }
+
+ private:
+  const FieldTrials field_trials_ =
+      CreateTestFieldTrials("WebRTC-MovingAverageWeightInversion/Enabled/");
+};
+
+
+
+
+TEST_F(EventBasedExponentialMovingAverageWithInversionTest,
+       NewerSampleOutweighsOlderSample) {
+  constexpr int64_t time = 23;
+  constexpr int value = 100;
+
+  EventBasedExponentialMovingAverage ascending = CreateAverage(kHalfTime);
+  ascending.AddSample(time, 0);
+  ascending.AddSample(time + 2 * kHalfTime, value);
+
+  EventBasedExponentialMovingAverage descending = CreateAverage(kHalfTime);
+  descending.AddSample(time, value);
+  descending.AddSample(time + 2 * kHalfTime, 0);
+
+  EXPECT_GT(ascending.GetAverage(), descending.GetAverage());
+}
+
+
+
+
+TEST_F(EventBasedExponentialMovingAverageWithInversionTest,
+       OlderSampleWeightDecreasesWithAge) {
+  constexpr int64_t time = 23;
+  constexpr int value = 100;
+
+  EventBasedExponentialMovingAverage one_half_time_old =
+      CreateAverage(kHalfTime);
+  one_half_time_old.AddSample(time, 0);
+  one_half_time_old.AddSample(time + kHalfTime, value);
+
+  EventBasedExponentialMovingAverage ten_half_times_old =
+      CreateAverage(kHalfTime);
+  ten_half_times_old.AddSample(time, 0);
+  ten_half_times_old.AddSample(time + 10 * kHalfTime, value);
+
+  EXPECT_GT(ten_half_times_old.GetAverage(), one_half_time_old.GetAverage());
+}
+
+
+
+class EventBasedExponentialMovingAverageComparisonTest
+    : public ::testing::TestWithParam<bool> {
+ protected:
+  bool IsWeightInversionFixed() const { return GetParam(); }
+
+  EventBasedExponentialMovingAverage CreateAverage(int half_time) const {
+    return EventBasedExponentialMovingAverage(half_time, field_trials_);
+  }
+
+ private:
+  const FieldTrials field_trials_ = CreateTestFieldTrials(
+      IsWeightInversionFixed()
+          ? "WebRTC-MovingAverageWeightInversion/Enabled/"
+          : "WebRTC-MovingAverageWeightInversion/Disabled/");
+};
+
+TEST_P(EventBasedExponentialMovingAverageComparisonTest, Half) {
+  EventBasedExponentialMovingAverage average = CreateAverage(kHalfTime);
+
+  int64_t time = 23;
+  constexpr int value = 1000;
+  average.AddSample(time, value);
+  average.AddSample(time + kHalfTime, 0);
+  
+  
+  
+  EXPECT_NEAR(IsWeightInversionFixed() ? 333.3 : 666.7, average.GetAverage(),
+              kError);
+  EXPECT_NEAR(1000000, average.GetVariance(), kError);
+  EXPECT_NEAR(1460.9, average.GetConfidenceInterval(), kError);
+}
+
+
+
+
+
+TEST_P(EventBasedExponentialMovingAverageComparisonTest,
+       StaleEstimateIsReplacedByNewSample) {
+  constexpr int64_t time = 23;
+
+  constexpr int old_sample = 0;
+  constexpr int new_sample = 0;
+
+  EventBasedExponentialMovingAverage average = CreateAverage(kHalfTime);
+  average.AddSample(time, old_sample);
+  average.AddSample(time + 50 * kHalfTime, new_sample);
+
+  EXPECT_NEAR(IsWeightInversionFixed() ? new_sample : old_sample,
+              average.GetAverage(), kError);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         EventBasedExponentialMovingAverageComparisonTest,
+                         ::testing::Bool(),
+                         [](const ::testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WeightInversionFixed"
+                                             : "Legacy";
+                         });
 
 }  
