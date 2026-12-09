@@ -294,6 +294,8 @@ pub enum ResolvedExternalSurfaceColorData {
         color_space: YuvRangedColorSpace,
         format: YuvFormat,
         channel_bit_depth: u32,
+        
+        is_drm_source: bool,
     },
     Rgb {
         image_dependency: ImageDependency,
@@ -1252,6 +1254,14 @@ impl CompositeState {
             return ResolvedExternalSurfaceIndex::INVALID;
         }
 
+        
+        
+        let image_buffer_kind = planes[0].texture.image_buffer_kind();
+        if planes[1 .. required_plane_count].iter().any(|plane| plane.texture.image_buffer_kind() != image_buffer_kind) {
+            warn!("Warnings: skip a YUV compositor surface with mixed plane texture kinds");
+            return ResolvedExternalSurfaceIndex::INVALID;
+        }
+
         let external_surface_index = ResolvedExternalSurfaceIndex(self.external_surfaces.len());
 
         
@@ -1266,8 +1276,10 @@ impl CompositeState {
 
         match external_surface.dependency {
             ExternalSurfaceDependency::Yuv{ color_space, format, channel_bit_depth, .. } => {
-
-                let image_buffer_kind = planes[0].texture.image_buffer_kind();
+                let is_drm_source = image_dependencies.iter().take(required_plane_count).any(|dep| {
+                    resource_cache.get_image_properties(dep.key)
+                        .map_or(false, |properties| properties.descriptor.is_drm_source())
+                });
 
                 self.external_surfaces.push(ResolvedExternalSurface {
                     color_data: ResolvedExternalSurfaceColorData::Yuv {
@@ -1276,6 +1288,7 @@ impl CompositeState {
                         color_space,
                         format,
                         channel_bit_depth,
+                        is_drm_source,
                         },
                     image_buffer_kind,
                     update_params,
@@ -1283,8 +1296,6 @@ impl CompositeState {
                 });
             },
             ExternalSurfaceDependency::Rgb { .. } => {
-                let image_buffer_kind = planes[0].texture.image_buffer_kind();
-
                 self.external_surfaces.push(ResolvedExternalSurface {
                     color_data: ResolvedExternalSurfaceColorData::Rgb {
                         image_dependency: image_dependencies[0],
