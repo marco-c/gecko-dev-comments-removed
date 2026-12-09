@@ -40,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,6 +62,7 @@ import mozilla.components.feature.search.ext.buildSearchUrl
 import mozilla.components.feature.search.ext.waitForSelectedOrDefaultSearchEngine
 import mozilla.components.feature.summarize.settings.SummarizationSettings
 import mozilla.components.feature.syncedtabs.commands.GlobalSyncedTabsCommandsProvider
+import mozilla.components.feature.tab.settings.migration.LegacyTabSettings
 import mozilla.components.lib.crash.CrashReporter
 import mozilla.components.service.fxa.manager.SyncEnginesStorage
 import mozilla.components.service.merino.sports.GlobalMerinoSportsDependencyProvider
@@ -108,9 +110,11 @@ import org.mozilla.fenix.GleanMetrics.TermsOfUse
 import org.mozilla.fenix.GleanMetrics.UserAiSummarize
 import org.mozilla.fenix.addons.cancelSupportedAddonsChecks
 import org.mozilla.fenix.autofill.AutofillService
+import org.mozilla.fenix.browser.applinks.isBrowserFirstFeatureEnabled
 import org.mozilla.fenix.browser.browsingmode.BrowsingMode
 import org.mozilla.fenix.components.Components
 import org.mozilla.fenix.components.Core
+import org.mozilla.fenix.components.SharedPreferencesLegacyTabSettings
 import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.components.initializeGlean
 import org.mozilla.fenix.components.metrics.MozillaProductDetector
@@ -156,7 +160,7 @@ private const val BYTES_TO_MEGABYTES_CONVERSION = 1024.0 * 1024.0
  * initializes [Glean] in fenix builds and setup [Megazord] in the main process.
  */
 @Suppress("Registered", "TooManyFunctions", "LargeClass")
-open class FenixApplication : Application(), Provider, ThemeProvider {
+open class FenixApplication : Application(), Provider, ThemeProvider, LegacyTabSettings.Provider {
     init {
         // [TIMER] Record startup timestamp as early as reasonable with some degree of consistency.
         //
@@ -190,6 +194,9 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
         )
 
     open val components by lazy { Components(this, applicationScope) }
+
+    override val legacyTabSettings: LegacyTabSettings
+        get() = SharedPreferencesLegacyTabSettings(context = this, preferences = components.settings.preferences)
 
     var visibilityLifecycleCallback: VisibilityLifecycleCallback? = null
         private set
@@ -567,6 +574,10 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
                 components.settings.deletePocketDatabaseIfNeeded()
                 components.settings.deleteReportSiteDomainsDataStoreIfNeeded()
 
+                components.settings.migrateOpenLinksInVideoSharingIfNeeded(
+                    isVideoSharingFeatureEnabled = isBrowserFirstFeatureEnabled(components.settings)
+                )
+
                 CollectionsToTabGroupsMigrationWorker.enqueueIfNeeded(
                     context = this@FenixApplication,
                     collectionsMigrationRepository = components.collectionsMigrationRepository,
@@ -737,14 +748,14 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
 
     /**
      * Registers or unregisters [AutofillService] so the application is only offered as an Android autofill service on
-     * devices where autofill is supported. The component enabled state is persisted by the system across application
-     * updates, so it has to be restored when autofill becomes supported again. Third party autofill services are
-     * unaffected.
+     * devices where autofill is supported. It stays disabled on Android Automotive OS, which does not let users select
+     * an autofill service. The component enabled state is persisted by the system across application updates, so it has
+     * to be restored when autofill becomes supported again. Third party autofill services are unaffected.
      */
     private fun updateAutofillServiceState() {
         val service = ComponentName(this, AutofillService::class.java)
         val state =
-            if (components.settings.isAutofillSupported) {
+            if (components.settings.isAutofillSupported && !isAndroidAutomotiveAvailable()) {
                 PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
             } else {
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED
@@ -1235,7 +1246,13 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
                 }
             )
 
-            inactiveTabsEnabled.set(settings.inactiveTabsAreEnabled)
+            // Report the inactive tabs metric, or wait for the first non-null data emission then report.
+            val tabSettings = components.tabDataCoordinator.tabSettings
+            tabSettings.value?.let { inactiveTabsEnabled.set(it.inactiveTabsEnabled) }
+                ?: applicationScope.launch(ioDispatcher) {
+                    val settingsSnapshot = tabSettings.filterNotNull().first()
+                    inactiveTabsEnabled.set(settingsSnapshot.inactiveTabsEnabled)
+                }
             dohProtectionLevel.set(dohSettingsProvider.getSelectedProtectionLevel().toString())
             httpsOnlyMode.set(settings.getHttpsOnlyMode().toString())
             globalPrivacyControlEnabled.set(settings.shouldEnableGlobalPrivacyControl)
