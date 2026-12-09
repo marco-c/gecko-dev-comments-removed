@@ -14,7 +14,9 @@
 #endif
 
 #if defined(XP_MACOSX)
+#  include <fcntl.h>
 #  include <os/log.h>
+#  include <sys/stat.h>
 #endif
 
 #include <stdio.h>
@@ -210,12 +212,12 @@ void UpdateLog::WarnPrintf(const char* fmt, ...) {
 
 
 FILE* CreateAndOpenFile(NS_tchar* filePath, [[maybe_unused]] bool binary) {
-#ifdef XP_WIN
+#ifndef XP_MACOSX
   return NS_tfopen(filePath, binary ? NS_T("wb+") : NS_T("w+"));
 #else
   LogToOS(NS_T("Opening logfile"));
-  NS_tchar* lastSeperator = NS_tstrrchr(filePath, '/');
-  if (lastSeperator == nullptr) {
+  NS_tchar* lastSeparator = NS_tstrrchr(filePath, '/');
+  if (lastSeparator == nullptr) {
     
     return nullptr;
   }
@@ -223,7 +225,7 @@ FILE* CreateAndOpenFile(NS_tchar* filePath, [[maybe_unused]] bool binary) {
   const NS_tchar templateSuffix[] = NS_T("/temp.XXXXXX");
   size_t templateLen = NS_tstrlen(templateSuffix);
 
-  long dirLength = lastSeperator - filePath;
+  long dirLength = lastSeparator - filePath;
   
   if (dirLength < 0 ||
       (unsigned long)dirLength >= MAXPATHLEN - (templateLen + 1)) {
@@ -237,22 +239,54 @@ FILE* CreateAndOpenFile(NS_tchar* filePath, [[maybe_unused]] bool binary) {
   
   
   memcpy(tmpFilePath, filePath, dirLength);
-  NS_tstrncpy(tmpFilePath + dirLength, templateSuffix, MAXPATHLEN - dirLength);
+  
+  
+  
+  
+  
+  
+  int dirFd = open(dirLength ? tmpFilePath : NS_T("/"),
+                   O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (dirFd == -1) {
+    LogToOS(NS_T("Failed to open directory"));
+    return nullptr;
+  }
 
-  int fd = mkstemp(tmpFilePath);
+  NS_tchar tmpFileName[] = NS_T("temp.XXXXXX");
+  int fd = mkostempsat_np(dirFd, tmpFileName, 0, O_CLOEXEC);
   if (fd == -1) {
     LogToOS(NS_T("Failed to open tmp"));
+    close(dirFd);
     return nullptr;
   }
 
-  if (rename(tmpFilePath, filePath) == -1) {
+  if (geteuid() == 0) {
+    struct stat dirInfo;
+    if (fstat(dirFd, &dirInfo) == -1 ||
+        fchown(fd, dirInfo.st_uid, dirInfo.st_gid) == -1) {
+      LogToOS(NS_T("Failed to change owner of tmp"));
+      close(fd);
+      unlinkat(dirFd, tmpFileName, 0);
+      close(dirFd);
+      return nullptr;
+    }
+  }
+
+  if (renameat(dirFd, tmpFileName, dirFd, lastSeparator + 1) == -1) {
     LogToOS(NS_T("Failed to rename"));
     close(fd);
+    unlinkat(dirFd, tmpFileName, 0);
+    close(dirFd);
     return nullptr;
   }
+  close(dirFd);
 
   LogToOS(NS_T("Opening file*"));
-  return fdopen(fd, "w+");
+  FILE* file = fdopen(fd, "w+");
+  if (!file) {
+    close(fd);
+  }
+  return file;
 #endif
 }
 
