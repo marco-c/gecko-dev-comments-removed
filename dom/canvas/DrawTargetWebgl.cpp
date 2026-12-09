@@ -602,6 +602,15 @@ bool SharedContextWebgl::Initialize() {
     mUseUploadBuffer = false;
   }
 
+  
+  
+  
+  
+  
+  if (kIsAndroid && initResult.vendor == gl::GLVendor::Qualcomm) {
+    mUseUploadBuffer = false;
+  }
+
   if (kIsMacOS) {
     mRasterizationTruncates = initResult.vendor == gl::GLVendor::ATI;
   }
@@ -1060,7 +1069,8 @@ bool DrawTargetWebgl::IsValid() const {
   return mSharedContext && !mSharedContext->IsContextLost();
 }
 
-bool DrawTargetWebgl::CanCreate(const IntSize& aSize, SurfaceFormat aFormat) {
+bool DrawTargetWebgl::CanCreate(const IntSize& aSize, SurfaceFormat aFormat,
+                                bool aPreferAcceleration) {
   if (!gfxVars::UseAcceleratedCanvas2D()) {
     return false;
   }
@@ -1069,17 +1079,19 @@ bool DrawTargetWebgl::CanCreate(const IntSize& aSize, SurfaceFormat aFormat) {
     return false;
   }
 
-  
-  
-  
-  static const int32_t kMinDimension = 16;
-  if (std::min(aSize.width, aSize.height) < kMinDimension) {
-    return false;
-  }
+  if (!aPreferAcceleration) {
+    
+    
+    
+    static const int32_t kMinDimension = 16;
+    if (std::min(aSize.width, aSize.height) < kMinDimension) {
+      return false;
+    }
 
-  int32_t minSize = StaticPrefs::gfx_canvas_accelerated_min_size();
-  if (aSize.width * aSize.height < minSize * minSize) {
-    return false;
+    int32_t minSize = StaticPrefs::gfx_canvas_accelerated_min_size();
+    if (aSize.width * aSize.height < minSize * minSize) {
+      return false;
+    }
   }
 
   
@@ -1096,9 +1108,9 @@ bool DrawTargetWebgl::CanCreate(const IntSize& aSize, SurfaceFormat aFormat) {
 already_AddRefed<DrawTargetWebgl> DrawTargetWebgl::Create(
     const IntSize& aSize, SurfaceFormat aFormat,
     const RefPtr<SharedContextWebgl>& aSharedContext,
-    const dom::ContentParentId& aContentId) {
+    const dom::ContentParentId& aContentId, bool aPreferAcceleration) {
   
-  if (!CanCreate(aSize, aFormat)) {
+  if (!CanCreate(aSize, aFormat, aPreferAcceleration)) {
     return nullptr;
   }
 
@@ -3700,15 +3712,18 @@ bool SharedContextWebgl::FilterRect(const Rect& aDestRect,
   MaybeUniformData(LOCAL_GL_FLOAT_VEC4, mFilterProgramClipBounds, clipData,
                    mFilterProgramUniformState.mClipBounds);
 
+  
+  
+  
   Array<float, 16> colorMatData = {
-      aColorMatrix._11, aColorMatrix._12, aColorMatrix._13, aColorMatrix._14,
-      aColorMatrix._21, aColorMatrix._22, aColorMatrix._23, aColorMatrix._24,
-      aColorMatrix._31, aColorMatrix._32, aColorMatrix._33, aColorMatrix._34,
-      aColorMatrix._41, aColorMatrix._42, aColorMatrix._43, aColorMatrix._44};
+      aColorMatrix._33, aColorMatrix._32, aColorMatrix._31, aColorMatrix._34,
+      aColorMatrix._23, aColorMatrix._22, aColorMatrix._21, aColorMatrix._24,
+      aColorMatrix._13, aColorMatrix._12, aColorMatrix._11, aColorMatrix._14,
+      aColorMatrix._43, aColorMatrix._42, aColorMatrix._41, aColorMatrix._44};
   MaybeUniformData(LOCAL_GL_FLOAT_MAT4, mFilterProgramColorMatrix, colorMatData,
                    mFilterProgramUniformState.mColorMatrix);
-  Array<float, 4> colorOffData = {aColorMatrix._51, aColorMatrix._52,
-                                  aColorMatrix._53, aColorMatrix._54};
+  Array<float, 4> colorOffData = {aColorMatrix._53, aColorMatrix._52,
+                                  aColorMatrix._51, aColorMatrix._54};
   MaybeUniformData(LOCAL_GL_FLOAT_MAT4, mFilterProgramColorOffset, colorOffData,
                    mFilterProgramUniformState.mColorOffset);
 
@@ -3821,6 +3836,8 @@ bool SharedContextWebgl::BlurRectPass(
         int(ceil(aDestRect.width)) + blurRadius.width * 2,
         aHorizontal ? bounds.height
                     : int(ceil(aDestRect.height)) + blurRadius.height * 2);
+    
+    targetSize += IntSize(2, 2);
     viewportSize = targetSize;
     
     
@@ -3869,7 +3886,7 @@ bool SharedContextWebgl::BlurRectPass(
     
     
     xformRect = aDestRect;
-    xformRect.Inflate(Size(blurRadius));
+    xformRect.Inflate(Size(blurRadius + IntSize(1, 1)));
   }
   Array<float, 4> xformData = {xformRect.width, xformRect.height, xformRect.x,
                                xformRect.y};
