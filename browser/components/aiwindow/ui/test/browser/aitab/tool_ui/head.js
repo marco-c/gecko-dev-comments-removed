@@ -18,7 +18,7 @@ const { AITabStore } = ChromeUtils.importESModule(
 );
 
 const SOURCE_URL =
-  "https://example.com/browser/browser/components/aiwindow/ui/test/browser/test_context_url_page.html";
+  "https://example.com/browser/browser/components/aiwindow/ui/test/browser/smartbar/test_context_url_page.html";
 
 const SURFACE = {
   components: [
@@ -204,10 +204,16 @@ function waitForAITabActionLog(browser, label) {
 
 
 function waitForAITabCardState(browser, state) {
-  return TestUtils.waitForCondition(async () => {
-    const card = await readAITabCard(browser);
-    return card?.state === state ? card : false;
-  }, `Wait for the AITab ${state} state`);
+  
+  return TestUtils.waitForCondition(
+    async () => {
+      const card = await readAITabCard(browser);
+      return card?.state === state ? card : false;
+    },
+    `Wait for the AITab ${state} state`,
+    100,
+    300
+  );
 }
 
 
