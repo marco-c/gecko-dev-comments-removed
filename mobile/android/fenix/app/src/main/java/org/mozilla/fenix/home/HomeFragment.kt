@@ -178,6 +178,7 @@ import org.mozilla.fenix.messaging.FenixMessageSurfaceId
 import org.mozilla.fenix.messaging.MessagingFeature
 import org.mozilla.fenix.microsurvey.ui.MicrosurveyRequestPrompt
 import org.mozilla.fenix.microsurvey.ui.ext.MicrosurveyUIData
+import org.mozilla.fenix.microsurvey.ui.ext.toMicrosurveyUIData
 import org.mozilla.fenix.nimbus.FxNimbus
 import org.mozilla.fenix.onboarding.OnboardingFragmentDirections
 import org.mozilla.fenix.onboarding.OnboardingReason
@@ -697,10 +698,11 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                 val isToolbarAtTop = settings.toolbarPosition == ToolbarPosition.TOP
                 val captureToolbarBounds = remember { isToolbarSwipeToSwitchTabsEnabled() }
 
+                val microsurveyMessage = appState.value.messaging.messageToShow[FenixMessageSurfaceId.MICROSURVEY]
+                val microsurveyUIData = remember(microsurveyMessage?.id) { microsurveyMessage?.toMicrosurveyUIData() }
+
                 val microsurveyVisible =
-                    settings.microsurveyFeatureEnabled &&
-                        !appState.value.mode.isPrivate &&
-                        appState.value.microsurvey.current != null
+                    settings.microsurveyFeatureEnabled && !appState.value.mode.isPrivate && microsurveyMessage != null
 
                 val isPrivateMode = appState.value.mode.isPrivate
                 val currentWallpaper = appState.value.wallpaperState.currentWallpaper
@@ -799,7 +801,7 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                                 innerPadding = innerPadding,
                                 fadeContentEdges = fadeContentEdges,
                                 microsurveyVisible = microsurveyVisible,
-                                microsurvey = appState.value.microsurvey.current,
+                                microsurvey = microsurveyUIData,
                             )
                         }
                     }
@@ -1311,7 +1313,7 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
 
         val appStore = components.appStore
         appStore.dispatch(AppAction.SportsWidgetAction.HomepageForegroundChanged(isInForeground = true))
-        if (appStore.state.sportsWidgetState.let { it.isFeatureEnabled && it.isVisible }) {
+        if (appStore.state.sportsWidgetState.isVisible) {
             appStore.dispatch(AppAction.SportsWidgetAction.FetchMatches)
         }
     }
@@ -1598,6 +1600,7 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                     navController = findNavController(),
                     tabsUseCases = requireComponents.useCases.tabsUseCases,
                     fenixBrowserUseCases = requireComponents.useCases.fenixBrowserUseCases,
+                    tabDataCoordinator = requireComponents.tabDataCoordinator,
                     settings = requireComponents.settings,
                     snackbarHostState = snackbarHostState,
                     viewLifecycleScope = viewLifecycleOwner.lifecycleScope,
@@ -1751,7 +1754,7 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                             getString(
                                 R.string.wrex_widget_share_title,
                                 getString(R.string.firefox),
-                                getString(R.string.wrex_widget_team_name),
+                                getString(R.string.wrexham_afc_team_name),
                             ),
                         createShareThumbnail = {
                             createSportsWidgetShareThumbnail(requireContext().applicationContext)
