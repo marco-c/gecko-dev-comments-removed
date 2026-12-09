@@ -411,7 +411,7 @@ def repackage_msix(
 
     first = next(values)
     if not displayname:
-        displayname = first
+        displayname = f"Mozilla {first}"
 
         
         if channel == "beta":
