@@ -2022,31 +2022,6 @@ void HttpChannelParent::UpdateAltDataBindingOrigin(HttpBaseChannel* aChannel) {
   principal->GetOrigin(mAltDataBindingOrigin);
 }
 
-
-
-
-static void RecordAltDataBinding(nsICacheEntry* aCacheEntry,
-                                 const nsACString& aOrigin,
-                                 PNeckoParent* aNeckoParent) {
-  if (!aCacheEntry) {
-    return;
-  }
-  aCacheEntry->SetMetaDataElement(
-      "alt-data-from-child",
-      static_cast<ContentParent*>(aNeckoParent->Manager())
-          ->GetRemoteType()
-          .Stringify()
-          .get());
-  if (aOrigin.IsEmpty()) {
-    
-    
-    aCacheEntry->SetMetaDataElement("alt-data-principal", nullptr);
-  } else {
-    aCacheEntry->SetMetaDataElement("alt-data-principal",
-                                    PromiseFlatCString(aOrigin).get());
-  }
-}
-
 CacheEntryWriteHandleParent::CacheEntryWriteHandleParent(
     nsICacheEntry* aCacheEntry, const nsACString& aBindingOrigin)
     : mCacheEntry(aCacheEntry), mBindingOrigin(aBindingOrigin) {}
@@ -2059,12 +2034,12 @@ CacheEntryWriteHandleParent::OpenAlternativeOutputStream(
     return NS_ERROR_NOT_AVAILABLE;
   }
 
-  nsresult rv =
-      mCacheEntry->OpenAlternativeOutputStream(type, predictedSize, _retval);
-  if (NS_SUCCEEDED(rv)) {
-    RecordAltDataBinding(mCacheEntry, mBindingOrigin, Manager());
-  }
-  return rv;
+  return mCacheEntry->OpenAlternativeOutputStream(
+      type, predictedSize,
+      static_cast<ContentParent*>(Manager()->Manager())
+          ->GetRemoteType()
+          .Stringify(),
+      mBindingOrigin, _retval);
 }
 
 CacheEntryWriteHandleParent* HttpChannelParent::AllocCacheEntryWriteHandle() {
@@ -2079,12 +2054,12 @@ nsresult HttpChannelParent::OpenAlternativeOutputStream(
   if (!mCacheEntry) {
     return NS_ERROR_NOT_AVAILABLE;
   }
-  nsresult rv =
-      mCacheEntry->OpenAlternativeOutputStream(type, predictedSize, _retval);
-  if (NS_SUCCEEDED(rv)) {
-    RecordAltDataBinding(mCacheEntry, mAltDataBindingOrigin, Manager());
-  }
-  return rv;
+  return mCacheEntry->OpenAlternativeOutputStream(
+      type, predictedSize,
+      static_cast<ContentParent*>(Manager()->Manager())
+          ->GetRemoteType()
+          .Stringify(),
+      mAltDataBindingOrigin, _retval);
 }
 
 already_AddRefed<nsITransportSecurityInfo> HttpChannelParent::SecurityInfo() {

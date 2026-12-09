@@ -574,6 +574,9 @@ class nsHttpChannel final : public HttpBaseChannel,
   void DiscardCacheEntryCheckState();
   [[nodiscard]] nsresult OpenCacheInputStream(nsICacheEntry* cacheEntry,
                                               bool startBuffering);
+  
+  
+  bool AltDataProducerMatches(nsICacheEntry* aCacheEntry);
 
   void SetOriginHeader();
   void SetDoNotTrack();
