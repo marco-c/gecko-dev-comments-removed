@@ -2112,6 +2112,17 @@ ScriptLoadRequest* ScriptLoader::LookupPreloadRequest(
   }
 #endif
 
+  const bool canTrustPreloadIntegrity =
+      aSRIMetadata.CanTrustBeDelegatedTo(request->mIntegrity);
+
+  
+  
+  
+  if (request->GetScriptLoadContext()->IsLinkPreloadScript() &&
+      !canTrustPreloadIntegrity) {
+    return nullptr;
+  }
+
   
   
   request->GetScriptLoadContext()->SetIsLoadRequest(aElement);
@@ -2159,13 +2170,8 @@ ScriptLoadRequest* ScriptLoader::LookupPreloadRequest(
     return nullptr;
   }
 
-  if (!aSRIMetadata.CanTrustBeDelegatedTo(request->mIntegrity)) {
-    
-    
-    
-    if (!request->GetScriptLoadContext()->IsLinkPreloadScript()) {
-      request->Cancel();
-    }
+  if (!canTrustPreloadIntegrity) {
+    request->Cancel();
     return nullptr;
   }
 
