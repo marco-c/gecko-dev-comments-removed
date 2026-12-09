@@ -36,7 +36,6 @@ import org.mozilla.fenix.BuildConfig
 import org.mozilla.fenix.Config
 import org.mozilla.fenix.FeatureFlags
 import org.mozilla.fenix.R
-import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.debugsettings.data.DefaultDebugSettingsRepository
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.components
@@ -221,22 +220,6 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
         requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_homepage_weather_widget).apply {
             isChecked = settings.enableHomepageWeatherWidget
             onPreferenceChangeListener = SharedPreferenceUpdater()
-        }
-
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_homepage_wrexham_widget).apply {
-            isChecked = settings.enableHomepageWrexhamWidget
-            onPreferenceChangeListener =
-                object : SharedPreferenceUpdater() {
-                    override fun onPreferenceChange(preference: Preference, newValue: Any?): Boolean {
-                        val handled = super.onPreferenceChange(preference, newValue)
-                        if (handled) {
-                            preference.context.components.appStore.dispatch(
-                                AppAction.SportsWidgetAction.FeatureEnabledChanged(isEnabled = newValue as Boolean)
-                            )
-                        }
-                        return handled
-                    }
-                }
         }
 
         requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_ads_client_for_stories).apply {
@@ -521,29 +504,13 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        // These two are mutually exclusive, which the Settings setters enforce, so they write through Settings
-        // rather than SharedPreferenceUpdater and refresh each other to reflect the setter's side effect.
-        val powerSavingModeAutoPreference =
-            requirePreference<SwitchPreferenceCompat>(R.string.pref_key_power_saving_mode_auto_enabled)
-        val powerSavingModeManualPreference =
-            requirePreference<SwitchPreferenceCompat>(R.string.pref_key_power_saving_mode_manually_enabled)
-
-        powerSavingModeAutoPreference.apply {
+        // Writes through Settings rather than SharedPreferenceUpdater so the setter can turn off the other Power
+        // Saving Mode preferences.
+        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_power_saving_mode_allowed).apply {
             isVisible = Config.channel.isNightlyOrDebug
-            isChecked = settings.powerSavingModeAutoEnabled
+            isChecked = settings.powerSavingModeAllowed
             onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, newValue ->
-                settings.powerSavingModeAutoEnabled = newValue as Boolean
-                powerSavingModeManualPreference.isChecked = settings.powerSavingModeManuallyEnabled
-                true
-            }
-        }
-
-        powerSavingModeManualPreference.apply {
-            isVisible = Config.channel.isNightlyOrDebug
-            isChecked = settings.powerSavingModeManuallyEnabled
-            onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, newValue ->
-                settings.powerSavingModeManuallyEnabled = newValue as Boolean
-                powerSavingModeAutoPreference.isChecked = settings.powerSavingModeAutoEnabled
+                settings.powerSavingModeAllowed = newValue as Boolean
                 true
             }
         }
