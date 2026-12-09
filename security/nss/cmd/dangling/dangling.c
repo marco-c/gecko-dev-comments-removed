@@ -157,10 +157,13 @@ map_del(map_t *m, uintptr_t key)
 
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static map_t live;      
-static map_t dead;      
-static map_t reported;  
-enum { PC_WRAPPER = 1, PC_OWNER = 2, PC_ARENA = 4, PC_BYTE_BUFFER = 8 };
+static map_t live;     
+static map_t dead;     
+static map_t reported; 
+enum { PC_WRAPPER = 1,
+       PC_OWNER = 2,
+       PC_ARENA = 4,
+       PC_BYTE_BUFFER = 8 };
 static map_t pc_class;  
 static map_t pc_holder; 
 static map_t pc_supp;   
