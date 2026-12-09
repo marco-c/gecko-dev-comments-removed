@@ -6,7 +6,7 @@
 
 
 Services.scriptloader.loadSubScript(
-  "chrome://mochitests/content/browser/browser/components/aiwindow/ui/test/browser/head.js",
+  new URL("head-common.js", getRootDirectory(gTestPath)).href,
   this
 );
 

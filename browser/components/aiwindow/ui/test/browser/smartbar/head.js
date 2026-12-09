@@ -5,10 +5,9 @@
 
 
 Services.scriptloader.loadSubScript(
-  new URL("../head.js", getRootDirectory(gTestPath)).href,
+  new URL("head-common.js", getRootDirectory(gTestPath)).href,
   this
 );
-
 
 
 
@@ -23,13 +22,17 @@ async function setupSmartbarTelemetry() {
       ["browser.smartwindow.firstrun.modelChoice", "1"],
     ],
   });
-  
-  registerCleanupFunction(() => {
-    Services.prefs.clearUserPref(
-      "browser.urlbar.quickactions.timesShownOnboardingLabel"
-    );
-  });
+  useKeywordIntentEngine();
 
+  return modelFor("1");
+}
+
+
+
+
+
+
+function useKeywordIntentEngine() {
   gIntentEngineStub.resolves({
     run({ args: [[query]] }) {
       const prompt = query.toLowerCase();
@@ -55,8 +58,6 @@ async function setupSmartbarTelemetry() {
       ];
     },
   });
-
-  return modelFor("1");
 }
 
 async function resetTelemetry() {
@@ -153,7 +154,7 @@ const { MockEngineManager } = ChromeUtils.importESModule(
   "resource://testing-common/AIWindowTestUtils.sys.mjs"
 );
 const TEST_PAGES =
-  "https://example.com/browser/browser/components/aiwindow/ui/test/browser/";
+  "https://example.com/browser/browser/components/aiwindow/ui/test/browser/smartbar/";
 const EXAMPLE_DOMAIN_PAGE = `${TEST_PAGES}test_context_url_page.html`;
 const WEBSITE_TITLE_PAGE = `${TEST_PAGES}test_context_url_page2.html`;
 
@@ -263,5 +264,159 @@ async function getUserMessageChipLabels(sidebarBrowser, messageIndex = 0) {
     return Array.from(chips).map(
       chip => chip.shadowRoot?.querySelector(".chip-label")?.textContent ?? ""
     );
+  });
+}
+
+
+
+
+
+
+
+
+function promiseSmartbarCommit(browser) {
+  return SpecialPowers.spawn(browser, [], () => {
+    return new Promise(resolve => {
+      content.document.addEventListener(
+        "smartbar-commit",
+        ({ detail: { action, value, submitType } }) =>
+          resolve({ action, value, submitType }),
+        { capture: true, once: true }
+      );
+    });
+  });
+}
+
+
+
+
+
+
+function isVisibleOutline({ style, width, color }) {
+  return (
+    style != "none" &&
+    parseFloat(width) >= 1 &&
+    InspectorUtils.colorToRGBA(color)?.a > 0
+  );
+}
+
+
+
+
+
+
+
+
+
+async function focusSmartbar(browser, how) {
+  return SpecialPowers.spawn(browser, [how], async focusMethod => {
+    const aiWindowElement = content.document.querySelector("ai-window");
+    const smartbar = await ContentTaskUtils.waitForCondition(
+      () => aiWindowElement.smartbar,
+      "Wait for Smartbar to be rendered"
+    );
+    const background = smartbar.querySelector(".urlbar-background");
+    const getBorder = () => {
+      const style = content.getComputedStyle(background);
+      return `${style.borderTopWidth} ${style.borderTopColor}`;
+    };
+
+    smartbar.inputField.blur();
+    await ContentTaskUtils.waitForCondition(
+      () => !smartbar.focused,
+      "Wait for Smartbar to lose focus"
+    );
+    const blurredBorder = getBorder();
+
+    switch (focusMethod) {
+      case "script":
+        smartbar.focus();
+        break;
+      case "mouse":
+        EventUtils.synthesizeMouseAtCenter(smartbar.inputField, {}, content);
+        await smartbar.lastQueryContextPromise;
+        await ContentTaskUtils.waitForCondition(
+          () =>
+            !smartbar.hasAttribute("suppress-focus-border") ||
+            smartbar.hasAttribute("open"),
+          "Wait for the view to decide whether to open"
+        );
+        break;
+      case "keyboard":
+        smartbar
+          .querySelector("context-icon-button")
+          .shadowRoot.querySelector("moz-button")
+          .focus();
+        EventUtils.synthesizeKey("KEY_Tab", { shiftKey: true }, content);
+        break;
+    }
+
+    await ContentTaskUtils.waitForCondition(
+      () => smartbar.focused,
+      "Wait for Smartbar to be focused"
+    );
+
+    const style = content.getComputedStyle(background);
+    return {
+      outline: {
+        style: style.outlineStyle,
+        width: style.outlineWidth,
+        color: style.outlineColor,
+      },
+      border: getBorder(),
+      blurredBorder,
+      open: smartbar.hasAttribute("open"),
+    };
+  });
+}
+
+
+
+
+
+
+
+async function resetSmartbar(browser) {
+  await SpecialPowers.spawn(browser, [], async () => {
+    const smartbar = content.document.querySelector("ai-window").smartbar;
+    smartbar.unsuppressStartQuery();
+    smartbar.view.close();
+    smartbar.inputField.blur();
+    await ContentTaskUtils.waitForCondition(
+      () => !smartbar.focused,
+      "Wait for Smartbar to lose focus"
+    );
+    smartbar.focus();
+    await ContentTaskUtils.waitForCondition(
+      () => smartbar.focused,
+      "Wait for Smartbar to be focused"
+    );
+    if (smartbar.value) {
+      EventUtils.synthesizeKey("a", { accelKey: true }, content);
+      EventUtils.synthesizeKey("KEY_Backspace", {}, content);
+    }
+    await ContentTaskUtils.waitForCondition(
+      () =>
+        !smartbar.value &&
+        !smartbar.hasAttribute("usertyping") &&
+        !smartbar.hasAttribute("open"),
+      "Wait for an empty Smartbar with the view closed"
+    );
+  });
+}
+
+
+
+
+
+
+
+async function getStubOpenSERPResult(browser) {
+  return SpecialPowers.spawn(browser, [], async () => {
+    return {
+      called: content._stubOpenSERPCalled,
+      terms: content._stubOpenSERPTerms,
+      engineId: content._stubOpenSERPEngine,
+    };
   });
 }

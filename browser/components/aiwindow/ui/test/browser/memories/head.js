@@ -1,0 +1,14 @@
+
+
+
+"use strict";
+
+
+Services.scriptloader.loadSubScript(
+  new URL("head-common.js", getRootDirectory(gTestPath)).href,
+  this
+);
+
+const { MockEngineManager } = ChromeUtils.importESModule(
+  "resource://testing-common/AIWindowTestUtils.sys.mjs"
+);
