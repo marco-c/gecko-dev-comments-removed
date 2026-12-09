@@ -301,7 +301,18 @@ class HighlighterTestActor extends protocol.Actor {
       throw new Error(`Highlighter not found`);
     }
 
-    return helper.getBoundingClientRect(nodeID);
+    const rect = helper.getBoundingClientRect(nodeID);
+    
+    return {
+      x: rect.x,
+      y: rect.y,
+      width: rect.width,
+      height: rect.height,
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom,
+      left: rect.left,
+    };
   }
 
   
