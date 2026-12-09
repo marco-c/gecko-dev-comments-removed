@@ -107,7 +107,8 @@ async function getPreviews(selectedFrame, scope, thunkArgs) {
         selectedLocation.line,
         name,
         client,
-        selectedFrame.thread
+        selectedFrame,
+        getState
       );
       seenBindings[name] = valueActorID;
       allPreviews.push(...previews);
@@ -126,12 +127,14 @@ async function getPreviews(selectedFrame, scope, thunkArgs) {
 
 
 
+
 async function generatePreviewsForBinding(
   bindingData,
   pausedOnLine,
   name,
   client,
-  thread
+  selectedFrame,
+  getState
 ) {
   if (!bindingData) {
     return [];
@@ -157,12 +160,13 @@ async function generatePreviewsForBinding(
       continue;
     }
 
+    validateSelectedFrame(getState(), selectedFrame);
     const { displayName, displayValue } = await getExpressionNameAndValue(
       name,
       bindingData.value,
       ref,
       client,
-      thread
+      selectedFrame
     );
 
     
@@ -194,7 +198,13 @@ async function generatePreviewsForBinding(
 
 
 
-async function getExpressionNameAndValue(name, value, ref, client, thread) {
+async function getExpressionNameAndValue(
+  name,
+  value,
+  ref,
+  client,
+  selectedFrame
+) {
   let displayName = name;
   let displayValue = value;
   
@@ -207,7 +217,7 @@ async function getExpressionNameAndValue(name, value, ref, client, thread) {
         path: name,
         contents: { value },
       },
-      thread
+      selectedFrame
     );
   }
 

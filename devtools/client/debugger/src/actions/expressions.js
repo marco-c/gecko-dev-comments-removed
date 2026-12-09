@@ -126,6 +126,7 @@ export function evaluateExpressions(selectedFrame) {
       
       
       thread,
+      targetFront: thread.targetFront,
 
       inputs,
       results,
@@ -170,6 +171,7 @@ function evaluateExpression(expression) {
       selectedFrame,
       
       thread: selectedFrame ? null : thread,
+      targetFront: selectedFrame?.targetFront || thread.targetFront,
       input: expression.input,
       [PROMISE]: client.evaluate(wrapExpression(input), {
         
