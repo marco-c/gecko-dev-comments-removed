@@ -22,6 +22,7 @@
 #include "mozilla/Hal.h"
 #include "mozilla/ProfilerLabels.h"
 #include "mozilla/ProfilerThreadSleep.h"
+#include "mozilla/ipc/UtilityProcessChild.h"
 #include "mozilla/widget/ScreenManager.h"
 #include "nsAppShell.h"
 #include "nsCOMPtr.h"
@@ -461,6 +462,19 @@ void nsAppShell::OnRunLoopActivityChanged(CFRunLoopActivity aActivity) {
   }
 }
 
+#if !defined(MOZ_NO_SMART_CARDS)
+
+
+static bool UtilityProcessNeedsNSApplication() {
+  RefPtr<mozilla::ipc::UtilityProcessChild> upc =
+      mozilla::ipc::UtilityProcessChild::Get();
+  MOZ_ASSERT(upc);
+  return upc->mSandbox == mozilla::ipc::SandboxingKind::PKCS11_MODULE;
+}
+#else
+static bool UtilityProcessNeedsNSApplication() { return false; }
+#endif
+
 
 
 
@@ -491,7 +505,9 @@ nsresult nsAppShell::Init() {
   
   bool isNSApplicationProcessType =
       (XRE_GetProcessType() != GeckoProcessType_Content) &&
-      (XRE_GetProcessType() != GeckoProcessType_RDD);
+      (XRE_GetProcessType() != GeckoProcessType_RDD) &&
+      (XRE_GetProcessType() != GeckoProcessType_Utility ||
+       UtilityProcessNeedsNSApplication());
 
   if (isNSApplicationProcessType) {
     
