@@ -50,6 +50,7 @@
 #include "nsIWebNavigation.h"
 #include "nsImageFrame.h"
 #include "nsLayoutUtils.h"
+#include "nsMenuPopupFrame.h"
 #include "nsPIDOMWindow.h"
 #include "nsTextEquivUtils.h"
 #include "xpcAccessibleDocument.h"
@@ -1359,11 +1360,25 @@ LocalAccessible* DocAccessible::GetAccessibleOrContainer(
       return accessible;
     }
 
-    
-    
-    
     if (aNoContainerIfPruned && currNode->IsXULElement(nsGkAtoms::panel)) {
-      return nullptr;
+      const nsRoleMapEntry* roleMapEntry =
+          aria::GetRoleMap(currNode->AsElement());
+      if (!roleMapEntry || !(roleMapEntry->Is(nsGkAtoms::presentation) ||
+                             roleMapEntry->Is(nsGkAtoms::none))) {
+        
+        
+        
+        
+        return nullptr;
+      }
+      
+      
+      
+      nsMenuPopupFrame* popupFrame =
+          do_QueryFrame(currNode->AsContent()->GetPrimaryFrame());
+      if (!popupFrame || popupFrame->PopupState() != ePopupShown) {
+        return nullptr;
+      }
     }
   }
 
