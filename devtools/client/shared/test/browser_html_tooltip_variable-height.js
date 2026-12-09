@@ -23,8 +23,8 @@ loadHelperScript("helper_html_tooltip.js");
 add_task(async function () {
   
   
-  const toolboxHeight =
-    400 + (Services.prefs.getBoolPref("browser.nova.enabled") ? 2 : 0);
+  const toolboxBorder = 2;
+  const toolboxHeight = 400 + toolboxBorder;
   await pushPref("devtools.toolbox.footer.height", toolboxHeight);
 
   await addTab("about:blank");

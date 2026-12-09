@@ -157,11 +157,10 @@ async function testLtrAnchors(doc, tooltip) {
 
   
   
+  const toolboxBorderWidth = 2;
   is(
     panelRect.right,
-    TOOLBOX_WIDTH -
-      
-      (Services.prefs.getBoolPref("browser.nova.enabled") ? 2 : 0),
+    TOOLBOX_WIDTH - toolboxBorderWidth,
     "Tooltip is aligned with right edge of toolbox"
   );
   is(
