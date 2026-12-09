@@ -3,6 +3,7 @@
 
 package org.mozilla.geckoview.test_runner;
 
+import android.annotation.SuppressLint;
 import android.app.Service;
 import android.content.Intent;
 import android.os.Bundle;
@@ -48,6 +49,8 @@ public class XpcshellTestRunnerService extends Service {
     return sRuntime.getWebExtensionController();
   }
 
+  
+  @SuppressLint("LogConditional")
   @Override
   public synchronized int onStartCommand(Intent intent, int flags, int startId) {
     if (sRuntime != null) {

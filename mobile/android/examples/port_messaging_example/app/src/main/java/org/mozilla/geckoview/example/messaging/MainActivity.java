@@ -4,6 +4,7 @@
 
 package org.mozilla.geckoview.example.messaging;
 
+import android.annotation.SuppressLint;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -54,6 +55,8 @@ public class MainActivity extends AppCompatActivity {
 
     WebExtension.PortDelegate portDelegate =
         new WebExtension.PortDelegate() {
+          
+          @SuppressLint("LogConditional")
           @Override
           public void onPortMessage(
               final @NonNull Object message, final @NonNull WebExtension.Port port) {
