@@ -807,11 +807,8 @@ already_AddRefed<Promise> VideoDecoder::IsConfigSupported(
   RootedDictionary<VideoDecoderConfig> config(aGlobal.Context());
   auto r = CloneConfiguration(config, aGlobal.Context(), aConfig, aRv);
   if (r.isErr()) {
-    
-    
-    MOZ_ASSERT(r.inspectErr() == NS_ERROR_OUT_OF_MEMORY &&
-               aRv.ErrorCodeIs(NS_ERROR_OUT_OF_MEMORY));
-    return p.forget();
+    MOZ_ASSERT(aRv.Failed());
+    return nullptr;
   }
 
   
