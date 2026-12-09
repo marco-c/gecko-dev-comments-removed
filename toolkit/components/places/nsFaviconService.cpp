@@ -359,24 +359,24 @@ nsFaviconService::SetFaviconForPage(nsIURI* aPageURI, nsIURI* aFaviconURI,
   
   
   
-  if (aDataURL->SchemeIs("data")) {
-    nsAutoCString sniffedMimeType;
-    uint32_t bufferLength = buffer.Length();
+  nsAutoCString sniffedMimeType;
+  
+  
+  rv = imgLoader::GetMimeTypeFromContent(TO_CHARBUFFER(buffer.Elements()),
+                                         buffer.Length(), sniffedMimeType);
+  if (NS_SUCCEEDED(rv)) {
+    
+    if (mimeType.EqualsLiteral(SVG_MIME_TYPE)) {
+      return NS_ERROR_UNEXPECTED;
+    }
+    mimeType = std::move(sniffedMimeType);
+  } else {
     
     
-    rv = imgLoader::GetMimeTypeFromContent((const char*)buffer.Elements(),
-                                           bufferLength, sniffedMimeType);
-    if (NS_SUCCEEDED(rv)) {
-      mimeType = std::move(sniffedMimeType);
-    } else {
-      
-      
-      const char* content = reinterpret_cast<const char*>(buffer.Elements());
-      uint32_t length = std::min(bufferLength, 255u);
-      nsDependentCSubstring substring(content, length);
-      if (substring.Find("<svg") != -1) {
-        mimeType.AssignLiteral("image/svg+xml");
-      }
+    nsDependentCSubstring substring(TO_CHARBUFFER(buffer.Elements()),
+                                    std::min<size_t>(buffer.Length(), 255u));
+    if (substring.Find("<svg") != -1) {
+      mimeType.AssignLiteral(SVG_MIME_TYPE);
     }
   }
 
