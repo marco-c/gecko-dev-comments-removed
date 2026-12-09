@@ -999,6 +999,7 @@ void DictionaryOriginReader::Start(
   mOrigin = aOrigin;
   mURI = aURI;
   mType = aType;
+  mCreate = aCreate;
   mCallback = aCallback;
   mCache = aCache;
 
@@ -1039,7 +1040,7 @@ void DictionaryOriginReader::Start(
 void DictionaryOriginReader::FinishMatch() {
   RefPtr<DictionaryCacheEntry> result;
   
-  if (mType != ExtContentPolicy::TYPE_OTHER) {
+  if (!mCreate) {
     nsCString path;
     mURI->GetPathQueryRef(path);
     result = mOrigin->Match(path, mType);
