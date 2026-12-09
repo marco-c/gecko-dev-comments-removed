@@ -33,7 +33,7 @@ add_task(async function test_label_cut_to_max_width() {
   
   
   
-  document.getElementById("menu_EditPopup").ensureInitialized();
+  window.windowUtils.forceUpdateNativeMenuAt("1");
   is(getComputedStyle(capped).maxWidth, "120px", "max-width applies");
 
   
