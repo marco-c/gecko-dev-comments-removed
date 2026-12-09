@@ -13,6 +13,7 @@
 
 
 
+
 print("child process is running");
 
 registerCustomDirProvider();
@@ -26,9 +27,7 @@ if (!updateMutex.tryLock()) {
 }
 
 
-print(
-  "child process should now have the update mutex; will exit in 60 seconds"
-);
+print(HOLDS_MUTEX_MESSAGE + "; will exit in 60 seconds");
 simulateNoScriptActivity(60);
 print("child process exiting now");
 

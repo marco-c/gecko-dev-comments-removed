@@ -5749,6 +5749,8 @@ class TestUpdateMutexCrossProcess {
     FAILED_TO_ACQUIRE_UPDATE_MUTEX: EXIT_CODE_BASE.LAST_RESERVED + 1,
   };
 
+  static HOLDS_MUTEX_MESSAGE = "child process should now have the update mutex";
+
   static isSuccessExitCode(aExitCode) {
     return aExitCode === TestUpdateMutexCrossProcess.EXIT_CODE.SUCCESS;
   }
@@ -5780,6 +5782,7 @@ class TestUpdateMutexCrossProcess {
       getTestDirFile("updateMutexTestChild.js").path,
       `
 const EXIT_CODE = ${JSON.stringify(TestUpdateMutexCrossProcess.EXIT_CODE)};
+const HOLDS_MUTEX_MESSAGE = ${JSON.stringify(TestUpdateMutexCrossProcess.HOLDS_MUTEX_MESSAGE)};
 `
     );
   }
@@ -5819,31 +5822,29 @@ const EXIT_CODE = ${JSON.stringify(TestUpdateMutexCrossProcess.EXIT_CODE)};
     
     
     
-    
-    
-    
-    await TestUtils.waitForCondition(
-      () => !childIsRunning() || !updateMutexCanBeAcquired(),
-      "waiting for child process to take the " +
-        this.kind +
-        " update mutex or exit",
-       1000,
-       10
-    );
+    let output = "";
+    while (!output.includes(TestUpdateMutexCrossProcess.HOLDS_MUTEX_MESSAGE)) {
+      let chunk = await this.#proc.stdout.readString();
+      if (!chunk) {
+        break;
+      }
+      output += chunk;
+    }
 
-    
-    if (!childIsRunning()) {
+    if (!output.includes(TestUpdateMutexCrossProcess.HOLDS_MUTEX_MESSAGE)) {
+      let { exitCode } = await this.#proc.wait();
+      info("child process output: " + output);
       Assert.ok(
-        TestUpdateMutexCrossProcess.isExpectedExitCode(this.#proc.exitCode),
+        TestUpdateMutexCrossProcess.isExpectedExitCode(exitCode),
         "child process for the " +
           this.kind +
           " update mutex should have exited with an expected code (got: " +
-          this.#proc.exitCode +
+          exitCode +
           ")"
       );
 
       Assert.ok(
-        !TestUpdateMutexCrossProcess.isSuccessExitCode(this.#proc.exitCode),
+        !TestUpdateMutexCrossProcess.isSuccessExitCode(exitCode),
         "child process for the " +
           this.kind +
           " should not exit normally if it failed to acquire the update mutex"
@@ -5853,6 +5854,13 @@ const EXIT_CODE = ${JSON.stringify(TestUpdateMutexCrossProcess.EXIT_CODE)};
       
       return false;
     }
+
+    Assert.ok(
+      !updateMutexCanBeAcquired(),
+      "the in-process equivalent of the " +
+        this.kind +
+        " update mutex should not be acquirable while the child holds it"
+    );
 
     return true;
   }
