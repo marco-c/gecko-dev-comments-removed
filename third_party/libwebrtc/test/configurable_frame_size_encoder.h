@@ -14,23 +14,104 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <deque>
 #include <functional>
+#include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
+#include "api/environment/environment.h"
 #include "api/fec_controller_override.h"
+#include "api/sequence_checker.h"
+#include "api/task_queue/task_queue_base.h"
+#include "api/units/data_rate.h"
+#include "api/units/time_delta.h"
+#include "api/units/timestamp.h"
+#include "api/video/encoded_image.h"
 #include "api/video/video_codec_type.h"
 #include "api/video/video_frame.h"
 #include "api/video/video_frame_type.h"
+#include "api/video/video_timing.h"
 #include "api/video_codecs/video_codec.h"
 #include "api/video_codecs/video_encoder.h"
+#include "rtc_base/system/no_unique_address.h"
+#include "rtc_base/thread_annotations.h"
 
 namespace webrtc {
 namespace test {
 
+
+
+
+
+
+
+
+
+
 class ConfigurableFrameSizeEncoder : public VideoEncoder {
  public:
+  struct Config {
+    
+    
+    size_t frame_size = 0;
+    
+    
+    
+    bool frame_size_from_target_bitrate = false;
+    double key_frame_size_factor = 1.0;
+    
+    
+    
+    
+    bool key_frames_on_request_only = false;
+    
+    
+    bool write_frame_header = false;
+    
+    
+    
+    
+    
+    std::optional<TimeDelta> encode_delay;
+    int max_frames_in_flight = 10;
+    
+    std::optional<VideoPlayoutDelay> playout_delay;
+    
+    
+    
+    bool is_hardware_accelerated = true;
+  };
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  struct FrameHeader {
+    static constexpr size_t kSize = 24;
+
+    uint64_t frame_id = 0;
+    Timestamp capture_time = Timestamp::Zero();
+    bool is_key_frame = false;
+  };
+
+  
+  
+  static void WriteFrame(const FrameHeader& header, std::span<uint8_t> payload);
+
+  
+  static std::optional<FrameHeader> ParseFrame(
+      std::span<const uint8_t> payload);
+
   explicit ConfigurableFrameSizeEncoder(size_t max_frame_size);
+  ConfigurableFrameSizeEncoder(const Environment& env, const Config& config);
   ~ConfigurableFrameSizeEncoder() override;
 
   void SetFecControllerOverride(
@@ -55,15 +136,49 @@ class ConfigurableFrameSizeEncoder : public VideoEncoder {
 
   void SetCodecType(VideoCodecType codec_type_);
 
+  
+  
   void RegisterPostEncodeCallback(
       std::function<void(void)> post_encode_callback);
 
  private:
-  EncodedImageCallback* callback_;
+  ConfigurableFrameSizeEncoder(std::optional<Environment> env,
+                               const Config& config);
+
+  EncodedImage CreateEncodedImage(const VideoFrame& frame, bool is_key_frame);
+  size_t NextFrameSize(bool is_key_frame) const;
+  
+  
+  
+  bool TryAddFrameInFlight();
+  void Deliver(EncodedImage image);
+  
+  
+  void ReportDroppedFrame(uint32_t rtp_timestamp);
+
+  
+  const std::optional<Environment> env_;
+  const Config config_;
+  RTC_NO_UNIQUE_ADDRESS SequenceChecker sequence_checker_{
+      SequenceChecker::kDetached};
+  EncodedImageCallback* callback_ RTC_GUARDED_BY(sequence_checker_) = nullptr;
   std::optional<std::function<void(void)>> post_encode_callback_;
 
   size_t current_frame_size_;
-  VideoCodecType codec_type_;
+  VideoCodecType codec_type_ = kVideoCodecGeneric;
+
+  int max_framerate_ RTC_GUARDED_BY(sequence_checker_) = 0;
+  double framerate_fps_ RTC_GUARDED_BY(sequence_checker_) = 0.0;
+  DataRate target_bitrate_ RTC_GUARDED_BY(sequence_checker_) = DataRate::Zero();
+  uint64_t next_frame_id_ RTC_GUARDED_BY(sequence_checker_) = 0;
+  bool key_frame_pending_ RTC_GUARDED_BY(sequence_checker_) = true;
+  
+  std::deque<Timestamp> frames_in_flight_ RTC_GUARDED_BY(sequence_checker_);
+  
+  
+  
+  std::unique_ptr<TaskQueueBase, TaskQueueDeleter> delivery_queue_
+      RTC_GUARDED_BY(sequence_checker_);
 };
 
 }  
