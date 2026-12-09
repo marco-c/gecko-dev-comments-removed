@@ -2637,13 +2637,6 @@ std::vector<uint32_t> WebRtcVoiceReceiveChannel::GetUnsignaledSsrcs() const {
   return unsignaled_recv_ssrcs_;
 }
 
-
-
-
-
-void WebRtcVoiceReceiveChannel::OnDemuxerCriteriaUpdatePending() {}
-void WebRtcVoiceReceiveChannel::OnDemuxerCriteriaUpdateComplete() {}
-
 bool WebRtcVoiceReceiveChannel::SetOutputVolume(uint32_t ssrc, double volume) {
   RTC_DCHECK_RUN_ON(network_thread_);
   RTC_LOG(LS_INFO) << StringFormat("WRVMC::%s({ssrc=%u}, {volume=%.2f})",

@@ -316,20 +316,6 @@ class MediaReceiveChannelInterface {
   
   
   
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  virtual void OnDemuxerCriteriaUpdatePending() = 0;
-  virtual void OnDemuxerCriteriaUpdateComplete() = 0;
-  
-  
-  
   virtual void SetFrameDecryptor(
       uint32_t ssrc,
       scoped_refptr<FrameDecryptorInterface> frame_decryptor) = 0;

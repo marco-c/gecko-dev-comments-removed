@@ -564,8 +564,6 @@ class WebRtcVideoReceiveChannel : public MediaChannelUtil,
   absl::AnyInvocable<void() &&> GetResetUnsignaledRecvStreamTask() override;
   std::optional<uint32_t> GetUnsignaledSsrc() const override;
   std::vector<uint32_t> GetUnsignaledSsrcs() const override;
-  void OnDemuxerCriteriaUpdatePending() override;
-  void OnDemuxerCriteriaUpdateComplete() override;
   bool SetSink(uint32_t ssrc, VideoSinkInterface<VideoFrame>* sink) override;
   void SetDefaultSink(VideoSinkInterface<VideoFrame>* sink) override;
   bool GetStats(VideoMediaReceiveInfo* info) override;
@@ -759,22 +757,6 @@ class WebRtcVideoReceiveChannel : public MediaChannelUtil,
 
   const MediaConfig::Video video_config_;
 
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  uint32_t demuxer_criteria_id_ RTC_GUARDED_BY(thread_checker_) = 0;
-  uint32_t demuxer_criteria_completed_id_ RTC_GUARDED_BY(thread_checker_) = 0;
   std::optional<Timestamp> last_unsignalled_ssrc_creation_time_
       RTC_GUARDED_BY(thread_checker_);
   std::optional<Timestamp> last_unsignalled_rtx_ssrc_update_time_
