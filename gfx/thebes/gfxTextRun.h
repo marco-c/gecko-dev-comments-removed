@@ -1425,7 +1425,8 @@ class gfxFontGroup final : public gfxTextRunFactory {
   uint64_t mCurrGeneration = 0;  
                                  
 
-  gfxTextPerfMetrics* mTextPerf;
+  
+  RefPtr<gfxTextPerfMetrics> mTextPerf;
 
   
   FontFamily mLastPrefFamily;
