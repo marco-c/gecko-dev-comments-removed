@@ -105,6 +105,10 @@ class PrefetchRecordParent final : public PPrefetchRecordParent,
   void MarkCanceled();
 
   
+  
+  void MarkQueued() { mState = PrefetchState::Queued; }
+
+  
   void MarkActivated() { mOutcome = Outcome::Used; }
 
   

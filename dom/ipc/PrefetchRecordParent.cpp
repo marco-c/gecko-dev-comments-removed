@@ -572,6 +572,7 @@ PrefetchRecordParent::OnStopRequest(nsIRequest* aRequest, nsresult aStatus) {
   
   FirePrefetchStatusUpdated(true);
   wgp->NotifyPrefetchStateChanged(this);
+  wgp->PumpPrefetchQueue();
 
   LOG_SPECRULES(
       ("PrefetchRecordParent::OnStopRequest: this=%p completed", this));
@@ -713,6 +714,11 @@ void PrefetchRecordParent::MarkCanceled() {
 
   LOG_SPECRULES(("PrefetchRecordParent::MarkCanceled: this=%p", this));
 
+  auto* wgp = static_cast<WindowGlobalParent*>(Manager());
+  if (wgp && mState == PrefetchState::Queued) {
+    wgp->RemoveQueuedPrefetch(this);
+  }
+
   mState = PrefetchState::Canceled;  
   ReleaseCacheToken();
 
@@ -724,8 +730,9 @@ void PrefetchRecordParent::MarkCanceled() {
   
   FirePrefetchStatusUpdated(false);  
 
-  if (auto* wgp = static_cast<WindowGlobalParent*>(Manager())) {
+  if (wgp) {
     wgp->NotifyPrefetchStateChanged(this);
+    wgp->PumpPrefetchQueue();
   }
 }
 
@@ -743,15 +750,30 @@ mozilla::ipc::IPCResult PrefetchRecordParent::RecvCancel() {
 void PrefetchRecordParent::ActorDestroy(ActorDestroyReason aReason) {
   LOG_SPECRULES(("PrefetchRecordParent::ActorDestroy: this=%p, reason=%d", this,
                  static_cast<int>(aReason)));
+  auto* wgp = static_cast<WindowGlobalParent*>(Manager());
+  if (wgp && mState == PrefetchState::Queued) {
+    wgp->RemoveQueuedPrefetch(this);
+    mState = PrefetchState::Canceled;
+  }
+
   
   
+  bool freedSlot = false;
   if (mChannel && mState == PrefetchState::Ongoing) {
     mChannel->Cancel(NS_BINDING_ABORTED);
     mChannel = nullptr;
+    mState = PrefetchState::Canceled;
+    freedSlot = true;
   }
   ReleaseCacheToken();
 
   RecordDataUsage();
+
+  
+  
+  if (freedSlot && wgp && aReason == Deletion) {
+    wgp->PumpPrefetchQueue();
+  }
 }
 
 uint64_t PrefetchRecordParent::AccumulateTransferSize(nsIRequest* aRequest) {

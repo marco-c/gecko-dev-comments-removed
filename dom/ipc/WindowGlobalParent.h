@@ -471,8 +471,14 @@ class WindowGlobalParent final : public WindowContext,
 
   
   
-  
   void AdmitPrefetchRecord(dom::PrefetchRecordParent* aRec);
+
+  
+  
+  void PumpPrefetchQueue();
+
+  
+  void RemoveQueuedPrefetch(dom::PrefetchRecordParent* aRec);
 
   static void ClearPrefetchCache(nsIPrincipal* aPartitionedPrincipal);
 
@@ -613,6 +619,19 @@ class WindowGlobalParent final : public WindowContext,
   
   RefPtr<WindowGlobalParent> mPageUseCountersWindow;
   nsTArray<RefPtr<PrefetchMatchWaiter>> mPrefetchWaiters;
+
+  
+  
+  void TryStartPrefetch(dom::PrefetchRecordParent* aRec);
+  uint32_t InFlightPrefetchCount();
+
+  
+  
+  nsTArray<RefPtr<dom::PrefetchRecordParent>> mQueuedNonImmediatePrefetches;
+  nsTArray<RefPtr<dom::PrefetchRecordParent>> mQueuedImmediatePrefetches;
+  
+  
+  bool mPrefetchQueueBusy = false;
 
   
   UniquePtr<PageUseCounters> mPageUseCounters;
