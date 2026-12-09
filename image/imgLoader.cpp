@@ -191,13 +191,17 @@ class imgMemoryReporter final : public nsIMemoryReporter {
         
         
         
-        SizeOfState state(moz_malloc_size_of);
-        ImageMemoryCounter counter(req, image, state,  true,
-                                    true);
-
-        n += counter.Values().DecodedHeap();
-        n += counter.Values().DecodedNonHeap();
-        n += counter.Values().DecodedUnknown();
+        
+        
+        
+        
+        nsTArray<SurfaceMemoryCounter> surfaces;
+        image->CollectSizeOfSurfaces(surfaces, moz_malloc_size_of);
+        for (const SurfaceMemoryCounter& surface : surfaces) {
+          n += surface.Values().DecodedHeap();
+          n += surface.Values().DecodedNonHeap();
+          n += surface.Values().DecodedUnknown();
+        }
       }
     }
     return n;
