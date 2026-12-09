@@ -43,6 +43,11 @@ struct AudioDecoderMultiChannelOpusConfig {
     if (channel_mapping.size() != static_cast<size_t>(num_channels)) {
       return false;
     }
+    
+    
+    if (num_streams >= 255) {
+      return false;
+    }
 
     
     

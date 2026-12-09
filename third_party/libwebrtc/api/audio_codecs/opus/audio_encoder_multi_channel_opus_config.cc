@@ -39,10 +39,20 @@ bool AudioEncoderMultiChannelOpusConfig::IsOk() const {
   if (channel_mapping.size() != static_cast<size_t>(num_channels)) {
     return false;
   }
+  
+  
+  if (num_streams >= 255) {
+    return false;
+  }
 
   
   
   const int max_coded_channel = num_streams + coupled_streams;
+  
+  
+  if (num_channels > 255 || max_coded_channel >= 255) {
+    return false;
+  }
   for (const auto& x : channel_mapping) {
     
     
@@ -80,9 +90,6 @@ bool AudioEncoderMultiChannelOpusConfig::IsOk() const {
     }
   }
 
-  if (num_channels > 255 || max_coded_channel >= 255) {
-    return false;
-  }
   return true;
 }
 
