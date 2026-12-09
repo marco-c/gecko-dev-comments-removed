@@ -638,9 +638,7 @@ nsresult ModuleLoaderBase::StartOrRestartModuleLoad(ModuleLoadRequest* aRequest,
   
   
   
-  if (aRestart == RestartRequest::No &&
-      ModuleMapContainsURL(
-          ModuleMapKey(aRequest->URI(), aRequest->mModuleType))) {
+  if (aRestart == RestartRequest::No && ModuleMapContainsRequestURL(aRequest)) {
     LOG(("ScriptLoadRequest (%p): Waiting for module fetch", aRequest));
     WaitForModuleFetch(aRequest);
     return NS_OK;
@@ -666,6 +664,12 @@ nsresult ModuleLoaderBase::StartOrRestartModuleLoad(ModuleLoadRequest* aRequest,
 
 bool ModuleLoaderBase::ModuleMapContainsURL(const ModuleMapKey& key) const {
   return IsModuleFetching(key) || IsModuleFetched(key);
+}
+
+bool ModuleLoaderBase::ModuleMapContainsRequestURL(
+    ModuleLoadRequest* aRequest) const {
+  return ModuleMapContainsURL(
+      ModuleMapKey(aRequest->URI(), aRequest->mModuleType));
 }
 
 bool ModuleLoaderBase::IsModuleFetching(const ModuleMapKey& key) const {

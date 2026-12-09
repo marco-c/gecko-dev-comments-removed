@@ -405,6 +405,10 @@ class ModuleLoaderBase : public nsISupports {
   
   bool IsModuleFetched(const ModuleMapKey& key) const;
 
+  
+  
+  bool ModuleMapContainsRequestURL(ModuleLoadRequest* aRequest) const;
+
   nsresult GetFetchedModuleURLs(nsTArray<nsCString>& aURLs);
 
   

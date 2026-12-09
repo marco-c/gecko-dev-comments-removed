@@ -1676,7 +1676,26 @@ bool ScriptLoader::ProcessExternalScript(nsIScriptElement* aElement,
     LOG(("ScriptLoadRequest (%p): Created request for external script",
          request.get()));
 
-    nsresult rv = StartLoad(request);
+    
+    
+    
+    nsresult rv = NS_OK;
+    if (request->IsModuleRequest() &&
+        mModuleLoader->ModuleMapContainsRequestURL(
+            request->AsModuleRequest())) {
+      rv = CheckContentPolicy(aElement, nonce, request, request->FetchOptions(),
+                              request->URI());
+      if (NS_FAILED(rv)) {
+        LOG(("ScriptLoader (%p): content policy check failed for module map",
+             this));
+      }
+    }
+
+    if (NS_SUCCEEDED(rv)) {
+      rv = StartLoad(request);
+    }
+
+    
     if (NS_FAILED(rv)) {
       ReportErrorToConsole(request, rv);
       
