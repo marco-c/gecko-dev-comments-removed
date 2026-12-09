@@ -60,8 +60,6 @@ void VRLayerChild::SubmitFrame(const VRDisplayInfo& aDisplayInfo) {
   const auto& webgl = mCanvasElement->GetWebGLContext();
   if (!webgl) return;
 
-  
-  
   mLastFrameTextureDesc = mThisFrameTextureDesc;
 
   bool getNewFrame = true;
