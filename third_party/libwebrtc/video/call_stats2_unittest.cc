@@ -11,11 +11,7 @@
 #include "video/call_stats2.h"
 
 #include <cstdint>
-#include <memory>
 
-#include "api/task_queue/default_task_queue_factory.h"
-#include "api/task_queue/task_queue_base.h"
-#include "api/task_queue/task_queue_factory.h"
 #include "modules/include/module_common_types.h"
 #include "modules/rtp_rtcp/include/rtp_rtcp_defines.h"
 #include "system_wrappers/include/clock.h"
@@ -45,21 +41,11 @@ class CallStats2Test : public ::testing::Test {
   
   void AsyncSimulateRttUpdate(int64_t rtt) {
     RtcpRttStats* rtcp_rtt_stats = call_stats_.AsRtcpRttStats();
-    task_queue_->PostTask(
-        [rtcp_rtt_stats, rtt] { rtcp_rtt_stats->OnRttUpdate(rtt); });
+    loop_.PostTask([rtcp_rtt_stats, rtt] { rtcp_rtt_stats->OnRttUpdate(rtt); });
   }
 
  protected:
-  void FlushProcessAndWorker() {
-    task_queue_->PostTask([this] { loop_.PostTask([this] { loop_.Quit(); }); });
-    loop_.Run();
-  }
-
   test::RunLoop loop_;
-  std::unique_ptr<TaskQueueBase, TaskQueueDeleter> task_queue_ =
-      CreateDefaultTaskQueueFactory()->CreateTaskQueue(
-          "CallStats",
-          TaskQueueFactory::Priority::kNormal);
 
   
   
@@ -167,8 +153,7 @@ TEST_F(CallStats2Test, MultipleObservers) {
   AsyncSimulateRttUpdate(kRtt);
 
   
-  
-  FlushProcessAndWorker();
+  loop_.Flush();
 }
 
 

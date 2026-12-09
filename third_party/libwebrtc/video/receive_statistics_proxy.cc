@@ -597,25 +597,6 @@ void ReceiveStatisticsProxy::RtcpPacketTypesCounterUpdated(
   if (ssrc != remote_ssrc_)
     return;
 
-  if (!worker_thread_->IsCurrent()) {
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    worker_thread_->PostTask(
-        SafeTask(task_safety_.flag(), [ssrc, packet_counter, this]() {
-          RtcpPacketTypesCounterUpdated(ssrc, packet_counter);
-        }));
-    return;
-  }
-
   RTC_DCHECK_RUN_ON(&main_thread_);
   stats_.rtcp_packet_type_counts = packet_counter;
 }
@@ -847,6 +828,11 @@ void ReceiveStatisticsProxy::OnDroppedFrames(uint32_t frames_dropped) {
   
   TRACE_EVENT2("webrtc", "ReceiveStatisticsProxy::OnDroppedFrames",
                "remote_ssrc", remote_ssrc_, "frames_dropped", frames_dropped);
+  if (worker_thread_->IsCurrent()) {
+    RTC_DCHECK_RUN_ON(&main_thread_);
+    stats_.frames_dropped += frames_dropped;
+    return;
+  }
   worker_thread_->PostTask(
       SafeTask(task_safety_.flag(), [frames_dropped, this]() {
         RTC_DCHECK_RUN_ON(&main_thread_);

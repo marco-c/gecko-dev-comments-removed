@@ -14,7 +14,6 @@
 #include <cstdint>
 #include <list>
 
-#include "api/task_queue/pending_task_safety_flag.h"
 #include "api/task_queue/task_queue_base.h"
 #include "api/units/time_delta.h"
 #include "modules/include/module_common_types.h"
@@ -77,13 +76,7 @@ class CallStats {
     ~RtcpRttStatsImpl() override = default;
 
    private:
-    void OnRttUpdate(int64_t rtt) override {
-      
-      
-      
-      
-      owner_->OnRttUpdate(rtt);
-    }
+    void OnRttUpdate(int64_t rtt) override { owner_->OnRttUpdate(rtt); }
 
     CallStats* const owner_;
   } rtcp_rtt_stats_impl_{this};
@@ -110,9 +103,6 @@ class CallStats {
   std::list<CallStatsObserver*> observers_ RTC_GUARDED_BY(task_queue_);
 
   TaskQueueBase* const task_queue_;
-
-  
-  ScopedTaskSafety task_safety_;
 };
 
 }  
