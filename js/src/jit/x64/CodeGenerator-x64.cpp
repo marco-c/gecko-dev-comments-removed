@@ -99,7 +99,7 @@ void CodeGenerator::visitUnbox(LUnbox* unbox) {
   JSValueTag tag = MIRTypeToTag(mir->type());
   Label ok;
   masm.splitTag(input, ScratchReg);
-  masm.branch32(Assembler::Equal, ScratchReg, Imm32(tag), &ok);
+  masm.branch32(Assembler::Equal, ScratchReg, ImmTag(tag), &ok);
   masm.assumeUnreachable("Infallible unbox type mismatch");
   masm.bind(&ok);
 #endif
@@ -183,7 +183,7 @@ void CodeGenerator::visitMulI64(LMulI64* lir) {
       default: {
         
         int32_t shift = mozilla::FloorLog2(uint64_t(constant));
-        if (constant > 0 && (1 << shift) == constant) {
+        if (constant > 0 && std::has_single_bit(uint64_t(constant))) {
           if (lhs != out) {
             masm.movq(lhs, out);
           }
@@ -1371,17 +1371,17 @@ void CodeGenerator::visitWasmWrapU32Index(LWasmWrapU32Index* lir) {
 }
 
 void CodeGenerator::visitSignExtendInt64(LSignExtendInt64* ins) {
-  Register64 input = ToRegister64(ins->input());
+  LInt64Allocation input = ins->input();
   Register64 output = ToOutRegister64(ins);
   switch (ins->mir()->mode()) {
     case MSignExtendInt64::Byte:
-      masm.movsbq(Operand(input.reg), output.reg);
+      masm.movsbq(ToOperand64(input), output.reg);
       break;
     case MSignExtendInt64::Half:
-      masm.movswq(Operand(input.reg), output.reg);
+      masm.movswq(ToOperand64(input), output.reg);
       break;
     case MSignExtendInt64::Word:
-      masm.movslq(Operand(input.reg), output.reg);
+      masm.movslq(ToOperand64(input), output.reg);
       break;
   }
 }
@@ -1504,7 +1504,7 @@ void CodeGenerator::visitMulIntPtr(LMulIntPtr* ins) {
 
     
     if (constant > 0 && std::has_single_bit(uintptr_t(constant))) {
-      uint32_t shift = mozilla::FloorLog2(uintptr_t(constant));
+      uint32_t shift = std::countr_zero(uintptr_t(constant));
       masm.lshiftPtr(Imm32(shift), lhs);
       return;
     }
