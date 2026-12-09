@@ -2,7 +2,7 @@
 
 
 
-import os
+from pathlib import Path
 
 from talos import filter
 
@@ -508,7 +508,7 @@ class tabswitch(PageloaderTest):
     timeout = 1200
     tploadnocache = True
     preferences = {
-        "addon.test.tabswitch.urlfile": os.path.join("${talos}", "tests", "tp5o.html"),
+        "addon.test.tabswitch.urlfile": str(Path("${talos}", "tests", "tp5o.html")),
         "addon.test.tabswitch.webserver": "${webserver}",
         "addon.test.tabswitch.maxurls": -1,
     }

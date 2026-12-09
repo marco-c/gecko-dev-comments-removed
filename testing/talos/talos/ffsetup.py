@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import tempfile
+from pathlib import Path
 
 import mozfile
 import mozinfo
@@ -57,23 +58,23 @@ class FFSetup:
 
         if "MOZ_AUTOMATION" in os.environ:
             
-            self._tmp_dir = os.path.join(os.environ["TASK_WORKDIR"], "temp")
+            self._tmp_dir = str(Path(os.environ["TASK_WORKDIR"], "temp"))
         else:
             self._tmp_dir = tempfile.mkdtemp()
 
         
         
-        self.profile_dir = os.path.join(self._tmp_dir, "profile")
+        self.profile_dir = str(Path(self._tmp_dir, "profile"))
         self.gecko_profile = None
         self.debug_mode = run_in_debug_mode(browser_config)
 
     @property
     def profile_data_dir(self):
         if "MOZ_DEVELOPER_REPO_DIR" in os.environ:
-            return os.path.join(
-                os.environ["MOZ_DEVELOPER_REPO_DIR"], "testing", "profiles"
+            return str(
+                Path(os.environ["MOZ_DEVELOPER_REPO_DIR"], "testing", "profiles")
             )
-        return os.path.join(here, "profile_data")
+        return str(Path(here, "profile_data"))
 
     def _init_env(self):
         self.env = dict(os.environ)
@@ -130,13 +131,13 @@ class FFSetup:
         }
 
         
-        with open(os.path.join(self.profile_data_dir, "profiles.json")) as fh:
+        with open(Path(self.profile_data_dir, "profiles.json")) as fh:
             base_profiles = json.load(fh)["talos"]
 
         for name in base_profiles:
-            path = os.path.join(self.profile_data_dir, name)
+            path = Path(self.profile_data_dir, name)
             LOG.info(f"Merging profile: {path}")
-            profile.merge(path, interpolation=interpolation)
+            profile.merge(str(path), interpolation=interpolation)
 
         
         preferences = self.browser_config.get("preferences", {}).copy()
@@ -165,7 +166,7 @@ class FFSetup:
             folder = utils.interpolate(webextensions_folder)
             for file in os.listdir(folder):
                 if file.endswith(".xpi"):
-                    webextensions_to_install.append(os.path.join(folder, file))
+                    webextensions_to_install.append(str(Path(folder, file)))
 
         webextensions = self.test_config.get("webextensions", None)
         if isinstance(webextensions, str):
@@ -259,7 +260,7 @@ class FFSetup:
                                     
                                     if root.find(gcda_archive_folder_name) == -1:
                                         _gcda_files_found.append(
-                                            os.path.join(root, next_file)
+                                            str(Path(root, next_file))
                                         )
                     else:
                         LOG.info(
@@ -281,7 +282,7 @@ class FFSetup:
                 LOG.info("Finished cleaning ccov gcda files")
             else:
                 
-                gcda_archive_top = os.path.join(
+                gcda_archive_top = Path(
                     gcov_prefix, gcda_archive_folder_name, self.test_config["name"]
                 )
                 LOG.info(

@@ -51,8 +51,10 @@ class GeckoProfile(RaptorProfiling):
             and self.raptor_config["run_local"]
             and "MOZ_DEVELOPER_OBJ_DIR" in os.environ
         ):
-            self.raptor_config["symbols_path"] = os.path.join(
-                os.environ["MOZ_DEVELOPER_OBJ_DIR"], "dist", "crashreporter-symbols"
+            self.raptor_config["symbols_path"] = str(
+                Path(
+                    os.environ["MOZ_DEVELOPER_OBJ_DIR"], "dist", "crashreporter-symbols"
+                )
             )
 
         
@@ -64,7 +66,7 @@ class GeckoProfile(RaptorProfiling):
 
         
         
-        self.profile_arcname = os.path.join(
+        self.profile_arcname = Path(
             self.upload_dir, "profile_{}.zip".format(self.test_config["name"])
         )
         LOG.info(f"Clearing archive {self.profile_arcname}")
@@ -131,7 +133,7 @@ class GeckoProfile(RaptorProfiling):
                 
                 
                 
-                sym_path = os.path.join(sym_dir, f"{index}.jslb.gz")
+                sym_path = str(Path(sym_dir, f"{index}.jslb.gz"))
                 archived_path = (
                     sym_path
                     if self._symbolicate_profile(profile_path, sym_path)
@@ -175,4 +177,4 @@ class GeckoProfile(RaptorProfiling):
 
         
         
-        os.environ["RAPTOR_LATEST_PROFILE"] = self.profile_arcname
+        os.environ["RAPTOR_LATEST_PROFILE"] = str(self.profile_arcname)

@@ -296,7 +296,7 @@ function FindProxyForURL(url, host) {{
                     build_dir = pathlib.Path(os.environ.get("MOZ_UPLOAD_DIR")).parent
                     utility_path = pathlib.Path(build_dir, "tests", "bin")
                 else:
-                    utility_path = os.path.join(obj_dir, "dist", "bin")
+                    utility_path = str(pathlib.Path(obj_dir, "dist", "bin"))
 
             
             
