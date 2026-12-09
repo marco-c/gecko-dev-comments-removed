@@ -1,4 +1,3 @@
-/* -*- indent-tabs-mode: nil; js-indent-level: 2 -*- */
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -84,7 +83,7 @@ export const AsanReporter = {
         [
           {
             label: "Learn more\u2026",
-            link: "https://firefox-source-docs.mozilla.org/tools/sanitizer/asan_nightly.html#deprecation-faq",
+            link: "https://source.firefox.dev/docs/tools/sanitizer/asan_nightly.html#deprecation-faq",
           },
         ],
         false,

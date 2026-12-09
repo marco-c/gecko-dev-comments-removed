@@ -15,8 +15,13 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src chrome:; img-src chrome:; object-src 'none'">
     <meta charset="utf-8">
     <meta name="color-scheme" content="light dark">
+    <meta name="viewport" content="width=device-width">
     <title>Licenses</title>
+## Android packages neither info-pages.css nor the design tokens it imports;
+## its aboutLicense.css stands alone.
+% if config.get("MOZ_BUILD_APP") != "mobile/android":
     <link rel="stylesheet" href="chrome://global/skin/in-content/info-pages.css">
+% endif
     <link rel="stylesheet" href="chrome://global/skin/aboutLicense.css">
   </head>
 
@@ -36,7 +41,7 @@ ${app_license_block}\
        <a href="https://www.opensource.org/docs/definition.php">open source</a>.
        A URL identifying the specific source code used to create this copy can be found
        on the <a href="about:buildconfig">build configuration page</a>, and you can read
-       <a href="https://firefox-source-docs.mozilla.org/contributing/contribution_quickref.html">instructions
+       <a href="https://source.firefox.dev/docs/contributing/contribution_quickref.html">instructions
        on how to download and build the code for yourself</a>.
     </p>
 

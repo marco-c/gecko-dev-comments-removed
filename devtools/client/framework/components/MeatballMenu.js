@@ -38,7 +38,7 @@ loader.lazyRequireGetter(
 );
 
 const openDevToolsDocsLink = () => {
-  openDocLink("https://firefox-source-docs.mozilla.org/devtools-user/");
+  openDocLink("https://source.firefox.dev/docs/devtools-user/");
 };
 
 const openCommunityLink = () => {

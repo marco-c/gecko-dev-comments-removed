@@ -2,10 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-/* eslint-env node */
-
 import stylelint from "stylelint";
-import { namespace } from "../helpers.mjs";
+import { isCustomPropertyDefinition, namespace } from "../helpers.mjs";
 
 const {
   utils: { report, ruleMessages, validateOptions },
@@ -17,12 +15,10 @@ let messages = ruleMessages(ruleName, {
     `Avoid using the base color variable "${token}" directly; use an existing semantic token or map it to a new semantic variable instead.`,
 });
 let meta = {
-  url: "https://firefox-source-docs.mozilla.org/code-quality/lint/linters/stylelint-plugin-mozilla/rules/no-base-design-tokens.html",
+  url: "https://source.firefox.dev/docs/code-quality/lint/linters/stylelint-plugin-mozilla/rules/no-base-design-tokens.html",
 };
 
 let colorTokenRegex = /var\((?<token>--color-[a-zA-Z]+-\d+)\)/g;
-let isCustomPropertyDefinition = decl =>
-  decl.prop.startsWith("--") || decl.prop.startsWith("$");
 
 let ruleFunction = primaryOption => {
   return (root, result) => {

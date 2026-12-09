@@ -135,7 +135,7 @@ const getGAParams = (panelId = "netmonitor") => {
 };
 
 
-const USER_DOC_URL = "https://firefox-source-docs.mozilla.org/devtools-user/";
+const USER_DOC_URL = "https://source.firefox.dev/docs/devtools-user/";
 
 
 
