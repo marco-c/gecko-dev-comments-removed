@@ -85,6 +85,50 @@ export type PageMetadata = {
   isGated: boolean;
 };
 
+export type MetaTag = {
+  
+  
+  name: string;
+  value: string;
+};
+
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | JsonObject;
+
+export type JsonObject = { [key: string]: JsonValue };
+
+export type StructuredMetadata = {
+  
+  truncated: boolean;
+  
+  
+  
+  documentUrl: string | null;
+  
+  
+  
+  baseUrl: string | null;
+  
+  title: string | null;
+  
+  
+  
+  canonicalUrl: string | null;
+  
+  
+  language: string | null;
+  
+  metaTags: MetaTag[];
+  
+  
+  jsonLd: Array<JsonObject | JsonValue[]>;
+};
+
 
 
 
