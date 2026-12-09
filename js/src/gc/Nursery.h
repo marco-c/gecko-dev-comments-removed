@@ -136,8 +136,10 @@ class Nursery {
   explicit Nursery(gc::GCRuntime* gc);
   ~Nursery();
 
-  [[nodiscard]] bool init(AutoLockGCBgAlloc& lock);
+  
+  [[nodiscard]] bool init();
 
+  
   void enable();
   void disable();
   bool isEnabled() const { return capacity() != 0; }
@@ -851,7 +853,7 @@ class Nursery {
 
   
   
-  bool tenuredEverything;
+  bool tenuredEverything = true;
 
   friend class gc::GCRuntime;
   friend class gc::TenuringTracer;

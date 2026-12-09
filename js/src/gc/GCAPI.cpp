@@ -15,9 +15,11 @@
 
 #include "gc/PublicIterators.h"
 #include "jit/JitZone.h"
+#include "js/friend/PerformanceHint.h"  
 #include "js/HeapAPI.h"
 #include "js/Value.h"
 #include "util/DifferentialTesting.h"
+#include "vm/GlobalObject.h"
 #include "vm/HelperThreads.h"
 #include "vm/Realm.h"
 #include "vm/Scope.h"
@@ -62,9 +64,8 @@ JS::AutoDisableGenerationalGC::AutoDisableGenerationalGC(JSContext* cx)
 }
 
 JS::AutoDisableGenerationalGC::~AutoDisableGenerationalGC() {
-  if (--cx->generationalDisabled == 0 &&
-      cx->runtime()->gc.tunables.gcMaxNurseryBytes() > 0) {
-    cx->nursery().enable();
+  if (--cx->generationalDisabled == 0 && cx->runtime()->numRealms != 0) {
+    cx->runtime()->gc.maybeEnableNursery();
   }
 }
 
@@ -799,6 +800,16 @@ JS_PUBLIC_API void js::gc::SetPerformanceHint(JSContext* cx,
   MOZ_ASSERT(!JS::RuntimeHeapIsCollecting());
 
   cx->runtime()->gc.setPerformanceHint(hint);
+}
+
+JS_PUBLIC_API void js::SetRealmIsDyingHint(JSObject* global) {
+  MOZ_ASSERT(global->is<GlobalObject>());
+  Realm* realm = global->as<GlobalObject>().realm();
+  realm->setIsDyingHint();
+
+  
+  
+  CancelOffThreadIonCompile(realm, WaitForRunningCompiles::No);
 }
 
 AutoSelectGCHeap::AutoSelectGCHeap(JSContext* cx,
