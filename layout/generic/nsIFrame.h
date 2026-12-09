@@ -981,21 +981,10 @@ class nsIFrame : public nsQueryFrame {
 
 
 
-
-
-
-#define FRAME_STYLE_ACCESSORS(name_)                                 \
-  const nsStyle##name_* Style##name_() const MOZ_NONNULL_RETURN {    \
-    NS_ASSERTION(mComputedStyle, "No style found!");                 \
-    return mComputedStyle->Style##name_();                           \
-  }                                                                  \
-  const nsStyle##name_* Style##name_##WithOptionalParam(             \
-      const nsStyle##name_* aStyleStruct) const MOZ_NONNULL_RETURN { \
-    if (aStyleStruct) {                                              \
-      MOZ_ASSERT(aStyleStruct == Style##name_());                    \
-      return aStyleStruct;                                           \
-    }                                                                \
-    return Style##name_();                                           \
+#define FRAME_STYLE_ACCESSORS(name_)                              \
+  const nsStyle##name_* Style##name_() const MOZ_NONNULL_RETURN { \
+    NS_ASSERTION(mComputedStyle, "No style found!");              \
+    return mComputedStyle->Style##name_();                        \
   }
   FOR_EACH_STYLE_STRUCT(FRAME_STYLE_ACCESSORS, FRAME_STYLE_ACCESSORS)
 #undef FRAME_STYLE_ACCESSORS
