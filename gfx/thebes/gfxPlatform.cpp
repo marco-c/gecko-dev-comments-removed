@@ -76,7 +76,6 @@
 #  include "mozilla/widget/WinWindowOcclusionTracker.h"
 #elif defined(XP_DARWIN)
 #  include "gfxPlatformMac.h"
-#  include "gfxQuartzSurface.h"
 #elif defined(MOZ_WIDGET_GTK)
 #  include "DMABufFormats.h"
 #  include "gfxPlatformGtk.h"
@@ -102,7 +101,6 @@
 #include "gfxFontMissingGlyphs.h"
 #include "gfxGradientCache.h"
 #include "gfxGraphiteShaper.h"
-#include "gfxImageSurface.h"
 #include "gfxPlatformFontList.h"
 #include "gfxUtils.h"  
 #include "harfbuzz/hb.h"
@@ -1461,7 +1459,6 @@ void gfxPlatform::WillShutdown() {
   
   
   
-  mScreenReferenceSurface = nullptr;
   mScreenReferenceDrawTarget = nullptr;
 
   
@@ -1482,20 +1479,6 @@ void gfxPlatform::WillShutdown() {
 }
 
 gfxPlatform::~gfxPlatform() = default;
-
-
-already_AddRefed<DrawTarget> gfxPlatform::CreateDrawTargetForSurface(
-    gfxASurface* aSurface, const IntSize& aSize) {
-  SurfaceFormat format = aSurface->GetSurfaceFormat();
-  RefPtr<DrawTarget> drawTarget = Factory::CreateDrawTargetForCairoSurface(
-      aSurface->CairoSurface(), aSize, &format);
-  if (!drawTarget) {
-    gfxWarning() << "gfxPlatform::CreateDrawTargetForSurface failed in "
-                    "CreateDrawTargetForCairoSurface";
-    return nullptr;
-  }
-  return drawTarget.forget();
-}
 
 void gfxPlatform::PopulateScreenInfo() {
   
@@ -1537,22 +1520,6 @@ void gfxPlatform::PurgeSkiaFontCache() {
 
 already_AddRefed<DrawTarget> gfxPlatform::CreateDrawTargetForBackend(
     BackendType aBackend, const IntSize& aSize, SurfaceFormat aFormat) {
-  
-  
-  
-  
-  
-  
-  
-  
-  if (aBackend == BackendType::CAIRO) {
-    RefPtr<gfxASurface> surf =
-        CreateOffscreenSurface(aSize, SurfaceFormatToImageFormat(aFormat));
-    if (!surf || surf->CairoStatus()) {
-      return nullptr;
-    }
-    return CreateDrawTargetForSurface(surf, aSize);
-  }
   return Factory::CreateDrawTarget(aBackend, aSize, aFormat);
 }
 

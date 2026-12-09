@@ -25,7 +25,6 @@
 
 class FontData;
 class FontVisibilityProvider;
-class gfxASurface;
 class gfxFont;
 class gfxFontGroup;
 struct gfxFontStyle;
@@ -231,24 +230,6 @@ class gfxPlatform : public mozilla::layers::MemoryPressureListener {
 
   static bool IsBackendAccelerated(
       const mozilla::gfx::BackendType aBackendType);
-
-  
-
-
-
-  virtual already_AddRefed<gfxASurface> CreateOffscreenSurface(
-      const IntSize& aSize, gfxImageFormat aFormat) = 0;
-
-  
-
-
-
-
-
-
-
-  static already_AddRefed<DrawTarget> CreateDrawTargetForSurface(
-      gfxASurface* aSurface, const mozilla::gfx::IntSize& aSize);
 
   already_AddRefed<DrawTarget> CreateOffscreenContentDrawTarget(
       const mozilla::gfx::IntSize& aSize, mozilla::gfx::SurfaceFormat aFormat,
@@ -1037,7 +1018,6 @@ class gfxPlatform : public mozilla::layers::MemoryPressureListener {
   
   nsCString mCMSOutputProfilePrefAtStartup;
 
-  RefPtr<gfxASurface> mScreenReferenceSurface;
   RefPtr<mozilla::layers::MemoryPressureObserver> mMemoryPressureObserver;
 
   

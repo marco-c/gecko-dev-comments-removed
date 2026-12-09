@@ -14,9 +14,6 @@ namespace mozilla {
 enum class StyleGenericFontFamily : uint32_t;
 }
 
-typedef struct _cairo_surface cairo_surface_t;
-typedef struct _cairo_user_data_key cairo_user_data_key_t;
-
 typedef void (*thebes_destroy_func_t)(void* data);
 
 
@@ -103,7 +100,6 @@ struct FontMatchType {
   inline FontMatchType& operator|=(const FontMatchType& aOther);
 
   bool operator==(const FontMatchType& aOther) const = default;
-  bool operator!=(const FontMatchType& aOther) const = default;
 
   MOZ_IMPLICIT FontMatchType() = default;
   MOZ_IMPLICIT FontMatchType(Kind aKind) : kind(aKind) {}
