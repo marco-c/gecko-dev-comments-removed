@@ -328,6 +328,13 @@ export class Tabbrowser {
     this.document = window.document;
   }
 
+  /**
+   * The kinds of tab closing. `warnAboutClosingTabs` uses this to decide
+   * whether to ask at all and which pref controls its dialog. `ALL` is closing
+   * a window; the others are the commands that close the other tabs, the tabs
+   * before or after a tab, the selected tabs, the duplicates of a tab, and
+   * every duplicate in the window.
+   */
   static closingTabsEnum = {
     ALL: 0,
     OTHER: 1,
@@ -394,6 +401,9 @@ export class Tabbrowser {
 
   /** @type {WeakMap<MozTabbrowserTab, string>} */
   static #fullLabels = new WeakMap();
+
+  /** @type {WeakMap<MozBrowser, MozNotificationBox>} */
+  static #notificationBoxes = new WeakMap();
 
   /** @type {WeakMap<MozBrowser, string>} */
   static #urlbarOverrideValuesAtBeforeTabSwitch = new WeakMap();
@@ -1054,9 +1064,6 @@ export class Tabbrowser {
    * click or key press in the window moments earlier, and clears the tab's
    * temporarily blocked permissions.
    *
-   * The identity and permission panels, which belong to the selected tab,
-   * close unless every tab reloaded needs a different process.
-   *
    * @param {number} reloadFlags
    *   `nsIWebNavigation` `LOAD_FLAGS_*` values.
    */
@@ -1104,8 +1111,14 @@ export class Tabbrowser {
       // Also reset DOS mitigations for the basic auth prompt on reload.
       delete tab.linkedBrowser.authPromptAbuseCounter;
     }
-    this.documentGlobal.gIdentityHandler.hidePopup();
-    this.documentGlobal.gPermissionPanel.hidePopup();
+
+    // When remoteness changes, the new browser starts out at about:blank, so
+    // gIdentityHandler.updateIdentity sees a location change and closes these
+    // panels.
+    if (unchangedRemoteness.includes(this.selectedTab)) {
+      this.documentGlobal.gIdentityHandler.hidePopup();
+      this.documentGlobal.gPermissionPanel.hidePopup();
+    }
 
     if (this.document.hasValidTransientUserGestureActivation) {
       reloadFlags |= Ci.nsIWebNavigation.LOAD_FLAGS_USER_ACTIVATION;
@@ -1409,6 +1422,15 @@ export class Tabbrowser {
     return findBar;
   }
 
+  /**
+   * Moves the window's status panel, the overlay that shows a hovered link's
+   * URL, next to a browser. There is one per window, which sits next to the
+   * selected browser, except in split view, where it moves to the panel the
+   * mouse is over and back to the selected browser when the mouse leaves.
+   *
+   * @param {MozBrowser} [browser]
+   *   Defaults to the selected browser.
+   */
   appendStatusPanel(browser = this.selectedBrowser) {
     browser.insertAdjacentElement(
       "afterend",
@@ -1561,15 +1583,45 @@ export class Tabbrowser {
     return this.#tabForBrowser.get(aBrowser);
   }
 
+  /**
+   * Returns the panel that holds a browser, the `<tabpanels>` child that a
+   * tab's `linkedPanel` names by its id.
+   *
+   * @param {MozBrowser} [aBrowser]
+   *   Defaults to the selected browser.
+   * @returns {XULElement}
+   */
   getPanel(aBrowser) {
-    return this.getBrowserContainer(aBrowser).parentNode;
+    return /** @type {XULElement} */ (
+      this.getBrowserContainer(aBrowser).parentNode
+    );
   }
 
+  /**
+   * Returns the `.browserContainer` element that wraps a browser's stack
+   * inside its panel. Split view puts a panel's notification box here.
+   *
+   * @param {MozBrowser} [aBrowser]
+   *   Defaults to the selected browser.
+   * @returns {XULElement}
+   */
   getBrowserContainer(aBrowser) {
-    return (aBrowser || this.selectedBrowser).parentNode.parentNode;
+    return /** @type {XULElement} */ (
+      (aBrowser || this.selectedBrowser).parentNode.parentNode
+    );
   }
 
   #tabNotificationDeck = null;
+  /**
+   * Returns the deck that shows the selected tab's notification box above
+   * the content area, creating it on first use. This deck doesn't handle
+   * split view: a notification box of a tab in the active split view goes
+   * into that tab's `getBrowserContainer` instead, so that each panel shows
+   * its own, and moves between there and this deck as the split view
+   * activates and deactivates.
+   *
+   * @returns {MozNamedDeck}
+   */
   getTabNotificationDeck() {
     if (!this.#tabNotificationDeck) {
       let template = this.document.getElementById(
@@ -1584,20 +1636,33 @@ export class Tabbrowser {
   }
 
   #nextNotificationBoxId = 0;
+  /**
+   * Returns the box that holds a tab's notification bars, creating it on
+   * first use. Use `readNotificationBox` to check for notifications without
+   * creating one.
+   *
+   * @param {MozBrowser} [aBrowser]
+   *   Defaults to the selected browser.
+   * @returns {MozNotificationBox}
+   */
   getNotificationBox(aBrowser) {
     let browser = aBrowser || this.selectedBrowser;
-    if (!browser._notificationBox) {
-      browser._notificationBox =
-        new this.documentGlobal.MozElements.NotificationBox(element => {
+    let notificationBox = Tabbrowser.#notificationBoxes.get(browser);
+    if (!notificationBox) {
+      notificationBox = new this.documentGlobal.MozElements.NotificationBox(
+        element => {
           element.setAttribute("notificationside", "top");
           element.setAttribute(
             "name",
             `tab-notification-box-${this.#nextNotificationBoxId++}`
           );
           this.#insertNotificationBox(browser, element);
-        }, lazy.notificationEnableDelay);
+        },
+        lazy.notificationEnableDelay
+      );
+      Tabbrowser.#notificationBoxes.set(browser, notificationBox);
     }
-    return browser._notificationBox;
+    return notificationBox;
   }
 
   /**
@@ -1635,9 +1700,17 @@ export class Tabbrowser {
     return this.#activeSplitView && tab?.splitview === this.#activeSplitView;
   }
 
+  /**
+   * Returns a tab's notification box if `getNotificationBox` has created
+   * one, or null.
+   *
+   * @param {MozBrowser} [aBrowser]
+   *   Defaults to the selected browser.
+   * @returns {MozNotificationBox|null}
+   */
   readNotificationBox(aBrowser) {
     let browser = aBrowser || this.selectedBrowser;
-    return browser._notificationBox || null;
+    return Tabbrowser.#notificationBoxes.get(browser) || null;
   }
 
   #updateVisibleNotificationBox(aBrowser) {
@@ -2536,6 +2609,17 @@ export class Tabbrowser {
     aTab.dispatchEvent(event);
   }
 
+  /**
+   * Clears a browser's device sharing state and removes the `sharing`
+   * attribute from its tab, so neither the tab nor the site permission panel
+   * shows a sharing indicator. Called when a tab's browser is discarded and
+   * whenever a browser's top-level document is replaced, e.g. by navigating or
+   * reloading, but not on a same-document navigation such as `pushState`. A
+   * browser that has used WebRTC keeps an empty `webRTC` entry in its state.
+   *
+   * @param {MozBrowser} aBrowser
+   *   The browser to reset. Does nothing for a browser without a tab.
+   */
   resetBrowserSharing(aBrowser) {
     let tab = this.getTabForBrowser(aBrowser);
     if (!tab) {
@@ -2552,6 +2636,26 @@ export class Tabbrowser {
     }
   }
 
+  /**
+   * Merges device sharing state into a browser's `_sharingState` and updates
+   * the indicators. Only WebRTC and serial sharing set the tab's `sharing`
+   * attribute, and WebRTC is prioritized over serial; geolocation and XR show
+   * only in the site permission panel.
+   *
+   * @param {MozBrowser} aBrowser
+   *   The browser that is sharing. Does nothing for a browser without a tab.
+   * @param {object} aState
+   *   The kinds of sharing to replace. Kinds left out keep their state.
+   * @param {object} [aState.webRTC]
+   *   The camera, microphone and screen sharing state from `webrtcUI`.
+   * @param {boolean} [aState.geo]
+   *   Whether the page is using the location.
+   * @param {boolean} [aState.xr]
+   *   Whether the page is using a virtual reality device.
+   * @param {"serial"|false|null} [aState.serial]
+   *   `"serial"` while the page is connected to a serial port, otherwise
+   *   falsy.
+   */
   updateBrowserSharing(aBrowser, aState) {
     let tab = this.getTabForBrowser(aBrowser);
     if (!tab) {
@@ -2583,6 +2687,16 @@ export class Tabbrowser {
     }
   }
 
+  /**
+   * Returns a tab's WebRTC sharing state in the shape the extension `tabs` API
+   * reports. Geolocation, XR and serial sharing are left out.
+   *
+   * @param {MozTabbrowserTab} aTab
+   * @returns {{camera: boolean, microphone: boolean, screen: string|undefined}}
+   *   Whether the tab shares the camera and the microphone, and what it shares
+   *   of the screen (i.e. `"Screen"`, `"Window"` or `"Browser"`). A paused
+   *   device is reported as shared.
+   */
   static getTabSharingState(aTab) {
     // Normalize the state object for consumers (ie.extensions).
     let browser = aTab.linkedBrowser;
@@ -5527,6 +5641,27 @@ export class Tabbrowser {
     }
   }
 
+  /**
+   * Asks the user to confirm closing tabs when the prefs and the count call
+   * for it, and returns whether to go ahead. The dialog is modal, and the call
+   * returns once the user answers it.
+   *
+   * The first time a profile closes every duplicate, it asks whatever the
+   * count. Otherwise a single tab never asks. `ALL` follows
+   * `browser.tabs.warnOnClose`, or `browser.tabs.warnOnClose.pbmode` in a
+   * private window outside permanent private browsing, and its dialog has a
+   * checkbox that turns that pref off. The other kinds follow
+   * `browser.tabs.warnOnCloseOtherTabs` and ask only for more tabs than
+   * `browser.sessionstore.max_tabs_undo`, the number of closed tabs sessionstore
+   * keeps per window for reopening.
+   *
+   * @param {number} tabsToClose
+   *   How many tabs would close.
+   * @param {number} aCloseTabs
+   *   A value of `Tabbrowser.closingTabsEnum`.
+   * @returns {boolean}
+   *   Whether to close the tabs.
+   */
   warnAboutClosingTabs(tabsToClose, aCloseTabs) {
     // We want to warn about closing duplicates even if there was only a
     // single duplicate, so we intentionally place this above the check for
@@ -5933,6 +6068,17 @@ export class Tabbrowser {
     return uri;
   }
 
+  /**
+   * Returns the other tabs that show the same URL as `aTab` in the same
+   * container, or as any selected tab when `aTab` is one of them. Pinned tabs,
+   * closing tabs and tabs waiting for a restored page are left out, and so are
+   * the selected tabs when `aTab` is one of them.
+   * Smart Window chat tabs are duplicates only when they show the same
+   * conversation.
+   *
+   * @param {MozTabbrowserTab} aTab
+   * @returns {MozTabbrowserTab[]}
+   */
   getDuplicateTabsToClose(aTab) {
     // One would think that a set is better, but it would need to copy all
     // the strings instead of just keeping references to the nsIURI objects,
@@ -5991,6 +6137,15 @@ export class Tabbrowser {
     return duplicateTabs;
   }
 
+  /**
+   * Returns every unpinned tab in the window that shows the same URL in the
+   * same container as a tab selected more recently, so that closing them keeps
+   * the most recently selected tab of each set. Closing tabs and tabs waiting
+   * for a restored page are left out, and Smart Window chat tabs are
+   * duplicates only when they show the same conversation.
+   *
+   * @returns {MozTabbrowserTab[]}
+   */
   getAllDuplicateTabsToClose() {
     let lastSeenTabs = this.tabs.toSorted(
       (a, b) => b.lastSeenActive - a.lastSeenActive
@@ -6021,6 +6176,15 @@ export class Tabbrowser {
     return duplicateTabs;
   }
 
+  /**
+   * Closes the tabs that `getDuplicateTabsToClose` returns for `aTab`, unless
+   * the user cancels the `warnAboutClosingTabs` dialog, and shows a hint
+   * anchored on `aTab` that says how many closed.
+   *
+   * @param {MozTabbrowserTab} aTab
+   * @param {object} [options]
+   *   Passed on to `removeTabs`.
+   */
   removeDuplicateTabs(aTab, options) {
     this.#removeDuplicateTabs(
       aTab,
@@ -7974,6 +8138,14 @@ export class Tabbrowser {
     return aTab.linkedBrowser;
   }
 
+  /**
+   * Shows a hidden tab and dispatches `TabShow` on it. Showing a tab in a
+   * split view shows the whole view. Does nothing for a tab that isn't hidden
+   * or for the Firefox View tab, which is always hidden.
+   * The session forgets which extension hid the tab.
+   *
+   * @param {MozTabbrowserTab} aTab
+   */
   showTab(aTab) {
     if (!aTab.hidden || aTab == this.documentGlobal.FirefoxViewHandler.tab) {
       return;
@@ -8004,6 +8176,20 @@ export class Tabbrowser {
     }
   }
 
+  /**
+   * Hides a tab from the tab strip and dispatches `TabHide` on it. Hiding a
+   * tab in a split view hides the whole view, though a selected tab in it
+   * doesn't get the `hidden` attribute. Silently does nothing for a tab
+   * that is pinned, selected, closing or sharing the camera, microphone or
+   * screen, so a caller that needs to know checks `aTab.hidden` afterwards.
+   * A hidden tab drops out of every line of succession.
+   *
+   * @param {MozTabbrowserTab} aTab
+   * @param {string} [aSource]
+   *   The ID of the extension hiding the tab, kept in the session so the tab
+   *   is shown again when that extension is disabled or loses the `tabHide`
+   *   permission.
+   */
   hideTab(aTab, aSource) {
     if (
       aTab.hidden ||
