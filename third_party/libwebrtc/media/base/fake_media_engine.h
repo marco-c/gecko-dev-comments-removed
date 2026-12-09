@@ -209,7 +209,7 @@ class RtpReceiveChannelHelper : public Base, public MediaChannelUtil {
                          ) override {}
 
   void SetDepacketizerToDecoderFrameTransformer(
-      uint32_t ,
+      std::optional<uint32_t> ,
       scoped_refptr<FrameTransformerInterface> )
       override {}
 
