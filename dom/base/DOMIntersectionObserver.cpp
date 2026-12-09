@@ -807,7 +807,11 @@ IntersectionOutput DOMIntersectionObserver::Intersect(
   const bool isSimilarOrigin =
       target && SimilarOrigin(*target, aInput.mRootNode) ==
                     BrowsingContextOrigin::Similar;
-  if (!aInput.mRootFrame) {
+  
+  
+  
+  
+  if (!aInput.mRootFrame && !aInput.mRemoteDocumentVisibleRect) {
     return {isSimilarOrigin};
   }
 
@@ -839,9 +843,10 @@ IntersectionOutput DOMIntersectionObserver::Intersect(
   
   
   
-  if (aInput.mRootFrame == aTargetFrame ||
-      !nsLayoutUtils::IsAncestorFrameCrossDocInProcessConsideringContinuations(
-          aInput.mRootFrame, aTargetFrame)) {
+  if (aInput.mRootFrame &&
+      (aInput.mRootFrame == aTargetFrame ||
+       !nsLayoutUtils::IsAncestorFrameCrossDocInProcessConsideringContinuations(
+           aInput.mRootFrame, aTargetFrame))) {
     return {isSimilarOrigin};
   }
 
@@ -885,6 +890,11 @@ IntersectionOutput DOMIntersectionObserver::Intersect(
   
   MOZ_ASSERT_IF(aIsForProximityToViewport == IsForProximityToViewport::Yes,
                 aBoxToUse == BoxToUse::OverflowClip);
+
+  if (!aInput.mRootFrame) {
+    return {isSimilarOrigin, rootBounds, targetRect, Nothing(),
+             false};
+  }
 
   
   
