@@ -8,8 +8,8 @@
 
 #contentView,
 #placesList {
-  min-width: 100px;
-  min-height: 100px;
+  min-width: var(--size-layout-xsmall);
+  min-height: var(--size-layout-xsmall);
 }
 
 #placesView,
@@ -24,14 +24,14 @@
 }
 
 /* Info box */
-#infoBox:not([hidden]) {
+#infoBox {
   display: block;
 }
 
 #editBookmarkPanelContent {
   grid-template-columns: auto 1fr;
 
-  .caption-label:not([hidden]) {
+  .caption-label {
     display: block;
     grid-column: 2;
   }
@@ -86,8 +86,8 @@
 
 #placesMenu > menu::after {
   display: flex;
-  width: 12px;
-  height: 12px;
+  width: var(--icon-size-xsmall);
+  height: var(--icon-size-xsmall);
   margin-inline-start: 2px;
   content: url("chrome://global/skin/icons/arrow-down-12.svg");
   -moz-context-properties: fill;
