@@ -5,7 +5,9 @@
 "use strict";
 
 const EventEmitter = require("resource://devtools/shared/event-emitter.js");
-const { debounce } = require("resource://devtools/shared/debounce.js");
+const { throttle } = require("resource://devtools/shared/throttle.js");
+
+const DISABLE_CSS_EXPLAINERS_CUSTOM_PROPERTY = "--disable-css-explainers";
 
 
 
@@ -41,7 +43,7 @@ class ShapesInContextEditor extends EventEmitter {
 
     
     
-    this.commit = debounce(this.commit, 200, this);
+    this.commit = throttle(this.commit, 50, this);
     this.onHighlighterEvent = this.onHighlighterEvent.bind(this);
     this.onNodeFrontChanged = this.onNodeFrontChanged.bind(this);
     this.onShapeValueUpdated = this.onShapeValueUpdated.bind(this);
@@ -161,6 +163,10 @@ class ShapesInContextEditor extends EventEmitter {
 
     if (this.swatch) {
       this.swatch.setAttribute("aria-pressed", false);
+      const container = this.swatch.closest(".shape-container");
+      if (container) {
+        container.style.removeProperty(DISABLE_CSS_EXPLAINERS_CUSTOM_PROPERTY);
+      }
     }
     this.swatch = null;
     this.rule = null;
@@ -189,6 +195,13 @@ class ShapesInContextEditor extends EventEmitter {
     this.swatch = valueSpan.querySelector(".inspector-shapeswatch");
     if (this.swatch) {
       this.swatch.setAttribute("aria-pressed", true);
+      const container = this.swatch.closest(".shape-container");
+      if (container) {
+        container.style.setProperty(
+          DISABLE_CSS_EXPLAINERS_CUSTOM_PROPERTY,
+          "true"
+        );
+      }
     }
   }
 
