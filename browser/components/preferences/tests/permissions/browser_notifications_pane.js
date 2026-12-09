@@ -5,6 +5,8 @@
 
 const SECTION_PREF = "browser.preferences.notifications-section.enabled";
 const CLOSED_DELIVERY_PREF = "app.backgroundNotifications.helper.available";
+const NOTIFICATION_PERMISSION = "desktop-notification";
+const CLOSED_DELIVERY_PERMISSION = "desktop-notification-closed";
 
 
 const SITES = [
@@ -35,6 +37,25 @@ function getTestRows(control) {
   return getRows(control).filter(row =>
     ORIGINS.includes(row.getAttribute("value"))
   );
+}
+
+
+function storeWhenOpen(origin) {
+  PermissionTestUtils.add(
+    origin,
+    CLOSED_DELIVERY_PERMISSION,
+    Services.perms.DENY_ACTION
+  );
+}
+
+function restoreSites() {
+  for (let [origin, capability] of SITES) {
+    addPermission(origin, capability);
+  }
+}
+
+function stored(origin, type) {
+  return PermissionTestUtils.testExactPermission(origin, type);
 }
 
 function getStateL10nIds(rows) {
@@ -340,10 +361,7 @@ add_task(async function test_empty_state() {
   );
 
   BrowserTestUtils.removeTab(tab);
-
-  for (let [origin, capability] of SITES) {
-    addPermission(origin, capability);
-  }
+  restoreSites();
 });
 
 add_task(async function test_state_label_with_closed_delivery() {
@@ -363,6 +381,42 @@ add_task(async function test_state_label_with_closed_delivery() {
   BrowserTestUtils.removeTab(tab);
   await SpecialPowers.popPrefEnv();
 });
+
+add_task(
+  { skip_if: () => AppConstants.platform != "win" },
+  async function test_closed_delivery_cleanup() {
+    let origin = "https://www.alpha.example.com";
+    let principal =
+      Services.scriptSecurityManager.createContentPrincipalFromOrigin(origin);
+    storeWhenOpen(origin);
+
+    info(
+      "An edit in the permissions dialog removes and re-adds the permission"
+    );
+    SitePermissions.removeFromPrincipal(principal, NOTIFICATION_PERMISSION);
+    SitePermissions.setForPrincipal(
+      principal,
+      NOTIFICATION_PERMISSION,
+      SitePermissions.ALLOW
+    );
+    await TestUtils.waitForTick();
+    is(
+      stored(origin, CLOSED_DELIVERY_PERMISSION),
+      Services.perms.DENY_ACTION,
+      "An edit made elsewhere keeps When open"
+    );
+
+    SitePermissions.removeFromPrincipal(principal, NOTIFICATION_PERMISSION);
+    await TestUtils.waitForCondition(
+      () =>
+        stored(origin, CLOSED_DELIVERY_PERMISSION) ==
+        Services.perms.UNKNOWN_ACTION,
+      "A removal made elsewhere clears When open"
+    );
+
+    restoreSites();
+  }
+);
 
 
 
