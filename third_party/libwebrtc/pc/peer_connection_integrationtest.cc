@@ -1610,8 +1610,14 @@ TEST_F(PeerConnectionIntegrationTestUnifiedPlan,
 
   auto caller_stats = caller()->OldGetStats();
   EXPECT_THAT(caller_stats->TrackIds(), UnorderedElementsAreArray(track_ids));
+
+  std::vector<std::string> callee_track_ids;
+  for (const auto& receiver : callee()->pc()->GetReceivers()) {
+    callee_track_ids.push_back(receiver->track()->id());
+  }
   auto callee_stats = callee()->OldGetStats();
-  EXPECT_THAT(callee_stats->TrackIds(), UnorderedElementsAreArray(track_ids));
+  EXPECT_THAT(callee_stats->TrackIds(),
+              UnorderedElementsAreArray(callee_track_ids));
 }
 
 
@@ -1678,7 +1684,12 @@ TEST_P(PeerConnectionIntegrationTest, NewGetStatsManyAudioAndManyVideoStreams) {
     }
     inbound_track_ids.push_back(*stat->track_identifier);
   }
-  EXPECT_THAT(inbound_track_ids, UnorderedElementsAreArray(track_ids));
+  std::vector<std::string> expected_inbound_track_ids;
+  for (const auto& receiver : callee()->pc()->GetReceivers()) {
+    expected_inbound_track_ids.push_back(receiver->track()->id());
+  }
+  EXPECT_THAT(inbound_track_ids,
+              UnorderedElementsAreArray(expected_inbound_track_ids));
 }
 
 
@@ -4075,10 +4086,15 @@ TEST_P(PeerConnectionIntegrationInteropTest, OneAudioLocalToNoMediaRemote) {
 
   
   
+  
   auto receivers = callee()->pc()->GetReceivers();
   ASSERT_EQ(1u, receivers.size());
   EXPECT_EQ(MediaType::AUDIO, receivers[0]->media_type());
-  EXPECT_EQ(receivers[0]->track()->id(), audio_sender->track()->id());
+  if (callee_semantics_ == SdpSemantics::kPlanB_DEPRECATED) {
+    EXPECT_EQ(receivers[0]->track()->id(), audio_sender->track()->id());
+  } else {
+    EXPECT_NE(receivers[0]->track()->id(), audio_sender->track()->id());
+  }
 
   MediaExpectations media_expectations;
   media_expectations.CalleeExpectsSomeAudio();
@@ -4096,12 +4112,18 @@ TEST_P(PeerConnectionIntegrationInteropTest, OneAudioOneVideoToNoMediaRemote) {
 
   
   
+  
   auto audio_receivers = callee()->GetReceiversOfType(MediaType::AUDIO);
   ASSERT_EQ(1u, audio_receivers.size());
-  EXPECT_EQ(audio_receivers[0]->track()->id(), audio_sender->track()->id());
   auto video_receivers = callee()->GetReceiversOfType(MediaType::VIDEO);
   ASSERT_EQ(1u, video_receivers.size());
-  EXPECT_EQ(video_receivers[0]->track()->id(), video_sender->track()->id());
+  if (callee_semantics_ == SdpSemantics::kPlanB_DEPRECATED) {
+    EXPECT_EQ(audio_receivers[0]->track()->id(), audio_sender->track()->id());
+    EXPECT_EQ(video_receivers[0]->track()->id(), video_sender->track()->id());
+  } else {
+    EXPECT_NE(audio_receivers[0]->track()->id(), audio_sender->track()->id());
+    EXPECT_NE(video_receivers[0]->track()->id(), video_sender->track()->id());
+  }
 
   MediaExpectations media_expectations;
   media_expectations.CalleeExpectsSomeAudioAndVideo();
