@@ -6307,8 +6307,8 @@ const SingleSelect = ({
   };
   const autoTriggerAllowed = itemAction => {
     
-    const allowedActions = ["SET_PREF", "SET_SIDEBAR_CHAT_PROVIDER"];
-    const allowedPrefs = ["sidebar.revamp", "sidebar.verticalTabs", "sidebar.visibility", "browser.ml.chat.provider", "browser.ml.chat.enabled", "browser.ml.chat.openSidebarOnProviderChange"];
+    const allowedActions = ["SET_PREF"];
+    const allowedPrefs = ["sidebar.revamp", "sidebar.verticalTabs", "sidebar.visibility"];
     const checkAction = action => {
       if (!allowedActions.includes(action.type)) {
         return false;
@@ -6328,7 +6328,7 @@ const SingleSelect = ({
   
   
   (0,react__WEBPACK_IMPORTED_MODULE_0__.useEffect)(() => {
-    if (isSingleSelect && !activeSingleSelectSelections[singleSelectId] && content.tiles.selected !== "") {
+    if (isSingleSelect && !activeSingleSelectSelections[singleSelectId]) {
       let newActiveSingleSelect = content.tiles?.selected || content.tiles?.data[0].id;
       setActiveSingleSelectSelection(newActiveSingleSelect, singleSelectId);
       let selectedTile = content.tiles?.data.find(opt => opt.id === newActiveSingleSelect);
