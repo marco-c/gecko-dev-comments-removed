@@ -98,6 +98,13 @@ class RTC_EXPORT RtpSenderInterface : public RefCountInterface,
   
   
   
+  
+  virtual RtpParameters GetParametersReadOnly() const {
+    return GetParameters();
+  }
+  
+  
+  
   virtual RTCError SetParameters(const RtpParameters& parameters) = 0;
   virtual void SetParametersAsync(const RtpParameters& parameters,
                                   SetParametersCallback callback);
