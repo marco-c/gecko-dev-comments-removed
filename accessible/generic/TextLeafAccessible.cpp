@@ -43,3 +43,11 @@ ENameValueFlag TextLeafAccessible::DirectName(nsString& aName) const {
   aName = mText;
   return eNameOK;
 }
+
+bool TextLeafAccessible::HasPrimaryAction() const {
+  
+  
+  
+  
+  return false;
+}
