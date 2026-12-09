@@ -18,6 +18,26 @@
 typedef void* EGLImageKHR;
 struct wl_buffer;
 
+
+
+
+
+#ifndef VA_FOURCC_NV12
+#  define VA_FOURCC_NV12 0x3231564E
+#endif
+#ifndef VA_FOURCC_I420
+#  define VA_FOURCC_I420 0x30323449
+#endif
+#ifndef VA_FOURCC_YV12
+#  define VA_FOURCC_YV12 0x32315659
+#endif
+#ifndef VA_FOURCC_P010
+#  define VA_FOURCC_P010 0x30313050
+#endif
+#ifndef VA_FOURCC_P016
+#  define VA_FOURCC_P016 0x36313050
+#endif
+
 #define BUFFER_SURFACE_PLANES 4
 
 namespace mozilla {
@@ -215,7 +235,10 @@ class BufferSurface {
   size_t GetUsedMemory(int aWidth, int aHeight) const;
 
   
+  
+  
   int32_t mFOURCCFormat = 0;
+  mozilla::Maybe<mozilla::gfx::ColorDepth> mColorDepth;
 
   
   
