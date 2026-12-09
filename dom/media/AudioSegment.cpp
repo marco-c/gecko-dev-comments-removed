@@ -65,9 +65,18 @@ nsresult AudioSegment::Resample(nsAutoRef<SpeexResamplerState>& aResampler,
       }
       aResampler.own(state);
       *aResamplerChannelCount = channels;
+#ifdef DEBUG
+    } else {
+      uint32_t inRate, outRate;
+      speex_resampler_get_rate(aResampler, &inRate, &outRate);
+      MOZ_ASSERT(inRate == aInRate && outRate == aOutRate);
+#endif
     }
     output.SetLength(channels);
     bufferPtrs.SetLength(channels);
+    
+    
+    
     
     
     
@@ -76,6 +85,7 @@ nsresult AudioSegment::Resample(nsAutoRef<SpeexResamplerState>& aResampler,
          aInRate)
             .toChecked<uint32_t>();
     if (!outSizeChecked.isValid()) {
+      
       Clear();
       return NS_ERROR_DOM_MEDIA_OVERFLOW_ERR;
     }
@@ -83,14 +93,12 @@ nsresult AudioSegment::Resample(nsAutoRef<SpeexResamplerState>& aResampler,
     for (uint32_t i = 0; i < channels; i++) {
       T* out = output[i].AppendElements(outSize);
       uint32_t outFrames = outSize;
-
-      
-      
-      
       uint32_t inFrames = c.mDuration;
       const T* in = static_cast<const T*>(c.mChannelData[i]);
       dom::WebAudioUtils::SpeexResamplerProcess(aResampler.get(), i, in,
                                                 &inFrames, out, &outFrames);
+      
+      
       MOZ_ASSERT(inFrames == c.mDuration);
 
       bufferPtrs[i] = out;
