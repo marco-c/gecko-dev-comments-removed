@@ -910,7 +910,7 @@ void MacroAssemblerRiscv64::RoundHelper(FPURegister dst, FPURegister src,
     UseScratchRegisterScope temps2(this);
     Register scratch = temps2.Acquire();
     
-    if (std::is_same<F, double>::value) {
+    if constexpr (std::is_same_v<F, double>) {
       fmv_x_d(scratch, src);
     } else {
       fmv_x_w(scratch, src);
@@ -922,7 +922,7 @@ void MacroAssemblerRiscv64::RoundHelper(FPURegister dst, FPURegister src,
   
   
   if (dst != src) {
-    if (std::is_same<F, double>::value) {
+    if constexpr (std::is_same_v<F, double>) {
       fmv_d(dst, src);
     } else {
       fmv_s(dst, src);
@@ -937,7 +937,7 @@ void MacroAssemblerRiscv64::RoundHelper(FPURegister dst, FPURegister src,
     
     
     
-    if (std::is_same<F, double>::value) {
+    if constexpr (std::is_same_v<F, double>) {
       BranchFloat64(Assembler::DoubleOrdered, src, src, &not_NaN, ShortJump);
       fmin_d(dst, src, src);
     } else {
@@ -974,7 +974,7 @@ void MacroAssemblerRiscv64::RoundHelper(FPURegister dst, FPURegister src,
   {
     UseScratchRegisterScope temps(this);
     Register scratch = temps.Acquire();
-    if (std::is_same<F, double>::value) {
+    if constexpr (std::is_same_v<F, double>) {
       fcvt_l_d(scratch, src, mode);
       fcvt_d_l(dst, scratch, mode);
     } else {
@@ -989,7 +989,7 @@ void MacroAssemblerRiscv64::RoundHelper(FPURegister dst, FPURegister src,
   
   
   
-  if (std::is_same<F, double>::value) {
+  if constexpr (std::is_same_v<F, double>) {
     fsgnj_d(dst, dst, old_src);
   } else {
     fsgnj_s(dst, dst, old_src);
@@ -6945,12 +6945,12 @@ template <typename F_TYPE>
 void MacroAssemblerRiscv64::FloatMinMaxHelper(FPURegister dst, FPURegister src1,
                                               FPURegister src2, MaxMinKind kind,
                                               bool handleNaN) {
-  MOZ_ASSERT((std::is_same<F_TYPE, float>::value) ||
-             (std::is_same<F_TYPE, double>::value));
+  static_assert((std::is_same_v<F_TYPE, float>) ||
+                (std::is_same_v<F_TYPE, double>));
 
   if (src1 == src2) {
     if (dst != src1) {
-      if (std::is_same<float, F_TYPE>::value) {
+      if constexpr (std::is_same_v<float, F_TYPE>) {
         fmv_s(dst, src1);
       } else {
         fmv_d(dst, src1);
@@ -6963,13 +6963,13 @@ void MacroAssemblerRiscv64::FloatMinMaxHelper(FPURegister dst, FPURegister src1,
   
   if (HasZfaExtension()) {
     if (kind == MaxMinKind::kMax) {
-      if (std::is_same_v<float, F_TYPE>) {
+      if constexpr (std::is_same_v<float, F_TYPE>) {
         fmaxm_s(dst, src1, src2);
       } else {
         fmaxm_d(dst, src1, src2);
       }
     } else {
-      if (std::is_same_v<float, F_TYPE>) {
+      if constexpr (std::is_same_v<float, F_TYPE>) {
         fminm_s(dst, src1, src2);
       } else {
         fminm_d(dst, src1, src2);
@@ -6980,13 +6980,13 @@ void MacroAssemblerRiscv64::FloatMinMaxHelper(FPURegister dst, FPURegister src1,
 
   if (!handleNaN) {
     if (kind == MaxMinKind::kMax) {
-      if (std::is_same_v<float, F_TYPE>) {
+      if constexpr (std::is_same_v<float, F_TYPE>) {
         fmax_s(dst, src1, src2);
       } else {
         fmax_d(dst, src1, src2);
       }
     } else {
-      if (std::is_same_v<float, F_TYPE>) {
+      if constexpr (std::is_same_v<float, F_TYPE>) {
         fmin_s(dst, src1, src2);
       } else {
         fmin_d(dst, src1, src2);
@@ -7001,20 +7001,20 @@ void MacroAssemblerRiscv64::FloatMinMaxHelper(FPURegister dst, FPURegister src1,
   
   
   
-  if (std::is_same<float, F_TYPE>::value) {
+  if constexpr (std::is_same_v<float, F_TYPE>) {
     BranchFloat32(Assembler::DoubleUnordered, src1, src2, &nan, ShortJump);
   } else {
     BranchFloat64(Assembler::DoubleUnordered, src1, src2, &nan, ShortJump);
   }
 
   if (kind == MaxMinKind::kMax) {
-    if (std::is_same<float, F_TYPE>::value) {
+    if constexpr (std::is_same_v<float, F_TYPE>) {
       fmax_s(dst, src1, src2);
     } else {
       fmax_d(dst, src1, src2);
     }
   } else {
-    if (std::is_same<float, F_TYPE>::value) {
+    if constexpr (std::is_same_v<float, F_TYPE>) {
       fmin_s(dst, src1, src2);
     } else {
       fmin_d(dst, src1, src2);
@@ -7024,7 +7024,7 @@ void MacroAssemblerRiscv64::FloatMinMaxHelper(FPURegister dst, FPURegister src1,
 
   bind(&nan);
   
-  if (std::is_same<float, F_TYPE>::value) {
+  if constexpr (std::is_same_v<float, F_TYPE>) {
     fadd_s(dst, src1, src2);
   } else {
     fadd_d(dst, src1, src2);
