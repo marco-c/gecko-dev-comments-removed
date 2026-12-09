@@ -176,6 +176,10 @@ class alignas(16) Instance {
   void* preBarrierCode_;
 
   
+  
+  int32_t builtinFailed_;
+
+  
   gc::StoreBuffer* storeBuffer_;
 
   
@@ -366,6 +370,9 @@ class alignas(16) Instance {
   static constexpr size_t offsetOfPreBarrierCode() {
     return offsetof(Instance, preBarrierCode_);
   }
+  static constexpr size_t offsetOfBuiltinFailed() {
+    return offsetof(Instance, builtinFailed_);
+  }
   static constexpr size_t offsetOfDebugFilter() {
     return offsetof(Instance, debugFilter_);
   }
@@ -394,6 +401,14 @@ class alignas(16) Instance {
 #endif
 
   JSContext* cx() const { return cx_; }
+
+  
+  template <typename T>
+  T failBuiltin() {
+    builtinFailed_ = 1;
+    return T();
+  }
+
   void* debugStub() const { return debugStub_; }
   void setDebugStub(void* newStub) { debugStub_ = newStub; }
   void setRequestTierUpStub(void* newStub) { requestTierUpStub_ = newStub; }
