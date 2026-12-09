@@ -2,6 +2,9 @@
 
 
 
+
+#![allow(unused)]
+
 use crate::glean_metrics;
 
 
@@ -23,9 +26,10 @@ impl ExpectedFailure {
     
     
     pub fn increment(&self, component_name: impl Into<String>) {
-        glean_metrics::rust_component_errors::expected_failures
-            .get(component_name.into(), self.category().to_string())
-            .add(1);
+        
+        
+        
+        
     }
 
     
