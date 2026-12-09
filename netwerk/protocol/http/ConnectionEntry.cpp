@@ -83,8 +83,8 @@ void ConnectionEntry::RemoveConnectionAttempt(ConnectionAttempt* sock,
   mConnectionAttemptPool->RemoveConnectionAttempt(sock, abandon);
 }
 
-void ConnectionEntry::CloseAllConnectionAttempts() {
-  mConnectionAttemptPool->CloseAllConnectionAttempts();
+void ConnectionEntry::CloseAllConnectionAttempts(HttpConnectionBase* aExcept) {
+  mConnectionAttemptPool->CloseAllConnectionAttempts(aExcept);
 }
 
 void ConnectionEntry::DisallowHttp2() {
@@ -655,7 +655,9 @@ void ConnectionEntry::MakeAllDontReuseExcept(HttpConnectionBase* conn) {
   
   
   if (!mConnInfo->GetFallbackConnection()) {
-    CloseAllConnectionAttempts();
+    
+    
+    CloseAllConnectionAttempts(conn);
   }
 }
 
