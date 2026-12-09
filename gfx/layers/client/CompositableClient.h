@@ -80,11 +80,6 @@ class CompositableClient {
 
   LayersBackend GetCompositorBackendType() const;
 
-  already_AddRefed<TextureClient> CreateBufferTextureClient(
-      gfx::SurfaceFormat aFormat, gfx::IntSize aSize,
-      gfx::BackendType aMoz2dBackend = gfx::BackendType::NONE,
-      TextureFlags aFlags = TextureFlags::DEFAULT);
-
   already_AddRefed<TextureClient> CreateTextureClientForDrawing(
       gfx::SurfaceFormat aFormat, gfx::IntSize aSize, BackendSelector aSelector,
       TextureFlags aTextureFlags,
@@ -136,13 +131,6 @@ class CompositableClient {
 
 
 
-  virtual void HandleMemoryPressure();
-
-  
-
-
-
-
 
 
   virtual void RemoveTexture(TextureClient* aTexture);
@@ -158,10 +146,6 @@ class CompositableClient {
     return !!(*lock);
   }
 
-  static void DumpTextureClient(std::stringstream& aStream,
-                                TextureClient* aTexture,
-                                TextureDumpMode aCompress);
-
  protected:
   RefPtr<CompositableForwarder> mForwarder;
   
@@ -174,22 +158,6 @@ class CompositableClient {
   bool mIsAsync;
 
   friend class CompositableChild;
-};
-
-
-
-
-struct AutoRemoveTexture {
-  explicit AutoRemoveTexture(CompositableClient* aCompositable,
-                             TextureClient* aTexture = nullptr)
-      : mTexture(aTexture), mCompositable(aCompositable) {}
-
-  ~AutoRemoveTexture();
-
-  RefPtr<TextureClient> mTexture;
-
- private:
-  CompositableClient* mCompositable;
 };
 
 }  

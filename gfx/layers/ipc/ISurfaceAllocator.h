@@ -32,27 +32,13 @@ namespace layers {
 
 class PTextureParent;
 class AsyncParentMessageData;
-class CompositableForwarder;
 class CompositorBridgeParentBase;
 class TextureForwarder;
 class UntrustedShmemSection;
 
 class ShmemSectionAllocator;
-class LegacySurfaceDescriptorAllocator;
 class HostIPCAllocator;
 class LayersIPCChannel;
-
-enum BufferCapabilities {
-  DEFAULT_BUFFER_CAPS = 0,
-  
-
-
-  MAP_AS_IMAGE_SURFACE = 1 << 0,
-  
-
-
-  USING_GL_RENDERING_ONLY = 1 << 1
-};
 
 class SurfaceDescriptor;
 
@@ -75,18 +61,7 @@ class ISurfaceAllocator {
 
   virtual mozilla::ipc::IShmemAllocator* AsShmemAllocator() { return nullptr; }
 
-  virtual ShmemSectionAllocator* AsShmemSectionAllocator() { return nullptr; }
-
-  virtual CompositableForwarder* AsCompositableForwarder() { return nullptr; }
-
   virtual RefPtr<TextureForwarder> GetTextureForwarder();
-
-  virtual HostIPCAllocator* AsHostIPCAllocator() { return nullptr; }
-
-  virtual LegacySurfaceDescriptorAllocator*
-  AsLegacySurfaceDescriptorAllocator() {
-    return nullptr;
-  }
 
   virtual CompositorBridgeParentBase* AsCompositorBridgeParentBase() {
     return nullptr;
@@ -100,8 +75,6 @@ class ISurfaceAllocator {
 
   virtual bool UsesImageBridge() const { return false; }
 
-  virtual bool UsesWebRenderBridge() const { return false; }
-
   virtual dom::ContentParentId GetContentId() { return dom::ContentParentId(); }
 
  protected:
@@ -114,8 +87,6 @@ class ISurfaceAllocator {
 class HostIPCAllocator : public ISurfaceAllocator {
  public:
   HostIPCAllocator() = default;
-
-  HostIPCAllocator* AsHostIPCAllocator() override { return this; }
 
   
 
@@ -168,23 +139,6 @@ class ShmemSectionAllocator {
   virtual void DeallocShmemSection(ShmemSection& aShmemSection) = 0;
 
   virtual void MemoryPressure() {}
-};
-
-
-
-
-class LegacySurfaceDescriptorAllocator {
- public:
-  virtual bool AllocSurfaceDescriptor(const gfx::IntSize& aSize,
-                                      gfxContentType aContent,
-                                      SurfaceDescriptor* aBuffer) = 0;
-
-  virtual bool AllocSurfaceDescriptorWithCaps(const gfx::IntSize& aSize,
-                                              gfxContentType aContent,
-                                              uint32_t aCaps,
-                                              SurfaceDescriptor* aBuffer) = 0;
-
-  virtual void DestroySurfaceDescriptor(SurfaceDescriptor* aSurface) = 0;
 };
 
 bool IsSurfaceDescriptorValid(const SurfaceDescriptor& aSurface);
