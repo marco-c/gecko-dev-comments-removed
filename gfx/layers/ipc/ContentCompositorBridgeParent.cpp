@@ -15,7 +15,6 @@
 #include "mozilla/BaseProfilerMarkerTypes.h"
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/StaticPtr.h"
-#include "mozilla/layers/APZCTreeManagerParent.h"  
 #include "mozilla/layers/AnimationHelper.h"  
 #include "mozilla/layers/AsyncImagePipelineManager.h"
 #include "mozilla/layers/CompositorManagerParent.h"
@@ -50,31 +49,12 @@ already_AddRefed<PAPZCTreeManagerParent>
 ContentCompositorBridgeParent::AllocPAPZCTreeManagerParent(
     const LayersId& aLayersId) {
   
-  if (!LayerTreeOwnerTracker::Get()->IsMapped(aLayersId, OtherChildID())) {
-    NS_ERROR(
-        "Unexpected layers id in AllocPAPZCTreeManagerParent; dropping "
-        "message...");
-    return nullptr;
-  }
-
-  return CompositorBridgeParent::WithIndirectLayerTreesLock(
-      [&](const StaticMonitorAutoLock& aProofOfLock)
-          -> already_AddRefed<PAPZCTreeManagerParent> {
-        MOZ_ASSERT(CompositorThreadHolder::IsInCompositorThread());
-
-        CompositorBridgeParent::LayerTreeState& state =
-            CompositorBridgeParent::EnsureLayerTreeStateUnderLock(aLayersId,
-                                                                  aProofOfLock);
-
-        
-        
-        
-        if (state.mParent && !state.mParent->GetOptions().UseAPZ()) {
-          return nullptr;
-        }
-
-        return MakeAndAddRef<APZCTreeManagerParent>();
-      });
+  
+  
+  NS_ERROR(
+      "Unexpected PAPZCTreeManager constructor from a content process; "
+      "dropping message...");
+  return nullptr;
 }
 
 already_AddRefed<PAPZParent> ContentCompositorBridgeParent::AllocPAPZParent(

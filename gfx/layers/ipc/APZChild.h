@@ -5,6 +5,7 @@
 #ifndef mozilla_layers_APZChild_h
 #define mozilla_layers_APZChild_h
 
+#include "mozilla/WeakPtr.h"
 #include "mozilla/ipc/ProtocolUtils.h"
 #include "mozilla/layers/APZTaskRunnable.h"
 #include "mozilla/layers/PAPZChild.h"
@@ -18,7 +19,12 @@ class GeckoContentController;
 
 
 
-class APZChild final : public PAPZChild {
+
+
+
+
+
+class APZChild final : public PAPZChild, public SupportsWeakPtr {
  public:
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(APZChild, final);
 

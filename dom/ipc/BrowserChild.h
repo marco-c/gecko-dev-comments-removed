@@ -10,6 +10,7 @@
 #include "mozilla/DOMEventTargetHelper.h"
 #include "mozilla/EventDispatcher.h"
 #include "mozilla/EventForwards.h"
+#include "mozilla/WeakPtr.h"
 #include "mozilla/dom/CoalescedMouseData.h"
 #include "mozilla/dom/CoalescedTouchData.h"
 #include "mozilla/dom/CoalescedWheelData.h"
@@ -63,7 +64,6 @@ namespace layers {
 class APZChild;
 class APZEventState;
 class AsyncDragMetrics;
-class IAPZCTreeManager;
 class ImageCompositeNotification;
 class PCompositorBridgeChild;
 }  
@@ -619,9 +619,9 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
                   const CSSRect& aRect, const uint32_t& aFlags);
 
   
-  void PaintWhileInterruptingJS();
+  void PaintWhileInterruptingJS(uint64_t aEpoch);
 
-  void UnloadLayersWhileInterruptingJS();
+  void UnloadLayersWhileInterruptingJS(uint64_t aEpoch);
 
   nsresult CanCancelContentJS(nsIRemoteTab::NavigationType aNavigationType,
                               int32_t aNavigationIndex, nsIURI* aNavigationURI,
@@ -765,7 +765,8 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
   mozilla::ipc::IPCResult RecvDestroy();
 
   MOZ_CAN_RUN_SCRIPT_BOUNDARY
-  mozilla::ipc::IPCResult RecvRenderLayers(const bool& aEnabled);
+  mozilla::ipc::IPCResult RecvRenderLayers(const bool& aEnabled,
+                                           const uint64_t& aEpoch);
 
   mozilla::ipc::IPCResult RecvPreserveLayers(bool);
 
@@ -966,10 +967,25 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
   RefPtr<CoalescedMouseMoveFlusher> mCoalescedMouseEventFlusher;
   RefPtr<CoalescedTouchMoveFlusher> mCoalescedTouchMoveEventFlusher;
 
-  RefPtr<layers::IAPZCTreeManager> mApzcTreeManager;
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  WeakPtr<layers::APZChild> mApzChild;
   RefPtr<SessionStoreChild> mSessionStoreChild;
 
   int32_t mCancelContentJSEpoch;
+
+  
+  
+  uint64_t mRenderLayersEpoch = 0;
 
   Maybe<LayoutDeviceToLayoutDeviceMatrix4x4> mChildToParentConversionMatrix;
   
