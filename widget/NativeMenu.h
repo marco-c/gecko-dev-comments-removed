@@ -8,6 +8,7 @@
 #include "Units.h"
 #include "nsISupportsImpl.h"
 
+class nsINode;
 class nsIURI;
 class nsIFrame;
 class nsMenuPopupFrame;
@@ -37,6 +38,10 @@ class NativeMenu {
 
   
   static NativeMenuIcon GetIcon(dom::Element&);
+
+  
+  
+  static dom::Element* GetIconOwner(const nsINode&);
 
   
   
