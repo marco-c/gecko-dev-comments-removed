@@ -436,6 +436,8 @@ class LogModuleManager {
 
     
     
+    
+    
     NSPRLogModulesParser(
         modules,
         [this, &shouldAppend, &addTimestamp, &isSync, &isRaw, &rotate, &maxSize,
