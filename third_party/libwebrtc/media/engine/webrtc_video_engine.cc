@@ -4212,7 +4212,13 @@ void WebRtcVideoReceiveChannel::SetDepacketizerToDecoderFrameTransformer(
   if (ssrc == 0) {
     
     
-    unsignaled_frame_transformer_ = std::move(frame_transformer);
+    
+    unsignaled_frame_transformer_ = frame_transformer;
+    for (auto& [stream_ssrc, stream] : receive_streams_) {
+      if (stream_ssrc == 0 || stream->IsDefaultStream()) {
+        stream->SetDepacketizerToDecoderFrameTransformer(frame_transformer);
+      }
+    }
     return;
   }
 

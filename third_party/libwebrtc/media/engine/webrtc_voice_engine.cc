@@ -2993,7 +2993,14 @@ void WebRtcVoiceReceiveChannel::SetDepacketizerToDecoderFrameTransformer(
   if (ssrc == 0) {
     
     
-    unsignaled_frame_transformer_ = std::move(frame_transformer);
+    
+    unsignaled_frame_transformer_ = frame_transformer;
+    for (auto& [stream_ssrc, stream] : recv_streams_) {
+      if (stream_ssrc == 0 ||
+          absl::c_linear_search(unsignaled_recv_ssrcs_, stream_ssrc)) {
+        stream->SetDepacketizerToDecoderFrameTransformer(frame_transformer);
+      }
+    }
     return;
   }
 
