@@ -1076,10 +1076,7 @@ nsresult nsScriptSecurityManager::CheckLoadURIFlags(
           return NS_OK;
         }
       } else if (targetScheme.EqualsLiteral("chrome")) {
-        
-        
-        if (IsTrustedUISource(aSourceURI, aSourceBaseURI) ||
-            aSourceBaseURI->SchemeIs("ai")) {
+        if (IsTrustedUISource(aSourceURI, aSourceBaseURI)) {
           return NS_OK;
         }
         

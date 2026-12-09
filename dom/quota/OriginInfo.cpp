@@ -28,9 +28,6 @@ namespace mozilla::dom::quota {
 
 
 
-
-
-
 OriginInfo::OriginInfo(GroupInfo* aGroupInfo, const nsACString& aOrigin,
                        const nsACString& aStorageOrigin, bool aIsPrivate,
                        bool aIsEncrypted, const ClientUsageArray& aClientUsages,
@@ -46,8 +43,7 @@ OriginInfo::OriginInfo(GroupInfo* aGroupInfo, const nsACString& aOrigin,
       mIsEncrypted(aIsEncrypted),
       mAccessed(false),
       mPersisted(aPersisted),
-      mIsNonEvictable(StringBeginsWith(aOrigin, "moz-extension://"_ns) ||
-                      StringBeginsWith(aOrigin, "ai://"_ns)),
+      mIsExtension(StringBeginsWith(aOrigin, "moz-extension://"_ns)),
       mDirectoryExists(aDirectoryExists),
       mClientUsages(aClientUsages),
       mUsage(aUsage) {

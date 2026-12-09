@@ -50,25 +50,6 @@ RequestOrReason RemoteStreamGetter::GetAsync(nsIStreamListener* aListener,
   return RequestOrCancelable(WrapNotNull(cancelableRequest));
 }
 
-RequestOrReason RemoteStreamGetter::GetAsync(nsIStreamListener* aListener,
-                                             nsIChannel* aChannel,
-                                             RemoteStreamPromise* aPromise) {
-  MOZ_ASSERT(aPromise);
-
-  mListener = aListener;
-  mChannel = aChannel;
-
-  nsCOMPtr<nsICancelable> cancelableRequest(this);
-
-  RefPtr<RemoteStreamGetter> self = this;
-  aPromise->Then(
-      GetMainThreadSerialEventTarget(), __func__,
-      [self](const RemoteStreamInfo& aInfo) { self->OnStream(Some(aInfo)); },
-      [self](nsresult aRv) { self->OnStream(Nothing(), aRv); });
-
-  return RequestOrCancelable(WrapNotNull(cancelableRequest));
-}
-
 
 NS_IMETHODIMP
 RemoteStreamGetter::Cancel(nsresult aStatus) {
@@ -100,8 +81,8 @@ void RemoteStreamGetter::CancelRequest(nsIStreamListener* aListener,
 }
 
 
-void RemoteStreamGetter::OnStream(const Maybe<RemoteStreamInfo>& aStreamInfo,
-                                  nsresult aNoStreamResult) {
+void RemoteStreamGetter::OnStream(const Maybe<RemoteStreamInfo>& aStreamInfo) {
+  MOZ_ASSERT(IsNeckoChild());
   MOZ_ASSERT(mChannel);
   MOZ_ASSERT(mListener);
 
@@ -113,7 +94,7 @@ void RemoteStreamGetter::OnStream(const Maybe<RemoteStreamInfo>& aStreamInfo,
 
   if (aStreamInfo.isNothing()) {
     
-    CancelRequest(listener, channel, aNoStreamResult);
+    CancelRequest(listener, channel, NS_ERROR_FILE_ACCESS_DENIED);
     return;
   }
 
