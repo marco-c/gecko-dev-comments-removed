@@ -739,6 +739,10 @@ static bool GenerateInterpEntry(MacroAssembler& masm, const FuncExport& fe,
                  InstanceReg);
   }
 
+#ifdef JS_USE_CONTEXT_REGISTER
+  masm.loadPtr(Address(InstanceReg, Instance::offsetOfCx()), ContextReg);
+#endif
+
   WasmPush(masm, InstanceReg);
 
   
@@ -2970,12 +2974,31 @@ void wasm::ClobberWasmRegsForLongJmp(MacroAssembler& masm, Register jumpReg) {
 
 #ifdef ENABLE_WASM_JSPI
 
+
+
+
+
+static_assert(
+    AlignBytes(FrameWithInstances::sizeOfInstanceFieldsAndShadowStack(),
+               WasmStackAlignment) +
+        sizeof(Frame) +
+        AlignBytes(MaxParams * Simd128DataSize, WasmStackAlignment) +
+        WasmStackAlignment +
+        AlignBytes(ShadowStackSpace + MaxParams * Simd128DataSize +
+                       sizeof(void*),
+                   WasmStackAlignment) +
+        AlignBytes(MaxResults * Simd128DataSize, WasmStackAlignment) +
+        MAX_UNCHECKED_LEAF_FRAME_SIZE <=
+    ContStackMinJitStackSize);
+
 bool wasm::GenerateContBaseFrameStub(jit::MacroAssembler& masm,
                                      const FuncType& funcType,
                                      Offsets* offsets) {
   AssertExpectedSP(masm);
   masm.haltingAlign(CodeAlignment);
-  masm.setFramePushed(0);
+  
+  
+  masm.setFramePushed(ContStack::InitialParamsAreaBytesFor(funcType));
 
   offsets->begin = masm.indirectTarget(TargetKind::Jump).offset();
 
@@ -2998,7 +3021,7 @@ bool wasm::GenerateContBaseFrameStub(jit::MacroAssembler& masm,
   masm.loadPtr(
       Address(FramePointer, offsetFromFPToStack +
                                 ContStack::offsetOfInitialResumeTarget() +
-                                offsetof(wasm::SwitchTarget, paramsArea)),
+                                offsetof(wasm::SwitchTarget, fullParamsArea)),
       scratch1);
 
   
@@ -3151,7 +3174,7 @@ bool wasm::GenerateContBaseFrameStub(jit::MacroAssembler& masm,
                  scratch3);
     masm.loadPtr(
         Address(scratch3, offsetof(wasm::Handlers, returnTarget) +
-                              offsetof(wasm::SwitchTarget, paramsArea)),
+                              offsetof(wasm::SwitchTarget, fullParamsArea)),
         scratch3);
 
     

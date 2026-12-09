@@ -24,6 +24,7 @@
 #include "builtin/Promise.h"
 #include "debugger/DebugAPI.h"
 #include "gc/Memory.h"
+#include "gc/Tracer.h"
 #include "jit/Assembler.h"
 #include "jit/MacroAssembler.h"
 #include "js/Prefs.h"
@@ -38,9 +39,11 @@
 #include "wasm/WasmInstance.h"
 #include "wasm/WasmJS.h"
 #include "wasm/WasmStubs.h"
+#include "wasm/WasmTypeDef.h"
 
 #include "jit/MacroAssembler-inl.h"
 #include "vm/JSObject-inl.h"
+#include "wasm/WasmInstance-inl.h"
 
 #ifdef JS_HW_SHADOW_STACK
 #  include "util/HardwareShadowStack.h"
@@ -61,6 +64,24 @@ using namespace js::jit;
 #ifdef ENABLE_WASM_JSPI
 
 namespace js::wasm {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -463,8 +484,25 @@ void Handlers::trace(JSTracer* trc) const {
 }
 
 
-static constexpr size_t ContStackMinJitStackSize = 16 * 1024;
 static constexpr size_t ContStackMaxJitStackSize = 10 * 1024 * 1024;
+
+extern uint32_t MIRTypeToABIResultSize(jit::MIRType);
+
+
+
+ uint32_t ContStack::ParamsAreaBytesFor(
+    const wasm::FuncType& funcType) {
+  uint32_t bytes = 0;
+  for (ValType v : funcType.args()) {
+    bytes += MIRTypeToABIResultSize(v.toMIRType());
+  }
+  return bytes;
+}
+
+ uint32_t ContStack::InitialParamsAreaBytesFor(
+    const wasm::FuncType& funcType) {
+  return AlignBytes(ParamsAreaBytesFor(funcType), jit::WasmStackAlignment);
+}
 
 
 
@@ -609,19 +647,29 @@ void ContStack::freeShadowStack() {
 }
 
 void ContStack::prepare(Handle<ContObject*> continuation,
-                        Handle<JSFunction*> target, void* contBaseFrameStub,
-                        const Code* creatorCode) {
+                        Handle<JSFunction*> target, uint32_t paramsAreaBytes,
+                        void* contBaseFrameStub, const Code* creatorCode) {
   
   MOZ_RELEASE_ASSERT(isDead());
   MOZ_RELEASE_ASSERT(target->isWasm());
 
+  initialResumeParamsType_ = &target->wasmInstance().codeMeta().getFuncTypeDef(
+      target->wasmFuncIndex());
+  MOZ_ASSERT(paramsAreaBytes ==
+             InitialParamsAreaBytesFor(initialResumeParamsType_->funcType()));
+  uint8_t* paramsArea =
+      reinterpret_cast<uint8_t*>(baseFrame()) - paramsAreaBytes;
+  MOZ_RELEASE_ASSERT(uintptr_t(paramsArea) >= stackLimitForJit_);
+
   initialResumeTarget_.framePointer = baseFrame();
-  initialResumeTarget_.stackPointer = baseFrame();
+  initialResumeTarget_.stackPointer = paramsArea;
 #  ifdef JS_HW_SHADOW_STACK
   initialResumeTarget_.shadowStackPointer = initialShadowStackPointer_;
 #  endif
   initialResumeTarget_.resumePC = contBaseFrameStub;
   initialResumeTarget_.instance = &target->wasmInstance();
+  initialResumeTarget_.fullParamsArea = paramsAreaBytes ? paramsArea : nullptr;
+  initialResumeTarget_.unboundParamsArea = initialResumeTarget_.fullParamsArea;
   initialResumeTarget_.stack = &target_;
 
   initialResumeCallee_ = target;
@@ -663,6 +711,8 @@ void ContStack::reset() {
 #  endif
   initialResumeTarget_.resumePC = nullptr;
   initialResumeTarget_.instance = nullptr;
+  initialResumeTarget_.fullParamsArea = nullptr;
+  initialResumeTarget_.unboundParamsArea = nullptr;
   initialResumeTarget_.stack = nullptr;
 
   initialResumeCallee_ = nullptr;
@@ -670,6 +720,7 @@ void ContStack::reset() {
   handlers_ = nullptr;
   resumeTarget_ = nullptr;
   baseFrame()->setCalleeInstance(nullptr);
+  initialResumeParamsType_ = nullptr;
 }
 
 void ContStack::poison() {
@@ -742,6 +793,34 @@ void ContStack::freeSuspended(UniqueContStack resumeBase) {
   resumeBase = nullptr;
 }
 
+void ContStack::traceBaseFrame(JSTracer* trc) {
+  
+  
+  uint8_t* paramsArea =
+      static_cast<uint8_t*>(initialResumeTarget_.fullParamsArea);
+  if (!paramsArea) {
+    return;
+  }
+  uint32_t boundBytes =
+      static_cast<uint8_t*>(initialResumeTarget_.unboundParamsArea) -
+      paramsArea;
+  if (boundBytes > 0) {
+    
+    uint32_t off = 0;
+    for (ValType v : initialResumeParamsType_->funcType().args()) {
+      uint32_t slotSize = MIRTypeToABIResultSize(v.toMIRType());
+      if (off + slotSize > boundBytes) {
+        break;
+      }
+      if (v.isRefType()) {
+        AnyRef* slot = reinterpret_cast<AnyRef*>(paramsArea + off);
+        TraceManuallyBarrieredEdge(trc, slot, "wasm cont.bind bound ref");
+      }
+      off += slotSize;
+    }
+  }
+}
+
 void ContStack::traceFields(JSTracer* trc) {
   
   TraceEdge(trc, &initialResumeCallee_, "base frame callee");
@@ -753,6 +832,7 @@ void ContStack::traceFields(JSTracer* trc) {
   if (Instance* instance = baseFrame()->calleeInstance()) {
     TraceInstanceEdge(trc, instance, "cont base frame instance");
   }
+  traceBaseFrame(trc);
 
   
   
@@ -976,6 +1056,7 @@ bool ContStackArena::contains(uintptr_t address) const {
 
 UniqueContStack ContStackArena::allocate(Handle<ContObject*> continuation,
                                          Handle<JSFunction*> target,
+                                         uint32_t paramsAreaBytes,
                                          void* contBaseFrameStub,
                                          const Code* creatorCode) {
   if (isFull()) {
@@ -987,7 +1068,8 @@ UniqueContStack ContStackArena::allocate(Handle<ContObject*> continuation,
   }
   currentFreeMask_ &= ~(uint64_t(1) << freeIndex);
   UniqueContStack result(stack(freeIndex));
-  result->prepare(continuation, target, contBaseFrameStub, creatorCode);
+  result->prepare(continuation, target, paramsAreaBytes, contBaseFrameStub,
+                  creatorCode);
   return result;
 }
 
@@ -1118,6 +1200,7 @@ ContStackArena* ContStackAllocator::findArenaForAddress(
 UniqueContStack ContStackAllocator::allocate(JSContext* cx,
                                              Handle<ContObject*> continuation,
                                              Handle<JSFunction*> target,
+                                             uint32_t paramsAreaBytes,
                                              void* contBaseFrameStub,
                                              const Code* creatorCode) {
   ensureInitialized();
@@ -1128,8 +1211,8 @@ UniqueContStack ContStackAllocator::allocate(JSContext* cx,
     return nullptr;
   }
 
-  UniqueContStack stack =
-      arena->allocate(continuation, target, contBaseFrameStub, creatorCode);
+  UniqueContStack stack = arena->allocate(continuation, target, paramsAreaBytes,
+                                          contBaseFrameStub, creatorCode);
   
   
   if (!stack) {
@@ -1191,6 +1274,7 @@ size_t ContStackAllocator::sizeOfNonHeap() const {
 
 
 ContObject* ContObject::create(JSContext* cx, Handle<JSFunction*> target,
+                               uint32_t paramsAreaBytes,
                                void* contBaseFrameStub,
                                const Code* creatorCode) {
   Rooted<ContObject*> cont(cx, NewBuiltinClassInstance<ContObject>(cx));
@@ -1200,7 +1284,7 @@ ContObject* ContObject::create(JSContext* cx, Handle<JSFunction*> target,
   }
 
   UniqueContStack stack(cx->wasm().contStacks().allocate(
-      cx, cont, target, contBaseFrameStub, creatorCode));
+      cx, cont, target, paramsAreaBytes, contBaseFrameStub, creatorCode));
   if (!stack) {
     return nullptr;
   }
@@ -1413,8 +1497,10 @@ void EmitClearSwitchTarget(MacroAssembler& masm, Register switchTarget) {
 #  endif
   masm.storePtr(ImmWord(0),
                 Address(switchTarget, offsetof(wasm::SwitchTarget, resumePC)));
-  masm.storePtr(ImmWord(0), Address(switchTarget,
-                                    offsetof(wasm::SwitchTarget, paramsArea)));
+  masm.storePtr(ImmWord(0), Address(switchTarget, offsetof(wasm::SwitchTarget,
+                                                           fullParamsArea)));
+  masm.storePtr(ImmWord(0), Address(switchTarget, offsetof(wasm::SwitchTarget,
+                                                           unboundParamsArea)));
   masm.storePtr(ImmWord(0),
                 Address(switchTarget, offsetof(wasm::SwitchTarget, instance)));
   masm.storePtr(ImmWord(0),
@@ -1564,8 +1650,13 @@ static void EmitBuildSwitchTarget(MacroAssembler& masm,
   masm.storePtr(
       ImmWord(0),
       Address(FramePointer, -static_cast<int32_t>(switchTargetFramePushed) +
-                                static_cast<int32_t>(
-                                    offsetof(wasm::SwitchTarget, paramsArea))));
+                                static_cast<int32_t>(offsetof(
+                                    wasm::SwitchTarget, fullParamsArea))));
+  masm.storePtr(
+      ImmWord(0),
+      Address(FramePointer, -static_cast<int32_t>(switchTargetFramePushed) +
+                                static_cast<int32_t>(offsetof(
+                                    wasm::SwitchTarget, unboundParamsArea))));
   masm.storePtr(
       instance,
       Address(FramePointer, -static_cast<int32_t>(switchTargetFramePushed) +
@@ -1687,6 +1778,7 @@ void EmitSuspend(jit::MacroAssembler& masm, jit::Register instance,
   
   
   
+  
   if (suspendResultsAreaBase) {
     masm.computeEffectiveAddress(
         Address(FramePointer, -static_cast<int32_t>(suspendResultsAreaBase)),
@@ -1697,8 +1789,13 @@ void EmitSuspend(jit::MacroAssembler& masm, jit::Register instance,
   masm.storePtr(
       scratch1,
       Address(FramePointer, -static_cast<int32_t>(switchTargetFramePushed) +
-                                static_cast<int32_t>(
-                                    offsetof(wasm::SwitchTarget, paramsArea))));
+                                static_cast<int32_t>(offsetof(
+                                    wasm::SwitchTarget, fullParamsArea))));
+  masm.storePtr(
+      scratch1,
+      Address(FramePointer, -static_cast<int32_t>(switchTargetFramePushed) +
+                                static_cast<int32_t>(offsetof(
+                                    wasm::SwitchTarget, unboundParamsArea))));
 
   
   masm.computeEffectiveAddress(
@@ -1752,42 +1849,36 @@ static void EmitCheckContIsResumable(MacroAssembler& masm, Register cont,
   masm.assertPtrZero(Address(scratch1, wasm::ContStack::offsetOfHandlers()));
 }
 
-void EmitPrepareResume(MacroAssembler& masm, Register cont,
-                       uint32_t resumeParamsAreaBase, Register output,
-                       Register scratch1, Register scratch2, Label* fail) {
+void EmitPrepareResume(MacroAssembler& masm, Register cont, Register output,
+                       Label* fail) {
   
-  EmitCheckContIsResumable(masm, cont, scratch1, fail);
+  EmitCheckContIsResumable(masm, cont, output, fail);
 
   
-  masm.loadPtr(Address(scratch1, wasm::ContStack::offsetOfResumeTarget()),
-               scratch2);
-
-  
-  masm.computeEffectiveAddress(
-      Address(scratch1, wasm::ContStack::offsetOfInitialResumeTarget()),
-      output);
-
-  Label reResume;
-  Label done;
-  masm.branchPtr(Assembler::NotEqual, scratch2, output, &reResume);
-
-  
-  
-  
-  masm.computeEffectiveAddress(
-      Address(FramePointer, -static_cast<int32_t>(resumeParamsAreaBase)),
-      output);
-  masm.storePtr(output,
-                Address(scratch2, offsetof(wasm::SwitchTarget, paramsArea)));
-  masm.jump(&done);
-
-  
-  
-  masm.bind(&reResume);
-  masm.loadPtr(Address(scratch2, offsetof(wasm::SwitchTarget, paramsArea)),
+  masm.loadPtr(Address(output, wasm::ContStack::offsetOfResumeTarget()),
                output);
+  masm.loadPtr(Address(output, offsetof(wasm::SwitchTarget, unboundParamsArea)),
+               output);
+}
 
-  masm.bind(&done);
+void EmitFinishContBind(MacroAssembler& masm, Register inputCont,
+                        Register outputCont, Register scratch,
+                        uint32_t boundBytes) {
+  
+  masm.loadPrivate(Address(inputCont, wasm::ContObject::offsetOfResumeBase()),
+                   scratch);
+  masm.storeValue(UndefinedValue(),
+                  Address(inputCont, wasm::ContObject::offsetOfResumeBase()));
+  masm.storePrivateValue(
+      scratch, Address(outputCont, wasm::ContObject::offsetOfResumeBase()));
+
+  if (boundBytes > 0) {
+    masm.loadPtr(Address(scratch, wasm::ContStack::offsetOfResumeTarget()),
+                 scratch);
+    masm.addPtr(
+        Imm32(int32_t(boundBytes)),
+        Address(scratch, offsetof(wasm::SwitchTarget, unboundParamsArea)));
+  }
 }
 
 
@@ -1934,11 +2025,11 @@ static void EmitInitializeHandler(
       scratch2);
   masm.storePtr(
       scratch2,
-      Address(
-          FramePointer,
-          -static_cast<int32_t>(handlerFramePushed) +
-              static_cast<int32_t>(offsetof(wasm::Handler, target)) +
-              static_cast<int32_t>(offsetof(wasm::SwitchTarget, paramsArea))));
+      Address(FramePointer,
+              -static_cast<int32_t>(handlerFramePushed) +
+                  static_cast<int32_t>(offsetof(wasm::Handler, target)) +
+                  static_cast<int32_t>(
+                      offsetof(wasm::SwitchTarget, fullParamsArea))));
 }
 
 
@@ -2121,11 +2212,12 @@ void EmitResume(MacroAssembler& masm, Register instance, Register cont,
   } else {
     masm.movePtr(ImmWord(0), scratch3);
   }
-  masm.storePtr(scratch3,
-                Address(FramePointer,
-                        -(int32_t)(handlersFramePushed -
-                                   offsetof(wasm::Handlers, returnTarget)) +
-                            (int32_t)offsetof(wasm::SwitchTarget, paramsArea)));
+  masm.storePtr(
+      scratch3,
+      Address(FramePointer,
+              -(int32_t)(handlersFramePushed -
+                         offsetof(wasm::Handlers, returnTarget)) +
+                  (int32_t)offsetof(wasm::SwitchTarget, fullParamsArea)));
   
 
   masm.store32(

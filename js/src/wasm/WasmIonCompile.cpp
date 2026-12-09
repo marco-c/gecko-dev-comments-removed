@@ -9396,9 +9396,17 @@ bool FunctionCompiler::emitContNew() {
   }
   curBlock_->add(stub);
 
+  const FuncType& funcType =
+      codeMeta().types->type(typeIndex).contType().funcType();
+  MDefinition* paramsAreaBytes =
+      constantI32(int32_t(ContStack::InitialParamsAreaBytesFor(funcType)));
+  if (!paramsAreaBytes) {
+    return false;
+  }
+
   MDefinition* result = nullptr;
-  if (!emitInstanceCall2(readBytecodeOffset(), SASigContNew, func, stub,
-                         &result)) {
+  if (!emitInstanceCall3(readBytecodeOffset(), SASigContNew, func, stub,
+                         paramsAreaBytes, &result)) {
     return false;
   }
   iter().setResult(result);
@@ -9410,9 +9418,9 @@ bool FunctionCompiler::emitContBind() {
   uint32_t inputContTypeIndex;
   uint32_t outputContTypeIndex;
   DefVector boundArgs;
-  MDefinition* cont;
+  MDefinition* inputCont;
   if (!iter().readContBind(&inputContTypeIndex, &outputContTypeIndex,
-                           &boundArgs, &cont)) {
+                           &boundArgs, &inputCont)) {
     return false;
   }
 
@@ -9421,7 +9429,76 @@ bool FunctionCompiler::emitContBind() {
   }
 
   
-  unimplementedTrap();
+  
+  const TypeDef& inputContTypeDef = codeMeta().types->type(inputContTypeIndex);
+  const FuncType& inputFuncType = inputContTypeDef.contType().funcType();
+  MOZ_RELEASE_ASSERT(boundArgs.length() <= inputFuncType.args().length());
+
+  
+  
+  MWasmPrepareResume* destBase =
+      MWasmPrepareResume::New(alloc(), inputCont, trapSiteDesc());
+  if (!destBase) {
+    return false;
+  }
+  curBlock_->add(destBase);
+
+  
+  MDefinition* outputCont = nullptr;
+  if (!emitInstanceCall0(readBytecodeOffset(), SASigContNewEmpty,
+                         &outputCont)) {
+    return false;
+  }
+
+  
+  
+  MWasmResumeBarrier* barrier =
+      MWasmResumeBarrier::New(alloc(), instancePointer_, inputCont);
+  if (!barrier) {
+    return false;
+  }
+  curBlock_->add(barrier);
+
+  uint32_t bytes = 0;
+  if (boundArgs.length() > 0) {
+    
+    
+    for (uint32_t i = 0; i < boundArgs.length(); i++) {
+      if (!mirGen().ensureBallast()) {
+        return false;
+      }
+      ValType vt = inputFuncType.args()[i];
+      MIRType mirType = vt.toMIRType();
+      if (mirType == MIRType::WasmAnyRef) {
+        
+        auto* store = MWasmStoreRef::New(alloc(), instancePointer_, destBase,
+                                         bytes, boundArgs[i], AliasSet::Any,
+                                         WasmPreBarrierKind::None);
+        if (!store) {
+          return false;
+        }
+        curBlock_->add(store);
+      } else {
+        auto* store =
+            MWasmStoreStackResult::New(alloc(), destBase, bytes, boundArgs[i]);
+        if (!store) {
+          return false;
+        }
+        curBlock_->add(store);
+      }
+      bytes += wasm::MIRTypeToABIResultSize(mirType);
+    }
+  }
+
+  
+  auto* finish =
+      MWasmFinishContBind::New(alloc(), inputCont, outputCont, bytes);
+  if (!finish) {
+    return false;
+  }
+  curBlock_->add(finish);
+
+  iter().setResult(outputCont);
   return true;
 }
 
@@ -9527,7 +9604,7 @@ bool FunctionCompiler::emitSuspend() {
   MWasmLoadInstance* paramsArea =
       MWasmLoadInstance::New(alloc(), handler,
                              offsetof(wasm::Handler, target) +
-                                 offsetof(wasm::SwitchTarget, paramsArea),
+                                 offsetof(wasm::SwitchTarget, fullParamsArea),
                              MIRType::Pointer, AliasSet::None());
   if (!paramsArea) {
     return false;
@@ -9620,32 +9697,26 @@ bool FunctionCompiler::emitResume() {
 
   
   
-  
-  
-  
-  
-  
-  MWasmStackResultArea* resumeParamsArea = nullptr;
-  if (!makeSwitchStackResultArea(contFuncType.args(), &resumeParamsArea)) {
-    return false;
-  }
   MWasmPrepareResume* prepareResume =
-      MWasmPrepareResume::New(alloc(), cont, resumeParamsArea, trapSiteDesc());
+      MWasmPrepareResume::New(alloc(), cont, trapSiteDesc());
   if (!prepareResume) {
     return false;
   }
   curBlock_->add(prepareResume);
+  size_t argOffset = 0;
   for (uint32_t i = 0; i < args.length(); i++) {
     if (!mirGen().ensureBallast()) {
       return false;
     }
-    size_t argOffset = resumeParamsArea->result(i).offset();
+    MWasmStackResultArea::StackResult loc(argOffset,
+                                          contFuncType.args()[i].toMIRType());
     MWasmStoreStackResult* store =
         MWasmStoreStackResult::New(alloc(), prepareResume, argOffset, args[i]);
     if (!store) {
       return false;
     }
     curBlock_->add(store);
+    argOffset = loc.endOffset();
   }
 
   

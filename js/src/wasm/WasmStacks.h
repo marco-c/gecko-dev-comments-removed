@@ -43,6 +43,7 @@ class Label;
 }  
 namespace wasm {
 class CallSiteDesc;
+class FuncType;
 }  
 }  
 
@@ -105,8 +106,12 @@ struct alignas(16) SwitchTarget {
   void* resumePC = nullptr;
   wasm::Instance* instance = nullptr;
   
+  void* fullParamsArea = nullptr;
   
-  void* paramsArea = nullptr;
+  
+  
+  
+  void* unboundParamsArea = nullptr;
   
   
   const StackTarget* stack = nullptr;
@@ -176,6 +181,10 @@ struct alignas(16) Handlers : TrailingArray<Handlers> {
 
 
 
+static constexpr size_t ContStackMinJitStackSize = 48 * 1024;
+
+
+
 
 struct ContStackSize {
   size_t jitStackSize = 0;
@@ -228,6 +237,10 @@ class ContStack {
   
   
   SharedCode initialResumeCode_;
+  
+  
+  
+  SharedTypeDef initialResumeParamsType_;
 
   
   StackTarget target_{};
@@ -253,6 +266,9 @@ class ContStack {
   ContStack() = default;
   ~ContStack() = default;
 
+  
+  void traceBaseFrame(JSTracer* trc);
+
   FrameWithInstances* baseFrame() {
     uintptr_t baseFrameAddress =
         reinterpret_cast<uintptr_t>(this) + ContStack::offsetOfBaseFrame();
@@ -269,7 +285,8 @@ class ContStack {
   
   
   void prepare(Handle<ContObject*> continuation, Handle<JSFunction*> target,
-               void* contBaseFrameStub, const Code* creatorCode);
+               uint32_t paramsAreaBytes, void* contBaseFrameStub,
+               const Code* creatorCode);
   
   
   void reset();
@@ -292,6 +309,13 @@ class ContStack {
   friend class ContStackArena;
 
  public:
+  
+  
+  static uint32_t ParamsAreaBytesFor(const wasm::FuncType& funcType);
+  
+  
+  static uint32_t InitialParamsAreaBytesFor(const wasm::FuncType& funcType);
+
   static void unwind(wasm::Handlers* handlers);
   static void freeSuspended(UniqueContStack resumeBase);
 
@@ -373,6 +397,7 @@ class ContStack {
     return handlers_->returnTarget.stack->stack;
   }
   const SwitchTarget* resumeTarget() const { return resumeTarget_; }
+
   ContStack* resumeTargetStack() const {
     if (!resumeTarget_) {
       return nullptr;
@@ -488,8 +513,8 @@ class ContStackArena {
   
   
   UniqueContStack allocate(Handle<ContObject*> continuation,
-                           Handle<JSFunction*> target, void* contBaseFrameStub,
-                           const Code* creatorCode);
+                           Handle<JSFunction*> target, uint32_t paramsAreaBytes,
+                           void* contBaseFrameStub, const Code* creatorCode);
 
   
   ContStack* findForAddress(uintptr_t address) const;
@@ -574,8 +599,8 @@ class ContStackAllocator {
   
   
   UniqueContStack allocate(JSContext* cx, Handle<ContObject*> continuation,
-                           Handle<JSFunction*> target, void* contBaseFrameStub,
-                           const Code* creatorCode);
+                           Handle<JSFunction*> target, uint32_t paramsAreaBytes,
+                           void* contBaseFrameStub, const Code* creatorCode);
 
   
   ContStack* findForAddress(uintptr_t address) const;
@@ -614,17 +639,14 @@ class ContObject : public NativeObject {
   
   
   static ContObject* create(JSContext* cx, Handle<JSFunction*> target,
-                            void* contBaseFrameStub, const Code* creatorCode);
+                            uint32_t paramsAreaBytes, void* contBaseFrameStub,
+                            const Code* creatorCode);
   
   static ContObject* createEmpty(JSContext* cx);
 
   static constexpr size_t offsetOfResumeBase() {
     return NativeObject::getFixedSlotOffset(ResumeBaseSlot);
   }
-
- private:
-  static const JSClassOps classOps_;
-  static const ClassExtension classExt_;
 
   ContStack* resumeBase() {
     Value stackSlot = getFixedSlot(ResumeBaseSlot);
@@ -635,11 +657,16 @@ class ContObject : public NativeObject {
   }
 
   
+  
   UniqueContStack takeResumeBase() {
     UniqueContStack result = UniqueContStack(resumeBase());
     setFixedSlot(ResumeBaseSlot, JS::UndefinedValue());
     return result;
   }
+
+ private:
+  static const JSClassOps classOps_;
+  static const ClassExtension classExt_;
 
   static void finalize(JS::GCContext* gcx, JSObject* obj);
   static void trace(JSTracer* trc, JSObject* obj);
@@ -698,19 +725,14 @@ struct HandlerJitOffsets {
 
 
 
-
-
-
-
-
-
-
-
-
 void EmitPrepareResume(jit::MacroAssembler& masm, jit::Register cont,
-                       uint32_t resumeParamsAreaBase, jit::Register output,
-                       jit::Register scratch1, jit::Register scratch2,
-                       jit::Label* fail);
+                       jit::Register output, jit::Label* fail);
+
+
+
+void EmitFinishContBind(jit::MacroAssembler& masm, jit::Register inputCont,
+                        jit::Register outputCont, jit::Register scratch,
+                        uint32_t boundBytes);
 
 
 
