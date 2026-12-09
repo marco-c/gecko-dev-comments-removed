@@ -21,7 +21,9 @@ add_task(async function run_test() {
       if (mozinfo.os == "win") {
         Assert.ok("SystemMemoryUsePercentage" in extra);
         Assert.ok("TotalVirtualMemory" in extra);
-        Assert.ok("AvailableVirtualMemory" in extra);
+        
+        
+        
         Assert.ok("TotalPageFile" in extra);
         Assert.ok("AvailablePageFile" in extra);
       } else if (mozinfo.os == "linux") {

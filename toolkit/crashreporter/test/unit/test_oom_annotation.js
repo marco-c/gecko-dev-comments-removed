@@ -25,7 +25,9 @@ add_task(async function run_test() {
             ["OOMAllocationSize", true],
             ["SystemMemoryUsePercentage", false],
             ["TotalVirtualMemory", true],
-            ["AvailableVirtualMemory", false],
+            
+            
+            
             ["TotalPageFile", false],
             ["AvailablePageFile", false],
             ["TotalPhysicalMemory", true],

@@ -4,6 +4,7 @@
 
 use super::{
     breakpad_crash_generator::{BreakpadCrashGenerator, BreakpadProcessId, OpaqueCrashGenerator},
+    memory_info::MemoryInfo,
     phc::{self, StackTrace},
 };
 
@@ -222,11 +223,13 @@ impl CrashGenerator {
         let crash_time = crash_time();
         let uptime_ts = process_uptime_ts(process);
 
-        vec![
+        let mut annotations = vec![
             make_annotation_str(CrashAnnotation::CrashEventID, &crash_event_id),
             make_annotation_str(CrashAnnotation::CrashTime, &crash_time),
             make_annotation_str(CrashAnnotation::UptimeTS, &uptime_ts),
-        ]
+        ];
+        annotations.extend(MemoryInfo::collect().into_annotations());
+        annotations
     }
 }
 
@@ -264,7 +267,21 @@ fn make_annotation_str(id: CrashAnnotation, data: &str) -> CAnnotation {
     }
 }
 
+pub(crate) fn make_annotation_u32(id: CrashAnnotation, data: u32) -> CAnnotation {
+    CAnnotation {
+        id: id as u32,
+        data: AnnotationData::ByteBuffer(data.to_ne_bytes().to_vec()),
+    }
+}
+
 fn make_annotation_u64(id: CrashAnnotation, data: u64) -> CAnnotation {
+    CAnnotation {
+        id: id as u32,
+        data: AnnotationData::ByteBuffer(data.to_ne_bytes().to_vec()),
+    }
+}
+
+pub(crate) fn make_annotation_usize(id: CrashAnnotation, data: usize) -> CAnnotation {
     CAnnotation {
         id: id as u32,
         data: AnnotationData::ByteBuffer(data.to_ne_bytes().to_vec()),
@@ -440,6 +457,16 @@ fn fold_annotations(
     to_merge: Result<Vec<CAnnotation>>,
 ) -> HashMap<u32, AnnotationData> {
     let mut merge_annotation = |annotation: CAnnotation| {
+        if annotation.id == CrashAnnotation::DumperError as u32 {
+            if let (Some(AnnotationData::String(prev)), AnnotationData::String(new)) =
+                (merged.get(&annotation.id), &annotation.data)
+            {
+                let combined = [prev.as_bytes(), b"; ", new.as_bytes()].concat();
+                let combined = CString::new(combined).expect("Should be a valid C string");
+                let _ = merged.insert(annotation.id, AnnotationData::String(combined));
+                return;
+            }
+        }
         let _ = merged.insert(annotation.id, annotation.data);
     };
 
@@ -582,6 +609,27 @@ mod tests {
             merged.get(&(CrashAnnotation::DumperError as u32)),
             Some(&AnnotationData::String(
                 CString::new("MissingMainProcessAnnotations").unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn fold_annotations_multiple_errors() {
+        let merged = [
+            None.context("MissingMainProcessAnnotations"),
+            Ok(vec![make_error_annotation("PlatformError")]),
+            None.context("MissingChildProcessAnnotations"),
+        ]
+        .into_iter()
+        .fold(HashMap::new(), fold_annotations);
+
+        assert_eq!(
+            merged.get(&(CrashAnnotation::DumperError as u32)),
+            Some(&AnnotationData::String(
+                CString::new(
+                    "MissingMainProcessAnnotations; PlatformError; MissingChildProcessAnnotations"
+                )
+                .unwrap()
             ))
         );
     }

@@ -35,10 +35,12 @@ add_task(async function run_test() {
     );
     Assert.ok(CrashTestUtils.dumpHasInstructionPointerMemory(mdump.path));
     if (is_windows) {
+      
+      
+      
       [
         "SystemMemoryUsePercentage",
         "TotalVirtualMemory",
-        "AvailableVirtualMemory",
         "AvailablePageFile",
         "AvailablePhysicalMemory",
       ].forEach(function (prop) {
