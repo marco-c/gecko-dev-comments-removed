@@ -543,6 +543,11 @@ struct AnchorPositioningUtils {
   
   static const dom::ShadowRoot* GetShadowRootForTreeScope(
       const dom::Element& aElement, const StyleCascadeLevel& aTreeScope);
+
+  
+  
+  static const AnchorPosReferenceData* GetAnchorReferenceData(
+      const nsIFrame* aFrame);
 };
 
 }  

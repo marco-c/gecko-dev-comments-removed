@@ -1366,7 +1366,8 @@ class nsIFrame : public nsQueryFrame {
 
 
 
-  nsPoint GetPositionIgnoringScrollingAndSticky() const;
+
+  nsPoint GetPositionIgnoringScrollingAndScrollAffecting() const;
 
 #define NS_DECLARE_FRAME_PROPERTY_WITH_DTOR(prop, type, dtor)              \
   static const mozilla::FramePropertyDescriptor<type>* prop() {            \
@@ -3508,7 +3509,8 @@ class nsIFrame : public nsQueryFrame {
 
 
 
-  nsPoint GetOffsetToIgnoringScrollingAndSticky(const nsIFrame* aOther) const;
+  nsPoint GetOffsetToIgnoringScrollingAndScrollAffecting(
+      const nsIFrame* aOther) const;
 
   
 

@@ -1546,7 +1546,7 @@ auto AnchorPositioningUtils::GetCombinedFragmentRects(
           TransformMatrixFlag::IgnoreScrolling);
     }
     return aContinuation->GetRectRelativeToSelf() +
-           aContinuation->GetOffsetToIgnoringScrollingAndSticky(
+           aContinuation->GetOffsetToIgnoringScrollingAndScrollAffecting(
                aContainingBlock);
   };
 
@@ -1591,7 +1591,8 @@ nsRect AnchorPositioningUtils::ReassembleAnchorRect(
     
     
     return fragRect.mRect +
-           matchingCB->GetOffsetToIgnoringScrollingAndSticky(aContainingBlock);
+           matchingCB->GetOffsetToIgnoringScrollingAndScrollAffecting(
+               aContainingBlock);
   }
   
   
@@ -1689,6 +1690,15 @@ nsRect AnchorPositioningUtils::ReassembleAnchorRect(
 const dom::ShadowRoot* AnchorPositioningUtils::GetShadowRootForTreeScope(
     const dom::Element& aElement, const StyleCascadeLevel& aTreeScope) {
   return Servo_GetShadowRootForScoped(&aElement, aTreeScope);
+}
+
+const AnchorPosReferenceData* AnchorPositioningUtils::GetAnchorReferenceData(
+    const nsIFrame* aFrame) {
+  if (!aFrame->IsAbsolutelyPositioned() ||
+      !aFrame->StylePosition()->CanHaveDefaultAnchor()) {
+    return nullptr;
+  }
+  return aFrame->GetProperty(nsIFrame::AnchorPosReferences());
 }
 
 }  
