@@ -524,7 +524,15 @@ static inline unsigned int get_num_refs_to_disable(
         const double coded_error_per_mb = this_frame_stats->coded_error;
         
         
-        if (coded_error_per_mb < 100.0) num_refs_to_disable++;
+        const bool is_partial_high_motion =
+            cpi->oxcf.speed > 2 && cpi->oxcf.speed <= 4 &&
+            this_frame_stats->pcnt_motion >= 0.1 &&
+            this_frame_stats->pcnt_motion < 0.5 &&
+            this_frame_stats->sr_coded_error > 2.0 * coded_error_per_mb;
+        
+        
+        if (coded_error_per_mb < 100.0 && !is_partial_high_motion)
+          num_refs_to_disable++;
       }
 #endif  
     }

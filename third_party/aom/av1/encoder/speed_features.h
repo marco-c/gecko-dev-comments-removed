@@ -1065,6 +1065,8 @@ typedef struct INTER_MODE_SPEED_FEATURES {
   
   
   
+  
+  
   int skip_newmv_in_drl;
 
   
@@ -1270,6 +1272,11 @@ typedef struct INTER_MODE_SPEED_FEATURES {
 
   
   int enable_comp_wedge_search_using_model_rd;
+
+  
+  
+  
+  int skip_interintra_using_top_smooth_rd_lvl;
 } INTER_MODE_SPEED_FEATURES;
 
 typedef struct INTERP_FILTER_SPEED_FEATURES {
