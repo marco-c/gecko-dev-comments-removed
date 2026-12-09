@@ -2107,7 +2107,7 @@ function waitForPresShell(context) {
 
 
 async function getFluentStringHelper(resourceIds) {
-  const locales = Services.locale.appLocalesAsBCP47;
+  const locales = Services.locale.appLocales;
   const generator = L10nRegistry.getInstance().generateBundles(
     locales,
     resourceIds

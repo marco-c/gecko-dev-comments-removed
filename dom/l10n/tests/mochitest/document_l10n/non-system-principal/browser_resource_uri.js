@@ -13,7 +13,7 @@ protocol.setSubstitution("l10n-test", Services.io.newURI(uri));
 
 
 
-let locales = Services.locale.appLocalesAsBCP47;
+let locales = Services.locale.appLocales;
 
 
 

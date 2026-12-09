@@ -1402,7 +1402,7 @@ already_AddRefed<Promise> nsImageLoadingContent::RecognizeCurrentImageText(
     
     
     nsTArray<nsCString> appLocales;
-    intl::LocaleService::GetInstance()->GetAppLocalesAsBCP47(appLocales);
+    intl::LocaleService::GetInstance()->GetAppLocales(appLocales);
 
     for (const auto& localeString : appLocales) {
       intl::Locale locale;

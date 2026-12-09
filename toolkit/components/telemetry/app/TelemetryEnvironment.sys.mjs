@@ -25,6 +25,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
     "moz-src:///browser/components/attribution/AttributionCode.sys.mjs",
   ProfileAge: "resource://gre/modules/ProfileAge.sys.mjs",
   SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
+  WeaveService: "moz-src:///services/sync/Weave.sys.mjs",
   WindowsRegistry: "resource://gre/modules/WindowsRegistry.sys.mjs",
 });
 
@@ -410,7 +411,7 @@ const SERVICES_INFO_CHANGE_TOPIC = "sync-ui-state:update";
  */
 function getBrowserLocale() {
   try {
-    return Services.locale.appLocaleAsBCP47;
+    return Services.locale.appLocale;
   } catch (e) {
     return null;
   }
@@ -464,7 +465,7 @@ function getRegionalPrefsLocales() {
 function recordIntlMetrics() {
   Glean.intl.requestedLocales.set(Services.locale.requestedLocales);
   Glean.intl.availableLocales.set(Services.locale.availableLocales);
-  Glean.intl.appLocales.set(Services.locale.appLocalesAsBCP47);
+  Glean.intl.appLocales.set(Services.locale.appLocales);
   Glean.intl.systemLocales.set(getSystemLocales());
   Glean.intl.regionalPrefsLocales.set(getRegionalPrefsLocales());
   Glean.intl.acceptLanguages.set(
@@ -1476,9 +1477,7 @@ EnvironmentCache.prototype = {
   async _updateServicesInfo() {
     let syncEnabled = false;
     let accountEnabled = false;
-    let weaveService =
-      Cc["@mozilla.org/weave/service;1"].getService().wrappedJSObject;
-    syncEnabled = weaveService && weaveService.enabled;
+    syncEnabled = lazy.WeaveService.enabled;
     if (syncEnabled) {
       // All sync users are account users, definitely.
       accountEnabled = true;

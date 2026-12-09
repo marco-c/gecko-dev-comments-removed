@@ -9,6 +9,7 @@ loader.lazyRequireGetter(
   "resource://devtools/server/devtools-server.js",
   true
 );
+loader.lazyRequireGetter(this, "flags", "resource://devtools/shared/flags.js");
 const lazy = {};
 ChromeUtils.defineESModuleGetters(
   lazy,
@@ -116,7 +117,7 @@ function getSystemInfo() {
     geckoversion: geckoVersion,
 
     
-    locale: Services.locale.appLocaleAsBCP47,
+    locale: Services.locale.appLocale,
 
     
 
@@ -156,6 +157,9 @@ function getSystemInfo() {
 
     
     channel: lazy.AppConstants.MOZ_UPDATE_CHANNEL,
+
+    
+    timeoutMultiplier: getTimeoutMultiplier(),
 
     dpi,
     useragent,
@@ -199,4 +203,27 @@ function getProfileLocation() {
   }
 }
 
+
+
+
+
+function getTimeoutMultiplier() {
+  
+  if (!flags.testing) {
+    return 1;
+  }
+
+  if (
+    lazy.AppConstants.DEBUG ||
+    lazy.AppConstants.MOZ_CODE_COVERAGE ||
+    lazy.AppConstants.ASAN
+  ) {
+    return 4;
+  }
+  if (lazy.AppConstants.TSAN) {
+    return 8;
+  }
+
+  return 1;
+}
 exports.getSystemInfo = getSystemInfo;

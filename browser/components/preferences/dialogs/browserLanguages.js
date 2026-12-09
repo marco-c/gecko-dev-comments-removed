@@ -403,7 +403,7 @@ var gBrowserLanguagesDialog = {
     
     
     let selectedLocales =
-      selectedLocalesForRestart || Services.locale.appLocalesAsBCP47;
+      selectedLocalesForRestart || Services.locale.appLocales;
     let selectedLocaleSet = new Set(selectedLocales);
     let available = await LangPackMatcher.getAvailableLocales();
     let availableSet = new Set(available);

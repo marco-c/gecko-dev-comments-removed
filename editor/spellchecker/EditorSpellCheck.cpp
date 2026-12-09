@@ -1006,7 +1006,7 @@ void EditorSpellCheck::SetFallbackDictionary(DictionaryFetcher* aFetcher) {
 
       
       
-      LocaleService::GetInstance()->GetAppLocaleAsBCP47(appLocaleStr);
+      LocaleService::GetInstance()->GetAppLocale(appLocaleStr);
       if (!appLocaleStr.IsEmpty()) {
         mozilla::intl::Locale appLoc;
         auto result =
@@ -1074,7 +1074,7 @@ void EditorSpellCheck::SetFallbackDictionary(DictionaryFetcher* aFetcher) {
         
         
         nsAutoCString appLocaleStr;
-        LocaleService::GetInstance()->GetAppLocaleAsBCP47(appLocaleStr);
+        LocaleService::GetInstance()->GetAppLocale(appLocaleStr);
         MOZ_LOG(sEditorSpellChecker, LogLevel::Debug,
                 ("SetFallbackDictionary, Trying application locale \"%s\"",
                  appLocaleStr.get()));

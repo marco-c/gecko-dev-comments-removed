@@ -1417,7 +1417,7 @@ XPCOMUtils.defineConstant(this, "PanelUI", PanelUI);
 
 
 function getLocale() {
-  return Services.locale.appLocaleAsBCP47;
+  return Services.locale.appLocale;
 }
 
 
