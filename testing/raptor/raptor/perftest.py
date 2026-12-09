@@ -22,7 +22,7 @@ from mozprofile import create_profile
 from mozproxy import get_playback
 
 
-here = os.path.abspath(os.path.dirname(__file__))
+here = os.path.abspath(Path(__file__).parent)
 paths = [here]
 
 for path in paths:

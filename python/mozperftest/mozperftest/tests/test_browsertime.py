@@ -1,5 +1,4 @@
 
-import os
 import pathlib
 import random
 import shutil
@@ -19,7 +18,7 @@ from mozperftest.test.browsertime.runner import (
 from mozperftest.tests.support import EXAMPLE_TEST, get_running_env
 from mozperftest.utils import silence, temporary_env
 
-HERE = os.path.dirname(__file__)
+HERE = pathlib.Path(__file__).parent
 
 
 
@@ -49,7 +48,7 @@ BTIME_PKG_REINSTALL = {
 
 
 def fetch(self, url):
-    return str(pathlib.Path(HERE, "fetched_artifact.zip"))
+    return str(HERE / "fetched_artifact.zip")
 
 
 def mocked_jsonload(val):
