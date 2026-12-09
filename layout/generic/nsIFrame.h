@@ -5031,14 +5031,6 @@ class nsIFrame : public nsQueryFrame {
            !(IsSVGOuterSVGFrame() && HasAnyStateBits(NS_FRAME_IS_NONDISPLAY));
   }
 
-  
-
-
-
-  bool BackfaceIsHidden(const nsStyleDisplay* aStyleDisplay) const {
-    MOZ_ASSERT(aStyleDisplay == StyleDisplay());
-    return aStyleDisplay->BackfaceIsHidden();
-  }
   bool BackfaceIsHidden() const { return StyleDisplay()->BackfaceIsHidden(); }
 
   
