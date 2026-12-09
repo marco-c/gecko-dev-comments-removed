@@ -884,6 +884,23 @@
 
 
 
+
+
+
+
+ \
+    MACRO(CloneObject, clone_object, NULL, 2, 1, 1, JOF_UINT8) \
+    
+
+
+
+
+
+
+
+
+
+
  \
     MACRO(NewObject, new_object, NULL, 5, 0, 1, JOF_SHAPE|JOF_IC) \
     
@@ -3617,7 +3634,6 @@
 
 
 #define FOR_EACH_TRAILING_UNUSED_OPCODE(MACRO) \
-  MACRO(240)                                   \
   MACRO(241)                                   \
   MACRO(242)                                   \
   MACRO(243)                                   \

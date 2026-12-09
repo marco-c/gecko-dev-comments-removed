@@ -11845,6 +11845,29 @@ MOZ_NEVER_INLINE bool BytecodeEmitter::emitObject(ListNode* objNode) {
   
   
   
+  
+  
+  
+  
+  
+
+  
+  
+  if (objNode->count() == 1 && objNode->head()->isKind(ParseNodeKind::Spread)) {
+    
+    if (!updateSourceCoordNotes(objNode->head()->pn_pos.begin)) {
+      return false;
+    }
+    if (!emitTree(objNode->head()->as<UnaryNode>().kid())) {
+      
+      return false;
+    }
+    if (!emit2(JSOp::CloneObject, 0)) {
+      
+      return false;
+    }
+    return true;
+  }
 
   bool useObjLiteral = false;
   bool useObjLiteralValues = false;
