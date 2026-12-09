@@ -3,6 +3,10 @@
 
 "use strict";
 
+const { sinon } = ChromeUtils.importESModule(
+  "resource://testing-common/Sinon.sys.mjs"
+);
+
 
 
 
@@ -61,3 +65,57 @@ add_task(async function test_translate_page_menuitem_uses_generic_label() {
 
   await cleanup();
 });
+
+
+
+
+
+
+add_task(
+  async function test_translate_page_menuitem_hidden_before_language_detected() {
+    const { cleanup, runInPage } = await loadTestPage({
+      page: SPANISH_PAGE_URL,
+      languagePairs: LANGUAGE_PAIRS,
+    });
+
+    const actor = TranslationsParent.getTranslationsActor(
+      gBrowser.selectedBrowser
+    );
+    await actor.getLangTags();
+    const { languageState } = actor;
+
+    const prototype = Object.getPrototypeOf(languageState);
+    const { get: getDetectedLanguages } = Object.getOwnPropertyDescriptor(
+      prototype,
+      "detectedLanguages"
+    );
+
+    const sandbox = sinon.createSandbox();
+    try {
+      sandbox.replaceGetter(prototype, "detectedLanguages", function () {
+        return this === languageState ? null : getDetectedLanguages.call(this);
+      });
+
+      await FullPageTranslationsTestUtils.assertContextMenuTranslatePageItem(
+        runInPage,
+        { expectMenuItemVisible: false },
+        "The translate-page context menu item should be hidden when the " +
+          "page's language has not been identified yet."
+      );
+    } finally {
+      sandbox.restore();
+    }
+
+    await FullPageTranslationsTestUtils.assertContextMenuTranslatePageItem(
+      runInPage,
+      {
+        expectMenuItemVisible: true,
+        expectedTargetLanguage: "en",
+      },
+      "The translate-page context menu item should display the target " +
+        "language once the page's language has been identified."
+    );
+
+    await cleanup();
+  }
+);
