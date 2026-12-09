@@ -15,7 +15,7 @@ const lazy = XPCOMUtils.declareLazy({
   SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
   logConsole: () =>
     console.createInstance({
-      prefix: "SearchUtils",
+      logModule: "SearchUtils",
       maxLogLevel: SearchUtils.loggingEnabled ? "Debug" : "Warn",
     }),
   configV3FeatureGate: {
@@ -243,6 +243,7 @@ export var SearchUtils = {
     contextmenu: "context",
     text_selection: "context",
     newtab_searchbar: "newtab",
+    private_newtab_searchbar: "newtab",
     about_home: "newtab",
     about_newtab: "newtab",
     urlbar_handoff: "urlbar",

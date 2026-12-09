@@ -27,7 +27,12 @@ type UrlbarResult = import("../content/UrlbarResult.mjs").UrlbarResult;
 
 
 
-type UrlbarSapName = "newtab_searchbar" | "searchbar" | "smartbar" | "urlbar";
+type UrlbarSapName =
+  | "newtab_searchbar"
+  | "private_newtab_searchbar"
+  | "searchbar"
+  | "smartbar"
+  | "urlbar";
 
 
 
