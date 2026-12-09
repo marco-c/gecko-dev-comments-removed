@@ -6,24 +6,19 @@
 
 
 function setup_crash() {
-  Services.prefs.setBoolPref("toolkit.terminator.testing", true);
-
-  
-  
   
   let terminator = Cc[
     "@mozilla.org/toolkit/shutdown-terminator;1"
-  ].createInstance(Ci.nsIObserver);
-  terminator.observe(null, "terminator-test-profile-after-change", null);
+  ].createInstance(Ci.nsITerminatorTest);
 
   
   
-  terminator.observe(null, "terminator-test-profile-before-change", null);
-  terminator.observe(null, "terminator-test-xpcom-will-shutdown", null);
+  terminator.advancePhaseForTest("AppShutdown");
+  terminator.advancePhaseForTest("XPCOMWillShutdown");
 
   
   
-  terminator.QueryInterface(Ci.nsITerminatorTest).setTicksBeforeCrash(1);
+  terminator.setTicksBeforeCrash(1);
 
   dump("Waiting (actively) for the crash\n");
   Services.tm.spinEventLoopUntil(

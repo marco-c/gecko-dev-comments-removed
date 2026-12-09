@@ -21324,6 +21324,8 @@ interface nsITelemetry extends nsISupports {
 
 interface nsITerminatorTest extends nsISupports {
   
+  advancePhaseForTest(aPhaseName: string): void;
+  
   getTicksForShutdownPhases(): any;
   
   setTicksBeforeCrash(aTicks: u32): void;
