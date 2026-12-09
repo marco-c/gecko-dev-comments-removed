@@ -31,6 +31,7 @@ namespace layers {
 #ifdef MOZ_WIDGET_ANDROID
 
 class AndroidHardwareBuffer;
+class AndroidImageReader;
 
 class AndroidSurfaceTextureData : public TextureData {
  public:
@@ -157,6 +158,10 @@ class AndroidImageReaderImageTextureData : public TextureData {
   const layers::AndroidMediaCodecFrameId mFrameId;
   const gfx::IntSize mSize;
   const bool mHasAlpha;
+  
+  
+  
+  const RefPtr<AndroidImageReader> mImageReader;
 };
 
 #endif  

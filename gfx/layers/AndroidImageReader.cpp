@@ -25,7 +25,6 @@
 #include "mozilla/RemoteMediaManagerParent.h"
 #include "mozilla/ScopeExit.h"
 #include "mozilla/StaticMutex.h"
-#include "mozilla/TaskQueue.h"
 #include "mozilla/TimeStamp.h"
 #include "mozilla/gfx/2D.h"
 #include "mozilla/gfx/Logging.h"
@@ -37,7 +36,6 @@
 #include "mozilla/layers/AndroidImageConsumer.h"
 #include "mozilla/webrender/RenderThread.h"
 #include "nsProxyRelease.h"
-#include "nsThreadManager.h"
 #include "nsThreadUtils.h"
 
 namespace mozilla {
@@ -264,7 +262,7 @@ class NativeImageReaderAllocator final
     }
   }
 
-  static void DisposeImageReaderSurface(int64_t aHandle) {
+  static void DisposeImageReaderSurface(int64_t aHandle, bool aGraceful) {
     RefPtr<AndroidImageReader> reader;
     {
       auto readers = sRemoteReaders.Lock();
@@ -275,7 +273,13 @@ class NativeImageReaderAllocator final
       reader = std::move(it->second);
       readers->mReaders.erase(it);
     }
-    reader->DisconnectRemote();
+    
+    
+    if (aGraceful) {
+      reader->OnDecoderShutdown();
+    } else {
+      reader->DisconnectRemote();
+    }
   }
 
  private:
@@ -304,7 +308,7 @@ class LocalAndroidImageReaderClient final : public AndroidImageReaderClient {
     return client.forget();
   }
 
-  void Shutdown() override { mReader->Shutdown(); }
+  void Shutdown() override { mReader->OnDecoderShutdown(); }
 
  private:
   LocalAndroidImageReaderClient(AndroidImageReader* aReader,
@@ -342,12 +346,7 @@ class RemoteAndroidImageReaderClient final : public AndroidImageReaderClient {
     return AndroidImageReaderClient::IsValid() && !mAllocation->IsReleased();
   }
 
-  void Shutdown() override {
-    
-    
-    UnregisterReader();
-    java::SurfaceAllocator::DisposeSurface(mAllocation);
-  }
+  void Shutdown() override { Dispose( true); }
 
  private:
   explicit RemoteAndroidImageReaderClient(
@@ -364,7 +363,14 @@ class RemoteAndroidImageReaderClient final : public AndroidImageReaderClient {
     }
   }
 
-  ~RemoteAndroidImageReaderClient() override { Shutdown(); }
+  ~RemoteAndroidImageReaderClient() override { Dispose( false); }
+
+  void Dispose(bool aGraceful) {
+    
+    
+    UnregisterReader();
+    java::SurfaceAllocator::DisposeImageReaderSurface(mAllocation, aGraceful);
+  }
 
   void RenderFirstFrame(AndroidMediaCodecFrameId aFrameId) override {
     AUTO_PROFILER_MARKER_TEXT("RDD ImageReader first frame IPC", MEDIA_PLAYBACK,
@@ -470,82 +476,6 @@ void AndroidImageReader::DisconnectRemoteLocked() {
   mMonitor.NotifyAll();
 }
 
-void AndroidImageReader::ExpireRemoteFrame() {
-  
-  
-  gfxCriticalNoteOnce << "Remote ImageReader frame timed out";
-  DisconnectRemoteLocked();
-}
-
-void AndroidImageReader::StartRemoteFrameRequest() {
-  MOZ_ASSERT(mRemoteState.isSome());
-  
-  const TimeDuration kRemoteFrameTimeout = TimeDuration::FromSeconds(5);
-  mRemoteState->mFrameDeadline = TimeStamp::Now() + kRemoteFrameTimeout;
-  mRemoteState->mFrameTimeoutScheduled = false;
-}
-
-bool AndroidImageReader::HandleRemoteFrameNoBuffer() {
-  MOZ_ASSERT(mRemoteState.isSome());
-  if (TimeStamp::Now() >= mRemoteState->mFrameDeadline) {
-    ExpireRemoteFrame();
-    return true;
-  }
-  
-  ScheduleRemoteFrameTimeout();
-  return false;
-}
-
-void AndroidImageReader::ScheduleRemoteFrameTimeout() {
-  MOZ_ASSERT(mRemoteState.isSome());
-  if (mRemoteState->mFrameTimeoutScheduled) {
-    return;
-  }
-  auto map = GpuProcessAndroidImageReaderMap::Get();
-  TaskQueue* target = map ? map->mRemoteFrameTimeoutQueue.get() : nullptr;
-  if (!target) {
-    return;
-  }
-
-  const double remainingMs =
-      (mRemoteState->mFrameDeadline - TimeStamp::Now()).ToMilliseconds();
-  
-  const auto delayMs = remainingMs > 0 ? uint32_t(remainingMs) + 1 : 1u;
-  mRemoteState->mFrameTimeoutScheduled = NS_SUCCEEDED(target->DelayedDispatch(
-      NS_NewRunnableFunction(
-          "AndroidImageReader::OnRemoteFrameTimeout",
-          [weakReader = ThreadSafeWeakPtr<AndroidImageReader>(this),
-           frameId = mPendingFrameId.value(),
-           deadline = mRemoteState->mFrameDeadline] {
-            if (auto reader =
-                    static_cast<RefPtr<AndroidImageReader>>(weakReader)) {
-              reader->OnRemoteFrameTimeout(frameId, deadline);
-            }
-          }),
-      delayMs));
-}
-
-void AndroidImageReader::OnRemoteFrameTimeout(AndroidMediaCodecFrameId aFrameId,
-                                              TimeStamp aDeadline) {
-  MonitorAutoLock lock(mMonitor);
-  
-  
-  if (mRemoteState.isNothing() || IsStopped() || !IsPendingFrame(aFrameId) ||
-      mRemoteState->mFrameDeadline != aDeadline) {
-    return;
-  }
-  
-  if (mIsPendingNextImage) {
-    return;
-  }
-  
-  
-  
-  if (AcquirePendingImage() == AcquireImageResult::NoBufferAvailable) {
-    ExpireRemoteFrame();
-  }
-}
-
 AndroidImageReaderImage::AndroidImageReaderImage(
     AndroidImageReaderClient* aClient, const gfx::IntSize& aSize,
     bool aHasAlpha)
@@ -592,13 +522,8 @@ nsresult AndroidImageReaderImage::BuildSurfaceDescriptorBuffer(
     ReleaseAImageSnapshotContext();
   });
 
-  auto imageReaderMap = layers::GpuProcessAndroidImageReaderMap::Get();
-  if (!imageReaderMap) {
-    return NS_ERROR_FAILURE;
-  }
-
   RefPtr<AndroidImageReader> imageReader =
-      imageReaderMap->GetImageReader(mImageReaderId);
+      GpuProcessAndroidImageReaderMap::LookupImageReader(mImageReaderId);
   if (!imageReader) {
     return NS_ERROR_FAILURE;
   }
@@ -921,17 +846,24 @@ AndroidImageReader::~AndroidImageReader() {
   mReaderHandle->DetachOwner();
 }
 
-void AndroidImageReader::Shutdown() {
+void AndroidImageReader::OnDecoderShutdown() {
   MonitorAutoLock lock(mMonitor);
-  mShuttingDown = true;
-  
-  mCurrentImage = nullptr;
+  mState = State::Shutdown;
   mMonitor.NotifyAll();
+}
+
+bool AndroidImageReader::HasCurrentFrame(
+    AndroidMediaCodecFrameId aFrameId) const {
+  return mCurrentImage && mCurrentFrameId == aFrameId;
+}
+
+bool AndroidImageReader::HasCachedSelectedFrame() const {
+  return mSelectedFrameId.isSome() && HasCurrentFrame(mSelectedFrameId.value());
 }
 
 void AndroidImageReader::NotifyFrameAvailable() {
   MonitorAutoLock lock(mMonitor);
-  if (IsRemoteDisconnected()) {
+  if (IsStopped()) {
     return;
   }
   
@@ -944,7 +876,7 @@ RefPtr<AndroidImageWrapper> AndroidImageReader::AcquireImage(
     AndroidMediaCodecFrameId aFrameId) {
   MonitorAutoLock lock(mMonitor);
   DoUpdateTexImage(aFrameId, CachePolicy::EvictOnFull);
-  if (IsStopped() || mCurrentFrameId != aFrameId) {
+  if (IsRemoteDisconnected() || !mCurrentImage || mCurrentFrameId < aFrameId) {
     return nullptr;
   }
   return mCurrentImage;
@@ -956,7 +888,9 @@ RefPtr<AndroidImageWrapper> AndroidImageReader::AcquireImageForCanvas(
   
   RefPtr<AndroidImageWrapper> fallback = mCurrentImage;
   DoUpdateTexImage(aFrameId, CachePolicy::PreserveOnFull);
-  if (IsStopped()) {
+  
+  
+  if (IsRemoteDisconnected()) {
     return nullptr;
   }
   return mCurrentImage ? mCurrentImage : fallback;
@@ -965,10 +899,12 @@ RefPtr<AndroidImageWrapper> AndroidImageReader::AcquireImageForCanvas(
 void AndroidImageReader::MaybeRenderFirstFrame(
     AndroidMediaCodecFrameId aFrameId) {
   MonitorAutoLock lock(mMonitor);
-  if (mCurrentImage) {
-    return;
+  if (mState == State::Running) {
+    mSelectedFrameId = Some(aFrameId);
   }
-  DoUpdateTexImage(aFrameId, CachePolicy::EvictOnFull);
+  if (!mCurrentImage) {
+    DoUpdateTexImage(aFrameId, CachePolicy::EvictOnFull);
+  }
 }
 
 RefPtr<AndroidImageConsumer> AndroidImageReader::GetOrCreateImageConsumer(
@@ -1002,12 +938,17 @@ void AndroidImageReader::ForgetImageConsumer(AndroidImageConsumer* aConsumer) {
   mImageConsumer = nullptr;
 }
 
-bool AndroidImageReader::DoUpdateTexImage(AndroidMediaCodecFrameId aFrameId,
+void AndroidImageReader::DoUpdateTexImage(AndroidMediaCodecFrameId aFrameId,
                                           CachePolicy aCachePolicy) {
   MOZ_ASSERT(mReaderHandle->mAcquiredImageCount.load() <= kMaxImageCount);
 
-  if (IsStopped() || mCurrentFrameId == aFrameId) {
-    return false;
+  
+  
+  
+  
+  
+  if (IsRemoteDisconnected() || mCurrentFrameId >= aFrameId) {
+    return;
   }
 
   
@@ -1015,17 +956,19 @@ bool AndroidImageReader::DoUpdateTexImage(AndroidMediaCodecFrameId aFrameId,
   if (mIsPendingNextImage) {
     const TimeStamp deadline =
         TimeStamp::Now() + TimeDuration::FromMilliseconds(20);
-    while (mIsPendingNextImage && !IsStopped()) {
+    while (mIsPendingNextImage && !IsRemoteDisconnected()) {
       const TimeDuration remaining = deadline - TimeStamp::Now();
       if (remaining <= TimeDuration()) {
         gfxCriticalNoteOnce << "Pending next image wait timeout";
-        return false;
+        return;
       }
       mMonitor.Wait(remaining);
     }
   }
-  if (IsStopped()) {
-    return false;
+  
+  
+  if (IsRemoteDisconnected() || mCurrentFrameId >= aFrameId) {
+    return;
   }
   MOZ_ASSERT(!mIsPendingNextImage);
 
@@ -1037,92 +980,57 @@ bool AndroidImageReader::DoUpdateTexImage(AndroidMediaCodecFrameId aFrameId,
   mIsPendingNextImage = true;
 
   
-  
-  const TimeStamp notificationDeadline =
-      TimeStamp::Now() + TimeDuration::FromMilliseconds(20);
+  bool releaseFailed = false;
   
   
-  bool acquiredAnyImage = false;
-  auto ensureCapacity = [&]() MOZ_REQUIRES(mMonitor) {
-    if (mReaderHandle->mAcquiredImageCount.load() < kMaxImageCount) {
-      return true;
+  if (!IsPendingFrame(aFrameId)) {
+    if (aCachePolicy == CachePolicy::PreserveOnFull &&
+        mReaderHandle->mAcquiredImageCount >= kMaxImageCount) {
+      return;
     }
-    if (aCachePolicy == CachePolicy::PreserveOnFull) {
-      
-      
-      return false;
-    }
-    
-    mCurrentImage = nullptr;
-    return mReaderHandle->mAcquiredImageCount.load() < kMaxImageCount;
-  };
-
-  while (mCurrentFrameId != aFrameId) {
-    if (mPendingFrameId.isNothing()) {
-      if (aCachePolicy == CachePolicy::PreserveOnFull &&
-          mReaderHandle->mAcquiredImageCount >= kMaxImageCount) {
-        return acquiredAnyImage;
-      }
-      MOZ_ASSERT(!mWaitingFrameAvailable);
-      mPendingFrameId = Some(aFrameId);
-      mWaitingFrameAvailable = true;
-      if (mRemoteState.isSome()) {
-        StartRemoteFrameRequest();
-      }
-      const bool released = MaybeReleaseFrameToCodec(aFrameId,
-                                                      true);
-      
-      
-      
-      if (IsStopped()) {
-        return false;
-      }
-      if (!IsPendingFrame(aFrameId)) {
-        return acquiredAnyImage;
-      }
-      if (!released) {
-        ClearPendingFrame();
-        return acquiredAnyImage;
-      }
-    }
-
-    WaitForFrameNotification(notificationDeadline);
-
+    mPendingFrameId = Some(aFrameId);
+    mWaitingFrameAvailable = true;
+    const bool released = MaybeReleaseFrameToCodec(aFrameId,
+                                                    true);
     
     
-    if (IsStopped()) {
-      return false;
-    }
-
-    if (mPendingFrameId.isNothing()) {
-      
-      return acquiredAnyImage;
-    }
-
     
-    
-    if (!ensureCapacity()) {
-      return acquiredAnyImage;
+    if (IsRemoteDisconnected() || !IsPendingFrame(aFrameId)) {
+      return;
     }
-    const auto result = AcquirePendingImage();
-    if (result == AcquireImageResult::Success) {
-      acquiredAnyImage = true;
-      continue;
-    }
-
-    if (result == AcquireImageResult::NoBufferAvailable) {
+    if (!released) {
       
       
-      
-      mWaitingFrameAvailable = true;
-      if (mRemoteState.isSome() && HandleRemoteFrameNoBuffer()) {
-        return false;
-      }
+      releaseFailed = true;
+      mWaitingFrameAvailable = false;
     }
-    return acquiredAnyImage;
   }
 
-  return acquiredAnyImage;
+  WaitForFrameNotification(TimeStamp::Now() +
+                           TimeDuration::FromMilliseconds(20));
+
+  
+  
+  if (IsRemoteDisconnected() || mPendingFrameId.isNothing()) {
+    return;
+  }
+
+  
+  
+  const auto result = EnsureImageCapacity(aCachePolicy)
+                          ? AcquirePendingImage()
+                          : AcquireImageResult::Failure;
+  if (result == AcquireImageResult::Success) {
+    return;
+  }
+  if (releaseFailed) {
+    
+    ClearPendingFrame();
+  } else if (result == AcquireImageResult::NoBufferAvailable) {
+    
+    
+    mWaitingFrameAvailable = true;
+  }
 }
 
 void AndroidImageReader::WaitForFrameNotification(TimeStamp aDeadline) {
@@ -1151,9 +1059,24 @@ static Maybe<gfx::IntRect> GetImageCropRect(AImage* aImage,
                            crop.bottom - crop.top));
 }
 
+bool AndroidImageReader::EnsureImageCapacity(CachePolicy aCachePolicy) {
+  if (mReaderHandle->mAcquiredImageCount.load() < kMaxImageCount) {
+    return true;
+  }
+  
+  
+  if (aCachePolicy == CachePolicy::PreserveOnFull ||
+      (mState != State::Running && HasCachedSelectedFrame())) {
+    return false;
+  }
+  
+  mCurrentImage = nullptr;
+  return mReaderHandle->mAcquiredImageCount.load() < kMaxImageCount;
+}
+
 AndroidImageReader::AcquireImageResult
 AndroidImageReader::AcquirePendingImage() {
-  if (IsStopped()) {
+  if (IsRemoteDisconnected()) {
     return AcquireImageResult::Failure;
   }
   MOZ_ASSERT(mPendingFrameId.isSome());
@@ -1161,35 +1084,49 @@ AndroidImageReader::AcquirePendingImage() {
 
   AImage* image = nullptr;
   UniqueFileHandle fence;
-  const media_status_t ret = AImageReader_acquireNextImageAsync(
-      mReaderHandle->mAImageReader, &image, getter_Transfers(fence));
-  
+  Maybe<AndroidMediaCodecFrameId> imageFrameId;
+  while (true) {
+    const media_status_t ret = AImageReader_acquireNextImageAsync(
+        mReaderHandle->mAImageReader, &image, getter_Transfers(fence));
+    
 
-  switch (ret) {
-    case AMEDIA_ERROR_INVALID_PARAMETER:
-      MOZ_ASSERT_UNREACHABLE("unexpected to be called");
+    switch (ret) {
+      case AMEDIA_ERROR_INVALID_PARAMETER:
+        MOZ_ASSERT_UNREACHABLE("unexpected to be called");
+        return AcquireImageResult::Failure;
+      case AMEDIA_IMGREADER_MAX_IMAGES_ACQUIRED:
+        
+        
+        return AcquireImageResult::Failure;
+      case AMEDIA_IMGREADER_NO_BUFFER_AVAILABLE:
+        return AcquireImageResult::NoBufferAvailable;
+      case AMEDIA_ERROR_UNKNOWN:
+        return AcquireImageResult::Failure;
+      case AMEDIA_OK:
+        break;
+      default:
+        MOZ_ASSERT_UNREACHABLE("unexpected to be called");
+        return AcquireImageResult::Failure;
+    }
+
+    if (!image) {
       return AcquireImageResult::Failure;
-    case AMEDIA_IMGREADER_MAX_IMAGES_ACQUIRED:
-      
-      
-      return AcquireImageResult::Failure;
-    case AMEDIA_IMGREADER_NO_BUFFER_AVAILABLE:
-      return AcquireImageResult::NoBufferAvailable;
-    case AMEDIA_ERROR_UNKNOWN:
-      return AcquireImageResult::Failure;
-    case AMEDIA_OK:
+    }
+
+    int64_t timestamp = 0;
+    imageFrameId = AImage_getTimestamp(image, &timestamp) == AMEDIA_OK
+                       ? FrameIdFromTimestamp(timestamp)
+                       : Nothing();
+    if (imageFrameId && *imageFrameId >= mPendingFrameId.value()) {
       break;
-    default:
-      MOZ_ASSERT_UNREACHABLE("unexpected to be called");
-      return AcquireImageResult::Failure;
+    }
+    
+    
+    AImage_deleteAsync(image, fence.release());
   }
-
-  if (!image) {
-    return AcquireImageResult::Failure;
-  }
-
   
-  const AndroidMediaCodecFrameId frameId = mPendingFrameId.value();
+  
+  const AndroidMediaCodecFrameId frameId = *imageFrameId;
   ClearPendingFrame();
 
   AHardwareBuffer* nativeBuffer = nullptr;
@@ -1197,11 +1134,7 @@ AndroidImageReader::AcquirePendingImage() {
   if (!nativeBuffer) {
     gfxCriticalNoteOnce << "AImage_getHardwareBuffer failed"
                         << static_cast<int32_t>(result);
-    if (fence) {
-      AImage_deleteAsync(image, fence.release());
-    } else {
-      AImage_delete(image);
-    }
+    AImage_deleteAsync(image, fence.release());
     return AcquireImageResult::Failure;
   }
 
@@ -1214,11 +1147,7 @@ AndroidImageReader::AcquirePendingImage() {
 
   auto crop = GetImageCropRect(image, size);
   if (!crop) {
-    if (fence) {
-      AImage_deleteAsync(image, fence.release());
-    } else {
-      AImage_delete(image);
-    }
+    AImage_deleteAsync(image, fence.release());
     return AcquireImageResult::Failure;
   }
   mCurrentImage =
@@ -1262,6 +1191,13 @@ static StaticRefPtr<GpuProcessAndroidImageReaderMap> sImageReaderMap
 RefPtr<GpuProcessAndroidImageReaderMap> GpuProcessAndroidImageReaderMap::Get() {
   StaticMutexAutoLock lock(sImageReaderMapMutex);
   return sImageReaderMap.get();
+}
+
+
+RefPtr<AndroidImageReader> GpuProcessAndroidImageReaderMap::LookupImageReader(
+    GpuProcessAndroidImageReaderId aImageReaderId) {
+  auto map = Get();
+  return map ? map->GetImageReader(aImageReaderId) : nullptr;
 }
 
 
@@ -1310,20 +1246,13 @@ void GpuProcessAndroidImageReaderMap::Shutdown() {
   }
 
   
-  if (map && map->mRemoteFrameTimeoutQueue) {
-    map->mRemoteFrameTimeoutQueue->BeginShutdown();
-  }
-
-  
   StaticMutexAutoLock lock(sAImageReadbackMutex);
   sAImageReadbackShuttingDown = true;
   DestroyAImageSnapshotContext();
 }
 
 GpuProcessAndroidImageReaderMap::GpuProcessAndroidImageReaderMap()
-    : mRemoteFrameTimeoutQueue(nsThreadManager::get().CreateBackgroundTaskQueue(
-          "ImageReaderFrameTimeout")),
-      mMonitor("GpuProcessAndroidImageReaderMap.mMonitor") {}
+    : mMonitor("GpuProcessAndroidImageReaderMap.mMonitor") {}
 
 GpuProcessAndroidImageReaderMap::~GpuProcessAndroidImageReaderMap() = default;
 
@@ -1371,21 +1300,6 @@ RefPtr<AndroidImageReader> GpuProcessAndroidImageReaderMap::GetImageReader(
   }
   
   return RefPtr<AndroidImageReader>(it->second);
-}
-
-RefPtr<AndroidImageConsumer> GpuProcessAndroidImageReaderMap::GetImageConsumer(
-    const GpuProcessAndroidImageReaderId aImageReaderId, gl::GLContext* aGL) {
-  MOZ_ASSERT(wr::RenderThread::IsInRenderThread());
-  MOZ_ASSERT(aGL);
-
-  
-  
-  
-  RefPtr<AndroidImageReader> imageReader = GetImageReader(aImageReaderId);
-  if (!imageReader) {
-    return nullptr;
-  }
-  return imageReader->GetOrCreateImageConsumer(aGL);
 }
 
 }  

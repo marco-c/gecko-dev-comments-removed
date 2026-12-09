@@ -33,12 +33,30 @@ struct ANativeWindow;
 
 namespace mozilla {
 
-class TaskQueue;
-
 namespace layers {
 
 class AndroidImageConsumer;
 class AndroidImageReader;
+
+
+
+
+
+constexpr int64_t kFrameIdTimestampTag = int64_t(1) << 62;
+
+inline int64_t FrameIdToTimestamp(AndroidMediaCodecFrameId aFrameId) {
+  MOZ_ASSERT(uint64_t(aFrameId) < uint64_t(kFrameIdTimestampTag));
+  return kFrameIdTimestampTag | int64_t(uint64_t(aFrameId));
+}
+
+inline Maybe<AndroidMediaCodecFrameId> FrameIdFromTimestamp(
+    int64_t aTimestamp) {
+  if ((aTimestamp & ~(kFrameIdTimestampTag - 1)) != kFrameIdTimestampTag) {
+    return Nothing();
+  }
+  return Some(AndroidMediaCodecFrameId{
+      uint64_t(aTimestamp & (kFrameIdTimestampTag - 1))});
+}
 
 
 
@@ -228,9 +246,9 @@ class AndroidImageReader final
 
   
   
-  
-  void Shutdown();
+  void OnDecoderShutdown();
 
+  
   
   RefPtr<AndroidImageWrapper> AcquireImage(AndroidMediaCodecFrameId aFrameId);
 
@@ -264,11 +282,35 @@ class AndroidImageReader final
   void ForgetImageConsumer(AndroidImageConsumer* aConsumer);
 
   enum class AcquireImageResult { Success, NoBufferAvailable, Failure };
+  
   AcquireImageResult AcquirePendingImage() MOZ_REQUIRES(mMonitor);
 
+  
+  enum class State {
+    
+    Running,
+    
+    
+    
+    Shutdown
+  };
+  enum class CachePolicy {
+    
+    
+    PreserveOnFull,
+    
+    
+    
+    EvictOnFull,
+  };
+
   bool IsStopped() const MOZ_REQUIRES(mMonitor) {
-    return mShuttingDown || IsRemoteDisconnected();
+    return mState == State::Shutdown || IsRemoteDisconnected();
   }
+  bool HasCurrentFrame(AndroidMediaCodecFrameId aFrameId) const
+      MOZ_REQUIRES(mMonitor);
+  bool HasCachedSelectedFrame() const MOZ_REQUIRES(mMonitor);
+  bool EnsureImageCapacity(CachePolicy aCachePolicy) MOZ_REQUIRES(mMonitor);
 
   void NotifyFrameAvailable();
 
@@ -286,25 +328,13 @@ class AndroidImageReader final
   bool IsRemoteDisconnected() const MOZ_REQUIRES(mMonitor) {
     return mRemoteState.isSome() && mRemoteState->mDisconnected;
   }
-  void StartRemoteFrameRequest() MOZ_REQUIRES(mMonitor);
-  
-  bool HandleRemoteFrameNoBuffer() MOZ_REQUIRES(mMonitor);
   
   void DisconnectRemoteLocked() MOZ_REQUIRES(mMonitor);
-  void ExpireRemoteFrame() MOZ_REQUIRES(mMonitor);
-  void ScheduleRemoteFrameTimeout() MOZ_REQUIRES(mMonitor);
-  void OnRemoteFrameTimeout(AndroidMediaCodecFrameId aFrameId,
-                            TimeStamp aDeadline);
 
   struct RemoteState {
     explicit RemoteState(int64_t aHandle) : mHandle(aHandle) {}
 
     const int64_t mHandle;
-    TimeStamp mFrameDeadline;
-    
-    
-    
-    bool mFrameTimeoutScheduled = false;
     bool mDisconnected = false;
   };
 
@@ -331,19 +361,13 @@ class AndroidImageReader final
   Maybe<AndroidMediaCodecFrameId> mPendingFrameId MOZ_GUARDED_BY(mMonitor);
   bool mWaitingFrameAvailable MOZ_GUARDED_BY(mMonitor) = false;
   bool mIsPendingNextImage MOZ_GUARDED_BY(mMonitor) = false;
-  bool mShuttingDown MOZ_GUARDED_BY(mMonitor) = false;
+  State mState MOZ_GUARDED_BY(mMonitor) = State::Running;
+  
+  
+  Maybe<AndroidMediaCodecFrameId> mSelectedFrameId MOZ_GUARDED_BY(mMonitor);
 
  private:
-  enum class CachePolicy {
-    
-    
-    PreserveOnFull,
-    
-    
-    EvictOnFull,
-  };
-
-  bool DoUpdateTexImage(AndroidMediaCodecFrameId aFrameId,
+  void DoUpdateTexImage(AndroidMediaCodecFrameId aFrameId,
                         CachePolicy aCachePolicy) MOZ_REQUIRES(mMonitor);
 };
 
@@ -362,23 +386,19 @@ class GpuProcessAndroidImageReaderMap final {
 
   
   static RefPtr<GpuProcessAndroidImageReaderMap> Get();
+  
+  static RefPtr<AndroidImageReader> LookupImageReader(
+      GpuProcessAndroidImageReaderId aImageReaderId);
 
   void Register(AndroidImageReader* aImageReader);
   void Unregister(GpuProcessAndroidImageReaderId aImageReaderId);
 
+ private:
+  ~GpuProcessAndroidImageReaderMap();
+
   RefPtr<AndroidImageReader> GetImageReader(
       GpuProcessAndroidImageReaderId aImageReaderId);
 
-  
-  RefPtr<AndroidImageConsumer> GetImageConsumer(
-      const GpuProcessAndroidImageReaderId aImageReaderId, gl::GLContext* aGL);
-
- private:
-  friend class AndroidImageReader;
-
-  ~GpuProcessAndroidImageReaderMap();
-
-  const RefPtr<TaskQueue> mRemoteFrameTimeoutQueue;
   
   
   Monitor mMonitor;
