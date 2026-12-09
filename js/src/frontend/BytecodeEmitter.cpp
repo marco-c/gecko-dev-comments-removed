@@ -5274,21 +5274,13 @@ bool BytecodeEmitter::emitIf(TernaryNode* ifNode) {
   }
 
 if_again:
-  ParseNode* testNode = ifNode->kid1();
-  JSOp jumpOp = JSOp::JumpIfFalse;
-  if (testNode->isKind(ParseNodeKind::NotExpr)) {
-    testNode = testNode->as<UnaryNode>().kid();
-    jumpOp = JSOp::JumpIfTrue;
-  }
-
   if (!markStepBreakpoint()) {
     return false;
   }
 
   
-  
-  
-  if (!emitTreeForCondition(testNode, jumpOp, ifThenElse.condFalseJumps())) {
+  if (!emitTreeForCondition(ifNode->kid1(), JSOp::JumpIfFalse,
+                            ifThenElse.condFalseJumps())) {
     return false;
   }
 
@@ -9426,6 +9418,12 @@ bool BytecodeEmitter::emitTreeForCondition(ParseNode* cond, JSOp jumpOp,
                                            JumpList* jumps) {
   MOZ_ASSERT(jumpOp == JSOp::JumpIfFalse || jumpOp == JSOp::JumpIfTrue);
 
+  
+  while (cond->isKind(ParseNodeKind::NotExpr)) {
+    cond = cond->as<UnaryNode>().kid();
+    jumpOp = jumpOp == JSOp::JumpIfFalse ? JSOp::JumpIfTrue : JSOp::JumpIfFalse;
+  }
+
   if (!emitTree(cond)) {
     
     return false;
@@ -9565,16 +9563,8 @@ bool BytecodeEmitter::emitConditionalExpression(
     return false;
   }
 
-  ParseNode* conditionNode = &conditional.condition();
-  JSOp jumpOp = JSOp::JumpIfFalse;
-  if (conditionNode->isKind(ParseNodeKind::NotExpr)) {
-    conditionNode = conditionNode->as<UnaryNode>().kid();
-    jumpOp = JSOp::JumpIfTrue;
-  }
-
-  
-  
-  if (!emitTreeForCondition(conditionNode, jumpOp, cond.condFalseJumps())) {
+  if (!emitTreeForCondition(&conditional.condition(), JSOp::JumpIfFalse,
+                            cond.condFalseJumps())) {
     return false;
   }
 
