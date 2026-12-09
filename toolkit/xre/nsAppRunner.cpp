@@ -2818,9 +2818,7 @@ static nsresult ProfileMissingDialog(nsINativeAppSupport* aNative) {
 #  endif  
 
   if (gfxPlatform::IsHeadless()) {
-    
-    
-    Output(true, "Could not find profile folder.\n");
+    printf_stderr("Could not find profile folder.\n");
     return NS_ERROR_ABORT;
   }
 
@@ -2891,8 +2889,7 @@ static nsresult ProfileEncryptionMismatchDialog(const char* aMsgKey,
 #  endif  
 
   if (gfxPlatform::IsHeadless()) {
-    
-    Output(true, "Profile encryption state does not match launching build.\n");
+    printf_stderr("Profile encryption state does not match launching build.\n");
     return NS_ERROR_ABORT;
   }
 
@@ -3014,8 +3011,7 @@ static ReturnAbortOnError ProfileLockedDialog(
 #endif
 
     if (gfxPlatform::IsHeadless()) {
-      
-      Output(true, "%s\n", NS_LossyConvertUTF16toASCII(killMessage).get());
+      printf_stderr("%s\n", NS_LossyConvertUTF16toASCII(killMessage).get());
       return NS_ERROR_FAILURE;
     }
 
@@ -3883,10 +3879,9 @@ static ReturnAbortOnError HandleDetectedDowngrade(
 
   {
     if (gfxPlatform::IsHeadless()) {
-      
-      Output(true,
-             "This profile was last used with a newer version of this "
-             "application. Please create a new profile.\n");
+      printf_stderr(
+          "This profile was last used with a newer version of this "
+          "application. Please create a new profile.\n");
       return NS_ERROR_ABORT;
     }
 
