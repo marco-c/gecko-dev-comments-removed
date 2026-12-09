@@ -1226,7 +1226,9 @@ void ExternalEngineStateMachine::OnEnded() {
 
 void ExternalEngineStateMachine::OnTimeupdate() {
   AssertOnTaskQueue();
-  if (IsSeeking()) {
+  
+  
+  if (IsSeeking() || mPlayState != MediaDecoder::PLAY_STATE_PLAYING) {
     return;
   }
   mCurrentPosition = mEngine->GetCurrentPosition();
