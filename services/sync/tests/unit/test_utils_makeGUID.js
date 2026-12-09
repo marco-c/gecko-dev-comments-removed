@@ -1,38 +1,26 @@
-const base64url =
-  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
-
 function run_test() {
   _("Make sure makeGUID makes guids of the right length/characters");
   _("Create a bunch of guids to make sure they don't conflict");
-  let guids = [];
-  for (let i = 0; i < 1000; i++) {
-    let newGuid = Utils.makeGUID();
-    _("Generated " + newGuid);
+  
+  let guids = Array.from({ length: 1000 }, () => Utils.makeGUID());
 
-    
-    Assert.equal(newGuid.length, 12);
-    Assert.equal(encodeURIComponent(newGuid).length, 12);
+  
+  
+  Assert.deepEqual(
+    guids.filter(g => !/^[a-zA-Z0-9_-]{12}$/.test(g)),
+    []
+  );
 
-    
-    Assert.ok(
-      Array.prototype.every.call(newGuid, function (chr) {
-        return base64url.includes(chr);
-      })
-    );
+  
+  Assert.deepEqual(
+    guids.filter(g => !Utils.checkGUID(g)),
+    []
+  );
 
-    
-    Assert.ok(Utils.checkGUID(newGuid));
-
-    
-    
-    
-    Assert.ok(
-      guids.every(function (g) {
-        return g != newGuid;
-      })
-    );
-    guids.push(newGuid);
-  }
+  
+  
+  
+  Assert.equal(new Set(guids).size, guids.length);
 
   _("Make sure checkGUID fails for invalid GUIDs");
   Assert.ok(!Utils.checkGUID(undefined));
