@@ -239,7 +239,10 @@ class Assembler : public AssemblerShared,
 
   void flush() { m_buffer.flushPool(); }
   void flushBuffer() { m_buffer.flushPool(); }
-  void flushBufferIfDue() { flushBuffer(); }
+
+  
+  
+  void flushBufferIfDue() { m_buffer.flushPool(0); }
 
   void enterNoPool(size_t maxInst, size_t maxNewDeadlines = 0) {
     m_buffer.enterNoPool(maxInst, maxNewDeadlines);
