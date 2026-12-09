@@ -248,12 +248,10 @@ nsresult ConnectionEstablisher::ActivateConnectionWithTransaction(
   mResultConn = aConn;
   mHandle = new ConnectionHandle(aConn);
 
-  
-  
-  if (mConnInfo->UsingConnect() && !mConnInfo->UsingHttpsProxy()) {
+  if (HandsOverBareConnection()) {
     LOG(
-        ("  plain-HTTP CONNECT proxy: handing over the bare connection without "
-         "activating the speculative transaction"));
+        ("  handing over the bare connection without activating the "
+         "speculative transaction"));
     NS_DispatchToCurrentThread(NS_NewRunnableFunction(
         "ConnectionEstablisher::ActivateCallbackNoTunnel",
         [onActivated = std::move(aOnActivated)]() { onActivated(NS_OK); }));
@@ -705,8 +703,7 @@ TCPConnectionEstablisher::OnOutputStreamReady(nsIAsyncOutputStream* aOut) {
   
   
   
-  if (mConnInfo->UsingConnect() && !mConnInfo->UsingHttpsProxy() &&
-      !mConnectedOK && mStreamOut) {
+  if (HandsOverBareConnection() && !mConnectedOK && mStreamOut) {
     uint32_t count = 0;
     nsresult probe = mStreamOut->Write("", 0, &count);
     if (NS_FAILED(probe) && probe != NS_BASE_STREAM_WOULD_BLOCK) {

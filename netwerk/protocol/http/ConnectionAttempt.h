@@ -6,6 +6,8 @@
 #define ConnectionAttempt_h_
 
 #include "mozilla/TimeStamp.h"
+#include "nsCOMPtr.h"
+#include "nsITimer.h"
 #include "nsWeakReference.h"
 
 namespace mozilla {
@@ -69,6 +71,15 @@ class ConnectionAttempt : public nsSupportsWeakReference {
 
  protected:
   virtual ~ConnectionAttempt() = default;
+
+  
+  
+  
+  
+  void SetupAttemptTimer(uint64_t aTimeoutUs, nsITimerCallback* aCallback);
+  void CancelAttemptTimer();
+
+  nsCOMPtr<nsITimer> mTimer;
 
   RefPtr<nsHttpConnectionInfo> mConnInfo;
   RefPtr<nsAHttpTransaction> mTransaction;

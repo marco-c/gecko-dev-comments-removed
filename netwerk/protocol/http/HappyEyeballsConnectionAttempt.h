@@ -303,9 +303,6 @@ class HappyEyeballsConnectionAttempt final : public ConnectionAttempt,
   nsresult CheckLNAForAddr(const NetAddr& aAddr);
 
   
-  void SetupTimer(uint64_t aTimeoutUs);
-
-  
   void EnterSucceeded();
   void EnterFailed(happy_eyeballs::FailureReason aReason);
   void EnterRestartTransaction(nsresult aCloseReason);
@@ -353,7 +350,6 @@ class HappyEyeballsConnectionAttempt final : public ConnectionAttempt,
   
   bool mRetryWithoutTRR = false;
 
-  nsCOMPtr<nsITimer> mTimer;
   WeakPtr<ConnectionEntry> mEntry;
   State mState{State::Init};
   nsresult mLastConnectionError = NS_OK;

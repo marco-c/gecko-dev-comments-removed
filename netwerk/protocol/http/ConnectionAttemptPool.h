@@ -48,6 +48,11 @@ class ConnectionAttemptPool final {
  protected:
   ~ConnectionAttemptPool();
 
+  
+  
+  nsresult AdoptConnectionAttempt(ConnectionEntry* entry,
+                                  ConnectionAttempt* attempt,
+                                  PendingTransactionInfo* pendingTransInfo);
   void InsertIntoConnectionAttempts(ConnectionAttempt* sock);
 
   WeakPtr<ConnectionEntry> mEntry;

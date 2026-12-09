@@ -92,6 +92,14 @@ class ConnectionEstablisher : public nsITransportEventSink,
 
  protected:
   virtual ~ConnectionEstablisher();
+
+  
+  
+  
+  bool HandsOverBareConnection() const {
+    return mConnInfo->UsingConnect() && !mConnInfo->UsingHttpsProxy();
+  }
+
   
   
   bool RefuseIfLocalAddress();

@@ -2,8 +2,12 @@
 
 
 
+
 #include "ConnectionAttempt.h"
 
+#include "HttpLog.h"
+#include "mozilla/DebugOnly.h"
+#include "mozilla/TimeStamp.h"
 #include "nsHttpConnectionInfo.h"
 #include "nsHttpTransaction.h"
 
@@ -42,6 +46,37 @@ uint32_t ConnectionAttempt::UnconnectedUDPConnsLength() const {
   }
 
   return 0;
+}
+
+void ConnectionAttempt::SetupAttemptTimer(uint64_t aTimeoutUs,
+                                          nsITimerCallback* aCallback) {
+  if (!aTimeoutUs) {
+    MOZ_ASSERT(false, "aTimeoutUs should not be 0");
+    return;
+  }
+
+  LOG(("ConnectionAttempt::SetupAttemptTimer %p to %" PRIu64 "us", this,
+       aTimeoutUs));
+
+  if (!mTimer) {
+    
+    mTimer = NS_NewTimer();
+  }
+
+  
+  
+  DebugOnly<nsresult> rv = mTimer->InitHighResolutionWithCallback(
+      aCallback,
+      TimeDuration::FromMicroseconds(static_cast<double>(aTimeoutUs)),
+      nsITimer::TYPE_ONE_SHOT);
+  MOZ_ASSERT(NS_SUCCEEDED(rv));
+}
+
+void ConnectionAttempt::CancelAttemptTimer() {
+  if (mTimer) {
+    mTimer->Cancel();
+    mTimer = nullptr;
+  }
 }
 
 }  
