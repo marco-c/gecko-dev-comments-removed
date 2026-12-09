@@ -52,7 +52,7 @@ class StickyScrollContainer final {
   }
 
   
-  static void ComputeStickyOffsets(nsIFrame* aFrame);
+  void ComputeStickyOffsets(nsIFrame* aFrame) const;
 
   
 
@@ -131,8 +131,6 @@ class StickyScrollContainer final {
 
 
   void UpdatePositions(nsPoint aScrollPosition, nsIFrame* aSubtreeRoot);
-
-  void ScrollPositionDidChange(const nsPoint&);
 
   ~StickyScrollContainer() = default;
 
