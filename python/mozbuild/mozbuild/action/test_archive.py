@@ -130,6 +130,15 @@ ARCHIVE_FILES = {
             "pattern": "testing/marionette/harness/marionette_harness/tests/**",
             "dest": "marionette/tests",
         },
+        
+        {
+            "source": buildconfig.topsrcdir,
+            "patterns": [
+                "netwerk/test/http3serverDB/**",
+                "netwerk/test/unit/http2-ca.pem",
+            ],
+            "dest": "marionette/tests",
+        },
         {"source": buildconfig.topobjdir, "base": "_tests", "pattern": "mozbase/**"},
         {
             "source": buildconfig.topsrcdir,
