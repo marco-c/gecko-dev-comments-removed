@@ -319,12 +319,13 @@ class WebIDLCollection(ContextDerived):
         
         
         
+        unified_build = self.config.substs.get("ENABLE_UNIFIED_BUILD")
         return list(
             group_unified_files(
                 sorted(self.all_regular_cpp_basenames()),
                 unified_prefix="UnifiedBindings",
                 unified_suffix="cpp",
-                files_per_unified_file=32,
+                files_per_unified_file=32 if unified_build else 1,
             )
         )
 
