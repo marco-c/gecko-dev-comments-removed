@@ -2909,10 +2909,6 @@ class nsIFrame : public nsQueryFrame {
     }
     nsIFrame* LineContainer() const { return mLineContainer; }
 
-    void AddToCurrentLineSize(nscoord aCoord) {
-      mCurrentLine = NSCoordSaturatingAdd(mCurrentLine, aCoord);
-    }
-
     
     nscoord mPrevLines = 0;
 
