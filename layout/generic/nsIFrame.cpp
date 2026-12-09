@@ -1864,7 +1864,7 @@ bool nsIFrame::Extend3DContext(mozilla::EffectSet* aEffectSetForOpacity) const {
     return false;
   }
 
-  return ShouldApplyOverflowClipping(disp).isEmpty() &&
+  return ShouldApplyOverflowClipping().isEmpty() &&
          !GetClipPropClipRect(disp, effects, GetSize()) &&
          !SVGIntegrationUtils::UsingEffectsForFrame(this) &&
          !effects->HasMixBlendMode() &&
@@ -2909,7 +2909,7 @@ bool nsIFrame::ComputeOverflowClipRectRelativeToSelf(
   
   
   MOZ_ASSERT(!aClipAxes.isEmpty());
-  MOZ_ASSERT(ShouldApplyOverflowClipping(StyleDisplay()) == aClipAxes);
+  MOZ_ASSERT(ShouldApplyOverflowClipping() == aClipAxes);
   auto boxMargin = OverflowClipMargin(aClipAxes,  true);
   boxMargin.ApplySkipSides(GetSkipSides() | ToSkipSides(aClipAxes));
   aOutInset = -boxMargin;
@@ -4376,9 +4376,7 @@ void nsIFrame::BuildDisplayListForChild(nsDisplayListBuilder* aBuilder,
   }
 
   nsIFrame* parent = childOrOutOfFlow->GetParent();
-  const auto* parentDisplay = parent->StyleDisplay();
-  const auto overflowClipAxes =
-      parent->ShouldApplyOverflowClipping(parentDisplay);
+  const auto overflowClipAxes = parent->ShouldApplyOverflowClipping();
 
   const bool isPaintingToWindow = aBuilder->IsPaintingToWindow();
   const bool doingShortcut =
@@ -11159,7 +11157,7 @@ static nsRect ComputeOutlineInnerRect(
     return u;
   }
 
-  auto overflowClipAxes = aFrame->ShouldApplyOverflowClipping(disp);
+  auto overflowClipAxes = aFrame->ShouldApplyOverflowClipping();
   auto overflowClipMargin = aFrame->OverflowClipMargin(
       overflowClipAxes,  false);
   if (overflowClipAxes == kPhysicalAxesBoth && overflowClipMargin.IsAllZero()) {
@@ -11378,7 +11376,7 @@ bool nsIFrame::FinishAndStoreOverflow(OverflowAreas& aOverflowAreas,
     UnionChildOverflow(aOverflowAreas);
   }
 
-  const auto overflowClipAxes = ShouldApplyOverflowClipping(disp);
+  const auto overflowClipAxes = ShouldApplyOverflowClipping();
 
   
   
@@ -12731,24 +12729,22 @@ void nsIFrame::UpdateVisibleDescendantsState() {
   }
 }
 
-PhysicalAxes nsIFrame::ShouldApplyOverflowClipping(
-    const nsStyleDisplay* aDisp) const {
-  MOZ_ASSERT(aDisp == StyleDisplay(), "Wrong display struct");
-
+PhysicalAxes nsIFrame::ShouldApplyOverflowClipping() const {
   if (IsScrollContainerOrSubclass()) {
     
     return {};
   }
 
+  const nsStyleDisplay* disp = StyleDisplay();
   
   
   
-  if (aDisp->IsContainPaint() && SupportsContainLayoutAndPaint()) {
+  if (disp->IsContainPaint() && SupportsContainLayoutAndPaint()) {
     return kPhysicalAxesBoth;
   }
 
   
-  if (aDisp->IsScrollableOverflow()) {
+  if (disp->IsScrollableOverflow()) {
     
     LayoutFrameType type = Type();
     switch (type) {
@@ -12772,8 +12768,8 @@ PhysicalAxes nsIFrame::ShouldApplyOverflowClipping(
         
         
         
-        return aDisp->mOverflowX == StyleOverflow::Hidden &&
-                       aDisp->mOverflowY == StyleOverflow::Hidden
+        return disp->mOverflowX == StyleOverflow::Hidden &&
+                       disp->mOverflowY == StyleOverflow::Hidden
                    ? kPhysicalAxesBoth
                    : PhysicalAxes();
       case LayoutFrameType::TextInput:
@@ -12787,18 +12783,18 @@ PhysicalAxes nsIFrame::ShouldApplyOverflowClipping(
     }
   }
 
-  if (aDisp->mOverflowX == StyleOverflow::Clip ||
-      aDisp->mOverflowY == StyleOverflow::Clip) {
+  if (disp->mOverflowX == StyleOverflow::Clip ||
+      disp->mOverflowY == StyleOverflow::Clip) {
     
     
     const auto* element = Element::FromNodeOrNull(GetContent());
     if (!element ||
         !PresContext()->ElementWouldPropagateScrollStyles(*element)) {
       PhysicalAxes axes;
-      if (aDisp->mOverflowX == StyleOverflow::Clip) {
+      if (disp->mOverflowX == StyleOverflow::Clip) {
         axes += PhysicalAxis::Horizontal;
       }
-      if (aDisp->mOverflowY == StyleOverflow::Clip) {
+      if (disp->mOverflowY == StyleOverflow::Clip) {
         axes += PhysicalAxis::Vertical;
       }
       return axes;

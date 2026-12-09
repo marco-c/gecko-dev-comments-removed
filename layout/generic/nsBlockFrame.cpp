@@ -1920,8 +1920,8 @@ void nsBlockFrame::Reflow(nsPresContext* aPresContext, ReflowOutput& aMetrics,
   
   if (aReflowInput.AvailableBSize() != NS_UNCONSTRAINEDSIZE &&
       aReflowInput.ComputedBSize() != NS_UNCONSTRAINEDSIZE &&
-      ShouldApplyOverflowClipping(aReflowInput.mStyleDisplay)
-          .contains(wm.PhysicalAxis(LogicalAxis::Block))) {
+      ShouldApplyOverflowClipping().contains(
+          wm.PhysicalAxis(LogicalAxis::Block))) {
     LogicalMargin blockDirExtras =
         aReflowInput.ComputedLogicalBorderPadding(wm);
     if (GetLogicalSkipSides().BStart()) {
@@ -2250,7 +2250,7 @@ void nsBlockFrame::Reflow(nsPresContext* aPresContext, ReflowOutput& aMetrics,
   }
 
   aMetrics.SetOverflowAreasToDesiredBounds();
-  ComputeOverflowAreas(aMetrics.mOverflowAreas, aReflowInput.mStyleDisplay);
+  ComputeOverflowAreas(aMetrics.mOverflowAreas);
   
   aMetrics.mOverflowAreas.UnionWith(trialState.mOcBounds);
   
@@ -3211,11 +3211,10 @@ void nsBlockFrame::AlignContent(BlockReflowState& aState,
   }
 }
 
-void nsBlockFrame::ComputeOverflowAreas(OverflowAreas& aOverflowAreas,
-                                        const nsStyleDisplay* aDisplay) const {
+void nsBlockFrame::ComputeOverflowAreas(OverflowAreas& aOverflowAreas) const {
   
   
-  auto overflowClipAxes = ShouldApplyOverflowClipping(aDisplay);
+  auto overflowClipAxes = ShouldApplyOverflowClipping();
   auto overflowClipMargin =
       OverflowClipMargin(overflowClipAxes,  false);
   if (overflowClipAxes == kPhysicalAxesBoth && overflowClipMargin.IsAllZero()) {
@@ -3243,10 +3242,11 @@ void nsBlockFrame::ComputeOverflowAreas(OverflowAreas& aOverflowAreas,
   
   auto inFlowScrollableOverflow = frameContentBounds;
 
+  const bool isContainLayout = StyleDisplay()->IsContainLayout();
   for (const auto& line : Lines()) {
     aOverflowAreas.InkOverflow() =
         aOverflowAreas.InkOverflow().Union(line.InkOverflowRect());
-    if (aDisplay->IsContainLayout()) {
+    if (isContainLayout) {
       
       
       

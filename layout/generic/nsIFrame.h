@@ -3336,8 +3336,7 @@ class nsIFrame : public nsQueryFrame {
                               bool aAllowNegative = true) const;
 
   
-  mozilla::PhysicalAxes ShouldApplyOverflowClipping(
-      const nsStyleDisplay* aDisp) const;
+  mozilla::PhysicalAxes ShouldApplyOverflowClipping() const;
 
   
   

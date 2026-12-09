@@ -514,8 +514,7 @@ static Maybe<nsRect> ComputeTheIntersection(
       }
       target = containerFrame;
     } else {
-      const auto& disp = *containerFrame->StyleDisplay();
-      auto clipAxes = containerFrame->ShouldApplyOverflowClipping(&disp);
+      auto clipAxes = containerFrame->ShouldApplyOverflowClipping();
       
       
 
@@ -869,8 +868,7 @@ IntersectionOutput DOMIntersectionObserver::Intersect(
       nsLayoutUtils::GetAllInFlowRectsUnion(aTargetFrame, aTargetFrame, flags);
 
   if (aBoxToUse == BoxToUse::OverflowClip) {
-    const auto& disp = *aTargetFrame->StyleDisplay();
-    auto clipAxes = aTargetFrame->ShouldApplyOverflowClipping(&disp);
+    auto clipAxes = aTargetFrame->ShouldApplyOverflowClipping();
     if (!clipAxes.isEmpty()) {
       targetRectRelativeToTarget = OverflowAreas::GetOverflowClipRect(
           targetRectRelativeToTarget, targetRectRelativeToTarget, clipAxes,

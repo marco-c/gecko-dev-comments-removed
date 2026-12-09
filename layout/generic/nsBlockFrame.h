@@ -511,8 +511,7 @@ class nsBlockFrame : public nsContainerFrame {
 
 
 
-  void ComputeOverflowAreas(mozilla::OverflowAreas& aOverflowAreas,
-                            const nsStyleDisplay* aDisplay) const;
+  void ComputeOverflowAreas(mozilla::OverflowAreas& aOverflowAreas) const;
 
   
 
