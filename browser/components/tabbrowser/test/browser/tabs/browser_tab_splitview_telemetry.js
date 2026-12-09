@@ -732,7 +732,14 @@ add_task(async function test_splitview_end_event_keyboard_shortcut_separate() {
   const events = Glean.splitview.end.testGetValue();
   Assert.equal(events, undefined, "No end events recorded initially");
 
+  
+  
+  const splitViewRemoved = BrowserTestUtils.waitForEvent(
+    gBrowser.tabContainer,
+    "SplitViewRemoved"
+  );
   triggerKeyboardShortcut("separate");
+  await splitViewRemoved;
 
   await Services.fog.testFlushAllChildren();
 
