@@ -4540,7 +4540,6 @@ class nsIFrame : public nsQueryFrame {
   
 
 
-  bool IsStackingContext(const nsStyleDisplay*, const nsStyleEffects*);
   bool IsStackingContext();
 
   
