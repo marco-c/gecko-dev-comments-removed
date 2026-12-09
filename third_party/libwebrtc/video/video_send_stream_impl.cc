@@ -861,18 +861,29 @@ EncodedImageCallback::Result VideoSendStreamImpl::OnEncodedImage(
   activity_ = true;
   RTC_DCHECK(!network_queue_->IsCurrent());
 
-  auto task_to_run_on_network = [this]() {
-    RTC_DCHECK_RUN_ON(&thread_checker_);
-    if (disable_padding_) {
-      disable_padding_ = false;
-      
-      SignalEncoderActive();
-    }
-  };
+  
+  
+  
+  auto task_to_run_on_network =
+      [this, encoded_image,
+       codec_specific = codec_specific_info
+                            ? std::make_optional(*codec_specific_info)
+                            : std::nullopt]() {
+        RTC_DCHECK_RUN_ON(&thread_checker_);
+        if (disable_padding_) {
+          disable_padding_ = false;
+          
+          
+          SignalEncoderActive();
+        }
+        rtp_video_sender_->OnEncodedImage(
+            encoded_image, codec_specific ? &*codec_specific : nullptr);
+      };
   network_queue_->PostTask(SafeTask(network_queue_safety_.flag(),
                                     std::move(task_to_run_on_network)));
 
-  return rtp_video_sender_->OnEncodedImage(encoded_image, codec_specific_info);
+  
+  return Result(Result::OK);
 }
 
 void VideoSendStreamImpl::OnFrameDropped(uint32_t rtp_timestamp,

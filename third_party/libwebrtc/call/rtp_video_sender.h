@@ -125,7 +125,6 @@ class RtpVideoSender : public RtpVideoSenderInterface,
   void SetFecAllowed(bool fec_allowed) RTC_LOCKS_EXCLUDED(mutex_) override;
 
   
-  
   EncodedImageCallback::Result OnEncodedImage(
       const EncodedImage& encoded_image,
       const CodecSpecificInfo* codec_specific_info)
