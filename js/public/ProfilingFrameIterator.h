@@ -21,6 +21,7 @@ namespace jit {
 class JitActivation;
 class JSJitProfilingFrameIterator;
 class JitcodeGlobalEntry;
+class JitcodeGlobalTable;
 
 
 
@@ -237,6 +238,15 @@ JS_PUBLIC_API bool IsProfilingEnabledForContext(JSContext* cx);
 
 
 
+JS_PUBLIC_API bool GetJitCodeRange(const void** start, size_t* length);
+
+
+
+
+
+
+
+
 
 JS_PUBLIC_API void SetJSContextProfilerSampleBufferRangeStart(
     JSContext* cx, uint64_t rangeStart);
@@ -275,8 +285,15 @@ class MOZ_STACK_CLASS ProfiledFrameHandle {
   JS_PUBLIC_API uint32_t column() const { return frameInfo_.column; }
 };
 
-class ProfiledFrameRange {
+
+
+
+class MOZ_RAII ProfiledFrameRange {
  public:
+  ProfiledFrameRange(const ProfiledFrameRange&) = delete;
+  ProfiledFrameRange& operator=(const ProfiledFrameRange&) = delete;
+  JS_PUBLIC_API ~ProfiledFrameRange();
+
   class Iter final {
    public:
     Iter(const ProfiledFrameRange& range, uint32_t index)
@@ -311,23 +328,18 @@ class ProfiledFrameRange {
   friend JS_PUBLIC_API ProfiledFrameRange
   GetProfiledFrames(JSContext* cx, void* addr, uint64_t samplePositionInBuffer);
 
-  ProfiledFrameRange(JSRuntime* rt, void* addr,
-                     js::jit::JitcodeGlobalEntry* entry, uint64_t lastSamplePos)
-      : rt_(rt),
-        addr_(addr),
-        entry_(entry),
-        lastSamplePos_(lastSamplePos),
-        depth_(0) {}
+  ProfiledFrameRange(JSRuntime* rt, void* addr, uint64_t samplePosInBuffer);
 
   JSRuntime* rt_;
   void* addr_;
+  js::jit::JitcodeGlobalTable* table_;
   js::jit::JitcodeGlobalEntry* entry_;
   uint64_t lastSamplePos_;
   
   
   
   static constexpr uint32_t MaxInliningDepth = 8;
-  js::jit::CallStackFrameInfo frames_[MaxInliningDepth];
+  js::jit::CallStackFrameInfo frames_[MaxInliningDepth] = {};
   uint32_t depth_;
 };
 
