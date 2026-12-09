@@ -1,12 +1,8 @@
-var tab;
-
-function test() {
-  waitForExplicitFinish();
-
+add_task(async function () {
   
-  gReduceMotionOverride = false;
+  await SpecialPowers.pushPrefEnv({ set: [["ui.prefersReducedMotion", 0]] });
 
-  tab = BrowserTestUtils.addTab(gBrowser);
+  let tab = BrowserTestUtils.addTab(gBrowser);
   isnot(
     tab.getAttribute("fadein"),
     "true",
@@ -14,10 +10,8 @@ function test() {
   );
 
   
-  window.requestAnimationFrame(checkAnimationState);
-}
+  await new Promise(resolve => window.requestAnimationFrame(resolve));
 
-function checkAnimationState() {
   is(tab.getAttribute("fadein"), "true", "tab opening animation initiated");
 
   info(window.getComputedStyle(tab).maxWidth);
@@ -27,7 +21,6 @@ function checkAnimationState() {
       true,
       "tab removed synchronously since the opening animation hasn't moved yet"
     );
-    finish();
     return;
   }
 
@@ -35,14 +28,7 @@ function checkAnimationState() {
     "tab didn't close immediately, so the tab opening animation must have started moving"
   );
   info("waiting for the tab to close asynchronously");
-  tab.addEventListener(
-    "TabAnimationEnd",
-    function listener() {
-      executeSoon(function () {
-        ok(!tab.parentNode, "tab removed asynchronously");
-        finish();
-      });
-    },
-    { once: true }
-  );
-}
+  await BrowserTestUtils.waitForEvent(tab, "TabAnimationEnd");
+  await TestUtils.waitForTick();
+  ok(!tab.parentNode, "tab removed asynchronously");
+});
