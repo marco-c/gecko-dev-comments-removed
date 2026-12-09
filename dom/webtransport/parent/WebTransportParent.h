@@ -9,6 +9,7 @@
 
 #include "ErrorList.h"
 #include "mozilla/dom/ClientIPCTypes.h"
+#include "mozilla/dom/DatagramCredit.h"
 #include "mozilla/dom/FlippedOnce.h"
 #include "mozilla/dom/PWebTransportParent.h"
 #include "mozilla/ipc/Endpoint.h"
@@ -78,14 +79,19 @@ class WebTransportParent : public PWebTransportParent,
       int64_t aSendOrder, Maybe<uint64_t> aSendGroupId,
       CreateBidirectionalStreamResolver&& aResolver);
 
-  ::mozilla::ipc::IPCResult RecvOutgoingDatagram(
-      const uint64_t& aDatagramId, nsTArray<uint8_t>&& aData,
-      const TimeStamp& aTimestamp, const uint64_t& aSendGroupId,
-      const int64_t& aSendOrder, OutgoingDatagramResolver&& aResolver);
+  ::mozilla::ipc::IPCResult RecvOutgoingDatagrams(
+      nsTArray<OutgoingDatagram>&& aDatagrams);
 
   ::mozilla::ipc::IPCResult RecvUpdateDatagramQueueParams(
       const uint32_t& aOutgoingMaxBufferedDatagrams,
       const double& aOutgoingMaxAge);
+
+  
+  
+  
+  
+  
+  void MaybeSendDatagramCapacity();
 
   ::mozilla::ipc::IPCResult RecvGetMaxDatagramSize(
       GetMaxDatagramSizeResolver&& aResolver);
@@ -95,7 +101,7 @@ class WebTransportParent : public PWebTransportParent,
 
   
   
-  void RemoveFinishedIncomingStream(uint64_t aStreamId);
+  void RemoveFinishedStream(uint64_t aStreamId);
 
   void ActorDestroy(ActorDestroyReason aWhy) override;
 
@@ -136,6 +142,14 @@ class WebTransportParent : public PWebTransportParent,
   
   void CloseSessionForDestroyedActor();
 
+  
+  
+  void AddParentExpiredOutgoing(WebTransportStatsData& aStats) const;
+
+  
+  
+  void FlushIncomingDatagrams();
+
   using ResolveType =
       std::tuple<const nsresult&, const uint8_t&, const uint64_t&>;
 
@@ -144,10 +158,8 @@ class WebTransportParent : public PWebTransportParent,
     aFn(ResolveType(aRv, aReliability, aMaxDatagramSize));
   }
   nsCOMPtr<nsISerialEventTarget> mSocketThread;
+  
   Atomic<bool> mSessionReady{false};
-  
-  
-  bool mRetargeted = false;
   uint64_t mSessionId{0};
 
   mozilla::Mutex mMutex{"WebTransportParent::mMutex"};
@@ -155,7 +167,6 @@ class WebTransportParent : public PWebTransportParent,
   
   
   std::function<void()> mExecuteAfterResolverCallback MOZ_GUARDED_BY(mMutex);
-  OutgoingDatagramResolver mOutgoingDatagramResolver;
   GetMaxDatagramSizeResolver mMaxDatagramSizeResolver;
   uint64_t mMaxDatagramSizeValue{0};
   
@@ -165,7 +176,16 @@ class WebTransportParent : public PWebTransportParent,
   
   TimeStamp mLastOutgoingDatagramTimestamp;
   
-  TimeStamp mSessionReadyTime;
+  
+  OutgoingDatagramCreditGranter mDatagramCreditGranter;
+  
+  
+  
+  bool mInOutgoingDatagramsBatch{false};
+  
+  
+  nsTArray<IncomingDatagram> mPendingIncoming;
+  size_t mPendingIncomingBytes{0};
   
   
   

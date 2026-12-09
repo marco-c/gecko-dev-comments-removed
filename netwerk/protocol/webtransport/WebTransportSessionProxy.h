@@ -117,6 +117,7 @@
 
 
 
+
 namespace mozilla::net {
 
 class WebTransportEventService;
@@ -149,6 +150,15 @@ class WebTransportSessionProxy final
   bool CloseSessionAndGetStats(uint32_t aStatus, const nsACString& aReason,
                                mozilla::dom::WebTransportStatsData& aStats);
 
+  bool GetDatagramQueueCapacity(size_t* aRemainingBytes,
+                                size_t* aQueuedDatagrams,
+                                size_t* aMaxQueuedBytes);
+
+  bool GetDatagramSessionStats(uint64_t* aSent, uint64_t* aExpired,
+                               uint64_t* aDropped);
+
+  void RequestOutgoingDatagramProgress();
+
  private:
   ~WebTransportSessionProxy();
 
@@ -156,6 +166,9 @@ class WebTransportSessionProxy final
   void CloseSessionInternalLocked();
   void CallOnSessionClosed();
   void CallOnSessionClosedLocked();
+  void NotifySessionReady();
+  static void DispatchPendingCreateStreamEvents(
+      nsTArray<std::function<void(nsresult)>>&& aEvents, nsresult aStatus);
 
   enum WebTransportSessionProxyState {
     INIT,
@@ -175,10 +188,11 @@ class WebTransportSessionProxy final
   void DoCreateStream(WebTransportStreamCallbackWrapper* aCallback,
                       WebTransportSessionBase* aSession, bool aBidi);
   void SendDatagramInternal(const RefPtr<WebTransportSessionBase>& aSession,
-                            nsTArray<uint8_t>&& aData, uint64_t aTrackingId,
-                            uint64_t aSendGroupId, int64_t aSendOrder,
-                            TimeStamp aTimestamp);
+                            nsTArray<uint8_t>&& aData, uint64_t aSendGroupId,
+                            int64_t aSendOrder, TimeStamp aTimestamp);
   void NotifyDatagramReceived(nsTArray<uint8_t>&& aData);
+  void NotifyDatagramsFlush();
+  void NotifyOutgoingDatagramSpaceAvailable();
   void GetMaxDatagramSizeInternal(
       const RefPtr<WebTransportSessionBase>& aSession);
   void OnMaxDatagramSizeInternal(uint64_t aSize);
@@ -186,8 +200,6 @@ class WebTransportSessionProxy final
   void GetStatsInternal(const RefPtr<WebTransportSessionBase>& aSession);
   void OnStatsAvailableInternal(
       const Maybe<mozilla::dom::WebTransportStatsData>& aStats);
-  void OnOutgoingDatagramOutComeInternal(
-      uint64_t aId, WebTransportSessionEventListener::DatagramOutcome aOutCome);
   void OnStopSendingInternal(uint64_t aStreamId, uint64_t aErrorCode);
   void OnResetReceivedInternal(uint64_t aStreamId, uint64_t aErrorCode);
   void SetDatagramMaxBufferedDatagramsInternal(
@@ -214,6 +226,8 @@ class WebTransportSessionProxy final
   nsTArray<nsCString> mResponseHeaderValues MOZ_GUARDED_BY(mMutex);
   nsTArray<nsString> mOfferedProtocols MOZ_GUARDED_BY(mMutex);
   bool mCleanly MOZ_GUARDED_BY(mMutex) = false;
+  
+  
   bool mStopRequestCalled MOZ_GUARDED_BY(mMutex) = false;
   
   
@@ -231,6 +245,9 @@ class WebTransportSessionProxy final
       MOZ_GUARDED_BY(mMutex) = 0;
   uint16_t mAnticipatedConcurrentIncomingBidirectionalStreams
       MOZ_GUARDED_BY(mMutex) = 0;
+  
+  
+  nsTArray<uint64_t> mPendingSendGroups MOZ_GUARDED_BY(mMutex);
 
   
   bool mHasCachedStats MOZ_GUARDED_BY(mMutex) = false;
