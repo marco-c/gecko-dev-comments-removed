@@ -8,7 +8,6 @@
 
 
 
-
 var fakeError = {
   __proto__: Error.prototype,
   constructor: Error,

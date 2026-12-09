@@ -8,7 +8,6 @@
 
 
 
-
 assert.sameValue(Error.isError.name, 'isError');
 
 

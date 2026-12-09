@@ -8,7 +8,6 @@
 
 
 
-
 assert.sameValue(Error.isError({}), false);
 assert.sameValue(Error.isError([]), false);
 assert.sameValue(Error.isError(function () {}), false);

@@ -25,7 +25,6 @@ FEATURE_CHECK_NEEDED = {
     "Temporal": "!this.hasOwnProperty('Temporal')",
     "decorators": "!(this.hasOwnProperty('getBuildConfiguration')&&getBuildConfiguration('decorators'))",  
     "Atomics.pause": "!this.hasOwnProperty('Atomics')||!Atomics.pause",  
-    "Error.isError": "!Error.isError",  
     "iterator-sequencing": "!Iterator.concat",  
     "iterator-includes": "!Iterator.prototype.includes",  
     "Iterator.prototype.join": "!Iterator.prototype.join",  

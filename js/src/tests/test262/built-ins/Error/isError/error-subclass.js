@@ -8,7 +8,6 @@
 
 
 
-
 class MyError extends Error {}
 class MyEvalError extends EvalError {}
 class MyRangeError extends RangeError {}

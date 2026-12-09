@@ -8,7 +8,6 @@
 
 
 
-
 assert.sameValue(Error.isError(Symbol()), false);
 
 reportCompare(0, 0);

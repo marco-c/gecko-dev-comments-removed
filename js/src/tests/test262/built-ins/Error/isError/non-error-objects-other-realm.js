@@ -8,7 +8,6 @@
 
 
 
-
 var other = $262.createRealm().global;
 
 assert.sameValue(Error.isError(new other.Object()), false);

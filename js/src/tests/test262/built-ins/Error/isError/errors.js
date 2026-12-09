@@ -8,7 +8,6 @@
 
 
 
-
 assert.sameValue(Error.isError(new Error()), true);
 assert.sameValue(Error.isError(new EvalError()), true);
 assert.sameValue(Error.isError(new RangeError()), true);

@@ -12,7 +12,6 @@
 
 
 
-
 verifyProperty(Error, "isError", {
   writable: true,
   enumerable: false,
