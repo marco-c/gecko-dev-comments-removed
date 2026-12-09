@@ -38,6 +38,12 @@ let NAVIGATION_ITEMS =
         null,
       ];
 
+const LOOK_UP_ITEMS =
+  AppConstants.platform == "macosx" &&
+  Services.prefs.getBoolPref("browser.menu.lookUp.enabled", false)
+    ? ["context-look-up", true, "---", null]
+    : [];
+
 const askChatMenu = [
   "context-ask-chat",
   true,
@@ -59,6 +65,10 @@ let hasSplitViews = Services.prefs.getBoolPref(
 const hasSelectTranslations =
   Services.prefs.getBoolPref("browser.translations.enable") &&
   Services.prefs.getBoolPref("browser.translations.select.enable");
+
+const hasTranslations = Services.prefs.getBoolPref(
+  "browser.translations.enable"
+);
 
 const example_base =
   
@@ -207,6 +217,7 @@ add_task(async function test_plaintext() {
     true,
     "---",
     null,
+    ...(hasTranslations ? ["context-translate-page", true] : []),
     ...askChatMenu,
     "---",
     null,
@@ -411,6 +422,7 @@ add_task(async function test_linkpreviewcommand_not_on_text() {
       true,
       "---",
       null,
+      ...(hasTranslations ? ["context-translate-page", true] : []),
       ...askChatMenu,
       "---",
       null,
@@ -1105,6 +1117,7 @@ add_task(async function test_iframe() {
       true,
       "---",
       null,
+      ...(hasTranslations ? ["context-translate-page", true] : []),
       ...askChatMenu,
       "frame",
       null,
@@ -1512,6 +1525,7 @@ add_task(async function test_pdf_viewer_in_iframe() {
       true,
       "---",
       null,
+      ...(hasTranslations ? ["context-translate-page", true] : []),
       ...askChatMenu,
       "frame",
       null,
@@ -1753,6 +1767,7 @@ add_task(async function test_dom_full_screen() {
     true,
     "---",
     null,
+    ...(hasTranslations ? ["context-translate-page", true] : []),
     ...askChatMenu,
     "---",
     null,
@@ -1862,6 +1877,7 @@ add_task(async function test_pagemenu2() {
       true,
       "---",
       null,
+      ...(hasTranslations ? ["context-translate-page", true] : []),
       ...askChatMenu,
       "---",
       null,
@@ -1888,6 +1904,7 @@ add_task(async function test_select_text() {
   await test_contextmenu(
     "#test-select-text",
     [
+      ...LOOK_UP_ITEMS,
       "context-copy",
       true,
       "context-selectall",
@@ -1939,6 +1956,7 @@ add_task(async function test_select_text_search_service_not_initialized() {
     await test_contextmenu(
       "#test-select-text",
       [
+        ...LOOK_UP_ITEMS,
         "context-copy",
         true,
         "context-selectall",
@@ -2306,6 +2324,7 @@ add_task(async function test_srcdoc() {
       true,
       "---",
       null,
+      ...(hasTranslations ? ["context-translate-page", true] : []),
       ...askChatMenu,
       "frame",
       null,
@@ -2665,6 +2684,7 @@ add_task(async function test_background_image() {
     true,
     "---",
     null,
+    ...(hasTranslations ? ["context-translate-page", true] : []),
     ...askChatMenu,
     "---",
     null,
@@ -2741,6 +2761,7 @@ add_task(async function test_background_image() {
   await test_contextmenu(
     "#test-background-image",
     [
+      ...LOOK_UP_ITEMS,
       "context-copy",
       true,
       "context-selectall",
