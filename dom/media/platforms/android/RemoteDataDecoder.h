@@ -85,7 +85,8 @@ class RemoteDataDecoder : public MediaDataDecoder,
   }
 
   
-  virtual bool IsUsefulData(const RefPtr<MediaData>& aSample) { return true; }
+  
+  virtual bool IsUsefulData(RefPtr<MediaData>& aSample) { return true; }
 
   MediaData::Type mType;
 
