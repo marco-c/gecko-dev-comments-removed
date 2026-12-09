@@ -144,6 +144,7 @@
 #include "mozilla/extensions/StreamFilterParent.h"
 #include "mozilla/gfx/GPUProcessManager.h"
 #include "mozilla/gfx/gfxVars.h"
+#include "mozilla/glean/bindings/jog/JOG.h"
 #ifdef MOZ_WMF
 #  include "mozilla/glean/DomMediaPlatformsWmfMetrics.h"
 #endif
@@ -2907,6 +2908,11 @@ bool ContentParent::InitInternal(ProcessPriority aInitialPriority) {
       ("FOG transport enabled: %s",
        StaticPrefs::telemetry_fog_enable_fog_transport() ? "true" : "false"));
   if (StaticPrefs::telemetry_fog_enable_fog_transport()) {
+    
+    
+    
+    glean::JOG::EnsureRuntimeMetricsRegistered();
+
     
     Endpoint<PFOGTransportParent> parentEndpoint;
     Endpoint<PFOGTransportChild> childEndpoint;
@@ -5916,8 +5922,13 @@ ContentParent::RecvUnstoreAndBroadcastBlobURLUnregistration(
 
   for (const BroadcastBlobURLUnregistrationRequest& request : aRequests) {
     if (!ValidatePrincipal(request.principal(),
-                           {ValidatePrincipalOptions::AlwaysAllowSystem})) {
+                           {ValidatePrincipalOptions::AllowSystemIfLoaded})) {
       return PrincipalValidationIpcFail(request.principal(), this, __func__);
+    }
+
+    if (!BlobURLProtocolHandler::IsBlobURLValid(request.principal(),
+                                                request.url())) {
+      return IPC_FAIL(this, "Blob URL format is invalid.");
     }
 
     uris.AppendElement(request.url());
@@ -7518,6 +7529,14 @@ mozilla::ipc::IPCResult ContentParent::RecvBlobURLDataRequest(
     nsIPrincipal* aLoadingPrincipal, const OriginAttributes& aOriginAttributes,
     uint64_t aInnerWindowId, const nsCString& aPartitionKey,
     BlobURLDataRequestResolver&& aResolver) {
+  nsIPrincipal* systemPrincipal = nsContentUtils::GetSystemPrincipal();
+  if (BlobURLProtocolHandler::IsBlobURLValid(systemPrincipal, aBlobURL) &&
+      !ValidatePrincipal(systemPrincipal,
+                         {ValidatePrincipalOptions::AllowSystemIfLoaded})) {
+    aResolver(NS_ERROR_DOM_BAD_URI);
+    return IPC_OK();
+  }
+
   RefPtr<BlobImpl> blobImpl;
 
   

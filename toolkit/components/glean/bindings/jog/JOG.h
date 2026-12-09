@@ -37,9 +37,7 @@ class JOG {
 
 
 
-
-
-  static bool EnsureRuntimeMetricsRegistered(bool aForce = false);
+  static void EnsureRuntimeMetricsRegistered(bool aForce = false);
 
   
 
