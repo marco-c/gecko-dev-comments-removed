@@ -2049,8 +2049,21 @@ void MediaTrackGraphImpl::RunInStableState(bool aSourceIsMTG) {
         
         
         MonitorAutoUnlock unlock(mMonitor);
+        if (current->MightHaveTailTasks()) {
+          
+          
+          
+          
+          
+          
+          
+          current->TailDispatcher().DrainDirectTasks();
+        }
         MOZ_ALWAYS_SUCCEEDS(current->TailDispatchTasksFor(this));
       }
+      
+      
+      
       
       
       

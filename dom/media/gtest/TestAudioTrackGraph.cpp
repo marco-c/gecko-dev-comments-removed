@@ -18,6 +18,7 @@
 #include "mozilla/Components.h"
 #include "mozilla/CycleCollectedJSContext.h"
 #include "mozilla/GenericFactory.h"
+#include "mozilla/MoveOnlyFunction.h"
 #include "mozilla/Preferences.h"
 #include "mozilla/SpinEventLoopUntil.h"
 #include "mozilla/StateMirroring.h"
@@ -4406,19 +4407,13 @@ namespace {
 
 class MicroTaskDispatcher final : public MicroTaskRunnable {
  public:
-  MicroTaskDispatcher(MediaTrackGraphImpl* aGraph, const char* aName,
-                      MockFunction<void(const char*)>& aCheckpoint)
-      : mGraph(aGraph), mName(aName), mCheckpoint(aCheckpoint) {}
+  explicit MicroTaskDispatcher(MoveOnlyFunction<void()>&& aFunction)
+      : mFunction(std::move(aFunction)) {}
 
-  MOZ_CAN_RUN_SCRIPT void Run(AutoSlowOperation&) override {
-    MOZ_ALWAYS_SUCCEEDS(mGraph->Dispatch(MakeAndAddRef<TestRunnable>(
-        mName, true, mCheckpoint)));
-  }
+  MOZ_CAN_RUN_SCRIPT void Run(AutoSlowOperation&) override { mFunction(); }
 
  private:
-  MediaTrackGraphImpl* const mGraph;
-  const char* const mName;
-  MockFunction<void(const char*)>& mCheckpoint;
+  MoveOnlyFunction<void()> mFunction;
 };
 }  
 
@@ -4457,14 +4452,24 @@ TEST(TestAudioTrackGraph, TailDispatchFromMicroTaskDuringShutdown)
     EXPECT_CALL(checkpoint, Call(StrEq("MicroTask_AfterShutdown::OnDiscard")));
     EXPECT_CALL(checkpoint, Call(StrEq("~MicroTask_AfterShutdown")));
 
+    
+    
+    EXPECT_CALL(checkpoint, Call(StrEq("DirectTask_AfterShutdown::Run")));
+
     EXPECT_CALL(checkpoint, Call(StrEq("Final call")));
   }
 
-  const auto QueueMicroTaskDispatch([&](const char* aName) {
+  const auto QueueMicroTask([](MoveOnlyFunction<void()>&& aFunction) {
     CycleCollectedJSContext* ccjs = CycleCollectedJSContext::Get();
     MOZ_RELEASE_ASSERT(ccjs);
     ccjs->DispatchToMicroTask(
-        MakeAndAddRef<MicroTaskDispatcher>(graph, aName, checkpoint));
+        MakeAndAddRef<MicroTaskDispatcher>(std::move(aFunction)));
+  });
+  const auto QueueMicroTaskDispatch([&](const char* aName) {
+    QueueMicroTask([&, aName] {
+      MOZ_ALWAYS_SUCCEEDS(graph->Dispatch(MakeAndAddRef<TestRunnable>(
+          aName, true, checkpoint)));
+    });
   });
 
   RefPtr<OnFallbackListener> fallbackListener;
@@ -4521,6 +4526,13 @@ TEST(TestAudioTrackGraph, TailDispatchFromMicroTaskDuringShutdown)
   DispatchFunction([&] {
     checkpoint.Call("After main thread cleanup");
     QueueMicroTaskDispatch("MicroTask_AfterShutdown");
+    QueueMicroTask([&] {
+      AbstractThread::DispatchDirectTask(NS_NewRunnableFunction(__func__, [&] {
+        graph->QueueControlOrShutdownMessage([&](MediaTrack::IsInShutdown) {
+          checkpoint.Call("DirectTask_AfterShutdown::Run");
+        });
+      }));
+    });
   });
 
   DispatchFunction([&] {
