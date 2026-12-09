@@ -172,7 +172,6 @@ class PeerConnectionInternal : public PeerConnectionInterface,
                                public PeerConnectionSdpMethods {
  public:
   virtual Thread* network_thread() const = 0;
-  virtual Thread* worker_thread() const = 0;
 
   
   virtual bool initial_offerer() const = 0;
