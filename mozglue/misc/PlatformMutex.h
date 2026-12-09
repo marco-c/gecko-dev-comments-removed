@@ -5,7 +5,7 @@
 #ifndef mozilla_PlatformMutex_h
 #define mozilla_PlatformMutex_h
 
-#if defined(XP_WIN)
+#if defined(XP_WIN) || defined(XP_LINUX)
 #  include <atomic>
 #endif
 
@@ -46,7 +46,7 @@ class MutexImpl {
   
   MFBT_API bool tryLock();
 
-#if defined(XP_WIN)
+#if defined(XP_WIN) || defined(XP_LINUX)
   void reset() { mFutex.mValue.store(0, std::memory_order_relaxed); }
 #endif
 
