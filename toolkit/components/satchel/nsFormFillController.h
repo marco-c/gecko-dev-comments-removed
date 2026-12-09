@@ -139,6 +139,10 @@ class nsFormFillController final : public nsIFormFillController,
 
   RefPtr<mozilla::dom::Promise> mFocusPendingPromise;
 
+  
+  
+  RefPtr<mozilla::dom::Element> mPressedElement;
+
   uint16_t mFocusAfterRightClickThreshold;
   uint32_t mTimeout;
   uint32_t mMinResultsForPopup;

@@ -32,6 +32,12 @@ ChromeUtils.defineESModuleGetters(lazy, {
   setTimeout: "resource://gre/modules/Timer.sys.mjs",
 });
 
+ChromeUtils.defineLazyGetter(lazy, "formFillController", () =>
+  Cc["@mozilla.org/satchel/form-fill-controller;1"].getService(
+    Ci.nsIFormFillController
+  )
+);
+
 class FormFillFocusListener {
   handleFocus(element) {
     let actor =
@@ -81,6 +87,12 @@ export class FormAutofillChild extends JSWindowActorChild {
    * details while the form submission heuristics is trying to capture them.
    */
   #handlerWaitingForFormSubmissionComplete = new Set();
+
+  /**
+   * The field that last received focus, if that focus was caused by the user
+   * rather than by page script. Only this field may open the dropdown on focus.
+   */
+  #userFocusedElement = null;
 
   constructor() {
     super();
@@ -221,6 +233,27 @@ export class FormAutofillChild extends JSWindowActorChild {
         }
       }
     } finally {
+      fieldsDetectedResolver?.();
+    }
+  }
+
+  onFieldsDetectedNone(fieldDetails) {
+    if (!fieldDetails.length) {
+      return;
+    }
+
+    // Reset the state if no fields ended up being detected.
+
+    const handler = this._fieldDetailsManager.getFormHandlerByRootElementId(
+      fieldDetails[0].rootElementId
+    );
+    if (handler) {
+      handler.setIdentifiedFieldDetails(fieldDetails);
+
+      const fieldsDetectedResolver =
+        this.#handlerWaitingForDetectedComplete.get(handler);
+      this.#handlerWaitingForDetectedComplete.delete(handler);
+
       fieldsDetectedResolver?.();
     }
   }
@@ -395,8 +428,7 @@ export class FormAutofillChild extends JSWindowActorChild {
       return;
     }
 
-    const method = Services.focus.getLastFocusMethod(this.contentWindow);
-    const isProgrammatic = !!(method & Ci.nsIFocusManager.FLAG_BYJS);
+    const isProgrammatic = this.#userFocusedElement != element;
     const skipCheck = Services.prefs.getBoolPref(
       "extensions.formautofill.skipProgrammaticCheckForTests",
       false
@@ -517,10 +549,7 @@ export class FormAutofillChild extends JSWindowActorChild {
 
         if (!gFormFillFocusListener) {
           gFormFillFocusListener = new FormFillFocusListener();
-          const formFillController = Cc[
-            "@mozilla.org/satchel/form-fill-controller;1"
-          ].getService(Ci.nsIFormFillController);
-          formFillController.addFocusListener(gFormFillFocusListener);
+          lazy.formFillController.addFocusListener(gFormFillFocusListener);
         }
         break;
       }
@@ -543,6 +572,13 @@ export class FormAutofillChild extends JSWindowActorChild {
   }
 
   handleFocus(element) {
+    this.#userFocusedElement = lazy.formFillController.isFocusedByUser(element)
+      ? element
+      : null;
+    return this.#handleFieldFocus(element);
+  }
+
+  #handleFieldFocus(element) {
     this.#dropdownSuppressedInputs.delete(element);
 
     const handler = this._fieldDetailsManager.getFormHandler(element);
@@ -564,7 +600,8 @@ export class FormAutofillChild extends JSWindowActorChild {
         this._hasDOMContentLoadedHandler = true;
         doc.addEventListener(
           "DOMContentLoaded",
-          () => this.handleFocus(lazy.FormAutofillContent.controlledElement),
+          () =>
+            this.#handleFieldFocus(lazy.FormAutofillContent.controlledElement),
           { once: true }
         );
       }
@@ -858,6 +895,10 @@ export class FormAutofillChild extends JSWindowActorChild {
         );
         const isUpdate = true;
         this.onFieldsDetectedComplete(fieldDetails, isUpdate);
+        break;
+      }
+      case "FormAutofill:onFieldsDetectedNone": {
+        this.onFieldsDetectedNone(message.data.fds);
         break;
       }
       case "FormAutofill:onFormSubmissionComplete": {
