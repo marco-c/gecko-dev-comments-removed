@@ -166,7 +166,7 @@ class WebSocketChannel : public BaseWebSocketChannel,
   void ReportConnectionTelemetry(nsresult aStatusCode);
 
   void StopSession(nsresult reason);
-  void DoStopSession(nsresult reason);
+  void DoStopSession(nsresult reason) MOZ_EXCLUDES(mCompressorMutex);
 
   
   
@@ -179,7 +179,13 @@ class WebSocketChannel : public BaseWebSocketChannel,
   
   already_AddRefed<BaseWebSocketChannel::ListenerAndContextContainer>
   TakeListenerMT() MOZ_EXCLUDES(mMutex);
-  void AbortSession(nsresult reason);
+  void AbortSession(nsresult reason) MOZ_EXCLUDES(mCompressorMutex);
+  
+  
+  [[nodiscard]] bool InitPMCECompressor(bool aNoContextTakeover,
+                                        int32_t aLocalMaxWindowBits,
+                                        int32_t aRemoteMaxWindowBits)
+      MOZ_EXCLUDES(mCompressorMutex);
   void ReleaseSession();
   void CleanupConnection();
   void IncrementSessionCount();
