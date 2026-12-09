@@ -343,8 +343,6 @@ class SSLTokensCache : public nsIMemoryReporter,
     CertHashChain mSucceededHashes;
     CertHashChain mHandshakeHashes;
     
-    
-    
     nsTArray<uint8_t> mCompressedPayload;
     
     
