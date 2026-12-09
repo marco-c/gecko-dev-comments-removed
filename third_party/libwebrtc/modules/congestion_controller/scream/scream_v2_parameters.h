@@ -227,6 +227,9 @@ struct ScreamV2Parameters {
   
   FieldTrialParameter<TimeDelta>
       allow_large_pacing_bursts_after_congestion_time;
+  
+  
+  FieldTrialParameter<TimeDelta> burst_size;
 
   
   
