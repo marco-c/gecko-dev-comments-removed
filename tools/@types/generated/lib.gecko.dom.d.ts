@@ -2985,149 +2985,6 @@ interface LibcConstants {
     WNOHANG?: number;
 }
 
-interface LlamaChatMessage {
-    
-    content: string;
-    
-    role: string;
-}
-
-interface LlamaChatOptions {
-    
-    deTokenizationOptions?: LlamaDeTokenizationOptions;
-    
-    maxGeneratedTokens?: number;
-    
-    minOutputBufferSize?: number;
-    
-    prompt: string;
-    
-    samplers?: LlamaSamplerConfig[];
-    
-    stopOnEndOfGenerationTokens?: boolean;
-    
-    stopTokens?: number[];
-    
-    tokenizationOptions?: LlamaTokenizationOptions;
-}
-
-interface LlamaContextOptions {
-    
-    flashAttn?: boolean;
-    
-    kCacheDtype?: LlamaKVCacheDtype;
-    
-    nBatch?: number;
-    
-    nSeqMax?: number;
-    
-    nThreads: number;
-    
-    nThreadsBatch: number;
-    
-    noPerf?: boolean;
-    
-    swaFull?: boolean;
-    
-    vCacheDtype?: LlamaKVCacheDtype;
-}
-
-interface LlamaDeTokenizationOptions {
-    
-    maxCharsPerToken?: number;
-    
-    renderSpecialTokens?: boolean;
-}
-
-interface LlamaFormatChatOptions {
-    
-    addAssistant?: boolean;
-    
-    messages: LlamaChatMessage[];
-}
-
-interface LlamaLogitBias {
-    
-    bias: number;
-    
-    token: number;
-}
-
-interface LlamaModelOptions {
-    
-    checkTensors?: boolean;
-    
-    context?: LlamaContextOptions;
-    
-    placement?: HWInferencePlacement;
-    
-    useMlock?: boolean;
-    
-    useMmap?: boolean;
-}
-
-interface LlamaSamplerConfig {
-    
-    dryAllowedLength?: number;
-    
-    dryBase?: number;
-    
-    dryMultiplier?: number;
-    
-    dryPenaltyLastN?: number;
-    
-    dynatempExponent?: number;
-    
-    dynatempRange?: number;
-    
-    logitBias?: LlamaLogitBias[];
-    
-    minKeep?: number;
-    
-    minP?: number;
-    
-    mirostat?: number;
-    
-    mirostatEta?: number;
-    
-    mirostatTau?: number;
-    
-    noPerf?: boolean;
-    
-    penaltyFreq?: number;
-    
-    penaltyLastN?: number;
-    
-    penaltyPresent?: number;
-    
-    penaltyRepeat?: number;
-    
-    seed?: number;
-    
-    temp?: number;
-    
-    topK?: number;
-    
-    topNSigma?: number;
-    
-    topP?: number;
-    
-    typP?: number;
-    
-    type: LlamaSamplerType;
-    
-    xtcProbability?: number;
-    
-    xtcThreshold?: number;
-}
-
-interface LlamaTokenizationOptions {
-    
-    addBosAndEos?: boolean;
-    
-    parseSpecilControlTokens?: boolean;
-}
-
 interface LoadURIOptions {
     
     appLinkLaunchType?: number;
@@ -23998,23 +23855,6 @@ interface LinkStyle {
     
     readonly sheet: StyleSheet | null;
 }
-
-
-interface LlamaRunner {
-    
-    createGenerationStream(options: LlamaChatOptions): ReadableStream;
-    
-    formatChat(options: LlamaFormatChatOptions): Promise<string>;
-    
-    initialize(options: LlamaModelOptions, modelBlob: Blob): Promise<void>;
-}
-
-declare var LlamaRunner: {
-    prototype: LlamaRunner;
-    new(): LlamaRunner;
-    
-    isInstance: IsInstance<LlamaRunner>;
-};
 
 
 interface LoadContextMixin {
@@ -45327,8 +45167,6 @@ type JSRFPTarget = "CSSPrefersColorScheme" | "HttpUserAgent" | "JSLocalePrompt" 
 type L10nFileSourceHasFileStatus = "missing" | "present" | "unknown";
 type LatencyMode = "quality" | "realtime";
 type LineAlignSetting = "center" | "end" | "start";
-type LlamaKVCacheDtype = "f16" | "f32" | "q4_0" | "q4_1" | "q5_0" | "q5_1" | "q8_0";
-type LlamaSamplerType = "dist" | "dry" | "infill" | "logit-bias" | "min-p" | "mirostat" | "penalties" | "temperature" | "temperature-ext" | "top-k" | "top-n-sigma" | "top-p" | "typical" | "xtc";
 type LockMode = "exclusive" | "shared";
 type LoginStatus = "logged-in" | "logged-out";
 type MIDIPortConnectionState = "closed" | "open" | "pending";

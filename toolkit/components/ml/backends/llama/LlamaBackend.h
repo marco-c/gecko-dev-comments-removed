@@ -11,10 +11,11 @@
 #include "ggml-backend.h"
 #include "ggml-cpu.h"
 #include "mozilla/dom/HWInferenceBinding.h"
-#include "mozilla/dom/LlamaRunnerBinding.h"
 #include "mozilla/Result.h"
 #include "mozilla/ResultVariant.h"
 #include "mozilla/UniquePtr.h"
+#include "nsString.h"
+#include "nsTArray.h"
 
 namespace mozilla::llama {
 
@@ -24,14 +25,91 @@ struct Error {
 
 using ChatMessageResult = mozilla::Result<nsCString, Error>;
 using ResultStatus = mozilla::Result<mozilla::Ok, Error>;
-using LlamaChatResponse = mozilla::dom::LlamaChatResponse;
-using LlamaChatPhase = mozilla::dom::LlamaChatPhase;
-using LlamaModelOptions = mozilla::dom::LlamaModelOptions;
-using LlamaKVCacheDtype = mozilla::dom::LlamaKVCacheDtype;
-using LlamaChatOptions = mozilla::dom::LlamaChatOptions;
-using LlamaSamplerType = mozilla::dom::LlamaSamplerType;
-using LlamaContextOptions = mozilla::dom::LlamaContextOptions;
-using LlamaSamplerConfig = mozilla::dom::LlamaSamplerConfig;
+
+struct LlamaChatMessage {
+  nsCString mRole;
+  nsCString mContent;
+};
+
+struct LlamaFormatChatOptions {
+  nsTArray<LlamaChatMessage> mMessages;
+  
+  bool mAddAssistant = true;
+};
+
+enum class LlamaChatPhase : uint8_t { Prompt, Generation };
+
+struct LlamaChatResponse {
+  nsCString mPiece;
+  nsTArray<int32_t> mTokens;
+  LlamaChatPhase mPhase = LlamaChatPhase::Prompt;
+  bool mIsPhaseCompleted = false;
+};
+
+enum class LlamaKVCacheDtype : uint8_t {
+  F32,
+  F16,
+  Q8_0,
+  Q5_1,
+  Q5_0,
+  Q4_1,
+  Q4_0,
+};
+
+struct LlamaContextOptions {
+  
+  uint32_t mNBatch = 512;
+  uint32_t mNSeqMax = 1;
+  int32_t mNThreads = 0;
+  int32_t mNThreadsBatch = 0;
+  
+  LlamaKVCacheDtype mKCacheDtype = LlamaKVCacheDtype::F16;
+  LlamaKVCacheDtype mVCacheDtype = LlamaKVCacheDtype::F16;
+  bool mFlashAttn = false;
+  bool mNoPerf = false;
+  bool mSwaFull = true;
+};
+
+struct LlamaModelOptions {
+  bool mUseMmap = true;
+  bool mUseMlock = false;
+  bool mCheckTensors = false;
+  dom::HWInferencePlacement mPlacement;
+  LlamaContextOptions mContext;
+};
+
+enum class LlamaSamplerType : uint8_t {
+  LogitBias,
+  TopK,
+  TopP,
+  Temperature,
+  Dist,
+};
+
+struct LlamaSamplerConfig {
+  LlamaSamplerType mType = LlamaSamplerType::Dist;
+  int32_t mTopK = 40;
+  float mTopP = 0.95f;
+  
+  int32_t mMinKeep = 0;
+  float mTemp = 0.80f;
+  nsTArray<llama_logit_bias> mLogitBias;
+  
+  uint32_t mSeed = LLAMA_DEFAULT_SEED;
+};
+
+struct LlamaChatOptions {
+  
+  nsTArray<LlamaSamplerConfig> mSamplers;
+  nsCString mPrompt;
+  int32_t mMaxGeneratedTokens = 512;
+  bool mStopOnEndOfGenerationTokens = true;
+  nsTArray<int32_t> mStopTokens;
+  bool mAddBosAndEos = true;
+  bool mParseSpecialTokens = true;
+  int32_t mMaxCharsPerToken = 256;
+  bool mRenderSpecialTokens = true;
+};
 
 ggml_type GgmlTypeFromKVCacheDtype(LlamaKVCacheDtype aDtype);
 
@@ -65,8 +143,6 @@ const nsTArray<Device>& Devices(const LlamaLibWrapper* aLib);
 
 
 
-
-
 class LlamaBackend {
  public:
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(LlamaBackend)
@@ -80,8 +156,7 @@ class LlamaBackend {
 
   
   
-  ChatMessageResult FormatChat(
-      const mozilla::dom::LlamaFormatChatOptions& aOptions);
+  ChatMessageResult FormatChat(const LlamaFormatChatOptions& aOptions);
 
   
   
@@ -101,10 +176,7 @@ class LlamaBackend {
   dom::HWInferenceDeviceKind DeviceKind() const { return mDeviceKind; }
 
   
-  
-  
-  ResultStatus ReinitializeContext(const LlamaContextOptions& aOptions,
-                                   int aNumContext);
+  int32_t MaxGeneratedTokens() const;
 
   
   struct GgmlThreadpoolDeleter {
@@ -134,31 +206,29 @@ class LlamaBackend {
 
   
   using SamplerResult = mozilla::Result<LlamaSamplerUPtr, Error>;
+  using ContextResult = mozilla::Result<LlamaContextUPtr, Error>;
 
   
  protected:
   ~LlamaBackend();
 
  private:
-  SamplerResult InitializeSampler(
-      const mozilla::dom::Sequence<LlamaSamplerConfig>& aSamplers,
-      const llama_vocab* vocab);
+  SamplerResult InitializeSampler(const nsTArray<LlamaSamplerConfig>& aSamplers,
+                                  const llama_vocab* vocab);
 
   
   
   ResultStatus LoadOnFirstDevice(const LlamaModelOptions& aOptions, FILE* aFp,
                                  llama_model_params aParams);
 
+  ResultStatus CreateThreadpools();
+  ContextResult CreateContext(int aNumContext);
+
   
   LlamaLibWrapper* mLib = nullptr;
 
   
   LlamaModelUPtr mModel;
-
-  
-  
-  
-  LlamaContextUPtr mCtx;
 
   
   
