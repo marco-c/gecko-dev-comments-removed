@@ -1,7 +1,7 @@
 import WebIDL
 
 
-def WebIDLTest(parser, harness):
+def WebIDLTest(parser, harness):  
     parser.parse(
         """
       dictionary Dict2 : Dict1 {

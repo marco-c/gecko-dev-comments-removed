@@ -241,7 +241,7 @@ class JitTest:
         return meta
 
     @classmethod
-    def from_file(cls, path, options):
+    def from_file(cls, path, options):  
         test = cls(path)
 
         

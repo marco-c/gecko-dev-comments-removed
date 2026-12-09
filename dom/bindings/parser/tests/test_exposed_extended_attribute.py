@@ -1,7 +1,7 @@
 import WebIDL
 
 
-def WebIDLTest(parser, harness):
+def WebIDLTest(parser, harness):  
     parser.parse(
         """
       [Global=Foo, Exposed=Foo] interface Foo {};

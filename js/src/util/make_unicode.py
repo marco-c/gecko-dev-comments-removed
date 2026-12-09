@@ -83,7 +83,9 @@ public_domain = """
 """
 
 mpl_license = """\
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 4 -*-
+ * vim: set ts=8 sts=4 et sw=4 tw=99:
+ * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 """
@@ -657,7 +659,7 @@ def make_non_bmp_file(version, non_bmp_lower_map, non_bmp_upper_map, codepoint_t
         )
 
 
-def write_special_casing_methods(unconditional_toupper, codepoint_table, println):
+def write_special_casing_methods(unconditional_toupper, codepoint_table, println):  
     def hexlit(n):
         """Returns C++ hex-literal for |n|."""
         return f"0x{n:04X}"
