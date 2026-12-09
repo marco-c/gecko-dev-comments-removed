@@ -895,10 +895,6 @@ void MacroAssemblerRiscv64::RoundHelper(FPURegister dst, FPURegister src,
   
   MOZ_ASSERT(!(dst == src && dst == fpu_scratch));
 
-  
-  
-  AutoForbidPoolsAndNops afp(this, 20, 2);
-
   UseScratchRegisterScope temps(this);
   Register scratch2 = temps.Acquire();
 
@@ -1010,10 +1006,6 @@ void MacroAssemblerRiscv64::RoundFloatingPointToInteger(Register rd,
                                                         bool Inexact) {
   
   if (result != Register::Invalid()) {
-    
-    
-    AutoForbidPoolsAndNops afp(this, 6);
-
     UseScratchRegisterScope temps(this);
     Register scratch = temps.Acquire();
 
@@ -6904,10 +6896,6 @@ void MacroAssemblerRiscv64::ByteSwap(Register dest, Register src,
   } else if (operand_size == 4) {
     
     
-    AutoForbidPoolsAndNops afp(this, 17);
-
-    
-    
     
     UseScratchRegisterScope temps(this);
     Register x0 = temps.Acquire();
@@ -6924,10 +6912,6 @@ void MacroAssemblerRiscv64::ByteSwap(Register dest, Register src,
     srliw(dest, dest, 8);
     or_(dest, dest, x2);  
   } else {
-    
-    
-    AutoForbidPoolsAndNops afp(this, 30);
-
     
     
     
