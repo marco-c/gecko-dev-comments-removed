@@ -419,7 +419,7 @@ void MediaTrackGraphImpl::CheckDriver() {
   bool needAudioCallbackDriver =
       !mPendingResumeOperations.IsEmpty() || hasAudioDevice;
   if (!needAudioCallbackDriver) {
-    if (audioCallbackDriver && audioCallbackDriver->IsStarted()) {
+    if (audioCallbackDriver) {
       SwitchAtNextIteration(
           new SystemClockDriver(this, CurrentDriver(), mSampleRate));
     }
@@ -4426,9 +4426,16 @@ nsresult MediaTrackGraphImpl::Dispatch(
 
   
   
-  MOZ_ASSERT_IF(!OnIPCIOThread(), RequiresTailDispatchFromCurrentThread());
+  
+  MOZ_ASSERT(OnIPCIOThread() || RequiresTailDispatchFromCurrentThread() ||
+             (NS_IsMainThread() &&
+              AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMShutdownFinal)));
 
-  if (aReason == TailDispatch || !RequiresTailDispatchFromCurrentThread()) {
+  
+  
+  
+  if (aReason == TailDispatch ||
+      (!NS_IsMainThread() && !RequiresTailDispatchFromCurrentThread())) {
     return TailDispatchMessage(event.forget());
   }
   return QueueMessageForTailDispatch(event.forget());
@@ -4587,6 +4594,7 @@ nsresult MediaTrackGraphImpl::QueueMessageForTailDispatch(
     if (AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownNetTeardown)) {
       
       
+      MOZ_ASSERT(AbstractThread::GetCurrent());
       MOZ_ASSERT(!AbstractThread::GetCurrent()->HasTailTasksFor(this));
       return TailDispatchMessage(event.forget());
     }
