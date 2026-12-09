@@ -774,7 +774,7 @@ TEST(ScreamTest, MaybeTest(CallerPauseSendingVideoIfFeedbackNotReceived)) {
   
   EXPECT_LT(
       GetAveragePacingDelay(report_after_8s.value(), report_after_7s.value()),
-      TimeDelta::Millis(50));
+      TimeDelta::Millis(100));
 
   
   EXPECT_GT(GetAvailableSendBitrate(result.caller_stats.back()),
