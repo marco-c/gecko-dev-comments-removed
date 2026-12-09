@@ -229,20 +229,6 @@ var allowlist = [
   { file: "resource://gre/localization/en-US/toolkit/global/antiTracking.ftl" },
 
   
-  {
-    file: "resource://gre/chrome/en-US/locale/en-US/global-platform/mac/platformKeys.properties",
-    platforms: ["linux", "win"],
-  },
-  {
-    file: "resource://gre/chrome/en-US/locale/en-US/global-platform/unix/platformKeys.properties",
-    platforms: ["macosx", "win"],
-  },
-  {
-    file: "resource://gre/chrome/en-US/locale/en-US/global-platform/win/platformKeys.properties",
-    platforms: ["linux", "macosx"],
-  },
-
-  
   { file: "resource://pdf.js/web/debugger.mjs" },
   { file: "resource://pdf.js/web/debugger.css" },
 
@@ -259,6 +245,10 @@ var allowlist = [
   { file: "chrome://pippki/content/resetpassword.xhtml" },
   
   { file: "moz-src:///dom/manifest/Manifest.sys.mjs" },
+  
+  {
+    file: "moz-src:///toolkit/components/pageextractor/StructuredMetadataReader.sys.mjs",
+  },
   
   
   
