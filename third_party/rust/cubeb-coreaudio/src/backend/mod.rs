@@ -55,6 +55,22 @@ use std::str::FromStr;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
+#[cfg(target_os = "macos")]
+fn microphone_permission_denied() -> bool {
+    use objc2_av_foundation::{AVAuthorizationStatus, AVCaptureDevice, AVMediaTypeAudio};
+
+    
+    
+    let status = unsafe {
+        AVMediaTypeAudio
+            .map(|media_type| AVCaptureDevice::authorizationStatusForMediaType(media_type))
+    };
+    matches!(
+        status,
+        Some(AVAuthorizationStatus::Denied | AVAuthorizationStatus::Restricted)
+    )
+}
+
 const NO_ERR: OSStatus = 0;
 
 const AU_OUT_BUS: AudioUnitElement = 0;
@@ -3078,6 +3094,17 @@ impl ContextOps for AudioUnitContext {
             return Err(Error::InvalidParameter);
         }
 
+        
+        #[cfg(target_os = "macos")]
+        if input_stream_params.is_some()
+            && !input_stream_params.is_some_and(|p| p.prefs().contains(StreamPrefs::LOOPBACK))
+            && !output_stream_params.is_some_and(|p| p.prefs().contains(StreamPrefs::LOOPBACK))
+            && microphone_permission_denied()
+        {
+            cubeb_log!("Microphone access denied or restricted");
+            return Err(Error::PermissionDenied);
+        }
+
         let in_stm_settings = if let Some(params) = input_stream_params {
             let in_device = match self
                 .serial_queue
@@ -4131,11 +4158,17 @@ impl<'ctx> CoreStreamData<'ctx> {
                 return Err(Error::Error);
             }
 
+            let input_device_output_channels = self
+                .aggregate_device
+                .as_ref()
+                .map_or(0, AggregateDevice::get_input_device_output_channels);
+
             
             
             let mut maybe_need_mixer = true;
             if self.output_stream_params.channels() == 2
                 && self.output_stream_params.layout() == ChannelLayout::STEREO
+                && input_device_output_channels == 0
             {
                 let layout = AudioChannelLayout {
                     mChannelLayoutTag: kAudioChannelLayoutTag_Stereo,
@@ -4204,15 +4237,8 @@ impl<'ctx> CoreStreamData<'ctx> {
                 }
             }
 
-            let device_layout = self
-                .get_output_channel_layout()
-                .inspect_err(|_| {
-                    cubeb_log!(
-                        "({:p}) Could not get any channel layout. Defaulting to no channels.",
-                        self.stm_ptr
-                    );
-                })
-                .unwrap_or_default();
+            let device_layout =
+                self.get_output_channel_layout(self.output_dev_desc.mChannelsPerFrame);
 
             cubeb_log!(
                 "({:p} Using output device channel layout {:?}",
@@ -4847,13 +4873,40 @@ impl<'ctx> CoreStreamData<'ctx> {
         Ok(())
     }
 
-    fn get_output_channel_layout(&self) -> Result<Vec<mixer::Channel>> {
+    fn get_output_channel_layout(&self, channel_count: u32) -> Vec<mixer::Channel> {
         self.debug_assert_is_on_stream_queue();
         assert!(!self.output_unit.is_null());
-        if self.using_voice_processing_unit() {
-            return Ok(get_channel_order(ChannelLayout::MONO));
+
+        
+        
+        let skipped_channels = self
+            .aggregate_device
+            .as_ref()
+            .map(AggregateDevice::get_input_device_output_channels)
+            .filter(|&channels| channels < channel_count)
+            .unwrap_or(0);
+        let device_layout = if self.using_voice_processing_unit() {
+            Ok(get_channel_order(ChannelLayout::MONO))
+        } else if skipped_channels > 0 {
+            get_device_preferred_channel_layout(self.output_device.id, DeviceType::OUTPUT)
+                .map_err(|_| Error::Error)
+                .and_then(|layout| audiounit_convert_channel_layout(layout.as_ref()))
+        } else {
+            get_channel_layout(self.output_unit)
         }
-        get_channel_layout(self.output_unit)
+        .inspect_err(|_| {
+            cubeb_log!(
+                "({:p}) Could not get any channel layout. Defaulting to the channel count.",
+                self.stm_ptr
+            );
+        })
+        .unwrap_or_default();
+        let mut channels = vec![mixer::Channel::Silence; skipped_channels as usize];
+        channels.extend(mixer::get_device_channel_order(
+            (channel_count - skipped_channels) as usize,
+            device_layout,
+        ));
+        channels
     }
 }
 
