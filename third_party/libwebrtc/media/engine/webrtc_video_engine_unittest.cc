@@ -8722,7 +8722,6 @@ TEST_F(WebRtcVideoChannelTest,
 
 TEST_F(WebRtcVideoChannelTest,
        DefaultValuePropagatedToEncoderForUnsetFramerate) {
-  const std::vector<VideoStream> kDefault = GetSimulcastBitrates720p();
   FakeVideoSendStream* stream = SetUpSimulcast(true, false);
 
   

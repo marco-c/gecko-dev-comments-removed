@@ -143,7 +143,6 @@ TEST(ScenarioTest, WritesToRtcEventLog) {
     SetupVideoCall(s, nullptr);
     s.RunFor(TimeDelta::Seconds(1));
   }
-  auto logs = storage.logs();
   
   EXPECT_GE(storage.logs().at("alice.rtc.dat").size(), 1u);
 }
