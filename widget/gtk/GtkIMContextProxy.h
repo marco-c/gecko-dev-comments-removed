@@ -104,9 +104,6 @@ class GtkIMContextProxy final {
   nsCOMPtr<nsIGtkIMContextEmulator> mEmulator;
   
   mutable nsCString mEmulatorContextId;
-  
-  
-  mutable JSContext* mEmulatorTempJSContext = nullptr;
   ContextType mContextType;
 #ifdef DEBUG
   mutable bool mAssumeNoScriptToRun;
