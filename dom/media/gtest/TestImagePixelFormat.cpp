@@ -26,6 +26,29 @@ using Alpha = YUVBufferGenerator::Alpha;
 
 static const IntSize kSize(4, 4);
 
+namespace {
+
+
+
+class RawPlanarYCbCrImage final : public PlanarYCbCrImage {
+ public:
+  RawPlanarYCbCrImage(const Data& aData, uint32_t aBufferSize) {
+    mData = aData;
+    mSize = aData.mPictureRect.Size();
+    mOrigin = aData.mPictureRect.TopLeft();
+    mBufferSize = aBufferSize;
+  }
+
+  nsresult CopyData(const Data& aData) override {
+    return NS_ERROR_NOT_IMPLEMENTED;
+  }
+  size_t SizeOfExcludingThis(MallocSizeOf aMallocSizeOf) const override {
+    return 0;
+  }
+};
+
+}  
+
 static RefPtr<SourceSurfaceImage> MakeSurfaceImage(SurfaceFormat aFormat) {
   auto surface = MakeRefPtr<SourceSurfaceAlignedRawData>();
   if (!surface->Init(kSize, aFormat,  true, 0, 0)) {
@@ -65,6 +88,7 @@ TEST(TestImagePixelFormat, GeneratedImagesRoundTrip)
 }
 
 
+
 TEST(TestImagePixelFormat, UnnamedPlanarLayouts)
 {
   YUVBufferGenerator generator;
@@ -93,8 +117,7 @@ TEST(TestImagePixelFormat, UnnamedPlanarLayouts)
   data.mCrChannel = data.mCbChannel + chroma.width * chroma.height;
   data.mCbCrStride = chroma.width;
   data.mChromaSubsampling = ChromaSubsampling::HALF_WIDTH_AND_HEIGHT;
-  auto skipping = MakeRefPtr<RecyclingPlanarYCbCrImage>(new BufferRecycleBin());
-  ASSERT_EQ(skipping->AdoptData(data), NS_OK);
+  auto skipping = MakeRefPtr<RawPlanarYCbCrImage>(data, buffer.Length());
   EXPECT_EQ(ImageToPixelFormat(skipping), Nothing());
 }
 

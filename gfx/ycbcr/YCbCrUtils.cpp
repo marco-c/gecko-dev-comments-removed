@@ -116,6 +116,9 @@ struct YUV8BitData {
   
   
   nsresult Init(const layers::PlanarYCbCrData& aData, bool aNeedAlpha) {
+    MOZ_ASSERT(!aData.mYSkip && !aData.mCbSkip && !aData.mCrSkip,
+               "The YCbCr to RGB conversions read each plane as rows of "
+               "consecutive samples");
     const auto sizes = aData.GetPlaneSizes();
     if (!sizes) {
       return NS_ERROR_INVALID_ARG;
