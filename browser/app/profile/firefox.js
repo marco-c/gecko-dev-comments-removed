@@ -965,6 +965,10 @@ pref("browser.download.alwaysOpenInSystemViewerContextMenuItem", true);
 
 
 
+pref("browser.download.pdfDefaultButtons.enabled", false);
+
+
+
 
 pref("browser.download.viewableInternally.enabledTypes", "xml,svg,webp,avif,jxl");
 
