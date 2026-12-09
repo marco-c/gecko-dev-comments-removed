@@ -6,8 +6,12 @@
 #define mozilla_layers_RemoteContentController_h
 
 #include "mozilla/RefPtr.h"
+#include "mozilla/ipc/ProtocolUtils.h"
+#include "mozilla/layers/AsyncDragMetrics.h"
+#include "mozilla/layers/DoubleTapToZoom.h"
 #include "mozilla/layers/GeckoContentController.h"
 #include "mozilla/layers/PAPZParent.h"
+#include "mozilla/layers/ZoomConstraints.h"
 
 namespace mozilla {
 
@@ -29,6 +33,8 @@ struct DoubleTapToZoomMetrics;
 
 
 
+
+
 class RemoteContentController final : public GeckoContentController,
                                       public PAPZParent {
   using GeckoContentController::APZStateChange;
@@ -38,6 +44,29 @@ class RemoteContentController final : public GeckoContentController,
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(RemoteContentController, final);
 
   explicit RemoteContentController(const LayersId& aLayersId);
+
+  mozilla::ipc::IPCResult RecvZoomToRect(const ScrollableLayerGuid& aGuid,
+                                         const ZoomTarget& aZoomTarget,
+                                         const uint32_t& aFlags);
+
+  mozilla::ipc::IPCResult RecvContentReceivedInputBlock(
+      const uint64_t& aInputBlockId, const bool& aPreventDefault);
+
+  mozilla::ipc::IPCResult RecvSetTargetAPZC(
+      const uint64_t& aInputBlockId, nsTArray<ScrollableLayerGuid>&& aTargets);
+
+  mozilla::ipc::IPCResult RecvUpdateZoomConstraints(
+      const ScrollableLayerGuid& aGuid,
+      const Maybe<ZoomConstraints>& aConstraints);
+
+  mozilla::ipc::IPCResult RecvSetAllowedTouchBehavior(
+      const uint64_t& aInputBlockId, nsTArray<TouchBehaviorFlags>&& aValues);
+
+  mozilla::ipc::IPCResult RecvStartScrollbarDrag(
+      const ScrollableLayerGuid& aGuid, const AsyncDragMetrics& aDragMetrics);
+
+  mozilla::ipc::IPCResult RecvNotifyApzAwareListenerAdded(
+      const ScrollableLayerGuid& aGuid);
 
   void NotifyLayerTransforms(nsTArray<MatrixMessage>&& aTransforms) override;
 
