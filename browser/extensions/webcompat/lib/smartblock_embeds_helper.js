@@ -19,6 +19,7 @@ const embedHelperLib = (() => {
   let modifiedContainers = [];
   let observerTimeout;
   let newEmbedObserver;
+  let unblockedShims = new Set();
 
   function sendMessageToAddon(message, shimId) {
     return browser.runtime.sendMessage({ message, shimId });
@@ -34,6 +35,8 @@ const embedHelperLib = (() => {
     }
 
     if (topic === "smartblock:unblock-embed") {
+      unblockedShims.add(handlingShimId);
+
       if (newEmbedObserver) {
         newEmbedObserver.disconnect();
         newEmbedObserver = null;
@@ -487,6 +490,81 @@ const embedHelperLib = (() => {
 
 
 
+
+
+
+  function stubTwitterWidgets(SHIM_INFO) {
+    const win = window.wrappedJSObject;
+    if (win.twttr?.widgets) {
+      return;
+    }
+
+    const queue = [];
+    const twttr = win.twttr || (win.twttr = cloneInto({}, window));
+    if (!Array.isArray(twttr._e)) {
+      twttr._e = cloneInto([], window);
+    }
+    twttr._e.push(
+      exportFunction(() => {
+        for (const { ns, method, args, resolve, reject } of queue.splice(0)) {
+          try {
+            const result = win.twttr[ns][method](...args);
+            if (resolve) {
+              result.then(resolve, reject);
+            }
+          } catch (e) {
+            reject?.(e);
+          }
+        }
+      }, window)
+    );
+    twttr.ready ??= exportFunction(fn => {
+      if (Array.isArray(twttr._e)) {
+        twttr._e.push(fn);
+      } else {
+        fn(win.twttr);
+      }
+    }, window);
+
+    const widgets = { load: () => win.Promise.resolve() };
+    for (const method of [
+      "createTweet",
+      "createTweetEmbed",
+      "createVideo",
+      "createTimeline",
+    ]) {
+      widgets[method] = (...args) =>
+        new win.Promise(
+          exportFunction((resolve, reject) => {
+            queue.push({ ns: "widgets", method, args, resolve, reject });
+            const el = args[1];
+            if (
+              el instanceof Element &&
+              !unblockedShims.has(SHIM_INFO.shimId)
+            ) {
+              const slot = document.createElement("div");
+              el.append(slot);
+              createShimPlaceholders([slot], SHIM_INFO);
+            }
+          }, window)
+        );
+    }
+    twttr.widgets = cloneInto(widgets, window, { cloneFunctions: true });
+
+    const events = {};
+    for (const method of ["bind", "unbind"]) {
+      events[method] = (...args) => {
+        queue.push({ ns: "events", method, args });
+      };
+    }
+    twttr.events = cloneInto(events, window, { cloneFunctions: true });
+  }
+
+  
+
+
+
+
   function initEmbedShim(SHIM_INFO) {
     let { shimId } = SHIM_INFO;
 
@@ -496,6 +574,10 @@ const embedHelperLib = (() => {
     }
 
     prevRanShims.add(shimId);
+
+    if (SHIM_INFO.stubTwitterWidgets) {
+      stubTwitterWidgets(SHIM_INFO);
+    }
 
     
     browser.runtime.onMessage.addListener(request => {
