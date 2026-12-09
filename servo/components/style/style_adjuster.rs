@@ -638,8 +638,14 @@ impl<'a, 'b: 'a> StyleAdjuster<'a, 'b> {
             
             
             
+            
+            
             Display::RubyBaseContainer | Display::RubyTextContainer
-                if element.is_none_or(|e| e.is_html_element()) =>
+                if element.is_none_or(|e| {
+                    e.is_html_element()
+                        && e.local_name() != &**local_name!("br")
+                        && e.local_name() != &**local_name!("wbr")
+                }) =>
             {
                 false
             },

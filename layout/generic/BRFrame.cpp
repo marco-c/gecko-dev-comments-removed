@@ -111,12 +111,8 @@ void BRFrame::Reflow(nsPresContext* aPresContext, ReflowOutput& aMetrics,
 
   
   
-  
-  
-  
-  
   nsLineLayout* ll = aReflowInput.mLineLayout;
-  if (ll && !GetParent()->Style()->ShouldSuppressLineBreak()) {
+  if (ll) {
     
     
     if (ll->LineIsEmpty() ||
@@ -167,17 +163,13 @@ void BRFrame::Reflow(nsPresContext* aPresContext, ReflowOutput& aMetrics,
 
 void BRFrame::AddInlineMinISize(const IntrinsicSizeInput& aInput,
                                 InlineMinISizeData* aData) {
-  if (!GetParent()->Style()->ShouldSuppressLineBreak()) {
-    aData->ForceBreak();
-  }
+  aData->ForceBreak();
 }
 
 
 void BRFrame::AddInlinePrefISize(const IntrinsicSizeInput& aInput,
                                  InlinePrefISizeData* aData) {
-  if (!GetParent()->Style()->ShouldSuppressLineBreak()) {
-    aData->ForceBreak();
-  }
+  aData->ForceBreak();
 }
 
 Maybe<nscoord> BRFrame::GetNaturalBaselineBOffset(
