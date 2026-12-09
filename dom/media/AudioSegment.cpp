@@ -75,15 +75,29 @@ nsresult AudioSegment::Resample(nsAutoRef<SpeexResamplerState>& aResampler,
     output.SetLength(channels);
     bufferPtrs.SetLength(channels);
     
+    auto outSize64 =
+        (CheckedInt<uint64_t>(c.mDuration) * aOutRate + (aInRate - 1)) /
+        aInRate;
     
     
     
     
     
-    CheckedUint32 outSizeChecked =
-        ((CheckedInt<uint64_t>(c.mDuration) * aOutRate + (aInRate - 1)) /
-         aInRate)
-            .toChecked<uint32_t>();
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    outSize64++;
+    
+    
+    CheckedUint32 outSizeChecked = outSize64.toChecked<uint32_t>();
     if (!outSizeChecked.isValid()) {
       
       Clear();
@@ -100,6 +114,10 @@ nsresult AudioSegment::Resample(nsAutoRef<SpeexResamplerState>& aResampler,
       
       
       MOZ_ASSERT(inFrames == c.mDuration);
+      
+      MOZ_ASSERT(outFrames < outSize);
+      
+      MOZ_ASSERT(outFrames >= outSize - 2);
 
       bufferPtrs[i] = out;
       output[i].SetLength(outFrames);
