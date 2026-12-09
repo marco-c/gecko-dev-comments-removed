@@ -345,6 +345,9 @@ struct IsRoot(bool);
 pub struct Snapshot {
     key: SnapshotImageKey,
     size: LayoutSize,
+    
+    
+    forward_declared: bool,
 }
 
 pub struct YamlFrameReader {
@@ -599,17 +602,16 @@ impl YamlFrameReader {
                 paired_with_perspective: false,
             };
 
-            let fixed_id = builder.push_reference_frame(
+            let fixed_id = builder.define_reference_frame(
                 LayoutPoint::zero(),
                 SpatialId::root_reference_frame(pipeline_id),
                 TransformStyle::Flat,
                 transform,
                 kind,
             );
-            builder.pop_reference_frame();
             self.dppx_root_reference_frame = Some(fixed_id);
 
-            let ref_frame_id = builder.push_reference_frame(
+            let ref_frame_id = builder.define_reference_frame(
                 LayoutPoint::zero(),
                 *self.spatial_id_stack.last().unwrap(),
                 TransformStyle::Flat,
@@ -633,7 +635,6 @@ impl YamlFrameReader {
 
         if dppx_reference_frame {
             self.spatial_id_stack.pop().unwrap();
-            builder.pop_reference_frame();
         }
 
         let (pipeline, payload) = builder.end();
@@ -846,8 +847,18 @@ impl YamlFrameReader {
                     }
                     ("snapshot", args, _) => {
                         let snapshot = self.snapshots
-                            .get(args[0])
-                            .expect("Missing snapshot");
+                            .entry(args[0].to_string())
+                            .or_insert_with(|| {
+                                let key = SnapshotImageKey(wrench.api.generate_image_key());
+                                let mut txn = Transaction::new();
+                                txn.add_snapshot_image(key);
+                                wrench.api.send_transaction(wrench.document_id, txn);
+                                Snapshot {
+                                    key,
+                                    size: item["bounds"].as_rect().map_or(LayoutSize::zero(), |r| r.size()),
+                                    forward_declared: true,
+                                }
+                            });
                         return (
                             snapshot.key.as_image(),
                             snapshot.size,
@@ -2064,6 +2075,36 @@ impl YamlFrameReader {
             ));
         }
 
+        if !yaml["stroke"].is_badvalue() {
+            assert!(clip_id.is_none(), "invalid clip definition");
+
+            let stroke_yaml = &yaml["stroke"];
+            let rect = stroke_yaml["rect"].as_rect().expect("stroke clips need a rect");
+            let data = stroke_yaml["data"].as_str().expect("stroke clips need path data");
+            let width = stroke_yaml["width"].as_f32().expect("stroke clips need a width");
+            let line_cap = match stroke_yaml["line-cap"].as_str() {
+                Some("butt") | None => LineCap::Butt,
+                Some("square") => LineCap::Square,
+                Some("round") => LineCap::Round,
+                Some(other) => panic!("unknown line cap {:?}", other),
+            };
+            let line_join = match stroke_yaml["line-join"].as_str() {
+                Some("miter") | None => LineJoin::Miter,
+                Some("miter-clip") => LineJoin::MiterClip,
+                Some("round") => LineJoin::Round,
+                Some("bevel") => LineJoin::Bevel,
+                Some(other) => panic!("unknown line join {:?}", other),
+            };
+            let miter_limit = stroke_yaml["miter-limit"].as_f32().unwrap_or(4.0);
+
+            clip_id = Some(dl.define_clip_stroke(
+                spatial_id,
+                &parse_svg_path(data),
+                rect,
+                StrokeStyle { width, line_cap, line_join, miter_limit },
+            ));
+        }
+
         if !complex_clips.is_empty() {
             
             assert_eq!(complex_clips.len(), 1);
@@ -2082,7 +2123,7 @@ impl YamlFrameReader {
         }
     }
 
-    fn push_reference_frame(
+    fn define_reference_frame(
         &mut self,
         dl: &mut DisplayListBuilder,
         default_bounds: impl Fn() -> LayoutRect,
@@ -2151,7 +2192,7 @@ impl YamlFrameReader {
             None => PropertyBinding::Value(transform_value),
         };
 
-        let reference_frame_id = dl.push_reference_frame(
+        let reference_frame_id = dl.define_reference_frame(
             bounds.min,
             *self.spatial_id_stack.last().unwrap(),
             transform_style,
@@ -2174,7 +2215,7 @@ impl YamlFrameReader {
         yaml: &Yaml,
     ) {
         let default_bounds = || LayoutRect::from_size(wrench.window_size_f32());
-        let real_id = self.push_reference_frame(dl, default_bounds, yaml);
+        let real_id = self.define_reference_frame(dl, default_bounds, yaml);
         self.spatial_id_stack.push(real_id);
 
         if let Some(yaml_items) = yaml["items"].as_vec() {
@@ -2182,10 +2223,9 @@ impl YamlFrameReader {
         }
 
         self.spatial_id_stack.pop().unwrap();
-        dl.pop_reference_frame();
     }
 
-    fn push_computed_frame(
+    fn define_computed_frame(
         &mut self,
         dl: &mut DisplayListBuilder,
         default_bounds: impl Fn() -> LayoutRect,
@@ -2197,7 +2237,7 @@ impl YamlFrameReader {
         let vertical_flip = yaml["vertical-flip"].as_bool().unwrap_or(false);
         let rotation = yaml["rotation"].as_rotation().unwrap_or(Rotation::Degree0);
 
-        let reference_frame_id = dl.push_computed_frame(
+        let reference_frame_id = dl.define_computed_frame(
             bounds.min,
             *self.spatial_id_stack.last().unwrap(),
             scale_from,
@@ -2220,7 +2260,7 @@ impl YamlFrameReader {
         yaml: &Yaml,
     ) {
         let default_bounds = || LayoutRect::from_size(wrench.window_size_f32());
-        let real_id = self.push_computed_frame(dl, default_bounds, yaml);
+        let real_id = self.define_computed_frame(dl, default_bounds, yaml);
         self.spatial_id_stack.push(real_id);
 
         if let Some(yaml_items) = yaml["items"].as_vec() {
@@ -2228,7 +2268,6 @@ impl YamlFrameReader {
         }
 
         self.spatial_id_stack.pop().unwrap();
-        dl.pop_reference_frame();
     }
 
     fn add_stacking_context_from_yaml(
@@ -2249,10 +2288,10 @@ impl YamlFrameReader {
         let has_transform = !yaml["transform"].is_badvalue() || !yaml["perspective"].is_badvalue();
         let pushed_reference_frame = if has_transform || bounds.min != LayoutPoint::zero() {
             let reference_frame_id = if has_transform {
-                self.push_reference_frame(dl, default_bounds, yaml)
+                self.define_reference_frame(dl, default_bounds, yaml)
             } else {
                 let parent_spatial_id = *self.spatial_id_stack.last().unwrap();
-                dl.push_reference_frame(
+                dl.define_reference_frame(
                     bounds.min,
                     parent_spatial_id,
                     transform_style,
@@ -2312,15 +2351,22 @@ impl YamlFrameReader {
             let area = yaml["area"].as_rect().unwrap_or(bounds);
             let detached = yaml["detached"].as_bool().unwrap_or(false);
 
-            let key = SnapshotImageKey(wrench.api.generate_image_key());
+            let key = match self.snapshots.get(name) {
+                Some(snapshot) if snapshot.forward_declared => snapshot.key,
+                _ => {
+                    let key = SnapshotImageKey(wrench.api.generate_image_key());
+                    let mut txn = Transaction::new();
+                    txn.add_snapshot_image(key);
+                    wrench.api.send_transaction(wrench.document_id, txn);
+                    key
+                }
+            };
+
             self.snapshots.insert(name.to_string(), Snapshot {
                 key,
                 size: bounds.size(),
+                forward_declared: false,
             });
-
-            let mut txn = Transaction::new();
-            txn.add_snapshot_image(key);
-            wrench.api.send_transaction(wrench.document_id, txn);
 
             Some(SnapshotInfo { key, area, detached })
         } else {
@@ -2352,7 +2398,6 @@ impl YamlFrameReader {
 
         if pushed_reference_frame {
             self.spatial_id_stack.pop().unwrap();
-            dl.pop_reference_frame();
         }
     }
 
