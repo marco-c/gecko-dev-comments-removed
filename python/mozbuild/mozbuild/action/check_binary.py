@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 import buildconfig
+from mozfile import json
 from mozpack.executables import ELF, UNKNOWN, get_type
 from packaging.version import Version
 
@@ -316,7 +317,47 @@ def check_networking(binary):
     return retcode
 
 
-def checks(binary):
+
+
+def check_winchecksec(binary):
+    try:
+        result = subprocess.check_output(
+            [buildconfig.substs["WINCHECKSEC"], "-j", binary], universal_newlines=True
+        )
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError(
+            f"Winchecksec returned error code {e.returncode}:\n{e.output}"
+        ) from e
+
+    result = json.loads(result)
+
+    checks = [
+        "aslr",
+        "cfg",
+        "dynamicBase",
+        "gs",
+        "isolation",
+        "nx",
+        "seh",
+    ]
+
+    if buildconfig.substs["TARGET_CPU"] == "x86":
+        checks += [
+            "safeSEH",
+        ]
+    else:
+        checks += [
+            "highEntropyVA",
+        ]
+
+    if failed := [c for c in checks if result.get(c) is False]:
+        raise RuntimeError(
+            f"Winchecksec reported {len(failed)} error(s), the following "
+            f"check(s) failed: {', '.join(failed)}"
+        )
+
+
+def checks(binary, prebuilt=False):
     
     
     if "clang-plugin" in binary:
@@ -328,10 +369,17 @@ def checks(binary):
     
     if not buildconfig.substs.get("DEVELOPER_OPTIONS"):
         checks.append(check_textrel)
-        checks.append(check_pt_load)
-        checks.append(check_mozglue_order)
-        checks.append(check_android_megazord_mozglue)
-        checks.append(check_android_megazord_bionic_allocations)
+        
+        
+        
+        if not prebuilt:
+            checks.append(check_pt_load)
+            checks.append(check_mozglue_order)
+            checks.append(check_android_megazord_mozglue)
+            checks.append(check_android_megazord_bionic_allocations)
+
+    if buildconfig.substs.get("WINCHECKSEC") and not prebuilt:
+        checks.append(check_winchecksec)
 
     retcode = 0
     basename = os.path.basename(binary)
@@ -362,6 +410,13 @@ def main(args):
     )
 
     parser.add_argument(
+        "--prebuilt",
+        action="store_true",
+        help="The binary comes from outside the build, so only check that it "
+        "works on the systems we support",
+    )
+
+    parser.add_argument(
         "binary", metavar="PATH", help="Location of the binary to check"
     )
 
@@ -369,7 +424,7 @@ def main(args):
 
     if options.networking:
         return check_networking(options.binary)
-    return checks(options.binary)
+    return checks(options.binary, options.prebuilt)
 
 
 if __name__ == "__main__":
