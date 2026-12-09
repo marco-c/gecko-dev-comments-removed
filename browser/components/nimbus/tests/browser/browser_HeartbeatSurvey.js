@@ -1,12 +1,11 @@
 "use strict";
 
 const { ClientEnvironmentBase } = ChromeUtils.importESModule(
-  "resource://gre/modules/components-utils/ClientEnvironment.sys.mjs"
+  "moz-src:///toolkit/components/utils/ClientEnvironment.sys.mjs"
 );
 
-const { NormandyTestUtils } = ChromeUtils.importESModule(
-  "resource://testing-common/NormandyTestUtils.sys.mjs"
-);
+const UUID_REGEX =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 const HOUR_IN_MS = 60 * 60 * 1000;
 
@@ -59,14 +58,13 @@ decorate_task(
             learnMoreUrl: recipe.arguments.learnMoreUrl,
             postAnswerUrl: options.postAnswerUrl,
             flowId: options.flowId,
-            surveyVersion: recipe.revision_id,
           },
         ],
       ],
       "expected arguments were passed"
     );
 
-    ok(NormandyTestUtils.isUuid(options.flowId, "flowId should be a uuid"));
+    ok(UUID_REGEX.test(options.flowId), "flowId should be a uuid");
 
     
     ok(options.postAnswerUrl.startsWith(recipe.arguments.postAnswerUrl));

@@ -6,7 +6,7 @@ const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
   JsonSchemaValidator:
-    "resource://gre/modules/components-utils/JsonSchemaValidator.sys.mjs",
+    "moz-src:///toolkit/components/utils/JsonSchemaValidator.sys.mjs",
   OpenGraphPageData:
     "moz-src:///browser/components/pagedata/OpenGraphPageData.sys.mjs",
   SchemaOrgPageData:
@@ -17,7 +17,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 
 ChromeUtils.defineLazyGetter(lazy, "logConsole", function () {
   return console.createInstance({
-    prefix: "PageData",
+    logModule: "PageData",
     maxLogLevel: Services.prefs.getBoolPref("browser.pagedata.log", false)
       ? "Debug"
       : "Warn",

@@ -5,14 +5,16 @@
 ChromeUtils.defineESModuleGetters(this, {
   AppConstants: "resource://gre/modules/AppConstants.sys.mjs",
   ClientEnvironmentBase:
-    "resource://gre/modules/components-utils/ClientEnvironment.sys.mjs",
-  NormandyTestUtils: "resource://testing-common/NormandyTestUtils.sys.mjs",
+    "moz-src:///toolkit/components/utils/ClientEnvironment.sys.mjs",
   Region: "resource://gre/modules/Region.sys.mjs",
   RegionTestUtils: "resource://testing-common/RegionTestUtils.sys.mjs",
   TelemetryController: "resource://gre/modules/TelemetryController.sys.mjs",
   TestUtils: "resource://testing-common/TestUtils.sys.mjs",
   updateAppInfo: "resource://testing-common/AppInfo.sys.mjs",
 });
+
+const UUID_REGEX =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 add_setup(() => {
   updateAppInfo();
@@ -159,7 +161,7 @@ add_task(
     
     await Services.prefs.clearUserPref("app.normandy.user_id");
     Assert.ok(
-      NormandyTestUtils.isUuid(ClientEnvironmentBase.legacyRandomizationId),
+      UUID_REGEX.test(ClientEnvironmentBase.legacyRandomizationId),
       "legacyRandomizationId should be available"
     );
 

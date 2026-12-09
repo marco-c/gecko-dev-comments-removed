@@ -4,7 +4,7 @@
 "use strict";
 
 const { WindowsInstallsInfo } = ChromeUtils.importESModule(
-  "resource://gre/modules/components-utils/WindowsInstallsInfo.sys.mjs"
+  "moz-src:///toolkit/components/utils/WindowsInstallsInfo.sys.mjs"
 );
 const { FileUtils } = ChromeUtils.importESModule(
   "resource://gre/modules/FileUtils.sys.mjs"
