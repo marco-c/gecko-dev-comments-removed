@@ -3803,6 +3803,15 @@ pref("browser.firefox-view.virtual-list.enabled", true);
 pref("browser.pdfjs.feature-tour", "{\"screen\":\"\",\"complete\":false}");
 
 
+pref("browser.aboutpdf.defaultInfoBar.enabled", false);
+
+
+pref("browser.aboutpdf.defaultInfoBar.impressionLimit", 3);
+
+
+pref("browser.aboutpdf.defaultInfoBar.impressionCount", 0);
+
+
 
 
 
