@@ -69,6 +69,10 @@ class DictionaryCacheEntry final : public nsICacheEntryOpenCallback,
                        uint32_t aExpiration = 0,
                        const Maybe<nsCString>& aHash = Nothing());
 
+  static void ConvertMatchDestToEnumArray(
+      const nsTArray<nsCString>& aMatchDest,
+      nsTArray<dom::RequestDestination>& aMatchEnums);
+
   
   bool Match(const nsACString& aFilePath, ExtContentPolicyType aType,
              uint32_t aNow, uint32_t& aLongest);
@@ -174,9 +178,7 @@ class DictionaryCacheEntry final : public nsICacheEntryOpenCallback,
 
   nsCString mPattern;
   nsCString mId;  
-  
-  
-  CopyableTArray<nsCString> mMatchDest;
+  CopyableTArray<dom::RequestDestination> mMatchDest;
   
   
   
