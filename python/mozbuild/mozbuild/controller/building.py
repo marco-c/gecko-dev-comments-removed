@@ -1435,7 +1435,7 @@ class BuildDriver(MozbuildObject):
 
         
         
-        mkdir(self.topobjdir, not_indexed=True)
+        mkdir(self.topobjdir, not_indexed=True, exclude_from_backup=True)
 
         with BuildOutputManager(self.log_manager, monitor, footer) as output:
             monitor.start()
@@ -1939,7 +1939,7 @@ class BuildDriver(MozbuildObject):
         
         
         self.metrics = metrics
-        mkdir(self.topobjdir, not_indexed=True)
+        mkdir(self.topobjdir, not_indexed=True, exclude_from_backup=True)
         self._write_mozconfig_json()
 
         def on_line(line):
