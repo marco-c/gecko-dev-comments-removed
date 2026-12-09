@@ -494,7 +494,7 @@ impl Builder {
             matches: vec![vec![]; num_match_states],
             matches_memory_usage: 0,
             pattern_lens: nnfa.pattern_lens_raw().to_vec(),
-            prefilter: nnfa.prefilter().map(|p| p.clone()),
+            prefilter: nnfa.prefilter().cloned(),
             match_kind: nnfa.match_kind(),
             state_len,
             alphabet_len: byte_classes.alphabet_len(),
@@ -565,6 +565,18 @@ impl Builder {
                 |byte, class, mut oldnextsid| {
                     if oldnextsid == noncontiguous::NFA::FAIL {
                         if anchored.is_anchored() {
+                            oldnextsid = noncontiguous::NFA::DEAD;
+                        } else if state.fail() == noncontiguous::NFA::DEAD {
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
                             oldnextsid = noncontiguous::NFA::DEAD;
                         } else {
                             oldnextsid = nnfa.next_state(
@@ -670,8 +682,17 @@ impl Builder {
                     |byte, class, oldnextsid| {
                         let class = usize::from(class);
                         if oldnextsid == noncontiguous::NFA::FAIL {
-                            dfa.trans[unewsid.as_usize() + class] = nnfa
-                                .next_state(Anchored::No, state.fail(), byte);
+                            let oldnextsid =
+                                if state.fail() == noncontiguous::NFA::DEAD {
+                                    noncontiguous::NFA::DEAD
+                                } else {
+                                    nnfa.next_state(
+                                        Anchored::No,
+                                        state.fail(),
+                                        byte,
+                                    )
+                                };
+                            dfa.trans[unewsid.as_usize() + class] = oldnextsid;
                         } else {
                             dfa.trans[unewsid.as_usize() + class] = oldnextsid;
                             dfa.trans[anewsid.as_usize() + class] = oldnextsid;

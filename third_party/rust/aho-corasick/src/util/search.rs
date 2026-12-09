@@ -709,9 +709,20 @@ impl Span {
 
     
     
+    
+    
+    
+    
+    
     #[inline]
     pub fn offset(&self, offset: usize) -> Span {
-        Span { start: self.start + offset, end: self.end + offset }
+        Span {
+            start: self
+                .start
+                .checked_add(offset)
+                .expect("invalid start+offset"),
+            end: self.end.checked_add(offset).expect("invalid end+offset"),
+        }
     }
 }
 
@@ -951,15 +962,14 @@ impl Match {
 
     
     
+    
+    
+    
+    
+    
     #[inline]
     pub fn offset(&self, offset: usize) -> Match {
-        Match {
-            pattern: self.pattern,
-            span: Span {
-                start: self.start() + offset,
-                end: self.end() + offset,
-            },
-        }
+        Match { pattern: self.pattern, span: self.span.offset(offset) }
     }
 }
 
