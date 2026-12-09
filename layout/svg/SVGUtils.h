@@ -57,8 +57,6 @@ class GeneralPattern;
 }  
 }  
 
-bool NS_SVGNewGetBBoxEnabled();
-
 namespace mozilla {
 
 enum class SVGHitTestFlag { Fill, Stroke };
