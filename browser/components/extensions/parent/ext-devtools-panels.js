@@ -2,8 +2,6 @@
 
 
 
-
-
 "use strict";
 
 var { ExtensionParent } = ChromeUtils.importESModule(
@@ -579,17 +577,25 @@ class ParentDevToolsInspectorSidebar extends BaseDevToolsPanel {
     this._lazySidebarInit = cb;
   }
 
-  setExpressionResult(expressionResult, rootTitle) {
+  setExpressionResult(targetFront, expressionResult, rootTitle) {
     delete this.panelOptions.url;
 
     this._updateLastExpressionResult(expressionResult);
 
     if (this.extensionSidebar) {
-      this.extensionSidebar.setExpressionResult(expressionResult, rootTitle);
+      this.extensionSidebar.setExpressionResult(
+        targetFront,
+        expressionResult,
+        rootTitle
+      );
     } else {
       
       this._setLazySidebarInit(() => {
-        this.extensionSidebar.setExpressionResult(expressionResult, rootTitle);
+        this.extensionSidebar.setExpressionResult(
+          targetFront,
+          expressionResult,
+          rootTitle
+        );
       });
     }
   }
@@ -709,7 +715,11 @@ this.devtools_panels = class extends ExtensionAPI {
                   return sidebar.setObject(jsonObject, rootTitle);
                 }
 
-                return sidebar.setExpressionResult(evalResult, rootTitle);
+                return sidebar.setExpressionResult(
+                  target,
+                  evalResult,
+                  rootTitle
+                );
               },
             },
           },
