@@ -23,16 +23,13 @@ async function hwInferencePid() {
 }
 
 add_task(async function test_hwinference_crash_and_respawn() {
-  const { cleanup } = await setup({
-    prefs: [["browser.ml.llama.hwInference", true]],
-  });
+  const { cleanup } = await setup();
   try {
     
     
     const engine = await createEngine({
       ...TINYSTORIES_ENGINE_OPTIONS,
       engineId: "hwi-crash",
-      numContext: 4096,
     });
 
     const pid = await hwInferencePid();
