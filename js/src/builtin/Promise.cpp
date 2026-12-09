@@ -446,6 +446,31 @@ mozilla::Atomic<uint64_t> gIDGenerator(0);
 }  
 
 
+static bool IsPromise(HandleValue arg) {
+  
+  if (!arg.isObject()) {
+    return false;
+  }
+
+  
+  
+  
+  
+  JS::AutoAssertNoGC nogc;
+
+  JSObject* obj = &arg.toObject();
+  if (obj->is<PromiseObject>()) {
+    return true;
+  }
+
+  if (!IsWrapper(obj)) {
+    return false;
+  }
+
+  return obj->canUnwrapAs<PromiseObject>();
+}
+
+
 
 
 static bool HasDefaultPromiseProperties(JSContext* cx) {
@@ -6836,37 +6861,20 @@ static bool PromiseAllSettledKeyedRejectElementFunction(JSContext* cx,
   
   
   
-  if (argVal.isObject()) {
+  
+  
+  if (IsPromise(argVal)) {
     RootedObject xObj(cx, &argVal.toObject());
-    bool isPromise = false;
-    if (xObj->is<PromiseObject>()) {
-      isPromise = true;
-    } else if (IsWrapper(xObj)) {
-      
-      
-      
-      
-      
-      
-      
-      if (xObj->canUnwrapAs<PromiseObject>()) {
-        isPromise = true;
-      }
+
+    
+    RootedValue ctorVal(cx);
+    if (!GetProperty(cx, xObj, xObj, cx->names().constructor, &ctorVal)) {
+      return nullptr;
     }
 
     
-    
-    if (isPromise) {
-      
-      RootedValue ctorVal(cx);
-      if (!GetProperty(cx, xObj, xObj, cx->names().constructor, &ctorVal)) {
-        return nullptr;
-      }
-
-      
-      if (ctorVal == ObjectValue(*C)) {
-        return xObj;
-      }
+    if (ctorVal == ObjectValue(*C)) {
+      return xObj;
     }
   }
 
@@ -7044,25 +7052,7 @@ PromiseObject* PromiseObject::unforgeableResolveWithNonPromise(
     JSContext* cx, HandleValue value) {
   cx->check(value);
 
-#ifdef DEBUG
-  auto IsPromise = [](HandleValue value) {
-    if (!value.isObject()) {
-      return false;
-    }
-
-    JSObject* obj = &value.toObject();
-    if (obj->is<PromiseObject>()) {
-      return true;
-    }
-
-    if (!IsWrapper(obj)) {
-      return false;
-    }
-
-    return obj->canUnwrapAs<PromiseObject>();
-  };
   MOZ_ASSERT(!IsPromise(value), "must use unforgeableResolve with this value");
-#endif
 
   
   
