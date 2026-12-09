@@ -268,7 +268,9 @@ class TestNavigate(BaseNavigationTestCase):
 
         self.marionette.go_back()
         self.assertEqual(self.marionette.get_url(), target_page)
-        self.marionette.find_element(By.ID, "target")
+        self.marionette.find_element(By.ID, "forward")
+        with self.assertRaises(errors.NoSuchElementException):
+            self.marionette.find_element(By.ID, "target")
 
         self.marionette.go_back()
         self.assertEqual(self.marionette.get_url(), self.test_page_push_state)
