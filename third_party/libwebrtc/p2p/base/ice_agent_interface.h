@@ -13,6 +13,7 @@
 
 #include <span>
 
+#include "api/candidate.h"
 #include "api/units/timestamp.h"
 #include "p2p/base/connection.h"
 #include "p2p/base/ice_switch_reason.h"
@@ -76,6 +77,15 @@ class IceAgentInterface {
   
   virtual bool PruneConnections(
       std::span<const Connection* const> connections) = 0;
+
+  
+  
+  
+  
+  virtual Candidate GetSanitizedLocalCandidate(
+      const Connection* connection) const = 0;
+  virtual Candidate GetSanitizedRemoteCandidate(
+      const Connection* connection) const = 0;
 };
 
 }  
