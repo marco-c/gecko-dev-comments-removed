@@ -286,6 +286,7 @@ this.AntiTracking = {
 
       
       
+      
       if (windowOpenTest) {
         this._createWindowOpenTask(
           name,
@@ -1079,6 +1080,7 @@ this.AntiTracking = {
             page: pageURL,
             blockingCallback: blockingCallback.toString(),
             nonBlockingCallback: nonBlockingCallback.toString(),
+            expectStorageAccess: gFeatures != "noopener",
             iframeSandbox,
             iframeAllow,
           },
@@ -1088,7 +1090,10 @@ this.AntiTracking = {
             let ifr = content.document.createElement("iframe");
             ifr.onload = function () {
               info("Sending code to the 3rd party content");
-              ifr.contentWindow.postMessage(obj, "*");
+              ifr.contentWindow.postMessage(
+                { ...obj, topOrigin: content.location.origin },
+                "*"
+              );
             };
             if (typeof obj.iframeSandbox == "string") {
               ifr.setAttribute("sandbox", obj.iframeSandbox);
@@ -1334,12 +1339,7 @@ this.AntiTracking = {
 
       
       
-      
-      
-      
-      
-      
-      let promiseStorageAccessPerm = AntiTracking._waitStorageAccessPerm(2);
+      let promiseStorageAccessPerm = AntiTracking._waitStorageAccessPerm(1);
 
       await SpecialPowers.spawn(
         browser,
@@ -1347,7 +1347,6 @@ this.AntiTracking = {
           {
             page: TEST_3RD_PARTY_PAGE_UI,
             popup: TEST_POPUP_PAGE,
-            nonBlockingCallback: nonBlockingCallback.toString(),
             iframeSandbox,
             iframeAllow,
           },
@@ -1361,6 +1360,7 @@ this.AntiTracking = {
           if (typeof obj.iframeAllow == "string") {
             ifr.setAttribute("allow", obj.iframeAllow);
           }
+          ifr.id = "interactedIframe";
           ifr.src = obj.page;
           content.document.body.appendChild(ifr);
           await loading;
@@ -1387,6 +1387,18 @@ this.AntiTracking = {
 
           info("Let's wait for the window to be closed");
           await windowClosed;
+        }
+      );
+
+      
+      
+      await promiseStorageAccessPerm;
+
+      await SpecialPowers.spawn(
+        browser,
+        [{ nonBlockingCallback: nonBlockingCallback.toString() }],
+        async function (obj) {
+          let ifr = content.document.getElementById("interactedIframe");
 
           info(
             "The 3rd party content should now have access to first party storage."
@@ -1422,7 +1434,6 @@ this.AntiTracking = {
       
       
       await promiseUIPerm;
-      await promiseStorageAccessPerm;
 
       info("Removing the tab");
       BrowserTestUtils.removeTab(tab);
