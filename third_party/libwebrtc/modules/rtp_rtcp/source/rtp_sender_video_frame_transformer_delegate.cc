@@ -338,12 +338,14 @@ void RTPSenderVideoFrameTransformerDelegate::Reset() {
   }
   
   
-  Event flush;
-  transformation_queue_->PostTask([this, &flush]() {
-    RTC_DCHECK_RUN_ON(transformation_queue_.get());
-    flush.Set();
-  });
-  flush.Wait(Event::kForever);
+  if (owned_transformation_queue_) {
+    Event flush;
+    transformation_queue_.PostTask([this, &flush]() {
+      RTC_DCHECK_RUN_ON(&transformation_queue_);
+      flush.Set();
+    });
+    flush.Wait(Event::kForever);
+  }
 }
 
 std::unique_ptr<TransformableVideoFrameInterface> CloneSenderVideoFrame(
