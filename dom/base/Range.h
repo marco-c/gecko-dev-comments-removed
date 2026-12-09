@@ -208,10 +208,6 @@ class Range final : public AbstractRange, public nsStubMutationObserver {
           AllowRangeCrossShadowBoundary::No) {
     
     
-    if (MOZ_UNLIKELY(!aStartBoundary.IsSetAndValid() ||
-                     !aEndBoundary.IsSetAndValid())) {
-      return NS_ERROR_INVALID_ARG;
-    }
     return AbstractRange::SetStartAndEndInternal(
         aStartBoundary, aEndBoundary, this, aAllowCrossShadowBoundary);
   }
