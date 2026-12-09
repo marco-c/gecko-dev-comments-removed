@@ -484,6 +484,9 @@ pref("browser.urlbar.newtab.variantA", false);
 pref("browser.urlbar.newtab.variantB", false);
 
 
+pref("browser.urlbar.aboutprivatebrowsing.featureGate", false);
+
+
 
 pref("browser.urlbar.loglevel", "Error");
 
@@ -549,6 +552,13 @@ pref("browser.urlbar.recentsearches.featureGate", true);
 
 
 pref("browser.urlbar.richSuggestions.featureGate", true);
+
+
+#ifdef NIGHTLY_BUILD
+pref("browser.urlbar.uiImprovements2098337.featureGate", true);
+#else
+pref("browser.urlbar.uiImprovements2098337.featureGate", false);
+#endif
 
 
 pref("browser.urlbar.weather.featureGate", false);
@@ -2565,6 +2575,17 @@ pref("browser.smartwindow.location.enabled", true);
 pref("browser.smartwindow.telemetry.clientErrorCap", 20);
 
 
+
+
+
+
+pref("browser.smartwindow.llmTelemetry.requestGapMs", 4000);
+pref("browser.smartwindow.llmTelemetry.maxQueueLength", 200);
+pref("browser.smartwindow.llmTelemetry.maxRateLimitAttempts", 3);
+pref("browser.smartwindow.llmTelemetry.rateLimitBackoffMs", 60000);
+pref("browser.smartwindow.llmTelemetry.rateLimitCooldownUntil", 0);
+
+
 pref("browser.smartwindow.agentUI.logLevel", "Error");
 pref("browser.smartwindow.aiTabHistory.logLevel", "Error");
 pref("browser.smartwindow.aiTabStore.logLevel", "Error");
@@ -3365,8 +3386,12 @@ pref("devtools.inspector.simple-highlighters-reduced-motion", false);
 
 
 pref("devtools.inspector.rule-view.focusNextOnEnter", true);
+#if defined(NIGHTLY_BUILD)
 
-pref("devtools.inspector.css-explainers", false);
+  pref("devtools.inspector.css-explainers", true);
+#else
+  pref("devtools.inspector.css-explainers", false);
+#endif
 
 
 pref("devtools.layout.boxmodel.opened", true);
@@ -3671,7 +3696,7 @@ pref("devtools.debugger.features.async-live-stacks", false);
 #if defined(NIGHTLY_BUILD)
   pref("devtools.debugger.features.stylesheets-in-debugger", true);
 #else
-  pref("devtools.debugger.features.stylesheets-in-debugger", false); 
+  pref("devtools.debugger.features.stylesheets-in-debugger", false);
 #endif
 
 
@@ -3725,6 +3750,9 @@ pref("first-startup.category-tasks-enabled", true);
 #else
   pref("browser.menu.showViewImageInfo", false);
 #endif
+
+
+pref("browser.menu.lookUp.enabled", true);
 
 
 #ifdef MOZ_PROXY_BYPASS_PROTECTION
