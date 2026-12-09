@@ -268,6 +268,8 @@ class RemoteTextureOwnerClient final {
 
 
 
+
+
 class RemoteTextureMap {
  public:
   static void Init();
@@ -277,6 +279,7 @@ class RemoteTextureMap {
   RemoteTextureMap() = default;
   ~RemoteTextureMap() = default;
 
+  
   
   
   
@@ -316,11 +319,17 @@ class RemoteTextureMap {
   void NotifyContextRestored(const RemoteTextureOwnerIdSet& aOwnerIds,
                              const GeckoChildID aForChildID);
 
+  
+  
+  
   bool WaitForRemoteTextureOwner(RemoteTextureHostWrapper* aTextureHostWrapper);
 
   
   void GetRemoteTexture(RemoteTextureHostWrapper* aTextureHostWrapper);
 
+  
+  
+  
   bool WaitForTxn(const RemoteTextureOwnerId aOwnerId,
                   const GeckoChildID aForChildID, RemoteTextureTxnType aTxnType,
                   RemoteTextureTxnId aTxnId);
@@ -343,6 +352,8 @@ class RemoteTextureMap {
                                const void* aRequester,
                                RemoteTextureReadyCallback&& aCallback);
 
+  
+  
   bool WaitRemoteTextureReady(const RemoteTextureInfo& aInfo);
 
   
@@ -411,6 +422,7 @@ class RemoteTextureMap {
   };
 
   struct TextureOwner {
+    
     bool mIsContextLost = false;
     
     bool mWaitForTxn = false;
@@ -429,7 +441,10 @@ class RemoteTextureMap {
     std::deque<UniquePtr<RenderingReadyCallbackHolder>>
         mRenderingReadyCallbackHolders;
 
+    
     RemoteTextureId mLatestPushedTextureId = {0};
+    
+    
     RemoteTextureId mLatestUsingTextureId = {0};
     CompositableTextureHostRef mLatestTextureHost;
     RefPtr<RemoteTextureRecycleBin> mRecycleBin;
