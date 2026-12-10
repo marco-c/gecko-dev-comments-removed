@@ -40,6 +40,7 @@
 #include "vm/ErrorReporting.h"   
 #include "vm/JSAtomUtils.h"      
 #include "vm/JSContext.h"        
+#include "vm/JSObject.h"         
 #include "vm/PlainObject.h"  
 #include "vm/Realm.h"  
 #include "vm/StringType.h"  
@@ -646,6 +647,7 @@ JSONFullParseHandlerAnyChar::JSONFullParseHandlerAnyChar(
     : cx(other.cx),
       v(other.v),
       parseType(other.parseType),
+      options(other.options),
       gcHeap(cx, 1),
       freeElements(std::move(other.freeElements)),
       freeProperties(std::move(other.freeProperties)) {}
@@ -671,7 +673,7 @@ inline bool JSONFullParseHandlerAnyChar::objectOpen(
       return false;
     }
   }
-  if (!stack.append(StackEntry(cx, *properties))) {
+  if (!stack.emplaceBack(cx, *properties)) {
     js_delete(*properties);
     return false;
   }
@@ -720,15 +722,25 @@ inline bool JSONFullParseHandlerAnyChar::finishObject(
   if (gcHeap == gc::Heap::Tenured) {
     newKind = TenuredObject;
   }
+  PlainObjectProto proto = options.nullPrototypeObjects
+                               ? PlainObjectProto::Null
+                               : PlainObjectProto::ObjectPrototype;
   
   JSObject* obj = NewPlainObjectWithMaybeDuplicateKeys(
       cx, Handle<IdValueVector>::fromMarkedLocation(properties),
-      {.newKind = newKind});
+      {.newKind = newKind}, proto);
   if (!obj) {
     return false;
   }
 
   vp.setObject(*obj);
+  if (options.freeze) {
+    Rooted<JSObject*> rootedObj(cx, obj);
+    if (!FreezeObject(cx, rootedObj)) {
+      return false;
+    }
+  }
+
   if (!freeProperties.append(properties)) {
     return false;
   }
@@ -747,7 +759,7 @@ inline bool JSONFullParseHandlerAnyChar::arrayOpen(
       return false;
     }
   }
-  if (!stack.append(StackEntry(cx, *elements))) {
+  if (!stack.emplaceBack(cx, *elements)) {
     js_delete(*elements);
     return false;
   }
@@ -778,6 +790,13 @@ inline bool JSONFullParseHandlerAnyChar::finishArray(
   }
 
   vp.setObject(*obj);
+  if (options.freeze) {
+    Rooted<JSObject*> rootedObj(cx, obj);
+    if (!FreezeObject(cx, rootedObj)) {
+      return false;
+    }
+  }
+
   if (!freeElements.append(elements)) {
     return false;
   }

@@ -73,10 +73,14 @@ extern PlainObject* NewPlainObjectWithUniqueNames(
     const NewObjectOptions& options = {});
 
 
+enum class PlainObjectProto { ObjectPrototype, Null };
+
+
 
 extern PlainObject* NewPlainObjectWithMaybeDuplicateKeys(
     JSContext* cx, Handle<IdValueVector> properties,
-    const NewObjectOptions& options = {});
+    const NewObjectOptions& options = {},
+    PlainObjectProto proto = PlainObjectProto::ObjectPrototype);
 
 }  
 

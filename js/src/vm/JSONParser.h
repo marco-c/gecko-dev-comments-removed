@@ -15,6 +15,7 @@
 #include <stdint.h>  
 #include <utility>   
 
+#include "builtin/JSON.h"               
 #include "builtin/ParseRecordObject.h"  
 #include "ds/IdValuePair.h"             
 #include "gc/GC.h"                      
@@ -213,6 +214,8 @@ class MOZ_STACK_CLASS JSONFullParseHandlerAnyChar {
   JS::Value v;
 
   ParseType parseType = ParseType::JSONParse;
+
+  JSONParseOptions options;
 
   AutoSelectGCHeap gcHeap;
 
@@ -577,9 +580,10 @@ class MOZ_STACK_CLASS JSONParser
 
   
   JSONParser(JSContext* cx, mozilla::Range<const CharT> data,
-             ParseType parseType)
+             ParseType parseType, const JSONParseOptions& options = {})
       : Base(cx, data) {
     this->handler.parseType = parseType;
+    this->handler.options = options;
   }
 
   
