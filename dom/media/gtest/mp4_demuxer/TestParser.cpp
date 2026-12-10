@@ -13,6 +13,7 @@
 #include "js/Conversions.h"
 #include "mozilla/Preferences.h"
 #include "mozilla/gtest/MozAssertions.h"
+#include "mozilla/gtest/ScopedPrefSetter.h"
 
 class TestStream;
 namespace mozilla {
@@ -846,6 +847,9 @@ TEST(MoofParser, CompositionGapClosedWithinMoof)
   }
 }
 
+static constexpr const char* kFrameEndsAcrossFragmentsPref =
+    "media.mp4.frame-ends-across-fragments.enabled";
+
 
 
 
@@ -856,6 +860,7 @@ TEST(MoofParser, CompositionGapClosedWithinMoof)
 
 TEST(MoofParser, CompositionGapBoundRaisedByLongSample)
 {
+  ScopedPrefSetter pref(kFrameEndsAcrossFragmentsPref, true);
   nsTArray<uint8_t> buffer =
       ReadTestFile("test_case_1955763-long-sample-duration.mp4");
   ASSERT_FALSE(buffer.IsEmpty());
@@ -901,6 +906,7 @@ TEST(MoofParser, CompositionGapBoundRaisedByLongSample)
 
 TEST(MoofParser, SampleEndsInNextMoof)
 {
+  ScopedPrefSetter pref(kFrameEndsAcrossFragmentsPref, true);
   nsTArray<uint8_t> buffer = ReadTestFile("test_case_1955763-long-frame.mp4");
   ASSERT_FALSE(buffer.IsEmpty());
   RefPtr<ByteStream> stream =
@@ -934,6 +940,7 @@ TEST(MoofParser, SampleEndsInNextMoof)
 
 TEST(MoofParser, SampleEndsInNextMoofNotForAllTracks)
 {
+  ScopedPrefSetter pref(kFrameEndsAcrossFragmentsPref, true);
   nsTArray<uint8_t> buffer = ReadTestFile("test_case_1955763-long-frame.mp4");
   ASSERT_FALSE(buffer.IsEmpty());
   RefPtr<ByteStream> stream =
@@ -964,6 +971,7 @@ TEST(MoofParser, SampleEndsInNextMoofNotForAllTracks)
 
 TEST(MoofParser, SampleEndsWithBFramesInLaterMoofs)
 {
+  ScopedPrefSetter pref(kFrameEndsAcrossFragmentsPref, true);
   nsTArray<uint8_t> buffer =
       ReadTestFile("test_case_1955763-one-frame-per-moof.mp4");
   ASSERT_FALSE(buffer.IsEmpty());
