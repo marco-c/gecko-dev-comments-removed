@@ -246,13 +246,11 @@ mozilla::ipc::IPCResult APZBridgeParent::RecvSetLongTapEnabled(
 }
 
 void APZBridgeParent::ActorDestroy(ActorDestroyReason aWhy) {
-  
-  
-  CompositorBridgeParent::WithIndirectLayerTreesLock(
-      [&](const StaticMonitorAutoLock& aProofOfLock) {
-        CompositorBridgeParent::EnsureLayerTreeStateUnderLock(mLayersId,
-                                                              aProofOfLock)
-            .mApzBridgeParent = nullptr;
+  CompositorBridgeParent::CallWithLayerTreeState(
+      mLayersId, [&](CompositorBridgeParent::LayerTreeState& aState) {
+        if (aState.mApzBridgeParent == this) {
+          aState.mApzBridgeParent = nullptr;
+        }
       });
   
   mTreeManager = nullptr;
