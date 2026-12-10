@@ -938,15 +938,22 @@ bool DrawTargetWebgl::GenerateComplexClipMask() {
   }
   
   
+  bool success = true;
   if (init && mClipBounds.Size() != mSize) {
-    mSharedContext->UploadSurface(nullptr, SurfaceFormat::A8, GetRect(),
-                                  IntPoint(), true, true);
+    success = mSharedContext->UploadSurface(nullptr, SurfaceFormat::A8,
+                                            GetRect(), IntPoint(), true, true);
     init = false;
   }
-  mSharedContext->UploadSurface(data, SurfaceFormat::A8,
-                                IntRect(IntPoint(), mClipBounds.Size()),
-                                mClipBounds.TopLeft(), init);
+  if (success) {
+    success = mSharedContext->UploadSurface(
+        data, SurfaceFormat::A8, IntRect(IntPoint(), mClipBounds.Size()),
+        mClipBounds.TopLeft(), init);
+  }
   mSharedContext->ClearLastTexture();
+  if (!success) {
+    mClipMask = nullptr;
+    return false;
+  }
   
   mSharedContext->SetClipMask(mClipMask);
   mSharedContext->SetClipRect(mClipBounds);
@@ -2730,7 +2737,7 @@ bool SharedContextWebgl::UploadSurface(DataSourceSurface* aData,
   return true;
 }
 
-void SharedContextWebgl::UploadSurfaceToHandle(
+bool SharedContextWebgl::UploadSurfaceToHandle(
     const RefPtr<DataSourceSurface>& aData, const IntPoint& aSrcOffset,
     const RefPtr<TextureHandle>& aHandle) {
   BackingTexture* backing = aHandle->GetBackingTexture();
@@ -2742,17 +2749,22 @@ void SharedContextWebgl::UploadSurfaceToHandle(
   if (!backing->IsInitialized()) {
     backing->MarkInitialized();
     InitTexParameters(tex);
-    if (aHandle->GetSize() != backing->GetSize()) {
-      UploadSurface(nullptr, backing->GetFormat(),
-                    IntRect(IntPoint(), backing->GetSize()), IntPoint(), true,
-                    true);
+    if (aHandle->GetSize() != backing->GetSize() &&
+        !UploadSurface(nullptr, backing->GetFormat(),
+                       IntRect(IntPoint(), backing->GetSize()), IntPoint(),
+                       true, true)) {
+      return false;
     }
   }
-  UploadSurface(
-      aData, aHandle->GetFormat(), IntRect(aSrcOffset, aHandle->GetSize()),
-      aHandle->GetBounds().TopLeft(), aHandle->GetSize() == backing->GetSize());
+  if (!UploadSurface(aData, aHandle->GetFormat(),
+                     IntRect(aSrcOffset, aHandle->GetSize()),
+                     aHandle->GetBounds().TopLeft(),
+                     aHandle->GetSize() == backing->GetSize())) {
+    return false;
+  }
   
   mCurrentTarget->mProfile.OnCacheMiss();
+  return true;
 }
 
 void SharedContextWebgl::BindAndInitRenderTex(const RefPtr<WebGLTexture>& aTex,
@@ -3311,10 +3323,9 @@ bool SharedContextWebgl::DrawRectAccel(
       if (handle) {
         if (aForceUpdate) {
           RefPtr<DataSourceSurface> data = underlyingSurface->GetDataSurface();
-          if (!data) {
+          if (!data || !UploadSurfaceToHandle(data, offset, handle)) {
             break;
           }
-          UploadSurfaceToHandle(data, offset, handle);
           
           mUsedTextureMemory -= handle->UsedBytes();
           handle->UpdateSize(texSize);
@@ -3351,11 +3362,9 @@ bool SharedContextWebgl::DrawRectAccel(
             mTargetHandle
                 ? mTargetHandle->GetBackingTexture()->GetWebGLTexture().get()
                 : nullptr);
-        if (!handle) {
-          MOZ_ASSERT(false);
+        if (!handle || !UploadSurfaceToHandle(data, offset, handle)) {
           break;
         }
-        UploadSurfaceToHandle(data, offset, handle);
         
         handle->SetSamplingOffset(offset);
         if (aHandle) {
@@ -3586,11 +3595,9 @@ already_AddRefed<WebGLTexture> SharedContextWebgl::GetFilterInputTexture(
     
     
     handle = AllocateTextureHandle(mCurrentTarget, format, texSize);
-    if (!handle) {
-      MOZ_ASSERT(false);
+    if (!handle || !UploadSurfaceToHandle(data, offset, handle)) {
       return nullptr;
     }
-    UploadSurfaceToHandle(data, offset, handle);
     
     handle->SetSamplingOffset(aSourceRect.TopLeft());
     if (aHandle) {
@@ -6560,9 +6567,10 @@ bool DrawTargetWebgl::FlushFromSkia() {
     if (!mSkiaLayer) {
       if (PrepareContext(false) && MarkChanged()) {
         if (RefPtr<DataSourceSurface> data = skiaSnapshot->GetDataSurface()) {
-          mSharedContext->UploadSurface(data, mFormat, GetRect(), IntPoint(),
-                                        false, false, mTex);
-          return true;
+          if (mSharedContext->UploadSurface(data, mFormat, GetRect(),
+                                            IntPoint(), false, false, mTex)) {
+            return true;
+          }
         }
       }
       
@@ -6766,10 +6774,11 @@ already_AddRefed<SourceSurface> SharedContextWebgl::ImportSurfaceDescriptor(
   if (!backing->IsInitialized()) {
     backing->MarkInitialized();
     InitTexParameters(tex);
-    if (handle->GetSize() != backing->GetSize()) {
-      UploadSurface(nullptr, backing->GetFormat(),
-                    IntRect(IntPoint(), backing->GetSize()), IntPoint(), true,
-                    true);
+    if (handle->GetSize() != backing->GetSize() &&
+        !UploadSurface(nullptr, backing->GetFormat(),
+                       IntRect(IntPoint(), backing->GetSize()), IntPoint(),
+                       true, true)) {
+      return nullptr;
     }
   }
 

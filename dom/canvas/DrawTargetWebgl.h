@@ -376,7 +376,7 @@ class SharedContextWebgl : public mozilla::RefCounted<SharedContextWebgl>,
                      const IntRect& aSrcRect, const IntPoint& aDstOffset,
                      bool aInit, bool aZero = false,
                      const RefPtr<WebGLTexture>& aTex = nullptr);
-  void UploadSurfaceToHandle(const RefPtr<DataSourceSurface>& aData,
+  bool UploadSurfaceToHandle(const RefPtr<DataSourceSurface>& aData,
                              const IntPoint& aSrcOffset,
                              const RefPtr<TextureHandle>& aHandle);
   void BindAndInitRenderTex(const RefPtr<WebGLTexture>& aTex,
@@ -608,11 +608,14 @@ class DrawTargetWebgl : public DrawTarget, public SupportsWeakPtr {
   DrawTargetWebgl();
   ~DrawTargetWebgl();
 
-  static bool CanCreate(const IntSize& aSize, SurfaceFormat aFormat);
+  
+  
+  static bool CanCreate(const IntSize& aSize, SurfaceFormat aFormat,
+                        bool aPreferAcceleration = false);
   static already_AddRefed<DrawTargetWebgl> Create(
       const IntSize& aSize, SurfaceFormat aFormat,
       const RefPtr<SharedContextWebgl>& aSharedContext,
-      const dom::ContentParentId& aContentId);
+      const dom::ContentParentId& aContentId, bool aPreferAcceleration = false);
 
   bool Init(const IntSize& aSize, SurfaceFormat aFormat,
             const RefPtr<SharedContextWebgl>& aSharedContext,
