@@ -18,9 +18,6 @@ add_setup(async function () {
       
       
       ["browser.newtab.preload", false],
-      
-      
-      ["browser.newtabpage.activity-stream.nova.enabled", true],
     ],
   });
   BrowserTestUtils.removePreloadedBrowser(gBrowser);

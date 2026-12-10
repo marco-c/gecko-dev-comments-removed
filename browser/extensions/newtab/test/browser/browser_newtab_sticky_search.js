@@ -31,7 +31,6 @@ test_newtab({
     });
 
     await pushPrefs(
-      ["browser.newtabpage.activity-stream.nova.enabled", true],
       ["browser.newtabpage.activity-stream.showSearch", true],
       ["browser.newtabpage.activity-stream.feeds.topsites", true],
       ["browser.newtabpage.activity-stream.feeds.system.topstories", true],
