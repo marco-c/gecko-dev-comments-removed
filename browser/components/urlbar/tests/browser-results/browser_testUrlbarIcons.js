@@ -180,10 +180,18 @@ add_task(async function test_icon_updates() {
   EventUtils.synthesizeKey("KEY_Backspace");
   await UrlbarTestUtils.promiseSearchComplete(window);
   EventUtils.sendString("m");
+  await UrlbarTestUtils.promiseSearchComplete(window);
 
-  await TestUtils.waitForCondition(
-    () => getSwitcherIconUrl(window) == UrlbarShared.ICON.GLOBE,
-    "Icon switches back to globe when user has typed"
+  
+  
+  Assert.equal(
+    window.gURLBar.view.getResultAtIndex(0)?.type,
+    UrlbarShared.RESULT_TYPE.SEARCH,
+    "The heuristic is a search after the user has typed"
+  );
+  Assert.ok(
+    await UrlbarTestUtils.searchModeSwitcherIconIs(window, DEFAULT_ENGINE_ICON),
+    "Icon stays the engine icon when the user has typed"
   );
 
   await UrlbarTestUtils.exitSearchMode(window, { backspace: true });
@@ -192,17 +200,13 @@ add_task(async function test_icon_updates() {
 });
 
 add_task(async function test_superseded_icon_update_does_not_paint() {
-  let tabsMode = UrlbarShared.LOCAL_SEARCH_MODES.find(
-    m => m.source == UrlbarShared.RESULT_SOURCE.TABS
-  );
+  let engine = SearchService.visibleEngines[1];
+  let engineIcon = await engine.getIconURL();
 
-  gURLBar.searchMode = {
-    source: UrlbarShared.RESULT_SOURCE.TABS,
-    entry: "other",
-  };
+  gURLBar.searchMode = { engineName: engine.name };
   await TestUtils.waitForCondition(
-    () => getSwitcherIconUrl(window) == tabsMode.icon,
-    "The local search mode's icon is shown while the mode is active"
+    () => getSwitcherIconUrl(window) == engineIcon,
+    "The engine's icon is shown while its search mode is active"
   );
 
   
@@ -219,15 +223,15 @@ add_task(async function test_superseded_icon_update_does_not_paint() {
 
   gURLBar.searchMode = null;
   await TestUtils.waitForCondition(
-    () => getSwitcherIconUrl(window) != tabsMode.icon,
-    "The icon leaves the local search mode with it"
+    () => getSwitcherIconUrl(window) != engineIcon,
+    "The icon leaves the engine's search mode with it"
   );
 
   release();
   await superseded;
   Assert.notEqual(
     getSwitcherIconUrl(window),
-    tabsMode.icon,
-    "The superseded lookup did not paint the local search mode's icon again"
+    engineIcon,
+    "The superseded lookup did not paint the engine's icon again"
   );
 });
