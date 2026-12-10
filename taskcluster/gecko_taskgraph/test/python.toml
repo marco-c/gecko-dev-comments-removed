@@ -47,6 +47,8 @@ subsuite = "taskgraph"
 
 ["test_transforms_perftest.py"]
 
+["test_transforms_raptor.py"]
+
 ["test_transforms_raptor_ab.py"]
 
 ["test_transforms_repackage_partner.py"]
@@ -66,6 +68,8 @@ subsuite = "taskgraph"
 ["test_util_chunking.py"]
 
 ["test_util_partials.py"]
+
+["test_util_partners.py"]
 
 ["test_util_runnable_jobs.py"]
 
