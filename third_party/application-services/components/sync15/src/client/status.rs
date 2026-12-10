@@ -2,6 +2,7 @@
 
 
 
+use crate::AccountEngineChoices;
 use crate::error::{Error, ErrorResponse};
 use crate::telemetry::SyncTelemetryPing;
 use std::collections::HashMap;
@@ -69,6 +70,10 @@ pub struct SyncResult {
 
     
     pub declined: Option<Vec<String>>,
+
+    
+    
+    pub account_engine_choices: Option<AccountEngineChoices>,
 
     
     pub result: Result<(), Error>,

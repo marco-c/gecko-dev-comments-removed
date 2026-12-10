@@ -129,13 +129,28 @@ impl FirefoxAccount {
     
     
     pub fn check_authorization_status(&mut self) -> AuthorizationStatus {
-        self.with_network_retry("check_authorization_status", |s| {
-            s._check_authorization_status()
-        })
-        
-        
-        
-        .unwrap_or(AuthorizationStatus::Unknown)
+        match self.with_network_retry(
+            "check_authorization_status",
+            Self::_check_authorization_status,
+        ) {
+            
+            
+            
+            Err(_) => AuthorizationStatus::Unknown,
+            Ok(AuthorizationStatus::Invalid) => {
+                
+                match self
+                    .with_network_retry("check_authorization_status", Self::_check_account_exists)
+                {
+                    Ok(false) => AuthorizationStatus::Deleted,
+                    
+                    
+                    
+                    _ => AuthorizationStatus::Invalid,
+                }
+            }
+            Ok(status) => status,
+        }
     }
 
     fn _check_authorization_status(&mut self) -> Result<AuthorizationStatus> {
@@ -155,6 +170,18 @@ impl FirefoxAccount {
         } else {
             Ok(AuthorizationStatus::Invalid)
         }
+    }
+
+    fn _check_account_exists(&mut self) -> Result<bool> {
+        let Some(profile) = self.state.last_seen_profile() else {
+            
+            
+            return Ok(true);
+        };
+        Ok(self
+            .client
+            .account_status(self.state.config(), &profile.response.uid)?
+            .exists)
     }
 
     

@@ -212,17 +212,7 @@ pub(crate) enum CliCommand {
     Open {
         #[command(flatten)]
         open: OpenArgs,
-
-        
-        
-        
-        #[arg(long, default_value = "false")]
-        no_clobber: bool,
     },
-
-    
-    #[cfg(feature = "server")]
-    StartServer,
 
     
     ResetApp,
@@ -308,44 +298,8 @@ pub(crate) struct ManifestArgs {
 #[derive(Args, Clone, Debug, Default)]
 pub(crate) struct OpenArgs {
     
-    #[arg(long, value_name = "DEEPLINK")]
-    pub(crate) deeplink: Option<String>,
-
-    
     #[arg(long, default_value = "false")]
     pub(crate) reset_app: bool,
-
-    
-    
-    
-    
-    
-    #[arg(long, default_value = "false")]
-    pub(crate) pbcopy: bool,
-
-    
-    
-    
-    
-    
-    #[arg(long, default_value = "false")]
-    pub(crate) pbpaste: bool,
-
-    
-    
-    
-    
-    
-    
-    
-    #[arg(last = true, value_name = "PASSTHROUGH_ARGS")]
-    pub(crate) passthrough: Vec<String>,
-
-    
-    
-    
-    #[arg(long = "legacy-open")]
-    pub(crate) legacy_open_mode: bool,
 
     
     

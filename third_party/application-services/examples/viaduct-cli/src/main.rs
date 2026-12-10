@@ -2,7 +2,7 @@
 
 
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use url::Url;
 #[cfg(feature = "ohttp")]
 use viaduct::{configure_ohttp_channel, OhttpConfig};
@@ -17,7 +17,15 @@ struct Cli {
 
     
     #[arg(short, long)]
-    timeout: Option<u64>,
+    timeout: Option<u32>,
+
+    
+    #[arg(long)]
+    redirect_limit: Option<u32>,
+
+    
+    #[arg(long)]
+    proxy: Option<String>,
 
     #[command(subcommand)]
     command: Commands,
@@ -28,8 +36,8 @@ enum Commands {
     
     Request {
         
-        #[arg(short, long)]
-        post: bool,
+        #[arg(short, long = "type")]
+        type_: Option<RequestType>,
     },
     
     #[cfg(feature = "ohttp")]
@@ -54,6 +62,14 @@ enum Commands {
     },
 }
 
+#[derive(Debug, Default, Clone, ValueEnum)]
+enum RequestType {
+    #[default]
+    Get,
+    Post,
+    Redirect,
+}
+
 fn main() -> Result<()> {
     let cli = Cli::parse();
 
@@ -67,18 +83,21 @@ fn main() -> Result<()> {
     println!("{cli:?}");
 
     match cli.command {
-        Commands::Request { post } => {
-            let req = if post {
-                make_post_request()?
-            } else {
-                make_request()?
+        Commands::Request { type_ } => {
+            let req = match type_.unwrap_or_default() {
+                RequestType::Get => make_request()?,
+                RequestType::Redirect => make_redirect_request()?,
+                RequestType::Post => make_post_request()?,
             };
 
-            viaduct_hyper::viaduct_init_backend_hyper();
-            let settings = ClientSettings {
-                timeout: cli.timeout.unwrap_or(0) as u32,
-                ..ClientSettings::default()
-            };
+            init_backend(cli.proxy)?;
+            let mut settings = ClientSettings::default();
+            if let Some(timeout) = cli.timeout {
+                settings.timeout = timeout;
+            }
+            if let Some(redirect_limit) = cli.redirect_limit {
+                settings.redirect_limit = redirect_limit;
+            }
             let client = Client::new(settings);
             print_response(client.send_sync(req));
         }
@@ -88,7 +107,7 @@ fn main() -> Result<()> {
             gateway_host,
             channel,
         } => {
-            return run_ohttp_example(relay_url, gateway_host, channel);
+            return run_ohttp_example(cli.proxy, relay_url, gateway_host, channel);
         }
     }
 
@@ -96,10 +115,15 @@ fn main() -> Result<()> {
 }
 
 #[cfg(feature = "ohttp")]
-fn run_ohttp_example(relay_url: String, gateway_host: String, channel: String) -> Result<()> {
+fn run_ohttp_example(
+    proxy: Option<String>,
+    relay_url: String,
+    gateway_host: String,
+    channel: String,
+) -> Result<()> {
     
     println!("Initializing viaduct backend...");
-    viaduct_hyper::viaduct_init_backend_hyper();
+    init_backend(proxy)?;
     println!("Backend initialized successfully");
 
     
@@ -132,9 +156,28 @@ fn run_ohttp_example(relay_url: String, gateway_host: String, channel: String) -
     Ok(())
 }
 
+fn init_backend(proxy: Option<String>) -> Result<()> {
+    match proxy {
+        Some(proxy_url) => viaduct_backend_rust::viaduct_init_backend_rust_with_proxy(proxy_url),
+        None => {
+            viaduct_backend_rust::viaduct_init_backend_rust();
+            Ok(())
+        }
+    }
+}
+
 fn make_request() -> Result<Request> {
     let url = Url::parse("https://httpbun.com/anything")?;
     let mut req = Request::new(Method::Get, url);
+    req = req.header(header_names::USER_AGENT, "viaduct-cli")?;
+    Ok(req)
+}
+
+fn make_redirect_request() -> Result<Request> {
+    let url1 = Url::parse("https://httpbun.com/anything")?;
+    let url2 = Url::parse_with_params("https://httpbun.com/redirect", &[("url", url1)])?;
+    let url3 = Url::parse_with_params("https://httpbun.com/redirect", &[("url", url2)])?;
+    let mut req = Request::new(Method::Get, url3);
     req = req.header(header_names::USER_AGENT, "viaduct-cli")?;
     Ok(req)
 }

@@ -119,6 +119,8 @@ pub enum AuthorizationStatus {
     Valid,
     Invalid,
     
+    Deleted,
+    
     Unknown,
 }
 

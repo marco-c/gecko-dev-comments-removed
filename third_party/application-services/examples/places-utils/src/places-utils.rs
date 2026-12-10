@@ -5,7 +5,7 @@
 #![warn(rust_2018_idioms)]
 
 use clap::{Parser, Subcommand};
-use cli_support::fxa_creds::{get_default_fxa_config, CliFxa, SYNC_SCOPE};
+use cli_support::fxa_creds::{get_default_fxa_config, CliFxa, CREDENTIALS_FILENAME, SYNC_SCOPE};
 use interrupt_support::Interruptee;
 use places::storage::bookmarks::{
     json_tree::{
@@ -233,7 +233,7 @@ fn sync(
     nsyncs: u32,
     wait: u64,
 ) -> Result<()> {
-    viaduct_hyper::viaduct_init_backend_hyper();
+    viaduct_backend_rust::viaduct_init_backend_rust();
 
     let mut cli = CliFxa::new(get_default_fxa_config(), Some(&cred_file))?;
     cli.ensure_logged_in(&[SYNC_SCOPE])?;
@@ -363,7 +363,7 @@ enum Command {
         engines: Vec<String>,
 
         
-        #[arg(name = "credentials", long, default_value = "./credentials.json")]
+        #[arg(name = "credentials", long, default_value = CREDENTIALS_FILENAME)]
         credential_file: String,
 
         

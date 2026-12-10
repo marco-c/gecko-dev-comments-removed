@@ -5,7 +5,7 @@
 #![warn(rust_2018_idioms)]
 
 use clap::Parser;
-use cli_support::fxa_creds::{get_default_fxa_config, CliFxa, SYNC_SCOPE};
+use cli_support::fxa_creds::{get_default_fxa_config, CliFxa, CREDENTIALS_FILENAME, SYNC_SCOPE};
 use cli_support::prompt::{prompt_char, prompt_string};
 use interrupt_support::NeverInterrupts;
 use std::path::Path;
@@ -26,7 +26,7 @@ pub struct Opts {
         value_name = "CREDENTIAL_JSON",
         long = "credentials",
         short = 'c',
-        default_value = "./credentials.json"
+        default_value = CREDENTIALS_FILENAME
     )]
     
     pub creds_file: String,
@@ -95,7 +95,7 @@ fn do_sync(
 
 fn main() -> Result<()> {
     nss_as::ensure_initialized();
-    viaduct_hyper::viaduct_init_backend_hyper();
+    viaduct_backend_rust::viaduct_init_backend_rust();
     cli_support::init_logging();
     let opts = Opts::parse();
 

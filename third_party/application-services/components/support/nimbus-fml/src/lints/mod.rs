@@ -90,6 +90,7 @@ impl Linter for LintLints {
 
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(PartialEq))]
 pub struct LintInfo {
     
     pub name: &'static str,
@@ -119,6 +120,7 @@ pub fn find_lint(name: &str) -> Option<&'static LintInfo> {
 
 
 #[derive(Debug, Clone)]
+#[cfg_attr(test, derive(PartialEq))]
 pub(crate) struct Location {
     
     subject: String,
@@ -154,10 +156,12 @@ impl Location {
 
 
 #[derive(Debug, Clone)]
+#[cfg_attr(test, derive(PartialEq))]
 pub(crate) struct UnreportedIssue {
     lint: &'static LintInfo,
     location: Location,
     message: String,
+    suppressed: bool,
 }
 
 impl UnreportedIssue {
@@ -170,11 +174,18 @@ impl UnreportedIssue {
             lint,
             location,
             message: message.into(),
+            suppressed: false,
         }
+    }
+
+    pub(crate) fn suppressed(mut self, value: bool) -> Self {
+        self.suppressed = value;
+        self
     }
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(PartialEq))]
 pub struct Issue {
     pub lint: &'static str,
 
@@ -245,13 +256,14 @@ impl LintReport {
             self.report_issues(unreported, &allowed_lints, module.as_deref());
         }
 
-        let allowed_lints = HashSet::new();
-
         for object in fm.iter_object_defs() {
             let mut unreported = Vec::new();
             for linter in LINTERS {
                 linter.lint_object(object, &mut unreported);
             }
+
+            let allowed_lints: HashSet<&str> = object.no_lint.iter().map(String::as_str).collect();
+
             self.report_issues(unreported, &allowed_lints, module.as_deref());
         }
 
@@ -260,6 +272,10 @@ impl LintReport {
             for linter in LINTERS {
                 linter.lint_enum(enum_def, &mut unreported);
             }
+
+            let allowed_lints: HashSet<&str> =
+                enum_def.no_lint.iter().map(String::as_str).collect();
+
             self.report_issues(unreported, &allowed_lints, module.as_deref());
         }
 
@@ -268,7 +284,7 @@ impl LintReport {
             linter.lint_manifest(fm, &mut unreported);
         }
 
-        self.report_issues(unreported, &allowed_lints, module.as_deref());
+        self.report_issues(unreported, &HashSet::new(), module.as_deref());
     }
 
     fn report_issues(
@@ -280,7 +296,7 @@ impl LintReport {
         for issue in unreported {
             let name = issue.lint.name;
 
-            if allowed_lints.contains(name) {
+            if issue.suppressed || allowed_lints.contains(name) {
                 self.suppressed += 1;
                 continue;
             }
@@ -375,9 +391,11 @@ pub(crate) fn enum_variant_path(enum_def: &EnumDef, variant: &str) -> Location {
 
 #[cfg(test)]
 mod unit_tests {
-    use super::*;
-    use crate::intermediate_representation::{FeatureDef, PropDef, TypeRef};
     use serde_json::json;
+
+    use super::*;
+    use crate::frontend::FeatureMetadata;
+    use crate::intermediate_representation::{FeatureDef, PropDef, TypeRef};
 
     #[test]
     fn test_lint_names_are_unique_and_well_formed() {
@@ -451,8 +469,7 @@ mod unit_tests {
         let mut suppressed = empty_feature("suppressed");
         suppressed.metadata.no_lint = vec!["NO_VARIABLES".to_string()];
 
-        let mut fm = FeatureManifest::default();
-        fm.add_feature(suppressed);
+        let fm = FeatureManifest::default().with_feature(suppressed);
 
         let report = lint_manifest(&fm);
         assert_eq!(report.suppressed, 1);
@@ -460,8 +477,7 @@ mod unit_tests {
 
     #[test]
     fn test_issues_are_reported_once_per_lint() {
-        let mut fm = FeatureManifest::default();
-        fm.add_feature(empty_feature("my-feature"));
+        let fm = FeatureManifest::default().with_feature(empty_feature("my-feature"));
 
         let report = lint_manifest(&fm);
         let mut lints: Vec<_> = report.issues.iter().map(|f| f.lint).collect();
@@ -479,9 +495,9 @@ mod unit_tests {
         let mut suppressed = empty_feature("suppressed");
         suppressed.metadata.no_lint = vec!["NO_VARIABLES".to_string()];
 
-        let mut fm = FeatureManifest::default();
-        fm.add_feature(suppressed);
-        fm.add_feature(empty_feature("not-suppressed"));
+        let fm = FeatureManifest::default()
+            .with_feature(suppressed)
+            .with_feature(empty_feature("not-suppressed"));
 
         let report = lint_manifest(&fm);
         let features: Vec<_> = report
@@ -498,8 +514,7 @@ mod unit_tests {
         let mut feature = empty_feature("my-feature");
         feature.metadata.no_lint = vec!["NOT_A_LINT".to_string()];
 
-        let mut fm = FeatureManifest::default();
-        fm.add_feature(feature);
+        let fm = FeatureManifest::default().with_feature(feature);
 
         let report = lint_manifest(&fm);
         assert!(
@@ -532,11 +547,74 @@ mod unit_tests {
             false,
         );
         feature.metadata.contacts = vec!["email@example.com".into()];
-        let mut fm = FeatureManifest::default();
-        fm.add_feature(feature);
+        let fm = FeatureManifest::default().with_feature(feature);
 
         
         let report = lint_manifest(&fm);
         assert!(report.is_empty(), "unexpected issues: {:?}", report.issues);
+    }
+
+    #[test]
+    fn test_suppress_enum_lints() {
+        let fm = FeatureManifest {
+            enum_defs: EnumDef::into_map(&[EnumDef::new("Enum", &["foo"])
+                .with_suppressed_lints(&["TERSE_DESCRIPTION", "TRIVIAL_ENUM"])]),
+            ..Default::default()
+        }
+        .with_feature(FeatureDef {
+            name: "feature".into(),
+            metadata: FeatureMetadata {
+                description: "lorem ipsum dolor sit amet".into(),
+                contacts: vec!["user@example.com".into()],
+                ..Default::default()
+            },
+            props: vec![PropDef::with_doc(
+                "enum",
+                "lorem ipsum dolor sit amet",
+                &TypeRef::Enum("Enum".into()),
+                &json!(null),
+            )],
+            ..Default::default()
+        });
+
+        let report = lint_manifest(&fm);
+        assert!(report.is_empty(), "unexpected issues: {:?}", report.issues);
+        assert_eq!(report.suppressed, 2, "enum lints suppressed");
+    }
+
+    #[test]
+    fn test_suppress_object_lints() {
+        let fm = FeatureManifest {
+            obj_defs: ObjectDef::into_map(&[ObjectDef::new(
+                "Object",
+                &[
+                    PropDef::with_doc("object-foo", "object-foo", &TypeRef::String, &json!(null)),
+                    PropDef::with_doc("object-bar", "object-bar", &TypeRef::String, &json!(null)),
+                ],
+            )
+            .with_suppressed_lints(&["TERSE_DESCRIPTION"])]),
+            ..Default::default()
+        }
+        .with_feature(FeatureDef {
+            name: "feature".into(),
+            metadata: FeatureMetadata {
+                description: "lorem ipsum dolor sit amet".into(),
+                contacts: vec!["user@example.com".into()],
+                ..Default::default()
+            },
+            props: vec![PropDef::with_doc(
+                "object",
+                "lorem ipsum dolor sit amet",
+                &TypeRef::Object("Object".into()),
+                &json!(null),
+            )],
+            ..Default::default()
+        });
+
+        let report = lint_manifest(&fm);
+        assert!(report.is_empty(), "unexpected issues: {:?}", report.issues);
+
+        
+        assert_eq!(report.suppressed, 3, "object lints suppressed");
     }
 }

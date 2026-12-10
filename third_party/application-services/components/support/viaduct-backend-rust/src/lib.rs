@@ -10,7 +10,11 @@
 
 
 
-use std::{sync::Arc, time::Duration};
+use parking_lot::RwLock;
+use std::{
+    sync::{Arc, OnceLock},
+    time::Duration,
+};
 
 use error_support::info;
 use reqwest::redirect::Policy;
@@ -18,8 +22,13 @@ use viaduct::{MapBackendError, ViaductError};
 
 struct Backend {
     runtime: tokio::runtime::Runtime,
-    client: reqwest::Client,
+    
+    
+    client: RwLock<reqwest::Client>,
 }
+
+
+static BACKEND: OnceLock<Arc<Backend>> = OnceLock::new();
 
 
 
@@ -28,20 +37,104 @@ struct Backend {
 #[uniffi::export]
 pub fn viaduct_init_backend_rust() {
     info!("initializing Rust backend");
+    let backend = Backend::new(None).unwrap_or_else(|e| panic!("failed to build backend: {e}"));
+    register_backend(backend);
+}
+
+
+
+
+
+
+
+
+
+
+#[uniffi::export]
+pub fn viaduct_init_backend_rust_with_proxy(proxy_url: String) -> viaduct::Result<()> {
+    info!("initializing Rust backend with proxy");
+    let backend = Backend::new(Some(&proxy_url))?;
+    register_backend(backend);
+    Ok(())
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#[uniffi::export]
+pub fn viaduct_backend_rust_set_proxy(proxy_url: Option<String>) -> viaduct::Result<()> {
+    let backend = BACKEND
+        .get()
+        .ok_or(viaduct::ViaductError::BackendNotInitialized)?;
+    info!(
+        "updating Rust backend proxy (enabled: {})",
+        proxy_url.is_some()
+    );
+    backend.set_proxy(proxy_url.as_deref())
+}
+
+fn register_backend(backend: Backend) {
+    let backend = Arc::new(backend);
     
-    let backend = Backend {
-        runtime: tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(1)
-            .enable_all()
-            .build()
-            .unwrap(),
-        client: reqwest::Client::builder()
+    let _ = BACKEND.set(backend.clone());
+    viaduct::init_backend(backend);
+}
+
+fn build_client(proxy_url: Option<&str>) -> viaduct::Result<reqwest::Client> {
+    let mut builder = reqwest::Client::builder()
+        
+        .redirect(Policy::none());
+    if let Some(proxy_url) = proxy_url {
+        let proxy = reqwest::Proxy::all(proxy_url).map_err(|e| {
+            viaduct::ViaductError::new_backend_error(format!("invalid proxy URL: {e}"))
+        })?;
+        builder = builder.proxy(proxy);
+    }
+    builder.build().map_backend_error()
+}
+
+impl Backend {
+    fn new(proxy_url: Option<&str>) -> viaduct::Result<Self> {
+        Ok(Self {
             
-            .redirect(Policy::none())
-            .build()
-            .unwrap_or_else(|_| panic!("failed to build reqwest client")),
-    };
-    viaduct::init_backend(Arc::new(backend));
+            runtime: tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .enable_all()
+                .build()
+                .map_backend_error()?,
+            client: RwLock::new(build_client(proxy_url)?),
+        })
+    }
+
+    fn set_proxy(&self, proxy_url: Option<&str>) -> viaduct::Result<()> {
+        
+        let client = build_client(proxy_url)?;
+        *self.client.write() = client;
+        Ok(())
+    }
+
+    fn client(&self) -> reqwest::Client {
+        self.client.read().clone()
+    }
 }
 
 #[async_trait::async_trait]
@@ -51,7 +144,7 @@ impl viaduct::Backend for Backend {
         request: viaduct::Request,
         settings: viaduct::ClientSettings,
     ) -> viaduct::Result<viaduct::Response> {
-        let client = self.client.clone();
+        let client = self.client();
         let join_handle = self
             .runtime
             .spawn(async move { send_request(&client, request, &settings).await });
@@ -199,6 +292,87 @@ fn map_network_error(e: reqwest::Error) -> ViaductError {
         ViaductError::NetworkError(e.to_string())
     } else {
         ViaductError::BackendError(e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    use std::thread;
+
+    
+    
+
+    
+    
+    
+    fn start_fake_proxy() -> (String, thread::JoinHandle<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut request_line = String::new();
+            reader.read_line(&mut request_line).unwrap();
+            
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if line == "\r\n" || line.is_empty() {
+                    break;
+                }
+            }
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            )
+            .unwrap();
+            request_line.trim_end().to_string()
+        });
+        (format!("http://{addr}"), handle)
+    }
+
+    fn send(backend: &Backend, url: &str) -> viaduct::Result<viaduct::Response> {
+        let request = viaduct::Request::get(url::Url::parse(url).unwrap());
+        let settings = viaduct::ClientSettings {
+            timeout: 5_000,
+            ..Default::default()
+        };
+        backend
+            .runtime
+            .block_on(send_request(&backend.client(), request, &settings))
+    }
+
+    #[test]
+    fn test_set_proxy_updates_client() {
+        
+        let backend = Backend::new(None).unwrap();
+        assert!(send(&backend, "http://example.invalid/").is_err());
+
+        
+        let (proxy_url, proxy) = start_fake_proxy();
+        backend.set_proxy(Some(&proxy_url)).unwrap();
+        send(&backend, "http://example.invalid/on").unwrap();
+        assert_eq!(
+            proxy.join().unwrap(),
+            "GET http://example.invalid/on HTTP/1.1"
+        );
+
+        
+        let (proxy_url, proxy) = start_fake_proxy();
+        backend.set_proxy(Some(&proxy_url)).unwrap();
+        assert!(backend.set_proxy(Some("http://[::1")).is_err());
+        send(&backend, "http://example.invalid/still-on").unwrap();
+        assert_eq!(
+            proxy.join().unwrap(),
+            "GET http://example.invalid/still-on HTTP/1.1"
+        );
+
+        
+        backend.set_proxy(None).unwrap();
+        assert!(send(&backend, "http://example.invalid/off").is_err());
     }
 }
 

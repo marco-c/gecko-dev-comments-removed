@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::time::SystemTime;
-use sync15::{DeviceType, EngineChoicesModel};
+use sync15::{AccountEngineChoices, DeviceType, EngineChoicesModel};
 
 #[derive(Debug, uniffi::Record)]
 pub struct SyncParams {
@@ -14,6 +14,16 @@ pub struct SyncParams {
     pub engines: SyncEngineSelection,
     
     pub engine_choices_model: EngineChoicesModel,
+    
+    
+    
+    
+    
+    
+    
+    
+    #[uniffi(default)]
+    pub enabled_engines: Option<Vec<String>>,
     
     
     pub local_encryption_keys: HashMap<String, String>,
@@ -60,10 +70,6 @@ pub struct DeviceSettings {
     pub fxa_device_id: String,
     pub name: String,
     pub kind: DeviceType,
-    
-    
-    #[uniffi(default)]
-    pub enabled_engines: Vec<String>,
 }
 
 #[derive(Debug, uniffi::Record)]
@@ -87,6 +93,14 @@ pub struct SyncResult {
     
     
     pub declined: Option<Vec<String>>,
+    
+    
+    
+    
+    
+    
+    
+    pub account_engine_choices: Option<AccountEngineChoices>,
     
     pub next_sync_allowed_at: Option<SystemTime>,
     

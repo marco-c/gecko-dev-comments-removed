@@ -25,8 +25,8 @@ impl Store {
 
 
 
-sync15::uniffi_bridged_engine!(AddressesBridgedEngine);
-sync15::uniffi_bridged_engine!(CreditCardsBridgedEngine);
+sync15::uniffi_bridged_engine!(AddressesBridgedEngine, crate::AutofillApiError);
+sync15::uniffi_bridged_engine!(CreditCardsBridgedEngine, crate::AutofillApiError);
 
 #[cfg(test)]
 mod tests {
@@ -219,6 +219,7 @@ mod tests {
                 cc_name: "Local Person".to_string(),
                 cc_number: "4111111111111111".to_string(),
                 cc_cvv: Some("123".to_string()),
+                cc_label: None,
                 cc_exp_month: 1,
                 cc_exp_year: 2030,
                 cc_type: "visa".to_string(),

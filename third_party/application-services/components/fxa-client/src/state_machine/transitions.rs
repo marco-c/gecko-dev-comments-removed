@@ -160,6 +160,9 @@ pub fn transition(
                 AuthorizationStatus::Invalid => S::AuthIssues,
                 
                 
+                AuthorizationStatus::Deleted => S::Disconnected,
+                
+                
                 
                 AuthorizationStatus::Unknown => S::Connected,
             })
