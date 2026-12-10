@@ -6,6 +6,7 @@
 
 
 import errno
+import gc
 import hashlib
 import logging
 import multiprocessing
@@ -93,6 +94,10 @@ class WebIDLPool:
 
     @staticmethod
     def _init_pickled(state):
+        
+        
+        
+        gc.disable()
         WebIDLPool._init(pickle.loads(state))
 
     @staticmethod
