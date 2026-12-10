@@ -86,6 +86,9 @@ interface FeatureSettingsHelper {
     /** Enable or disable the tab strip (the "Show tab bar" customization). */
     var isTabStripEnabled: Boolean
 
+    /** Enable or disable the tab groups strip. */
+    var isTabGroupsStripEnabled: Boolean
+
     /** Whether the Native Share Sheet feature is enabled. */
     var nativeShareSheetEnabled: Boolean
 
@@ -94,9 +97,6 @@ interface FeatureSettingsHelper {
 
     /** Whether trending and recent searches are shown on the Homepage search. */
     var isHomepageTrendingRecentSearchEnabled: Boolean
-
-    /** Whether Homepage Customization, e.g. the homepage search position setting, is enabled. */
-    var isHomepageCustomizationEnabled: Boolean
 
     /** Whether the Collections to Tab Groups migration runs. */
     var isCollectionsToTabGroupsMigrationEnabled: Boolean
