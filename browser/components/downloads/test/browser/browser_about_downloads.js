@@ -34,8 +34,8 @@ add_task(async function test_about_downloads() {
         
         
         ok(
-          /^dm-ui-test(-\d+)?.file$/.test(desc.value),
-          `Label '${desc.value}' should match 'dm-ui-test.file'`
+          /^dm-ui-test(-\d+)?.file$/.test(desc.textContent),
+          `Label '${desc.textContent}' should match 'dm-ui-test.file'`
         );
       }
       ok(box.firstChild.selected, "First item should be selected.");
