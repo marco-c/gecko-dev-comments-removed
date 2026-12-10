@@ -255,16 +255,6 @@ impl ColorDepth {
             ColorDepth::Color16 => 16,
         }
     }
-    
-    
-    pub fn rescaling_factor(self) -> f32 {
-        match self {
-            ColorDepth::Color8 => 1.0,
-            ColorDepth::Color10 => 64.0,
-            ColorDepth::Color12 => 16.0,
-            ColorDepth::Color16 => 1.0,
-        }
-    }
 }
 
 bitflags! {
@@ -280,6 +270,9 @@ bitflags! {
         ///
         /// See https://github.com/servo/webrender/pull/2555/
         const ALLOW_MIPMAPS = 2;
+        /// The image originates from DRM video and should preferentially use
+        /// external composition. This does not imply hardware-protected storage.
+        const IS_DRM_SOURCE = 4;
     }
 }
 
@@ -334,16 +327,13 @@ impl ImageDescriptor {
     }
 
     
-    pub fn full_rect(&self) -> DeviceIntRect {
-        DeviceIntRect::from_origin_and_size(
-            DeviceIntPoint::zero(),
-            self.size,
-        )
+    pub fn is_opaque(&self) -> bool {
+        self.flags.contains(ImageDescriptorFlags::IS_OPAQUE)
     }
 
     
-    pub fn is_opaque(&self) -> bool {
-        self.flags.contains(ImageDescriptorFlags::IS_OPAQUE)
+    pub fn is_drm_source(&self) -> bool {
+        self.flags.contains(ImageDescriptorFlags::IS_DRM_SOURCE)
     }
 
     
@@ -385,10 +375,6 @@ impl ImageData {
         ImageData::Raw(Arc::new(bytes))
     }
 
-    
-    pub fn new_shared(bytes: Arc<Vec<u8>>) -> Self {
-        ImageData::Raw(bytes)
-    }
 }
 
 

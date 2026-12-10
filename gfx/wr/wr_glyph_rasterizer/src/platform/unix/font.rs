@@ -17,7 +17,7 @@ use freetype::freetype::{FT_Library, FT_Outline_Get_CBox, FT_Set_Char_Size, FT_S
 use freetype::freetype::{FT_Fixed, FT_Matrix, FT_Set_Transform, FT_String, FT_ULong, FT_Vector};
 use freetype::freetype::{FT_Err_Unimplemented_Feature, FT_MulFix, FT_Outline_Embolden};
 use freetype::freetype::{FT_LOAD_COLOR, FT_LOAD_DEFAULT, FT_LOAD_FORCE_AUTOHINT};
-use freetype::freetype::{FT_LOAD_IGNORE_GLOBAL_ADVANCE_WIDTH, FT_LOAD_NO_AUTOHINT};
+use freetype::freetype::FT_LOAD_IGNORE_GLOBAL_ADVANCE_WIDTH;
 use freetype::freetype::{FT_LOAD_NO_BITMAP, FT_LOAD_NO_HINTING};
 use freetype::freetype::{FT_FACE_FLAG_SCALABLE, FT_FACE_FLAG_FIXED_SIZES};
 use freetype::freetype::FT_FACE_FLAG_MULTIPLE_MASTERS;
@@ -397,8 +397,12 @@ impl FontContext {
         if !self.fonts.contains_key(font_key) {
             let len = bytes.len();
             match FONT_CACHE.lock().unwrap().add_font(FontTemplate::Raw(bytes, index)) {
-                Ok(font) => self.fonts.insert(*font_key, font),
-                Err(result) => panic!("adding raw font failed: {} bytes, err={:?}", len, result),
+                Ok(font) => {
+                    self.fonts.insert(*font_key, font);
+                }
+                Err(result) => {
+                    error!("adding raw font failed: {} bytes, err={:?}", len, result);
+                }
             };
         }
     }
@@ -407,8 +411,12 @@ impl FontContext {
         if !self.fonts.contains_key(font_key) {
             let path = native_font_handle.path.to_string_lossy().into_owned();
             match FONT_CACHE.lock().unwrap().add_font(FontTemplate::Native(native_font_handle)) {
-                Ok(font) => self.fonts.insert(*font_key, font),
-                Err(result) => panic!("adding native font failed: file={} err={:?}", path, result),
+                Ok(font) => {
+                    self.fonts.insert(*font_key, font);
+                }
+                Err(result) => {
+                    error!("adding native font failed: file={} err={:?}", path, result);
+                }
             };
         }
     }
@@ -502,9 +510,6 @@ impl FontContext {
             }
         }
 
-        if font.flags.contains(FontInstanceFlags::NO_AUTOHINT) {
-            load_flags |= FT_LOAD_NO_AUTOHINT;
-        }
         if !font.flags.contains(FontInstanceFlags::EMBEDDED_BITMAPS) {
             load_flags |= FT_LOAD_NO_BITMAP;
         }
@@ -981,7 +986,11 @@ impl FontContext {
             FT_Pixel_Mode::FT_PIXEL_MODE_BGRA => {
                 (bitmap.width as usize, bitmap.rows as usize)
             }
-            _ => panic!("Unsupported mode"),
+            _ => {
+                error!("Unsupported mode");
+                debug!("mode={:?}", pixel_mode);
+                return Err(GlyphRasterError::LoadFailed);
+            }
         };
 
         
@@ -1069,7 +1078,10 @@ impl FontContext {
                     let src_slice = unsafe { slice::from_raw_parts(src, dest_slice.len()) };
                     dest_slice.copy_from_slice(src_slice);
                 }
-                _ => panic!("Unsupported mode"),
+                _ => {
+                    error!("Unsupported mode");
+                    return Err(GlyphRasterError::LoadFailed);
+                }
             }
             src_row = unsafe { src_row.offset(bitmap.pitch as isize) };
             dest = row_end + 8 * padding;

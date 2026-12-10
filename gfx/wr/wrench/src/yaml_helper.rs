@@ -164,13 +164,6 @@ define_string_enum!(
     ]
 );
 
-define_string_enum!(
-    ColorSpace,
-    [
-        Srgb = "srgb",
-        LinearRgb = "linear-rgb"
-    ]
-);
 
 
 fn make_rotation(

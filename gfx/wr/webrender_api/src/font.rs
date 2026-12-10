@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::IdNamespace;
-use crate::channel::Sender;
+use crate::channel::SyncSender;
 use crate::units::LayoutPoint;
 
 
@@ -79,13 +79,13 @@ pub struct GlyphDimensions {
 pub struct GlyphDimensionRequest {
     pub key: FontInstanceKey,
     pub glyph_indices: Vec<GlyphIndex>,
-    pub sender: Sender<Vec<Option<GlyphDimensions>>>,
+    pub sender: SyncSender<Vec<Option<GlyphDimensions>>>,
 }
 
 pub struct GlyphIndexRequest {
     pub key: FontKey,
     pub text: String,
-    pub sender: Sender<Vec<Option<u32>>>,
+    pub sender: SyncSender<Vec<Option<u32>>>,
 }
 
 #[repr(C)]
@@ -214,8 +214,6 @@ bitflags! {
 
         // FreeType flags
         const FORCE_AUTOHINT    = 1 << 16;
-        const NO_AUTOHINT       = 1 << 17;
-        const VERTICAL_LAYOUT   = 1 << 18;
         const LCD_VERTICAL      = 1 << 19;
     }
 }

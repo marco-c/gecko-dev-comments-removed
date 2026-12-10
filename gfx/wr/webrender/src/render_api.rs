@@ -6,16 +6,16 @@
 
 use std::cell::Cell;
 use std::fmt;
-use std::marker::PhantomData;
 use std::path::PathBuf;
 use std::sync::Arc;
+use derive_more::AddAssign;
 use api::{MinimapData, SnapshotImageKey};
-use crate::api::channel::{Sender, single_msg_channel, unbounded_channel};
+use crate::api::channel::{Sender, SyncSender, single_msg_channel, unbounded_channel};
 use crate::api::{BuiltDisplayList, IdNamespace, ExternalScrollId, Parameter, BoolParameter};
 use crate::api::{FontKey, FontInstanceKey, NativeFontHandle};
 use crate::api::{BlobImageData, BlobImageKey, ImageData, ImageDescriptor, ImageKey, Epoch, QualitySettings};
 use crate::api::{BlobImageParams, BlobImageRequest, BlobImageResult, AsyncBlobImageRasterizer, BlobImageHandler};
-use crate::api::{DocumentId, EmbedPolicy, PipelineId, PropertyBindingId, PropertyBindingKey, ExternalEvent};
+use crate::api::{DocumentId, EmbedPolicy, PipelineId, PropertyBindingId, ExternalEvent};
 use crate::api::{HitTestResult, HitTesterRequest, ApiHitTester, PropertyValue, DynamicProperties};
 use crate::api::{SampledScrollOffset, TileSize, NotificationRequest, DebugFlags};
 use crate::api::{GlyphDimensionRequest, GlyphIndexRequest, GlyphIndex, GlyphDimensions};
@@ -357,10 +357,6 @@ impl Transaction {
         );
     }
 
-    
-    pub fn update_resources(&mut self, mut resources: Vec<ResourceUpdate>) {
-        self.resource_updates.append(&mut resources);
-    }
 
     
     
@@ -660,13 +656,6 @@ impl Transaction {
 }
 
 
-pub struct DocumentTransaction {
-    
-    pub document_id: DocumentId,
-    
-    pub transaction: Transaction,
-}
-
 
 pub struct TransactionMsg {
     
@@ -915,9 +904,9 @@ pub enum FrameMsg {
     
     UpdateEpoch(PipelineId, Epoch),
     
-    HitTest(WorldPoint, Sender<HitTestResult>),
+    HitTest(WorldPoint, SyncSender<HitTestResult>),
     
-    RequestHitTester(Sender<Arc<dyn ApiHitTester>>),
+    RequestHitTester(SyncSender<Arc<dyn ApiHitTester>>),
     
     SetScrollOffsets(ExternalScrollId, Vec<SampledScrollOffset>),
     
@@ -1030,9 +1019,6 @@ pub enum DebugCommand {
     
     SetBatchingLookback(u32),
     
-    
-    SimulateLongSceneBuild(u32),
-    
     SetPictureTileSize(Option<DeviceIntSize>),
     
     SetMaximumSurfaceSize(Option<usize>),
@@ -1122,7 +1108,7 @@ pub struct ResourceCacheInit {
 
 pub enum ApiMsg {
     
-    CloneApi(Sender<IdNamespace>),
+    CloneApi(SyncSender<IdNamespace>),
     
     CloneApiByClient(IdNamespace),
     
@@ -1133,7 +1119,7 @@ pub enum ApiMsg {
     
     
     
-    UnregisterWindow(RenderBackendId, Option<Sender<()>>),
+    UnregisterWindow(RenderBackendId, Option<SyncSender<()>>),
     
     AddDocument(DocumentId, DeviceIntSize, RenderBackendId),
     
@@ -1149,7 +1135,7 @@ pub enum ApiMsg {
     
     MemoryPressure,
     
-    ReportMemory(Sender<Box<MemoryReport>>),
+    ReportMemory(SyncSender<Box<MemoryReport>>),
     
     
     
@@ -1498,19 +1484,6 @@ impl RenderApi {
             let _ = self.api_sender.send(
                 ApiMsg::UnregisterWindow(self.backend_id, None),
             );
-        }
-    }
-
-    
-    
-    pub fn generate_property_binding_key<T: Copy>(&self) -> PropertyBindingKey<T> {
-        let new_id = self.next_unique_id();
-        PropertyBindingKey {
-            id: PropertyBindingId {
-                namespace: self.namespace_id,
-                uid: new_id,
-            },
-            _phantom: PhantomData,
         }
     }
 
