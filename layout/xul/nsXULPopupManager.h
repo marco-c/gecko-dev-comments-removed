@@ -891,9 +891,6 @@ class nsXULPopupManager final : public nsIDOMEventListener,
                          nsIDocShellTreeItem* aExpected);
 
   
-  void ClearNativeMenuState();
-
-  
   nsMenuChainItem* FindPopup(Element* aPopup) const;
 
   

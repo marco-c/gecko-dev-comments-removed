@@ -23,10 +23,6 @@ class nsMenuX;
 class nsMenuItemX;
 class nsIWidget;
 
-namespace mozilla::widget {
-class NativeMenuMac;
-}
-
 
 
 @interface MenuDelegate : NSObject <NSMenuDelegate> {
@@ -38,14 +34,35 @@ class NativeMenuMac;
 - (void)menu:(NSMenu*)menu willActivateItem:(NSMenuItem*)item;
 @end
 
+class nsMenuXObserver {
+ public:
+  
+  
+  virtual void OnMenuWillOpen(mozilla::dom::Element* aPopupElement) = 0;
+
+  
+  
+  virtual void OnMenuDidOpen(mozilla::dom::Element* aPopupElement) = 0;
+
+  
+  virtual void OnMenuWillActivateItem(
+      mozilla::dom::Element* aPopupElement,
+      mozilla::dom::Element* aMenuItemElement) = 0;
+
+  
+  
+  virtual void OnMenuClosed(mozilla::dom::Element* aPopupElement) = 0;
+};
+
 
 
 
 class nsMenuX final : public nsMenuParentX,
                       public nsChangeObserver,
-                      public nsMenuItemIconX::Listener {
+                      public nsMenuItemIconX::Listener,
+                      public nsMenuXObserver {
  public:
-  using NativeMenuMac = mozilla::widget::NativeMenuMac;
+  using Observer = nsMenuXObserver;
 
   
   nsMenuX(nsMenuParentX* aParent, nsMenuGroupOwnerX* aMenuGroupOwner,
@@ -71,6 +88,14 @@ class nsMenuX final : public nsMenuParentX,
 
   
   void IconUpdated() override;
+
+  
+  
+  void OnMenuWillOpen(mozilla::dom::Element* aPopupElement) override;
+  void OnMenuDidOpen(mozilla::dom::Element* aPopupElement) override;
+  void OnMenuWillActivateItem(mozilla::dom::Element* aPopupElement,
+                              mozilla::dom::Element* aMenuItemElement) override;
+  void OnMenuClosed(mozilla::dom::Element* aPopupElement) override;
 
   bool IsVisible() const { return mVisible; }
 
@@ -195,7 +220,7 @@ class nsMenuX final : public nsMenuParentX,
   
   
   
-  void SetObserver(NativeMenuMac* aObserver) { mObserver = aObserver; }
+  void SetObserver(Observer* aObserver) { mObserver = aObserver; }
 
   
   void ClearObserver() { mObserver = nullptr; }
@@ -280,7 +305,7 @@ class nsMenuX final : public nsMenuParentX,
   nsMenuItemIconX::Listener* mIconListener = nullptr;  
   mozilla::UniquePtr<nsMenuItemIconX> mIcon;
 
-  NativeMenuMac* mObserver = nullptr;  
+  Observer* mObserver = nullptr;  
 
   
   RefPtr<mozilla::CancelableRunnable> mPendingAsyncMenuOpenRunnable;

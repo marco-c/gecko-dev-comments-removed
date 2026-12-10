@@ -21,7 +21,9 @@ class Element;
 
 namespace widget {
 
-class NativeMenuMac : public NativeMenu, public nsMenuItemIconX::Listener {
+class NativeMenuMac : public NativeMenu,
+                      public nsMenuItemIconX::Listener,
+                      public nsMenuX::Observer {
  public:
   explicit NativeMenuMac(dom::Element* aElement);
 
@@ -41,21 +43,11 @@ class NativeMenuMac : public NativeMenu, public nsMenuItemIconX::Listener {
   void IconUpdated() override;
 
   
-  
-  void OnMenuWillOpen(dom::Element* aPopupElement);
-
-  
-  
-  void OnMenuDidOpen(dom::Element* aPopupElement);
-
-  
-  
+  void OnMenuWillOpen(dom::Element* aPopupElement) override;
+  void OnMenuDidOpen(dom::Element* aPopupElement) override;
   void OnMenuWillActivateItem(dom::Element* aPopupElement,
-                              dom::Element* aMenuItemElement);
-
-  
-  
-  void OnMenuClosed(dom::Element* aPopupElement);
+                              dom::Element* aMenuItemElement) override;
+  void OnMenuClosed(dom::Element* aPopupElement) override;
 
   NSMenu* NativeNSMenu() { return mMenu ? mMenu->NativeNSMenu() : nil; }
   void MenuWillOpen();
