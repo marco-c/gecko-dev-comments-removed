@@ -1376,8 +1376,10 @@ class PlacesToolbar extends PlacesViewBase {
 
     let dwu = window.windowUtils;
 
-    let { visibleCount, measuredCount, scrollWidth } =
-      await window.promiseDocumentFlushed(() => {
+    
+    let measurement;
+    try {
+      measurement = await window.promiseDocumentFlushed(() => {
         let scrollRect = dwu.getBoundsWithoutFlushing(this._rootElt);
         let count = 0;
         for (let child of this._rootElt.children) {
@@ -1397,24 +1399,22 @@ class PlacesToolbar extends PlacesViewBase {
           scrollWidth: scrollRect.width,
         };
       });
+    } catch (ex) {
+      console.error(ex);
+      this.#retryUpdateNodesVisibility();
+      return;
+    } finally {
+      this.#updatingNodesVisibility = false;
+    }
 
-    this.#updatingNodesVisibility = false;
     if (!this._isAlive) {
       return;
     }
 
+    let { visibleCount, measuredCount, scrollWidth } = measurement;
     if (!scrollWidth) {
       
-      
-      
-      if (!this.#pendingVisibilityRetry) {
-        this.#pendingVisibilityRetry = true;
-        window.requestAnimationFrame(() => {
-          if (this._isAlive) {
-            this.updateNodesVisibility();
-          }
-        });
-      }
+      this.#retryUpdateNodesVisibility();
       return;
     }
 
@@ -1430,6 +1430,22 @@ class PlacesToolbar extends PlacesViewBase {
         return;
       }
       this._applyChildVisibility(visibleCount);
+    });
+  }
+
+  
+
+
+
+  #retryUpdateNodesVisibility() {
+    if (this.#pendingVisibilityRetry) {
+      return;
+    }
+    this.#pendingVisibilityRetry = true;
+    window.requestAnimationFrame(() => {
+      if (this._isAlive) {
+        this.updateNodesVisibility();
+      }
     });
   }
 
