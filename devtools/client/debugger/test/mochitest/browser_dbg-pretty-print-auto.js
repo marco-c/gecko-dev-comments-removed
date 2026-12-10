@@ -13,7 +13,7 @@ add_task(async function testAutoPrettyPrintedOff() {
   const dbg = await initDebugger("doc-sourcemaps3.html", "bundle.js");
 
   
-  await waitForSourcesInSourceTree(dbg, ["bundle.js"], {
+  await waitForSourcesInSourceTree(dbg, ["doc-sourcemaps3.html", "bundle.js"], {
     noExpand: false,
   });
   
@@ -31,15 +31,16 @@ add_task(async function testAutoPrettyPrintedOff() {
 });
 
 add_task(async function testAutoPrettyPrintedOn() {
-  
-  
-  info("Enable auto pretty printing via the preference");
-  await pushPref("devtools.debugger.auto-pretty-print", true);
-
   let dbg = await initDebugger("doc-sourcemaps3.html", "bundle.js");
 
+  info("Enable automatic pretty printing");
+  await toggleDebuggerSettingsMenuItem(dbg, {
+    className: ".debugger-settings-menu-item-toggle-auto-pretty-print",
+    isChecked: false,
+  });
+
   
-  await waitForSourcesInSourceTree(dbg, ["bundle.js"], {
+  await waitForSourcesInSourceTree(dbg, ["doc-sourcemaps3.html", "bundle.js"], {
     noExpand: false,
   });
   

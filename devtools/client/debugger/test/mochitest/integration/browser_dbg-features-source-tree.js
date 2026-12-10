@@ -182,7 +182,6 @@ add_task(async function testSimpleSourcesWithManualKeyShortcutsExpand() {
   );
 
   
-  await pressKey(dbg, "Right");
   await assertNodeIsFocused(dbg, 3);
 
   
@@ -190,23 +189,7 @@ add_task(async function testSimpleSourcesWithManualKeyShortcutsExpand() {
   await assertNodeIsFocused(dbg, 4);
 
   
-  await pressKey(dbg, "Left");
-  await assertNodeIsFocused(dbg, 4);
-
-  
-  await pressKey(dbg, "Down");
-  await assertNodeIsFocused(dbg, 4);
-
-  
-  
-  await waitForSourcesInSourceTree(
-    dbg,
-    ["doc-sources.html", "simple1.js", "simple2.js", "long.js"],
-    { noExpand: true }
-  );
   await pressKey(dbg, "Right");
-  await assertNodeIsFocused(dbg, 4);
-  
   await waitForSourcesInSourceTree(
     dbg,
     [
@@ -218,50 +201,60 @@ add_task(async function testSimpleSourcesWithManualKeyShortcutsExpand() {
     ],
     { noExpand: true }
   );
+  await assertNodeIsFocused(dbg, 4);
 
   
-  await pressKey(dbg, "Down");
+  await pressKey(dbg, "Right");
   await assertNodeIsFocused(dbg, 5);
 
   
-  await pressKey(dbg, "Down");
-  await pressKey(dbg, "Down");
+  await pressKey(dbg, "Right");
   await assertNodeIsFocused(dbg, 6);
 
   
+  await pressKey(dbg, "Down");
+  await assertNodeIsFocused(dbg, 7);
+
+  
+  await pressKey(dbg, "Down");
+  await assertNodeIsFocused(dbg, 8);
+  await pressKey(dbg, "Down");
+  await assertNodeIsFocused(dbg, 9);
+  await pressKey(dbg, "Down");
+  await assertNodeIsFocused(dbg, 9);
+
+  
   await pressKey(dbg, "Up");
-  await assertNodeIsFocused(dbg, 5);
+  await assertNodeIsFocused(dbg, 8);
 
   
   await pressKey(dbg, "Left");
+  await assertNodeIsFocused(dbg, 3);
+
+  
+  await pressKey(dbg, "Down");
   await assertNodeIsFocused(dbg, 4);
 
   
-  
-  await waitForSourcesInSourceTree(
-    dbg,
-    [
-      "doc-sources.html",
-      "simple1.js",
-      "simple2.js",
-      "long.js",
-      "nested-source.js",
-    ],
-    { noExpand: true }
-  );
   await pressKey(dbg, "Left");
-  
   await waitForSourcesInSourceTree(
     dbg,
     ["doc-sources.html", "simple1.js", "simple2.js", "long.js"],
     { noExpand: true }
   );
+  await assertNodeIsFocused(dbg, 4);
+
+  
   await pressKey(dbg, "Left");
   await assertNodeIsFocused(dbg, 3);
 
   
   await pressKey(dbg, "Up");
   await assertNodeIsFocused(dbg, 2);
+  await pressKey(dbg, "Up");
+  await assertNodeIsFocused(dbg, 1);
+  await pressKey(dbg, "Up");
+  await assertNodeIsFocused(dbg, 1);
   dbg.toolbox.closeToolbox();
 });
 
@@ -505,6 +498,36 @@ add_task(async function testSourceTreeWithWebExtensionContentScript() {
   await extension.unload();
 });
 
+
+add_task(async function testHtmlSourceSelectOnReload() {
+  const httpServer = createTestHTTPServer();
+  httpServer.registerContentType("html", "text/html");
+  httpServer.registerPathHandler("/index.html", (request, response) => {
+    response.setStatusLine(request.httpVersion, 200, "OK");
+    response.write(`<!DOCTYPE html>
+      <html>
+        <head></head>
+        <body> 
+          <script type="text/javascript">
+            function inlineSource() {}
+          </script>
+        </body>
+      </html>
+    `);
+  });
+
+  const port = httpServer.identity.primaryPort;
+  const dbg = await initDebuggerWithAbsoluteURL(
+    `http://localhost:${port}/index.html`
+  );
+  await waitForSourcesInSourceTree(dbg, ["index.html"]);
+  await selectSourceFromSourceTree(dbg, "index.html");
+  await assertNodeIsFocused(dbg, 3, "index.html");
+  await reload(dbg);
+  await waitForSelectedSource(dbg, "index.html");
+  await assertNodeIsFocused(dbg, 3, "index.html");
+});
+
 add_task(async function testSourceTreeWithEncodedPaths() {
   const httpServer = createTestHTTPServer();
   httpServer.registerContentType("html", "text/html");
@@ -546,7 +569,11 @@ add_task(async function testSourceTreeWithEncodedPaths() {
     "my file.js"
   );
 
-  await waitForSourcesInSourceTree(dbg, ["my file.js", "malformedUri.js?%"]);
+  await waitForSourcesInSourceTree(dbg, [
+    "my file.js",
+    "index.html",
+    "malformedUri.js?%",
+  ]);
   ok(
     true,
     "source name are decoded in the tree, and malformed uri source are displayed"
