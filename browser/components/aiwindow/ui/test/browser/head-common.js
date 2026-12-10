@@ -1668,13 +1668,17 @@ async function promiseSmartbarSuggestionsClose(browser) {
 
 
 
+
 async function setLocalizedWatchKeywords(locale, keywords) {
-  const response = await fetch(
-    "resource://app/localization/en-US/preview/aiWindow.ftl"
-  );
-  const source = (await response.text()).replace(
-    /^smartbar-command-watch-keywords = .*$/m,
-    `smartbar-command-watch-keywords = ${keywords}`
+  const files = await Promise.all(
+    ["browser/aiWindow.ftl", "preview/aiWindow.ftl"].map(async file => {
+      const response = await fetch(`resource://app/localization/en-US/${file}`);
+      const source = (await response.text()).replace(
+        /^smartbar-command-watch-keywords = .*$/m,
+        `smartbar-command-watch-keywords = ${keywords}`
+      );
+      return { path: `/localization/${locale}/${file}`, source };
+    })
   );
   const sourceName = "test-agent-command-keywords";
   L10nRegistry.getInstance().registerSources([
@@ -1683,7 +1687,7 @@ async function setLocalizedWatchKeywords(locale, keywords) {
       "app",
       [locale],
       "/localization/{locale}/",
-      [{ path: `/localization/${locale}/preview/aiWindow.ftl`, source }]
+      files
     ),
   ]);
   const { availableLocales, requestedLocales } = Services.locale;
