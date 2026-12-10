@@ -23,10 +23,20 @@ export const DIGEST_SCHEDULE_TYPE = Object.freeze({
 });
 
 /**
- * Digest lengths. Not stored yet: DigestStore gets a length field in
- * bug 2085182.
+ * Digest lengths
  */
 export const DIGEST_LENGTH = Object.freeze({
   STANDARD: "standard",
   SHORT: "short",
 });
+
+/**
+ * Memory intents that can back a digest suggestion
+ */
+export const DIGEST_MEMORY_INTENTS = Object.freeze([
+  "Research / Learn",
+  "Plan / Organize",
+  "Communicate / Share",
+  "Monitor / Track",
+  "Resume / Revisit",
+]);
