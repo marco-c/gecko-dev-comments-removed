@@ -2,16 +2,36 @@
 
 
 
-import { createThread } from "../client/firefox/create";
-import { getSourcesToRemoveForThread } from "../selectors/index";
-import { getEditor } from "../utils/editor/index";
+import {
+  createThread,
+  createTargetSource,
+  hasTargetSource,
+  makeTargetSourceId,
+} from "../client/firefox/create";
+import { getSourcesToRemoveForThread, getSource } from "../selectors/index";
+import { removeSources } from "./sources/removeSources";
+import { checkNewSources } from "./sources/newSources";
 
 export function addTarget(targetFront) {
-  return { type: "INSERT_THREAD", newThread: createThread(targetFront) };
+  return async ({ dispatch }) => {
+    await dispatch({
+      type: "INSERT_THREAD",
+      newThread: createThread(targetFront),
+    });
+    if (hasTargetSource(targetFront)) {
+      const targetSources = [createTargetSource(targetFront)];
+      await dispatch({
+        type: "ADD_SOURCES",
+        sources: targetSources,
+      });
+
+      await dispatch(checkNewSources(targetSources));
+    }
+  };
 }
 
 export function removeTarget(targetFront) {
-  return ({ getState, dispatch, parserWorker }) => {
+  return async ({ getState, dispatch }) => {
     const threadActorID = targetFront.targetForm.threadActor;
 
     
@@ -26,8 +46,11 @@ export function removeTarget(targetFront) {
     );
 
     
-    
-    
+    const targetSource = getSource(getState(), makeTargetSourceId(targetFront));
+    if (targetSource && !sources.includes(targetSource)) {
+      sources.push(targetSource);
+    }
+
     
     
     
@@ -35,13 +58,10 @@ export function removeTarget(targetFront) {
     dispatch({
       type: "REMOVE_THREAD",
       threadActorID,
-      actors,
-      sources,
     });
-    const sourceIds = sources.map(source => source.id);
-    parserWorker.clearSources(sourceIds);
-    const editor = getEditor();
-    editor.clearSources(sourceIds);
+    
+    
+    await dispatch(removeSources(sources, actors));
   };
 }
 
