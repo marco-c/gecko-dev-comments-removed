@@ -1121,6 +1121,11 @@ void nsWindow::SetSizeMode(nsSizeMode aMode) {
     return;
   }
 
+  
+  if (aMode == nsSizeMode_Normal && IsGamescopeSession()) {
+    aMode = nsSizeMode_Maximized;
+  }
+
   if (mSizeMode == aMode && mLastSizeModeRequest == aMode) {
     LOG("    already set");
     return;

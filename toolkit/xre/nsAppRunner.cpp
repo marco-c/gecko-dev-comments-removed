@@ -5508,9 +5508,7 @@ int XREMain::XRE_mainStartup(bool* aExitFlag) {
     useXI2 = (*useXI2Env != '0');
   } else {
     
-    if (const char* currentDesktop = PR_GetEnv("XDG_CURRENT_DESKTOP")) {
-      useXI2 |= (nsDependentCString(currentDesktop) == "gamescope"_ns);
-    }
+    useXI2 |= mozilla::widget::IsGamescopeSession();
     
     
     useXI2 |= !gtk_check_version(3, 24, 49);

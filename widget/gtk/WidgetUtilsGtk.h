@@ -79,11 +79,19 @@ const nsCString& GetDesktopEnvironmentIdentifier();
 bool IsGnomeDesktopEnvironment();
 bool IsKdeDesktopEnvironment();
 
+bool IsGamescopeSession();
+
 
 nsTArray<nsCString> ParseTextURIList(const nsACString& data);
 
 using FocusRequestPromise = MozPromise<nsCString, bool, false>;
-RefPtr<FocusRequestPromise> RequestWaylandFocusPromise();
+
+
+
+
+
+RefPtr<FocusRequestPromise> RequestWaylandFocusPromise(
+    bool aUseFocusSource = true);
 
 bool IsCancelledGError(GError* aGError);
 
