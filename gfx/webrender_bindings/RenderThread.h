@@ -203,10 +203,6 @@ class RenderThread final {
   void SetProfilerUI(wr::WindowId aWindowId, const nsACString& aUI);
 
   
-  void PipelineSizeChanged(wr::WindowId aWindowId, uint64_t aPipelineId,
-                           float aWidth, float aHeight);
-
-  
   void PostEvent(wr::WindowId aWindowId, UniquePtr<RendererEvent> aEvent);
 
   

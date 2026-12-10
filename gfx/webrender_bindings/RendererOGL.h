@@ -44,13 +44,6 @@ class RenderTextureHost;
 
 
 class RendererOGL {
-  friend wr::WrExternalImage LockExternalImage(void* aObj,
-                                               wr::ExternalImageId aId,
-                                               uint8_t aChannelIndex,
-                                               wr::ImageRendering);
-  friend void UnlockExternalImage(void* aObj, wr::ExternalImageId aId,
-                                  uint8_t aChannelIndex);
-
  public:
   wr::WrExternalImageHandler GetExternalImageHandler();
 
@@ -78,9 +71,6 @@ class RendererOGL {
 
   
   RenderedFrameId UpdateFrameId();
-
-  
-  void SetProfilerEnabled(bool aEnabled);
 
   
   void SetFrameStartTime(const TimeStamp& aTime);

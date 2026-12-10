@@ -13,7 +13,7 @@ namespace wr {
 
 class RenderTextureHostSWGL : public RenderTextureHost {
  public:
-  RenderTextureHostSWGL() {}
+  RenderTextureHostSWGL() = default;
 
   wr::WrExternalImage LockSWGL(uint8_t aChannelIndex, void* aContext,
                                RenderCompositor* aCompositor) override;
@@ -53,17 +53,16 @@ class RenderTextureHostSWGL : public RenderTextureHost {
   bool LockSWGLCompositeSurface(void* aContext,
                                 wr::SWGLCompositeSurfaceInfo* aInfo) override;
 
-  size_t BytesFromPlanes() {
-    NS_ASSERTION(mPlanes.size(), "Can't compute bytes without any planes");
-    size_t bytes = 0;
-    for (auto& plane : mPlanes) {
-      bytes += plane.mStride * plane.mSize.height;
-    }
-    return bytes;
-  }
+  void UnlockSWGLCompositeSurface() override;
 
  protected:
-  bool mLocked = false;
+  bool mLockedSWGL = false;
+  bool mLockedSWGLCompositeSurface = false;
+
+  bool HasLockedSWGL() const {
+    return mLockedSWGL || mLockedSWGLCompositeSurface;
+  }
+
   void* mContext = nullptr;
   std::vector<PlaneInfo> mPlanes;
 
