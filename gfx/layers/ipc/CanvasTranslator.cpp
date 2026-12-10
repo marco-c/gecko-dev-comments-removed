@@ -15,6 +15,7 @@
 #include "mozilla/SyncRunnable.h"
 #include "mozilla/TaskQueue.h"
 #include "mozilla/gfx/2D.h"
+#include "mozilla/gfx/BuildConstants.h"
 #include "mozilla/gfx/CanvasManagerParent.h"
 #include "mozilla/gfx/CanvasRenderThread.h"
 #include "mozilla/gfx/DataSourceSurfaceWrapper.h"
@@ -1983,8 +1984,21 @@ already_AddRefed<gfx::SourceSurface> CanvasTranslator::ImportSharedSnapshot(
     return nullptr;
   }
 
+  
+  
+  
+  
+  
+  const bool importLocks =
+      kIsWindows && aSnapshot.mDescriptor &&
+      aSnapshot.mDescriptor->type() ==
+          SurfaceDescriptor::TSurfaceDescriptorD3D10 &&
+      aSnapshot.mDescriptor->get_SurfaceDescriptorD3D10().hasKeyedMutex();
+
   RefPtr<gfx::SourceSurface> resolved;
-  aSnapshot.mSharedSurface->BeginRead();
+  if (!importLocks) {
+    aSnapshot.mSharedSurface->BeginRead();
+  }
   if (aSnapshot.mDescriptor) {
     if (aDT) {
       resolved =
@@ -1997,7 +2011,9 @@ already_AddRefed<gfx::SourceSurface> CanvasTranslator::ImportSharedSnapshot(
           nullptr, *aSnapshot.mDescriptor, aSize, aFormat);
     }
   }
-  aSnapshot.mSharedSurface->EndRead();
+  if (!importLocks) {
+    aSnapshot.mSharedSurface->EndRead();
+  }
   
   
   if (aSnapshot.mWebgl) {
