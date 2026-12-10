@@ -25,26 +25,6 @@ use crate::{slice_ext::*, vec_ext::*};
 mod slice_ext;
 mod vec_ext;
 
-union MaybeUninitShim<T: Copy> {
-    uninit: (),
-    init: T,
-}
-
-
-
-
-
-
-
-
-
-
-pub unsafe fn peek_from_uninit<T: Copy + Peek>(bytes: *const u8) -> (T, *const u8) {
-    let mut val = MaybeUninitShim { uninit: () };
-    let bytes = <T>::peek_from(bytes, &mut val.init);
-    (val.init, bytes)
-}
-
 
 
 

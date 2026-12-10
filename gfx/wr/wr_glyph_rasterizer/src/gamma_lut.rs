@@ -108,12 +108,8 @@ fn compute_luminance(r: u8, g: u8, b: u8) -> u8 {
 
 const LUM_BITS: u8 = 3;
 
-const LUM_MASK: u8 = ((1 << LUM_BITS) - 1) << (8 - LUM_BITS);
-
 pub trait ColorLut {
     fn quantize(&self) -> ColorU;
-    fn quantized_floor(&self) -> ColorU;
-    fn quantized_ceil(&self) -> ColorU;
     fn luminance(&self) -> u8;
     fn luminance_color(&self) -> ColorU;
 }
@@ -127,26 +123,6 @@ impl ColorLut for ColorU {
             scale255(LUM_BITS, self.r >> (8 - LUM_BITS)),
             scale255(LUM_BITS, self.g >> (8 - LUM_BITS)),
             scale255(LUM_BITS, self.b >> (8 - LUM_BITS)),
-            255,
-        )
-    }
-
-    
-    fn quantized_floor(&self) -> ColorU {
-        ColorU::new(
-            self.r & LUM_MASK,
-            self.g & LUM_MASK,
-            self.b & LUM_MASK,
-            255,
-        )
-    }
-
-    
-    fn quantized_ceil(&self) -> ColorU {
-        ColorU::new(
-            self.r | !LUM_MASK,
-            self.g | !LUM_MASK,
-            self.b | !LUM_MASK,
             255,
         )
     }
@@ -269,10 +245,6 @@ impl GammaLut {
                                        paint_color_space,
                                        device_color_space);
         }
-    }
-
-    pub fn table_count(&self) -> usize {
-        self.tables.len()
     }
 
     pub fn get_table(&self, color: u8) -> &[u8; 256] {
