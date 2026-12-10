@@ -12,11 +12,19 @@
 
 namespace mozilla {
 class PresShell;
+struct WebRenderImageItemInfo;
 namespace layers {
+class RenderRootStateManager;
+class StackingContextHelper;
 class WebRenderCanvasData;
+}  
+namespace wr {
+class DisplayListBuilder;
+class IpcResourceUpdateQueue;
 }  
 }  
 
+class gfxContext;
 class nsPresContext;
 
 nsIFrame* NS_NewHTMLCanvasFrame(mozilla::PresShell* aPresShell,
@@ -39,6 +47,17 @@ class nsHTMLCanvasFrame final : public nsContainerFrame {
 
   bool UpdateWebRenderCanvasData(nsDisplayListBuilder* aBuilder,
                                  WebRenderCanvasData* aCanvasData);
+
+  void CreateWebRenderCommandsForCanvas(
+      const mozilla::WebRenderImageItemInfo& aItem,
+      const nsPoint& aToReferenceFrame,
+      mozilla::wr::DisplayListBuilder& aBuilder,
+      mozilla::wr::IpcResourceUpdateQueue& aResources,
+      const mozilla::layers::StackingContextHelper& aSc,
+      mozilla::layers::RenderRootStateManager* aManager,
+      nsDisplayListBuilder* aDisplayListBuilder);
+  void PaintCanvas(gfxContext& aCtx, const nsPoint& aToReferenceFrame,
+                   nsDisplayListBuilder* aBuilder);
 
   
   mozilla::CSSIntSize GetCanvasSize() const;

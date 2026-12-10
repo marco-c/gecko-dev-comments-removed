@@ -13,8 +13,21 @@
 #include "nsStringFwd.h"
 #include "nsTArrayForwardDeclare.h"
 
+class gfxContext;
 class nsPresContext;
-class nsDisplayItem;
+
+namespace mozilla {
+struct WebRenderImageItemInfo;
+namespace layers {
+class ImageContainer;
+class RenderRootStateManager;
+class StackingContextHelper;
+}  
+namespace wr {
+class DisplayListBuilder;
+class IpcResourceUpdateQueue;
+}  
+}  
 
 class nsVideoFrame : public nsContainerFrame,
                      public nsIReflowCallback,
@@ -85,6 +98,15 @@ class nsVideoFrame : public nsContainerFrame,
   nsIContent* GetCaptionOverlay() const { return mCaptionDiv; }
   nsIContent* GetVideoControls() const;
 
+  void CreateWebRenderCommandsForVideo(
+      const mozilla::WebRenderImageItemInfo& aItem,
+      const nsPoint& aToReferenceFrame,
+      mozilla::wr::DisplayListBuilder& aBuilder,
+      mozilla::wr::IpcResourceUpdateQueue& aResources,
+      const mozilla::layers::StackingContextHelper& aSc,
+      mozilla::layers::RenderRootStateManager* aManager);
+  void PaintVideo(gfxContext& aCtx, const nsPoint& aToReferenceFrame);
+
   
   
   void UpdatePosterSource(bool aNotify);
@@ -98,6 +120,9 @@ class nsVideoFrame : public nsContainerFrame,
   
   
   bool HasVideoElement() const { return !mIsAudio; }
+
+  already_AddRefed<mozilla::layers::ImageContainer> GetVideoImageContainer(
+      const nsPoint& aToReferenceFrame, gfxRect& aDestGFXRect, nsRect& aDest);
 
   
   
