@@ -36,6 +36,7 @@ extern mozilla::LazyLogModule sCocoaLog;
 extern NSPasteboard* globalDragPboard;
 extern ChildView* gLastDragView;
 extern NSEvent* gLastDragMouseDownEvent;
+extern NSGestureRecognizer* gLastDragGesture;
 extern bool gUserCancelledDrag;
 
 
@@ -241,7 +242,14 @@ nsresult nsDragSession::InvokeDragSessionImpl(
   MOZ_RELEASE_ASSERT(NS_IsMainThread());
 #endif
 
+  NSGestureRecognizer* dragGesture = nil;
   if (!gLastDragView) {
+    if (@available(macOS 27.0, *)) {
+      dragGesture = gLastDragGesture;
+    }
+  }
+  if (!gLastDragView && !dragGesture) {
+    
     
     
     
@@ -286,8 +294,10 @@ nsresult nsDragSession::InvokeDragSessionImpl(
 
   
   
-  mNativeDragView = [gLastDragView retain];
-  mNativeDragEvent = [gLastDragMouseDownEvent retain];
+  ChildView* dragView =
+      dragGesture ? (ChildView*)dragGesture.view : gLastDragView;
+  mNativeDragView = [dragView retain];
+  mNativeDragEvent = dragGesture ? nil : [gLastDragMouseDownEvent retain];
 
   NSPasteboardItem* pbItem = [[NSPasteboardItem new] autorelease];
   [pbItem setDataProvider:mNativeDragView forTypes:types];
@@ -305,10 +315,19 @@ nsresult nsDragSession::InvokeDragSessionImpl(
 
   OpenDragPopup();
 
-  mNSDraggingSession = [mNativeDragView
-      beginDraggingSessionWithItems:[NSArray arrayWithObject:dragItem]
-                              event:mNativeDragEvent
-                             source:mNativeDragView];
+  if (dragGesture) {
+    if (@available(macOS 27.0, *)) {
+      mNSDraggingSession =
+          [mNativeDragView beginDraggingSessionWithItems:@[ dragItem ]
+                                                 gesture:dragGesture
+                                                  source:mNativeDragView];
+    }
+  } else {
+    mNSDraggingSession = [mNativeDragView
+        beginDraggingSessionWithItems:[NSArray arrayWithObject:dragItem]
+                                event:mNativeDragEvent
+                               source:mNativeDragView];
+  }
   if (!mNSDraggingSession) {
     
     

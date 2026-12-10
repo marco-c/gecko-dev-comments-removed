@@ -36,6 +36,8 @@
 #include "mozilla/dom/BrowserParent.h"
 #include "mozilla/dom/ContentChild.h"
 #include "mozilla/dom/Document.h"
+#include "mozilla/dom/Element.h"
+#include "mozilla/dom/MouseEventBinding.h"
 #include "mozilla/dom/SimpleGestureEventBinding.h"
 #include "mozilla/dom/ViewTransition.h"
 #include "mozilla/gfx/2D.h"
@@ -1293,13 +1295,10 @@ void nsIWidget::MayStartSwipeForTouchInput(const MultiTouchInput& aInput,
         rejectSwipe();
         return;
       }
-      if (aResult.mSwipableDirectionsForTouch) {
-        mTouchSwipeState.Start(*aResult.mSwipableDirectionsForTouch,
-                               aInput.mTouches[0].mScreenPoint);
-      } else {
-        mTouchSwipeState.Wait(aResult.mInputBlockId,
-                              aInput.mTouches[0].mScreenPoint);
-      }
+      
+      
+      mTouchSwipeState.Start(SideBits::eLeftRight,
+                             aInput.mTouches[0].mScreenPoint);
       return;
     case MultiTouchInput::MULTITOUCH_END:
     case MultiTouchInput::MULTITOUCH_CANCEL:
@@ -1349,7 +1348,7 @@ void nsIWidget::MayStartSwipeForTouchInput(const MultiTouchInput& aInput,
     return;
   }
 
-  if (!aResult.mSwipableDirectionsForTouch) {
+  if (aResult.mWaitForTouchSwipableDirections) {
     
     
     mTouchSwipeState.Wait(aResult.mInputBlockId,
@@ -1357,9 +1356,7 @@ void nsIWidget::MayStartSwipeForTouchInput(const MultiTouchInput& aInput,
     auto info = TouchSwipeInfo{.input = aInput, .result = aResult};
     
     
-    
-    
-    info.result.mSwipableDirectionsForTouch = Some(SideBits::eNone);
+    info.result.mWaitForTouchSwipableDirections = false;
     mTouchSwipeState.QueueInfo(std::move(info));
     return;
   }
@@ -1491,16 +1488,7 @@ void nsIWidget::ReceiveTouchSwipableDirections(uint64_t aInputBlockId,
   for (auto& info : queue->queuedInfo) {
     
     
-    
-    
-    
-    
-    
-    if (mTouchSwipeState.phase == TouchSwipeState::Phase::WaitingForAPZ) {
-      mTouchSwipeState.QueueInfo(std::move(info));
-      continue;
-    }
-
+    MOZ_ASSERT(mTouchSwipeState.phase != TouchSwipeState::Phase::WaitingForAPZ);
     mTouchSwipeState.touchCounter.Update(info.input);
     HandleTouchInputForSwipe(info.input, info.result);
   }
@@ -1512,18 +1500,10 @@ bool nsIWidget::IsTouchSwipeEnabled() const {
 }
 
 bool nsIWidget::MayTriggerSwipe(const MultiTouchInput& aInput) {
-  if (!IsTouchSwipeEnabled()) {
-    return false;
-  }
-  switch (aInput.mType) {
-    case MultiTouchInput::MULTITOUCH_START:
-      return mTouchSwipeState.phase == TouchSwipeState::Phase::Idle;
-    case MultiTouchInput::MULTITOUCH_MOVE:
-      return mTouchSwipeState.phase == TouchSwipeState::Phase::Pending ||
-             mTouchSwipeState.phase == TouchSwipeState::Phase::WaitingForAPZ;
-    default:
-      return false;
-  }
+  return IsTouchSwipeEnabled() &&
+         (aInput.mType == MultiTouchInput::MULTITOUCH_MOVE) &&
+         (mTouchSwipeState.phase == TouchSwipeState::Phase::Pending ||
+          mTouchSwipeState.phase == TouchSwipeState::Phase::WaitingForAPZ);
 }
 
 
@@ -1566,6 +1546,29 @@ void nsIWidget::HandleTouchInputForSwipe(const MultiTouchInput& aInput,
   } else {
     MayStartSwipeForTouchInput(aInput, aResult);
   }
+}
+
+bool nsIWidget::TouchDownStartsDragAt(const LayoutDeviceIntPoint& aPoint) {
+  WidgetMouseEvent hittest(true, eMouseHitTest, this, WidgetMouseEvent::eReal);
+  hittest.mRefPoint = aPoint;
+  hittest.mIgnoreRootScrollFrame = true;
+  hittest.mInputSource = MouseEvent_Binding::MOZ_SOURCE_TOUCH;
+  DispatchInputEvent(&hittest);
+
+  EventTarget* target = hittest.GetDOMEventTarget();
+  nsIContent* content = target ? nsIContent::FromEventTarget(target) : nullptr;
+  if (!content) {
+    return false;
+  }
+  for (Element* element = content->GetAsElementOrParentElement(); element;
+       element = element->GetParentElement()) {
+    nsAutoString startDrag;
+    element->GetAttribute(u"touchdownstartsdrag"_ns, startDrag);
+    if (!startDrag.IsEmpty()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 nsIWidget::ContentAndAPZEventStatus nsIWidget::DispatchTouchInput(

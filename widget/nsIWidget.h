@@ -1567,6 +1567,13 @@ class nsIWidget : public nsSupportsWeakReference {
 
   
 
+
+
+
+  bool TouchDownStartsDragAt(const LayoutDeviceIntPoint& aPoint);
+
+  
+
   virtual void SwipeFinished();
 
   
