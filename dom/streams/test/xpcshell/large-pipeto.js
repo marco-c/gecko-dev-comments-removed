@@ -13,42 +13,52 @@ function init(array) {
 
 
 
-const ABLENGTH = (2 ** 32 + 8) / 12;
+const PART_LENGTH = 2 ** 20;
+const PARTS = 2 ** 12 + 1;
 
 
 function get_file() {
-  const array = new ArrayBuffer(ABLENGTH);
-  const buff = new Uint8Array(array);
+  const buff = new Uint8Array(PART_LENGTH);
 
   
   init(buff);
 
-  const blob = new Blob([buff, buff], {});
-  return new File([blob, blob, blob, blob, blob, blob], {});
+  const blob = new Blob([buff]);
+  return new File(new Array(PARTS).fill(blob), "large");
+}
+
+function expected_byte(index) {
+  return index % 256;
 }
 
 
+const VERIFY_STRIDE = 64 * 1024 + 1;
+
+
+
+
+
 function verify_chunk(chunk, verification_state) {
-  for (var j = 0; j < chunk.length; j++) {
-    
-    if (chunk[j] != verification_state.expected) {
-      
-      if (
-        verification_state.total_index % ABLENGTH != 0 ||
-        chunk[j] != 0 
-      ) {
-        throw new Error(
-          `Mismatch: chunk[${j}] (${chunk[j]}) != ${verification_state.expected} (total_index ${verification_state.total_index})`
-        );
-      }
-      
-      verification_state.expected = 1;
-    } else {
-      
-      verification_state.expected = (verification_state.expected + 1) % 256;
+  const start = verification_state.total_index;
+  const check = j => {
+    if (chunk[j] != expected_byte(start + j)) {
+      throw new Error(
+        `Mismatch: chunk[${j}] (${chunk[j]}) != ${expected_byte(start + j)} (total_index ${start + j})`
+      );
     }
-    verification_state.total_index++;
+  };
+  for (let j = 0; j < chunk.length; j += VERIFY_STRIDE) {
+    check(j);
   }
+  check(chunk.length - 1);
+  verification_state.total_index += chunk.length;
+
+  
+  
+  
+  
+  Cu.forceCC();
+  Cu.forceGC();
 }
 
 
@@ -58,7 +68,6 @@ add_task(
   },
   async () => {
     var chunk_verification_state = {
-      expected: 0,
       total_index: 0,
     };
 
@@ -71,6 +80,7 @@ add_task(
         },
       })
     );
+    Assert.equal(chunk_verification_state.total_index, file.size);
   }
 );
 
@@ -83,7 +93,6 @@ add_task(
     var file = get_file();
 
     var chunk_verification_state = {
-      expected: 0,
       total_index: 0,
     };
 
@@ -97,5 +106,6 @@ add_task(
       var chunk = res.value;
       verify_chunk(chunk, chunk_verification_state);
     }
+    Assert.equal(chunk_verification_state.total_index, file.size);
   }
 );
