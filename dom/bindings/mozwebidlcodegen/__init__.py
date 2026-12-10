@@ -32,6 +32,9 @@ USE_THREADS = hasattr(sys, "_is_gil_enabled") and not sys._is_gil_enabled()
 MAX_SPAWNED_WORKERS = 4
 
 
+MIN_INPUTS_FOR_SPAWNED_WORKERS = 600
+
+
 class WebIDLPool:
     """
     Distribute generation load across several threads or processes, avoiding
@@ -47,6 +50,8 @@ class WebIDLPool:
         elif processes is None:
             if USE_THREADS or forked:
                 processes = cpu_count()
+            elif input_count < MIN_INPUTS_FOR_SPAWNED_WORKERS:
+                processes = 1
             else:
                 processes = min(MAX_SPAWNED_WORKERS, cpu_count())
 
