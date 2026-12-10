@@ -1014,7 +1014,7 @@ int XRE_XPCShellMain(int argc, char** argv, char** envp,
 #endif
   gInFile = stdin;
 
-  NS_LogInit();
+  ScopedLogging log;
 
   mozilla::LogModule::Init(argc, argv);
 
@@ -1422,8 +1422,6 @@ int XRE_XPCShellMain(int argc, char** argv, char** envp,
   
   
   profiler_shutdown();
-
-  NS_LogTerm();
 
   XRE_DeinitCommandLine();
 
