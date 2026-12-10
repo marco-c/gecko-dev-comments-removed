@@ -38,7 +38,6 @@ use serde::Serialize;
 
 
 
-#[allow(dead_code)]
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "capture", derive(Serialize))]
 pub enum PictureCompositeMode {

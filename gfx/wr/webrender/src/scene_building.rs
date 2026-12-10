@@ -362,7 +362,6 @@ impl PictureChainBuilder {
     }
 
     
-    #[allow(dead_code)]
     fn has_picture(&self) -> bool {
         match self.current {
             PictureSource::WrappedPicture { .. } => true,
@@ -1290,7 +1289,6 @@ impl<'a> SceneBuilder<'a> {
     fn process_common_properties(
         &mut self,
         common: &CommonItemProperties,
-        bounds: Option<LayoutRect>,
     ) -> (LayoutPrimitiveInfo, SpatialNodeIndex, ClipNodeId) {
         let spatial_node_index = self.get_space(common.spatial_id);
 
@@ -1298,9 +1296,7 @@ impl<'a> SceneBuilder<'a> {
         
         
         
-        
         let clip_rect = common.clip_rect;
-        let prim_rect = bounds.unwrap_or(clip_rect);
 
         let clip_node_id = self.get_clip_node(
             common.clip_chain_id,
@@ -1313,7 +1309,7 @@ impl<'a> SceneBuilder<'a> {
         };
 
         let layout = LayoutPrimitiveInfo {
-            rect: prim_rect,
+            rect: clip_rect,
             clip_rect,
             flags: common.flags,
             aligned_aa_edges,
@@ -1624,7 +1620,6 @@ impl<'a> SceneBuilder<'a> {
 
                 let (layout, spatial_node_index, clip_node_id) = self.process_common_properties(
                     &info.common,
-                    None,
                 );
 
                 let filters = filter_ops_for_compositing(item.filters());
@@ -2630,7 +2625,6 @@ impl<'a> SceneBuilder<'a> {
         }
     }
 
-    #[allow(dead_code)]
     pub fn add_backdrop_filter(
         &mut self,
         spatial_node_index: SpatialNodeIndex,

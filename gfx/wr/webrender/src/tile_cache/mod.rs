@@ -21,7 +21,7 @@ use crate::composite::{ExternalSurfaceDependency, NativeSurfaceId, NativeTileId}
 use crate::composite::{CompositorClipIndex, CompositorTransformIndex};
 use crate::composite::{CompositeTileDescriptor, CompositeTile};
 use crate::gpu_types::ZBufferId;
-use crate::internal_types::{FastHashMap, FastHashSet, FrameId, Filter};
+use crate::internal_types::{FastHashMap, FastHashSet, Filter};
 use crate::invalidation::{InvalidationReason, DirtyRegion, PrimitiveCompareResult};
 use crate::invalidation::cached_surface::{CachedSurface, TileUpdateDirtyContext, TileUpdateDirtyState, PrimitiveDependencyInfo};
 use crate::invalidation::vert_buffer::{CornersCache, VertRange};
@@ -272,10 +272,6 @@ pub struct Tile {
     
     pub device_tile_rect: DeviceRect,
     
-    
-    
-    pub device_dirty_rect: DeviceRect,
-    
     pub device_valid_rect: DeviceRect,
     
     pub surface: Option<TileSurface>,
@@ -307,7 +303,6 @@ impl Tile {
             tile_offset,
             device_tile_rect: DeviceRect::zero(),
             device_valid_rect: DeviceRect::zero(),
-            device_dirty_rect: DeviceRect::zero(),
             surface: None,
             is_visible: false,
             is_occluded: false,
@@ -434,7 +429,6 @@ impl Tile {
         self.cached_surface.pre_update(
             ctx.background_color,
             self.cached_surface.local_rect,
-            ctx.frame_id,
             self.is_visible,
         );
     }
@@ -892,8 +886,6 @@ pub struct TileCacheInstance {
     
     pub external_native_surface_cache: FastHashMap<ExternalNativeSurfaceKey, ExternalNativeSurface>,
     
-    frame_id: FrameId,
-    
     pub transform_index: CompositorTransformIndex,
     
     local_to_raster: ScaleOffset,
@@ -1029,7 +1021,6 @@ impl TileCacheInstance {
             compare_cache: FastHashMap::default(),
             tile_size_override: None,
             external_native_surface_cache: FastHashMap::default(),
-            frame_id: FrameId::INVALID,
             transform_index: CompositorTransformIndex::INVALID,
             raster_to_device: ScaleOffset::identity(),
             local_to_raster: ScaleOffset::identity(),
@@ -1529,10 +1520,6 @@ impl TileCacheInstance {
 
         
         
-        self.frame_id.advance();
-
-        
-        
         
         
         
@@ -1733,7 +1720,6 @@ impl TileCacheInstance {
             background_color: self.background_color,
             global_screen_device_rect: frame_context.global_screen_device_rect,
             tile_size: self.tile_size,
-            frame_id: self.frame_id,
             local_to_raster: self.local_to_raster,
         };
 
@@ -3102,7 +3088,8 @@ impl TileCacheInstance {
                 | ClipItemKind::RoundedRectangle { .. }
                 | ClipItemKind::Border { .. }
                 | ClipItemKind::Image { .. }
-                | ClipItemKind::Path { .. } => Some(clip_instance.clip_rect),
+                | ClipItemKind::Path { .. }
+                | ClipItemKind::Stroke { .. } => Some(clip_instance.clip_rect),
             };
             let clip_scratch = match clip_local_rect {
                 Some(rect) => self.corners_cache.compute_to_scratch(
@@ -3680,9 +3667,6 @@ struct TilePreUpdateContext {
 
     
     tile_size: PictureSize,
-
-    
-    frame_id: FrameId,
 
     
     local_to_raster: ScaleOffset,

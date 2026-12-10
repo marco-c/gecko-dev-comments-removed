@@ -139,16 +139,6 @@ impl<T> Storage<T> {
         self.close_range(range)
     }
 
-    
-    
-    
-    
-    
-    
-    pub fn data_mut(&mut self) -> &mut Vec<T> {
-        &mut self.data
-    }
-
     pub fn open_range(&mut self) -> OpenRange<T> {
         #[cfg(debug_assertions)]
         {

@@ -128,16 +128,6 @@ impl BatchTextures {
     }
 
     
-    pub fn prim_untextured(
-        clip_mask: TextureSource,
-    ) -> BatchTextures {
-        BatchTextures {
-            input: TextureSet::UNTEXTURED,
-            clip_mask,
-        }
-    }
-
-    
     pub fn composite_rgb(
         texture: TextureSource,
     ) -> BatchTextures {

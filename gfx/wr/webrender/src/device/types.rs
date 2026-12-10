@@ -157,14 +157,6 @@ impl VertexAttribute {
         }
     }
 
-    pub const fn i32x2(name: &'static str) -> Self {
-        VertexAttribute {
-            name,
-            count: 2,
-            kind: VertexAttributeKind::I32,
-        }
-    }
-
     pub const fn i32(name: &'static str) -> Self {
         VertexAttribute {
             name,
@@ -766,8 +758,6 @@ pub struct DeviceOptions {
 #[derive(Debug)]
 pub struct Capabilities {
     
-    pub supports_multisampling: bool,
-    
     pub supports_persistent_upload_buffers: bool,
     
     pub supports_advanced_blend_equation: bool,
@@ -782,8 +772,6 @@ pub struct Capabilities {
     
     pub supports_render_target_partial_update: bool,
     
-    pub supports_shader_storage_object: bool,
-    
     
     pub supports_alpha_target_clears: bool,
     
@@ -794,12 +782,6 @@ pub struct Capabilities {
     pub prefers_clear_scissor: bool,
     
     pub supports_r8_texture_upload: bool,
-    
-    
-    pub uses_native_clip_mask: bool,
-    
-    
-    pub uses_native_antialiasing: bool,
     
     
     

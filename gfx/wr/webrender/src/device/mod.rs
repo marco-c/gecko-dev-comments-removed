@@ -256,10 +256,6 @@ pub trait GpuBackend {
 
     
     #[cfg(feature = "debugger")]
-    fn has_shader_source_overrides(&self) -> bool;
-
-    
-    #[cfg(feature = "debugger")]
     fn set_shader_source_override(&mut self, name: &str, source: String);
 
     

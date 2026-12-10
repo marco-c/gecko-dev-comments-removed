@@ -615,9 +615,6 @@ pub struct TextureCacheCopy {
 #[derive(Default)]
 pub struct TextureUpdateList {
     
-    
-    pub clears_shared_cache: bool,
-    
     pub allocations: Vec<TextureCacheAllocation>,
     
     pub updates: FastHashMap<CacheTextureId, Vec<TextureCacheUpdate>>,
@@ -630,7 +627,6 @@ impl TextureUpdateList {
     
     pub fn new() -> Self {
         TextureUpdateList {
-            clears_shared_cache: false,
             allocations: Vec::new(),
             updates: FastHashMap::default(),
             copies: FastHashMap::default(),
@@ -640,12 +636,6 @@ impl TextureUpdateList {
     
     pub fn is_nop(&self) -> bool {
         self.allocations.is_empty() && self.updates.is_empty()
-    }
-
-    
-    #[inline]
-    pub fn note_clear(&mut self) {
-        self.clears_shared_cache = true;
     }
 
     

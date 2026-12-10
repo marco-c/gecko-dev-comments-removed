@@ -7,7 +7,7 @@ use api::PropertyBindingId;
 use api::units::*;
 use smallvec::SmallVec;
 use crate::composite::CompositeState;
-use crate::internal_types::{FastHashMap, FrameId};
+use crate::internal_types::FastHashMap;
 use crate::invalidation::compare::ImageDependency;
 use crate::invalidation::compare::{ColorBinding, OpacityBinding, OpacityBindingInfo, PrimitiveComparisonKey};
 use crate::invalidation::compare::{PrimitiveComparer, PrimitiveDependency, ColorBindingInfo};
@@ -60,7 +60,6 @@ impl CachedSurface {
         &mut self,
         background_color: Option<ColorF>,
         local_tile_rect: PictureRect,
-        frame_id: FrameId,
         is_visible: bool,
     ) {
         
@@ -92,8 +91,6 @@ impl CachedSurface {
         );
         self.current_descriptor.clear();
         self.root.clear(local_tile_rect);
-
-        self.current_descriptor.last_updated_frame_id = frame_id;
     }
 
     pub fn add_prim_dependency(
@@ -442,9 +439,6 @@ pub struct CachedSurfaceDescriptor {
     
     pub local_valid_rect: PictureRect,
 
-    
-    
-    pub last_updated_frame_id: FrameId,
 
     
     pub dep_data: Vec<u8>,
@@ -461,7 +455,6 @@ impl CachedSurfaceDescriptor {
             dep_data: Vec::new(),
             vert_data: Vec::new(),
             prims: Vec::new(),
-            last_updated_frame_id: FrameId::INVALID,
         }
     }
 

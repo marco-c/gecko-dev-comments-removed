@@ -7,7 +7,7 @@ use api::{FontInstanceOptions, FontInstancePlatformOptions};
 use api::{FontKey, FontRenderMode, FontSize, FontTemplate, FontVariation};
 use api::{ColorU, GlyphIndex, GlyphDimensions, SyntheticItalics};
 use api::{IdNamespace, BlobImageResources};
-use api::channel::crossbeam::{unbounded, Receiver, Sender};
+use api::channel::{unbounded_channel, Receiver, Sender};
 use api::units::*;
 use api::ImageFormat;
 use crate::platform::font::FontContext;
@@ -281,7 +281,6 @@ impl FontTransform {
         FontTransform::new(1.0, 0.0, 0.0, 1.0)
     }
 
-    #[allow(dead_code)]
     pub fn is_identity(&self) -> bool {
         *self == FontTransform::identity()
     }
@@ -295,12 +294,10 @@ impl FontTransform {
         )
     }
 
-    #[allow(dead_code)]
     pub fn determinant(&self) -> f64 {
         self.scale_x as f64 * self.scale_y as f64 - self.skew_y as f64 * self.skew_x as f64
     }
 
-    #[allow(dead_code)]
     pub fn compute_scale(&self) -> Option<(f64, f64)> {
         let det = self.determinant();
         if det != 0.0 {
@@ -312,7 +309,6 @@ impl FontTransform {
         }
     }
 
-    #[allow(dead_code)]
     pub fn pre_scale(&self, scale_x: f32, scale_y: f32) -> Self {
         FontTransform::new(
             self.scale_x * scale_x,
@@ -325,7 +321,6 @@ impl FontTransform {
     #[allow(dead_code)]
     pub fn scale(&self, scale: f32) -> Self { self.pre_scale(scale, scale) }
 
-    #[allow(dead_code)]
     pub fn invert_scale(&self, x_scale: f64, y_scale: f64) -> Self {
         self.pre_scale(x_scale.recip() as f32, y_scale.recip() as f32)
     }
@@ -985,7 +980,6 @@ impl FontInstance {
         }
     }
 
-    #[allow(dead_code)]
     pub fn get_subpx_offset(&self, glyph: &GlyphKey) -> (f64, f64) {
         if self.use_subpixel_position() {
             let (dx, dy) = glyph.subpixel_offset();
@@ -995,7 +989,6 @@ impl FontInstance {
         }
     }
 
-    #[allow(dead_code)]
     pub fn get_glyph_format(&self) -> GlyphFormat {
         match self.render_mode {
             FontRenderMode::Mono | FontRenderMode::Alpha => self.get_alpha_glyph_format(),
@@ -1003,7 +996,6 @@ impl FontInstance {
         }
     }
 
-    #[allow(dead_code)]
     pub fn get_extra_strikes(&self, flags: FontInstanceFlags, x_scale: f64) -> usize {
         if self.flags.intersects(flags) {
             let mut bold_offset = self.size.to_f64_px() / 48.0;
@@ -1020,7 +1012,6 @@ impl FontInstance {
         transform.synthesize_italics(self.synthetic_italics, size, self.flags.contains(FontInstanceFlags::VERTICAL))
     }
 
-    #[allow(dead_code)]
     pub fn get_transformed_size(&self) -> f64 {
         let (_, y_scale) = self.transform.compute_scale().unwrap_or((1.0, 1.0));
         self.size.to_f64_px() * y_scale
@@ -1187,7 +1178,6 @@ impl GlyphCacheKey {
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 #[cfg_attr(feature = "capture", derive(Serialize))]
 #[cfg_attr(feature = "replay", derive(Deserialize))]
-#[allow(dead_code)]
 pub enum GlyphFormat {
     Alpha,
     TransformedAlpha,
@@ -1219,7 +1209,6 @@ impl GlyphFormat {
     }
 }
 
-#[allow(dead_code)]
 #[inline]
 fn blend_strike_pixel(dest: u8, src: u32, src_alpha: u32) -> u8 {
     
@@ -1233,7 +1222,6 @@ fn blend_strike_pixel(dest: u8, src: u32, src_alpha: u32) -> u8 {
 
 
 
-#[allow(dead_code)]
 fn blend_strike(
     dest_bitmap: &mut [u8],
     src_bitmap: &[u8],
@@ -1304,7 +1292,6 @@ fn blend_strike(
 
 
 
-#[allow(dead_code)]
 pub fn apply_multistrike_bold(
     src_bitmap: &[u8],
     width: usize,
@@ -1344,7 +1331,6 @@ pub struct RasterizedGlyph {
 }
 
 impl RasterizedGlyph {
-    #[allow(dead_code)]
     pub fn downscale_bitmap_if_required(&mut self, font: &FontInstance) {
         
         
@@ -1431,7 +1417,6 @@ pub struct FontContexts {
     
     worker_contexts: Vec<Mutex<FontContext>>,
     
-    #[allow(dead_code)]
     workers: Arc<ThreadPool>,
     locked_mutex: Mutex<bool>,
     locked_cond: Condvar,
@@ -1503,7 +1488,6 @@ impl AsyncForEach<FontContext> for Arc<FontContexts> {
 }
 
 pub struct GlyphRasterizer {
-    #[allow(dead_code)]
     workers: Arc<ThreadPool>,
     font_contexts: Arc<FontContexts>,
     dedicated_thread: Option<GlyphRasterThread>,
@@ -1544,7 +1528,7 @@ pub struct GlyphRasterizer {
 
 impl GlyphRasterizer {
     pub fn new(workers: Arc<ThreadPool>, dedicated_thread: Option<GlyphRasterThread>, can_use_r8_format: bool) -> Self {
-        let (glyph_tx, glyph_rx) = unbounded();
+        let (glyph_tx, glyph_rx) = unbounded_channel();
 
         let num_workers = workers.current_num_threads();
         let mut contexts = Vec::with_capacity(num_workers);
@@ -1706,20 +1690,17 @@ impl AddFont for FontContext {
     }
 }
 
-#[allow(dead_code)]
 pub struct GlyphRasterJob {
     pub font: Arc<FontInstance>,
     pub key: GlyphKey,
     pub result: GlyphRasterResult,
 }
 
-#[allow(dead_code)]
 #[derive(Debug)]
 pub enum GlyphRasterError {
     LoadFailed,
 }
 
-#[allow(dead_code)]
 pub type GlyphRasterResult = Result<RasterizedGlyph, GlyphRasterError>;
 
 #[derive(Debug, Copy, Clone, Eq, Hash, PartialEq)]
@@ -1951,7 +1932,7 @@ impl GlyphRasterThread {
         on_start: impl FnOnce() + Send + 'static,
         on_end: impl FnOnce() + Send+ 'static,
     ) -> std::io::Result<Self> {
-        let (tx, rx) = unbounded();
+        let (tx, rx) = unbounded_channel();
 
         std::thread::Builder::new().name("Glyph rasterizer".to_string()).spawn(move || {
             on_start();

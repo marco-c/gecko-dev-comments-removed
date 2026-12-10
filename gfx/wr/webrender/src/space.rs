@@ -136,23 +136,6 @@ impl<F, T> SpaceMapper<F, T> where F: fmt::Debug {
     }
 
     
-    pub fn map_inner_bounds(&self, rect: &Box2D<f32, F>) -> Option<Box2D<f32, T>> {
-        match self.kind {
-            CoordinateSpaceMapping::Local => {
-                Some(rect.cast_unit())
-            }
-            CoordinateSpaceMapping::ScaleOffset(ref scale_offset) => {
-                Some(scale_offset.map_rect(rect))
-            }
-            CoordinateSpaceMapping::Transform(..) => {
-                
-                
-                return None;
-            }
-        }
-    }
-
-    
     pub fn map_point(&self, p: Point2D<f32, F>) -> Option<Point2D<f32, T>> {
         match self.kind {
             CoordinateSpaceMapping::Local => {

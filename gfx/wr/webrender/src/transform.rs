@@ -2,7 +2,7 @@ use api::units::{LayoutToPictureTransform, PicturePixel, PictureToLayoutTransfor
 use crate::{FastHashMap, frame_allocator::FrameMemory, gpu_types::VECS_PER_TRANSFORM};
 use crate::internal_types::FrameVec;
 use crate::spatial_tree::{SpatialNodeIndex, SpatialTree};
-use crate::util::{TransformedRectKind, MatrixHelpers};
+use crate::util::MatrixHelpers;
 
 
 
@@ -32,15 +32,6 @@ impl GpuTransformId {
     const SCALE_OFFSET_2D_BIT: u32 = 1 << 22;
 
     
-    pub fn transform_kind(&self) -> TransformedRectKind {
-        if (self.0 & Self::AXIS_ALIGNED_2D_BIT) == 0 {
-            TransformedRectKind::AxisAligned
-        } else {
-            TransformedRectKind::Complex
-        }
-    }
-
-    
     
     pub fn is_2d_axis_aligned(&self) -> bool {
         self.0 & Self::AXIS_ALIGNED_2D_BIT == 0
@@ -58,13 +49,6 @@ impl GpuTransformId {
         }
     }
 
-    
-    
-    
-    
-    pub fn override_transform_kind(&self, kind: TransformedRectKind) -> Self {
-        GpuTransformId((self.0 & (1 << 23)) | ((kind as u32) << 23))
-    }
 }
 
 impl std::fmt::Debug for GpuTransformId {

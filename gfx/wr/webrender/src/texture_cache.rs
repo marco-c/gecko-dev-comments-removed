@@ -690,7 +690,6 @@ impl TextureCache {
 
         
         self.shared_textures.clear(&mut self.pending_updates);
-        self.pending_updates.note_clear();
     }
 
     
