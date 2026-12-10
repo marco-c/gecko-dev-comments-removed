@@ -201,9 +201,7 @@ BridgedEngine.prototype = {
   },
 
   /**
-   * Returns the sync ID for this engine. This is exposed for tests, but
-   * Sync code always calls `resetSyncID()` and `ensureCurrentSyncID()`,
-   * not this.
+   * Returns the sync ID for this engine.
    *
    * @returns {string?} The sync ID, or `null` if one isn't set.
    */
@@ -212,12 +210,6 @@ BridgedEngine.prototype = {
     // so we don't need to write `this._bridge.getSyncId.bind(this._bridge)`.
     let syncID = await this._bridge.getSyncId();
     return syncID;
-  },
-
-  async resetSyncID() {
-    await this._deleteServerCollection();
-    let newSyncID = await this.resetLocalSyncID();
-    return newSyncID;
   },
 
   async resetLocalSyncID() {

@@ -88,7 +88,7 @@ add_task(async function setup() {
 
 add_task(async function test_syncStartup_emptyOrOutdatedGlobalsResetsSync() {
   _(
-    "SyncEngine._syncStartup resets sync and wipes server data if there's no or an outdated global record"
+    "SyncEngine._syncStartup resets sync, but keeps server data, if there's no or an outdated global record"
   );
 
   
@@ -132,8 +132,8 @@ add_task(async function test_syncStartup_emptyOrOutdatedGlobalsResetsSync() {
 
     
     Assert.equal(await engine.getLastSync(), 0);
-    Assert.equal(collection.payload("flying"), undefined);
-    Assert.equal(collection.payload("scotsman"), undefined);
+    Assert.ok(!!collection.payload("flying"));
+    Assert.ok(!!collection.payload("scotsman"));
   } finally {
     await cleanAndGo(engine, server);
   }
@@ -265,7 +265,6 @@ add_task(async function test_syncStartup_ignoresUnusableRegistry() {
     let result = await syncStartupWithRegistry(payload);
     Assert.notEqual(result.syncID, "registered0");
     Assert.equal(result.published.syncID, result.syncID);
-    Assert.ok(result.wiped, "Falls back to resetting, as before.");
   }
 });
 

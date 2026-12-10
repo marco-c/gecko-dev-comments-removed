@@ -6,12 +6,6 @@ const { Service } = ChromeUtils.importESModule(
   "resource://services-sync/service.sys.mjs"
 );
 
-
-
-Services.prefs
-  .getDefaultBranch("services.sync.")
-  .setBoolPref("perDeviceEngineChoices", false);
-
 add_task(async function test_missing_crypto_collection() {
   enableValidationPrefs();
 
@@ -56,12 +50,21 @@ add_task(async function test_missing_crypto_collection() {
   await Service.engineManager.unregister("addons");
   await Service.engineManager.unregister("extension-storage");
 
+  let serverColls = [];
   for (let coll of collections) {
+    let serverColl = new ServerCollection({}, true);
+    serverColls.push(serverColl);
     handlers["/1.1/johndoe/storage/" + coll] = johnU(
       coll,
-      new ServerCollection({}, true).handler()
+      serverColl.handler()
     );
   }
+  handlers["/1.1/johndoe/storage"] = function (request, response) {
+    for (let serverColl of serverColls) {
+      serverColl.delete({});
+    }
+    response.setStatusLine(request.httpVersion, 200, "OK");
+  };
   let server = httpd_setup(handlers);
   await configureIdentity({ username: "johndoe" }, server);
 

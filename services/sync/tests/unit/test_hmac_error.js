@@ -6,12 +6,6 @@ const { Service } = ChromeUtils.importESModule(
 );
 
 
-
-Services.prefs
-  .getDefaultBranch("services.sync.")
-  .setBoolPref("perDeviceEngineChoices", false);
-
-
 var hmacErrorCount = 0;
 (function () {
   let hHE = Service.handleHMACEvent;
@@ -20,6 +14,15 @@ var hmacErrorCount = 0;
     return hHE.call(Service);
   };
 })();
+
+function storageDeleteHandler(colls) {
+  return function (request, response) {
+    for (let coll of colls) {
+      coll.delete({});
+    }
+    response.setStatusLine(request.httpVersion, 200, "OK");
+  };
+}
 
 async function shared_setup() {
   enableValidationPrefs();
@@ -81,6 +84,7 @@ add_task(async function hmac_error_during_404() {
     "/1.1/foo/storage/crypto/keys": upd("crypto", keys404Handler),
     "/1.1/foo/storage/clients": upd("clients", clientsColl.handler()),
     "/1.1/foo/storage/rotary": upd("rotary", rotaryColl.handler()),
+    "/1.1/foo/storage": storageDeleteHandler([clientsColl, rotaryColl]),
   };
 
   let server = sync_httpd_setup(handlers);
@@ -158,6 +162,7 @@ add_task(async function hmac_error_during_node_reassignment() {
     "/1.1/foo/storage/crypto/keys": upd("crypto", keysWBO.handler()),
     "/1.1/foo/storage/clients": upd401("clients", clientsColl.handler()),
     "/1.1/foo/storage/rotary": upd("rotary", rotaryColl.handler()),
+    "/1.1/foo/storage": storageDeleteHandler([clientsColl, rotaryColl]),
   };
 
   let server = sync_httpd_setup(handlers);
