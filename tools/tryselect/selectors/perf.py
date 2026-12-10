@@ -1314,6 +1314,17 @@ class PerfParser(CompareParser):
                     )
                     base_run_flag = PerfParser.push_info.base_revision
 
+                if base_run_flag and not (dry_run or single_run):
+                    cached_push = (
+                        base_run_flag if push_to_vcs else f"Lando job {base_run_flag}"
+                    )
+                    print(
+                        f"Reusing the cached base push ({cached_push}) for base "
+                        f"revision {compare_commit} instead of pushing it again. "
+                        f"Use --clear-cache to delete the cache ({cache_file}) and "
+                        f"push a new base."
+                    )
+
             if not (dry_run or single_run or base_run_flag):
                 
                 
@@ -1591,8 +1602,13 @@ class PerfParser(CompareParser):
             categories = PerfParser.get_categories(**kwargs)
             PerfParser.build_category_description(base_cmd, categories)
 
+            
+            
+            category_tasks = [
+                task for task in all_tasks if not task.endswith("-detect")
+            ]
             selected_tasks, selected_categories, queries = PerfParser.get_perf_tasks(
-                base_cmd, all_tasks, categories, query=query
+                base_cmd, category_tasks, categories, query=query
             )
         else:
             selected_tasks = PerfParser.get_tasks(base_cmd, queries, query, all_tasks)
