@@ -35,7 +35,6 @@
 #include "domstubs.h"
 #include "gfxPlatform.h"
 #include "imgIContainer.h"
-#include "imgLoader.h"
 #include "imgRequestProxy.h"
 #include "js/TelemetryTimers.h"
 #include "js/Value.h"
@@ -8667,10 +8666,6 @@ void Document::SetScriptGlobalObject(
     }
 
     if (GetController().isSome()) {
-      if (imgLoader* loader = nsContentUtils::GetImgLoaderForDocument(this)) {
-        loader->ClearCacheForControlledDocument(this);
-      }
-
       
       
       

@@ -53,14 +53,9 @@ class ImageCacheKey final {
 
   CORSMode GetCORSMode() const { return mCORSMode; }
 
-  
-  
-  void* ControlledDocument() const { return mControlledDocument; }
-
  private:
   
-  
-  static void* GetSpecialCaseDocumentToken(dom::Document* aDocument);
+  static uint64_t GetControllerId(dom::Document* aDocument);
 
   
   
@@ -69,7 +64,7 @@ class ImageCacheKey final {
   void EnsureHash() const;
 
   nsCOMPtr<nsIURI> mURI;
-  void* mControlledDocument;
+  uint64_t mControllerId;
   nsCOMPtr<nsIPrincipal> mLoaderPrincipal;
   nsCOMPtr<nsIPrincipal> mPartitionPrincipal;
   mutable Maybe<PLDHashNumber> mHash;
