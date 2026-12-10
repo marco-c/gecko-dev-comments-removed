@@ -4213,7 +4213,7 @@ pref("extensions.formautofill.creditCards.cvv.supported", "off");
 pref("extensions.formautofill.creditCards.cvv.enabled", true);
 
 
-pref("extensions.formautofill.creditCards.nickname.enabled", false);
+pref("extensions.formautofill.creditCards.label.enabled", false);
 
 
 
