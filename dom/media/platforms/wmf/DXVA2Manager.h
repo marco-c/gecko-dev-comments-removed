@@ -13,6 +13,10 @@
 
 namespace mozilla {
 
+namespace media {
+enum class MediaCodec : int;
+}  
+
 namespace layers {
 class Image;
 class ImageContainer;
@@ -90,6 +94,20 @@ class DXVA2Manager {
   virtual void BeforeShutdownVideoMFTDecoder() {}
 
   virtual bool SupportsZeroCopyNV12Texture() { return false; }
+
+  
+  
+  virtual bool CanUseOneMoreZeroCopyNV12Texture() const { return false; }
+
+  
+  
+  
+  
+  virtual bool SupportsSeparateDecoderTextures(
+      media::MediaCodec aCodec, int aProfile, gfx::ColorDepth aColorDepth,
+      const gfx::IntSize& aSize) const {
+    return false;
+  }
 
   static bool IsNV12Supported(uint32_t aVendorID, uint32_t aDeviceID,
                               const nsAString& aDriverVersionString);
