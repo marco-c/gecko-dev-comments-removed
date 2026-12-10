@@ -8,7 +8,9 @@
 import errno
 import hashlib
 import logging
+import multiprocessing
 import os
+import pickle
 import sys
 from concurrent import futures
 
@@ -37,8 +39,10 @@ class WebIDLPool:
 
     GeneratorState = None
 
-    def __init__(self, GeneratorState, *, processes=None):
-        if processes is None:
+    def __init__(self, GeneratorState, *, input_count, processes=None):
+        if input_count < 2:
+            processes = 1
+        elif processes is None:
             processes = DEFAULT_PROCESS_COUNT
 
         
@@ -56,19 +60,40 @@ class WebIDLPool:
                 initializer=WebIDLPool._init,
                 initargs=(GeneratorState,),
             )
-        else:
+        elif multiprocessing.get_start_method() == "fork":
             self.executor = futures.ProcessPoolExecutor(
                 max_workers=processes,
                 initializer=WebIDLPool._init,
                 initargs=(GeneratorState,),
             )
+        else:
+            self.executor = futures.ProcessPoolExecutor(
+                max_workers=processes,
+                initializer=WebIDLPool._init_pickled,
+                initargs=(pickle.dumps(GeneratorState),),
+            )
 
     def run(self, filenames):
         return list(self.executor.map(WebIDLPool._run, filenames))
 
+    def close(self):
+        shutdown = getattr(self.executor, "shutdown", None)
+        if shutdown is not None:
+            shutdown(wait=True)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
+
     @staticmethod
     def _init(GeneratorState):
         WebIDLPool.GeneratorState = GeneratorState
+
+    @staticmethod
+    def _init_pickled(state):
+        WebIDLPool._init(pickle.loads(state))
 
     @staticmethod
     def _run(filename):
@@ -375,8 +400,10 @@ class WebIDLCodegenManager(LoggingMixin):
         
         
         ordered_changed_inputs = sorted(changed_inputs)
-        pool = WebIDLPool(self, processes=processes)
-        generation_results = pool.run(ordered_changed_inputs)
+        with WebIDLPool(
+            self, input_count=len(ordered_changed_inputs), processes=processes
+        ) as pool:
+            generation_results = pool.run(ordered_changed_inputs)
 
         
         for filename, generation_result in zip(
