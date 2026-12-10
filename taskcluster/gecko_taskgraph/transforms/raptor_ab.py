@@ -101,6 +101,16 @@ def make_vs_car_task(firefox_task, car_task):
         },
     }
     task["worker"]["env"]["RAPTOR_AB_CONFIG"] = json.dumps(config)
+
+    
+    
+    
+    platform = attributes["test_platform"].replace("/", "-")
+    task["index"] = {
+        "product": "test",
+        "job-name": f"ab.{attributes['raptor_try_name']}.{platform}",
+        "rank": "build_date",
+    }
     task["worker"]["command"] = use_raptor_ab_script(task["worker"]["command"])
 
     
