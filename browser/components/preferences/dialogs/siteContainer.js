@@ -22,19 +22,24 @@ let gContainerSelect;
 
 
 
+
 function siteFromInput(value) {
   let site = value.trim();
   if (site.includes("://")) {
-    let uri;
-    try {
-      uri = Services.io.newURI(site);
-    } catch (e) {
+    let url = URL.parse(site);
+    if (
+      !url ||
+      (url.protocol != "http:" && url.protocol != "https:") ||
+      url.username ||
+      url.password ||
+      url.port ||
+      url.pathname != "/" ||
+      url.search ||
+      url.hash
+    ) {
       return null;
     }
-    if (uri.scheme != "http" && uri.scheme != "https") {
-      return null;
-    }
-    site = uri.host;
+    site = url.hostname;
   }
   return ContextualIdentityService.normalizeSite(site);
 }
@@ -48,11 +53,15 @@ function setSiteError(l10nId) {
   if (l10nId) {
     gSiteInput.inputEl.setAttribute("aria-invalid", "true");
     document.l10n.setAttributes(gSiteError, l10nId);
-  } else {
-    gSiteInput.inputEl.removeAttribute("aria-invalid");
-    gSiteError.removeAttribute("data-l10n-id");
-    gSiteError.textContent = "";
+    document.l10n
+      .translateElements([gSiteError])
+      .catch(console.error)
+      .then(() => window.resizeDialog?.());
+    return;
   }
+  gSiteInput.inputEl.removeAttribute("aria-invalid");
+  gSiteError.removeAttribute("data-l10n-id");
+  gSiteError.textContent = "";
   window.resizeDialog?.();
 }
 
@@ -102,7 +111,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     let site = siteFromInput(gSiteInput.value);
     if (!site) {
       event.preventDefault();
-      setSiteError("containers-site-invalid-error");
+      setSiteError("containers-site-invalid-error2");
       gSiteInput.focus();
       return;
     }
