@@ -259,6 +259,12 @@ void PRNetAddrToNetAddr(const PRNetAddr* prAddr, NetAddr* addr);
 
 void NetAddrToPRNetAddr(const NetAddr* addr, PRNetAddr* prAddr);
 
+
+
+nsresult RawBytesToNetAddr(uint16_t aFamily, const uint8_t* aRemoteAddr,
+                           uint16_t aRemotePort, uint32_t aFlowinfo,
+                           uint32_t aScopeId, NetAddr* aNetAddr);
+
 bool IsLoopbackHostname(const nsACString& aAsciiHost);
 
 bool HostIsIPLiteral(const nsACString& aAsciiHost);
