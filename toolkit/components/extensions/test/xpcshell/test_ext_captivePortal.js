@@ -33,7 +33,11 @@ httpserver.registerPathHandler("/captive.txt", (request, response) => {
 });
 
 registerCleanupFunction(() => {
-  Services.prefs.clearUserPref(PREF_CAPTIVE_ENABLED);
+  
+  
+  
+  Services.prefs.setBoolPref(PREF_CAPTIVE_ENABLED, false);
+
   Services.prefs.clearUserPref(PREF_CAPTIVE_TESTMODE);
   Services.prefs.clearUserPref(PREF_CAPTIVE_ENDPOINT);
   Services.prefs.clearUserPref(PREF_CAPTIVE_CANONICAL_CONTENT);
@@ -107,6 +111,8 @@ add_task(async function test_captivePortal_basic() {
 
   details = await extension.awaitMessage("connectivity");
   equal(details.status, "clear", "initial connectivity");
+  details = await extension.awaitMessage("state");
+  equal(details.state, "not_captive", "state after initial check");
   extension.sendMessage("getstate");
   details = await extension.awaitMessage("getstate");
   equal(details, "not_captive", "initial state");
