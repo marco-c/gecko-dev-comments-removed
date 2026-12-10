@@ -13,8 +13,7 @@ function TimePicker(context) {
 }
 
 {
-  const DAY_PERIOD_IN_HOURS = 12,
-    DAY_IN_MS = 86400000,
+  const DAY_IN_MS = 86400000,
     
     
     MIN_DATE = -62135596800000,
@@ -24,6 +23,10 @@ function TimePicker(context) {
 
   TimePicker.prototype = {
     
+
+
+
+
 
 
 
@@ -85,12 +88,33 @@ function TimePicker(context) {
 
 
     _setDefaultState() {
-      const { type, year, month, day, hour, minute, min, max, step, format } =
-        this.props;
+      const {
+        type,
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+        millisecond,
+        min,
+        max,
+        step,
+        format,
+        showSeconds,
+        showMilliseconds,
+        dir,
+      } = this.props;
+      if (dir == "rtl") {
+        
+        
+        
+        
+        this.context.style.unicodeBidi = "embed";
+        this.context.style.direction = "ltr";
+      }
       const now = new Date();
 
-      let timerHour = hour == undefined ? now.getHours() : hour;
-      let timerMinute = minute == undefined ? now.getMinutes() : minute;
       let defaultMin = 0;
       let defaultMax = DAY_IN_MS - 1;
       if (type == "datetime-local") {
@@ -107,7 +131,18 @@ function TimePicker(context) {
         step,
         format: format || "12",
       });
-      timeKeeper.setState({ hour: timerHour, minute: timerMinute });
+      const newState = {
+        hour: hour == undefined ? now.getHours() : hour,
+        minute: minute == undefined ? now.getMinutes() : minute,
+      };
+      if (showSeconds) {
+        newState.second = second == undefined ? now.getSeconds() : second;
+      }
+      if (showMilliseconds) {
+        newState.millisecond =
+          millisecond == undefined ? now.getMilliseconds() : millisecond;
+      }
+      timeKeeper.setState(newState);
       if (timeKeeper.state.isInvalid) {
         
         
@@ -123,6 +158,16 @@ function TimePicker(context) {
         if (validMinutes.length) {
           timeKeeper.setMinute(validMinutes[0].value);
         }
+        const validSeconds = timeKeeper.ranges.seconds.filter(s => s.enabled);
+        if (validSeconds.length) {
+          timeKeeper.setSecond(validSeconds[0].value);
+        }
+        const validMilliseconds = timeKeeper.ranges.milliseconds.filter(
+          ms => ms.enabled
+        );
+        if (validMilliseconds.length) {
+          timeKeeper.setMillisecond(validMilliseconds[0].value);
+        }
       }
 
       this.state = { timeKeeper };
@@ -132,7 +177,7 @@ function TimePicker(context) {
 
 
     _createComponents() {
-      const { locale, format } = this.props;
+      const { locale, format, showSeconds, showMilliseconds } = this.props;
       const { timeKeeper } = this.state;
 
       const wrapSetValueFn = setTimeFunction => {
@@ -142,65 +187,110 @@ function TimePicker(context) {
           this._dispatchState();
         };
       };
-      const numberFormat = new Intl.NumberFormat(locale).format;
-
-      this.components = {
-        hour: new Spinner(
-          {
-            setValue: wrapSetValueFn(value => {
-              timeKeeper.setHour(value);
-              this.state.isHourSet = true;
-            }),
-            getDisplayString: hour => {
-              if (format == "24") {
-                return numberFormat(hour);
-              }
-              
-              const hourIn12 = hour % DAY_PERIOD_IN_HOURS;
-              return hourIn12 == 0 ? numberFormat(12) : numberFormat(hourIn12);
-            },
-          },
-          this.context
-        ),
-        minute: new Spinner(
-          {
-            setValue: wrapSetValueFn(value => {
-              timeKeeper.setMinute(value);
-              this.state.isMinuteSet = true;
-            }),
-            getDisplayString: minute => numberFormat(minute),
-          },
-          this.context
-        ),
+      const options = {
+        hour: "numeric",
+        minute: "numeric",
+        hour12: format == "12",
       };
+      if (showSeconds) {
+        options.second = "numeric";
+      }
+      if (showMilliseconds) {
+        options.fractionalSecondDigits = 3;
+      }
+      const dateTimeFormat = new Intl.DateTimeFormat(locale, options);
+      const getPartValue = (date, type) =>
+        dateTimeFormat.formatToParts(date).find(f => f.type == type).value;
 
-      this._insertLayoutElement({
-        tag: "div",
-        textContent: ":",
-        className: "colon",
-        insertBefore: this.components.minute.elements.container,
-      });
+      this.components = {};
 
       
-      
-      if (format == "12") {
-        this.components.dayPeriod = new Spinner(
-          {
-            setValue: wrapSetValueFn(value => {
-              timeKeeper.setDayPeriod(value);
-              this.state.isDayPeriodSet = true;
-            }),
-            getDisplayString: dayPeriod => (dayPeriod == 0 ? "AM" : "PM"),
-            hideButtons: true,
-          },
-          this.context
-        );
-
-        this._insertLayoutElement({
-          tag: "div",
-          className: "spacer",
-          insertBefore: this.components.dayPeriod.elements.container,
-        });
+      for (const timePart of dateTimeFormat.formatToParts(new Date(0))) {
+        switch (timePart.type) {
+          case "second":
+            this.components.second = new Spinner(
+              {
+                setValue: wrapSetValueFn(value => {
+                  timeKeeper.setSecond(value);
+                  this.state.isSecondSet = true;
+                }),
+                getDisplayString: second =>
+                  getPartValue(new Date(0).setSeconds(second), "second"),
+              },
+              this.context
+            );
+            break;
+          case "fractionalSecond":
+            this.components.millisecond = new Spinner(
+              {
+                setValue: wrapSetValueFn(value => {
+                  timeKeeper.setMillisecond(value);
+                  this.state.isMillisecondSet = true;
+                }),
+                getDisplayString: millisecond =>
+                  getPartValue(
+                    new Date(0).setMilliseconds(millisecond),
+                    "fractionalSecond"
+                  ),
+              },
+              this.context
+            );
+            break;
+          case "minute":
+            this.components.minute = new Spinner(
+              {
+                setValue: wrapSetValueFn(value => {
+                  timeKeeper.setMinute(value);
+                  this.state.isMinuteSet = true;
+                }),
+                getDisplayString: minute =>
+                  getPartValue(new Date(0).setMinutes(minute), "minute"),
+              },
+              this.context
+            );
+            break;
+          case "hour":
+            this.components.hour = new Spinner(
+              {
+                setValue: wrapSetValueFn(value => {
+                  timeKeeper.setHour(value);
+                  this.state.isHourSet = true;
+                }),
+                getDisplayString: hour =>
+                  getPartValue(new Date(0).setHours(hour), "hour"),
+              },
+              this.context
+            );
+            break;
+          case "dayPeriod":
+            this.components.dayPeriod = new Spinner(
+              {
+                setValue: wrapSetValueFn(value => {
+                  timeKeeper.setDayPeriod(value);
+                  this.state.isDayPeriodSet = true;
+                }),
+                getDisplayString: dayPeriod =>
+                  getPartValue(new Date(0).setHours(dayPeriod), "dayPeriod"),
+                hideButtons: true,
+              },
+              this.context
+            );
+            break;
+          case "literal":
+            if (timePart.value == " ") {
+              this._insertLayoutElement({
+                tag: "div",
+                className: "spacer",
+              });
+              break;
+            }
+            this._insertLayoutElement({
+              tag: "div",
+              textContent: timePart.value,
+              className: "colon",
+            });
+            break;
+        }
       }
       this._updateButtonIds();
     },
@@ -215,19 +305,25 @@ function TimePicker(context) {
 
 
 
-
-    _insertLayoutElement({ tag, insertBefore, className, textContent }) {
+    _insertLayoutElement({ tag, className, textContent }) {
       let el = document.createElement(tag);
       el.textContent = textContent;
       el.className = className;
-      this.context.insertBefore(el, insertBefore);
+      this.context.appendChild(el);
     },
 
     
 
 
     _setComponentStates() {
-      const { timeKeeper, isHourSet, isMinuteSet, isDayPeriodSet } = this.state;
+      const {
+        timeKeeper,
+        isHourSet,
+        isMinuteSet,
+        isSecondSet,
+        isMillisecondSet,
+        isDayPeriodSet,
+      } = this.state;
       const isInvalid = timeKeeper.state.isInvalid;
 
       this.components.hour.setState({
@@ -246,24 +342,44 @@ function TimePicker(context) {
         isInvalid,
       });
 
+      this.components.second?.setState({
+        value: timeKeeper.second,
+        items: timeKeeper.ranges.seconds,
+        isInfiniteScroll: true,
+        isValueSet: isSecondSet,
+        isInvalid,
+      });
+
+      this.components.millisecond?.setState({
+        value: timeKeeper.millisecond,
+        items: timeKeeper.ranges.milliseconds,
+        isInfiniteScroll: true,
+        isValueSet: isMillisecondSet,
+        isInvalid,
+      });
+
       
-      if (this.props.format == "12") {
-        this.components.dayPeriod.setState({
-          value: timeKeeper.dayPeriod,
-          items: timeKeeper.ranges.dayPeriod,
-          isInfiniteScroll: false,
-          isValueSet: isDayPeriodSet,
-          isInvalid,
-        });
-      }
+      this.components.dayPeriod?.setState({
+        value: timeKeeper.dayPeriod,
+        items: timeKeeper.ranges.dayPeriod,
+        isInfiniteScroll: false,
+        isValueSet: isDayPeriodSet,
+        isInvalid,
+      });
     },
 
     
 
 
     _dispatchState() {
-      const { hour, minute } = this.state.timeKeeper;
-      const { isHourSet, isMinuteSet, isDayPeriodSet } = this.state;
+      const { hour, minute, second, millisecond } = this.state.timeKeeper;
+      const {
+        isHourSet,
+        isMinuteSet,
+        isSecondSet,
+        isMillisecondSet,
+        isDayPeriodSet,
+      } = this.state;
       
       
       window.postMessage(
@@ -272,8 +388,12 @@ function TimePicker(context) {
           detail: {
             hour,
             minute,
+            second,
+            millisecond,
             isHourSet,
             isMinuteSet,
+            isSecondSet,
+            isMillisecondSet,
             isDayPeriodSet,
           },
         },
@@ -413,7 +533,7 @@ function TimePicker(context) {
 
 
     _updateButtonIds() {
-      const buttons = [
+      let buttons = [
         [
           this.components.hour.elements.prev,
           "spinner-hour-previous",
@@ -444,22 +564,71 @@ function TimePicker(context) {
           "spinner-minute-next",
           "time-spinner-minute-next",
         ],
-        [
-          this.components.dayPeriod.elements.prev,
-          "spinner-time-previous",
-          "time-spinner-day-period-previous",
-        ],
-        [
-          this.components.dayPeriod.elements.spinner,
-          "spinner-time",
-          "time-spinner-day-period-label",
-        ],
-        [
-          this.components.dayPeriod.elements.next,
-          "spinner-time-next",
-          "time-spinner-day-period-next",
-        ],
       ];
+
+      if (this.components.second) {
+        buttons = [
+          ...buttons,
+          [
+            this.components.second.elements.prev,
+            "spinner-second-previous",
+            "time-spinner-second-previous",
+          ],
+          [
+            this.components.second.elements.spinner,
+            "spinner-second",
+            "time-spinner-second-label",
+          ],
+          [
+            this.components.second.elements.next,
+            "spinner-second-next",
+            "time-spinner-second-next",
+          ],
+        ];
+      }
+
+      if (this.components.millisecond) {
+        buttons = [
+          ...buttons,
+          [
+            this.components.millisecond.elements.prev,
+            "spinner-millisecond-previous",
+            "time-spinner-millisecond-previous",
+          ],
+          [
+            this.components.millisecond.elements.spinner,
+            "spinner-millisecond",
+            "time-spinner-millisecond-label",
+          ],
+          [
+            this.components.millisecond.elements.next,
+            "spinner-millisecond-next",
+            "time-spinner-millisecond-next",
+          ],
+        ];
+      }
+
+      
+      if (this.components.dayPeriod) {
+        buttons = [
+          ...buttons,
+          [
+            this.components.dayPeriod.elements.prev,
+            "spinner-time-previous",
+            "time-spinner-day-period-previous",
+          ],
+          [
+            this.components.dayPeriod.elements.spinner,
+            "spinner-time",
+            "time-spinner-day-period-label",
+          ],
+          [
+            this.components.dayPeriod.elements.next,
+            "spinner-time-next",
+            "time-spinner-day-period-next",
+          ],
+        ];
+      }
 
       for (const [btn, id, l10nId] of buttons) {
         btn.setAttribute("id", id);

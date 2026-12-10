@@ -109,7 +109,8 @@ add_task(async function test_datepicker_keyboard_nav() {
     const input = content.document.querySelector("input");
     const shadowRoot = SpecialPowers.wrap(input).openOrClosedShadowRoot;
     
-    const monthField = shadowRoot.getElementById("edit-wrapper").children[0];
+    const monthField =
+      shadowRoot.getElementById("edit-wrapper-date").children[0];
     
     Assert.equal(
       input,
@@ -179,7 +180,7 @@ add_task(async function test_datepicker_keyboard_nav() {
     const input = content.document.querySelector("input");
     const shadowRoot = SpecialPowers.wrap(input).openOrClosedShadowRoot;
     
-    const dayField = shadowRoot.getElementById("edit-wrapper").children[2];
+    const dayField = shadowRoot.getElementById("edit-wrapper-date").children[2];
     
     Assert.equal(
       input,
