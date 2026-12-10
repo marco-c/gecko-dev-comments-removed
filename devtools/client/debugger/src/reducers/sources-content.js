@@ -21,18 +21,14 @@ export function initialSourcesContentState() {
 
 
 
-
-
-
-    mutableSourceTextContentMapBySourceId: new Map(),
+    mutableOriginalSourceTextContentMapBySourceId: new Map(),
 
     
 
 
 
 
-
-    mutableSourceTextContentMapBySourceActorId: new Map(),
+    mutableGeneratedSourceTextContentMapBySourceActorId: new Map(),
 
     
 
@@ -47,7 +43,6 @@ export function initialSourcesContentState() {
 function update(state = initialSourcesContentState(), action) {
   switch (action.type) {
     case "LOAD_ORIGINAL_SOURCE_TEXT":
-    case "LOAD_HTML_SOURCE_TEXT":
       if (!action.source) {
         throw new Error("Missing source");
       }
@@ -60,7 +55,9 @@ function update(state = initialSourcesContentState(), action) {
       return updateSourceTextContent(state, action);
 
     case "REMOVE_GENERATED_SOURCE_TEXT":
-      state.mutableSourceTextContentMapBySourceActorId.delete(action.actorId);
+      state.mutableGeneratedSourceTextContentMapBySourceActorId.delete(
+        action.actorId
+      );
       return { ...state };
 
     case "REMOVE_SOURCES":
@@ -98,15 +95,24 @@ function updateSourceTextContent(state, action) {
     });
   }
 
-  if (action.source && (action.source.isHTML || action.source.isOriginal)) {
-    state.mutableSourceTextContentMapBySourceId.set(action.source.id, content);
-  } else if (action.sourceActor) {
-    state.mutableSourceTextContentMapBySourceActorId.set(
+  if (action.source && action.sourceActor) {
+    throw new Error(
+      "Both the source and the source actor should not exist at the same time"
+    );
+  }
+
+  if (action.source) {
+    state.mutableOriginalSourceTextContentMapBySourceId.set(
+      action.source.id,
+      content
+    );
+  }
+
+  if (action.sourceActor) {
+    state.mutableGeneratedSourceTextContentMapBySourceActorId.set(
       action.sourceActor.id,
       content
     );
-  } else {
-    throw new Error("Either a source or a source actor should exist");
   }
 
   return {
@@ -118,21 +124,21 @@ function removeAllSourceTextContentForSourcesAndActors(state, action) {
   if (!action.sources.length && !action.actors.length) {
     return state;
   }
-  const sourceTextBySourceIdSizeBefore =
-    state.mutableSourceTextContentMapBySourceId.size;
+  const originalSizeBefore =
+    state.mutableOriginalSourceTextContentMapBySourceId.size;
   for (const source of action.sources) {
-    state.mutableSourceTextContentMapBySourceId.delete(source.id);
+    state.mutableOriginalSourceTextContentMapBySourceId.delete(source.id);
   }
-  const sourceTextBySourceActorIdSizeBefore =
-    state.mutableSourceTextContentMapBySourceActorId.size;
+  const generatedSizeBefore =
+    state.mutableGeneratedSourceTextContentMapBySourceActorId.size;
   for (const actor of action.actors) {
-    state.mutableSourceTextContentMapBySourceActorId.delete(actor.id);
+    state.mutableGeneratedSourceTextContentMapBySourceActorId.delete(actor.id);
   }
   if (
-    sourceTextBySourceIdSizeBefore !=
-      state.mutableSourceTextContentMapBySourceId.size ||
-    sourceTextBySourceActorIdSizeBefore !=
-      state.mutableSourceTextContentMapBySourceActorId.size
+    originalSizeBefore !=
+      state.mutableOriginalSourceTextContentMapBySourceId.size ||
+    generatedSizeBefore !=
+      state.mutableGeneratedSourceTextContentMapBySourceActorId.size
   ) {
     return { ...state };
   }

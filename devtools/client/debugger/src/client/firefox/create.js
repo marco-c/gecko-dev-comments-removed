@@ -192,15 +192,6 @@ export function makeScriptSourceId(sourceResource) {
   
   
   
-  if (
-    sourceResource.isInlineSource &&
-    hasTargetSource(sourceResource.targetFront)
-  ) {
-    return makeTargetSourceId(sourceResource.targetFront);
-  }
-
-  
-  
   
   
   
@@ -233,27 +224,6 @@ export function makeStyleSheetSourceId(sourceResource) {
 
 
 
-export function hasTargetSource(targetFront) {
-  return (
-    targetFront.targetType === "frame" &&
-    
-    
-    
-    !!targetFront.getTrait("supportsGetSourceContentForHTMLResource")
-  );
-}
-
-export function makeTargetSourceId(targetFront) {
-  return `source-html-${targetFront.targetForm.actor}`;
-}
-
-
-
-
-
-
-
-
 
 
 
@@ -268,18 +238,7 @@ export function createGeneratedSource(sourceResource) {
     }),
     
     isWasm: !!features.wasm && sourceResource.introductionType === "wasm",
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    isNonFrameTargetInlineSource:
-      !!sourceResource.isInlineSource &&
-      !hasTargetSource(sourceResource.targetFront),
+    isHTML: !!sourceResource.isInlineSource,
     type: ResourceCommand.TYPES.SOURCE,
   };
 }
@@ -478,31 +437,6 @@ export function createPrettyPrintOriginalStyleSheetSource(
     }),
     isStyleSheet: generatedSource.isStyleSheet,
     type: ResourceCommand.TYPES.STYLESHEET,
-  };
-}
-
-
-
-
-
-
-
-
-
-
-
-export function createTargetSource(targetFront) {
-  return {
-    ...createSourceObject({
-      id: makeTargetSourceId(targetFront),
-      url: targetFront.url,
-      extensionName: targetFront.targetForm.extensionName,
-      isExtension:
-        (targetFront.url && isUrlExtension(targetFront.url)) || false,
-    }),
-    targetFront,
-    isHTML: true,
-    type: ResourceCommand.TYPES.HTML,
   };
 }
 

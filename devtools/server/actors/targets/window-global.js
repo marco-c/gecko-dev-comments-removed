@@ -678,20 +678,6 @@ class WindowGlobalTargetActor extends BaseTargetActor {
         const sourceActor = this.sourcesManager.getSourceActorById(resourceId);
         return await sourceActor.source();
       }
-      case "html": {
-        if (this.targetType !== Targets.TYPES.FRAME) {
-          return null;
-        }
-        const source = await this.sourcesManager.urlContents(
-          this.url,
-          false,
-          true
-        );
-        return {
-          source: new LongStringActor(this.conn, source.content),
-          contentType: "text/html",
-        };
-      }
     }
     return null;
   }
@@ -807,9 +793,6 @@ class WindowGlobalTargetActor extends BaseTargetActor {
         
         
         supportsGetSourceContentForResource: true,
-        
-        
-        supportsGetSourceContentForHTMLResource: true,
       },
     };
 

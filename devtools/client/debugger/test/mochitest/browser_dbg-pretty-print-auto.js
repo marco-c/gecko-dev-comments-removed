@@ -13,7 +13,7 @@ add_task(async function testAutoPrettyPrintedOff() {
   const dbg = await initDebugger("doc-sourcemaps3.html", "bundle.js");
 
   
-  await waitForSourcesInSourceTree(dbg, ["doc-sourcemaps3.html", "bundle.js"], {
+  await waitForSourcesInSourceTree(dbg, ["bundle.js"], {
     noExpand: false,
   });
   
@@ -40,7 +40,7 @@ add_task(async function testAutoPrettyPrintedOn() {
   });
 
   
-  await waitForSourcesInSourceTree(dbg, ["doc-sourcemaps3.html", "bundle.js"], {
+  await waitForSourcesInSourceTree(dbg, ["bundle.js"], {
     noExpand: false,
   });
   

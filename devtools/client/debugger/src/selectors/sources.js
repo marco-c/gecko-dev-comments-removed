@@ -128,8 +128,6 @@ export function getSelectedMappedSource(state) {
   
   if (
     !selectedLocation.source.isOriginal &&
-    
-    selectedLocation.sourceActor &&
     isSourceActorWithSourceMap(state, selectedLocation.sourceActor.id)
   ) {
     const { selectedOriginalLocation } = state.sources;
@@ -244,7 +242,7 @@ export function getRelevantSourceActorsForLocation(state, location) {
     : location.source;
 
   let sourceActors;
-  if (generatedSource.isHTML || location.source.isNonFrameTargetInlineSource) {
+  if (generatedSource.isHTML) {
     
     
     
@@ -290,9 +288,6 @@ export function canPrettyPrintSource(state, source, sourceActor) {
     !source ||
     source.isPrettyPrinted ||
     source.isOriginal ||
-    
-    
-    (source.isHTML && !getSourceActorsForSource(state, source.id).length) ||
     (prefs.clientSourceMapsEnabled && isSourceWithMap(state, source.id))
   ) {
     return false;
@@ -361,8 +356,7 @@ export function getBreakableLines(state, selectedLocation) {
   return getBreakableLinesForSourceActors(
     state,
     sourceActors,
-    selectedLocation.source.isHTML ||
-      selectedLocation.source.isNonFrameTargetInlineSource
+    selectedLocation.source.isHTML
   );
 }
 

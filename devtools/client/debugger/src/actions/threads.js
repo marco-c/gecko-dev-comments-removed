@@ -2,32 +2,12 @@
 
 
 
-import {
-  createThread,
-  createTargetSource,
-  hasTargetSource,
-  makeTargetSourceId,
-} from "../client/firefox/create";
-import { getSourcesToRemoveForThread, getSource } from "../selectors/index";
+import { createThread } from "../client/firefox/create";
+import { getSourcesToRemoveForThread } from "../selectors/index";
 import { removeSources } from "./sources/removeSources";
-import { checkNewSources } from "./sources/newSources";
 
 export function addTarget(targetFront) {
-  return async ({ dispatch }) => {
-    await dispatch({
-      type: "INSERT_THREAD",
-      newThread: createThread(targetFront),
-    });
-    if (hasTargetSource(targetFront)) {
-      const targetSources = [createTargetSource(targetFront)];
-      await dispatch({
-        type: "ADD_SOURCES",
-        sources: targetSources,
-      });
-
-      await dispatch(checkNewSources(targetSources));
-    }
-  };
+  return { type: "INSERT_THREAD", newThread: createThread(targetFront) };
 }
 
 export function removeTarget(targetFront) {
@@ -44,12 +24,6 @@ export function removeTarget(targetFront) {
       getState(),
       threadActorID
     );
-
-    
-    const targetSource = getSource(getState(), makeTargetSourceId(targetFront));
-    if (targetSource && !sources.includes(targetSource)) {
-      sources.push(targetSource);
-    }
 
     
     
