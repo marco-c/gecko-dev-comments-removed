@@ -4122,8 +4122,9 @@ nsresult nsNavHistoryResult::OnVisit(nsIURI* aURI, int64_t aVisitId,
   if (!added || todayIsMissing) {
     
     
-    if (resultType == nsINavHistoryQueryOptions::RESULTS_AS_DATE_QUERY ||
-        resultType == nsINavHistoryQueryOptions::RESULTS_AS_DATE_SITE_QUERY) {
+    if (mRootNode->IsQuery() &&
+        (resultType == nsINavHistoryQueryOptions::RESULTS_AS_DATE_QUERY ||
+         resultType == nsINavHistoryQueryOptions::RESULTS_AS_DATE_SITE_QUERY)) {
       
       
       int64_t beginOfToday = nsNavHistory::NormalizeTime(
@@ -4134,7 +4135,8 @@ nsresult nsNavHistoryResult::OnVisit(nsIURI* aURI, int64_t aVisitId,
       return NS_OK;
     }
 
-    if (resultType == nsINavHistoryQueryOptions::RESULTS_AS_SITE_QUERY) {
+    if (mRootNode->IsQuery() &&
+        resultType == nsINavHistoryQueryOptions::RESULTS_AS_SITE_QUERY) {
       (void)mRootNode->GetAsQuery()->Refresh();
       return NS_OK;
     }
