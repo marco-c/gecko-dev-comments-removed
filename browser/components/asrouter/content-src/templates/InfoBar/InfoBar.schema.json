@@ -34,10 +34,7 @@
                           "type": "object",
                           "description": "Where to open ('tab', 'tabshifted', 'current', etc.)",
                           "properties": {
-                            "where": {
-                              "type": "string",
-                              "description": "Where to open - e.g. 'tab', 'window', etc."
-                            }
+                            "where": { "$ref": "#/$defs/linkWhere" }
                           },
                           "additionalProperties": false
                         }
@@ -72,9 +69,17 @@
         },
         "priority": {
           "description": "Infobar priority level https://searchfox.org/mozilla-central/rev/3aef835f6cb12e607154d56d68726767172571e4/toolkit/content/widgets/notificationbox.js#387",
-          "type": "number",
-          "minumum": 0,
-          "exclusiveMaximum": 10
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9
+        },
+        "icon": {
+          "description": "The URL of the icon passed to the infobar notification.",
+          "type": "string"
+        },
+        "attributes": {
+          "description": "Fluent arguments used to fill in placeholders in the localized string.",
+          "type": "object"
         },
         "dismissable": {
           "description": "Should the infobar include an X dismiss button, defaults to true",
@@ -211,6 +216,25 @@
             "required": ["type"]
           }
         },
+        "inline_icons": {
+          "description": "Inline icons to slot into the message text. Each key must match the `data-l10n-name` of an `<img>` placeholder in the Fluent string; a placeholder with no entry here is dropped. Set `alt` on that `<img>` in the Fluent string.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "imageURL": {
+                "type": "string",
+                "description": "URL of the icon image."
+              },
+              "rtlImageURL": {
+                "type": "string",
+                "description": "Optional alternative URL used in RTL locales."
+              }
+            },
+            "required": ["imageURL"],
+            "additionalProperties": false
+          }
+        },
         "style": {
           "description": "Optional CSS overrides for this infobar. Currently, only `background-color` and `font-size` may be set. `background-color` will only apply when the user does not prefer high-contrast.",
           "type": "object",
@@ -247,6 +271,11 @@
       "type": "string",
       "format": "uri"
     },
+    "linkWhere": {
+      "description": "Where to open the link. Defaults to 'tab'.",
+      "type": "string",
+      "enum": ["chromeless", "current", "save", "tab", "tabshifted", "window"]
+    },
     "localizableTextWithHref": {
       "description": "Everything a localizableText allows, plus a required href",
       "allOf": [
@@ -254,7 +283,8 @@
         {
           "type": "object",
           "properties": {
-            "href": { "$ref": "#/$defs/linkUrl" }
+            "href": { "$ref": "#/$defs/linkUrl" },
+            "where": { "$ref": "#/$defs/linkWhere" }
           },
           "required": ["href"],
           "additionalProperties": true
@@ -266,7 +296,8 @@
       "type": "object",
       "properties": {
         "raw": { "type": "string" },
-        "href": { "$ref": "#/$defs/linkUrl" }
+        "href": { "$ref": "#/$defs/linkUrl" },
+        "where": { "$ref": "#/$defs/linkWhere" }
       },
       "required": ["raw", "href"],
       "additionalProperties": false
