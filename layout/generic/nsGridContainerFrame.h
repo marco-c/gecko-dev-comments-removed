@@ -107,6 +107,7 @@ class nsGridContainerFrame final : public nsContainerFrame,
   void Init(nsIContent* aContent, nsContainerFrame* aParent,
             nsIFrame* aPrevInFlow) override;
   void DidSetComputedStyle(ComputedStyle* aOldStyle) override;
+  void UnionChildOverflow(mozilla::OverflowAreas&, bool aAsIfScrolled) final;
 
   nscoord IntrinsicISize(const mozilla::IntrinsicSizeInput& aInput,
                          mozilla::IntrinsicISizeType aType) override;
@@ -400,6 +401,37 @@ class nsGridContainerFrame final : public nsContainerFrame,
                               const LogicalRect& aContentArea,
                               nscoord aContentBSize, ReflowOutput& aDesiredSize,
                               nsReflowStatus& aStatus);
+
+  
+  
+  
+  NS_DECLARE_FRAME_PROPERTY_DELETABLE(GridAreaWithPaddingProperty, LogicalRect)
+
+  
+
+
+
+
+
+
+
+  void UpdateGridAreaOverflow(const GridReflowInput& aGridRI,
+                              const LogicalRect& aContentBox,
+                              const nsSize& aContainerSize,
+                              mozilla::OverflowAreas& aOverflowAreas);
+
+  
+
+
+
+
+
+
+
+
+  void UnionScrollContainerOverflow(mozilla::OverflowAreas& aOverflowAreas,
+                                    const nsRect& aGridAreaWithPadding,
+                                    bool aUnionGridItemOverflowAreas) const;
 
   
 
