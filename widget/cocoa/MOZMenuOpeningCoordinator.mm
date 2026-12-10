@@ -14,6 +14,7 @@
 
 #include "nsCocoaFeatures.h"
 #include "nsCocoaUtils.h"
+#include "nsCocoaWindow.h"
 #include "nsMenuX.h"
 #include "nsObjCExceptions.h"
 
@@ -104,7 +105,18 @@ static BOOL sNeedToUnwindForMenuClosing = NO;
 
   if (!mRunMenuIsOnTheStack) {
     
-    [self performSelector:@selector(_runMenu) withObject:nil afterDelay:0.0];
+    
+    
+    
+    
+    NSArray<NSRunLoopMode>* modes =
+        nsCocoaWindow::IsDirectTouchActive()
+            ? @[ NSDefaultRunLoopMode, NSEventTrackingRunLoopMode ]
+            : @[ NSDefaultRunLoopMode ];
+    [self performSelector:@selector(_runMenu)
+               withObject:nil
+               afterDelay:0.0
+                  inModes:modes];
   }
 
   return handle;
@@ -116,6 +128,13 @@ static BOOL sNeedToUnwindForMenuClosing = NO;
   mRunMenuIsOnTheStack = YES;
 
   while (mPendingOpening) {
+    
+    
+    nsCocoaWindow::CancelDirectTouches();
+    if (!mPendingOpening) {
+      break;
+    }
+
     MOZMenuOpeningInfo* info = mPendingOpening;
     mPendingOpening = nil;
 

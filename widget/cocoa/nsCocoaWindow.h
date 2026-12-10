@@ -287,6 +287,12 @@ class nsCocoaWindow final : public nsIWidget {
       uint32_t aAdditionalFlags,
       nsISynthesizedEventCallback* aCallback) override;
   void DispatchDirectTouchInput(mozilla::MultiTouchInput& aInput);
+  
+  static bool IsDirectTouchActive();
+  
+  
+  
+  static void CancelDirectTouches();
   nsresult SynthesizeNativeTouchPoint(
       uint32_t aPointerId, TouchPointerState aPointerState,
       LayoutDeviceIntPoint aPoint, double aPointerPressure,
