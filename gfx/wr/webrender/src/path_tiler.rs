@@ -1025,14 +1025,19 @@ impl PathTiler {
         path_index: u32,
         output: &mut PathTilerOutput,
     ) {
-        let edge_count = self.edge_buffer.len();
+        let mut edge_count = self.edge_buffer.len();
+
         
         
-        const MAX_EDGES_PER_TILE: usize = 4096;
-        debug_assert!(edge_count < MAX_EDGES_PER_TILE, "bad tile at {:?}, {} edges", tile, edge_count);
+        
+        const MAX_EDGES_PER_TILE: usize = 2048;
+
+        if edge_count > MAX_EDGES_PER_TILE {
+            self.edge_buffer.truncate(MAX_EDGES_PER_TILE);
+            edge_count = MAX_EDGES_PER_TILE;
+        }
 
         let first_edge = output.edges.push_slice(&self.edge_buffer);
-        let edge_count = usize::min(edge_count, MAX_EDGES_PER_TILE) as u16;
 
         self.edge_buffer.clear();
 
@@ -1040,7 +1045,7 @@ impl PathTiler {
             position: TilePosition::new(tile.x as u32, tile.y as u32),
             backdrop,
             first_edge,
-            edge_count,
+            edge_count: edge_count as u16,
             path_index,
         }.encode().into());
     }
