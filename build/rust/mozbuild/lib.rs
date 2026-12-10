@@ -68,10 +68,21 @@ pub fn link_nss() {
 
 
 
+
+
 pub fn link_nss_rustlib() {
-    link_nss();
     let dist_lib = TOPOBJDIR.join("dist").join("lib");
     println!("cargo:rustc-link-search=native={}", dist_lib.display());
+    if config::MOZ_NSS_STATIC {
+        println!("cargo:rustc-link-lib=static=nss_rustlib");
+        let archive = format!("{}nss_rustlib.{}", config::LIB_PREFIX, config::LIB_SUFFIX);
+        println!(
+            "cargo:rerun-if-changed={}",
+            dist_lib.join(archive).display()
+        );
+        return;
+    }
+    link_nss();
     println!("cargo:rustc-link-lib=static=mozpkix");
     println!("cargo:rustc-link-lib=static=pure_virtual");
 }
