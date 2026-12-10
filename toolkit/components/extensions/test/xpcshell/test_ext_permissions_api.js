@@ -499,6 +499,13 @@ add_task(
     let before = pr.testGetValue() ?? 0;
     info(`Glean value permissions_request before: ${before}`);
 
+    function keepBackgroundAliveUntil(ext, promise) {
+      ext.extension.emit("background-script-idle-waituntil", {
+        promise,
+        reason: "test",
+      });
+    }
+
     async function background() {
       browser.test.onMessage.addListener(async () => {
         browser.test.log("Calling permissions.request().");
@@ -515,30 +522,61 @@ add_task(
       },
       background,
     });
+
+    
+    
+    let promptShown = Promise.withResolvers();
+    extension.extension.once("background-script-started", () => {
+      keepBackgroundAliveUntil(extension, promptShown.promise);
+    });
+
     await extension.startup();
 
-    function obs(subject, _topic) {
+    let promptStart;
+    let userInputFinished = Promise.withResolvers();
+    function onPermissionPrompt(subject) {
+      promptStart = ChromeUtils.now();
+      promptShown.resolve();
       info("Waiting 200ms, normally the bg page would idle out.");
       
-      setTimeout(() => subject.wrappedJSObject.resolve(true), 200);
+      setTimeout(() => {
+        
+        
+        keepBackgroundAliveUntil(extension, userInputFinished.promise);
+
+        subject.wrappedJSObject.resolve(true);
+      }, 200);
     }
 
     info("Setup permissions prompt observer.");
-    Services.obs.addObserver(obs, "webextension-optional-permission-prompt");
+    Services.obs.addObserver(
+      onPermissionPrompt,
+      "webextension-optional-permission-prompt"
+    );
 
+    let promptDuration;
     await withHandlingUserInput(extension, async () => {
       extension.sendMessage("request");
       await extension.awaitMessage("done");
+      promptDuration = ChromeUtils.now() - promptStart;
     });
+    userInputFinished.resolve();
     info("permissions.request() resolved successfully, bg page not suspended.");
 
     let count = pr.testGetValue() - before;
     
     
     
-    ok(count >= 2 && count <= 5, `permissions_request counter: ${count}.`);
+    let maxCount = Math.round(promptDuration / 100);
+    ok(
+      count >= 2 && count <= maxCount,
+      `permissions_request counter: ${count}, at most ${maxCount}.`
+    );
 
-    Services.obs.removeObserver(obs, "webextension-optional-permission-prompt");
+    Services.obs.removeObserver(
+      onPermissionPrompt,
+      "webextension-optional-permission-prompt"
+    );
     await extension.unload();
   }
 );
