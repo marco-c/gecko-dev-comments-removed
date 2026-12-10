@@ -1414,6 +1414,8 @@ interface nsIPrincipal extends nsISupports {
   
   isSameOrigin(otherURI: nsIURI): boolean;
   
+  isSameSite(otherURI: nsIURI): boolean;
+  
   hasFirstpartyStorageAccess(aWindow: mozIDOMWindow, rejectedReason: OutParam<u32>): boolean;
   
   readonly localStorageQuotaKey: string;
@@ -3789,6 +3791,10 @@ interface nsIDOMWindowUtils extends nsISupports, Enums<typeof nsIDOMWindowUtils_
   
   sendNativeMouseEvent(aScreenX: i32, aScreenY: i32, aNativeMessage: u32, aButton: i16, aModifierFlags: u32, aElementOnWidget: Element, aCallback?: nsISynthesizedEventCallback): void;
   
+  attachGtkIMEEmulator(aEmulator: nsIGtkIMContextEmulator): nsIGtkIMETester;
+  
+  detachGtkIMEEmulator(aEmulator: nsIGtkIMContextEmulator): void;
+  
   suppressAnimation(aSuppress: boolean): void;
   
   sendNativeMouseScrollEvent(aScreenX: i32, aScreenY: i32, aNativeMessage: u32, aDeltaX: double, aDeltaY: double, aDeltaZ: double, aModifierFlags: u32, aAdditionalFlags: u32, aElement: Element, aCallback?: nsISynthesizedEventCallback): void;
@@ -4189,9 +4195,11 @@ interface nsIFocusManager extends nsISupports {
   
   readonly FLAG_BYLONGPRESS?: 524288;
   
-  readonly METHOD_MASK?: 946176;
+  readonly FLAG_BYACCESSIBILITY?: 1048576;
   
-  readonly METHODANDRING_MASK?: 1044480;
+  readonly METHOD_MASK?: 1994752;
+  
+  readonly METHODANDRING_MASK?: 2093056;
   
   readonly MOVEFOCUS_FORWARD?: 1;
   
@@ -6165,6 +6173,14 @@ declare enum nsIQuotaArtificialFailure_Category {
   CATEGORY_START_CACHE_TRANSACTION = 32,
   
   CATEGORY_COMMIT_CACHE_TRANSACTION = 64,
+  
+  CATEGORY_FLAG_ORIGIN_INFO_AS_DIRTY = 128,
+  
+  CATEGORY_ACQUIRE_WRITE_LEASE_DISPATCH = 256,
+  
+  CATEGORY_LOCAL_STORAGE_FLUSH_COMMIT = 512,
+  
+  CATEGORY_LOCAL_STORAGE_FLUSH_CLEANUP = 1024,
 }
 
 declare global {
@@ -6203,6 +6219,8 @@ interface nsIQuotaManagerService extends nsISupports {
   persistentStorageInitialized(): nsIQuotaRequest;
   
   temporaryStorageInitialized(): nsIQuotaRequest;
+  
+  flushDirtyOriginInfos(): nsIQuotaRequest;
   
   temporaryGroupInitialized(aPrincipal: nsIPrincipal): nsIQuotaRequest;
   
@@ -6329,6 +6347,8 @@ interface nsIQuotaFullOriginMetadataResult extends nsISupports {
   readonly accessed: boolean;
   
   readonly persisted: boolean;
+  
+  readonly dirty: boolean;
   
   readonly clientUsages: string;
   
@@ -12825,7 +12845,7 @@ interface nsICacheEntry extends nsISupports {
   
   readonly altDataType: string;
   
-  openAlternativeOutputStream(type: string, predictedSize: i64): nsIAsyncOutputStream;
+  openAlternativeOutputStream(type: string, predictedSize: i64, remoteType?: string, origin?: string): nsIAsyncOutputStream;
   
   openAlternativeInputStream(type: string): nsIInputStream;
   
@@ -14243,6 +14263,32 @@ interface nsIHttpAuthManager extends nsISupports {
 
 
 
+
+
+
+
+interface nsIHttpChallengeParam extends nsISupports {
+  
+  readonly name: string;
+  
+  readonly value: string;
+}
+
+
+interface nsIHttpChallenge extends nsISupports {
+  
+  readonly challenge: string;
+  
+  readonly scheme: string;
+  
+  readonly params: nsIHttpChallengeParam[];
+}
+
+
+interface nsIHttpChallengeParser extends nsISupports {
+  
+  parseChallengeHeader(aHeader: string): nsIHttpChallenge[];
+}
 
 
 
@@ -15674,6 +15720,8 @@ interface nsILockstore extends nsISupports {
   
   migrateDeks(fromKekRef: string, toKekRef: string): Promise<any>;
   
+  migrateDeksAndDeleteKek(fromKekRef: string, toKekRef: string): Promise<any>;
+  
   encrypt(dekName: string, kekRef: string, plaintext: u8[]): Promise<any>;
   
   decrypt(dekName: string, kekRef: string, ciphertext: u8[]): Promise<any>;
@@ -16183,6 +16231,8 @@ interface nsIOSKeyStore extends nsISupports {
   asyncEncryptBytes(label: string, inBytes: u8[]): Promise<any>;
   
   asyncDecryptBytes(label: string, encryptedBase64Text: string): Promise<any>;
+  
+  asyncDecryptBytesWithNSSKeyStore(label: string, encryptedBase64Text: string): Promise<any>;
   
   asyncGetRecoveryPhrase(aLabel: string): Promise<any>;
 }
@@ -17150,6 +17200,8 @@ interface mozIStorageRow extends mozIStorageValueArray {
   getResultByIndex(aIndex: u32): nsIVariant;
   
   getResultByName(aName: string): nsIVariant;
+  
+  getColumnIndex(aName: string): u32;
 }
 
 
@@ -21053,6 +21105,8 @@ interface nsIFormFillController extends nsISupports {
   showPopup(): void;
   
   addFocusListener(listener: nsIFormFillFocusListener): void;
+  
+  isFocusedByUser(element: Element): boolean;
 }
 
 
@@ -21530,6 +21584,8 @@ interface nsIUrlClassifierDBService extends nsISupports {
   cleanRealTimeSimulatorCache(): void;
   
   expireRealTimeSimulatorCache(): void;
+  
+  expireSearchHashesCache(): void;
 }
 
 
@@ -21550,6 +21606,8 @@ interface nsIUrlClassifierHashCompleterCallback extends nsISupports {
   completionV2(hash: string, table: string, chunkId: u32): void;
   
   completionV4(partialHash: string, table: string, negativeCacheDuration: u32, fullHashes: nsIArray): void;
+  
+  completionV5(partialHash: string, table: string, responseBody: string): void;
   
   completionFinished(status: nsresult): void;
 }
@@ -21653,7 +21711,7 @@ interface nsIUrlClassifierTestUtils extends nsISupports {
   
   makeUpdateResponseV5WithWaitDurations(aNames: string[], aWaitSeconds: u32[]): string;
   
-  makeFindFullHashResponseV5(aFullHash: string): string;
+  makeSearchHashesResponseV5(aFullHashes: string[], aThreatTypes: u32[], aCacheDurationSec: u32): string;
   
   generateLookupHash(aFragment: string): u32;
   
@@ -21691,8 +21749,6 @@ interface nsIUrlClassifierUtils extends nsISupports {
   
   convertLocalListNameToServerListNameV5(localListName: string): string;
   
-  convertThreatTypeToListNamesV5(threatType: u32): string;
-  
   makeUpdateRequestV4(aListNames: string[], aStatesBase64: string[]): string;
   
   makeUpdateRequestV5(aListNames: string[], aStatesBase64: string[]): string;
@@ -21704,8 +21760,6 @@ interface nsIUrlClassifierUtils extends nsISupports {
   makeThreatHitReport(aChannel: nsIChannel, aListName: string, aHashBase64: string): string;
   
   parseFindFullHashResponseV4(aResponse: string, aCallback: nsIUrlClassifierParseFindFullHashCallback): void;
-  
-  parseFindFullHashResponseV5(aResponse: string, aCallback: nsIUrlClassifierParseFindFullHashCallback): void;
 }
 
 
@@ -23647,6 +23701,111 @@ interface nsIGfxInfoDebug extends nsISupports {
   spoofOSVersionEx(aMajor: u32, aMinor: u32, aBuild: u32, aRevision: u32): void;
   
   spoofMonitorInfo(aScreenCount: u32, aMinRefreshRate: i32, aMaxRefreshRate: i32): void;
+}
+
+
+
+}  
+
+
+declare enum nsIGtkIMContextEmulator_InputPurpose {
+  
+  FREE_FORM = 0,
+  
+  ALPHA = 1,
+  
+  DIGITS = 2,
+  
+  NUMBER = 3,
+  
+  PHONE = 4,
+  
+  URL = 5,
+  
+  EMAIL = 6,
+  
+  NAME = 7,
+  
+  PASSWORD = 8,
+  
+  PIN = 9,
+  
+  TERMINAL = 10,
+}
+
+
+declare enum nsIGtkIMContextEmulator_InputHints {
+  
+  NONE = 0,
+  
+  SPELLCHECK = 1,
+  
+  NO_SPELLCHECK = 2,
+  
+  WORD_COMPLETION = 4,
+  
+  LOWERCASE = 8,
+  
+  UPPERCASE_CHARS = 16,
+  
+  UPPERCASE_WORDS = 32,
+  
+  UPPERCASE_SENTENCES = 64,
+  
+  INHIBIT_OSK = 128,
+  
+  VERTICAL_WRITING = 256,
+}
+
+declare global {
+
+namespace nsIGtkIMContextEmulator {
+  type InputPurpose = nsIGtkIMContextEmulator_InputPurpose;
+  type InputHints = nsIGtkIMContextEmulator_InputHints;
+}
+
+
+interface nsIGtkIMContextEmulator extends nsISupports, Enums<typeof nsIGtkIMContextEmulator_InputPurpose & typeof nsIGtkIMContextEmulator_InputHints> {
+  
+  onGetPreeditString(str: OutParam<string>, cursorPos: OutParam<i32>): void;
+  
+  onSetCursorLocation(x: i32, y: i32, width: i32, height: i32): void;
+  
+  onReset(): void;
+  
+  onFocusIn(): void;
+  
+  onFocusOut(): void;
+  
+  onSetSurrounding(text: string, cursorIndex: i32): void;
+  
+  onDetached(): void;
+  
+  onSetInputPurpose(purpose: nsIGtkIMContextEmulator.InputPurpose): void;
+  
+  onSetInputHints(hints: nsIGtkIMContextEmulator.InputHints): void;
+  
+  onFilterKeyPress(event: any): boolean;
+}
+
+
+interface nsIGtkIMETester extends nsISupports {
+  
+  sendRetrieveSurroundingSignal(sender: nsIGtkIMContextEmulator): boolean;
+  
+  sendDeleteSurroundingSignal(sender: nsIGtkIMContextEmulator, offset: i32, n_chars: i32): boolean;
+  
+  sendCommitSignal(sender: nsIGtkIMContextEmulator, str: string): void;
+  
+  sendPreeditChangedSignal(sender: nsIGtkIMContextEmulator): void;
+  
+  sendPreeditStartSignal(sender: nsIGtkIMContextEmulator): void;
+  
+  sendPreeditEndSignal(sender: nsIGtkIMContextEmulator): void;
+  
+  setContextID(sender: nsIGtkIMContextEmulator, id: string): void;
+  
+  sendKeyEvent(sender: nsIGtkIMContextEmulator, isPress: boolean, options: any): void;
 }
 
 
@@ -27258,6 +27417,9 @@ interface nsIXPCComponents_Interfaces {
   nsIHttpAuthIdentity: nsJSIID<nsIHttpAuthIdentity>;
   nsIHttpAuthEntry: nsJSIID<nsIHttpAuthEntry>;
   nsIHttpAuthManager: nsJSIID<nsIHttpAuthManager>;
+  nsIHttpChallengeParam: nsJSIID<nsIHttpChallengeParam>;
+  nsIHttpChallenge: nsJSIID<nsIHttpChallenge>;
+  nsIHttpChallengeParser: nsJSIID<nsIHttpChallengeParser>;
   nsIHttpChannel: nsJSIID<nsIHttpChannel>;
   nsIHttpUpgradeListener: nsJSIID<nsIHttpUpgradeListener>;
   nsIHttpChannelInternal: nsJSIID<nsIHttpChannelInternal, typeof nsIHttpChannelInternal_ProxyDNSStrategy & typeof nsIHttpChannelInternal_ProxyType>;
@@ -27676,6 +27838,8 @@ interface nsIXPCComponents_Interfaces {
   nsIFormatConverter: nsJSIID<nsIFormatConverter>;
   nsIGfxInfo: nsJSIID<nsIGfxInfo, typeof nsIGfxInfo_FontVisibilityDeviceDetermination>;
   nsIGfxInfoDebug: nsJSIID<nsIGfxInfoDebug>;
+  nsIGtkIMContextEmulator: nsJSIID<nsIGtkIMContextEmulator, typeof nsIGtkIMContextEmulator_InputPurpose & typeof nsIGtkIMContextEmulator_InputHints>;
+  nsIGtkIMETester: nsJSIID<nsIGtkIMETester>;
   nsIMockDragServiceController: nsJSIID<nsIMockDragServiceController, typeof nsIMockDragServiceController_EventType>;
   nsIPaper: nsJSIID<nsIPaper>;
   nsIPaperMargin: nsJSIID<nsIPaperMargin>;

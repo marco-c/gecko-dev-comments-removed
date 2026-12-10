@@ -120,6 +120,11 @@ interface AnimationPropertyValueDetails {
     value?: string;
 }
 
+interface AnonymousContentOptions {
+    
+    printable?: boolean;
+}
+
 interface AriaNotificationOptions {
     
     priority?: AriaNotifyPriority;
@@ -11839,6 +11844,8 @@ interface CSSStyleProperties extends CSSStyleDeclaration {
     
     webkitBoxAlign: string;
     
+    webkitBoxDecorationBreak: string;
+    
     webkitBoxDirection: string;
     
     webkitBoxFlex: string;
@@ -14887,7 +14894,7 @@ interface Document extends Node, ARIANotifyMixin, DocumentOrShadowRoot, FontFace
     
     importNode(node: Node, options?: boolean | ImportNodeOptions): Node;
     
-    insertAnonymousContent(): AnonymousContent;
+    insertAnonymousContent(options?: AnonymousContentOptions): AnonymousContent;
     
     isActive(): boolean;
     

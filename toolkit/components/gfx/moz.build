@@ -5,8 +5,9 @@
 with Files("**"):
     BUG_COMPONENT = ("Core", "Graphics")
 
-EXTRA_JS_MODULES += [
+MOZ_SRC_FILES += [
     "SanityTest.sys.mjs",
+    "SanityTestChecks.sys.mjs",
 ]
 
 XPCOM_MANIFESTS += [

@@ -3,7 +3,7 @@
 
 
 const { testVideoEncode, CodecTestResult } = ChromeUtils.importESModule(
-  "resource://gre/modules/SanityTestChecks.sys.mjs"
+  "moz-src:///toolkit/components/gfx/SanityTestChecks.sys.mjs"
 );
 
 const gfxFrameScript = {
