@@ -1103,6 +1103,11 @@ static ALWAYS_INLINE WideRGBA8 pathTileOutput(uint32_t*, Float mask) {
 }
 
 
+static ALWAYS_INLINE WideRGBA8 pathTileColorOutput(const vec4_scalar& color,
+                                                   Float mask) {
+  return pack_pixels_RGBA8(
+      vec4(color.x * mask, color.y * mask, color.z * mask, color.w * mask));
+}
 
 
 
@@ -1114,9 +1119,12 @@ static ALWAYS_INLINE WideRGBA8 pathTileOutput(uint32_t*, Float mask) {
 
 
 
-template <int SAMPLES, bool BLEND, typename S, typename P>
-static int blendPathTile(S sampler, vec2 uv, ivec4_scalar tile, P* buf,
-                         int span) {
+
+
+
+template <int SAMPLES, bool BLEND, bool COLOR, typename S, typename P>
+static int blendPathTile(S sampler, vec2 uv, ivec4_scalar tile,
+                         const vec4_scalar& color, P* buf, int span) {
   const vec2_scalar* samples =
       SAMPLES == 8 ? pathTileSamples8 : pathTileSamples4;
   constexpr int MAX_LEN = 32;
@@ -1132,9 +1140,35 @@ static int blendPathTile(S sampler, vec2 uv, ivec4_scalar tile, P* buf,
   
   
   
+  
   bool destOutOrMultiply =
-      BLEND && (blend_key == BLEND_KEY(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA) ||
-                blend_key == BLEND_KEY(GL_ZERO, GL_SRC_COLOR));
+      !COLOR && BLEND &&
+      (blend_key == BLEND_KEY(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA) ||
+       blend_key == BLEND_KEY(GL_ZERO, GL_SRC_COLOR));
+  
+  
+  
+  bool colorOver =
+      COLOR && BLEND && blend_key == BLEND_KEY(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+  bool skipUncovered = destOutOrMultiply || colorOver;
+  bool replaceCovered = colorOver && color.w >= 1.0f;
+
+  auto output = [&](Float mask) {
+    if constexpr (COLOR) {
+      return pathTileColorOutput(color, mask);
+    } else {
+      return pathTileOutput(buf, mask);
+    }
+  };
+  auto commitCovered = [&](P* dst, int len) {
+    if (destOutOrMultiply) {
+      memset(dst, 0, len * sizeof(P));
+    } else if (replaceCovered) {
+      commit_solid_span<false>(dst, output(Float(1.0f)), len);
+    } else {
+      commit_solid_span<BLEND>(dst, output(Float(1.0f)), len);
+    }
+  };
 
   
   
@@ -1142,13 +1176,9 @@ static int blendPathTile(S sampler, vec2 uv, ivec4_scalar tile, P* buf,
   if (tileHasNoEdges) {
     bool inside = nonZero ? tile.z != 0 : (tile.z & 1) != 0;
     if (inside != inverted) {
-      if (destOutOrMultiply) {
-        memset(buf, 0, span * sizeof(P));
-      } else {
-        commit_solid_span<BLEND>(buf, pathTileOutput(buf, Float{1.0f, 1.0f, 1.0f, 1.0f}), span);
-      }
-    } else if (!destOutOrMultiply) {
-      commit_solid_span<BLEND>(buf, pathTileOutput(buf, Float{0.0f, 0.0f, 0.0f, 0.0f}), span);
+      commitCovered(buf, span);
+    } else if (!skipUncovered) {
+      commit_solid_span<BLEND>(buf, output(Float(0.0f)), span);
     }
     return span;
   }
@@ -1244,12 +1274,13 @@ static int blendPathTile(S sampler, vec2 uv, ivec4_scalar tile, P* buf,
         total += covered;
         mask[j] = float(covered) * (1.0f / SAMPLES);
       }
-      if (destOutOrMultiply && total == 0) {
+      if (skipUncovered && total == 0) {
         
-      } else if (destOutOrMultiply && total == 4 * SAMPLES) {
-        memset(buf, 0, 4 * sizeof(P));
+      } else if ((destOutOrMultiply || replaceCovered) &&
+                 total == 4 * SAMPLES) {
+        commitCovered(buf, 4);
       } else {
-        commit_blend_span<BLEND>(buf, pathTileOutput(buf, mask));
+        commit_blend_span<BLEND>(buf, output(mask));
       }
       buf += 4;
     }
@@ -1260,29 +1291,32 @@ static int blendPathTile(S sampler, vec2 uv, ivec4_scalar tile, P* buf,
 
 
 
-#define swgl_commitPathTile(format, s, p, tile, samples)                   \
-  do {                                                                     \
-    int drawn = 0;                                                         \
-    if (samples == 8) {                                                    \
-      drawn = blend_key                                                    \
-                  ? blendPathTile<8, true>(s, p, tile, swgl_Out##format,   \
-                                           swgl_SpanLength)                \
-                  : blendPathTile<8, false>(s, p, tile, swgl_Out##format,  \
-                                            swgl_SpanLength);              \
-    } else {                                                               \
-      drawn = blend_key                                                    \
-                  ? blendPathTile<4, true>(s, p, tile, swgl_Out##format,   \
-                                           swgl_SpanLength)                \
-                  : blendPathTile<4, false>(s, p, tile, swgl_Out##format,  \
-                                            swgl_SpanLength);              \
-    }                                                                      \
-    swgl_Out##format += drawn;                                             \
-    swgl_SpanLength -= drawn;                                              \
+#define swgl_commitPathTileImpl(format, s, p, tile, samples, is_color, color)  \
+  do {                                                                         \
+    int drawn = 0;                                                             \
+    vec4_scalar c = force_scalar(color);                                       \
+    if (samples == 8) {                                                        \
+      drawn = blend_key ? blendPathTile<8, true, is_color>(                    \
+                              s, p, tile, c, swgl_Out##format, swgl_SpanLength) \
+                        : blendPathTile<8, false, is_color>(                   \
+                              s, p, tile, c, swgl_Out##format, swgl_SpanLength); \
+    } else {                                                                   \
+      drawn = blend_key ? blendPathTile<4, true, is_color>(                    \
+                              s, p, tile, c, swgl_Out##format, swgl_SpanLength) \
+                        : blendPathTile<4, false, is_color>(                   \
+                              s, p, tile, c, swgl_Out##format, swgl_SpanLength); \
+    }                                                                          \
+    swgl_Out##format += drawn;                                                 \
+    swgl_SpanLength -= drawn;                                                  \
   } while (0)
 #define swgl_commitPathTileRGBA8(s, p, tile, samples) \
-  swgl_commitPathTile(RGBA8, s, p, tile, samples)
+  swgl_commitPathTileImpl(RGBA8, s, p, tile, samples, false, vec4_scalar(0.0f))
 #define swgl_commitPathTileR8(s, p, tile, samples) \
-  swgl_commitPathTile(R8, s, p, tile, samples)
+  swgl_commitPathTileImpl(R8, s, p, tile, samples, false, vec4_scalar(0.0f))
+
+
+#define swgl_commitPathTileColorRGBA8(s, p, tile, samples, color) \
+  swgl_commitPathTileImpl(RGBA8, s, p, tile, samples, true, color)
 
 
 static ALWAYS_INLINE PackedRGBA8 convertYUV(const YUVMatrix& rgb_from_ycbcr,
