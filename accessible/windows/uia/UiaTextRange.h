@@ -28,76 +28,79 @@ class UiaTextRange : public ITextRangeProvider {
   DECL_IUNKNOWN
 
   
-  virtual HRESULT STDMETHODCALLTYPE Clone(
-       __RPC__deref_out_opt ITextRangeProvider** aRetVal);
+  HRESULT STDMETHODCALLTYPE Clone(
+       __RPC__deref_out_opt ITextRangeProvider** aRetVal)
+      override;
 
-  virtual HRESULT STDMETHODCALLTYPE Compare(
+  HRESULT STDMETHODCALLTYPE Compare(
        __RPC__in_opt ITextRangeProvider* aRange,
-       __RPC__out BOOL* aRetVal);
+       __RPC__out BOOL* aRetVal) override;
 
-  virtual HRESULT STDMETHODCALLTYPE CompareEndpoints(
+  HRESULT STDMETHODCALLTYPE CompareEndpoints(
        enum TextPatternRangeEndpoint aEndpoint,
        __RPC__in_opt ITextRangeProvider* aTargetRange,
        enum TextPatternRangeEndpoint aTargetEndpoint,
-       __RPC__out int* aRetVal);
+       __RPC__out int* aRetVal) override;
 
-  virtual HRESULT STDMETHODCALLTYPE ExpandToEnclosingUnit(
-       enum TextUnit aUnit);
+  HRESULT STDMETHODCALLTYPE ExpandToEnclosingUnit(
+       enum TextUnit aUnit) override;
 
-  virtual HRESULT STDMETHODCALLTYPE FindAttribute(
+  HRESULT STDMETHODCALLTYPE FindAttribute(
        TEXTATTRIBUTEID aAttributeId,
        VARIANT aVal,
        BOOL aBackward,
-       __RPC__deref_out_opt ITextRangeProvider** aRetVal);
+       __RPC__deref_out_opt ITextRangeProvider** aRetVal)
+      override;
 
-  virtual HRESULT STDMETHODCALLTYPE FindText(
+  HRESULT STDMETHODCALLTYPE FindText(
        __RPC__in BSTR aText,
        BOOL aBackward,
        BOOL aIgnoreCase,
-       __RPC__deref_out_opt ITextRangeProvider** aRetVal);
+       __RPC__deref_out_opt ITextRangeProvider** aRetVal)
+      override;
 
-  virtual HRESULT STDMETHODCALLTYPE GetAttributeValue(
+  HRESULT STDMETHODCALLTYPE GetAttributeValue(
        TEXTATTRIBUTEID aAttributeId,
-       __RPC__out VARIANT* aRetVal);
+       __RPC__out VARIANT* aRetVal) override;
 
-  virtual HRESULT STDMETHODCALLTYPE GetBoundingRectangles(
-       __RPC__deref_out_opt SAFEARRAY** aRetVal);
+  HRESULT STDMETHODCALLTYPE GetBoundingRectangles(
+       __RPC__deref_out_opt SAFEARRAY** aRetVal) override;
 
-  virtual HRESULT STDMETHODCALLTYPE GetEnclosingElement(
+  HRESULT STDMETHODCALLTYPE GetEnclosingElement(
        __RPC__deref_out_opt IRawElementProviderSimple**
-          aRetVal);
+          aRetVal) override;
 
-  virtual HRESULT STDMETHODCALLTYPE GetText(
+  HRESULT STDMETHODCALLTYPE GetText(
        int aMaxLength,
-       __RPC__deref_out_opt BSTR* aRetVal);
+       __RPC__deref_out_opt BSTR* aRetVal) override;
 
-  virtual HRESULT STDMETHODCALLTYPE Move(
+  HRESULT STDMETHODCALLTYPE Move(
        enum TextUnit aUnit,
        int aCount,
-       __RPC__out int* aRetVal);
+       __RPC__out int* aRetVal) override;
 
-  virtual HRESULT STDMETHODCALLTYPE MoveEndpointByUnit(
+  HRESULT STDMETHODCALLTYPE MoveEndpointByUnit(
        enum TextPatternRangeEndpoint aEndpoint,
        enum TextUnit aUnit,
        int aCount,
-       __RPC__out int* aRetVal);
+       __RPC__out int* aRetVal) override;
 
-  virtual HRESULT STDMETHODCALLTYPE MoveEndpointByRange(
+  HRESULT STDMETHODCALLTYPE MoveEndpointByRange(
        enum TextPatternRangeEndpoint aEndpoint,
        __RPC__in_opt ITextRangeProvider* aTargetRange,
-       enum TextPatternRangeEndpoint aTargetEndpoint);
+       enum TextPatternRangeEndpoint aTargetEndpoint) override;
 
-  virtual HRESULT STDMETHODCALLTYPE Select(void);
+  HRESULT STDMETHODCALLTYPE Select(void) override;
 
-  virtual HRESULT STDMETHODCALLTYPE AddToSelection(void);
+  HRESULT STDMETHODCALLTYPE AddToSelection(void) override;
 
-  virtual HRESULT STDMETHODCALLTYPE RemoveFromSelection(void);
+  HRESULT STDMETHODCALLTYPE RemoveFromSelection(void) override;
 
-  virtual HRESULT STDMETHODCALLTYPE ScrollIntoView(
-       BOOL aAlignToTop);
+  HRESULT STDMETHODCALLTYPE ScrollIntoView(
+       BOOL aAlignToTop) override;
 
-  virtual HRESULT STDMETHODCALLTYPE GetChildren(
-       __RPC__deref_out_opt SAFEARRAY** aRetVal);
+  HRESULT STDMETHODCALLTYPE GetChildren(
+       __RPC__deref_out_opt SAFEARRAY** aRetVal) override;
 
  private:
   void SetRange(const TextLeafRange& aRange);

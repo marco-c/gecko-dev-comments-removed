@@ -20,35 +20,33 @@ namespace a11y {
 class ia2AccessibleRelation final : public IAccessibleRelation {
  public:
   ia2AccessibleRelation(RelationType aType, Relation* aRel);
+  ia2AccessibleRelation() = delete;
+  ia2AccessibleRelation(const ia2AccessibleRelation&) = delete;
+  ia2AccessibleRelation& operator=(const ia2AccessibleRelation&) = delete;
 
   
   DECL_IUNKNOWN
 
   
-  virtual  HRESULT STDMETHODCALLTYPE get_relationType(
-       BSTR* relationType);
+   HRESULT STDMETHODCALLTYPE get_relationType(
+       BSTR* relationType) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_localizedRelationType(
-       BSTR* localizedRelationType);
+   HRESULT STDMETHODCALLTYPE get_localizedRelationType(
+       BSTR* localizedRelationType) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_nTargets(
-       long* nTargets);
+   HRESULT STDMETHODCALLTYPE get_nTargets(
+       long* nTargets) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_target(
+   HRESULT STDMETHODCALLTYPE get_target(
        long targetIndex,
-       IUnknown** target);
+       IUnknown** target) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_targets(
+   HRESULT STDMETHODCALLTYPE get_targets(
        long maxTargets,
        IUnknown** target,
-       long* nTargets);
+       long* nTargets) override;
 
   inline bool HasTargets() const { return mTargets.Length(); }
-
- private:
-  ia2AccessibleRelation();
-  ia2AccessibleRelation(const ia2AccessibleRelation&);
-  ia2AccessibleRelation& operator=(const ia2AccessibleRelation&);
 
   RelationType mType;
   nsTArray<RefPtr<IUnknown>> mTargets;

@@ -24,38 +24,38 @@ class ia2AccessibleTableCell : public IAccessibleTableCell,
 
   
 
-  virtual  HRESULT STDMETHODCALLTYPE get_table(
-       IUnknown** table);
+   HRESULT STDMETHODCALLTYPE get_table(
+       IUnknown** table) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_columnExtent(
-       long* nColumnsSpanned);
+   HRESULT STDMETHODCALLTYPE get_columnExtent(
+       long* nColumnsSpanned) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_columnHeaderCells(
+   HRESULT STDMETHODCALLTYPE get_columnHeaderCells(
        IUnknown*** cellAccessibles,
-       long* nColumnHeaderCells);
+       long* nColumnHeaderCells) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_columnIndex(
-       long* columnIndex);
+   HRESULT STDMETHODCALLTYPE get_columnIndex(
+       long* columnIndex) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_rowExtent(
-       long* nRowsSpanned);
+   HRESULT STDMETHODCALLTYPE get_rowExtent(
+       long* nRowsSpanned) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_rowHeaderCells(
+   HRESULT STDMETHODCALLTYPE get_rowHeaderCells(
        IUnknown*** cellAccessibles,
-       long* nRowHeaderCells);
+       long* nRowHeaderCells) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_rowIndex(
-       long* rowIndex);
+   HRESULT STDMETHODCALLTYPE get_rowIndex(
+       long* rowIndex) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_rowColumnExtents(
+   HRESULT STDMETHODCALLTYPE get_rowColumnExtents(
        long* row,
        long* column,
        long* rowExtents,
        long* columnExtents,
-       boolean* isSelected);
+       boolean* isSelected) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_isSelected(
-       boolean* isSelected);
+   HRESULT STDMETHODCALLTYPE get_isSelected(
+       boolean* isSelected) override;
 
  protected:
   using ia2AccessibleHypertext::ia2AccessibleHypertext;

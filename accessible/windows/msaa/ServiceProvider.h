@@ -16,14 +16,13 @@ namespace a11y {
 class ServiceProvider final : public IServiceProvider {
  public:
   explicit ServiceProvider(MsaaAccessible* aMsaa) : mMsaa(aMsaa) {}
-  ~ServiceProvider() {}
+  ~ServiceProvider() = default;
 
   DECL_IUNKNOWN
 
   
-  virtual HRESULT STDMETHODCALLTYPE QueryService(REFGUID aGuidService,
-                                                 REFIID aIID,
-                                                 void** aInstancePtr);
+  HRESULT STDMETHODCALLTYPE QueryService(REFGUID aGuidService, REFIID aIID,
+                                         void** aInstancePtr) override;
 
  private:
   RefPtr<MsaaAccessible> mMsaa;

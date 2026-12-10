@@ -26,143 +26,143 @@ class ia2AccessibleTable : public IAccessibleTable,
   IMPL_IUNKNOWN_REFCOUNTING_INHERITED(ia2AccessibleHypertext)
 
   
-  virtual  HRESULT STDMETHODCALLTYPE get_accessibleAt(
+   HRESULT STDMETHODCALLTYPE get_accessibleAt(
        long row,
        long column,
-       IUnknown** accessible);
+       IUnknown** accessible) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_caption(
-       IUnknown** accessible);
+   HRESULT STDMETHODCALLTYPE get_caption(
+       IUnknown** accessible) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_childIndex(
+   HRESULT STDMETHODCALLTYPE get_childIndex(
        long rowIndex,
        long columnIndex,
-       long* childIndex);
+       long* childIndex) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_columnDescription(
+   HRESULT STDMETHODCALLTYPE get_columnDescription(
        long column,
-       BSTR* description);
+       BSTR* description) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_columnExtentAt(
+   HRESULT STDMETHODCALLTYPE get_columnExtentAt(
        long row,
        long column,
-       long* nColumnsSpanned);
+       long* nColumnsSpanned) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_columnHeader(
+   HRESULT STDMETHODCALLTYPE get_columnHeader(
        IAccessibleTable** accessibleTable,
-       long* startingRowIndex);
+       long* startingRowIndex) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_columnIndex(
+   HRESULT STDMETHODCALLTYPE get_columnIndex(
        long childIndex,
-       long* columnIndex);
+       long* columnIndex) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_nColumns(
-       long* columnCount);
+   HRESULT STDMETHODCALLTYPE get_nColumns(
+       long* columnCount) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_nRows(
-       long* rowCount);
+   HRESULT STDMETHODCALLTYPE get_nRows(
+       long* rowCount) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_nSelectedChildren(
-       long* childCount);
+   HRESULT STDMETHODCALLTYPE get_nSelectedChildren(
+       long* childCount) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_nSelectedColumns(
-       long* columnCount);
+   HRESULT STDMETHODCALLTYPE get_nSelectedColumns(
+       long* columnCount) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_nSelectedRows(
-       long* rowCount);
+   HRESULT STDMETHODCALLTYPE get_nSelectedRows(
+       long* rowCount) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_rowDescription(
+   HRESULT STDMETHODCALLTYPE get_rowDescription(
        long row,
-       BSTR* description);
+       BSTR* description) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_rowExtentAt(
+   HRESULT STDMETHODCALLTYPE get_rowExtentAt(
        long row,
        long column,
-       long* nRowsSpanned);
+       long* nRowsSpanned) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_rowHeader(
+   HRESULT STDMETHODCALLTYPE get_rowHeader(
        IAccessibleTable** accessibleTable,
-       long* startingColumnIndex);
+       long* startingColumnIndex) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_rowIndex(
+   HRESULT STDMETHODCALLTYPE get_rowIndex(
        long childIndex,
-       long* rowIndex);
+       long* rowIndex) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_selectedChildren(
+   HRESULT STDMETHODCALLTYPE get_selectedChildren(
        long maxChildren,
        long** children,
-       long* nChildren);
+       long* nChildren) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_selectedColumns(
+   HRESULT STDMETHODCALLTYPE get_selectedColumns(
        long maxColumns,
        long** columns,
-       long* nColumns);
+       long* nColumns) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_selectedRows(
+   HRESULT STDMETHODCALLTYPE get_selectedRows(
        long maxRows,
        long** rows,
-       long* nRows);
+       long* nRows) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_summary(
-       IUnknown** accessible);
+   HRESULT STDMETHODCALLTYPE get_summary(
+       IUnknown** accessible) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_isColumnSelected(
+   HRESULT STDMETHODCALLTYPE get_isColumnSelected(
        long column,
-       boolean* isSelected);
+       boolean* isSelected) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_isRowSelected(
+   HRESULT STDMETHODCALLTYPE get_isRowSelected(
        long row,
-       boolean* isSelected);
+       boolean* isSelected) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_isSelected(
+   HRESULT STDMETHODCALLTYPE get_isSelected(
        long row,
        long column,
-       boolean* isSelected);
+       boolean* isSelected) override;
 
-  virtual HRESULT STDMETHODCALLTYPE selectRow(
-       long row);
+  HRESULT STDMETHODCALLTYPE selectRow(
+       long row) override;
 
-  virtual HRESULT STDMETHODCALLTYPE selectColumn(
-       long column);
+  HRESULT STDMETHODCALLTYPE selectColumn(
+       long column) override;
 
-  virtual HRESULT STDMETHODCALLTYPE unselectRow(
-       long row);
+  HRESULT STDMETHODCALLTYPE unselectRow(
+       long row) override;
 
-  virtual HRESULT STDMETHODCALLTYPE unselectColumn(
-       long column);
+  HRESULT STDMETHODCALLTYPE unselectColumn(
+       long column) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_rowColumnExtentsAtIndex(
+   HRESULT STDMETHODCALLTYPE get_rowColumnExtentsAtIndex(
        long index,
        long* row,
        long* column,
        long* rowExtents,
        long* columnExtents,
-       boolean* isSelected);
+       boolean* isSelected) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_modelChange(
-       IA2TableModelChange* modelChange);
+   HRESULT STDMETHODCALLTYPE get_modelChange(
+       IA2TableModelChange* modelChange) override;
 
   
 
-  virtual  HRESULT STDMETHODCALLTYPE get_cellAt(
+   HRESULT STDMETHODCALLTYPE get_cellAt(
        long row,
        long column,
-       IUnknown** cell);
+       IUnknown** cell) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_nSelectedCells(
-       long* cellCount);
+   HRESULT STDMETHODCALLTYPE get_nSelectedCells(
+       long* cellCount) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_selectedCells(
+   HRESULT STDMETHODCALLTYPE get_selectedCells(
        IUnknown*** cells,
-       long* nSelectedCells);
+       long* nSelectedCells) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_selectedColumns(
+   HRESULT STDMETHODCALLTYPE get_selectedColumns(
        long** selectedColumns,
-       long* nColumns);
+       long* nColumns) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_selectedRows(
+   HRESULT STDMETHODCALLTYPE get_selectedRows(
        long** selectedRows,
-       long* nRows);
+       long* nRows) override;
 
  protected:
   using ia2AccessibleHypertext::ia2AccessibleHypertext;

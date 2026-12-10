@@ -25,34 +25,40 @@ class UiaText : public ITextProvider2 {
   DECL_IUNKNOWN
 
   
-  virtual HRESULT STDMETHODCALLTYPE GetSelection(
-       __RPC__deref_out_opt SAFEARRAY** aRetVal);
+  HRESULT STDMETHODCALLTYPE GetSelection(
+       __RPC__deref_out_opt SAFEARRAY** aRetVal) override;
 
-  virtual HRESULT STDMETHODCALLTYPE GetVisibleRanges(
-       __RPC__deref_out_opt SAFEARRAY** aRetVal);
+  HRESULT STDMETHODCALLTYPE GetVisibleRanges(
+       __RPC__deref_out_opt SAFEARRAY** aRetVal) override;
 
-  virtual HRESULT STDMETHODCALLTYPE RangeFromChild(
+  HRESULT STDMETHODCALLTYPE RangeFromChild(
        __RPC__in_opt IRawElementProviderSimple* aChildElement,
-       __RPC__deref_out_opt ITextRangeProvider** aRetVal);
+       __RPC__deref_out_opt ITextRangeProvider** aRetVal)
+      override;
 
-  virtual HRESULT STDMETHODCALLTYPE RangeFromPoint(
+  HRESULT STDMETHODCALLTYPE RangeFromPoint(
        struct UiaPoint aPoint,
-       __RPC__deref_out_opt ITextRangeProvider** aRetVal);
+       __RPC__deref_out_opt ITextRangeProvider** aRetVal)
+      override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_DocumentRange(
-       __RPC__deref_out_opt ITextRangeProvider** aRetVal);
+   HRESULT STDMETHODCALLTYPE get_DocumentRange(
+       __RPC__deref_out_opt ITextRangeProvider** aRetVal)
+      override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_SupportedTextSelection(
-       __RPC__out enum SupportedTextSelection* aRetVal);
+   HRESULT STDMETHODCALLTYPE get_SupportedTextSelection(
+       __RPC__out enum SupportedTextSelection* aRetVal)
+      override;
 
   
-  virtual HRESULT STDMETHODCALLTYPE RangeFromAnnotation(
+  HRESULT STDMETHODCALLTYPE RangeFromAnnotation(
        __RPC__in_opt IRawElementProviderSimple* aAnnotationElement,
-       __RPC__deref_out_opt ITextRangeProvider** aRetVal);
+       __RPC__deref_out_opt ITextRangeProvider** aRetVal)
+      override;
 
-  virtual HRESULT STDMETHODCALLTYPE GetCaretRange(
+  HRESULT STDMETHODCALLTYPE GetCaretRange(
        __RPC__out BOOL* aIsActive,
-       __RPC__deref_out_opt ITextRangeProvider** aRetVal);
+       __RPC__deref_out_opt ITextRangeProvider** aRetVal)
+      override;
 
  private:
   virtual ~UiaText() = default;

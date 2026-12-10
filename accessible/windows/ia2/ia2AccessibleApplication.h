@@ -21,17 +21,17 @@ class ia2AccessibleApplication : public IAccessibleApplication,
   IMPL_IUNKNOWN_REFCOUNTING_INHERITED(MsaaAccessible)
 
   
-  virtual  HRESULT STDMETHODCALLTYPE get_appName(
-       BSTR* name);
+   HRESULT STDMETHODCALLTYPE get_appName(
+       BSTR* name) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_appVersion(
-       BSTR* version);
+   HRESULT STDMETHODCALLTYPE get_appVersion(
+       BSTR* version) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_toolkitName(
-       BSTR* name);
+   HRESULT STDMETHODCALLTYPE get_toolkitName(
+       BSTR* name) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_toolkitVersion(
-       BSTR* version);
+   HRESULT STDMETHODCALLTYPE get_toolkitVersion(
+       BSTR* version) override;
 
  protected:
   using MsaaAccessible::MsaaAccessible;

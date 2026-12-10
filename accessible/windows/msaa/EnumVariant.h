@@ -25,18 +25,18 @@ class ChildrenEnumVariant final : public IEnumVARIANT {
   DECL_IUNKNOWN
 
   
-  virtual  HRESULT STDMETHODCALLTYPE Next(
+   HRESULT STDMETHODCALLTYPE Next(
        ULONG aCount,
        VARIANT* aItems,
-       ULONG* aCountFetched);
+       ULONG* aCountFetched) override;
 
-  virtual HRESULT STDMETHODCALLTYPE Skip(
-       ULONG aCount);
+  HRESULT STDMETHODCALLTYPE Skip(
+       ULONG aCount) override;
 
-  virtual HRESULT STDMETHODCALLTYPE Reset();
+  HRESULT STDMETHODCALLTYPE Reset() override;
 
-  virtual HRESULT STDMETHODCALLTYPE Clone(
-       IEnumVARIANT** aEnumVaraint);
+  HRESULT STDMETHODCALLTYPE Clone(
+       IEnumVARIANT** aEnumVaraint) override;
 
  private:
   ChildrenEnumVariant() = delete;
@@ -46,7 +46,7 @@ class ChildrenEnumVariant final : public IEnumVARIANT {
       : mAnchorMsaa(aEnumVariant.mAnchorMsaa),
         mCurAcc(aEnumVariant.mCurAcc),
         mCurIndex(aEnumVariant.mCurIndex) {}
-  virtual ~ChildrenEnumVariant() {}
+  virtual ~ChildrenEnumVariant() = default;
 
  protected:
   RefPtr<MsaaAccessible> mAnchorMsaa;

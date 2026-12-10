@@ -21,70 +21,80 @@ class sdnAccessible final : public ISimpleDOMNode {
   
   DECL_IUNKNOWN
 
-  virtual  HRESULT STDMETHODCALLTYPE get_nodeInfo(
+   HRESULT STDMETHODCALLTYPE get_nodeInfo(
        BSTR __RPC_FAR* aNodeName,
        short __RPC_FAR* aNameSpaceID,
        BSTR __RPC_FAR* aNodeValue,
        unsigned int __RPC_FAR* aNumChildren,
        unsigned int __RPC_FAR* aUniqueID,
-       unsigned short __RPC_FAR* aNodeType);
+       unsigned short __RPC_FAR* aNodeType) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_attributes(
+   HRESULT STDMETHODCALLTYPE get_attributes(
        unsigned short aMaxAttribs,
        BSTR __RPC_FAR* aAttribNames,
        short __RPC_FAR* aNameSpaceIDs,
        BSTR __RPC_FAR* aAttribValues,
-       unsigned short __RPC_FAR* aNumAttribs);
+       unsigned short __RPC_FAR* aNumAttribs) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_attributesForNames(
+   HRESULT STDMETHODCALLTYPE get_attributesForNames(
        unsigned short aMaxAttribs,
        BSTR __RPC_FAR* aAttribNames,
        short __RPC_FAR* aNameSpaceID,
-       BSTR __RPC_FAR* aAttribValues);
+       BSTR __RPC_FAR* aAttribValues)
+      override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_computedStyle(
+   HRESULT STDMETHODCALLTYPE get_computedStyle(
        unsigned short aMaxStyleProperties,
        boolean aUseAlternateView,
        BSTR __RPC_FAR* aStyleProperties,
        BSTR __RPC_FAR* aStyleValues,
-       unsigned short __RPC_FAR* aNumStyleProperties);
+       unsigned short __RPC_FAR* aNumStyleProperties)
+      override;
 
-  virtual  HRESULT STDMETHODCALLTYPE
-  get_computedStyleForProperties(
+   HRESULT STDMETHODCALLTYPE get_computedStyleForProperties(
        unsigned short aNumStyleProperties,
        boolean aUseAlternateView,
        BSTR __RPC_FAR* aStyleProperties,
-       BSTR __RPC_FAR* aStyleValues);
+       BSTR __RPC_FAR* aStyleValues)
+      override;
 
-  virtual HRESULT STDMETHODCALLTYPE scrollTo( boolean aScrollTopLeft);
+  HRESULT STDMETHODCALLTYPE
+  scrollTo( boolean aScrollTopLeft) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_parentNode(
-       ISimpleDOMNode __RPC_FAR * __RPC_FAR * aNode);
+   HRESULT STDMETHODCALLTYPE get_parentNode(
+       ISimpleDOMNode __RPC_FAR * __RPC_FAR *
+      aNode) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_firstChild(
-       ISimpleDOMNode __RPC_FAR * __RPC_FAR * aNode);
+   HRESULT STDMETHODCALLTYPE get_firstChild(
+       ISimpleDOMNode __RPC_FAR * __RPC_FAR *
+      aNode) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_lastChild(
-       ISimpleDOMNode __RPC_FAR * __RPC_FAR * aNode);
+   HRESULT STDMETHODCALLTYPE get_lastChild(
+       ISimpleDOMNode __RPC_FAR * __RPC_FAR *
+      aNode) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_previousSibling(
-       ISimpleDOMNode __RPC_FAR * __RPC_FAR * aNode);
+   HRESULT STDMETHODCALLTYPE get_previousSibling(
+       ISimpleDOMNode __RPC_FAR * __RPC_FAR *
+      aNode) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_nextSibling(
-       ISimpleDOMNode __RPC_FAR * __RPC_FAR * aNode);
+   HRESULT STDMETHODCALLTYPE get_nextSibling(
+       ISimpleDOMNode __RPC_FAR * __RPC_FAR *
+      aNode) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_childAt(
+   HRESULT STDMETHODCALLTYPE get_childAt(
        unsigned aChildIndex,
-       ISimpleDOMNode __RPC_FAR * __RPC_FAR * aNode);
+       ISimpleDOMNode __RPC_FAR * __RPC_FAR *
+          aNode) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_innerHTML(
-       BSTR __RPC_FAR* aInnerHTML);
+   HRESULT STDMETHODCALLTYPE get_innerHTML(
+       BSTR __RPC_FAR* aInnerHTML) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_localInterface(
-       void __RPC_FAR * __RPC_FAR * aLocalInterface);
+   HRESULT STDMETHODCALLTYPE get_localInterface(
+       void __RPC_FAR * __RPC_FAR *
+      aLocalInterface) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_language(
-       BSTR __RPC_FAR* aLanguage);
+   HRESULT STDMETHODCALLTYPE get_language(
+       BSTR __RPC_FAR* aLanguage) override;
 
  private:
   RefPtr<MsaaAccessible> mMsaa;

@@ -89,20 +89,22 @@ class LazyInstantiator final : public IAccessible,
                             void** aOutInterface) override;
 
   
-  virtual  HRESULT STDMETHODCALLTYPE get_ProviderOptions(
-       __RPC__out enum ProviderOptions* aProviderOptions);
+   HRESULT STDMETHODCALLTYPE get_ProviderOptions(
+       __RPC__out enum ProviderOptions* aProviderOptions)
+      override;
 
-  virtual HRESULT STDMETHODCALLTYPE GetPatternProvider(
+  HRESULT STDMETHODCALLTYPE GetPatternProvider(
        PATTERNID aPatternId,
-       __RPC__deref_out_opt IUnknown** aPatternProvider);
+       __RPC__deref_out_opt IUnknown** aPatternProvider)
+      override;
 
-  virtual HRESULT STDMETHODCALLTYPE GetPropertyValue(
+  HRESULT STDMETHODCALLTYPE GetPropertyValue(
        PROPERTYID aPropertyId,
-       __RPC__out VARIANT* aPropertyValue);
+       __RPC__out VARIANT* aPropertyValue) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(
+   HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(
        __RPC__deref_out_opt IRawElementProviderSimple**
-          aRawElmProvider);
+          aRawElmProvider) override;
 
   
 

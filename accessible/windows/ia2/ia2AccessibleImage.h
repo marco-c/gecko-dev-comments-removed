@@ -26,17 +26,17 @@ class ia2AccessibleImage : public IAccessibleImage, public MsaaAccessible {
   using MsaaAccessible::get_description;
 
   
-  virtual  HRESULT STDMETHODCALLTYPE get_description(
-       BSTR* description);
+   HRESULT STDMETHODCALLTYPE get_description(
+       BSTR* description) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_imagePosition(
+   HRESULT STDMETHODCALLTYPE get_imagePosition(
        enum IA2CoordinateType coordinateType,
        long* x,
-       long* y);
+       long* y) override;
 
-  virtual  HRESULT STDMETHODCALLTYPE get_imageSize(
+   HRESULT STDMETHODCALLTYPE get_imageSize(
        long* height,
-       long* width);
+       long* width) override;
 
  protected:
   using MsaaAccessible::MsaaAccessible;
