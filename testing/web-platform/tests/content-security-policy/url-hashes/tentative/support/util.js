@@ -7,15 +7,23 @@
 const test_type = location.search.substring(1);
 
 
-async function sha256_of(url_string) {
-  const data = new TextEncoder().encode(url_string);
-  return new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+
+async function hash_of(value, algorithm = "sha256") {
+  const data = new TextEncoder().encode(value);
+  const name = {sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512"};
+  return new Uint8Array(await crypto.subtle.digest(name[algorithm], data));
 }
 
 
-async function url_hash(url_string) {
-  const hash = await sha256_of(url_string);
-  return `'url-sha256-${hash.toBase64({alphabet: "base64url"})}'`;
+
+
+
+async function url_hash(url_string, {algorithm = "sha256",
+                                     alphabet = "base64url",
+                                     uppercase = false} = {}) {
+  const hash = (await hash_of(url_string, algorithm)).toBase64({alphabet});
+  const prefix = `url-${algorithm}-`;
+  return `'${uppercase ? prefix.toUpperCase() : prefix}${hash}'`;
 }
 
 
@@ -32,7 +40,7 @@ async function policy(strings, ...values) {
 
 async function assert_url_hash_report(violation, url) {
   assert_equals(violation.urlHash,
-                `url-sha256-${(await sha256_of(url)).toBase64()}`);
+                `url-sha256-${(await hash_of(url)).toBase64()}`);
 }
 
 
@@ -153,7 +161,7 @@ function url_string_test({name, csp, script_url, expected, frame = "iframe",
     }
 
     const result = await load_frame(t, get_support_url(test_type, frame,
-        full_policy, params),
+        full_policy, params.filter(([, value]) => value !== undefined)),
         {expected});
     assert_result(result, expected, {blocked_url});
   }, name);

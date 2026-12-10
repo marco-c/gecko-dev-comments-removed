@@ -8,11 +8,18 @@
 
 
 
+
 function test_script_url(script) {
+  if (script instanceof HTMLScriptElement && !script.hasAttribute('src')) {
+    return 'inline';
+  }
   const url = script instanceof HTMLScriptElement ? new URL(script.src) :
       new URL(script.getAttribute('href') ??
                   script.getAttributeNS('http://www.w3.org/1999/xlink', 'href'),
               document.baseURI);
+  if (url.protocol != 'http:' && url.protocol != 'https:') {
+    return url.protocol.slice(0, -1);
+  }
   url.hash = '';
   return url.href;
 }
