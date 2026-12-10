@@ -230,8 +230,6 @@ pub enum ClipMaskKind {
     Mask(RenderTaskId),
     
     None,
-    
-    Clipped,
 }
 
 

@@ -275,14 +275,6 @@ pub struct BorderTask {
     pub instances: Vec<BorderInstance>,
 }
 
-#[derive(Debug)]
-#[cfg_attr(feature = "capture", derive(Serialize))]
-#[cfg_attr(feature = "replay", derive(Deserialize))]
-pub struct BlitTask {
-    pub source: RenderTaskId,
-    
-    pub source_rect: DeviceIntRect,
-}
 
 #[derive(Debug)]
 #[cfg_attr(feature = "capture", derive(Serialize))]
@@ -332,7 +324,6 @@ pub enum RenderTaskKind {
     HorizontalBlur(BlurTask),
     Readback(ReadbackTask),
     Scaling(ScalingTask),
-    Blit(BlitTask),
     Border(BorderTask),
     LineDecoration(LineDecorationTask),
     SVGFENode(SVGFEFilterTask),
@@ -377,7 +368,6 @@ impl RenderTaskKind {
             RenderTaskKind::HorizontalBlur(..) => "HorizontalBlur",
             RenderTaskKind::Readback(..) => "Readback",
             RenderTaskKind::Scaling(..) => "Scaling",
-            RenderTaskKind::Blit(..) => "Blit",
             RenderTaskKind::Border(..) => "Border",
             RenderTaskKind::LineDecoration(..) => "LineDecoration",
             RenderTaskKind::SVGFENode(..) => "SVGFENode",
@@ -395,7 +385,6 @@ impl RenderTaskKind {
             RenderTaskKind::Readback(..) |
             RenderTaskKind::Border(..) |
             RenderTaskKind::Picture(..) |
-            RenderTaskKind::Blit(..) |
             RenderTaskKind::Prim(..)  => {
                 RenderTargetKind::Color
             }
@@ -597,8 +586,7 @@ impl RenderTaskKind {
             RenderTaskKind::Readback(..) |
             RenderTaskKind::Scaling(..) |
             RenderTaskKind::Border(..) |
-            RenderTaskKind::LineDecoration(..) |
-            RenderTaskKind::Blit(..) => {
+            RenderTaskKind::LineDecoration(..) => {
                 [0.0; 4]
             }
 
@@ -864,28 +852,6 @@ impl RenderTask {
             cache_handle: None,
             sub_tasks: SubTaskRange::empty(),
         }
-    }
-
-    pub fn new_blit(
-        size: DeviceIntSize,
-        source: RenderTaskId,
-        source_rect: DeviceIntRect,
-        rg_builder: &mut RenderTaskGraphBuilder,
-    ) -> RenderTaskId {
-        
-        
-        
-        
-        
-
-        let blit_task_id = rg_builder.add().init(RenderTask::new_dynamic(
-            size,
-            RenderTaskKind::Blit(BlitTask { source, source_rect }),
-        ));
-
-        rg_builder.add_dependency(blit_task_id, source);
-
-        blit_task_id
     }
 
     

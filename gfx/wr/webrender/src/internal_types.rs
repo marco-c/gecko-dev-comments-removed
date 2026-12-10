@@ -23,7 +23,6 @@ use smallvec::SmallVec;
 use std::collections::{HashMap, HashSet};
 use std::f32;
 use std::hash::BuildHasherDefault;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{UNIX_EPOCH, SystemTime};
 use peek_poke::PeekPoke;
@@ -588,8 +587,6 @@ pub enum TextureCacheAllocationKind {
     
     Alloc(TextureCacheAllocInfo),
     
-    Reset(TextureCacheAllocInfo),
-    
     Free,
 }
 
@@ -693,30 +690,6 @@ impl TextureUpdateList {
 
     
     
-    pub fn push_reset(&mut self, id: CacheTextureId, info: TextureCacheAllocInfo) {
-        self.debug_assert_coalesced(id);
-
-        
-        self.updates.remove(&id);
-
-        
-        if let Some(cur) = self.allocations.iter_mut().find(|x| x.id == id) {
-            match cur.kind {
-                TextureCacheAllocationKind::Alloc(ref mut i) => *i = info,
-                TextureCacheAllocationKind::Reset(ref mut i) => *i = info,
-                TextureCacheAllocationKind::Free => panic!("Resetting freed texture"),
-            }
-            return
-        }
-
-        self.allocations.push(TextureCacheAllocation {
-            id,
-            kind: TextureCacheAllocationKind::Reset(info),
-        });
-    }
-
-    
-    
     pub fn push_free(&mut self, id: CacheTextureId) {
         self.debug_assert_coalesced(id);
 
@@ -730,7 +703,6 @@ impl TextureUpdateList {
         match removed_kind {
             Some(TextureCacheAllocationKind::Alloc(..)) => {  },
             Some(TextureCacheAllocationKind::Free) => panic!("Double free"),
-            Some(TextureCacheAllocationKind::Reset(..)) |
             None => {
                 self.allocations.push(TextureCacheAllocation {
                     id,
@@ -799,11 +771,9 @@ pub enum DebugOutput {
     LoadCapture(CaptureConfig, Vec<PlainExternalImage>),
 }
 
-#[allow(dead_code)]
 pub enum ResultMsg {
     DebugCommand(DebugCommand),
     DebugOutput(DebugOutput),
-    RefreshShader(PathBuf),
     UpdateResources {
         resource_updates: ResourceUpdateList,
         memory_pressure: bool,
@@ -818,11 +788,6 @@ pub enum ResultMsg {
         FramePublishId,
         DocumentId,
         PipelineInfo,
-        RenderedDocument,
-        ResourceUpdateList,
-    ),
-    RenderDocumentOffscreen(
-        DocumentId,
         RenderedDocument,
         ResourceUpdateList,
     ),

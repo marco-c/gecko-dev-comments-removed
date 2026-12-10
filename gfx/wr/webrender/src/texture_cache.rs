@@ -991,13 +991,6 @@ impl TextureCache {
         self.get_entry_opt(handle).is_some()
     }
 
-    
-    
-    pub fn get_allocated_size(&self, handle: &TextureCacheHandle) -> Option<usize> {
-        self.get_entry_opt(handle).map(|entry| {
-            (entry.input_format.bytes_per_pixel() * entry.size.area()) as usize
-        })
-    }
 
     
     
