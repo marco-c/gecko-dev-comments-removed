@@ -2,7 +2,7 @@
 
 
 
-import os
+from pathlib import Path
 from unittest import mock
 
 import mozunit
@@ -19,7 +19,7 @@ def test_timer_elapsed_formats_seconds():
 
 def test_interpolate_replaces_talos_with_talos_dir():
     assert utils.interpolate("${talos}/x") == f"{utils.here}/x"
-    assert os.path.isdir(utils.here)
+    assert Path(utils.here).is_dir()
 
 
 def test_interpolate_extra_kwargs_and_unknown_kept():

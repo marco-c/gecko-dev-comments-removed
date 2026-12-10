@@ -298,13 +298,13 @@ class FFSetup:
                 for _gcda in _gcda_files_found:
                     
                     
-                    gcda_archive_file = os.path.join(
+                    gcda_archive_file = os.path.join(  
                         gcov_prefix,
                         gcda_archive_folder_name,
                         self.test_config["name"],
                         _gcda.strip(gcov_prefix + "//"),
                     )
-                    gcda_archive_dest = Path(os.path.dirname(gcda_archive_file))
+                    gcda_archive_dest = Path(os.path.dirname(gcda_archive_file))  
 
                     
                     if not gcda_archive_dest.exists():

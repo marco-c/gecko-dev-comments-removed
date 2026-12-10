@@ -36,8 +36,8 @@ from tryselect.selectors.perfselector.classification import (
 )
 from tryselect.selectors.perfselector.perfpushinfo import PerfPushInfo
 
-here = os.path.abspath(os.path.dirname(__file__))
-FTG_SAMPLE_PATH = pathlib.Path(here, "full-task-graph-perf-test.json")
+here = pathlib.Path(__file__).absolute().parent
+FTG_SAMPLE_PATH = here / "full-task-graph-perf-test.json"
 
 TASKS = [
     "test-linux1804-64-shippable-qr/opt-browsertime-benchmark-firefox-motionmark-animometer-1-3",
@@ -2107,6 +2107,26 @@ def test_worker_type_filters_perf_tasks(tmp_path, worker_types, expected_tasks):
         run(show_all=True, try_config_params=try_config_params)
 
     assert list(get_tasks.call_args[0][3]) == expected_tasks
+
+
+def test_detect_tasks_are_left_out_of_the_categories(tmp_path):
+    tasks = [
+        "test-linux2404-64-shippable/opt-browsertime-benchmark-firefox-speedometer3",
+        "test-linux2404-64-shippable/opt-browsertime-benchmark-firefox-speedometer3-detect",
+    ]
+    with mock.patch("tryselect.selectors.perf.PerfParser.perf_push_to_try"), mock.patch(
+        "tryselect.selectors.perf.fzf_bootstrap"
+    ), mock.patch(
+        "tryselect.selectors.perf.setup_tasks_for_fzf",
+        return_value=(tasks, str(tmp_path)),
+    ), mock.patch(
+        "tryselect.selectors.perf.PerfParser.build_category_description"
+    ), mock.patch(
+        "tryselect.selectors.perf.PerfParser.get_perf_tasks", return_value=([], [], [])
+    ) as get_perf_tasks:
+        run()
+
+    assert get_perf_tasks.call_args[0][1] == tasks[:1]
 
 
 def test_worker_type_without_matching_tasks(tmp_path):

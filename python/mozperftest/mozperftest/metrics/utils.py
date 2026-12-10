@@ -3,7 +3,6 @@
 
 import ast
 import json
-import os
 import pathlib
 import re
 
@@ -64,7 +63,7 @@ def open_file(path):
     """
     print(f"Reading {path}")
     with open(path) as f:
-        if os.path.splitext(path)[-1] == ".json":
+        if pathlib.Path(path).suffix == ".json":
             return json.load(f)
         return f.read()
 

@@ -159,7 +159,7 @@ class XtalosOptions(argparse.ArgumentParser):
             options_from_config(options.__dict__, options.configFile)
 
         
-        options.xperf_path = os.path.abspath(options.xperf_path)
+        options.xperf_path = os.path.abspath(options.xperf_path)  
         if not Path(options.xperf_path).exists():
             print(f"ERROR: xperf_path '{options.xperf_path}' does not exist")
             return None

@@ -24,7 +24,7 @@ from talos.ttest import TTest
 from talos.utils import TalosError, TalosRegression
 
 
-here = str(pathlib.Path(os.path.realpath(__file__)).parent)
+here = str(pathlib.Path(__file__).resolve().parent)
 LOG = get_proxy_logger()
 
 
@@ -189,7 +189,7 @@ function FindProxyForURL(url, host) {{
 
     
     if not browser_config["process"]:
-        browser_config["process"] = os.path.basename(browser_config["browser_path"])
+        browser_config["process"] = pathlib.Path(browser_config["browser_path"]).name
 
     
     

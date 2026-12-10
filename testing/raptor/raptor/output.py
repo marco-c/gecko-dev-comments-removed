@@ -215,7 +215,7 @@ class PerftestOutput(metaclass=ABCMeta):
             
             
             
-            upload_parent = Path(os.path.dirname(os.environ["MOZ_UPLOAD_DIR"]))
+            upload_parent = Path(os.path.dirname(os.environ["MOZ_UPLOAD_DIR"]))  
             results_path = upload_parent / "raptor.json"
             screenshot_path = upload_parent / "screenshots.html"
         else:
@@ -343,7 +343,7 @@ class PerftestOutput(metaclass=ABCMeta):
                 
                 
                 results_path = (
-                    Path(os.path.dirname(os.environ["MOZ_UPLOAD_DIR"]))
+                    Path(os.path.dirname(os.environ["MOZ_UPLOAD_DIR"]))  
                     / f"raptor-{data_type}.json"
                 )
             else:
