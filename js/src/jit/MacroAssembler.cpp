@@ -2018,10 +2018,12 @@ void MacroAssembler::lookupStaticString(Register ch1, Register ch2,
   MOZ_ASSERT(ch1 != dest);
   MOZ_ASSERT(ch2 != dest);
 
-  branch32(Assembler::AboveOrEqual, ch1,
-           Imm32(StaticStrings::SMALL_CHAR_TABLE_SIZE), fail);
-  branch32(Assembler::AboveOrEqual, ch2,
-           Imm32(StaticStrings::SMALL_CHAR_TABLE_SIZE), fail);
+  
+  static_assert(StaticStrings::SMALL_CHAR_TABLE_SIZE == 128);
+  branch32(Assembler::Above, ch1,
+           Imm32(StaticStrings::SMALL_CHAR_TABLE_SIZE - 1), fail);
+  branch32(Assembler::Above, ch2,
+           Imm32(StaticStrings::SMALL_CHAR_TABLE_SIZE - 1), fail);
 
   movePtr(ImmPtr(&StaticStrings::toSmallCharTable.storage), dest);
   load8ZeroExtend(BaseIndex(dest, ch1, Scale::TimesOne), ch1);
@@ -2222,8 +2224,10 @@ void MacroAssembler::loadBigIntDigits(Register bigInt, Register digits) {
 
   
   
-  cmp32LoadPtr(Assembler::Above, Address(bigInt, BigInt::offsetOfLength()),
-               Imm32(int32_t(BigInt::inlineDigitsLength())),
+  
+  cmp32LoadPtr(Assembler::AboveOrEqual,
+               Address(bigInt, BigInt::offsetOfLength()),
+               Imm32(int32_t(BigInt::inlineDigitsLength() + 1)),
                Address(bigInt, BigInt::offsetOfHeapDigits()), digits);
 }
 
