@@ -212,10 +212,6 @@ void NativeMenuMac::OnMenuWillActivateItem(dom::Element* aPopupElement,
 }
 
 void NativeMenuMac::OnMenuClosed(dom::Element* aPopupElement) {
-  
-  
-  RefPtr<NativeMenuMac> kungFuDeathGrip(this);
-
   if (aPopupElement == mElement) {
     OnClosed();
   } else {
