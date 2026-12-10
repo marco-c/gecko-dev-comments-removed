@@ -2037,8 +2037,13 @@ void nsBlockFrame::Reflow(nsPresContext* aPresContext, ReflowOutput& aMetrics,
       }
       if (line->HasLineClampEllipsis()) {
         
+        
+        nsLineBox* prevLine = line;
         iter.Next();
         line = iter.GetCurrentLine();
+        if (!line) {
+          line = prevLine;
+        }
 
         nsIFrame* firstChild = line->mFirstChild;
         if (firstChild && firstChild->IsTextFrame()) {
