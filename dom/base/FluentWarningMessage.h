@@ -21,7 +21,6 @@ namespace mozilla::dom {
 
 
 
-
 template <typename Warning>
 struct FluentWarningMessage {
   Warning mWarning;
@@ -36,6 +35,30 @@ struct FluentWarningMessage {
 
 
 
+template <typename Warning>
+void GetFluentWarningMessage(const FluentWarningMessage<Warning>& aMessage,
+                             const nsTArray<nsString>& aParams,
+                             nsACString& aL10nId,
+                             nsTArray<intl::FluentArg>& aArgs) {
+  aL10nId.AssignASCII(aMessage.mL10nId);
+  if (aMessage.mUrl) {
+    aArgs.EmplaceBack("url"_ns, nsDependentCString(aMessage.mUrl));
+  }
+  size_t argCount = 0;
+  while (argCount < std::size(aMessage.mArgNames) &&
+         aMessage.mArgNames[argCount]) {
+    ++argCount;
+  }
+  MOZ_ASSERT(argCount == aParams.Length(), "Unexpected number of parameters");
+  for (size_t i = 0; i < std::min(argCount, size_t(aParams.Length())); ++i) {
+    aArgs.EmplaceBack(nsDependentCString(aMessage.mArgNames[i]), aParams[i]);
+  }
+}
+
+
+
+
+
 
 template <typename Warning, size_t N>
 bool GetFluentWarningMessage(
@@ -43,23 +66,10 @@ bool GetFluentWarningMessage(
     const nsTArray<nsString>& aParams, nsACString& aL10nId,
     nsTArray<intl::FluentArg>& aArgs) {
   for (const FluentWarningMessage<Warning>& message : aMessages) {
-    if (message.mWarning != aWarning) {
-      continue;
+    if (message.mWarning == aWarning) {
+      GetFluentWarningMessage(message, aParams, aL10nId, aArgs);
+      return true;
     }
-    aL10nId.AssignASCII(message.mL10nId);
-    if (message.mUrl) {
-      aArgs.EmplaceBack("url"_ns, nsDependentCString(message.mUrl));
-    }
-    size_t argCount = 0;
-    while (argCount < std::size(message.mArgNames) &&
-           message.mArgNames[argCount]) {
-      ++argCount;
-    }
-    MOZ_ASSERT(argCount == aParams.Length(), "Unexpected number of parameters");
-    for (size_t i = 0; i < std::min(argCount, size_t(aParams.Length())); ++i) {
-      aArgs.EmplaceBack(nsDependentCString(message.mArgNames[i]), aParams[i]);
-    }
-    return true;
   }
   return false;
 }

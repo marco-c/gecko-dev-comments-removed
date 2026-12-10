@@ -1462,7 +1462,6 @@ class nsContentUtils {
 
 
 
-
   static void ReportDeprecation(
       nsIGlobalObject* aGlobal, nsIURI* aURI,
       mozilla::dom::DeprecatedOperations aOperation,
@@ -1628,8 +1627,6 @@ class nsContentUtils {
       const Document* aDocument, nsAString& aResult);
 
   
-
-
 
 
 
