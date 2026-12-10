@@ -777,6 +777,12 @@ class nsHtml5TreeOperation final {
 
   inline bool IsMarkAsBroken() { return mOperation.is<opMarkAsBroken>(); }
 
+  inline bool CanYieldParserAfterwards() const {
+    
+    
+    return !mOperation.is<opSetFormElement>();
+  }
+
   inline void SetSnapshot(nsAHtml5TreeBuilderState* aSnapshot, int32_t aLine) {
     MOZ_ASSERT(
         IsRunScriptThatMayDocumentWriteOrBlock(),
