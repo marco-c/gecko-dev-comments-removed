@@ -33,6 +33,8 @@ int g_backend_threads = 0;
 
 
 std::mutex g_backend_mutex;
+
+int g_backend_uses = 0;
 } 
 
 
@@ -84,6 +86,19 @@ void shutdown_backend() {
     std::lock_guard<std::mutex> lock(g_backend_mutex);
     g_backend.reset();
     g_backend_threads = 0;
+}
+
+BackendUse::BackendUse() {
+    std::lock_guard<std::mutex> lock(g_backend_mutex);
+    ++g_backend_uses;
+}
+
+BackendUse::~BackendUse() {
+    std::lock_guard<std::mutex> lock(g_backend_mutex);
+    if (--g_backend_uses == 0) {
+        g_backend.reset();
+        g_backend_threads = 0;
+    }
 }
 
 bool run_graph(size_t , int n_threads,

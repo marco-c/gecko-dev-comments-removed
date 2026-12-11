@@ -7,6 +7,7 @@
 #include "ced_tagger.hpp" 
 #include "sound_stream.hpp" 
 #include "mel.hpp"        
+#include "ggml_graph.hpp" 
 #include "sas_merge.hpp"  
 #include "diar_pcm_stream.hpp" 
 #include "scene_stream.hpp" 
@@ -53,6 +54,8 @@
 
 
 struct parakeet_ctx {
+    
+    pk::BackendUse backend_use;
     std::unique_ptr<pk::Model> model;
     std::unique_ptr<pk::DiarizationModel> diar;
     std::unique_ptr<pk::CedTagger> tagger;
@@ -188,15 +191,14 @@ extern "C" int parakeet_capi_abi_version(void) {
 extern "C" parakeet_ctx* parakeet_capi_load(const char* gguf_path) {
     if (!gguf_path) return nullptr;
     try {
-        auto* ctx = new (std::nothrow) parakeet_ctx();
+        std::unique_ptr<parakeet_ctx> ctx(new (std::nothrow) parakeet_ctx());
         if (!ctx) return nullptr;
 
         
         
         if (pk::gguf_is_ced(gguf_path)) {
             ctx->tagger = pk::CedTagger::load(gguf_path);
-            if (ctx->tagger) return ctx;
-            delete ctx;
+            if (ctx->tagger) return ctx.release();
             return nullptr;
         }
 
@@ -206,18 +208,17 @@ extern "C" parakeet_ctx* parakeet_capi_load(const char* gguf_path) {
         std::unique_ptr<pk::Model> model = pk::Model::load(gguf_path);
         if (model) {
             ctx->model = std::move(model);
-            return ctx;
+            return ctx.release();
         }
 
         
         std::unique_ptr<pk::DiarizationModel> diar = pk::DiarizationModel::load(gguf_path);
         if (diar) {
             ctx->diar = std::move(diar);
-            return ctx;
+            return ctx.release();
         }
 
         
-        delete ctx;
         return nullptr;
     } catch (...) {
         
@@ -234,12 +235,12 @@ extern "C" size_t parakeet_capi_weights_bytes(const parakeet_ctx* ctx) {
 extern "C" parakeet_ctx* parakeet_capi_load_fd(int fd) {
     if (fd < 0) return nullptr;
     try {
-        std::unique_ptr<pk::Model> model = pk::Model::load_fd(fd);
-        if (!model) return nullptr;
-        auto* ctx = new (std::nothrow) parakeet_ctx();
+        
+        std::unique_ptr<parakeet_ctx> ctx(new (std::nothrow) parakeet_ctx());
         if (!ctx) return nullptr;
-        ctx->model = std::move(model);
-        return ctx;
+        ctx->model = pk::Model::load_fd(fd);
+        if (!ctx->model) return nullptr;
+        return ctx.release();
     } catch (...) {
         return nullptr;
     }

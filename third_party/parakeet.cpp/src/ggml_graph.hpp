@@ -51,4 +51,16 @@ Backend& global_backend();
 
 void shutdown_backend();
 
+
+
+
+
+class BackendUse {
+public:
+    BackendUse();
+    ~BackendUse();
+    BackendUse(const BackendUse&) = delete;
+    BackendUse& operator=(const BackendUse&) = delete;
+};
+
 } 
