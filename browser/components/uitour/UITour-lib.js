@@ -402,6 +402,38 @@ if (typeof Mozilla == "undefined") {
 
 
 
+  Mozilla.UITour.showReferrals = function () {
+    _sendEvent("showReferrals");
+  };
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+  Mozilla.UITour.showPanel = function (panelId, options = {}) {
+    _sendEvent("showPanel", {
+      panelId,
+      anchorId: options.anchorId,
+      widgetId: options.widgetId,
+      fallbackToAppMenu: !!options.fallbackToAppMenu,
+    });
+  };
+
+  
+
+
+
+
   Mozilla.UITour.showProtectionReport = function () {
     _sendEvent("showProtectionReport");
   };
@@ -677,8 +709,16 @@ if (typeof Mozilla == "undefined") {
 
 
 
-  Mozilla.UITour.showFirefoxAccountsForAIWindow = function () {
-    _sendEvent("showFirefoxAccountsForAIWindow");
+
+
+
+
+
+
+  Mozilla.UITour.showFirefoxAccountsForAIWindow = function (entrypoint) {
+    _sendEvent("showFirefoxAccountsForAIWindow", {
+      entrypoint,
+    });
   };
 
   
