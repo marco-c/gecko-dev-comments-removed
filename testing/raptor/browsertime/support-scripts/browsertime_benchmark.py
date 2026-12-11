@@ -403,9 +403,6 @@ class BenchmarkSupport(PageloadSupport):
             
             return 60 * 1000 / filters.geometric_mean(results) / correctionFactor
 
-        if testname.startswith("raptor-kraken") or "sunspider" in testname:
-            return sum(_filter(vals))
-
         if "unity-webgl" in testname or "webaudio" in testname:
             
             return filters.mean(_filter(vals, "Geometric Mean"))
@@ -472,7 +469,7 @@ class BenchmarkSupport(PageloadSupport):
             if unit in ["KB", "mAh", "mWh"]:
                 return sum(_filter(vals))
 
-            raise NotImplementedError(f"Unit {unit} not suported")
+            raise NotImplementedError(f"Unit {unit} not supported")
 
         if len(vals) > 1:
             
