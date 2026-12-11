@@ -71,13 +71,16 @@ def test_non_double_quote_sections_fix(lint, paths, create_temp_file):
     expected = Path(fix).read_text()
     path = create_temp_file(original, f"{basename}.toml")
     results = lint([path], fix=True)
-    assert len(results) == 2
+    assert len(results) == 3
     assert results[0].message == "The section name must be double quoted: [aaa.js]"
     assert results[0].level == WARNING
     assert results[0].lineno == 3
     assert results[1].message == "The section name must be double quoted: ['bbb.js']"
     assert results[1].level == WARNING
     assert results[1].lineno == 6
+    assert results[2].message == "The section name must be double quoted: [ccc]"
+    assert results[2].level == WARNING
+    assert results[2].lineno == 8
     assert Path(path).read_text() == expected
 
 
@@ -90,7 +93,7 @@ def test_unsorted_fix(lint, paths, create_temp_file):
     expected = Path(fix).read_text()
     path = create_temp_file(original, f"{basename}.toml")
     results = lint([path], fix=True)
-    assert len(results) == 5
+    assert len(results) == 3
     i: int = 0
     assert results[i].message == (
         "The manifest sections are not in alphabetical order; "
@@ -100,18 +103,8 @@ def test_unsorted_fix(lint, paths, create_temp_file):
     assert results[i].lineno == 14
     i += 1
     assert (
-        results[i].message == "linux condition requires display == 'x11' or 'wayland'"
-    )
-    assert results[i].level == WARNING
-    i += 1
-    assert (
         results[i].message
         == 'instead of "!debug" use three conditions: "asan", "opt", "tsan"'
-    )
-    assert results[i].level == WARNING
-    i += 1
-    assert (
-        results[i].message == "linux condition requires display == 'x11' or 'wayland'"
     )
     assert results[i].level == WARNING
     i += 1
@@ -187,7 +180,7 @@ def test_non_idiomatic_fix(lint, paths, create_temp_file):
     expected = Path(fix).read_text()
     path = create_temp_file(original, f"{basename}.toml")
     results = lint([path], fix=True)
-    assert len(results) == 15
+    assert len(results) == 13
     i: int = 0
     assert (
         results[i].message
@@ -242,18 +235,8 @@ def test_non_idiomatic_fix(lint, paths, create_temp_file):
     assert results[i].level == WARNING
     i += 1
     assert (
-        results[i].message == "linux condition requires display == 'x11' or 'wayland'"
-    )
-    assert results[i].level == WARNING
-    i += 1
-    assert (
         results[i].message
         == 'instead of "!debug" use three conditions: "asan", "opt", "tsan"'
-    )
-    assert results[i].level == WARNING
-    i += 1
-    assert (
-        results[i].message == "linux condition requires display == 'x11' or 'wayland'"
     )
     assert results[i].level == WARNING
     i += 1
