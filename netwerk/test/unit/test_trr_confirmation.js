@@ -29,6 +29,24 @@ const CONFIRM_FAILED = 3;
 const CONFIRM_TRYING_FAILED = 4;
 const CONFIRM_DISABLED = 5;
 
+
+
+
+function promiseConfirmationState(state) {
+  const names = [
+    "CONFIRM_OFF",
+    "CONFIRM_TRYING_OK",
+    "CONFIRM_OK",
+    "CONFIRM_FAILED",
+    "CONFIRM_TRYING_FAILED",
+    "CONFIRM_DISABLED",
+  ];
+  return TestUtils.topicObserved(
+    "network:trr-confirmation",
+    (subject, data) => data == names[state]
+  );
+}
+
 function setup() {
   trr_test_setup();
   Services.prefs.setBoolPref("network.trr.skip-check-for-blocked-host", true);
@@ -237,8 +255,9 @@ add_task(async function multiple_failures() {
   );
   await waitForConfirmationState(CONFIRM_OK, 3000);
   await registerNS(4000);
+  let tryingOK = promiseConfirmationState(CONFIRM_TRYING_OK);
   let failures = trigger15Failures();
-  await waitForConfirmationState(CONFIRM_TRYING_OK, 3000);
+  await tryingOK;
   await failures;
   
   await trigger15Failures();
@@ -305,9 +324,10 @@ add_task(async function test_connectivity_change() {
   );
 
   await registerNS(500);
+  let tryingOK = promiseConfirmationState(CONFIRM_TRYING_OK);
   let failures = trigger15Failures();
   
-  await waitForConfirmationState(CONFIRM_TRYING_OK, 3000);
+  await tryingOK;
   await failures;
 
   
@@ -347,9 +367,10 @@ add_task(async function test_network_change() {
     confirmationCount
   );
 
+  let tryingOK = promiseConfirmationState(CONFIRM_TRYING_OK);
   let failures = trigger15Failures();
   
-  await waitForConfirmationState(CONFIRM_TRYING_OK, 3000);
+  await tryingOK;
   await failures;
   
   
