@@ -675,34 +675,6 @@ where
             Component::Class(ref class) if quirks_mode != QuirksMode::Quirks => {
                 class.precomputed_hash()
             },
-            Component::AttributeInNoNamespace { ref local_name, .. }
-                if Impl::should_collect_attr_hash(local_name) =>
-            {
-                
-                
-                local_name.precomputed_hash()
-            },
-            Component::AttributeInNoNamespaceExists {
-                ref local_name,
-                ref local_name_lower,
-                ..
-            } => {
-                
-                
-                
-                if local_name != local_name_lower || !Impl::should_collect_attr_hash(local_name) {
-                    continue;
-                }
-                local_name.precomputed_hash()
-            },
-            Component::AttributeOther(ref selector) => {
-                if selector.local_name != selector.local_name_lower
-                    || !Impl::should_collect_attr_hash(&selector.local_name)
-                {
-                    continue;
-                }
-                selector.local_name.precomputed_hash()
-            },
             Component::Is(ref list) | Component::Where(ref list) => {
                 
                 
@@ -721,7 +693,15 @@ where
                 }
                 continue;
             },
-            _ => continue,
+            _ => match component.attribute_local_names() {
+                
+                Some((name, lower_name))
+                    if name == lower_name && Impl::should_collect_attr_hash(name) =>
+                {
+                    name.precomputed_hash()
+                },
+                _ => continue,
+            },
         };
 
         hashes[*len] = hash & BLOOM_HASH_MASK;
@@ -2194,6 +2174,24 @@ impl<Impl: SelectorImpl> Component<Impl> {
     pub fn as_combinator(&self) -> Option<Combinator> {
         match *self {
             Component::Combinator(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    
+    
+    pub fn attribute_local_names(&self) -> Option<(&Impl::LocalName, &Impl::LocalName)> {
+        match *self {
+            Component::AttributeInNoNamespaceExists {
+                ref local_name,
+                ref local_name_lower,
+            } => Some((local_name, local_name_lower)),
+            Component::AttributeInNoNamespace { ref local_name, .. } => {
+                Some((local_name, local_name))
+            },
+            Component::AttributeOther(ref selector) => {
+                Some((&selector.local_name, &selector.local_name_lower))
+            },
             _ => None,
         }
     }
