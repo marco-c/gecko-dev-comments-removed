@@ -73,6 +73,7 @@ add_task(async function test_verify_traffic_for_http2() {
 
   try {
     await server.registerPathHandler("/longDelay", (req, resp) => {
+      global.longDelayRequests = (global.longDelayRequests || 0) + 1;
       
       setTimeout(function () {
         resp.writeHead(200);
@@ -84,6 +85,21 @@ add_task(async function test_verify_traffic_for_http2() {
   await registerSimplePathHandler(server, "/test");
 
   
+  
+  async function openLongDelayRequest(count) {
+    let chan = makeChan(`https://localhost:${server.port()}/longDelay`);
+    let done = new Promise(resolve => {
+      chan.asyncOpen(new ChannelListener(resolve, null, CL_ALLOW_UNKNOWN_CL));
+    });
+    await TestUtils.waitForCondition(
+      async () => (await server.execute("global.longDelayRequests")) == count,
+      `The server should have received ${count} /longDelay request(s)`
+    );
+    
+    return { done };
+  }
+
+  
   for (let i = 0; i < 2; i++) {
     let chan = makeChan(`https://localhost:${server.port()}/test`);
     await channelOpenPromise(chan, CL_ALLOW_UNKNOWN_CL);
@@ -91,24 +107,18 @@ add_task(async function test_verify_traffic_for_http2() {
   let sessionCount = await server.sessionCount();
   Assert.equal(sessionCount, 1);
 
-  let res = await new Promise(resolve => {
-    
-    let chan = makeChan(`https://localhost:${server.port()}/longDelay`);
-    chan.asyncOpen(new ChannelListener(resolve, null, CL_ALLOW_UNKNOWN_CL));
+  
+  let { done: longDelayDone } = await openLongDelayRequest(1);
 
-    
-    
-    
-    Services.obs.notifyObservers(
-      null,
-      "network:link-status-changed",
-      "changed"
-    );
+  
+  
+  
+  Services.obs.notifyObservers(null, "network:link-status-changed", "changed");
 
-    
-    let chan1 = makeChan(`https://localhost:${server.port()}/test`);
-    chan1.asyncOpen(new ChannelListener(() => {}, null, CL_ALLOW_UNKNOWN_CL));
-  });
+  
+  let chan1 = makeChan(`https://localhost:${server.port()}/test`);
+  chan1.asyncOpen(new ChannelListener(() => {}, null, CL_ALLOW_UNKNOWN_CL));
+  let res = await longDelayDone;
 
   
   Assert.equal(res.status, Cr.NS_OK);
@@ -120,17 +130,10 @@ add_task(async function test_verify_traffic_for_http2() {
   
   
   
-  res = await new Promise(resolve => {
-    
-    let chan = makeChan(`https://localhost:${server.port()}/longDelay`);
-    chan.asyncOpen(new ChannelListener(resolve, null, CL_ALLOW_UNKNOWN_CL));
-
-    Services.obs.notifyObservers(
-      null,
-      "network:link-status-changed",
-      "changed"
-    );
-  });
+  
+  ({ done: longDelayDone } = await openLongDelayRequest(2));
+  Services.obs.notifyObservers(null, "network:link-status-changed", "changed");
+  res = await longDelayDone;
 
   Assert.equal(res.status, Cr.NS_OK);
   Assert.equal(res.QueryInterface(Ci.nsIHttpChannel).responseStatus, 200);
