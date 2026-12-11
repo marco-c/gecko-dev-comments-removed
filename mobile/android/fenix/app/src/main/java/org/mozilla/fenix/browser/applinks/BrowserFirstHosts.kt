@@ -20,20 +20,31 @@ class BrowserFirstHosts(
     private val featureHelper: BrowserFirstFeatureHelper = DefaultBrowserFirstFeatureHelper,
 ) {
 
-    /** Returns true when [url]'s host, ignoring common "www"/"m"/"mobile" prefixes, is a browser-first host. */
-    fun isBrowserFirstHost(url: String): Boolean =
-        (featureHelper.enabled || settings.openLinksInVideoSharingFeatureEnabled) &&
-            url.lowercase().toUri().hostWithoutCommonPrefixes in VIDEO_SHARING_HOSTS
+    /**
+     * Returns true when [url] is an http(s) URL whose host, ignoring common "www"/"m"/"mobile" prefixes, is a
+     * browser-first host.
+     */
+    fun isBrowserFirstHost(url: String): Boolean {
+        if (!isBrowserFirstFeatureEnabled(settings, featureHelper)) return false
+        val uri = url.lowercase().toUri()
+        return uri.scheme in WEB_SCHEMES && uri.hostWithoutCommonPrefixes in VIDEO_SHARING_HOSTS
+    }
 
     /** Whether [url] should launch in an app, or null to defer to the global preference. */
-    fun launchInApp(url: String): Boolean? =
-        if (isBrowserFirstHost(url)) settings.shouldOpenVideoSharingInApp() else null
+    fun launchInApp(url: String): Boolean? = onBrowserFirstHost(url) { settings.shouldOpenVideoSharingInApp() }
 
     /** Whether [url] should prompt before launching in an app, or null to defer to the global preference. */
-    fun shouldPrompt(url: String): Boolean? =
-        if (isBrowserFirstHost(url)) settings.shouldPromptOpenVideoSharingInApp() else null
+    fun shouldPrompt(url: String): Boolean? = onBrowserFirstHost(url) { settings.shouldPromptOpenVideoSharingInApp() }
+
+    private inline fun onBrowserFirstHost(url: String, resolve: () -> Boolean): Boolean? {
+        if (!isBrowserFirstHost(url)) return null
+        settings.migrateOpenLinksInVideoSharingIfNeeded(isVideoSharingFeatureEnabled = true)
+        return resolve()
+    }
 
     companion object {
+        private val WEB_SCHEMES = setOf("http", "https")
+
         private val VIDEO_SHARING_HOSTS =
             setOf(
                 "youtube.com",
