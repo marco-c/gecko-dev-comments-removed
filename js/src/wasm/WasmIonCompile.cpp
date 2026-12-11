@@ -251,7 +251,6 @@ struct CallCompileState {
       
 #if defined(JS_CODEGEN_ARM)
       hardFP = ARMFlags::UseHardFpABI();
-      abi.setUseHardFp(hardFP);
 #endif
     } else {
 #if defined(JS_CODEGEN_ARM)

@@ -5278,13 +5278,6 @@ void MacroAssembler::setupABICallHelper(ABIKind kind) {
 
   
   abiArgs_ = ABIArgGenerator(kind);
-
-#if defined(JS_CODEGEN_ARM)
-  if (kind != ABIKind::Wasm) {
-    
-    abiArgs_.setUseHardFp(ARMFlags::UseHardFpABI());
-  }
-#endif
 }
 
 void MacroAssembler::setupNativeABICall() {

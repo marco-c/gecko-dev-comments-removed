@@ -33,13 +33,12 @@ void dbg_break() {}
 
 
 
-
 ABIArgGenerator::ABIArgGenerator(ABIKind kind)
     : ABIArgGeneratorShared(kind),
       intRegIndex_(0),
       floatRegIndex_(0),
       current_(),
-      useHardFp_(true) {}
+      useHardFp_(kind == ABIKind::Wasm || ARMFlags::UseHardFpABI()) {}
 
 
 

@@ -22,6 +22,7 @@
 #include "jit/ABIArgGenerator.h"
 #include "jit/JitFrames.h"
 #include "jit/JitRuntime.h"
+#include "jit/MoveEmitter.h"
 #include "jit/RegisterAllocator.h"
 #include "js/Printf.h"
 #include "util/Memory.h"
@@ -2619,6 +2620,22 @@ struct ABIFunctionArgs {
   }
 };
 
+#if JS_BITS_PER_WORD == 32
+static MoveOperand Int64LowWord(const MoveOperand& op) {
+  if (op.isGeneralRegPair()) {
+    return MoveOperand(op.evenReg());
+  }
+  return MoveOperand(LowWord(Address(op.base(), op.disp())));
+}
+
+static MoveOperand Int64HighWord(const MoveOperand& op) {
+  if (op.isGeneralRegPair()) {
+    return MoveOperand(op.oddReg());
+  }
+  return MoveOperand(HighWord(Address(op.base(), op.disp())));
+}
+#endif
+
 bool wasm::GenerateBuiltinThunk(MacroAssembler& masm, ABIFunctionType abiType,
                                 bool switchToMainStack, ExitReason exitReason,
                                 void* funcPtr, CallableOffsets* offsets) {
@@ -2634,8 +2651,7 @@ bool wasm::GenerateBuiltinThunk(MacroAssembler& masm, ABIFunctionType abiType,
 
   
   
-  Register scratch = ABINonArgReturnReg0;
-
+  
   
   
   ABIArgIter selfArgs(args, ABIKind::Wasm);
@@ -2646,39 +2662,66 @@ bool wasm::GenerateBuiltinThunk(MacroAssembler& masm, ABIFunctionType abiType,
   
   unsigned offsetFromFPToCallerStackArgs = sizeof(wasm::Frame);
 
+  
+  
+  
+  
+  MoveResolver& moves = masm.moveResolver();
+  auto addMove = [&](const MoveOperand& from, const MoveOperand& to,
+                     MoveOp::Type type) {
+    if (from != to && !masm.oom()) {
+      masm.propagateOOM(moves.addMove(from, to, type));
+    }
+  };
+
   for (; !selfArgs.done(); selfArgs++, callArgs++) {
-    
-    
     MOZ_ASSERT(!callArgs.done());
-    MOZ_ASSERT(selfArgs->argInRegister() == callArgs->argInRegister());
     MOZ_ASSERT(selfArgs.mirType() == callArgs.mirType());
 
-    if (selfArgs->argInRegister()) {
-#ifdef JS_CODEGEN_ARM
-      
-      
-      if (!ARMFlags::UseHardFpABI() &&
-          IsFloatingPointType(selfArgs.mirType())) {
-        FloatRegister input = selfArgs->fpu();
-        if (selfArgs.mirType() == MIRType::Float32) {
-          masm.ma_vxfer(input, Register::FromCode(input.id()));
-        } else if (selfArgs.mirType() == MIRType::Double) {
-          uint32_t regId = input.singleOverlay().id();
-          masm.ma_vxfer(input, Register::FromCode(regId),
-                        Register::FromCode(regId + 1));
-        }
-      }
+    MoveOperand from =
+        selfArgs->argInRegister()
+            ? MoveOperand(masm, *selfArgs)
+            : MoveOperand(FramePointer, offsetFromFPToCallerStackArgs +
+                                            selfArgs->offsetFromArgBase());
+    MoveOperand to(masm, *callArgs);
+    switch (selfArgs.mirType()) {
+      case MIRType::Int32:
+        addMove(from, to, MoveOp::INT32);
+        break;
+      case MIRType::Pointer:
+        addMove(from, to, MoveOp::GENERAL);
+        break;
+      case MIRType::Int64:
+#if JS_BITS_PER_WORD == 32
+        addMove(Int64LowWord(from), Int64LowWord(to), MoveOp::GENERAL);
+        addMove(Int64HighWord(from), Int64HighWord(to), MoveOp::GENERAL);
+#else
+        addMove(from, to, MoveOp::GENERAL);
 #endif
-      continue;
+        break;
+      case MIRType::Float32:
+        addMove(from, to, MoveOp::FLOAT32);
+        break;
+      case MIRType::Double:
+        addMove(from, to, MoveOp::DOUBLE);
+        break;
+      default:
+        MOZ_CRASH("unexpected builtin arg type");
     }
-
-    Address src(FramePointer,
-                offsetFromFPToCallerStackArgs + selfArgs->offsetFromArgBase());
-    Address dst(masm.getStackPointer(), callArgs->offsetFromArgBase());
-    StackCopy(masm, selfArgs.mirType(), scratch, src, dst);
   }
   
   MOZ_ASSERT(callArgs.done());
+
+  masm.propagateOOM(moves.resolve());
+  if (masm.oom()) {
+    return false;
+  }
+  MoveEmitter emitter(masm);
+#ifdef JS_CODEGEN_X86
+  emitter.setScratchRegister(ABINonArgReturnReg0);
+#endif
+  emitter.emit(moves);
+  emitter.finish();
 
   
   masm.assertStackAlignment(ABIStackAlignment);
