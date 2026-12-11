@@ -2232,9 +2232,12 @@ uint64_t QuotaManager::CollectOriginsForEviction(
         
         
         
+        
+        
+        
         if (originInfo->mGroupInfo->mPersistenceType !=
                 PERSISTENCE_TYPE_TEMPORARY &&
-            originInfo->IsExtensionOrigin()) {
+            originInfo->IsNonEvictableOrigin()) {
           continue;
         }
 
