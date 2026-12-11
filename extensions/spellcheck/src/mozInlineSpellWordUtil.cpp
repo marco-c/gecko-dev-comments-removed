@@ -554,41 +554,38 @@ CharClass WordSplitState<T>::ClassifyCharacter(
                               charCategory == nsUGenCategory::kOther ||
                               charCategory == nsUGenCategory::kPunctuation ||
                               charCategory == nsUGenCategory::kSymbol;
-  MOZ_ASSERT_IF(mDOMWordText[aIndex] == '.', maybeSeparator);
-  MOZ_ASSERT_IF(mDOMWordText[aIndex] == '-', maybeSeparator);
-  if (aIndex == 0 || aIndex + 1 == mDOMWordText.Length()) {
-    return maybeSeparator ? CHAR_CLASS_SEPARATOR : CHAR_CLASS_WORD;
+  if (!maybeSeparator) {
+    MOZ_ASSERT(mDOMWordText[aIndex] != '.');
+    MOZ_ASSERT(mDOMWordText[aIndex] != '-');
+    return CHAR_CLASS_WORD;
   }
 
   
-  if (maybeSeparator) {
-    
-    
-    
-    if (mDOMWordText[aIndex] == '.' && mDOMWordText[aIndex - 1] != '.' &&
-        ClassifyCharacter(aIndex - 1,
-                          TreatConditionalPunctuationAs::Separator) !=
-            CHAR_CLASS_WORD) {
-      return CHAR_CLASS_WORD;
-    }
-    
-    if (mDOMWordText[aIndex] == '-' && mDOMWordText[aIndex - 1] != '-' &&
-        ClassifyCharacter(aIndex - 1,
-                          TreatConditionalPunctuationAs::Separator) ==
-            CHAR_CLASS_WORD) {
-      
-      
-      if (mDOMWordText[aIndex + 1] != '.' &&
-          ClassifyCharacter(aIndex + 1,
-                            TreatConditionalPunctuationAs::Separator) ==
-              CHAR_CLASS_WORD)
-        return CHAR_CLASS_WORD;
-    }
+  if (aIndex == 0 || aIndex + 1 == mDOMWordText.Length()) {
     return CHAR_CLASS_SEPARATOR;
   }
 
   
-  return CHAR_CLASS_WORD;
+  
+  
+  if (mDOMWordText[aIndex] == '.' && mDOMWordText[aIndex - 1] != '.' &&
+      ClassifyCharacter(aIndex - 1, TreatConditionalPunctuationAs::Separator) !=
+          CHAR_CLASS_WORD) {
+    return CHAR_CLASS_WORD;
+  }
+  
+  if (mDOMWordText[aIndex] == '-' && mDOMWordText[aIndex - 1] != '-' &&
+      ClassifyCharacter(aIndex - 1, TreatConditionalPunctuationAs::Separator) ==
+          CHAR_CLASS_WORD) {
+    
+    
+    if (mDOMWordText[aIndex + 1] != '.' &&
+        ClassifyCharacter(aIndex + 1,
+                          TreatConditionalPunctuationAs::Separator) ==
+            CHAR_CLASS_WORD)
+      return CHAR_CLASS_WORD;
+  }
+  return CHAR_CLASS_SEPARATOR;
 }
 
 
