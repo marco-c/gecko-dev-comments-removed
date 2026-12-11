@@ -264,21 +264,26 @@ public final class GeckoRuntime implements Parcelable {
   private WebNotificationDelegate mNotificationDelegate;
   private ActivityDelegate mActivityDelegate;
   private OrientationController mOrientationController;
-  private StorageController mStorageController;
   private final WebExtensionController mWebExtensionController;
   private WebPushController mPushController;
 
   @OptIn(markerClass = ExperimentalGeckoViewApi.class)
   private IPProtectionController mIPProtectionController;
 
-  private final ContentBlockingController mContentBlockingController;
+  
+  @SuppressWarnings("deprecation")
+  private final ContentBlockingController mContentBlockingController =
+      new ContentBlockingController();
+
+  @SuppressWarnings("deprecation")
+  private final StorageController mStorageController = new StorageController();
+
   private final Autocomplete.StorageProxy mAutocompleteStorageProxy;
   private final CrashPullController.CrashPullProxy mCrashPullProxy;
   private final GeckoScreenChangeListener mScreenChangeListener;
 
   private GeckoRuntime() {
     mWebExtensionController = new WebExtensionController(this);
-    mContentBlockingController = new ContentBlockingController();
     mAutocompleteStorageProxy = new Autocomplete.StorageProxy();
     mCrashPullProxy = new CrashPullController.CrashPullProxy();
     mScreenChangeListener = new GeckoScreenChangeListener();
@@ -543,8 +548,12 @@ public final class GeckoRuntime implements Parcelable {
     } else {
       pm.setIsolatedProcessEnabled(settings.getIsolatedProcessEnabled());
     }
-    
-    pm.setAppZygoteEnabled(settings.getAppZygoteProcessEnabled());
+    if (env.contains("MOZ_ANDROID_CONTENT_SERVICE_ISOLATED_WITH_ZYGOTE=1")) {
+      Log.i(LOGTAG, "Enabling zygote process mode for content service processes at force");
+      pm.setAppZygoteEnabled(true);
+    } else {
+      pm.setAppZygoteEnabled(settings.getAppZygoteProcessEnabled());
+    }
 
     final int[] fds = startCrashHelper();
 
@@ -1159,10 +1168,6 @@ public final class GeckoRuntime implements Parcelable {
   @UiThread
   public @NonNull StorageController getStorageController() {
     ThreadUtils.assertOnUiThread();
-
-    if (mStorageController == null) {
-      mStorageController = new StorageController();
-    }
     return mStorageController;
   }
 
