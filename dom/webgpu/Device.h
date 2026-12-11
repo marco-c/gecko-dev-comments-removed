@@ -202,7 +202,35 @@ void reportCompilationMessagesToConsole(
     const RefPtr<ShaderModule>& aShaderModule,
     const nsTArray<WebGPUCompilationMessage>& aMessages);
 
+
+
+
+
+
+
+
+
+inline size_t BindingJSObjectMallocBytes(Device* aDevice) {
+#if defined(XP_MACOSX) || defined(XP_IOS)
+  
+  
+  return 1 * 1024 * 1024;
+#elif defined(XP_WIN)
+  
+  
+  return 32 * 1024 * 1024;
+#elif defined(XP_LINUX)
+  
+  
+  
+  
+  return 8 * 1024 * 1024;
+#else
+  return 0;
+#endif
+}
+
 }  
 }  
 
-#endif  
+#endif
