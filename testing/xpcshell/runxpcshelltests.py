@@ -1251,7 +1251,8 @@ class XPCShellTestThread(Thread):
                 self.reportTimeoutResult()
                 return
 
-            if process_output:
+            if process_output and not self.timedout:
+                
                 
                 
                 self.parse_output(process_output)

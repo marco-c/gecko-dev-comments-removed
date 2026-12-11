@@ -313,6 +313,19 @@ class RemoteXPCShellTestThread(xpcshell.XPCShellTestThread):
 
     def killTimeout(self, proc):
         self.kill(proc)
+        
+        
+        
+        
+        self.proc_ident = self.test_object["id"]
+        try:
+            self.parse_output(self.device.get_file(self.remoteLogFile))
+        
+        except Exception as e:
+            self.log.info(
+                "remotexpcshelltests.py | %s | Could not read log file: %s"
+                % (self.test_object["id"], str(e))
+            )
 
     def launchProcess(
         self, cmd, stdout, stderr, env, cwd, timeout=None, test_name=None
