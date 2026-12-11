@@ -2,12 +2,14 @@
 
 
 
-
-
 #ifndef mozilla_interceptor_PatcherBase_h
 #define mozilla_interceptor_PatcherBase_h
 
 #include "mozilla/interceptor/TargetFunction.h"
+
+#if defined(_M_ARM64)
+#  include "mozilla/interceptor/Arm64.h"
+#endif  
 
 namespace mozilla {
 namespace interceptor {
@@ -102,7 +104,21 @@ class WindowsDllPatcherBase {
         currAddr = nextAddr;
       }
     }
-#endif  
+#elif defined(_M_ARM64)
+    
+    
+    
+    ReadOnlyTargetFunction<MMPolicyT> currFunc(mVMPolicy, currAddr);
+    uint32_t insts[3];
+    for (uint32_t& inst : insts) {
+      inst = currFunc.ReadNextInstruction();
+    }
+
+    if (Maybe<uintptr_t> slot = arm64::GetImportStubSlot(currAddr, insts)) {
+      ReadOnlyTargetFunction<MMPolicyT> slotPtr(mVMPolicy, slot.value());
+      currAddr = slotPtr.template ChasePointer<uintptr_t>();
+    }
+#endif
 
     if (currAddr != reinterpret_cast<uintptr_t>(aOriginalFunction) &&
         !mVMPolicy.IsPageAccessible(currAddr)) {

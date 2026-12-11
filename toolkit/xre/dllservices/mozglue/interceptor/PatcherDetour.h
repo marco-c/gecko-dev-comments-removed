@@ -1746,6 +1746,12 @@ class WindowsDllDetourPatcher final
 
         
         
+        if (arm64::IsBranchToRegister(curInst, 16)) {
+          return;
+        }
+
+        
+        
         if (!origBytes.BackUpOneInstruction()) {
           return;
         }
