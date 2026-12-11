@@ -93,6 +93,33 @@ function startCopier(closeSource, closeSink) {
   copier.asyncCopy(copyObserver, null);
 }
 
+
+
+function whenDataCopied(callback) {
+  pipe2.inputStream
+    .QueryInterface(Ci.nsIAsyncInputStream)
+    .asyncWait(
+      { onInputStreamReady: callback },
+      0,
+      0,
+      Services.tm.currentThread
+    );
+}
+
+
+
+
+function writeToSource() {
+  try {
+    pipe1.outputStream.write("a", 1);
+  } catch (ex) {
+    Assert.ok(
+      test_source_closed,
+      `Writing to the source should only fail if the copier closed it: ${ex}`
+    );
+  }
+}
+
 function do_test() {
   test_nr++;
   test_content = "test" + test_nr;
@@ -113,9 +140,9 @@ function do_test() {
       startCopier(test_source_closed, test_sink_closed);
       pipe1.outputStream.write(test_content, test_content.length);
       pipe1.outputStream.flush();
-      do_timeout(20, function () {
+      whenDataCopied(() => {
         copier.cancel(test_result);
-        pipe1.outputStream.write("a", 1);
+        writeToSource();
       });
       break;
     case 5:
@@ -151,11 +178,11 @@ function do_test() {
       pipe1.outputStream.flush();
       
       test_sink_closed = true;
-      do_timeout(20, function () {
+      whenDataCopied(() => {
         pipe2.outputStream
           .QueryInterface(Ci.nsIAsyncOutputStream)
           .closeWithStatus(test_result);
-        pipe1.outputStream.write("a", 1);
+        writeToSource();
       });
       break;
     case 13:
