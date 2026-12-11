@@ -16,6 +16,7 @@ from multiprocessing import Pool, get_start_method
 from time import process_time
 
 from mach.logging import LoggingManager
+from mach.util import resource_marker
 
 from mozbuild.backend import backends, get_backend_class
 from mozbuild.backend.configenvironment import ConfigEnvironment
@@ -51,7 +52,6 @@ class BackendPool:
     per_process_definitions = None
 
     def __init__(self, definitions, *, processes=None):
-        definitions = list(definitions)
         BackendPool._init_worker(definitions)
         self.pool = Pool(
             initializer=BackendPool._init_worker,
@@ -190,6 +190,13 @@ def config_status(
 
     
     
+    with resource_marker(
+        "configure", "read moz.build files and emit build definitions"
+    ):
+        definitions = list(definitions)
+
+    
+    
     
     if len(selected_backends) > 1 and get_start_method() == "fork":
         
@@ -199,9 +206,6 @@ def config_status(
         pool = BackendPool(definitions, processes=processes)
         pool.run(selected_backends)
     else:
-        if len(selected_backends) > 1:
-            definitions = list(definitions)
-
         for backend in selected_backends:
             backend.consume(definitions)
 
