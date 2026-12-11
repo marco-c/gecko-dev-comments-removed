@@ -691,6 +691,58 @@ bool SVGGeometryFrame::IsInvisible() const {
   return true;
 }
 
+static wr::StrokeStyle ToWrStrokeStyle(
+    const SVGContentUtils::AutoStrokeOptions& aOptions, float aScale) {
+  wr::StrokeStyle style;
+  style.width = aOptions.mLineWidth * aScale;
+  style.miter_limit = aOptions.mMiterLimit;
+  switch (aOptions.mLineCap) {
+    case CapStyle::BUTT:
+      style.line_cap = wr::LineCap::Butt;
+      break;
+    case CapStyle::ROUND:
+      style.line_cap = wr::LineCap::Round;
+      break;
+    case CapStyle::SQUARE:
+      style.line_cap = wr::LineCap::Square;
+      break;
+  }
+  switch (aOptions.mLineJoin) {
+    case JoinStyle::BEVEL:
+      style.line_join = wr::LineJoin::Bevel;
+      break;
+    case JoinStyle::ROUND:
+      style.line_join = wr::LineJoin::Round;
+      break;
+    case JoinStyle::MITER:
+      style.line_join = wr::LineJoin::MiterClip;
+      break;
+    case JoinStyle::MITER_OR_BEVEL:
+      style.line_join = wr::LineJoin::Miter;
+      break;
+  }
+  return style;
+}
+
+
+
+static void PushPathStroke(wr::DisplayListBuilder& aBuilder,
+                           WrPathRecorder& aRecorder,
+                           const wr::StrokeStyle& aStyle, bool aBackfaceVisible,
+                           const wr::ColorF& aColor) {
+  Maybe<WrPathRecorder::StrokeClip> clip =
+      aRecorder.DefineStrokeClip(aBuilder, aStyle);
+  if (!clip) {
+    return;
+  }
+
+  wr::WrClipChainId clipChain = aBuilder.DefineClipChain(
+      {&clip->mClipId, 1}, aBuilder.CurrentClipChainIdIfNotRoot());
+  wr::SpaceAndClipChainHelper clipHelper(aBuilder, clipChain);
+  aBuilder.PushRect(clip->mRect, clip->mRect, aBackfaceVisible, false, false,
+                    aColor);
+}
+
 
 static bool HasSkew(const Matrix& aMatrix) {
   
@@ -704,8 +756,8 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
     mozilla::wr::IpcResourceUpdateQueue& aResources,
     const mozilla::layers::StackingContextHelper& aSc,
     mozilla::layers::RenderRootStateManager* aManager,
-    nsDisplayListBuilder* aDisplayListBuilder, DisplaySVGGeometry* aItem,
-    bool aDryRun, const Matrix& aTransform) {
+    const nsPoint& aToReferenceFrame, bool aBackfaceHidden, bool aDryRun,
+    const Matrix& aTransform) {
   MOZ_ASSERT(StyleVisibility()->IsVisible());
 
   SVGGeometryElement* element = static_cast<SVGGeometryElement*>(GetContent());
@@ -724,22 +776,6 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
 
   SVGContextPaint* contextPaint =
       SVGContextPaint::GetContextPaint(GetContent());
-
-  const bool hasFill = !style->mFill.kind.IsNone();
-
-  
-  
-  
-  
-  auto canFillWithPath = [&]() {
-    if (shape.IsLine() || !hasFill || SVGUtils::HasStroke(this, contextPaint) ||
-        !SVGUtils::UseWebRenderPaths()) {
-      return false;
-    }
-    const bool solidFastPath = style->mFill.kind.IsColor() && axisAligned;
-    return solidFastPath ? StaticPrefs::gfx_webrender_svg_path_solid()
-                         : StaticPrefs::gfx_webrender_svg_path();
-  };
 
   
   
@@ -772,15 +808,58 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
   
   const char* shapeError = simpleShapeError();
   const bool usePath = shapeError != nullptr;
+
+  
+  const bool hasFill =
+      !style->mFill.kind.IsNone() && !(usePath && shape.IsLine());
+  const bool hasStroke = SVGUtils::HasStroke(this, contextPaint);
+
+  
+  
+  SVGContentUtils::AutoStrokeOptions strokeOptions;
+  if (hasStroke) {
+    SVGContentUtils::GetStrokeOptions(&strokeOptions, element, Style(),
+                                      contextPaint);
+  }
+
   if (usePath) {
     const bool roundedShape = shape.IsRoundedRect() && !shape.IsRect();
-    if (!canFillWithPath() ||
+    if ((!hasFill && !hasStroke) || !SVGUtils::UseWebRenderPaths() ||
         (roundedShape && !StaticPrefs::gfx_webrender_svg_shapes_ellipses())) {
       return Err(shapeError);
     }
     
     if (HasCrispEdges()) {
       return Err("path with shape-rendering: crispEdges");
+    }
+    if (hasFill) {
+      
+      
+      
+      const bool solidFastPath = style->mFill.kind.IsColor() && axisAligned;
+      if (solidFastPath ? !StaticPrefs::gfx_webrender_svg_path_solid()
+                        : !StaticPrefs::gfx_webrender_svg_path()) {
+        return Err(shapeError);
+      }
+    }
+    if (hasStroke) {
+      if (!StaticPrefs::gfx_webrender_path_stroke()) {
+        return Err(shapeError);
+      }
+      
+      
+      if (roundedShape) {
+        return Err("stroke of a rounded shape");
+      }
+      if (!style->mStroke.kind.IsColor()) {
+        return Err("path stroke is not a plain color");
+      }
+      if (SVGUtils::GetNonScalingStrokeTransform(this)) {
+        return Err("vector-effect: non-scaling-stroke is not supported");
+      }
+      if (strokeOptions.mDashPattern) {
+        return Err("dashed strokes are not supported");
+      }
     }
   }
 
@@ -799,9 +878,7 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
 
   
   
-  const bool hasStroke = SVGUtils::HasStroke(this, contextPaint);
-  SVGContentUtils::AutoStrokeOptions strokeOptions;
-  if (hasStroke) {
+  if (hasStroke && !usePath) {
     if (!StaticPrefs::gfx_webrender_svg_shapes_strokes()) {
       return Err("stroke is not supported");
     }
@@ -814,8 +891,6 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
     if (SVGUtils::GetNonScalingStrokeTransform(this)) {
       return Err("vector-effect: non-scaling-stroke is not supported");
     }
-    SVGContentUtils::GetStrokeOptions(&strokeOptions, element, Style(),
-                                      contextPaint);
     if (strokeOptions.mDashPattern) {
       return Err("dashed strokes are not supported");
     }
@@ -833,13 +908,9 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
       
       return Err("stroke with shape-rendering: crispEdges is not supported");
     }
-  } else if (shape.IsLine()) {
-    
-    
-    return Err("line without a stroke");
   }
 
-  if (shape.IsLine()) {
+  if (shape.IsLine() && !usePath) {
     CSSPoint p1 = shape.Point1();
     CSSPoint p2 = shape.Point2();
     if (p1.x != p2.x && p1.y != p2.y) {
@@ -869,7 +940,7 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
   auto appUnitsPerDevPx = PresContext()->AppUnitsPerDevPixel();
   const CSSToLayoutDeviceScale cssToDev = PresContext()->CSSToDevPixelScale();
   auto offset = LayoutDevicePoint::FromAppUnits(
-      aItem->ToReferenceFrame() - GetPosition(), appUnitsPerDevPx);
+      aToReferenceFrame - GetPosition(), appUnitsPerDevPx);
 
   
   
@@ -886,29 +957,36 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
     elemOpacity = StyleEffects()->mOpacity;
   }
 
-  const bool backfaceVisible = !aItem->BackfaceIsHidden();
+  const bool backfaceVisible = !aBackfaceHidden;
   const bool antialias = ShouldAntiAlias();
 
   
-  wr::LayoutRect pathRect{};
-  Maybe<wr::SpaceAndClipChainHelper> pathClipHelper;
-  if (usePath) {
+  
+  
+  auto recordPath = [&]() {
     RefPtr<WrPathRecorder> recorder = MakeRefPtr<WrPathRecorder>();
     RefPtr<Path> unused = element->BuildPath(recorder);
     unused = recorder->Finish();
     recorder->Transform(Matrix::Scaling(cssToDev.scale, cssToDev.scale)
                             .PostTranslate(offset.x, offset.y));
-    if (recorder->IsEmptyOrNonFinite()) {
-      return Ok();
+    return recorder;
+  };
+
+  
+  
+  wr::LayoutRect pathRect{};
+  Maybe<wr::WrClipChainId> pathFillClipChain;
+  if (usePath && hasFill) {
+    RefPtr<WrPathRecorder> recorder = recordPath();
+    if (!recorder->IsEmptyOrNonFinite()) {
+      pathRect = recorder->ClipRect();
+      wr::WrClipId clipId = recorder->DefineClip(
+          aBuilder, style->mFillRule == StyleFillRule::Nonzero
+                        ? wr::FillRule::Nonzero
+                        : wr::FillRule::Evenodd);
+      pathFillClipChain = Some(aBuilder.DefineClipChain(
+          {&clipId, 1}, aBuilder.CurrentClipChainIdIfNotRoot()));
     }
-    pathRect = recorder->ClipRect();
-    wr::WrClipId clipId = recorder->DefineClip(
-        aBuilder, style->mFillRule == StyleFillRule::Nonzero
-                      ? wr::FillRule::Nonzero
-                      : wr::FillRule::Evenodd);
-    wr::WrClipChainId chain = aBuilder.DefineClipChain(
-        {&clipId, 1}, aBuilder.CurrentClipChainIdIfNotRoot());
-    pathClipHelper.emplace(aBuilder, chain);
   }
 
   
@@ -917,6 +995,7 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
   
   auto pushSolidFill = [&](wr::ColorF aColor) {
     if (usePath) {
+      wr::SpaceAndClipChainHelper clipHelper(aBuilder, *pathFillClipChain);
       aBuilder.PushRect(pathRect, pathRect, backfaceVisible, false, false,
                         aColor);
       return;
@@ -937,7 +1016,9 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
   auto pushGradientFill = [&](const SVGGradientFrame::WebRenderGradient& aG) {
     wr::LayoutRect wrRect = usePath ? pathRect : toDevice(shape.AsRect());
     Maybe<wr::SpaceAndClipChainHelper> clipHelper;
-    if (!usePath && !shape.IsRect()) {
+    if (usePath) {
+      clipHelper.emplace(aBuilder, *pathFillClipChain);
+    } else if (!shape.IsRect()) {
       wr::ComplexClipRegion region;
       region.rect = wrRect;
       region.radii = wr::EmptyBorderRadius();
@@ -978,7 +1059,8 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
   };
 
   auto paintFill = [&]() {
-    if (!hasFill) {
+    
+    if (!hasFill || (usePath && !pathFillClipChain)) {
       return;
     }
     float fillOpacity = SVGUtils::GetOpacity(style->mFillOpacity, contextPaint);
@@ -1019,6 +1101,13 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
         ToDeviceColor(style->mStroke.kind.AsColor().CalcColor(this)));
     color.a *= elemOpacity * strokeOpacity;
     if (color.a <= 0.0f) {
+      return;
+    }
+
+    if (usePath) {
+      PushPathStroke(aBuilder, *recordPath(),
+                     ToWrStrokeStyle(strokeOptions, cssToDev.scale),
+                     backfaceVisible, color);
       return;
     }
 

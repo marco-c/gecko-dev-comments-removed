@@ -2204,9 +2204,9 @@ ImgDrawResult nsImageFrame::DisplayAltFeedbackWithoutLayer(
                                         getter_AddRefs(provider));
       if (provider) {
         bool wrResult = aManager->CommandBuilder().PushImageProvider(
-            this, aItem.mPerFrameKey, aItem.mBackfaceHidden,
-             false, provider, result, aBuilder, aResources,
-            destRect, bounds, rasterizedForDest && !region);
+            this, aItem.mPerFrameKey, aItem.mBackfaceHidden, provider, result,
+            aBuilder, aResources, destRect, bounds,
+            rasterizedForDest && !region);
         result &= wrResult ? ImgDrawResult::SUCCESS : ImgDrawResult::NOT_READY;
       } else {
         
@@ -2590,9 +2590,8 @@ WebRenderCommandsResult nsImageFrame::CreateWebRenderCommandsForImage(
   
   
   aManager->CommandBuilder().PushImageProvider(
-      this, aItem.mPerFrameKey, aItem.mBackfaceHidden,
-       false, provider, drawResult, aBuilder, aResources,
-      destRect, destRect, rasterizedForDest && !region);
+      this, aItem.mPerFrameKey, aItem.mBackfaceHidden, provider, drawResult,
+      aBuilder, aResources, destRect, destRect, rasterizedForDest && !region);
   return Ok();
 }
 

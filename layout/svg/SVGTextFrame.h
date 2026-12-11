@@ -231,12 +231,21 @@ class SVGTextFrame final : public SVGDisplayContainerFrame {
 
 
 
+
+
   WebRenderCommandsResult CreateWebRenderCommands(
       wr::DisplayListBuilder& aBuilder, wr::IpcResourceUpdateQueue& aResources,
       const layers::StackingContextHelper& aSc,
       layers::RenderRootStateManager* aManager,
-      nsDisplayListBuilder* aDisplayListBuilder, DisplaySVGText* aItem,
-      bool aDryRun);
+      const nsPoint& aToReferenceFrame, uint32_t aDecodeFlags,
+      bool aBackfaceHidden, bool aDryRun);
+  
+
+
+
+
+  WebRenderCommandsResult CheckWebRenderSupport(
+      const layers::StackingContextHelper& aSc, bool* aUsesColorFonts);
   nsIFrame* GetFrameForPoint(const gfxPoint& aPoint) override;
   void ReflowSVG() override;
   SVGBBox GetBBoxContribution(const Matrix& aToBBoxUserspace,
@@ -671,11 +680,13 @@ class DisplaySVGText final : public DisplaySVGItem {
 
   
   
+  
   bool ShouldBeActive(mozilla::wr::DisplayListBuilder& aBuilder,
                       mozilla::wr::IpcResourceUpdateQueue& aResources,
                       const mozilla::layers::StackingContextHelper& aSc,
                       mozilla::layers::RenderRootStateManager* aManager,
-                      nsDisplayListBuilder* aDisplayListBuilder);
+                      nsDisplayListBuilder* aDisplayListBuilder,
+                      bool aAllowFalsePositive);
 
   WebRenderCommandsResult CreateWebRenderCommands(
       mozilla::wr::DisplayListBuilder& aBuilder,

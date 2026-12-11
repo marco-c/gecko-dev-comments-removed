@@ -41,6 +41,30 @@ class WebRenderFallbackData;
 class WebRenderParentCommand;
 class WebRenderUserData;
 
+
+
+enum class ItemActivity : uint8_t {
+  
+  No = 0,
+  
+  
+  Could = 1,
+  
+  ShouldForAnimation = 2,
+  
+  Should = 3,
+  
+  Must = 4,
+};
+
+
+
+
+ItemActivity AssessBoundsActivity(const nsRect& aBounds,
+                                  int32_t aAppUnitsPerDevPixel,
+                                  const gfx::MatrixScales& aScale,
+                                  bool aHasActivePrecedingSibling);
+
 class WebRenderCommandBuilder final {
   typedef nsTHashSet<RefPtr<WebRenderUserData>> WebRenderUserDataRefTable;
   typedef nsTHashSet<RefPtr<WebRenderCanvasData>> CanvasDataSet;
@@ -107,17 +131,8 @@ class WebRenderCommandBuilder final {
                  const LayoutDeviceRect& aRect, const LayoutDeviceRect& aClip);
 
   
-  bool PushImageProvider(nsDisplayItem* aItem,
-                         image::WebRenderImageProvider* aProvider,
-                         image::ImgDrawResult aDrawResult,
-                         mozilla::wr::DisplayListBuilder& aBuilder,
-                         mozilla::wr::IpcResourceUpdateQueue& aResources,
-                         const LayoutDeviceRect& aRect,
-                         const LayoutDeviceRect& aClip,
-                         bool aRasterizedForRect = false,
-                         float aOpacity = 1.0f);
   bool PushImageProvider(nsIFrame* aFrame, uint32_t aPerFrameKey,
-                         bool aBackfaceHidden, bool aAntialiased,
+                         bool aBackfaceHidden,
                          image::WebRenderImageProvider* aProvider,
                          image::ImgDrawResult aDrawResult,
                          mozilla::wr::DisplayListBuilder& aBuilder,

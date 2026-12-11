@@ -7281,6 +7281,11 @@ void nsDisplayTransform::Paint(nsDisplayListBuilder* aBuilder, gfxContext* aCtx,
 }
 
 bool nsDisplayTransform::MayBeAnimated(nsDisplayListBuilder* aBuilder) const {
+  return MayBeAnimated(mFrame);
+}
+
+
+bool nsDisplayTransform::MayBeAnimated(nsIFrame* aFrame) {
   
   
   
@@ -7289,8 +7294,8 @@ bool nsDisplayTransform::MayBeAnimated(nsDisplayListBuilder* aBuilder) const {
   
   
   return EffectCompositor::HasAnimationsForCompositor(
-             mFrame, DisplayItemType::TYPE_TRANSFORM) ||
-         ActiveLayerTracker::IsTransformAnimated(mFrame);
+             aFrame, DisplayItemType::TYPE_TRANSFORM) ||
+         ActiveLayerTracker::IsTransformAnimated(aFrame);
 }
 
 nsRect nsDisplayTransform::TransformUntransformedBounds(
