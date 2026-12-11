@@ -3,6 +3,7 @@
 
 
 #include "jit/arm64/MoveEmitter-arm64.h"
+
 #include "jit/MacroAssembler-inl.h"
 
 using namespace js;
@@ -10,7 +11,7 @@ using namespace js::jit;
 
 MemOperand MoveEmitterARM64::toMemOperand(const MoveOperand& operand) const {
   MOZ_ASSERT(operand.isMemory());
-  ARMRegister base(operand.base(), 64);
+  ARMRegister base = MacroAssembler::toARMRegister(operand.base(), 64);
   if (operand.base() == masm.getStackPointer()) {
     return MemOperand(base,
                       operand.disp() + (masm.framePushed() - pushedAtStart_));
