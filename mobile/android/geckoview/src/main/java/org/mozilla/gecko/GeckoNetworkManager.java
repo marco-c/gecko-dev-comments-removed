@@ -22,11 +22,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import org.mozilla.gecko.annotation.WrapForJNI;
 import org.mozilla.gecko.util.NetworkUtils;
-import org.mozilla.gecko.util.NetworkUtils.ConnectionSubType;
 import org.mozilla.gecko.util.NetworkUtils.ConnectionType;
 import org.mozilla.gecko.util.NetworkUtils.NetworkStatus;
-
-
 
 
 
@@ -89,8 +86,6 @@ public class GeckoNetworkManager extends BroadcastReceiver {
   private ManagerState mCurrentState = ManagerState.OffNoListeners;
   private ConnectionType mCurrentConnectionType = ConnectionType.NONE;
   private ConnectionType mPreviousConnectionType = ConnectionType.NONE;
-  private ConnectionSubType mCurrentConnectionSubtype = ConnectionSubType.UNKNOWN;
-  private ConnectionSubType mPreviousConnectionSubtype = ConnectionSubType.UNKNOWN;
   private NetworkStatus mCurrentNetworkStatus = NetworkStatus.UNKNOWN;
   private NetworkStatus mPreviousNetworkStatus = NetworkStatus.UNKNOWN;
 
@@ -376,22 +371,14 @@ public class GeckoNetworkManager extends BroadcastReceiver {
     }
     mCurrentConnectionType = NetworkUtils.getConnectionType(connectivityManager);
     mCurrentNetworkStatus = NetworkUtils.getNetworkStatus(connectivityManager);
-    mCurrentConnectionSubtype = NetworkUtils.getConnectionSubType(connectivityManager);
     if (DEBUG) {
-      Log.d(
-          LOGTAG,
-          "New network state: "
-              + mCurrentNetworkStatus
-              + ", "
-              + mCurrentConnectionType
-              + ", "
-              + mCurrentConnectionSubtype);
+      Log.d(LOGTAG, "New network state: " + mCurrentNetworkStatus + ", " + mCurrentConnectionType);
     }
   }
 
   @WrapForJNI(dispatchTo = "gecko")
   private static native void onConnectionChanged(
-      int type, String subType, boolean isWifi, int dhcpGateway);
+      int type, String linkType, boolean isWifi, int dhcpGateway);
 
   @WrapForJNI(dispatchTo = "gecko")
   private static native void onStatusChanged(String status);
@@ -412,33 +399,30 @@ public class GeckoNetworkManager extends BroadcastReceiver {
 
   
   private void sendNetworkStateToListeners(final Context context) {
-    final boolean connectionTypeOrSubtypeChanged =
-        mCurrentConnectionType != mPreviousConnectionType
-            || mCurrentConnectionSubtype != mPreviousConnectionSubtype;
-    if (connectionTypeOrSubtypeChanged) {
+    final boolean connectionTypeChanged = mCurrentConnectionType != mPreviousConnectionType;
+    if (connectionTypeChanged) {
       mPreviousConnectionType = mCurrentConnectionType;
-      mPreviousConnectionSubtype = mCurrentConnectionSubtype;
 
       final boolean isWifi = mCurrentConnectionType == ConnectionType.WIFI;
       final int gateway = !isWifi ? 0 : wifiDhcpGatewayAddress(context);
 
       if (GeckoThread.isRunning()) {
         onConnectionChanged(
-            mCurrentConnectionType.value, mCurrentConnectionSubtype.value, isWifi, gateway);
+            mCurrentConnectionType.value, mCurrentConnectionType.linkType, isWifi, gateway);
       } else {
         GeckoThread.queueNativeCall(
             GeckoNetworkManager.class,
             "onConnectionChanged",
             mCurrentConnectionType.value,
             String.class,
-            mCurrentConnectionSubtype.value,
+            mCurrentConnectionType.linkType,
             isWifi,
             gateway);
       }
     }
 
     
-    if (mCurrentNetworkStatus == mPreviousNetworkStatus && !connectionTypeOrSubtypeChanged) {
+    if (mCurrentNetworkStatus == mPreviousNetworkStatus && !connectionTypeChanged) {
       return;
     }
 
