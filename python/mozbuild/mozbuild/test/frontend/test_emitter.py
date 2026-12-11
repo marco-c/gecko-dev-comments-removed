@@ -2541,7 +2541,8 @@ class TestEmitterBasic(unittest.TestCase):
             state = {
                 k: copy.deepcopy(v)
                 for k, v in vars(emitter).items()
-                if k not in ("config", "info", "_logger")
+                
+                if k not in ("config", "info", "_logger", "_file_existence")
             }
             
             
