@@ -521,6 +521,11 @@ var PrintUtils = {
           printSettings.printerName,
           printSettings
         );
+      } else {
+        
+        printSettings.outputFormat = Ci.nsIPrintSettings.kOutputFormatPDF;
+        printSettings.outputDestination =
+          Ci.nsIPrintSettings.kOutputDestinationFile;
       }
 
       if (!aDefaultsOnly) {
