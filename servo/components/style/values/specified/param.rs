@@ -91,7 +91,7 @@ impl Parse for LinkParameters {
             input.expect_function_matching("param")?;
             input.parse_nested_block(|input| {
                 let name = DashedIdent::parse(context, input)?;
-                input.expect_comma()?;
+                input.expect_colon()?;
                 
                 
                 let parsed = VariableValue::parse(context, input)?;
@@ -111,7 +111,7 @@ impl ToCss for LinkParam {
     {
         dest.write_str("param(")?;
         self.name.to_css(dest)?;
-        dest.write_str(", ")?;
+        dest.write_str(": ")?;
         if !self.value.0.is_empty() {
             
             dest.write_str(&self.value.0)?;
