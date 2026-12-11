@@ -602,15 +602,6 @@ bool SharedContextWebgl::Initialize() {
     mUseUploadBuffer = false;
   }
 
-  
-  
-  
-  
-  
-  if (kIsAndroid && initResult.vendor == gl::GLVendor::Qualcomm) {
-    mUseUploadBuffer = false;
-  }
-
   if (kIsMacOS) {
     mRasterizationTruncates = initResult.vendor == gl::GLVendor::ATI;
   }
@@ -2646,17 +2637,24 @@ bool SharedContextWebgl::UploadSurface(DataSourceSurface* aData,
       }
       
       
+      
+      
       if (!mUploadBuffer || requiredSize.value() > kUploadBufferSize) {
+        ClearUploadBuffer();
+        mUploadBuffer = mWebgl->CreateBuffer();
         if (!mUploadBuffer) {
-          mUploadBuffer = mWebgl->CreateBuffer();
-          if (!mUploadBuffer) {
-            return false;
-          }
-          AddUntrackedTextureMemory(mUploadBuffer);
+          return false;
         }
         mWebgl->BindBuffer(LOCAL_GL_PIXEL_UNPACK_BUFFER, mUploadBuffer);
-        mWebgl->BufferData(LOCAL_GL_PIXEL_UNPACK_BUFFER, kUploadBufferSize,
-                           nullptr, LOCAL_GL_STREAM_DRAW);
+        mWebgl->UninitializedBufferData_SizeOnly(LOCAL_GL_PIXEL_UNPACK_BUFFER,
+                                                 kUploadBufferSize,
+                                                 LOCAL_GL_STREAM_DRAW);
+        if (!mUploadBuffer->ByteLength()) {
+          mWebgl->BindBuffer(LOCAL_GL_PIXEL_UNPACK_BUFFER, nullptr);
+          mUploadBuffer = nullptr;
+          return false;
+        }
+        AddUntrackedTextureMemory(mUploadBuffer);
         uploadOffset = 0;
         requiredSize = range.Length();
       } else {
