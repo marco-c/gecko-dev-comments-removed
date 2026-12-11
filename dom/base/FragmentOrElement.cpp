@@ -932,7 +932,8 @@ bool FragmentOrElement::CanSkip(nsINode* aNode, bool aRemovingAllowed) {
   if (root != currentDoc) {
     currentDoc = nullptr;
     if (!foundLiveWrapper) {
-      domOnlyCycle = static_cast<nsIContent*>(root)->OwnedOnlyByTheDOMTree();
+      domOnlyCycle = static_cast<nsIContent*>(root)->OwnedOnlyByTheDOMTree() &&
+                     !root->HasBoundObjectsWithUnbindCallback();
     }
     if (ShouldClearPurple(static_cast<nsIContent*>(root))) {
       nodesToClear.AppendElement(static_cast<nsIContent*>(root));
@@ -961,7 +962,8 @@ bool FragmentOrElement::CanSkip(nsINode* aNode, bool aRemovingAllowed) {
       }
       MarkNodeChildren(node);
     } else {
-      domOnlyCycle = domOnlyCycle && node->OwnedOnlyByTheDOMTree();
+      domOnlyCycle = domOnlyCycle && node->OwnedOnlyByTheDOMTree() &&
+                     !node->HasBoundObjectsWithUnbindCallback();
       if (ShouldClearPurple(node)) {
         
         
