@@ -33,7 +33,6 @@ import android.media.AudioManager;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
-import android.net.NetworkInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Debug;
@@ -68,8 +67,10 @@ import org.jetbrains.annotations.NotNull;
 import org.mozilla.gecko.annotation.WrapForJNI;
 import org.mozilla.gecko.util.HardwareUtils;
 import org.mozilla.gecko.util.InputDeviceUtils;
+import org.mozilla.gecko.util.NetworkUtils;
 import org.mozilla.gecko.util.ProxySelector;
 import org.mozilla.gecko.util.ThreadUtils;
+import org.mozilla.gecko.xpidl.nsINetworkLinkService;
 import org.mozilla.geckoview.BuildConfig;
 import org.mozilla.geckoview.CrashHandler;
 import org.mozilla.geckoview.R;
@@ -193,25 +194,6 @@ public class GeckoAppShell {
 
 
   private static long sVibrationEndTime;
-
-  
-
-
-
-  public static final int WPL_STATE_START = 0x00000001;
-  public static final int WPL_STATE_STOP = 0x00000010;
-  public static final int WPL_STATE_IS_DOCUMENT = 0x00020000;
-  public static final int WPL_STATE_IS_NETWORK = 0x00040000;
-
-  
-
-
-  public static final int LINK_TYPE_UNKNOWN = 0;
-  public static final int LINK_TYPE_ETHERNET = 1;
-  public static final int LINK_TYPE_USB = 2;
-  public static final int LINK_TYPE_WIFI = 3;
-  public static final int LINK_TYPE_WIMAX = 4;
-  public static final int LINK_TYPE_MOBILE = 9;
 
   public static final String PREFS_OOM_EXCEPTION = "OOMException";
 
@@ -797,45 +779,34 @@ public class GeckoAppShell {
   private static boolean isNetworkLinkUp() {
     ensureConnectivityManager();
     try {
-      final NetworkInfo info = sConnectivityManager.getActiveNetworkInfo();
-      if (info == null || !info.isConnected()) return false;
+      return NetworkUtils.isConnected(sConnectivityManager);
     } catch (final SecurityException se) {
       return false;
     }
-    return true;
   }
 
   @WrapForJNI(calledFrom = "gecko")
   private static boolean isNetworkLinkKnown() {
     ensureConnectivityManager();
     try {
-      if (sConnectivityManager.getActiveNetworkInfo() == null) return false;
+      return NetworkUtils.hasActiveNetwork(sConnectivityManager);
     } catch (final SecurityException se) {
       return false;
     }
-    return true;
   }
 
   @WrapForJNI(calledFrom = "gecko")
   private static int getNetworkLinkType() {
     ensureConnectivityManager();
-    final NetworkInfo info = sConnectivityManager.getActiveNetworkInfo();
-    if (info == null) {
-      return LINK_TYPE_UNKNOWN;
-    }
-
-    switch (info.getType()) {
-      case ConnectivityManager.TYPE_ETHERNET:
-        return LINK_TYPE_ETHERNET;
-      case ConnectivityManager.TYPE_WIFI:
-        return LINK_TYPE_WIFI;
-      case ConnectivityManager.TYPE_WIMAX:
-        return LINK_TYPE_WIMAX;
-      case ConnectivityManager.TYPE_MOBILE:
-        return LINK_TYPE_MOBILE;
+    switch (NetworkUtils.getConnectionType(sConnectivityManager)) {
+      case ETHERNET:
+        return nsINetworkLinkService.LINK_TYPE_ETHERNET;
+      case WIFI:
+        return nsINetworkLinkService.LINK_TYPE_WIFI;
+      case CELLULAR:
+        return nsINetworkLinkService.LINK_TYPE_MOBILE;
       default:
-        Log.w(LOGTAG, "Ignoring the current network type.");
-        return LINK_TYPE_UNKNOWN;
+        return nsINetworkLinkService.LINK_TYPE_UNKNOWN;
     }
   }
 
