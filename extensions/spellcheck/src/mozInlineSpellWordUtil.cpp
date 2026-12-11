@@ -11,6 +11,7 @@
 #include "mozilla/BinarySearch.h"
 #include "mozilla/EditorBase.h"
 #include "mozilla/HTMLEditor.h"
+#include "mozilla/IntegerRange.h"
 #include "mozilla/Logging.h"
 #include "mozilla/RangeBoundary.h"
 #include "mozilla/ServoBindings.h"
@@ -449,7 +450,7 @@ enum CharClass {
 template <class T>
 struct MOZ_STACK_CLASS WordSplitState {
   const T& mDOMWordText;
-  int32_t mDOMWordOffset;
+  size_t mDOMWordOffset;
   CharClass mCurCharClass;
 
   explicit WordSplitState(const T& aString)
@@ -468,7 +469,7 @@ struct MOZ_STACK_CLASS WordSplitState {
     
     MaybeMiddleOfWord,
   };
-  CharClass ClassifyCharacter(int32_t aIndex,
+  CharClass ClassifyCharacter(size_t aIndex,
                               TreatConditionalPunctuationAs) const;
 
   void Advance();
@@ -484,24 +485,25 @@ struct MOZ_STACK_CLASS WordSplitState {
   
   
   
-  bool ShouldSkipWord(int32_t aStart, int32_t aLength) const;
+  bool ShouldSkipWord(size_t aStart, size_t aLength) const;
 
   
   
-  Maybe<int32_t> FindOffsetOfLastDOMWordSeparatorSequence(
-      int32_t aBeforeOffset) const;
+  Maybe<size_t> FindOffsetOfLastDOMWordSeparatorSequence(
+      size_t aBeforeOffset) const;
 
-  char16_t GetUnicharAt(int32_t aIndex) const;
+  char16_t GetUnicharAt(size_t aIndex) const;
 };
 
 
 template <class T>
 CharClass WordSplitState<T>::ClassifyCharacter(
-    int32_t aIndex,
+    size_t aIndex,
     TreatConditionalPunctuationAs aTreatConditionalPunctuationAs) const {
-  MOZ_ASSERT(aIndex >= 0 && aIndex <= int32_t(mDOMWordText.Length()),
-             "Index out of range");
-  if (aIndex == int32_t(mDOMWordText.Length())) return CHAR_CLASS_SEPARATOR;
+  MOZ_ASSERT(aIndex <= mDOMWordText.Length());
+  if (aIndex == mDOMWordText.Length()) {
+    return CHAR_CLASS_SEPARATOR;
+  }
 
   
   
@@ -533,7 +535,7 @@ CharClass WordSplitState<T>::ClassifyCharacter(
     if (mDOMWordText[aIndex - 1] == '.') return CHAR_CLASS_SEPARATOR;
 
     
-    if (aIndex == int32_t(mDOMWordText.Length() - 1)) {
+    if (aIndex == mDOMWordText.Length() - 1) {
       return CHAR_CLASS_SEPARATOR;
     }
 
@@ -572,8 +574,9 @@ CharClass WordSplitState<T>::ClassifyCharacter(
             CHAR_CLASS_WORD) {
       
       
-      if (aIndex == int32_t(mDOMWordText.Length()) - 1)
+      if (aIndex == mDOMWordText.Length() - 1) {
         return CHAR_CLASS_SEPARATOR;
+      }
       if (mDOMWordText[aIndex + 1] != '.' &&
           ClassifyCharacter(aIndex + 1,
                             TreatConditionalPunctuationAs::Separator) ==
@@ -590,16 +593,15 @@ CharClass WordSplitState<T>::ClassifyCharacter(
 
 template <class T>
 void WordSplitState<T>::Advance() {
-  MOZ_ASSERT(mDOMWordOffset >= 0, "Negative word index");
-  MOZ_ASSERT(mDOMWordOffset < (int32_t)mDOMWordText.Length(),
-             "Length beyond end");
+  MOZ_ASSERT(mDOMWordOffset < mDOMWordText.Length(), "Length beyond end");
 
   mDOMWordOffset++;
-  if (mDOMWordOffset >= (int32_t)mDOMWordText.Length())
+  if (mDOMWordOffset >= mDOMWordText.Length()) {
     mCurCharClass = CHAR_CLASS_END_OF_INPUT;
-  else
+  } else {
     mCurCharClass = ClassifyCharacter(
         mDOMWordOffset, TreatConditionalPunctuationAs::MaybeMiddleOfWord);
+  }
 }
 
 
@@ -617,11 +619,15 @@ void WordSplitState<T>::AdvanceThroughWord() {
 
 template <class T>
 bool WordSplitState<T>::IsSpecialWord() const {
+  if (NS_WARN_IF(mDOMWordOffset > mDOMWordText.Length())) {
+    return false;
+  }
+
   
   
   
-  int32_t firstColon = -1;
-  for (int32_t i = mDOMWordOffset; i < int32_t(mDOMWordText.Length()); i++) {
+  Maybe<size_t> firstColon;
+  for (const size_t i : IntegerRange(mDOMWordOffset, mDOMWordText.Length())) {
     if (mDOMWordText[i] == '@') {
       
       
@@ -636,18 +642,18 @@ bool WordSplitState<T>::IsSpecialWord() const {
       if (i > 0 &&
           ClassifyCharacter(i - 1, TreatConditionalPunctuationAs::Separator) ==
               CHAR_CLASS_WORD &&
-          i < (int32_t)mDOMWordText.Length() - 1 &&
+          i + 1 < mDOMWordText.Length() &&
           ClassifyCharacter(i + 1, TreatConditionalPunctuationAs::Separator) ==
               CHAR_CLASS_WORD) {
         return true;
       }
-    } else if (mDOMWordText[i] == ':' && firstColon < 0) {
-      firstColon = i;
+    } else if (mDOMWordText[i] == ':' && firstColon.isNothing()) {
+      firstColon = Some(i);
 
       
       
-      if (firstColon < (int32_t)mDOMWordText.Length() - 1 &&
-          mDOMWordText[firstColon + 1] == '/') {
+      if (firstColon.value() < mDOMWordText.Length() - 1 &&
+          mDOMWordText[firstColon.value() + 1] == '/') {
         return true;
       }
     }
@@ -657,9 +663,9 @@ bool WordSplitState<T>::IsSpecialWord() const {
   
   
   
-  if (firstColon > mDOMWordOffset) {
-    nsString protocol(
-        Substring(mDOMWordText, mDOMWordOffset, firstColon - mDOMWordOffset));
+  if (firstColon.valueOr(0) > mDOMWordOffset) {
+    nsString protocol(Substring(mDOMWordText, mDOMWordOffset,
+                                firstColon.value() - mDOMWordOffset));
     if (protocol.EqualsIgnoreCase("http") ||
         protocol.EqualsIgnoreCase("https") ||
         protocol.EqualsIgnoreCase("news") ||
@@ -676,11 +682,9 @@ bool WordSplitState<T>::IsSpecialWord() const {
 
 
 template <class T>
-bool WordSplitState<T>::ShouldSkipWord(int32_t aStart, int32_t aLength) const {
-  int32_t last = aStart + aLength;
-
+bool WordSplitState<T>::ShouldSkipWord(size_t aStart, size_t aLength) const {
   
-  for (int32_t i = aStart; i < last; i++) {
+  for (const size_t i : IntegerRange(aStart, aStart + aLength)) {
     if (mozilla::unicode::GetGenCategory(GetUnicharAt(i)) ==
         nsUGenCategory::kNumber) {
       return true;
@@ -692,27 +696,28 @@ bool WordSplitState<T>::ShouldSkipWord(int32_t aStart, int32_t aLength) const {
 }
 
 template <class T>
-Maybe<int32_t> WordSplitState<T>::FindOffsetOfLastDOMWordSeparatorSequence(
-    const int32_t aBeforeOffset) const {
-  for (int32_t i = aBeforeOffset - 1; i >= 0; --i) {
+Maybe<size_t> WordSplitState<T>::FindOffsetOfLastDOMWordSeparatorSequence(
+    const size_t aBeforeOffset) const {
+  for (const size_t i : Reversed(IntegerRange(aBeforeOffset))) {
     if (IsDOMWordSeparator(mDOMWordText[i]) ||
         (!IsAmbiguousDOMWordSeprator(mDOMWordText[i]) &&
          ClassifyCharacter(i,
                            TreatConditionalPunctuationAs::MaybeMiddleOfWord) ==
              CHAR_CLASS_SEPARATOR)) {
       
-      for (int32_t j = i - 1; j >= 0; --j) {
+      size_t firstIndex = i;
+      for (const size_t j : Reversed(IntegerRange(i))) {
         if (IsDOMWordSeparator(mDOMWordText[j]) ||
             (!IsAmbiguousDOMWordSeprator(mDOMWordText[j]) &&
              ClassifyCharacter(
                  j, TreatConditionalPunctuationAs::MaybeMiddleOfWord) ==
                  CHAR_CLASS_SEPARATOR)) {
-          i = j;
+          firstIndex = j;
         } else {
           break;
         }
       }
-      return Some(i);
+      return Some(firstIndex);
     }
   }
   return Nothing();
@@ -720,13 +725,13 @@ Maybe<int32_t> WordSplitState<T>::FindOffsetOfLastDOMWordSeparatorSequence(
 
 template <>
 char16_t WordSplitState<nsDependentSubstring>::GetUnicharAt(
-    int32_t aIndex) const {
+    size_t aIndex) const {
   return mDOMWordText[aIndex];
 }
 
 template <>
 char16_t WordSplitState<nsDependentCSubstring>::GetUnicharAt(
-    int32_t aIndex) const {
+    size_t aIndex) const {
   return static_cast<char16_t>(static_cast<uint8_t>(mDOMWordText[aIndex]));
 }
 
