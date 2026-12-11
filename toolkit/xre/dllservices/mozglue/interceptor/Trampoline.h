@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef mozilla_interceptor_Trampoline_h
 #define mozilla_interceptor_Trampoline_h
 
@@ -134,7 +132,8 @@ class MOZ_STACK_CLASS Trampoline final {
 
     if (!mMMPolicy) {
       
-      mOffset += kDelta;
+      
+      mOffset += sizeof(uint32_t);
       return;
     }
 
