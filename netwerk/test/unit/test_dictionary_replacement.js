@@ -18,6 +18,10 @@ const { NodeHTTPSServer } = ChromeUtils.importESModule(
   "resource://testing-common/NodeServer.sys.mjs"
 );
 
+const { TestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/TestUtils.sys.mjs"
+);
+
 const DICTIONARY_CONTENT = "DICTIONARY_CONTENT_FOR_COMPRESSION_TEST_DATA";
 const REPLACEMENT_CONTENT = "REPLACED_CONTENT_WITHOUT_DICTIONARY_HEADER";
 
@@ -645,16 +649,21 @@ add_task(async function test_dictionary_hash_mismatch() {
 
   dump("**** Step 6: Verify dictionary entry was removed\n");
 
-  
   await syncCache();
 
-  await server.execute("global.lastHashTestAvailDict = null");
-  chan = makeChan(matchingUrl);
-  await channelOpenPromise(chan);
+  
+  
+  
+  await TestUtils.waitForCondition(async () => {
+    await server.execute("global.lastHashTestAvailDict = null");
+    chan = makeChan(matchingUrl);
+    await channelOpenPromise(chan, true);
 
-  receivedAvailableDictionary = await server.execute(
-    "global.lastHashTestAvailDict"
-  );
+    receivedAvailableDictionary = await server.execute(
+      "global.lastHashTestAvailDict"
+    );
+    return receivedAvailableDictionary === null;
+  }, "Dictionary should be removed after the hash mismatch");
   Assert.equal(
     receivedAvailableDictionary,
     null,
