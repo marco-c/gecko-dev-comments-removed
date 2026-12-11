@@ -58,6 +58,27 @@ class HitTestInfoManager {
                           wr::DisplayListBuilder& aBuilder,
                           nsDisplayListBuilder* aDisplayListBuilder);
 
+  
+
+
+
+
+
+  bool ProcessArea(const nsRect& aArea,
+                   const gfx::CompositorHitTestInfo& aFlags,
+                   const ScrollableLayerGuid::ViewID& aViewId,
+                   SideBits aSideBits, bool aBackfaceHidden,
+                   int32_t aAppUnitsPerDevPixel,
+                   wr::DisplayListBuilder& aBuilder);
+
+  
+
+
+
+  void ProcessAreaAsImage(const wr::LayoutRect& aRect, SideBits aSideBits,
+                          bool aBackfaceHidden,
+                          wr::DisplayListBuilder& aBuilder);
+
  private:
   bool Update(const nsRect& aArea, const gfx::CompositorHitTestInfo& aFlags,
               const ScrollableLayerGuid::ViewID& aViewId,

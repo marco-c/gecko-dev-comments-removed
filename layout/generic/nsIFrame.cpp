@@ -3000,8 +3000,8 @@ class AutoTrackStackingContextBits {
   void AddToParent(StackingContextBits aBits) { mBitsToSet |= aBits; }
 };
 
-static bool IsFrameOrAncestorApzAware(nsIFrame* aFrame) {
-  nsIContent* node = aFrame->GetContent();
+bool nsIFrame::IsSelfOrAncestorApzAware() const {
+  nsIContent* node = GetContent();
   if (!node) {
     return false;
   }
@@ -3030,7 +3030,7 @@ static void CheckForApzAwareEventHandlers(nsDisplayListBuilder* aBuilder,
     return;
   }
 
-  if (IsFrameOrAncestorApzAware(aFrame)) {
+  if (aFrame->IsSelfOrAncestorApzAware()) {
     aBuilder->SetAncestorHasApzAwareEventHandler(true);
   }
 }
@@ -12532,6 +12532,14 @@ void nsIFrame::AddSizeOfExcludingThisForTree(nsWindowSizes& aSizes) const {
 }
 
 nsRect nsIFrame::GetCompositorHitTestArea(nsDisplayListBuilder* aBuilder) {
+  const nsRect area = GetCompositorHitTestAreaRelativeToSelf();
+  if (!area.IsEmpty()) {
+    return area + aBuilder->ToReferenceFrame(this);
+  }
+  return area;
+}
+
+nsRect nsIFrame::GetCompositorHitTestAreaRelativeToSelf() {
   nsRect area;
 
   ScrollContainerFrame* scrollContainerFrame =
@@ -12546,29 +12554,53 @@ nsRect nsIFrame::GetCompositorHitTestArea(nsDisplayListBuilder* aBuilder) {
   } else {
     area = GetRectRelativeToSelf();
   }
-
-  if (!area.IsEmpty()) {
-    return area + aBuilder->ToReferenceFrame(this);
-  }
-
   return area;
+}
+
+
+nsIFrame::CompositorHitTestContext nsIFrame::GetCompositorHitTestContext(
+    nsDisplayListBuilder* aBuilder) {
+  CompositorHitTestContext context;
+  context.mInsidePointerEventsNoneDoc =
+      aBuilder->IsInsidePointerEventsNoneDoc();
+  context.mInViewTransitionCapture = aBuilder->IsInViewTransitionCapture();
+  context.mBuildingNonLayerizedScrollbar =
+      aBuilder->IsBuildingNonLayerizedScrollbar();
+  context.mAncestorHasApzAwareEventHandler =
+      aBuilder->GetAncestorHasApzAwareEventHandler();
+  context.mTouchEventPrefEnabledDoc = aBuilder->IsTouchEventPrefEnabledDoc();
+  context.mInheritedInfo = aBuilder->GetInheritedCompositorHitTestInfo();
+  context.mScrollbarDirection = aBuilder->GetCurrentScrollbarDirection();
+  context.mScrollbarTargetActive = aBuilder->GetCurrentScrollbarTarget() !=
+                                   layers::ScrollableLayerGuid::NULL_SCROLL_ID;
+  return context;
 }
 
 CompositorHitTestInfo nsIFrame::GetCompositorHitTestInfo(
     nsDisplayListBuilder* aBuilder) {
-  CompositorHitTestInfo result = CompositorHitTestInvisibleToHit;
+  return GetCompositorHitTestInfo(GetCompositorHitTestContext(aBuilder));
+}
+
+CompositorHitTestInfo nsIFrame::GetCompositorHitTestInfo(
+    const CompositorHitTestContext& aContext) {
   if (Style()->PointerEvents() == StylePointerEvents::None) {
-    return result;
+    return CompositorHitTestInvisibleToHit;
   }
-  return GetCompositorHitTestInfoWithoutPointerEvents(aBuilder);
+  return GetCompositorHitTestInfoWithoutPointerEvents(aContext);
 }
 
 CompositorHitTestInfo nsIFrame::GetCompositorHitTestInfoWithoutPointerEvents(
     nsDisplayListBuilder* aBuilder) {
+  return GetCompositorHitTestInfoWithoutPointerEvents(
+      GetCompositorHitTestContext(aBuilder));
+}
+
+CompositorHitTestInfo nsIFrame::GetCompositorHitTestInfoWithoutPointerEvents(
+    const CompositorHitTestContext& aContext) {
   CompositorHitTestInfo result = CompositorHitTestInvisibleToHit;
 
-  if (aBuilder->IsInsidePointerEventsNoneDoc() ||
-      aBuilder->IsInViewTransitionCapture()) {
+  if (aContext.mInsidePointerEventsNoneDoc ||
+      aContext.mInViewTransitionCapture) {
     
     
     return result;
@@ -12595,14 +12627,14 @@ CompositorHitTestInfo nsIFrame::GetCompositorHitTestInfoWithoutPointerEvents(
     }
   }
 
-  if (aBuilder->IsBuildingNonLayerizedScrollbar()) {
+  if (aContext.mBuildingNonLayerizedScrollbar) {
     
     
     
     
     
     result += CompositorHitTestFlags::eInactiveScrollframe;
-  } else if (aBuilder->GetAncestorHasApzAwareEventHandler()) {
+  } else if (aContext.mAncestorHasApzAwareEventHandler) {
     result += CompositorHitTestFlags::eApzAwareListeners;
   } else if (IsRangeFrame()) {
     
@@ -12610,7 +12642,7 @@ CompositorHitTestInfo nsIFrame::GetCompositorHitTestInfoWithoutPointerEvents(
     result += CompositorHitTestFlags::eApzAwareListeners;
   }
 
-  if (aBuilder->IsTouchEventPrefEnabledDoc()) {
+  if (aContext.mTouchEventPrefEnabledDoc) {
     
     
     
@@ -12618,8 +12650,7 @@ CompositorHitTestInfo nsIFrame::GetCompositorHitTestInfoWithoutPointerEvents(
     
     
     CompositorHitTestInfo inheritedTouchAction =
-        aBuilder->GetInheritedCompositorHitTestInfo() &
-        CompositorHitTestTouchActionMask;
+        aContext.mInheritedInfo & CompositorHitTestTouchActionMask;
 
     nsIFrame* touchActionFrame = this;
     if (ScrollContainerFrame* scrollContainerFrame =
@@ -12671,13 +12702,10 @@ CompositorHitTestInfo nsIFrame::GetCompositorHitTestInfoWithoutPointerEvents(
     }
   }
 
-  const Maybe<ScrollDirection> scrollDirection =
-      aBuilder->GetCurrentScrollbarDirection();
+  const Maybe<ScrollDirection>& scrollDirection = aContext.mScrollbarDirection;
   if (scrollDirection.isSome()) {
     if (GetContent()->IsXULElement(nsGkAtoms::thumb)) {
-      const bool thumbGetsLayer = aBuilder->GetCurrentScrollbarTarget() !=
-                                  layers::ScrollableLayerGuid::NULL_SCROLL_ID;
-      if (thumbGetsLayer) {
+      if (aContext.mScrollbarTargetActive) {
         result += CompositorHitTestFlags::eScrollbarThumb;
       } else {
         result += CompositorHitTestFlags::eInactiveScrollframe;

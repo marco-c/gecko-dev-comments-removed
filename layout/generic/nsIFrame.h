@@ -159,6 +159,7 @@ struct PeekOffsetStruct;
 
 namespace layers {
 class Layer;
+enum class ScrollDirection : uint8_t;
 class LayerManager;
 }  
 
@@ -5373,6 +5374,40 @@ class nsIFrame : public nsQueryFrame {
 
   mozilla::gfx::CompositorHitTestInfo
   GetCompositorHitTestInfoWithoutPointerEvents(nsDisplayListBuilder* aBuilder);
+
+  
+
+
+  struct CompositorHitTestContext {
+    bool mInsidePointerEventsNoneDoc = false;
+    bool mInViewTransitionCapture = false;
+    bool mBuildingNonLayerizedScrollbar = false;
+    bool mAncestorHasApzAwareEventHandler = false;
+    bool mTouchEventPrefEnabledDoc = false;
+    mozilla::gfx::CompositorHitTestInfo mInheritedInfo;
+    mozilla::Maybe<mozilla::layers::ScrollDirection> mScrollbarDirection;
+    
+    
+    bool mScrollbarTargetActive = false;
+  };
+  static CompositorHitTestContext GetCompositorHitTestContext(
+      nsDisplayListBuilder* aBuilder);
+  mozilla::gfx::CompositorHitTestInfo GetCompositorHitTestInfo(
+      const CompositorHitTestContext& aContext);
+  mozilla::gfx::CompositorHitTestInfo
+  GetCompositorHitTestInfoWithoutPointerEvents(
+      const CompositorHitTestContext& aContext);
+
+  
+
+
+  nsRect GetCompositorHitTestAreaRelativeToSelf();
+
+  
+
+
+
+  bool IsSelfOrAncestorApzAware() const;
 
   
 

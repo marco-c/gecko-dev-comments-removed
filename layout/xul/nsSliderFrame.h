@@ -6,6 +6,7 @@
 #define nsSliderFrame_h_
 
 #include "mozilla/Attributes.h"
+#include "mozilla/layers/ScrollbarData.h"
 #include "nsAtom.h"
 #include "nsCOMPtr.h"
 #include "nsContainerFrame.h"
@@ -76,6 +77,12 @@ class nsSliderFrame final : public nsContainerFrame {
 
   void BuildDisplayList(nsDisplayListBuilder* aBuilder,
                         const nsDisplayListSet& aLists) override;
+
+  
+  
+  mozilla::layers::ScrollbarData GetThumbScrollbarData(
+      nsIFrame* aThumb, mozilla::layers::ScrollDirection aDirection,
+      mozilla::layers::ScrollableLayerGuid::ViewID aScrollTargetId);
 
   void BuildDisplayListForThumb(nsDisplayListBuilder* aBuilder,
                                 nsIFrame* aThumb,
