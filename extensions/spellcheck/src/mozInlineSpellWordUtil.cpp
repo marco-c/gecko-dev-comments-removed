@@ -501,13 +501,13 @@ CharClass WordSplitState<T>::ClassifyCharacter(
     size_t aIndex,
     TreatConditionalPunctuationAs aTreatConditionalPunctuationAs) const {
   MOZ_ASSERT(aIndex <= mDOMWordText.Length());
-  if (aIndex == mDOMWordText.Length()) {
+  if (aIndex >= mDOMWordText.Length()) {
     return CHAR_CLASS_SEPARATOR;
   }
 
   
   
-  nsUGenCategory charCategory =
+  const nsUGenCategory charCategory =
       mozilla::unicode::GetGenCategory(GetUnicharAt(aIndex));
   if (charCategory == nsUGenCategory::kLetter ||
       IsIgnorableCharacter(mDOMWordText[aIndex]) ||
@@ -524,8 +524,11 @@ CharClass WordSplitState<T>::ClassifyCharacter(
       return CHAR_CLASS_SEPARATOR;
     }
 
+    if (aIndex == 0 || aIndex + 1 == mDOMWordText.Length()) {
+      return CHAR_CLASS_SEPARATOR;
+    }
+
     
-    if (aIndex == 0) return CHAR_CLASS_SEPARATOR;
     if (ClassifyCharacter(aIndex - 1,
                           TreatConditionalPunctuationAs::Separator) !=
         CHAR_CLASS_WORD)
@@ -535,10 +538,6 @@ CharClass WordSplitState<T>::ClassifyCharacter(
     if (mDOMWordText[aIndex - 1] == '.') return CHAR_CLASS_SEPARATOR;
 
     
-    if (aIndex == mDOMWordText.Length() - 1) {
-      return CHAR_CLASS_SEPARATOR;
-    }
-
     if (ClassifyCharacter(aIndex + 1,
                           TreatConditionalPunctuationAs::Separator) !=
         CHAR_CLASS_WORD)
@@ -551,32 +550,34 @@ CharClass WordSplitState<T>::ClassifyCharacter(
     return CHAR_CLASS_WORD;
   }
 
-  
-  
-  
-  if (aIndex > 0 && mDOMWordText[aIndex] == '.' &&
-      mDOMWordText[aIndex - 1] != '.' &&
-      ClassifyCharacter(aIndex - 1, TreatConditionalPunctuationAs::Separator) !=
-          CHAR_CLASS_WORD) {
-    return CHAR_CLASS_WORD;
+  const bool maybeSeparator = charCategory == nsUGenCategory::kSeparator ||
+                              charCategory == nsUGenCategory::kOther ||
+                              charCategory == nsUGenCategory::kPunctuation ||
+                              charCategory == nsUGenCategory::kSymbol;
+  MOZ_ASSERT_IF(mDOMWordText[aIndex] == '.', maybeSeparator);
+  MOZ_ASSERT_IF(mDOMWordText[aIndex] == '-', maybeSeparator);
+  if (aIndex == 0 || aIndex + 1 == mDOMWordText.Length()) {
+    return maybeSeparator ? CHAR_CLASS_SEPARATOR : CHAR_CLASS_WORD;
   }
 
   
-  if (charCategory == nsUGenCategory::kSeparator ||
-      charCategory == nsUGenCategory::kOther ||
-      charCategory == nsUGenCategory::kPunctuation ||
-      charCategory == nsUGenCategory::kSymbol) {
+  if (maybeSeparator) {
     
-    if (aIndex > 0 && mDOMWordText[aIndex] == '-' &&
-        mDOMWordText[aIndex - 1] != '-' &&
+    
+    
+    if (mDOMWordText[aIndex] == '.' && mDOMWordText[aIndex - 1] != '.' &&
+        ClassifyCharacter(aIndex - 1,
+                          TreatConditionalPunctuationAs::Separator) !=
+            CHAR_CLASS_WORD) {
+      return CHAR_CLASS_WORD;
+    }
+    
+    if (mDOMWordText[aIndex] == '-' && mDOMWordText[aIndex - 1] != '-' &&
         ClassifyCharacter(aIndex - 1,
                           TreatConditionalPunctuationAs::Separator) ==
             CHAR_CLASS_WORD) {
       
       
-      if (aIndex == mDOMWordText.Length() - 1) {
-        return CHAR_CLASS_SEPARATOR;
-      }
       if (mDOMWordText[aIndex + 1] != '.' &&
           ClassifyCharacter(aIndex + 1,
                             TreatConditionalPunctuationAs::Separator) ==
