@@ -6,6 +6,7 @@
 #define TextOverflow_h_
 
 #include <algorithm>
+#include <utility>
 
 #include "mozilla/Likely.h"
 #include "mozilla/Maybe.h"
@@ -32,6 +33,9 @@ namespace css {
 
 
 
+
+
+
 class TextOverflow final {
  private:
   
@@ -39,7 +43,7 @@ class TextOverflow final {
 
 
 
-  TextOverflow(nsDisplayListBuilder* aBuilder, nsBlockFrame*);
+  explicit TextOverflow(nsBlockFrame*);
 
  public:
   ~TextOverflow() = default;
@@ -50,6 +54,8 @@ class TextOverflow final {
 
   static UniquePtr<TextOverflow> WillProcessLines(
       nsDisplayListBuilder* aBuilder, nsBlockFrame*);
+  
+  static UniquePtr<TextOverflow> WillProcessLines(nsBlockFrame*);
 
   
 
@@ -68,7 +74,8 @@ class TextOverflow final {
 
 
 
-  void ProcessLine(const nsDisplayListSet& aLists, nsLineBox* aLine,
+  void ProcessLine(nsDisplayListBuilder* aBuilder,
+                   const nsDisplayListSet& aLists, nsLineBox* aLine,
                    uint32_t aLineNumber);
 
   
@@ -92,6 +99,58 @@ class TextOverflow final {
                                      BeforeReflow = BeforeReflow::No);
 
   typedef nsTHashSet<nsIFrame*> FrameHashtable;
+
+  
+  
+  struct LineMarker {
+    nsRect mRect;
+    
+    
+    Maybe<nsRect> mClip;
+    nscoord mAscent = 0;
+    const nsAtom* mString = nullptr;
+    
+    
+    gfxTextRun* mTextRun = nullptr;
+    
+    
+    uint32_t mIndex = 0;
+  };
+
+  struct LineResult {
+    explicit LineResult(const mozilla::LogicalRect& aInsideMarkersArea)
+        : mFramesToHide(64), mInsideMarkersArea(aInsideMarkersArea) {}
+    FrameHashtable mFramesToHide;
+    mozilla::LogicalRect mInsideMarkersArea;
+    
+    bool mClipIStart = false;
+    bool mClipIEnd = false;
+    AutoTArray<LineMarker, 2> mMarkers;
+  };
+
+  
+
+
+
+
+  Maybe<LineResult> ProcessLine(nsLineBox* aLine, uint32_t aLineNumber);
+
+  
+  bool IsHidden(const LineResult& aResult, nsIFrame* aFrame) const;
+
+  
+  
+  bool NearestBlockIsTextOverflowFrame(nsIFrame* aFrame) const;
+
+  
+  
+  std::pair<nscoord, nscoord> GetTextVisEdges(const LineResult& aResult,
+                                              nsIFrame* aFrame) const;
+
+  
+  static void PaintMarker(gfxContext& aCtx, nsIFrame* aBlock,
+                          const LineMarker& aMarker, const nsRect& aDirtyRect,
+                          uint32_t aImageFlags);
 
  private:
   typedef mozilla::WritingMode WritingMode;
@@ -232,10 +291,9 @@ class TextOverflow final {
 
 
 
-
-  void PruneDisplayListContents(nsDisplayList* aList,
-                                const FrameHashtable& aFramesToHide,
-                                const LogicalRect& aInsideMarkersArea);
+  void PruneDisplayListContents(nsDisplayListBuilder* aBuilder,
+                                nsDisplayList* aList,
+                                const LineResult& aResult);
 
   
 
@@ -246,15 +304,18 @@ class TextOverflow final {
 
 
 
-
-  void CreateMarkers(const nsLineBox* aLine, bool aCreateIStart,
-                     bool aCreateIEnd, const LogicalRect& aInsideMarkersArea,
-                     const LogicalRect& aContentArea, uint32_t aLineNumber);
+  AutoTArray<LineMarker, 2> CreateMarkers(const nsLineBox* aLine,
+                                          bool aCreateIStart, bool aCreateIEnd,
+                                          const LogicalRect& aInsideMarkersArea,
+                                          const LogicalRect& aContentArea,
+                                          uint32_t aLineNumber);
+  
+  void AppendMarkerItems(nsDisplayListBuilder* aBuilder,
+                         const LineResult& aResult);
 
   gfxTextRun* GetEllipsisTextRun();
 
   LogicalRect mContentArea;
-  nsDisplayListBuilder* mBuilder;
   nsBlockFrame* mBlock;
   ScrollContainerFrame* mScrollContainerFrame;
   nsDisplayList mMarkerList;
