@@ -803,6 +803,20 @@ void MacroAssemblerX64::handleFailureWithHandlerTail(
   
   loadPtr(Address(rsp, ResumeFromException::offsetOfShadowStackSwitchPointer()),
           rax);
+#  ifdef ENABLE_WASM_JSPI
+  
+  
+  
+  
+  Label noShadowStackSwitch;
+  asMasm().branchTestPtr(Assembler::Zero, rax, rax, &noShadowStackSwitch);
+  loadPtr(Address(rsp, ResumeFromException::offsetOfBaseHandlers()), rcx);
+  loadPtr(Address(rcx, offsetof(wasm::Handlers, returnTarget) +
+                           offsetof(wasm::SwitchTarget, shadowStackPointer)),
+          rcx);
+  unwindToShadowStackPtr(rcx, rdx);
+  bind(&noShadowStackSwitch);
+#  endif
   switchToShadowStackPtr(rax);
   loadPtr(Address(rsp, ResumeFromException::offsetOfShadowStackPointer()), rax);
   unwindToShadowStackPtr(rax, rcx);
