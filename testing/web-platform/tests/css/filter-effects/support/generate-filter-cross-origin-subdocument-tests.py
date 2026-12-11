@@ -26,9 +26,9 @@ DIR = os.path.dirname(SUPPORT)
 
 
 SUP = "/css/filter-effects/support"
-CROSS_SITE = "http://{{hosts[alt][]}}:{{ports[http][0]}}"  
-SAME_SITE_BUT_CROSS_ORIGIN = "http://{{hosts[][www]}}:{{ports[http][0]}}"  
-TOP_ORIGIN = "http://{{hosts[][]}}:{{ports[http][0]}}"  
+CROSS_SITE = "//{{hosts[alt][]}}:{{location[port]}}"  
+SAME_SITE_BUT_CROSS_ORIGIN = "//{{hosts[][www]}}:{{location[port]}}"  
+TOP_ORIGIN = "//{{hosts[][]}}:{{location[port]}}"  
 SPEC = "https://drafts.csswg.org/filter-effects-1/#clickjacking-attack"
 REF = "/css/reference/ref-filled-green-100px-square.xht"
 INSTRUCTIONS = "<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>"
