@@ -565,25 +565,29 @@ CharClass WordSplitState<T>::ClassifyCharacter(
     return CHAR_CLASS_SEPARATOR;
   }
 
-  
-  
-  
-  if (mDOMWordText[aIndex] == '.' && mDOMWordText[aIndex - 1] != '.' &&
-      ClassifyCharacter(aIndex - 1, TreatConditionalPunctuationAs::Separator) !=
-          CHAR_CLASS_WORD) {
-    return CHAR_CLASS_WORD;
-  }
-  
-  if (mDOMWordText[aIndex] == '-' && mDOMWordText[aIndex - 1] != '-' &&
-      ClassifyCharacter(aIndex - 1, TreatConditionalPunctuationAs::Separator) ==
-          CHAR_CLASS_WORD) {
+  if (mDOMWordText[aIndex] == '.') {
     
     
-    if (mDOMWordText[aIndex + 1] != '.' &&
-        ClassifyCharacter(aIndex + 1,
-                          TreatConditionalPunctuationAs::Separator) ==
-            CHAR_CLASS_WORD)
+    if (mDOMWordText[aIndex - 1] != '.' &&
+        ClassifyCharacter(aIndex - 1,
+                          TreatConditionalPunctuationAs::Separator) !=
+            CHAR_CLASS_WORD) {
       return CHAR_CLASS_WORD;
+    }
+  } else if (mDOMWordText[aIndex] == '-') {
+    
+    if (mDOMWordText[aIndex - 1] != '-' &&
+        ClassifyCharacter(aIndex - 1,
+                          TreatConditionalPunctuationAs::Separator) ==
+            CHAR_CLASS_WORD) {
+      
+      
+      if (mDOMWordText[aIndex + 1] != '.' &&
+          ClassifyCharacter(aIndex + 1,
+                            TreatConditionalPunctuationAs::Separator) ==
+              CHAR_CLASS_WORD)
+        return CHAR_CLASS_WORD;
+    }
   }
   return CHAR_CLASS_SEPARATOR;
 }
