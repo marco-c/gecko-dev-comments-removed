@@ -2220,6 +2220,12 @@ void WebRenderBridgeParent::MaybeCaptureScreenPixels() {
 mozilla::ipc::IPCResult WebRenderBridgeParent::RecvGetSnapshot(
     NotNull<PTextureParent*> aTexture, bool* aNeedsYFlip) {
   *aNeedsYFlip = false;
+
+  
+  if (!IsRootWebRenderBridgeParent()) {
+    return IPC_FAIL(this, "GetSnapshot on non-root WebRenderBridgeParent");
+  }
+
   CompositorBridgeParent* cbp = GetRootCompositorBridgeParent();
   if (!EnsureInitialized() || !cbp || cbp->IsPaused()) {
     return IPC_OK();
@@ -2233,13 +2239,6 @@ mozilla::ipc::IPCResult WebRenderBridgeParent::RecvGetSnapshot(
       " Id %" PRIx64 " root %d",
       wr::AsUint64(mPipelineId), wr::AsUint64(mLateInit->mApi->GetId()),
       IsRootWebRenderBridgeParent());
-
-  
-  
-  
-  
-  
-  MOZ_ASSERT(IsRootWebRenderBridgeParent());
 
   RefPtr<TextureHost> texture = TextureHost::AsTextureHost(aTexture);
   if (!texture) {
