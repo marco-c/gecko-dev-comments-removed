@@ -48,10 +48,25 @@ namespace wasm {
 
 
 
+
+
+
+struct MOZ_STACK_CLASS ComponentCanonOptValues {
+  ComponentStringEncoding stringEncoding = ComponentStringEncoding::UTF8;
+  Rooted<WasmMemoryObject*> memory;
+  RootedFunction realloc;
+  RootedFunction postReturn;
+
+  explicit ComponentCanonOptValues(JSContext* cx)
+      : memory(cx), realloc(cx), postReturn(cx) {}
+};
+
+
 [[nodiscard]] bool CreateLiftedFunction(
     JSContext* cx, Handle<WasmComponentInstanceObject*> instanceObj,
     const ComponentLiftedFuncDesc& liftedFunc, HandleFunction callee,
-    Handle<JSAtom*> name, MutableHandleFunction result);
+    const ComponentCanonOptValues& opts, Handle<JSAtom*> name,
+    MutableHandleFunction result);
 
 
 
@@ -60,7 +75,7 @@ namespace wasm {
     JSContext* cx, Handle<WasmComponentInstanceObject*> instanceObj,
     const ComponentFuncType& funcType,
     const ComponentLoweredFuncDesc& loweredFunc, HandleObject hostCallable,
-    MutableHandleFunction result);
+    const ComponentCanonOptValues& opts, MutableHandleFunction result);
 
 }  
 }  

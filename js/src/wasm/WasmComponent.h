@@ -415,6 +415,14 @@ struct FlattenedFuncType {
 mozilla::Maybe<FlattenedFuncType> FlattenFuncType(
     const ComponentFuncType& funcType, CanonMode mode, bool* tooDeep);
 
+
+
+uint32_t CanonAlignment(const ComponentType& type);
+uint32_t CanonElemSize(const ComponentType& type);
+
+
+uint32_t CanonDiscriminantSize(const ComponentType& type);
+
 enum class ComponentNameAttribute : uint8_t {
   Constructor,
   Method,
@@ -1146,6 +1154,8 @@ class Component : public JS::WasmComponent {
 using MutableComponent = RefPtr<Component>;
 using SharedComponent = RefPtr<const Component>;
 
+struct ComponentCanonOptValues;
+
 
 
 struct MOZ_STACK_CLASS ComponentInstantiation {
@@ -1190,6 +1200,17 @@ class ComponentInstance {
   bool trapped_ = false;
 
   
+  
+  
+  
+  
+  
+  
+  
+  
+  HeapPtr<WasmGlobalObject*> liftCallEnteredGuestGlobal_;
+
+  
   friend class js::WasmComponentInstanceObject;
   void tracePrivate(JSTracer* trc);
 
@@ -1204,6 +1225,10 @@ class ComponentInstance {
                                         ComponentInstantiation& instantiation,
                                         ComponentSortIndex sortIndex,
                                         MutableHandleValue val);
+  [[nodiscard]] bool getCanonOptValues(JSContext* cx,
+                                       ComponentInstantiation& instantiation,
+                                       const ComponentCanonOpts& opts,
+                                       ComponentCanonOptValues* values);
   
   
   [[nodiscard]] bool getLoweredFunc(JSContext* cx,
@@ -1249,6 +1274,12 @@ class ComponentInstance {
 
   bool trapped() const { return trapped_; }
   void setTrapped() { trapped_ = true; }
+
+  WasmGlobalObject* liftCallEnteredGuestGlobal() const {
+    return liftCallEnteredGuestGlobal_;
+  }
+  bool liftCallEnteredGuest() const;
+  void setLiftCallEnteredGuest(bool entered);
 
   
   

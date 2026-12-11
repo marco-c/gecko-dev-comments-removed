@@ -20,6 +20,9 @@ namespace wasm {
 class Instance;
 
 
+static constexpr uint32_t UTF16Tag = 1u << 31;
+
+
 
 
 
@@ -46,6 +49,51 @@ void* ComponentU64ToJSValue(Instance* instance, int64_t value);
 void* ComponentFloatToJSValue(Instance* instance, double value);
 
 void* ComponentCharToJSValue(Instance* instance, int32_t value);
+
+
+
+
+
+
+int32_t ComponentCheckRange(Instance* instance, int32_t ptr, int32_t length,
+                            int32_t alignment);
+
+
+
+
+
+
+
+void* ComponentJSValueToJSString(Instance* instance, void* valueRef);
+
+
+int32_t ComponentJSStringLength(Instance* instance, void* strRef);
+
+
+
+int32_t ComponentStoreStringWhileASCII(Instance* instance, void* strRef,
+                                       int32_t ptr, int32_t length);
+
+
+int32_t ComponentStoreStringUTF8(Instance* instance, void* strRef, int32_t ptr,
+                                 int32_t length);
+
+int32_t ComponentStoreStringUTF16(Instance* instance, void* strRef, int32_t ptr,
+                                  int32_t length);
+
+
+int32_t ComponentStoreStringWhileLatin1(Instance* instance, void* strRef,
+                                        int32_t ptr, int32_t length);
+
+
+int32_t ComponentStoreStringInflateLatin1ToUTF16(Instance* instance,
+                                                 void* strRef, int32_t ptr,
+                                                 int32_t latin1Length);
+
+
+
+void* ComponentStringToJSString(Instance* instance, int32_t ptr,
+                                int32_t taggedLength, int32_t encoding);
 
 
 
