@@ -284,7 +284,7 @@ int r_assoc_num_elements(r_assoc *assoc,int *sizep)
     return(0);
   }
 
-void r_assoc_init_iter(r_assoc *assoc, r_assoc_iterator *iter)
+int r_assoc_init_iter(r_assoc *assoc, r_assoc_iterator *iter)
   {
     int i;
 
@@ -302,6 +302,8 @@ void r_assoc_init_iter(r_assoc *assoc, r_assoc_iterator *iter)
 	break;
       }
     }
+
+    return(0);
   }
 
 int r_assoc_iter(r_assoc_iterator *iter, void **key, int *keyl, void **val)
@@ -342,7 +344,7 @@ int r_assoc_iter(r_assoc_iterator *iter, void **key, int *keyl, void **val)
   }
 
 
-void r_assoc_iter_delete(r_assoc_iterator *iter)
+int r_assoc_iter_delete(r_assoc_iterator *iter)
   {
     
     if(!iter->prev->prev){
@@ -363,33 +365,9 @@ void r_assoc_iter_delete(r_assoc_iterator *iter)
     iter->assoc->num_elements--;
     free(iter->prev->key);
     free(iter->prev);
+    return(0);
   }
 
-
-int r_assoc_remove(r_assoc *assoc, const char *key, int len)
-  {
-    r_assoc_iterator iter;
-    char *iter_key = 0;
-    int iter_keyl;
-    nr_registry_node *unused;
-
-    
-    
-    
-    
-    
-    
-    r_assoc_init_iter(assoc, &iter);
-
-    while (!r_assoc_iter(&iter, (void**)&iter_key, &iter_keyl, (void**)&unused)) {
-      if (iter_keyl == len && !memcmp(key, iter_key, len)) {
-        r_assoc_iter_delete(&iter);
-        return 0;
-      }
-    }
-
-    return R_NOT_FOUND;
-  }
 
 int r_crc32(const char *data,int len,UINT4 *crcval);
 
