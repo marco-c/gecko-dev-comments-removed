@@ -106,6 +106,10 @@ class SupportFilesConverter:
             ("generated-files", set()),
         )
 
+    def memoized_keys(self):
+        """Returns the keys of the support files processed so far."""
+        return [key for _, seen in self._fields for key in seen]
+
     def convert_support_files(self, test, install_root, manifest_dir, out_dir):
         
         
@@ -121,6 +125,7 @@ class SupportFilesConverter:
         for field, seen in self._fields:
             value = test.get(field, "")
             for pattern in value.split():
+                
                 
                 
                 
