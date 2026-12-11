@@ -172,6 +172,9 @@ typedef char XML_LChar;
 
 
 #  ifdef XML_LARGE_SIZE 
+#    if defined(__clang__) || defined(__GNUC__)
+#      warning Macro XML_LARGE_SIZE is deprecated, please use the 64bit location API functions instead.
+#    endif
 typedef long long XML_Index;
 typedef unsigned long long XML_Size;
 #  else
