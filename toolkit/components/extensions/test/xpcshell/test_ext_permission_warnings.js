@@ -614,6 +614,25 @@ add_task(async function unprivileged_with_mozillaAddons() {
 });
 
 
+
+
+add_task(async function ai_scheme_is_not_a_permitted_origin() {
+  for (const isPrivileged of [false, true]) {
+    let manifestPermissions = await getManifestPermissions({
+      isPrivileged,
+      manifest: {
+        permissions: ["mozillaAddons", "http://a/", "ai://*/*"],
+      },
+    });
+    deepEqual(
+      manifestPermissions.origins,
+      ["http://a/"],
+      `ai://*/* is dropped (isPrivileged=${isPrivileged})`
+    );
+  }
+});
+
+
 add_task(async function update_drop_permission() {
   let { warnings } = await getPermissionWarningsForUpdate(
     {
