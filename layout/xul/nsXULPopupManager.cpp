@@ -1810,10 +1810,8 @@ void nsXULPopupManager::BeginShowingPopup(const PendingPopup& aPendingPopup,
   }
   
   
-  
-  if (popup->AttrValueIs(kNameSpaceID_None, nsGkAtoms::type, nsGkAtoms::arrow,
-                         eCaseMatters)) {
-    popupFrame->ShowWithPositionedEvent();
+  if (nsXULPopupPositionedEvent::IsWanted(popup)) {
+    popupFrame->ShowWithPositionedEvent(aIsContextMenu, aSelectFirstItem);
     presShell->FrameNeedsReflow(popupFrame, IntrinsicDirty::FrameAndAncestors,
                                 NS_FRAME_HAS_DIRTY_CHILDREN);
   } else {
@@ -2885,10 +2883,16 @@ nsXULPopupHidingEvent::Run() {
   return NS_OK;
 }
 
-bool nsXULPopupPositionedEvent::DispatchIfNeeded(Element* aPopup) {
+bool nsXULPopupPositionedEvent::IsWanted(Element* aPopup) {
   
-  if (aPopup->AttrValueIs(kNameSpaceID_None, nsGkAtoms::type, nsGkAtoms::arrow,
-                          eCaseMatters)) {
+  
+  return aPopup->AttrValueIs(kNameSpaceID_None, nsGkAtoms::type,
+                             nsGkAtoms::arrow, eCaseMatters) ||
+         aPopup->HasAttr(nsGkAtoms::positionedevent);
+}
+
+bool nsXULPopupPositionedEvent::DispatchIfNeeded(Element* aPopup) {
+  if (IsWanted(aPopup)) {
     nsCOMPtr<nsIRunnable> event =
         MakeAndAddRef<nsXULPopupPositionedEvent>(aPopup);
     aPopup->OwnerDoc()->Dispatch(event.forget());
@@ -2970,7 +2974,8 @@ nsXULPopupPositionedEvent::Run() {
     return NS_OK;
   }
 
-  popupFrame->WillDispatchPopupPositioned();
+  const nsMenuPopupFrame::PendingShowArgs showArgs =
+      popupFrame->WillDispatchPopupPositioned();
 
   
   
@@ -3008,7 +3013,8 @@ nsXULPopupPositionedEvent::Run() {
   
   popupFrame = do_QueryFrame(mPopup->GetPrimaryFrame());
   if (popupFrame && popupFrame->PopupState() == ePopupPositioning) {
-    pm->ShowPopupCallback(mPopup, popupFrame, false, false);
+    pm->ShowPopupCallback(mPopup, popupFrame, showArgs.mIsContextMenu,
+                          showArgs.mSelectFirstItem);
   }
 
   return NS_OK;

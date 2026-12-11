@@ -442,8 +442,8 @@ function closingPopupEndsDrag(popup) {
       if (canMove) {
         
         
+        
         this.style.minWidth = this.getBoundingClientRect().width + "px";
-        elt._dragSourcePopup = this;
       }
       event.stopPropagation();
     }
@@ -596,12 +596,7 @@ function closingPopupEndsDrag(popup) {
       }
     }
 
-    on_dragend(event) {
-      let elt = event.target;
-      if (elt._dragSourcePopup) {
-        elt._dragSourcePopup.style.removeProperty("min-width");
-        delete elt._dragSourcePopup;
-      }
+    on_dragend() {
       this._cleanupDragDetails();
     }
 
@@ -644,6 +639,7 @@ function closingPopupEndsDrag(popup) {
       this.initializeAttributeInheritance();
 
       this.setAttribute("flip", "both");
+      this.setAttribute("positionedevent", "");
       this.setAttribute("side", "top");
       this.setAttribute("position", "bottomright topright");
     }
