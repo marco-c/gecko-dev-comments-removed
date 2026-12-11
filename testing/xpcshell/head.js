@@ -702,6 +702,11 @@ function _execute_test() {
 
   
   let reportCleanupError = function (ex) {
+    
+    
+    if (ex === _abortMarker) {
+      return;
+    }
     let stack, filename;
     if (ex && typeof ex == "object" && "stack" in ex) {
       stack = ex.stack;
@@ -993,7 +998,7 @@ function _exception_message(ex) {
     return message;
   }
   
-  return "" + ex;
+  return String(ex);
 }
 
 function do_report_unexpected_exception(ex, text) {
