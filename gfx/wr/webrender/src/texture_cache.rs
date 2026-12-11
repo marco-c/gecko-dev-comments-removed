@@ -757,13 +757,14 @@ impl TextureCache {
     pub fn run_compaction(&mut self) {
         
         
+        
+        
         let allocator_lists = [
             &mut self.shared_textures.color8_linear,
             &mut self.shared_textures.color8_nearest,
             &mut self.shared_textures.color8_glyphs,
             &mut self.shared_textures.alpha8_linear,
             &mut self.shared_textures.alpha8_glyphs,
-            &mut self.shared_textures.alpha16_linear,
         ];
 
         
