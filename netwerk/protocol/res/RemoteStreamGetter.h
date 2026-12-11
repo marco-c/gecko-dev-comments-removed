@@ -43,14 +43,7 @@ class RemoteStreamGetter final : public nsICancelable {
                            Method aMethod);
 
   
-  
-  RequestOrReason GetAsync(nsIStreamListener* aListener, nsIChannel* aChannel,
-                           RemoteStreamPromise* aPromise);
-
-  
-  
-  void OnStream(const Maybe<RemoteStreamInfo>& aStreamInfo,
-                nsresult aNoStreamResult = NS_ERROR_FILE_ACCESS_DENIED);
+  void OnStream(const Maybe<RemoteStreamInfo>& aStreamInfo);
 
   static void CancelRequest(nsIStreamListener* aListener, nsIChannel* aChannel,
                             nsresult aResult);

@@ -94,9 +94,7 @@ class OriginInfo final : public SupportsThreadSafeWeakPtr<OriginInfo> {
 
   bool IsEncrypted() const { return mIsEncrypted; }
 
-  
-  
-  bool IsNonEvictableOrigin() const { return mIsNonEvictable; }
+  bool IsExtensionOrigin() const { return mIsExtension; }
 
   bool LockedDirectoryExists() const {
     AssertCurrentThreadOwnsQuotaMutex();
@@ -219,7 +217,7 @@ class OriginInfo final : public SupportsThreadSafeWeakPtr<OriginInfo> {
   bool mIsEncrypted;
   bool mAccessed;
   bool mPersisted;
-  const bool mIsNonEvictable;
+  const bool mIsExtension;
   
 
 
