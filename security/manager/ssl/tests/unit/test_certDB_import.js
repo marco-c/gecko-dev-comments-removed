@@ -67,27 +67,10 @@ function getCertAsByteArray(certPath) {
   return byteArray;
 }
 
-function commonFindCertBy(propertyName, value) {
-  for (let cert of gCertDB.getCerts()) {
-    if (cert[propertyName] == value) {
-      return cert;
-    }
-  }
-  return null;
-}
-
-function findCertByCommonName(commonName) {
-  return commonFindCertBy("commonName", commonName);
-}
-
-function findCertByEmailAddress(emailAddress) {
-  return commonFindCertBy("emailAddress", emailAddress);
-}
-
-function testImportCACert() {
+async function testImportCACert() {
   
   equal(
-    findCertByCommonName(CA_CERT_COMMON_NAME),
+    await findCertByCommonName(CA_CERT_COMMON_NAME),
     null,
     "CA cert should not be in the database before import"
   );
@@ -106,7 +89,7 @@ function testImportCACert() {
     "Confirmation dialog for the CA cert should only be shown once"
   );
 
-  let caCert = findCertByCommonName(CA_CERT_COMMON_NAME);
+  let caCert = await findCertByCommonName(CA_CERT_COMMON_NAME);
   notEqual(caCert, null, "CA cert should now be found in the database");
   ok(
     gCertDB.isCertTrusted(
@@ -145,7 +128,7 @@ function testImportEmptyUserCert() {
   );
 }
 
-function run_test() {
+add_task(async function run_test() {
   let certificateDialogsCID = MockRegistrar.register(
     "@mozilla.org/nsCertificateDialogs;1",
     gCertificateDialogs
@@ -156,13 +139,13 @@ function run_test() {
 
   
   equal(
-    findCertByEmailAddress(TEST_EMAIL_ADDRESS),
+    await findCertByEmailAddress(TEST_EMAIL_ADDRESS),
     null,
     "E-mail cert should not be in the database before import"
   );
 
   
-  testImportCACert();
+  await testImportCACert();
   testImportEmptyCertPackage();
   testImportEmptyUserCert();
 
@@ -173,14 +156,12 @@ function run_test() {
     emailArray.length,
     gInterfaceRequestor
   );
-  let emailCert = findCertByEmailAddress(TEST_EMAIL_ADDRESS);
+  let emailCert = await findCertByEmailAddress(TEST_EMAIL_ADDRESS);
   notEqual(emailCert, null, "E-mail cert should now be found in the database");
-  let bundle = Services.strings.createBundle(
-    "chrome://pipnss/locale/pipnss.properties"
-  );
+  let l10n = new Localization(["security/pipnss/pipnss.ftl"], true);
   equal(
     emailCert.tokenName,
-    bundle.GetStringFromName("PrivateTokenDescription"),
+    l10n.formatValueSync("pipnss-private-token-description"),
     "cert's tokenName should be the expected localized value"
   );
-}
+});

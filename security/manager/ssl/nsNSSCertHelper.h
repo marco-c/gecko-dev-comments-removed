@@ -5,17 +5,23 @@
 #ifndef nsNSSCertHelper_h
 #define nsNSSCertHelper_h
 
+#include "mozilla/intl/FluentArg.h"
 #include "nsString.h"
+#include "nsTArray.h"
 
 
 
 void LossyUTF8ToUTF16(const char* str, uint32_t len,  nsAString& result);
 
 
-nsresult GetPIPNSSBundleString(const char* stringName, nsAString& result);
-nsresult GetPIPNSSBundleString(const char* stringName, nsACString& result);
-nsresult PIPBundleFormatStringFromName(const char* stringName,
-                                       const nsTArray<nsString>& params,
-                                       nsAString& result);
+
+nsresult GetPIPNSSString(const nsACString& aId, nsACString& aResult);
+nsresult GetPIPNSSString(const nsACString& aId, nsAString& aResult);
+nsresult GetPIPNSSString(const nsACString& aId,
+                         const nsTArray<mozilla::intl::FluentArg>& aArgs,
+                         nsACString& aResult);
+nsresult GetPIPNSSString(const nsACString& aId,
+                         const nsTArray<mozilla::intl::FluentArg>& aArgs,
+                         nsAString& aResult);
 
 #endif  

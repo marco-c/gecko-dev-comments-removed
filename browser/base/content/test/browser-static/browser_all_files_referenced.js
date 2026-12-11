@@ -230,6 +230,9 @@ var allowlist = [
   { file: "resource://gre/localization/en-US/toolkit/global/antiTracking.ftl" },
 
   
+  { file: "resource://gre/localization/en-US/security/pipnss/pipnss.ftl" },
+
+  
   { file: "resource://pdf.js/web/debugger.mjs" },
   { file: "resource://pdf.js/web/debugger.css" },
 

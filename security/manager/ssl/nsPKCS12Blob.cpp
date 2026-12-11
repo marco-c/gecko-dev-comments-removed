@@ -267,12 +267,12 @@ SECItem* nsPKCS12Blob::nicknameCollision(SECItem* oldNick, PRBool* cancel,
   *cancel = false;
   int count = 1;
   nsCString nickname;
-  nsAutoString nickFromProp;
-  nsresult rv = GetPIPNSSBundleString("P12DefaultNickname", nickFromProp);
+  nsAutoCString defaultNickname;
+  nsresult rv =
+      GetPIPNSSString("pipnss-p12-default-nickname"_ns, defaultNickname);
   if (NS_FAILED(rv)) {
     return nullptr;
   }
-  NS_ConvertUTF16toUTF8 nickFromPropC(nickFromProp);
   
   
   
@@ -293,11 +293,7 @@ SECItem* nsPKCS12Blob::nicknameCollision(SECItem* oldNick, PRBool* cancel,
     
     
     
-    
-    
-    
-    
-    nickname = nickFromPropC;
+    nickname = defaultNickname;
     if (count > 1) {
       nickname.AppendPrintf(" #%d", count);
     }
