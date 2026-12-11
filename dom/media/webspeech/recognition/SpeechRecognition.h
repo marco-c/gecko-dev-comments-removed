@@ -189,7 +189,7 @@ class SpeechRecognition final
                      const char (&aMessage)[N]) {
     DispatchError(aErrorCode, nsLiteralCString(aMessage));
   }
-  
+  void QueueServiceNotAllowedError(nsLiteralCString aMessage);
   
   
   
