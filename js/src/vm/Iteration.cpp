@@ -968,32 +968,21 @@ NativeIterator::NativeIterator(JSContext* cx,
 
   
   
-  
-  AutoSelectGCHeap gcHeap(cx);
+  MOZ_ASSERT(!gc::IsInsideNursery(propIter));
 
-  bool maybeNeedGC = !gc::IsInsideNursery(propIter);
-  uint64_t gcNumber = cx->runtime()->gc.gcNumber();
   size_t numProps = props.length();
   for (size_t i = 0; i < numProps; i++) {
-    JSLinearString* str = IdToString(cx, props[i], gcHeap);
+    JSLinearString* str = IdToString(cx, props[i], gc::Heap::Tenured);
     if (!str) {
       *hadError = true;
       return;
-    }
-    uint64_t newGcNumber = cx->runtime()->gc.gcNumber();
-    if (newGcNumber != gcNumber) {
-      gcNumber = newGcNumber;
-      maybeNeedGC = true;
     }
     
     
     
     new (propertiesEnd()) IteratorProperty(str);
     propertyCount_++;
-    if (maybeNeedGC && gc::IsInsideNursery(str)) {
-      maybeNeedGC = false;
-      cx->runtime()->gc.storeBuffer().putWholeCell(propIter);
-    }
+    MOZ_ASSERT(str->isTenured(), "No post barrier needed");
   }
 
   if (hasActualIndices) {

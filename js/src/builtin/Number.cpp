@@ -57,6 +57,7 @@
 #include "vm/JSContext.h"
 #include "vm/JSObject.h"
 #include "vm/StaticStrings.h"
+#include "zmij/zmij.h"
 
 #include "vm/Compartment-inl.h"  
 #include "vm/GeckoProfiler-inl.h"
@@ -758,12 +759,21 @@ static_assert(DTOSTR_STANDARD_BUFFER_SIZE <= JS::MaximumNumberToStringLength,
               "MaximumNumberToStringLength is large enough to hold the longest "
               "string produced by a conversion");
 
+static_assert(zmij::ecmascript_buffer_size <= JS::MaximumNumberToStringLength,
+              "MaximumNumberToStringLength is large enough to hold the scratch "
+              "space required by Zmij");
+
 MOZ_ALWAYS_INLINE
-static JSLinearString* LookupInt32ToString(JSContext* cx, int32_t si) {
+static JSLinearString* LookupInt32ToString(JSContext* cx, int32_t si,
+                                           gc::Heap heap) {
   if (StaticStrings::hasInt(si)) {
     return cx->staticStrings().getInt(si);
   }
-  return cx->realm()->dtoaCache.lookup(10, si);
+  JSLinearString* str = cx->realm()->dtoaCache.lookup(10, si);
+  if (str && (heap != gc::Heap::Tenured || str->isTenured())) {
+    return str;
+  }
+  return nullptr;
 }
 
 template <AllowGC allowGC>
@@ -776,7 +786,7 @@ template JSLinearString* js::Int32ToString<NoGC>(JSContext* cx, int32_t si);
 template <AllowGC allowGC>
 JSLinearString* js::Int32ToStringWithHeap(JSContext* cx, int32_t si,
                                           gc::Heap heap) {
-  if (JSLinearString* str = LookupInt32ToString(cx, si)) {
+  if (JSLinearString* str = LookupInt32ToString(cx, si, heap)) {
     return str;
   }
 
@@ -812,7 +822,7 @@ JSLinearString* js::Int32ToStringPure(JSContext* cx, int32_t si) {
 }
 
 JSAtom* js::Int32ToAtom(JSContext* cx, int32_t si) {
-  if (JSLinearString* str = LookupInt32ToString(cx, si)) {
+  if (JSLinearString* str = LookupInt32ToString(cx, si, gc::Heap::Default)) {
     return js::AtomizeString(cx, str);
   }
 
@@ -1636,24 +1646,12 @@ static size_t FracNumberToCString(ToCStringBuf* cbuf, double d) {
   }
 #endif
 
+  char* end = zmij::write_ecmascript(cbuf->sbuf, sizeof cbuf->sbuf, d);
+  size_t len = end - cbuf->sbuf;
   
-
-
-
-
-
-
-  const double_conversion::DoubleToStringConverter& converter =
-      double_conversion::DoubleToStringConverter::EcmaScriptConverter();
-  double_conversion::StringBuilder builder(cbuf->sbuf, std::size(cbuf->sbuf));
-  MOZ_ALWAYS_TRUE(converter.ToShortest(d, &builder));
-
-  size_t len = builder.position();
-#ifdef DEBUG
-  char* result =
-#endif
-      builder.Finalize();
-  MOZ_ASSERT(cbuf->sbuf == result);
+  
+  MOZ_ASSERT(len < JS::MaximumNumberToStringLength);
+  *end = '\0';
   return len;
 }
 
@@ -1680,20 +1678,9 @@ static bool AppendFracNumberToStringBuilder(StringBuilder& sb, double d) {
   char* end = reinterpret_cast<char*>(sb.end<Latin1Char>());
   char* appendPtr = end - maxSize;
 
-  const double_conversion::DoubleToStringConverter& converter =
-      double_conversion::DoubleToStringConverter::EcmaScriptConverter();
-  double_conversion::StringBuilder builder(appendPtr, maxSize);
-  MOZ_ALWAYS_TRUE(converter.ToShortest(d, &builder));
-
-  size_t len = builder.position();
-
-  
-  
-  
-  mozilla::DebugOnly<char*> result = builder.Finalize();
-  MOZ_ASSERT(appendPtr == result);
-
-  sb.shrinkBy(maxSize - len);
+  char* written = zmij::write_ecmascript(appendPtr, maxSize, d);
+  MOZ_ASSERT(size_t(written - appendPtr) < maxSize);
+  sb.shrinkBy(maxSize - (written - appendPtr));
   return true;
 }
 
@@ -1705,17 +1692,11 @@ void JS::NumberToString(double d, char (&out)[MaximumNumberToStringLength]) {
     memmove(out, cbuf.sbuf, len);
     out[len] = '\0';
   } else {
-    const double_conversion::DoubleToStringConverter& converter =
-        double_conversion::DoubleToStringConverter::EcmaScriptConverter();
-
-    double_conversion::StringBuilder builder(out, sizeof(out));
-    MOZ_ALWAYS_TRUE(converter.ToShortest(d, &builder));
-
-#ifdef DEBUG
-    char* result =
-#endif
-        builder.Finalize();
-    MOZ_ASSERT(out == result);
+    char* end = zmij::write_ecmascript(out, MaximumNumberToStringLength, d);
+    
+    
+    MOZ_ASSERT(size_t(end - out) < MaximumNumberToStringLength);
+    *end = '\0';
   }
 }
 
