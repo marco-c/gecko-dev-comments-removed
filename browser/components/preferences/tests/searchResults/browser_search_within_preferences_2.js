@@ -10,8 +10,10 @@
 
 
 
+
+
 add_task(async function () {
-  let l10nId = "language-header";
+  let l10nId = "confirm-browser-language-change-button";
 
   await openPreferencesViaOpenPreferencesAPI("about", {
     leaveOpen: true,
@@ -34,7 +36,7 @@ add_task(async function () {
       "showUpdateHistory element should not contain the l10n id here."
     );
 
-    let query = "Language";
+    let query = "Restart";
     let searchCompletedPromise = BrowserTestUtils.waitForEvent(
       gBrowser.contentWindow,
       "PreferencesSearchCompleted",
@@ -69,7 +71,7 @@ add_task(async function () {
     let suhElem = gBrowser.contentDocument.getElementById("showUpdateHistory");
     suhElem.setAttribute("search-l10n-ids", l10nId);
 
-    let query = "Language";
+    let query = "Restart";
     let searchCompletedPromise = BrowserTestUtils.waitForEvent(
       gBrowser.contentWindow,
       "PreferencesSearchCompleted",
