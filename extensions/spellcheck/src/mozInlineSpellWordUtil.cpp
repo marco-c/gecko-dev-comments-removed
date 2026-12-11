@@ -504,20 +504,31 @@ CharClass WordSplitState<T>::ClassifyCharacter(
   if (aIndex >= mDOMWordText.Length()) {
     return CHAR_CLASS_SEPARATOR;
   }
+  const char16_t ch = GetUnicharAt(aIndex);
 
   
   
-  const nsUGenCategory charCategory =
-      mozilla::unicode::GetGenCategory(GetUnicharAt(aIndex));
-  if (charCategory == nsUGenCategory::kLetter ||
-      IsIgnorableCharacter(mDOMWordText[aIndex]) ||
-      mDOMWordText[aIndex] == 0x200C  ||
-      mDOMWordText[aIndex] == 0x200D )
+  const nsUGenCategory charCategory = mozilla::unicode::GetGenCategory(ch);
+  if (charCategory == nsUGenCategory::kLetter || IsIgnorableCharacter(ch) ||
+      ch == 0x200C  || ch == 0x200D ) {
     return CHAR_CLASS_WORD;
+  }
+
+  const auto UnsafeSeparatorCharForRecursiveCall = [](char16_t aChar) {
+    return aChar == '.' || aChar == '-';
+  };
+  const auto ClassifyCharacterSafer =
+      [this, &UnsafeSeparatorCharForRecursiveCall](size_t aIndex) {
+        MOZ_ASSERT(aIndex < mDOMWordText.Length());
+        return UnsafeSeparatorCharForRecursiveCall(mDOMWordText[aIndex])
+                   ? CHAR_CLASS_SEPARATOR
+                   : ClassifyCharacter(
+                         aIndex, TreatConditionalPunctuationAs::Separator);
+      };
 
   
   
-  if (IsConditionalPunctuation(mDOMWordText[aIndex])) {
+  if (IsConditionalPunctuation(ch)) {
     if (aTreatConditionalPunctuationAs ==
         TreatConditionalPunctuationAs::Separator) {
       
@@ -529,22 +540,20 @@ CharClass WordSplitState<T>::ClassifyCharacter(
     }
 
     
-    if (ClassifyCharacter(aIndex - 1,
-                          TreatConditionalPunctuationAs::Separator) !=
-        CHAR_CLASS_WORD)
+    if (ClassifyCharacterSafer(aIndex - 1) != CHAR_CLASS_WORD) {
       return CHAR_CLASS_SEPARATOR;
+    }
     
     
-    if (mDOMWordText[aIndex - 1] == '.') return CHAR_CLASS_SEPARATOR;
+    MOZ_ASSERT(mDOMWordText[aIndex - 1] != '.');
 
     
-    if (ClassifyCharacter(aIndex + 1,
-                          TreatConditionalPunctuationAs::Separator) !=
-        CHAR_CLASS_WORD)
+    if (ClassifyCharacterSafer(aIndex + 1) != CHAR_CLASS_WORD) {
       return CHAR_CLASS_SEPARATOR;
+    }
     
     
-    if (mDOMWordText[aIndex + 1] == '.') return CHAR_CLASS_SEPARATOR;
+    MOZ_ASSERT(mDOMWordText[aIndex + 1] != '.');
 
     
     return CHAR_CLASS_WORD;
@@ -555,40 +564,46 @@ CharClass WordSplitState<T>::ClassifyCharacter(
                               charCategory == nsUGenCategory::kPunctuation ||
                               charCategory == nsUGenCategory::kSymbol;
   if (!maybeSeparator) {
-    MOZ_ASSERT(mDOMWordText[aIndex] != '.');
-    MOZ_ASSERT(mDOMWordText[aIndex] != '-');
+    MOZ_ASSERT(!UnsafeSeparatorCharForRecursiveCall(ch));
     return CHAR_CLASS_WORD;
   }
 
-  
-  if (aIndex == 0 || aIndex + 1 == mDOMWordText.Length()) {
+  if (aIndex == 0 || aIndex + 1 == mDOMWordText.Length() ||
+      !UnsafeSeparatorCharForRecursiveCall(ch)) {
     return CHAR_CLASS_SEPARATOR;
   }
 
-  if (mDOMWordText[aIndex] == '.') {
+  if (ch == '.') {
     
     
-    if (mDOMWordText[aIndex - 1] != '.' &&
-        ClassifyCharacter(aIndex - 1,
-                          TreatConditionalPunctuationAs::Separator) !=
-            CHAR_CLASS_WORD) {
-      return CHAR_CLASS_WORD;
-    }
-  } else if (mDOMWordText[aIndex] == '-') {
     
-    if (mDOMWordText[aIndex - 1] != '-' &&
-        ClassifyCharacter(aIndex - 1,
-                          TreatConditionalPunctuationAs::Separator) ==
-            CHAR_CLASS_WORD) {
-      
-      
-      if (mDOMWordText[aIndex + 1] != '.' &&
-          ClassifyCharacter(aIndex + 1,
-                            TreatConditionalPunctuationAs::Separator) ==
-              CHAR_CLASS_WORD)
+    if (mDOMWordText[aIndex + 1] != '.') {
+      const auto prevCharCategory = ClassifyCharacterSafer(aIndex - 1);
+      if (prevCharCategory != CHAR_CLASS_WORD) {
         return CHAR_CLASS_WORD;
+      }
     }
+    return CHAR_CLASS_SEPARATOR;
   }
+
+  if (ch == '-') {
+    
+    
+    
+    if (mDOMWordText[aIndex - 1] != '-' && mDOMWordText[aIndex + 1] != '.') {
+      const auto prevCharCategory = ClassifyCharacterSafer(aIndex - 1);
+      if (prevCharCategory == CHAR_CLASS_WORD) {
+        const auto nextCharCategory = ClassifyCharacterSafer(aIndex + 1);
+        if (nextCharCategory == CHAR_CLASS_WORD) {
+          return CHAR_CLASS_WORD;
+        }
+      }
+    }
+    return CHAR_CLASS_SEPARATOR;
+  }
+
+  MOZ_MAKE_COMPILER_ASSUME_IS_UNREACHABLE(
+      "Maintain UnsafeSeparatorCharForRecursiveCall()");
   return CHAR_CLASS_SEPARATOR;
 }
 
