@@ -172,8 +172,7 @@ class StartupCache : public nsIMemoryReporter {
   
   
   
-  
-  void MaybeKickOffInitialWrite();
+  void MaybeWriteOnAppBackground();
 
   
   
@@ -217,10 +216,7 @@ class StartupCache : public nsIMemoryReporter {
   enum class WriteType : uint8_t {
     
     
-    
-    
-    
-    InitialWrite,
+    InterimWrite,
     
     
     RegularWrite,
@@ -281,7 +277,6 @@ class StartupCache : public nsIMemoryReporter {
   static bool gShutdownInitiated;
   static bool gIgnoreDiskCache;
   static bool gFoundDiskCacheOnInit;
-  static bool gWantInitialWrite;
 
   UniquePtr<Compression::LZ4FrameDecompressionContext> mDecompressionContext;
 #ifdef DEBUG
