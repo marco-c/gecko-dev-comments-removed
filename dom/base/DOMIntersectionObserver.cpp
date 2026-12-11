@@ -576,6 +576,10 @@ static Maybe<nsRect> ComputeTheIntersection(
     MOZ_ASSERT(aRoot->PresContext()->IsRootContentDocumentInProcess() &&
                !aRoot->PresContext()->IsRootContentDocumentCrossProcess());
 
+    if (aRemoteDocumentVisibleRect->IsEmpty()) {
+      return Nothing();
+    }
+
     intersectionRect = intersectionRectRelativeToRoot.EdgeInclusiveIntersection(
         *aRemoteDocumentVisibleRect);
   } else if (aTarget->HasAnyStateBits(NS_FRAME_IN_POPUP)) {
@@ -669,7 +673,14 @@ static Maybe<OopIframeMetrics> GetOopIframeMetrics(
   Maybe<LayoutDeviceRect> remoteDocumentVisibleRect =
       browserChild->GetTopLevelViewportVisibleRectInSelfCoords();
   if (!remoteDocumentVisibleRect) {
-    return Some(OopIframeMetrics{});
+    
+    
+    
+    if (!browserChild->GetTopLevelViewportVisibleRectInBrowserCoords()) {
+      return Some(OopIframeMetrics{});
+    }
+    return Some(
+        OopIframeMetrics{inProcessRootFrame, inProcessRootRect, nsRect()});
   }
 
   return Some(OopIframeMetrics{
