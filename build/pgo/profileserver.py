@@ -84,7 +84,7 @@ IMAGES = {
         
         "testing/web-platform/tests/jpegxl/resources/conformance_sunset_logo.png",
         
-        "testing/talos/talos/tests/v8_7/v8-logo.png",
+        "build/pgo/v8-logo.png",
         
         "dom/media/test/reftest/uneven_frame_durations_3.8s_frame.png",
         
