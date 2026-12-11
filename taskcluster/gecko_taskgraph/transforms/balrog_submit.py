@@ -109,7 +109,7 @@ def make_task_description(config, jobs):
                     and kind_dep.attributes.get("shipping_product")
                     == job.get("shipping-product")
                 ):
-                    dependencies["startup-test"] = kind_dep.label
+                    dependencies[kind_dep.label] = kind_dep.label
         
         soft_dependencies = [
             dep.label
