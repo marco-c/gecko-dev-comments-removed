@@ -8,7 +8,6 @@ import itertools
 import os
 import re
 import string
-import sys
 import unittest
 
 import pytest
@@ -28,12 +27,12 @@ from mozbuild.util import (
     TypedList,
     TypedNamedTuple,
     UnsortedError,
+    class_factory,
+    class_factory_call,
     expand_variables,
     group_unified_files,
     hash_file,
     hexdump,
-    memoize,
-    memoized_property,
     pair,
     resolve_target_to_make,
 )
@@ -540,78 +539,6 @@ class TestStrictOrderingOnAppendListWithFlagsFactory(unittest.TestCase):
         assertExtended(foo)
 
 
-class TestMemoize(unittest.TestCase):
-    def test_memoize(self):
-        self._count = 0
-
-        @memoize
-        def wrapped(a, b):
-            self._count += 1
-            return a + b
-
-        self.assertEqual(self._count, 0)
-        self.assertEqual(wrapped(1, 1), 2)
-        self.assertEqual(self._count, 1)
-        self.assertEqual(wrapped(1, 1), 2)
-        self.assertEqual(self._count, 1)
-        self.assertEqual(wrapped(2, 1), 3)
-        self.assertEqual(self._count, 2)
-        self.assertEqual(wrapped(1, 2), 3)
-        self.assertEqual(self._count, 3)
-        self.assertEqual(wrapped(1, 2), 3)
-        self.assertEqual(self._count, 3)
-        self.assertEqual(wrapped(1, 1), 2)
-        self.assertEqual(self._count, 3)
-
-    def test_memoize_method(self):
-        class foo:
-            def __init__(self):
-                self._count = 0
-
-            @memoize
-            def wrapped(self, a, b):
-                self._count += 1
-                return a + b
-
-        instance = foo()
-        refcount = sys.getrefcount(instance)
-        self.assertEqual(instance._count, 0)
-        self.assertEqual(instance.wrapped(1, 1), 2)
-        self.assertEqual(instance._count, 1)
-        self.assertEqual(instance.wrapped(1, 1), 2)
-        self.assertEqual(instance._count, 1)
-        self.assertEqual(instance.wrapped(2, 1), 3)
-        self.assertEqual(instance._count, 2)
-        self.assertEqual(instance.wrapped(1, 2), 3)
-        self.assertEqual(instance._count, 3)
-        self.assertEqual(instance.wrapped(1, 2), 3)
-        self.assertEqual(instance._count, 3)
-        self.assertEqual(instance.wrapped(1, 1), 2)
-        self.assertEqual(instance._count, 3)
-
-        
-        
-        
-        self.assertEqual(refcount, sys.getrefcount(instance))
-
-    def test_memoized_property(self):
-        class foo:
-            def __init__(self):
-                self._count = 0
-
-            @memoized_property
-            def wrapped(self):
-                self._count += 1
-                return 42
-
-        instance = foo()
-        self.assertEqual(instance._count, 0)
-        self.assertEqual(instance.wrapped, 42)
-        self.assertEqual(instance._count, 1)
-        self.assertEqual(instance.wrapped, 42)
-        self.assertEqual(instance._count, 1)
-
-
 class TestTypedList(unittest.TestCase):
     def test_init(self):
         cls = TypedList(int)
@@ -732,6 +659,25 @@ class TypedTestStrictOrderingOnAppendList(unittest.TestCase):
             cls(["a", "b", 3])
 
         self.assertEqual(len(l), 3)
+
+
+class TestClassFactory(unittest.TestCase):
+    def test_class_factory(self):
+        @class_factory
+        def Factory(flags, name="foo"):
+            class Cls:
+                pass
+
+            return Cls
+
+        cls = Factory({"a": [1]}, name="bar")
+        self.assertIs(Factory({"a": [1]}, name="bar"), cls)
+        self.assertIsNot(Factory({"a": [2]}, name="bar"), cls)
+        self.assertIsNot(Factory({"a": [1]}), cls)
+        self.assertEqual(
+            class_factory_call(cls), (Factory, ({"a": [1]},), {"name": "bar"})
+        )
+        self.assertIsNone(class_factory_call(int))
 
 
 class TestTypedNamedTuple(unittest.TestCase):
