@@ -662,6 +662,8 @@ exports.AnimationsActor = class AnimationsActor extends Actor {
     this.targetActor.on("navigate", this.onNavigate);
   }
 
+  #observingViewTransition = false;
+
   destroy() {
     super.destroy();
     this.targetActor.off("will-navigate", this.onWillNavigate);
@@ -704,6 +706,7 @@ exports.AnimationsActor = class AnimationsActor extends Actor {
     if (viewTransitionNode) {
       rawNode = viewTransitionNode;
     }
+    this.#observingViewTransition = !!viewTransitionNode;
 
     const animations = rawNode.getAnimations({ subtree: true });
 
@@ -735,10 +738,17 @@ exports.AnimationsActor = class AnimationsActor extends Actor {
     
     this.stopAnimationsUpdates();
     this.observer = new win.MutationObserver(this.onAnimationMutation);
-    this.observer.observe(rawNode, {
-      animations: true,
-      subtree: true,
-    });
+
+    this.observer.observe(
+      
+      
+      
+      this.#observingViewTransition ? win.document.documentElement : rawNode,
+      {
+        animations: true,
+        subtree: true,
+      }
+    );
 
     return this.actors;
   }
@@ -864,6 +874,13 @@ exports.AnimationsActor = class AnimationsActor extends Actor {
 
 
   #shouldIgnoreAnimation(animation, win) {
+    if (
+      this.#observingViewTransition &&
+      !animation.effect?.pseudoElement?.startsWith("::view-transition")
+    ) {
+      return true;
+    }
+
     
     if (
       win.ScrollTimeline &&
