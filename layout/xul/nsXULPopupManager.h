@@ -326,10 +326,6 @@ class nsXULPopupPositionedEvent : public mozilla::Runnable {
 
   
   
-  static bool IsWanted(Element* aPopup);
-
-  
-  
   static bool DispatchIfNeeded(Element* aPopup);
 
  private:

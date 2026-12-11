@@ -446,11 +446,7 @@ class nsMenuPopupFrame final : public nsBlockFrame, public nsIWidgetListener {
     return false;
   }
 
-  void ShowWithPositionedEvent(bool aIsContextMenu, bool aSelectFirstItem) {
-    mPopupState = ePopupPositioning;
-    mPendingIsContextMenu = aIsContextMenu;
-    mPendingSelectFirstItem = aSelectFirstItem;
-  }
+  void ShowWithPositionedEvent() { mPopupState = ePopupPositioning; }
 
   
   
@@ -459,20 +455,7 @@ class nsMenuPopupFrame final : public nsBlockFrame, public nsIWidgetListener {
   
   void CheckForAnchorChange(nsRect& aRect);
 
-  
-  
-  struct PendingShowArgs {
-    bool mIsContextMenu = false;
-    bool mSelectFirstItem = false;
-  };
-
-  PendingShowArgs WillDispatchPopupPositioned() {
-    mPendingPositionedEvent = false;
-    PendingShowArgs args{mPendingIsContextMenu, mPendingSelectFirstItem};
-    mPendingIsContextMenu = false;
-    mPendingSelectFirstItem = false;
-    return args;
-  }
+  void WillDispatchPopupPositioned() { mPendingPositionedEvent = false; }
 
   static void FlipAnchorForRTL(int8_t& aPopupAnchor, int8_t& aPopupAlignment);
 
@@ -669,10 +652,6 @@ class nsMenuPopupFrame final : public nsBlockFrame, public nsIWidgetListener {
 
   
   bool mPendingPositionedEvent = false;
-
-  
-  bool mPendingIsContextMenu = false;
-  bool mPendingSelectFirstItem = false;
 
   
   
