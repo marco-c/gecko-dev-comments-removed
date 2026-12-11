@@ -605,20 +605,30 @@ bool TransportLayerDtls::Setup() {
               "advertised, nor will the ML-KEM key share be sent.");
   }
 
+  
+  const bool send_p384 =
+      StaticPrefs::security_tls_client_hello_send_p384_keyshare();
+
   std::vector<SSLNamedGroup> namedGroups;
+  unsigned int additionalShares = 0;
 
   if (enable_mlkem && send_mlkem) {
     
     
     
     
-    namedGroups = {ssl_grp_kem_mlkem768x25519, ssl_grp_ec_curve25519,
-                   ssl_grp_ec_secp256r1,       ssl_grp_ec_secp384r1,
-                   ssl_grp_ffdhe_2048,         ssl_grp_ffdhe_3072};
-
-    if (SECSuccess != SSL_SendAdditionalKeyShares(ssl_fd.get(), 1)) {
-      MOZ_MTLOG(ML_ERROR, "Couldn't set up additional key shares");
-      return false;
+    
+    
+    if (send_p384) {
+      namedGroups = {ssl_grp_kem_mlkem768x25519, ssl_grp_ec_secp384r1,
+                     ssl_grp_ec_curve25519,      ssl_grp_ec_secp256r1,
+                     ssl_grp_ffdhe_2048,         ssl_grp_ffdhe_3072};
+      additionalShares = 2;
+    } else {
+      namedGroups = {ssl_grp_kem_mlkem768x25519, ssl_grp_ec_curve25519,
+                     ssl_grp_ec_secp256r1,       ssl_grp_ec_secp384r1,
+                     ssl_grp_ffdhe_2048,         ssl_grp_ffdhe_3072};
+      additionalShares = 1;
     }
   }
   
@@ -626,16 +636,40 @@ bool TransportLayerDtls::Setup() {
     
     
     
-    namedGroups = {ssl_grp_ec_curve25519, ssl_grp_kem_mlkem768x25519,
-                   ssl_grp_ec_secp256r1,  ssl_grp_ec_secp384r1,
-                   ssl_grp_ffdhe_2048,    ssl_grp_ffdhe_3072};
+    
+    
+    if (send_p384) {
+      namedGroups = {ssl_grp_ec_secp384r1,       ssl_grp_ec_curve25519,
+                     ssl_grp_kem_mlkem768x25519, ssl_grp_ec_secp256r1,
+                     ssl_grp_ffdhe_2048,         ssl_grp_ffdhe_3072};
+      additionalShares = 1;
+    } else {
+      namedGroups = {ssl_grp_ec_curve25519, ssl_grp_kem_mlkem768x25519,
+                     ssl_grp_ec_secp256r1,  ssl_grp_ec_secp384r1,
+                     ssl_grp_ffdhe_2048,    ssl_grp_ffdhe_3072};
+    }
   }
   
   
+  
+  
   else {
-    namedGroups = {ssl_grp_ec_curve25519, ssl_grp_ec_secp256r1,
-                   ssl_grp_ec_secp384r1, ssl_grp_ffdhe_2048,
-                   ssl_grp_ffdhe_3072};
+    if (send_p384) {
+      namedGroups = {ssl_grp_ec_secp384r1, ssl_grp_ec_curve25519,
+                     ssl_grp_ec_secp256r1, ssl_grp_ffdhe_2048,
+                     ssl_grp_ffdhe_3072};
+      additionalShares = 1;
+    } else {
+      namedGroups = {ssl_grp_ec_curve25519, ssl_grp_ec_secp256r1,
+                     ssl_grp_ec_secp384r1, ssl_grp_ffdhe_2048,
+                     ssl_grp_ffdhe_3072};
+    }
+  }
+
+  if (additionalShares && SECSuccess != SSL_SendAdditionalKeyShares(
+                                            ssl_fd.get(), additionalShares)) {
+    MOZ_MTLOG(ML_ERROR, "Couldn't set up additional key shares");
+    return false;
   }
 
   rv = SSL_NamedGroupConfig(ssl_fd.get(), namedGroups.data(),
