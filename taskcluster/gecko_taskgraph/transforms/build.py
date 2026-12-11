@@ -245,6 +245,8 @@ def use_artifact(config, jobs):
                 job["worker"]["env"]["MOZ_ARTIFACT_JOB"] = job_name
             job["attributes"]["artifact-build"] = True
             
+            
+            job["attributes"].pop("enable-full-crashsymbols", None)
             job["use-sccache"] = False
             toolchains = job.get("fetches", {}).get("toolchain")
             if toolchains:
