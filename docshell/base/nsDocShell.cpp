@@ -8605,6 +8605,9 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
     win->DispatchSyncPopState();
 
     if (needsScrollPosUpdate && win->HasActiveDocument()) {
+      
+      
+      doc->FlushPendingNotifications(FlushType::Layout);
       SetCurScrollPosEx(bx, by);
     }
   }
