@@ -76,6 +76,7 @@ class BackgroundTasks final : public nsIBackgroundTasks {
 
 
 
+
   static bool IsEphemeralProfileTaskName(const nsCString& aName);
 
   
