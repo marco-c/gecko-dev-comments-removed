@@ -15,10 +15,13 @@ import android.net.ConnectivityManager;
 import android.net.DhcpInfo;
 import android.net.LinkProperties;
 import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Proxy;
 import android.net.ProxyInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -47,6 +50,8 @@ public class GeckoNetworkManager extends BroadcastReceiver {
   
   
   private static final String LINK_DATA_CHANGED = "changed";
+
+  static final long LOST_NETWORK_DELAY_MS = 1000;
 
   
   @SuppressLint("StaticFieldLeak")
@@ -84,6 +89,11 @@ public class GeckoNetworkManager extends BroadcastReceiver {
   private static volatile boolean sIsPrivateDnsActive = false;
 
   private ConnectivityManager.NetworkCallback mNetworkCallback;
+  
+  
+  @Nullable private Network mLostNetwork;
+  private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+  private final Runnable mLostNetworkCheck = this::onDefaultNetworkChanged;
 
   private ManagerState mCurrentState = ManagerState.OffNoListeners;
   private ConnectionType mCurrentConnectionType = ConnectionType.NONE;
@@ -371,8 +381,16 @@ public class GeckoNetworkManager extends BroadcastReceiver {
     if (connectivityManager == null) {
       Log.e(LOGTAG, "ConnectivityManager does not exist.");
     }
-    mCurrentConnectionType = NetworkUtils.getConnectionType(connectivityManager);
-    mCurrentNetworkStatus = NetworkUtils.getNetworkStatus(connectivityManager);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        && mLostNetwork != null
+        && connectivityManager != null
+        && mLostNetwork.equals(connectivityManager.getActiveNetwork())) {
+      mCurrentConnectionType = ConnectionType.NONE;
+      mCurrentNetworkStatus = NetworkStatus.DOWN;
+    } else {
+      mCurrentConnectionType = NetworkUtils.getConnectionType(connectivityManager);
+      mCurrentNetworkStatus = NetworkUtils.getNetworkStatus(connectivityManager);
+    }
     if (DEBUG) {
       Log.d(LOGTAG, "New network state: " + mCurrentNetworkStatus + ", " + mCurrentConnectionType);
     }
@@ -451,34 +469,64 @@ public class GeckoNetworkManager extends BroadcastReceiver {
       final Context context, final BroadcastReceiver receiver) {
     context.unregisterReceiver(receiver);
     unregisterNetworkCallback(context);
+    mMainHandler.removeCallbacksAndMessages(null);
   }
 
   
   private void registerBroadcastReceiver(final Context context, final BroadcastReceiver receiver) {
-    final IntentFilter filter = new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION);
-    filter.addAction(Proxy.PROXY_CHANGE_ACTION);
+    final IntentFilter filter = new IntentFilter(Proxy.PROXY_CHANGE_ACTION);
+    
+    
+    if (!registerNetworkCallback(context) || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+      @SuppressWarnings("deprecation")
+      final String connectivityAction = ConnectivityManager.CONNECTIVITY_ACTION;
+      filter.addAction(connectivityAction);
+    }
     context.registerReceiver(receiver, filter);
-    registerNetworkCallback(context);
+    
+    
+    mMainHandler.post(this::onDefaultNetworkChanged);
+  }
+
+  private void onDefaultNetworkChanged() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      handleManagerEvent(ManagerEvent.receivedUpdate);
+    }
   }
 
   
 
 
 
-
-  private void registerNetworkCallback(final Context context) {
+  private boolean registerNetworkCallback(final Context context) {
     if (mNetworkCallback != null) {
-      return;
+      return true;
     }
 
     final ConnectivityManager connectivityManager =
         (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
     if (connectivityManager == null) {
-      return;
+      return false;
     }
 
     final ConnectivityManager.NetworkCallback callback =
         new ConnectivityManager.NetworkCallback() {
+          @Override
+          public void onCapabilitiesChanged(
+              @NonNull final Network network,
+              @NonNull final NetworkCapabilities networkCapabilities) {
+            
+            mLostNetwork = null;
+            
+            if (NetworkUtils.getConnectionTypeFromCapabilities(networkCapabilities)
+                    == mCurrentConnectionType
+                && NetworkUtils.getNetworkStatusFromCapabilities(networkCapabilities)
+                    == mCurrentNetworkStatus) {
+              return;
+            }
+            onDefaultNetworkChanged();
+          }
+
           @Override
           public void onLinkPropertiesChanged(
               @NonNull final Network network, @NonNull final LinkProperties linkProperties) {
@@ -488,17 +536,30 @@ public class GeckoNetworkManager extends BroadcastReceiver {
           }
 
           @Override
+          public void onBlockedStatusChanged(
+              @NonNull final Network network, final boolean blocked) {
+            onDefaultNetworkChanged();
+          }
+
+          @Override
           public void onLost(@NonNull final Network network) {
             updatePrivateDnsState(false);
+            mLostNetwork = network;
+            
+            
+            mMainHandler.removeCallbacks(mLostNetworkCheck);
+            mMainHandler.postDelayed(mLostNetworkCheck, LOST_NETWORK_DELAY_MS);
           }
         };
 
     try {
-      connectivityManager.registerDefaultNetworkCallback(callback);
+      connectivityManager.registerDefaultNetworkCallback(callback, mMainHandler);
       mNetworkCallback = callback;
+      return true;
     } catch (final RuntimeException e) {
       
       Log.e(LOGTAG, "Failed to register default network callback", e);
+      return false;
     }
   }
 
@@ -518,6 +579,7 @@ public class GeckoNetworkManager extends BroadcastReceiver {
       }
     }
     mNetworkCallback = null;
+    mLostNetwork = null;
   }
 
   
