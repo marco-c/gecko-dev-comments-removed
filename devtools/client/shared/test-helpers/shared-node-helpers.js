@@ -74,6 +74,14 @@ function setMocksInGlobal() {
   global.define = function () {};
 
   
+  global.loader.lazyGetter(global, "Localization", () => {
+    const {
+      createLocalizationMock,
+    } = require("resource://devtools/client/shared/test-helpers/jest-fixtures/Localization.js");
+    return createLocalizationMock(require("@fluent/bundle"));
+  });
+
+  
   
   global.document.nodePrincipal = {
     isSystemPrincipal: false,

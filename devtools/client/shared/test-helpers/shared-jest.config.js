@@ -8,6 +8,8 @@ const fixturesDir = `${__dirname}/jest-fixtures`;
 
 module.exports = {
   verbose: true,
+  
+  modulePaths: ["<rootDir>/node_modules"],
   moduleNameMapper: {
     
     "^devtools/shared/generate-uuid": `${fixturesDir}/generate-uuid`,
