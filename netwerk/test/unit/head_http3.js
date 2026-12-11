@@ -28,6 +28,33 @@ async function create_h3_server() {
 
 
 
+function h3_server_from_env() {
+  const env = name => () => Services.env.get(name);
+  return {
+    port: env("MOZHTTP3_PORT"),
+    failed_port: env("MOZHTTP3_PORT_FAILED"),
+    ech_port: env("MOZHTTP3_PORT_ECH"),
+    ech_config: env("MOZHTTP3_ECH"),
+    reverse_proxy_port: env("MOZHTTP3_PORT_PROXY"),
+    no_response_port: env("MOZHTTP3_PORT_NO_RESPONSE"),
+    masque_proxy_port: env("MOZHTTP3_PORT_MASQUE"),
+  };
+}
+
+let gH3ServerPromise;
+
+
+
+function get_h3_server() {
+  if (mozinfo.os == "android") {
+    return Promise.resolve(h3_server_from_env());
+  }
+  gH3ServerPromise ??= with_http3_server(server => server);
+  return gH3ServerPromise;
+}
+
+
+
 async function create_h2_server(
   handlers = {
     "/": (req, resp) => {
@@ -68,17 +95,11 @@ async function create_masque_proxy_server(env = {}) {
   return { masqueProxyPort: server.masque_proxy_port() };
 }
 
-async function http3_setup_tests(http3version, reload) {
+async function http3_setup_tests(http3version) {
   do_get_profile();
 
-  let h3Port;
   let isAndroid = mozinfo.os == "android";
-  
-  if (reload && !isAndroid) {
-    h3Port = await create_h3_server();
-  } else {
-    h3Port = Services.env.get("MOZHTTP3_PORT");
-  }
+  let h3Port = (await get_h3_server()).port();
 
   Assert.notEqual(h3Port, null);
   Assert.notEqual(h3Port, "");

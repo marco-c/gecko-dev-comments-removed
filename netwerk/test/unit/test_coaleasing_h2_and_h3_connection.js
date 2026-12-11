@@ -20,11 +20,17 @@ let h2Port;
 let h3Port;
 
 add_setup(async function setup() {
-  h2Port = Services.env.get("MOZHTTP2_PORT");
-  Assert.notEqual(h2Port, null);
-  Assert.notEqual(h2Port, "");
+  let h2Server = await create_h2_server({
+    "/server-timing": (req, res) => {
+      const body = "data reached";
+      res.setHeader("Content-Length", body.length);
+      res.writeHead(200, { "Content-Type": "text/plain" });
+      res.end(body);
+    },
+  });
+  h2Port = h2Server.port();
 
-  h3Port = Services.env.get("MOZHTTP3_PORT");
+  h3Port = (await get_h3_server()).port();
   Assert.notEqual(h3Port, null);
   Assert.notEqual(h3Port, "");
 
@@ -32,14 +38,6 @@ add_setup(async function setup() {
   Services.prefs.setIntPref("network.http.speculative-parallel-limit", 6);
   
   Services.prefs.setBoolPref("network.socket.attach_mock_network_layer", true);
-
-  
-  do_get_profile();
-
-  let certdb = Cc["@mozilla.org/security/x509certdb;1"].getService(
-    Ci.nsIX509CertDB
-  );
-  addCertFromFile(certdb, "http2-ca.pem", "CTu,u,u");
 });
 
 registerCleanupFunction(async () => {

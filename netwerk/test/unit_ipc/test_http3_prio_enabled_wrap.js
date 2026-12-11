@@ -8,15 +8,14 @@ registerCleanupFunction(async () => {
   http3_clear_prefs();
 });
 
+add_task(async function run_in_child() {
+  
+  
+  do_get_profile();
 
-add_task(async function setup() {
-  await http3_setup_tests("h3");
-});
-
-async function run_test() {
   
   Services.prefs.setBoolPref("network.http.http3.priority", true);
   Services.prefs.setBoolPref("network.http.priority_header.enabled", true);
-  run_test_in_child("../unit/test_http3_prio_enabled.js");
-  run_next_test(); 
-}
+  await http3_setup_tests("h3");
+  await run_test_in_child("../unit/test_http3_prio_enabled.js");
+});

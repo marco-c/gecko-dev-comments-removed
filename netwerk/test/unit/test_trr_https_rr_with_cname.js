@@ -43,15 +43,14 @@ add_setup(async function setup() {
     Services.prefs.clearUserPref("network.http.happy_eyeballs_enabled");
   });
 
-  h2Port = Services.env.get("MOZHTTP2_PORT");
-  Assert.notEqual(h2Port, null);
-  Assert.notEqual(h2Port, "");
+  h2Port = (await create_h2_server()).port();
 
-  h3Port = Services.env.get("MOZHTTP3_PORT_ECH");
+  let h3Server = await get_h3_server();
+  h3Port = h3Server.ech_port();
   Assert.notEqual(h3Port, null);
   Assert.notEqual(h3Port, "");
 
-  h3EchConfig = Services.env.get("MOZHTTP3_ECH");
+  h3EchConfig = h3Server.ech_config();
   Assert.notEqual(h3EchConfig, null);
   Assert.notEqual(h3EchConfig, "");
 });
