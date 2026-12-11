@@ -14,7 +14,6 @@
 #include "mozilla/AbsoluteContainingBlock.h"
 #include "mozilla/ComputedStyle.h"
 #include "mozilla/SVGTextFrame.h"
-#include "mozilla/StaticPrefs_layout.h"
 #include "nsBidiPresUtils.h"
 #include "nsBlockFrame.h"
 #include "nsContainerFrame.h"
@@ -991,20 +990,18 @@ void nsLineLayout::ReflowFrame(nsIFrame* aFrame, nsReflowStatus& aReflowStatus,
     
     if (aReflowStatus.IsComplete()) {
       if (nsIFrame* kidNextInFlow = aFrame->GetNextInFlow()) {
-        if (StaticPrefs::layout_abspos_fragment_aware_inline_cb_enabled()) {
-          if (nsInlineFrame* inlineFrame = do_QueryFrame(aFrame)) {
-            
-            
-            
-            nsIFrame* first =
-                AbsoluteContainingBlock::FirstInlineContinuationInFragmentainer(
-                    inlineFrame);
-            if (AbsoluteContainingBlock* absCB =
-                    first->GetAbsoluteContainingBlock()) {
-              absCB->PrepareAbsoluteFrames(
-                  static_cast<nsInlineFrame*>(first),
-                  AbsoluteContainingBlock::PrepareReason::Destroy);
-            }
+        if (nsInlineFrame* inlineFrame = do_QueryFrame(aFrame)) {
+          
+          
+          
+          nsIFrame* first =
+              AbsoluteContainingBlock::FirstInlineContinuationInFragmentainer(
+                  inlineFrame);
+          if (AbsoluteContainingBlock* absCB =
+                  first->GetAbsoluteContainingBlock()) {
+            absCB->PrepareAbsoluteFrames(
+                static_cast<nsInlineFrame*>(first),
+                AbsoluteContainingBlock::PrepareReason::Destroy);
           }
         }
         

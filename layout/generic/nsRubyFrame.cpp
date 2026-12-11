@@ -171,13 +171,7 @@ void nsRubyFrame::Reflow(nsPresContext* aPresContext,
     rbc->UpdateDescendantLeadings(mLeadings);
   }
 
-  if (!StaticPrefs::layout_abspos_fragment_aware_inline_cb_enabled()) {
-    
-    
-    ReflowAbsoluteFrames(aPresContext, aDesiredSize, aReflowInput, aStatus);
-  } else {
-    MarkBlockAncestorHavingAbsoluteDescendants(aReflowInput);
-  }
+  MarkBlockAncestorHavingAbsoluteDescendants(aReflowInput);
 }
 
 void nsRubyFrame::ReflowSegment(nsPresContext* aPresContext,

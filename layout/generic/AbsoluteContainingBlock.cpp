@@ -254,8 +254,7 @@ static nsIFrame* GetFirstInlineContinuationInNextFragmentainer(
 
 static nsIFrame* GetFirstContinuationInPrevFragmentainer(
     const nsIFrame* aFrame) {
-  return StaticPrefs::layout_abspos_fragment_aware_inline_cb_enabled() &&
-                 aFrame->IsInlineFrameOrSubclass()
+  return aFrame->IsInlineFrameOrSubclass()
              ? GetFirstInlineContinuationInPrevFragmentainer(aFrame)
              : aFrame->GetPrevInFlow();
 }
@@ -263,8 +262,7 @@ static nsIFrame* GetFirstContinuationInPrevFragmentainer(
 
 static nsIFrame* GetFirstContinuationInNextFragmentainer(
     const nsIFrame* aFrame) {
-  return StaticPrefs::layout_abspos_fragment_aware_inline_cb_enabled() &&
-                 aFrame->IsInlineFrameOrSubclass()
+  return aFrame->IsInlineFrameOrSubclass()
              ? GetFirstInlineContinuationInNextFragmentainer(aFrame)
              : aFrame->GetNextInFlow();
 }
@@ -375,8 +373,7 @@ bool AbsoluteContainingBlock::PrepareAbsoluteFrames(
   
   
   
-  if (StaticPrefs::layout_abspos_fragment_aware_inline_cb_enabled() &&
-      aDelegatingFrame->IsInlineFrameOrSubclass() &&
+  if (aDelegatingFrame->IsInlineFrameOrSubclass() &&
       IsFirstInlineContinuationInFragmentainer(aDelegatingFrame)) {
     const nsBlockFrame* myBlock =
         nsLayoutUtils::FindNearestBlockAncestor(aDelegatingFrame);
@@ -441,8 +438,7 @@ void AbsoluteContainingBlock::StealFrame(nsIFrame* aFrame) {
 #ifdef DEBUG
 void AbsoluteContainingBlock::SanityCheckChildLists(
     const nsIFrame* aDelegatingFrame) const {
-  if (StaticPrefs::layout_abspos_fragment_aware_inline_cb_enabled() &&
-      aDelegatingFrame->IsInlineFrameOrSubclass() &&
+  if (aDelegatingFrame->IsInlineFrameOrSubclass() &&
       !IsFirstInlineContinuationInFragmentainer(aDelegatingFrame)) {
     
     
@@ -959,8 +955,7 @@ void AbsoluteContainingBlock::Reflow(nsContainerFrame* aDelegatingFrame,
 
         if (aReflowInput.mFlags.mIsInFragmentainerMeasuringReflow) {
           LogicalPoint unfragPos(containerWM);
-          if (StaticPrefs::layout_abspos_fragment_aware_inline_cb_enabled() &&
-              aDelegatingFrame->IsInlineFrameOrSubclass()) {
+          if (aDelegatingFrame->IsInlineFrameOrSubclass()) {
             
             
             
@@ -1971,11 +1966,6 @@ void AbsoluteContainingBlock::ReflowAbsoluteFrame(
 
         
         
-        (StaticPrefs::layout_abspos_fragment_aware_inline_cb_enabled() ||
-         !aDelegatingFrame->IsInlineFrameOrSubclass()) &&
-
-        
-        
         !aKidFrame->IsColumnSetWrapperFrame();
 
     
@@ -2102,8 +2092,7 @@ void AbsoluteContainingBlock::ReflowAbsoluteFrame(
       }
       const LogicalSize kidSize = kidDesiredSize.Size(outerWM);
       nsRect kidRect;
-      if (StaticPrefs::layout_abspos_fragment_aware_inline_cb_enabled() &&
-          aDelegatingFrame->IsInlineFrameOrSubclass()) {
+      if (aDelegatingFrame->IsInlineFrameOrSubclass()) {
         nsIFrame* blockAncestor =
             nsLayoutUtils::FindNearestBlockAncestor(aDelegatingFrame);
 
