@@ -2,7 +2,8 @@
 
 
 if (getBuildConfiguration("simulator") ||
-    getBuildConfiguration("x86")) {
+    getBuildConfiguration("x86") ||
+    getBuildConfiguration("asan")) {
   quit();
 }
 
