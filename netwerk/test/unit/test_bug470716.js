@@ -108,16 +108,28 @@ function whenDataCopied(callback) {
 
 
 
-
-function writeToSource() {
+function writeToSource(
+  source = pipe1.outputStream,
+  sourceClosed = test_source_closed
+) {
   try {
-    pipe1.outputStream.write("a", 1);
+    source.write("a", 1);
   } catch (ex) {
     Assert.ok(
-      test_source_closed,
+      sourceClosed,
       `Writing to the source should only fail if the copier closed it: ${ex}`
     );
   }
+}
+
+
+
+
+
+function wakeCopierAfterCancel() {
+  let source = pipe1.outputStream;
+  let sourceClosed = test_source_closed;
+  do_timeout(20, () => writeToSource(source, sourceClosed));
 }
 
 function do_test() {
@@ -142,7 +154,7 @@ function do_test() {
       pipe1.outputStream.flush();
       whenDataCopied(() => {
         copier.cancel(test_result);
-        writeToSource();
+        wakeCopierAfterCancel();
       });
       break;
     case 5:

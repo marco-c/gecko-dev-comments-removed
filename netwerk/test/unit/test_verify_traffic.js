@@ -56,6 +56,9 @@ add_task(async function test_verify_traffic_for_http2() {
   
   
   Services.prefs.setIntPref("network.http.speculative-parallel-limit", 0);
+  
+  
+  Services.prefs.setBoolPref("network.dns.disableIPv6", true);
 
   let certdb = Cc["@mozilla.org/security/x509certdb;1"].getService(
     Ci.nsIX509CertDB
@@ -68,6 +71,7 @@ add_task(async function test_verify_traffic_for_http2() {
     Services.prefs.clearUserPref(
       "network.http.http2.move_to_pending_list_after_network_change"
     );
+    Services.prefs.clearUserPref("network.dns.disableIPv6");
     await server.stop();
   });
 
