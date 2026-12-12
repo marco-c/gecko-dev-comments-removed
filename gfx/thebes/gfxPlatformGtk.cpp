@@ -318,10 +318,6 @@ void gfxPlatformGtk::InitPlatformGPUProcessPrefs() {
 
   
   
-
-  if (StaticPrefs::layers_gpu_process_force_enabled_AtStartup()) {
-    feature.UserForceEnable("Force enabled by pref");
-  }
 }
 
 void gfxPlatformGtk::InitPlatformHardwareVideoConfig() {
