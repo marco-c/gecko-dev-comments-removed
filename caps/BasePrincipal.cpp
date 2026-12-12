@@ -779,13 +779,6 @@ BasePrincipal::IsL10nAllowed(nsIURI* aURI, bool* aRes) {
     return NS_OK;
   }
 
-  
-  
-  if (uri->SchemeIs("ai")) {
-    *aRes = true;
-    return NS_OK;
-  }
-
   bool hasFlags;
 
   
