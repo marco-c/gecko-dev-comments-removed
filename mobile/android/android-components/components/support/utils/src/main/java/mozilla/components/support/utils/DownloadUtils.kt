@@ -6,7 +6,10 @@ package mozilla.components.support.utils
 
 import android.content.ContentResolver
 import android.content.ContentUris
+import android.database.Cursor
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
@@ -126,6 +129,9 @@ object DownloadUtils {
      */
     private const val MAX_FILE_NAME_LENGTH = 255
 
+    /** The generic file name [extractFileNameFromUrl] falls back to when no file name can be found. */
+    const val DEFAULT_FILE_NAME = "downloadfile"
+
     /**
      * The maximum allowable length for a file name, including the directory path, file extension, and a version suffix
      * (e.g., "(1)"). This value is set to 250 to reserve space for a version suffix up to "(999)" and ensure the total
@@ -227,14 +233,15 @@ object DownloadUtils {
      */
     fun makePdfContentDisposition(filename: String): String {
         val pdfExtension = ".pdf"
-        return if (filename.endsWith(pdfExtension)) {
+        return if (filename.endsWith(pdfExtension, ignoreCase = true)) {
                 filename.substringBeforeLast('.')
             } else {
                 filename
             }
             .take(MAX_FILE_NAME_LENGTH - pdfExtension.length)
+            // Escapes existing quotes and apostrophes, and puts the filename in quotes
             .run {
-                "attachment; filename=$this$pdfExtension;"
+                "attachment; filename=\"${"$this$pdfExtension".replace("\"", "\\\"").replace("'", "\\'")}\";"
             }
     }
 
@@ -243,15 +250,34 @@ object DownloadUtils {
      *
      * @param contentDisposition The 'Content-Disposition' HTTP header value, if available.
      * @param url The URL from which the file is being downloaded.
-     * @return The extracted file name or a default fallback name.
+     * @return The extracted filename, or [DEFAULT_FILE_NAME] when no usable filename is found.
      */
-    fun extractFileNameFromUrl(contentDisposition: String?, url: String?): String {
-        var filename: String? = null
+    fun extractFileNameFromUrl(contentDisposition: String?, url: String?): String =
+        extractFileNameFromUrlOrNull(contentDisposition, url) ?: DEFAULT_FILE_NAME
 
-        // Extract file name from content disposition header field
-        if (contentDisposition != null) {
-            filename = parseContentDisposition(contentDisposition)?.substringAfterLast('/')
+    /**
+     * Extracts a file name from the Content-Disposition header only.
+     *
+     * @param contentDisposition The 'Content-Disposition' HTTP header value.
+     * @return The extracted filename, or null when no usable filename is found.
+     */
+    fun fileNameFromContentDisposition(contentDisposition: String?): String? {
+        if (contentDisposition == null) {
+            return null
         }
+        return parseContentDisposition(contentDisposition)?.substringAfterLast('/')
+    }
+
+    /**
+     * Extracts a file name from either the Content-Disposition header or the URL.
+     *
+     * @param contentDisposition The 'Content-Disposition' HTTP header value, if available.
+     * @param url The URL from which the file is being downloaded.
+     * @return The extracted filename, or null when no usable filename is found.
+     */
+    fun extractFileNameFromUrlOrNull(contentDisposition: String?, url: String?): String? {
+        // Extract file name from content disposition header field
+        var filename: String? = fileNameFromContentDisposition(contentDisposition)
 
         // If all the other http-related approaches failed, use the plain uri
         if (filename.isNullOrEmpty()) {
@@ -264,7 +290,7 @@ object DownloadUtils {
 
         // Finally, if couldn't get filename from URI, get a generic filename
         if (filename.isNullOrEmpty() || filename.startsWith(".")) {
-            filename = "downloadfile"
+            return null
         }
 
         return filename
@@ -455,20 +481,82 @@ object DownloadUtils {
      *
      * @param collection The MediaStore collection to search in (e.g., MediaStore.Downloads.getContentUri(...)).
      * @param fileName The display name of the file to find.
+     * @param includePending Whether to also match entries still marked as IS_PENDING, such as a download that was
+     *   interrupted before completing. Only has an effect on Android Q and above.
      * @return The content [Uri] of the file if found, otherwise null.
      */
-    fun ContentResolver.findFileInMediaStore(collection: Uri, fileName: String): Uri? {
+    fun ContentResolver.findFileInMediaStore(
+        collection: Uri,
+        fileName: String,
+        includePending: Boolean = false,
+    ): Uri? {
         val projection = arrayOf(MediaStore.Downloads._ID)
         val selection = "${MediaStore.Downloads.DISPLAY_NAME} = ?"
         val selectionArgs = arrayOf(fileName)
 
-        query(collection, projection, selection, selectionArgs, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Downloads._ID)
-                val id = cursor.getLong(idColumn)
-                return ContentUris.withAppendedId(collection, id)
+        val result =
+            when {
+                includePending && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                    val queryArgs =
+                        Bundle().apply {
+                            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+                            putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, selectionArgs)
+                            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+                        }
+                    query(collection, projection, queryArgs, null)
+                }
+                includePending && Build.VERSION.SDK_INT == Build.VERSION_CODES.Q -> {
+                    @Suppress("DEPRECATION") val pendingCollection = MediaStore.setIncludePending(collection)
+                    query(pendingCollection, projection, selection, selectionArgs, null)
+                }
+                else -> query(collection, projection, selection, selectionArgs, null)
             }
+
+        return result?.firstContentUri(collection)
+    }
+
+    /**
+     * Same as [findFileInMediaStore], but only matches entries still marked as IS_PENDING, so a completed file with the
+     * same name is never returned. Always returns null below Android Q, where MediaStore has no pending entries.
+     */
+    fun ContentResolver.findPendingFileInMediaStore(collection: Uri, fileName: String): Uri? {
+        val projection = arrayOf(MediaStore.Downloads._ID)
+        val selection = "${MediaStore.Downloads.DISPLAY_NAME} = ?"
+        val selectionArgs = arrayOf(fileName)
+
+        val result =
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                    val queryArgs =
+                        Bundle().apply {
+                            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+                            putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, selectionArgs)
+                            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_ONLY)
+                        }
+                    query(collection, projection, queryArgs, null)
+                }
+                Build.VERSION.SDK_INT == Build.VERSION_CODES.Q -> {
+                    @Suppress("DEPRECATION") val pendingCollection = MediaStore.setIncludePending(collection)
+                    query(
+                        pendingCollection,
+                        projection,
+                        "$selection AND ${MediaStore.Downloads.IS_PENDING} = 1",
+                        selectionArgs,
+                        null,
+                    )
+                }
+                else -> null
+            }
+
+        return result?.firstContentUri(collection)
+    }
+
+    private fun Cursor.firstContentUri(collection: Uri): Uri? = use { cursor ->
+        if (cursor.moveToFirst()) {
+            val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Downloads._ID))
+            ContentUris.withAppendedId(collection, id)
+        } else {
+            null
         }
-        return null
     }
 }
