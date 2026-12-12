@@ -3962,18 +3962,10 @@ bool gfxPlatform::FallbackFromAcceleration(FeatureStatus aStatus,
         .ForceDisable(aStatus, aMessage, aFailureId);
   }
 
-  
-  
-  
-  bool swglFallbackAllowed =
-      !StaticPrefs::
-          gfx_webrender_fallback_software_requires_gpu_process_AtStartup() ||
-      gfxConfig::IsEnabled(Feature::GPU_PROCESS);
-
 #ifdef XP_WIN
   
   
-  if (swglFallbackAllowed && gfxVars::AllowSoftwareWebRenderD3D11() &&
+  if (gfxVars::AllowSoftwareWebRenderD3D11() &&
       gfxConfig::IsEnabled(Feature::D3D11_COMPOSITING) &&
       !gfxVars::UseSoftwareWebRender()) {
     
@@ -3982,7 +3974,7 @@ bool gfxPlatform::FallbackFromAcceleration(FeatureStatus aStatus,
     return true;
   }
 
-  if (swglFallbackAllowed && gfxVars::AllowSoftwareWebRenderD3D11() &&
+  if (gfxVars::AllowSoftwareWebRenderD3D11() &&
       gfxVars::UseSoftwareWebRender()) {
     
     gfxCriticalNote << "Fallback SW-WR + D3D11 to SW-WR";
@@ -4000,7 +3992,7 @@ bool gfxPlatform::FallbackFromAcceleration(FeatureStatus aStatus,
 #ifdef MOZ_WIDGET_ANDROID
   
   
-  if (swglFallbackAllowed && gfxVars::AllowSoftwareWebRenderOGL() &&
+  if (gfxVars::AllowSoftwareWebRenderOGL() &&
       gfxConfig::IsEnabled(Feature::OPENGL_COMPOSITING) &&
       !gfxVars::UseSoftwareWebRender()) {
     
@@ -4016,25 +4008,9 @@ bool gfxPlatform::FallbackFromAcceleration(FeatureStatus aStatus,
   }
 #endif
 
-  if (StaticPrefs::gfx_webrender_fallback_software_AtStartup() &&
-      swglFallbackAllowed && !gfxVars::UseSoftwareWebRender()) {
-    
-    gfxCriticalNote << "Fallback WR to SW-WR";
-    DisableAcceleratedCanvasForFallback(
-        FeatureStatus::UnavailableNoHwCompositing,
-        "Disabled by fallback to Software WebRender",
-        "FEATURE_FAILURE_DISABLED_BY_FALLBACK_SOFTWARE_WEBRENDER"_ns);
-    gfxVars::SetUseSoftwareWebRender(true);
-    return true;
-  }
-
   if (!gfxVars::UseSoftwareWebRender()) {
     
-    
-    
-    
-    
-    gfxCriticalNoteOnce << "Fallback WR to SW-WR, forced";
+    gfxCriticalNote << "Fallback WR to SW-WR";
     DisableAcceleratedCanvasForFallback(
         FeatureStatus::UnavailableNoHwCompositing,
         "Disabled by fallback to Software WebRender",
