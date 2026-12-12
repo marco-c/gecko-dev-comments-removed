@@ -36,6 +36,8 @@ class nsHtml5StringParser : public nsParserBase {
 
   
 
+  
+
 
 
 
@@ -79,6 +81,26 @@ class nsHtml5StringParser : public nsParserBase {
                          mozilla::dom::Sanitizer* aSanitizer,
                          nsContentUtils::SanitizerMode aSanitizerMode);
 
+  
+
+  
+
+
+
+
+
+
+  nsresult StartStream(
+      nsIContent* aTargetNode, nsAtom* aContextLocalName,
+      int32_t aContextNamespace, bool aQuirks,
+      mozilla::Maybe<RefPtr<mozilla::dom::CustomElementRegistry>>
+          aCustomElementRegistry,
+      mozilla::dom::Sanitizer* aSanitizer,
+      nsContentUtils::SanitizerMode aSanitizerMode);
+  nsresult WriteStream(const nsAString& aChunk);
+  nsresult FinishStream();
+  void CancelStream();
+
  private:
   virtual ~nsHtml5StringParser();
 
@@ -109,6 +131,16 @@ class nsHtml5StringParser : public nsParserBase {
 
 
   nsHtml5AtomTable mAtomTable;
+
+  
+
+
+  bool mStreaming = false;
+
+  
+
+
+  bool mStreamLastWasCR = false;
 
   class CacheClearer : public mozilla::Runnable {
    public:
