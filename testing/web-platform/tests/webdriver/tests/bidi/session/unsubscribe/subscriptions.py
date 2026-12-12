@@ -1,4 +1,5 @@
 import pytest
+from webdriver.bidi.error import InvalidArgumentException
 
 from ... import create_console_api_message, recursive_compare
 
@@ -20,6 +21,22 @@ async def test_unsubscribe_with_subscription_id(
         await create_console_api_message(bidi_session, top_context, "text1")
         events = await waiter.get_events(lambda events: len(events) >= 0)
         assert len(events) == 0
+
+
+async def test_unsubscribe_with_subscription_id_after_unsubscribing_all_events_by_name(
+    bidi_session,
+):
+    result = await bidi_session.session.subscribe(events=["log.entryAdded"])
+
+    
+    await bidi_session.session.unsubscribe(events=["log.entryAdded"])
+
+    
+    await bidi_session.session.unsubscribe(subscriptions=[result["subscription"]])
+
+    
+    with pytest.raises(InvalidArgumentException):
+        await bidi_session.session.unsubscribe(subscriptions=[result["subscription"]])
 
 
 async def test_unsubscribe_with_multiple_subscription_ids(
@@ -267,6 +284,43 @@ async def test_unsubscribe_globally_with_one_context_subscription(
     with wait_for_events(["log.entryAdded"]) as waiter:
         
         expected_text = await create_console_api_message(bidi_session, new_tab, "text")
+        events = await waiter.get_events(lambda events: len(events) >= 1)
+
+        assert len(events) == 1
+        recursive_compare(
+            {
+                "text": expected_text,
+            },
+            events[0][1],
+        )
+
+    
+    await bidi_session.session.unsubscribe(
+        subscriptions=[result_one_context["subscription"]]
+    )
+
+
+async def test_unsubscribe_globally_by_event_name_with_one_context_subscription(
+    bidi_session, top_context, new_tab, wait_for_events
+):
+    
+    result_one_context = await bidi_session.session.subscribe(
+        events=["log.entryAdded"], contexts=[new_tab["context"]]
+    )
+    
+    await bidi_session.session.subscribe(events=["log.entryAdded"])
+
+    
+    await bidi_session.session.unsubscribe(events=["log.entryAdded"])
+
+    with wait_for_events(["log.entryAdded"]) as waiter:
+        
+        await create_console_api_message(bidi_session, top_context, "text1")
+        events = await waiter.get_events(lambda events: len(events) >= 0)
+        assert len(events) == 0
+
+        
+        expected_text = await create_console_api_message(bidi_session, new_tab, "text2")
         events = await waiter.get_events(lambda events: len(events) >= 1)
 
         assert len(events) == 1
