@@ -501,6 +501,12 @@ module.exports = {
       },
     },
     {
+      files: ["browser/**", "toolkit/**"],
+      rules: {
+        "stylelint-plugin-mozilla/no-uncommented-important": true,
+      },
+    },
+    {
       
       
       name: "has-selector-rule-off",
@@ -511,6 +517,21 @@ module.exports = {
       ],
       rules: {
         "stylelint-plugin-mozilla/no-has-selector": null,
+      },
+    },
+    {
+      
+      
+      name: "uncommented-important-rule-off",
+      files: [
+        "**/test/**",
+        "**/tests/**",
+        "browser/components/aboutwelcome/**",
+        "browser/components/asrouter/**",
+        "browser/extensions/newtab/**",
+      ],
+      rules: {
+        "stylelint-plugin-mozilla/no-uncommented-important": null,
       },
     },
     {
