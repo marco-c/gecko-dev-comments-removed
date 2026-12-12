@@ -3467,7 +3467,8 @@ void GCRuntime::beginMarkPhase(AutoGCSession& session) {
   
   
   atomsZone()->updateNeedsMarkingBarrier(this);
-  MOZ_ASSERT(atomsZone()->needsMarkingBarrier(Zone::Concurrent) == useConcurrentMarking);
+  MOZ_ASSERT(atomsZone()->needsMarkingBarrier(Zone::Concurrent) ==
+             useConcurrentMarking);
 
   MOZ_ASSERT(!hasDelayedMarking());
   MOZ_ASSERT(!hasAnyDeferredWeakMaps());
