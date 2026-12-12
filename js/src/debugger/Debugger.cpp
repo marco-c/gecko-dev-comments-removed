@@ -737,10 +737,14 @@ bool Debugger::getFrame(JSContext* cx, const FrameIter& iter,
       return false;
     }
 
-    if (!frames.add(p, referent, frame)) {
+    
+    
+    
+    if (!frames.relookupOrAdd(p, referent, frame)) {
       ReportOutOfMemory(cx);
       return false;
     }
+    MOZ_ASSERT(p->value() == frame);
 
 #ifdef ENABLE_WASM_JSPI
     if (frame->isWasmContFrame()) {
@@ -2097,6 +2101,7 @@ Completion Completion::fromJSFramePop(JSContext* cx, AbstractFramePtr frame,
         return Completion(InitialYield(generatorObj));
 
       case JSOp::Yield:
+      case JSOp::AwaitThenYield:
         return Completion(Yield(generatorObj, frame.returnValue()));
 
       case JSOp::Await:
