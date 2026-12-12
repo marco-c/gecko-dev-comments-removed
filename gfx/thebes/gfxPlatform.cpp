@@ -2514,7 +2514,8 @@ void gfxPlatform::InitWebRenderConfig() {
 
   UpdateForceSubpixelAAWherePossible();
 
-#if defined(MOZ_WIDGET_ANDROID) || defined(MOZ_WIDGET_GTK)
+#if defined(MOZ_WIDGET_ANDROID) || \
+    defined(MOZ_WIDGET_GTK) && defined(NIGHTLY_BUILD)
   if (StaticPrefs::gfx_webrender_software_opengl_AtStartup()) {
     gfxVars::SetAllowSoftwareWebRenderOGL(true);
   }
@@ -3996,7 +3997,7 @@ bool gfxPlatform::FallbackFromAcceleration(FeatureStatus aStatus,
   }
 #endif
 
-#if defined(MOZ_WIDGET_ANDROID) || defined(MOZ_WIDGET_GTK)
+#ifdef MOZ_WIDGET_ANDROID
   
   
   if (swglFallbackAllowed && gfxVars::AllowSoftwareWebRenderOGL() &&
@@ -4007,20 +4008,7 @@ bool gfxPlatform::FallbackFromAcceleration(FeatureStatus aStatus,
     gfxVars::SetUseSoftwareWebRender(true);
     return true;
   }
-#endif
-  
-#ifdef MOZ_WIDGET_GTK
-  if (swglFallbackAllowed && gfxVars::AllowSoftwareWebRenderOGL() &&
-      gfxVars::UseSoftwareWebRender()) {
-    
-    gfxCriticalNote << "Fallback SW-WR + OpenGL to SW-WR";
-    gfxVars::SetAllowSoftwareWebRenderOGL(false);
-    return true;
-  }
-#endif
-
-#ifndef MOZ_WIDGET_ANDROID
-  
+#else
   
   if (gfxConfig::IsEnabled(Feature::HW_COMPOSITING)) {
     gfxConfig::GetFeature(Feature::HW_COMPOSITING)
