@@ -723,7 +723,7 @@ public class GeckoSession {
 
         
         
-        @SuppressLint("WrongThread")
+        @SuppressLint("ThreadConstraint")
         @Override
         public void handleMessage(
             final NavigationDelegate delegate,

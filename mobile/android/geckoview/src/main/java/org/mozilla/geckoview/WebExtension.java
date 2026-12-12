@@ -1495,7 +1495,7 @@ public class WebExtension {
 
             
             
-            @SuppressLint("WrongThread")
+            @SuppressLint("ThreadConstraint")
             final GeckoResult<GeckoSession> popup = delegate.onTogglePopup(mExtension, this);
             openPopup(popup, uri);
           });

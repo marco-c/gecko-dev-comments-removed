@@ -921,6 +921,10 @@ public class WebExtensionController {
 
   public static class EnableSource {
     
+
+
+    @Deprecated
+    @DeprecationSchedule(id = "private-api-constructors", version = 167)
     public EnableSource() {}
 
     
@@ -1464,7 +1468,7 @@ public class WebExtensionController {
     mExtensionProcessDelegate.onDisabledProcessSpawning();
   }
 
-  @SuppressLint("WrongThread") 
+  @SuppressLint("ThreadConstraint") 
   private void getSettings(final Message message, final WebExtension extension) {
     final WebExtension.BrowsingDataDelegate delegate = mListener.getBrowsingDataDelegate(extension);
     if (delegate == null) {
@@ -1559,7 +1563,7 @@ public class WebExtensionController {
   }
 
   
-  @SuppressLint("WrongThread") 
+  @SuppressLint("ThreadConstraint") 
   void newTab(final Message message, final WebExtension extension) {
     final GeckoBundle bundle = message.bundle;
 
