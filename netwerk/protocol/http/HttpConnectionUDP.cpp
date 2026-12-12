@@ -436,7 +436,12 @@ nsresult HttpConnectionUDP::Activate(nsAHttpTransaction* trans, uint32_t caps,
     } else if (!hTrans->AllowedToConnectToIpAddressSpace(addrSpace)) {
       
       
-      CloseTransaction(mHttp3Session, NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED);
+      
+      
+      if (!mHttp3Session || (!mHttp3Session->IsConnected() &&
+                             mHttp3Session->HasNoActiveStreams())) {
+        CloseTransaction(mHttp3Session, NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED);
+      }
       trans->Close(NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED);
       return NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED;
     }
@@ -566,28 +571,22 @@ void HttpConnectionUDP::OnConnected() {
   
   
   
+  
+  
   if (!mDeferredLnaTransactions.IsEmpty()) {
     nsTArray<RefPtr<nsHttpTransaction>> deferred =
         std::move(mDeferredLnaTransactions);
     NetAddr peerAddr;
     if (NS_SUCCEEDED(GetPeerAddr(&peerAddr))) {
       auto addrSpace = peerAddr.GetIpAddressSpace();
-      bool denied = false;
       for (const auto& t : deferred) {
         if (!t->AllowedToConnectToIpAddressSpace(addrSpace)) {
-          denied = true;
-          
-          
-          
-        }
-      }
-      if (denied) {
-        DontReuse();
-        CloseTransaction(mHttp3Session, NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED);
-        for (const auto& t : deferred) {
+          if (mHttp3Session) {
+            mHttp3Session->CloseTransaction(
+                t, NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED);
+          }
           t->Close(NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED);
         }
-        return;
       }
     }
   }
