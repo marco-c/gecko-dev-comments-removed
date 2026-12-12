@@ -21,7 +21,17 @@ ChromeUtils.defineLazyGetter(this, "NewtabSearchbarTestUtils", () => {
   return module;
 });
 
-registerCleanupFunction(() => NewtabSearchbarTestUtils.formHistory.clear());
+const SKIP_PRIVATE_NEWTAB = [false];
+
+let privateWin;
+add_setup(async () => {
+  privateWin = await BrowserTestUtils.openNewBrowserWindow({ private: true });
+});
+
+registerCleanupFunction(async () => {
+  await NewtabSearchbarTestUtils.formHistory.clear();
+  await BrowserTestUtils.closeWindow(privateWin);
+});
 
 
 
@@ -32,25 +42,38 @@ registerCleanupFunction(() => NewtabSearchbarTestUtils.formHistory.clear());
 
 
 
-function add_telemetry_task(taskFn) {
-  let func = async () => {
-    await Services.fog.testFlushAllChildren();
-    Services.fog.testResetFOG();
-    await PlacesUtils.history.clear();
-    await NewtabSearchbarTestUtils.formHistory.clear();
 
-    let tab = await NewtabSearchbarTestUtils.openNewTabPage();
-    try {
-      await taskFn(tab.linkedBrowser);
-    } finally {
-      
-      if (tab.isConnected) {
-        BrowserTestUtils.removeTab(tab);
+
+function add_telemetry_task(taskFn, modes = [false, true]) {
+  for (let privateMode of modes) {
+    let func = async () => {
+      TelemetryTestUtils.getAndClearKeyedHistogram("SEARCH_COUNTS");
+      await Services.fog.testFlushAllChildren();
+      Services.fog.testResetFOG();
+      await PlacesUtils.history.clear();
+      await NewtabSearchbarTestUtils.formHistory.clear();
+
+      let tab = privateMode
+        ? await NewtabSearchbarTestUtils.openPrivateBrowsingPage(privateWin)
+        : 
+          await NewtabSearchbarTestUtils.openNewTabPage();
+      try {
+        await taskFn(tab.linkedBrowser, privateMode);
+      } finally {
+        
+        if (tab.isConnected) {
+          BrowserTestUtils.removeTab(tab);
+        }
       }
-    }
-  };
-  Object.defineProperty(func, "name", { value: taskFn.name });
-  add_task(func);
+    };
+    let name = privateMode ? taskFn.name + "_private" : taskFn.name;
+    Object.defineProperty(func, "name", { value: name });
+    add_task(func);
+  }
+}
+
+function getSapName(privateMode) {
+  return privateMode ? "private_newtab_searchbar" : "newtab_searchbar";
 }
 
 
@@ -78,4 +101,41 @@ async function doEnter(browser) {
   let loaded = BrowserTestUtils.browserLoaded(browser);
   await BrowserTestUtils.synthesizeKey("KEY_Enter", {}, browser);
   await loaded;
+}
+
+
+
+
+
+
+
+
+
+
+async function doAltEnter(browser) {
+  let newTabPromise = BrowserTestUtils.waitForNewTab(
+    browser.documentGlobal.gBrowser,
+    undefined,
+    true
+  );
+  await BrowserTestUtils.synthesizeKey("KEY_Enter", { altKey: true }, browser);
+  return newTabPromise;
+}
+
+
+
+
+
+
+
+
+
+async function promiseVisitId(browser) {
+  if (browser.currentURI.spec == "about:privatebrowsing") {
+    return null;
+  }
+  return TestUtils.waitForCondition(
+    () => AboutNewTab.getVisitId(browser),
+    "Waiting for the page's newtab visit id"
+  );
 }

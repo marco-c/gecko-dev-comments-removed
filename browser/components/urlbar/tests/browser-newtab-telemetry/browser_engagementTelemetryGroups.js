@@ -12,6 +12,9 @@ const SUGGEST_ENGINE_URL =
   "chrome://mochitests/content/browser/browser/components/urlbar/tests/browser/searchSuggestionEngine.xml";
 
 add_setup(async function () {
+  await SpecialPowers.pushPrefEnv({
+    set: [["browser.search.suggest.enabled.private", true]],
+  });
   await SearchTestUtils.installOpenSearchEngine({
     url: SUGGEST_ENGINE_URL,
     setAsDefault: true,

@@ -12,16 +12,16 @@ add_setup(async function () {
   await SearchTestUtils.installSearchExtension({}, { setAsDefault: true });
 });
 
-add_telemetry_task(async function engagement(browser) {
+add_telemetry_task(async function engagement(browser, privateMode) {
   await doSearch(browser);
   await doEnter(browser);
 
   await assertEngagementTelemetry([
-    { sap: "newtab_searchbar", engagement_type: "enter" },
+    { sap: getSapName(privateMode), engagement_type: "enter" },
   ]);
 });
 
-add_telemetry_task(async function engagementByClick(browser) {
+add_telemetry_task(async function engagementByClick(browser, privateMode) {
   await doSearch(browser);
   let loaded = BrowserTestUtils.browserLoaded(browser);
   await BrowserTestUtils.synthesizeMouseAtCenter(
@@ -32,29 +32,31 @@ add_telemetry_task(async function engagementByClick(browser) {
   await loaded;
 
   await assertEngagementTelemetry([
-    { sap: "newtab_searchbar", engagement_type: "click" },
+    { sap: getSapName(privateMode), engagement_type: "click" },
   ]);
 });
 
-add_telemetry_task(async function abandonmentOnBlur(browser) {
+add_telemetry_task(async function abandonmentOnBlur(browser, privateMode) {
   await doSearch(browser);
   await NewtabSearchbarTestUtils.blur(browser);
   await NewtabSearchbarTestUtils.waitForViewClosed(browser);
 
   await assertAbandonmentTelemetry([
-    { sap: "newtab_searchbar", abandonment_type: "blur" },
+    { sap: getSapName(privateMode), abandonment_type: "blur" },
   ]);
 });
 
 
 
 
-add_telemetry_task(async function abandonmentOnTabSwitch(browser) {
+add_telemetry_task(async function abandonmentOnTabSwitch(browser, privateMode) {
   await doSearch(browser);
-  let tab = await BrowserTestUtils.openNewForegroundTab(gBrowser);
+  let tab = await BrowserTestUtils.openNewForegroundTab(
+    browser.documentGlobal.gBrowser
+  );
 
   await assertAbandonmentTelemetry([
-    { sap: "newtab_searchbar", abandonment_type: "blur" },
+    { sap: getSapName(privateMode), abandonment_type: "blur" },
   ]);
 
   BrowserTestUtils.removeTab(tab);
@@ -62,12 +64,14 @@ add_telemetry_task(async function abandonmentOnTabSwitch(browser) {
 
 
 
-add_telemetry_task(async function abandonmentOnNavigation(browser) {
-  await doSearch(browser);
-  BrowserTestUtils.startLoadingURIString(browser, "https://example.com/");
-  await BrowserTestUtils.browserLoaded(browser);
+add_telemetry_task(
+  async function abandonmentOnNavigation(browser, privateMode) {
+    await doSearch(browser);
+    BrowserTestUtils.startLoadingURIString(browser, "https://example.com/");
+    await BrowserTestUtils.browserLoaded(browser);
 
-  await assertAbandonmentTelemetry([
-    { sap: "newtab_searchbar", abandonment_type: "blur" },
-  ]);
-});
+    await assertAbandonmentTelemetry([
+      { sap: getSapName(privateMode), abandonment_type: "blur" },
+    ]);
+  }
+);
