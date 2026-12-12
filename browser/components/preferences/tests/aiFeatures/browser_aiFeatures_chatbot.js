@@ -253,12 +253,18 @@ describe("settings ai features", () => {
     );
     Assert.equal(providerControl.value, "available", "No provider set");
 
-    let settingChanged = waitForSettingChange(providerControl.setting);
+    
+    
+    
+    let modelChanged = TestUtils.topicObserved(
+      "OnDeviceModelManagerChange",
+      (_, data) => data == "sidebarChatbot"
+    );
     Services.prefs.setStringPref(
       "browser.ml.chat.provider",
       TEST_CHAT_PROVIDER_URL
     );
-    await settingChanged;
+    await modelChanged;
 
     Assert.equal(
       Services.prefs.getStringPref("browser.ml.chat.provider"),
@@ -271,9 +277,12 @@ describe("settings ai features", () => {
       "Select is set to provider URL"
     );
 
-    settingChanged = waitForSettingChange(providerControl.setting);
+    modelChanged = TestUtils.topicObserved(
+      "OnDeviceModelManagerChange",
+      (_, data) => data == "sidebarChatbot"
+    );
     Services.prefs.setStringPref("browser.ml.chat.provider", "");
-    await settingChanged;
+    await modelChanged;
 
     Assert.equal(
       Services.prefs.getStringPref("browser.ml.chat.provider"),
