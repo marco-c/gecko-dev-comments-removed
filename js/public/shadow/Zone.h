@@ -44,7 +44,12 @@ struct Zone {
 
     
     
-    Concurrent = 2
+    
+    
+    Concurrent = 2,
+
+    
+    IncrementalAndConcurrent = Incremental | Concurrent
   };
 
   using BarrierState = mozilla::Atomic<uint32_t, mozilla::Relaxed>;
@@ -65,8 +70,9 @@ struct Zone {
 
  public:
   bool needsMarkingBarrier() const { return needsMarkingBarrier_; }
-  bool needsMarkingBarrier(BarrierFlags kind) const {
-    return needsMarkingBarrier_ & kind;
+  
+  bool needsMarkingBarrier(BarrierFlags flags) const {
+    return (needsMarkingBarrier_ & flags) == flags;
   }
   bool needsIncrementalBarrier() const {
     return needsMarkingBarrier(Incremental);

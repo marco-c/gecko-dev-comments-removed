@@ -538,7 +538,8 @@ void NativeObject::shrinkSlotsImpl(Nursery& nursery, uint32_t oldCapacity,
 #ifdef JS_GC_CONCURRENT_MARKING
   
   
-  if (zone()->needsMarkingBarrier(JS::Zone::Concurrent) && isTenured()) {
+  if (zone()->needsMarkingBarrier(JS::Zone::IncrementalAndConcurrent) &&
+      isTenured()) {
     
     auto& objects = zone()->objectsToShrinkSlots();
     if (objects.empty() || objects.back() != this) {

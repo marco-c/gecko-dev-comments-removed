@@ -467,6 +467,7 @@ class GCRuntime {
   bool isWaitingOnBackgroundTask() const;
   bool pauseBackgroundMarking();
   void resumeBackgroundMarking();
+  bool isAnyZoneMarking() const { return markingZoneCount; }
 
   void lockGC() { lock.lock(); }
   void unlockGC() { lock.unlock(); }
@@ -499,11 +500,22 @@ class GCRuntime {
     return state() != State::NotActive && !isVerifyPreBarriersEnabled();
   }
 
+  
+  
   bool isConcurrentMarkingEnabled() const {
 #ifndef JS_GC_CONCURRENT_MARKING
     return false;
 #else
     return concurrentMarkingEnabled;
+#endif
+  }
+
+  
+  bool isConcurrentMarkingInUse() const {
+#ifndef JS_GC_CONCURRENT_MARKING
+    return false;
+#else
+    return useConcurrentMarking;
 #endif
   }
 
@@ -1339,6 +1351,9 @@ class GCRuntime {
   
   
   MainThreadData<bool> useBackgroundThreads;
+
+  
+  MainThreadData<size_t> markingZoneCount;
 
   MainThreadData<size_t> markSliceCount;
 

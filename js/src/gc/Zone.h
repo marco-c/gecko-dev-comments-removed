@@ -739,6 +739,10 @@ class Zone : public js::ZoneAllocator, public js::gc::GraphNodeBase<JS::Zone> {
   bool wasCollected() const { return wasCollected_; }
   void setWasCollected(bool v) { wasCollected_ = v; }
 
+  
+  
+  void updateNeedsMarkingBarrier(js::gc::GCRuntime* gc);
+
   void setNeedsMarkingBarrier(js::gc::GCRuntime* gc, bool needs);
   const BarrierState* addressOfNeedsMarkingBarrier() const {
     return &needsMarkingBarrier_;
