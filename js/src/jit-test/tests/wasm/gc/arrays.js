@@ -2588,33 +2588,6 @@ assertErrorMessage(() => wasmEvalText(`(module
 
 
 {
-  const { newArray, test } = wasmEvalText(`(module
-    (type $a (array i32))
-    (import "" "gc" (func $gc))
-    (func (export "newArray") (result (ref $a))
-      (array.new $a (i32.const 123) (i32.const 4))
-    )
-    (func (export "test") (param $arr (ref $a)) (result i32)
-      (local i32)
-      (local i32)
-
-      (array.get $a (local.get $arr) (i32.const 1))
-      local.set 1
-      call $gc
-      (array.get $a (local.get $arr) (i32.const 2))
-      local.set 2
-
-      (i32.add (local.get 1) (local.get 2))
-    )
-  )`, {"": {gc}}).exports;
-  const arr = newArray();
-  assertEq(isNurseryAllocated(arr), true);
-  const res = test(arr);
-  assertEq(res, 246);
-}
-
-
-{
   const { testNew, testNewDefault, testNewFixed } = wasmEvalText(`(module
     (type $a (array f32))
 
@@ -2640,4 +2613,35 @@ assertErrorMessage(() => wasmEvalText(`(module
   testNew();
   testNewDefault();
   testNewFixed();
+}
+
+
+
+unsetgczeal("VerifierPre");
+
+
+{
+  const { newArray, test } = wasmEvalText(`(module
+    (type $a (array i32))
+    (import "" "gc" (func $gc))
+    (func (export "newArray") (result (ref $a))
+      (array.new $a (i32.const 123) (i32.const 4))
+    )
+    (func (export "test") (param $arr (ref $a)) (result i32)
+      (local i32)
+      (local i32)
+
+      (array.get $a (local.get $arr) (i32.const 1))
+      local.set 1
+      call $gc
+      (array.get $a (local.get $arr) (i32.const 2))
+      local.set 2
+
+      (i32.add (local.get 1) (local.get 2))
+    )
+  )`, {"": {gc}}).exports;
+  const arr = newArray();
+  assertEq(isNurseryAllocated(arr), true);
+  const res = test(arr);
+  assertEq(res, 246);
 }

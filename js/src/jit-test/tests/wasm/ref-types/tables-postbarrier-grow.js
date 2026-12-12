@@ -1,6 +1,9 @@
 
 
 
+
+unsetgczeal("VerifierPre");
+
 let {set, table} = wasmEvalText(`(module
 	(table (export "table") 1 externref)
 	(func (export "set") (param externref)

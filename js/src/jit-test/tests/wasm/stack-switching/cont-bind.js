@@ -329,6 +329,9 @@ if (wasmSimdEnabled()) {
 }
 
 
+unsetgczeal("VerifierPre");
+
+
 
 
 {

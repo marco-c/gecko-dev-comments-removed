@@ -1,5 +1,8 @@
 
 
+
+unsetgczeal("VerifierPre");
+
 let size = 6;
 
 let map = new Map();
