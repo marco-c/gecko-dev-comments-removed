@@ -249,12 +249,6 @@ class Http3Session final : public Http3SessionBase,
   bool IsClosing() const { return (mState == CLOSING || mState == CLOSED); }
   bool IsClosed() const { return mState == CLOSED; }
 
-  inline bool HasNoActiveStreams() const {
-    return mStreamTransactionHash.Count() == 0 &&
-           mWebTransportSessions.IsEmpty() && mWebTransportStreams.IsEmpty() &&
-           mTunnelStreams.IsEmpty();
-  }
-
   
   
   uint32_t ReadTimeoutTick();
@@ -585,6 +579,12 @@ class Http3Session final : public Http3SessionBase,
   
   
   void FinishNegotiation(ExtendedConnectKind aKind, bool aSuccess);
+
+  inline bool HasNoActiveStreams() const {
+    return mStreamTransactionHash.Count() == 0 &&
+           mWebTransportSessions.IsEmpty() && mWebTransportStreams.IsEmpty() &&
+           mTunnelStreams.IsEmpty();
+  }
 
   nsTArray<RefPtr<Http3StreamBase>> mWebTransportSessions;
   nsTArray<RefPtr<Http3StreamBase>> mWebTransportStreams;

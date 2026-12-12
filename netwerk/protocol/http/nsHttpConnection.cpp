@@ -747,20 +747,14 @@ nsresult nsHttpConnection::AddTransaction(nsAHttpTransaction* httpTransaction,
   if (httpTrans && !transCI->UsingProxy()) {
     
     
-    
-    
-    
     NetAddr peerAddr;
     if (NS_SUCCEEDED(GetPeerAddr(&peerAddr)) &&
         !httpTrans->AllowedToConnectToIpAddressSpace(
             peerAddr.GetIpAddressSpace())) {
-      if (httpTransaction == mTransaction) {
-        mSocketOutCondition = NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED;
-        CloseTransaction(mTransaction, mSocketOutCondition);
-        return mSocketOutCondition;
-      }
-      httpTransaction->Close(NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED);
-      return NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED;
+      mSocketOutCondition = NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED;
+      CloseTransaction(httpTransaction, mSocketOutCondition);
+      httpTransaction->Close(mSocketOutCondition);
+      return mSocketOutCondition;
     }
   }
 
