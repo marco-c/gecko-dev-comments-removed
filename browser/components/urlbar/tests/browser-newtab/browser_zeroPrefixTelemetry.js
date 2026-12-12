@@ -11,41 +11,47 @@ const METRICS = ["abandonment", "engagement", "exposure"];
 
 add_setup(async function () {
   await SearchTestUtils.installSearchExtension({}, { setAsDefault: true });
+  
+  
+  await NewtabSearchbarTestUtils.formHistory.add(["a recent search"]);
+  await Services.fog.testFlushAllChildren();
+  Services.fog.testResetFOG();
 });
 
-
-
-function addRecentSearch() {
-  return NewtabSearchbarTestUtils.formHistory.add(["a recent search"]);
-}
-
-add_telemetry_task(async function abandonment(browser, privateMode) {
-  await addRecentSearch();
+add_task(async function abandonment() {
+  let tab = await NewtabSearchbarTestUtils.openNewTabPage();
+  let browser = tab.linkedBrowser;
 
   await showZeroPrefix(browser);
-  await checkCounters(privateMode, { exposure: 1 });
+  await checkCounters({ exposure: 1 });
 
   await NewtabSearchbarTestUtils.blur(browser);
   await NewtabSearchbarTestUtils.waitForViewClosed(browser);
-  await checkCounters(privateMode, { abandonment: 1 });
+  await checkCounters({ abandonment: 1 });
+
+  BrowserTestUtils.removeTab(tab);
 });
 
-add_telemetry_task(async function engagement(browser, privateMode) {
-  await addRecentSearch();
+add_task(async function engagement() {
+  let tab = await NewtabSearchbarTestUtils.openNewTabPage();
+  let browser = tab.linkedBrowser;
 
   await showZeroPrefix(browser);
-  await checkCounters(privateMode, { exposure: 1 });
+  await checkCounters({ exposure: 1 });
 
   let loaded = BrowserTestUtils.browserLoaded(browser);
   await BrowserTestUtils.synthesizeKey("KEY_ArrowDown", {}, browser);
   await BrowserTestUtils.synthesizeKey("KEY_Enter", {}, browser);
   await loaded;
-  await checkCounters(privateMode, { engagement: 1 });
+  await checkCounters({ engagement: 1 });
+
+  BrowserTestUtils.removeTab(tab);
 });
 
 
-add_telemetry_task(async function notZeroPrefix(browser, privateMode) {
-  await addRecentSearch();
+add_task(async function notZeroPrefix() {
+  let tab = await NewtabSearchbarTestUtils.openNewTabPage();
+  let browser = tab.linkedBrowser;
 
   await NewtabSearchbarTestUtils.promiseAutocompleteResultPopup({
     browser,
@@ -53,7 +59,9 @@ add_telemetry_task(async function notZeroPrefix(browser, privateMode) {
   });
   await NewtabSearchbarTestUtils.blur(browser);
   await NewtabSearchbarTestUtils.waitForViewClosed(browser);
-  await checkCounters(privateMode, {});
+  await checkCounters({});
+
+  BrowserTestUtils.removeTab(tab);
 });
 
 async function showZeroPrefix(browser) {
@@ -76,16 +84,13 @@ async function showZeroPrefix(browser) {
 
 
 
-
-
-async function checkCounters(privateMode, expected) {
-  let sapName = getSapName(privateMode);
+async function checkCounters(expected) {
   await Services.fog.testFlushAllChildren();
   for (let metric of METRICS) {
     Assert.strictEqual(
-      Glean.urlbarZeroprefix2[metric][sapName].testGetValue(),
+      Glean.urlbarZeroprefix2[metric].newtab_searchbar.testGetValue(),
       expected[metric] ?? null,
-      `urlbar.zeroprefix2.${metric}["${sapName}"]`
+      `urlbar.zeroprefix2.${metric}["newtab_searchbar"]`
     );
   }
   Services.fog.testResetFOG();

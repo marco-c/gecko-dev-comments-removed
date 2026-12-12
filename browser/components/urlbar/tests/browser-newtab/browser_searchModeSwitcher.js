@@ -335,9 +335,7 @@ add_task(async function urlInSearchModeSearchesAndOffersVisit() {
     if (visit) {
       await BrowserTestUtils.synthesizeKey("KEY_ArrowDown", {}, browser);
     }
-    let loaded = BrowserTestUtils.browserLoaded(browser);
-    await BrowserTestUtils.synthesizeKey("KEY_Enter", {}, browser);
-    await loaded;
+    await doEnter(browser);
     
     Assert.equal(
       browser.currentURI.host,
