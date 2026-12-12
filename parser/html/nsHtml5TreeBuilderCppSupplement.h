@@ -484,8 +484,23 @@ nsIContentHandle* nsHtml5TreeBuilder::createElement(
         insertionParent ? insertionParent->NodeInfoManager()
                         : mBuilder->GetNodeInfoManager();
 
+    mozilla::Maybe<RefPtr<mozilla::dom::CustomElementRegistry>>
+        contextRegistry = mCustomElementRegistry;
     if (MOZ_UNLIKELY(mSanitizerState)) {
       mSanitizerState->EnsureTokenSanitized(aNamespace, aName, aAttributes);
+      if (mSanitizerState->TokenAction() !=
+          mozilla::dom::SanitizerElementAction::Keep) {
+        
+        
+        
+        insertionParent = nullptr;
+        contextRegistry =
+            mozilla::Some(RefPtr<mozilla::dom::CustomElementRegistry>(nullptr));
+      } else if (insertionParent) {
+        
+        
+        insertionParent = mSanitizerState->LocationFor(insertionParent).mParent;
+      }
     }
 
     nsIContent* elem;
@@ -493,7 +508,7 @@ nsIContentHandle* nsHtml5TreeBuilder::createElement(
       elem = nsHtml5TreeOperation::CreateHTMLElement(
           aName, aAttributes, mozilla::dom::FROM_PARSER_FRAGMENT,
           nodeInfoManager, mBuilder, aCreator.html, insertionParent,
-          mCustomElementRegistry);
+          contextRegistry);
     } else if (aNamespace == kNameSpaceID_SVG) {
       elem = nsHtml5TreeOperation::CreateSVGElement(
           aName, aAttributes, mozilla::dom::FROM_PARSER_FRAGMENT,

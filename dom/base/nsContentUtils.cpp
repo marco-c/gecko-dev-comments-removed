@@ -7251,19 +7251,6 @@ static void SetAndFilterHTML(
            : nsContentUtils::kParseFragmentPrivilegedDefaultSanitization;
 
   
-  
-  
-  
-  
-  
-  
-  
-  Maybe<RefPtr<CustomElementRegistry>> customElementRegistry;
-  if (!sanitizer &&
-      StaticPrefs::dom_scoped_custom_element_registries_enabled()) {
-    customElementRegistry.emplace(aContext->GetCustomElementRegistry());
-  }
-
   const bool sanitizeWhileParsing =
       sanitizer && StaticPrefs::dom_security_sanitizer_while_parsing();
 
@@ -7283,6 +7270,23 @@ static void SetAndFilterHTML(
     parseFlags +=
         nsContentUtils::FragmentParseFlag::SuppressTemplateForPatching;
   }
+  
+  
+  
+  Maybe<RefPtr<CustomElementRegistry>> customElementRegistry;
+  if (StaticPrefs::dom_scoped_custom_element_registries_enabled()) {
+    if (aTarget->IsDocumentFragment() && !ShadowRoot::FromNode(aTarget)) {
+      
+      
+      customElementRegistry.emplace(nullptr);
+    } else {
+      customElementRegistry = nsContentUtils::GetCustomElementRegistry(aTarget);
+      if (customElementRegistry.isNothing()) {
+        customElementRegistry.emplace(aContext->GetCustomElementRegistry());
+      }
+    }
+  }
+
   aError = nsContentUtils::ParseFragmentHTML(
       aHTML, fragment, contextLocalName, contextNameSpaceID, parseFlags, flags,
       std::move(customElementRegistry),
