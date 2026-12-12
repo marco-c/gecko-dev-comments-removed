@@ -22,10 +22,16 @@ const BIG_MESSAGE_SIZE = 8 * 1024 * 1024;
 
 
 async function sendGoodbyeThenBigMessage(t) {
+  
+  
+  
+  const bigMessage = new Uint8Array(BIG_MESSAGE_SIZE);
+  for (let offset = 0; offset < bigMessage.length; offset += 65536) {
+    crypto.getRandomValues(bigMessage.subarray(offset, offset + 65536));
+  }
   const wss = new WebSocketStream(BASEURL + '/echo_exit');
   const { writable } = await wss.opened;
   const writer = writable.getWriter();
-  const bigMessage = new Uint8Array(BIG_MESSAGE_SIZE);
   const goodbyePromise = writer.write(GOODBYE_MESSAGE);
   const bigMessagePromise = writer.write(bigMessage);
   await goodbyePromise;

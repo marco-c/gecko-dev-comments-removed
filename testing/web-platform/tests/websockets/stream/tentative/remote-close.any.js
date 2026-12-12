@@ -41,9 +41,15 @@ promise_test(async () => {
 }, 'UTF-8 reason should work');
 
 promise_test(async t => {
+  
+  
+  
+  const veryLargeMessage = new Uint8Array(20 * 1024 * 1024);  
+  for (let offset = 0; offset < veryLargeMessage.length; offset += 65536) {
+    crypto.getRandomValues(veryLargeMessage.subarray(offset, offset + 65536));
+  }
   const wss = new WebSocketStream(`${BASEURL}/remote-close?code=4567`);
   const { writable } = await wss.opened;
-  const veryLargeMessage = new Uint8Array(20 * 1024 * 1024);  
   const writePromise = writable.getWriter().write(veryLargeMessage);
   const closedError = await wss.closed.then(t.unreached_func('closed should reject'), e => e);
   assert_equals(closedError.constructor, WebSocketError, 'error should be WebSocketError');
