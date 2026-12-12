@@ -64,6 +64,21 @@ test(function() {
 }, '"VERSION_CHANGE" should not be supported on IDBTransaction.');
 
 
+
+['SINGLE', 'LEFT_OPEN', 'RIGHT_OPEN', 'LEFT_BOUND', 'RIGHT_BOUND'].forEach(
+    function(name) {
+      test(function() {
+        assert_false(name in IDBKeyRange);
+      }, '"' + name + '" should not be supported on IDBKeyRange.');
+    });
+
+test(function() {
+  
+  
+  assert_false('LOADING' in IDBTransaction);
+}, '"LOADING" should not be supported on IDBTransaction.');
+
+
 var removedFromWindow = [
   'IDBFileHandle',
   'IDBFileRequest',
