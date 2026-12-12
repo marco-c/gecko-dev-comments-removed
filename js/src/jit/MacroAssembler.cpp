@@ -10197,10 +10197,11 @@ void MacroAssembler::registerIterator(Register enumeratorsList, Register iter,
   storePtr(iter, Address(enumeratorsList, NativeIterator::offsetOfPrev()));
 }
 
-void MacroAssembler::prepareOOBStoreElement(Register object, Register index,
-                                            Register elements,
-                                            Register maybeTemp, Label* failure,
-                                            LiveRegisterSet volatileLiveRegs) {
+void MacroAssembler::storeOOBElement(Register object, Register index,
+                                     Register elements,
+                                     const ConstantOrRegister& value,
+                                     Register maybeTemp, Label* failure,
+                                     LiveRegisterSet volatileLiveRegs) {
   Address length(elements, ObjectElements::offsetOfLength());
   Address initLength(elements, ObjectElements::offsetOfInitializedLength());
   Address capacity(elements, ObjectElements::offsetOfCapacity());
@@ -10267,12 +10268,13 @@ void MacroAssembler::prepareOOBStoreElement(Register object, Register index,
 
   bind(&noHoles);
 
-#ifdef JS_GC_CONCURRENT_MARKING
   
   
-  
-  storeValue(MagicValue(JS_ELEMENTS_HOLE), BaseValueIndex(elements, index));
-#endif
+  storeConstantOrRegister(value, BaseObjectElementIndex(elements, index));
+
+  LiveRegisterSet delaySave = volatileLiveRegs;
+  delaySave.addUnchecked(temp);
+  maybeSleepForConcurrentMarkingMutatorDelays(delaySave, elements);
 
   
   add32(Imm32(1), temp);

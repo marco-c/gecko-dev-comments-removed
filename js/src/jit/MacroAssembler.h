@@ -5730,9 +5730,16 @@ class MacroAssembler : public MacroAssemblerSpecific {
   void iteratorLoadElement(Register obj, int32_t index, Register output);
   void registerIterator(Register enumeratorsList, Register iter, Register temp);
 
-  void prepareOOBStoreElement(Register object, Register index,
-                              Register elements, Register spectreTemp,
-                              Label* failure, LiveRegisterSet volatileLiveRegs);
+  
+  
+  
+  
+  
+  
+  void storeOOBElement(Register object, Register index, Register elements,
+                       const ConstantOrRegister& value,
+                       Register maybeTemp, Label* failure,
+                       LiveRegisterSet volatileLiveRegs);
 
   
   
