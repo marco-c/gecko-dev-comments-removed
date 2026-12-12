@@ -45,6 +45,7 @@
 
 
 
+
 #ifndef Expat_INCLUDED
 #  define Expat_INCLUDED 1
 
@@ -1084,7 +1085,7 @@ enum XML_Parser_Property {
 #  if defined(XML_TESTING)
   XML_PROP_INVALID = 0,
 #  endif
-#  if XML_GE == 1
+#  if defined(XML_GE) && XML_GE == 1
   XML_PROP_ALLOC_TRACKER_ACTIVATION_THRESHOLD = 1,   
   XML_PROP_ALLOC_TRACKER_MAXIMUM_AMPLIFICATION = 2,  
   XML_PROP_BILLION_LAUGHS_ACTIVATION_THRESHOLD = 3,  
@@ -1146,7 +1147,7 @@ XML_SetReparseDeferralEnabled(XML_Parser parser, XML_Bool enabled);
 
 
 #  define XML_MAJOR_VERSION 2
-#  define XML_MINOR_VERSION 9
+#  define XML_MINOR_VERSION 10
 #  define XML_MICRO_VERSION 0
 
 #  ifdef __cplusplus
