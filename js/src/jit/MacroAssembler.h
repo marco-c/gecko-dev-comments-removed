@@ -5734,6 +5734,12 @@ class MacroAssembler : public MacroAssemblerSpecific {
                               Register elements, Register spectreTemp,
                               Label* failure, LiveRegisterSet volatileLiveRegs);
 
+  
+  
+  
+  void maybeSleepForConcurrentMarkingMutatorDelays(LiveRegisterSet save,
+                                                   Register temp);
+
   void toHashableNonGCThing(ValueOperand value, ValueOperand result,
                             FloatRegister tempFloat);
 

@@ -16360,6 +16360,8 @@ void CodeGenerator::visitStoreElementHoleT(LStoreElementHoleT* lir) {
     masm.prepareOOBStoreElement(obj, index, elements, temp, &bail,
                                 liveVolatileRegs(lir));
     bailoutFrom(&bail, lir->snapshot());
+    masm.maybeSleepForConcurrentMarkingMutatorDelays(liveVolatileRegs(lir),
+                                                     elements);
 
     
     
@@ -16399,6 +16401,8 @@ void CodeGenerator::visitStoreElementHoleV(LStoreElementHoleV* lir) {
     masm.prepareOOBStoreElement(obj, index, elements, temp, &bail,
                                 liveVolatileRegs(lir));
     bailoutFrom(&bail, lir->snapshot());
+    masm.maybeSleepForConcurrentMarkingMutatorDelays(liveVolatileRegs(lir),
+                                                     elements);
 
     
     
@@ -16493,6 +16497,14 @@ void CodeGenerator::visitArrayPush(LArrayPush* lir) {
 
   
   masm.storeValue(value, BaseObjectElementIndex(elementsTemp, length));
+
+  {
+    LiveRegisterSet regs = liveVolatileRegs(lir);
+    regs.addUnchecked(obj);
+    regs.addUnchecked(length);
+    regs.addUnchecked(value);
+    masm.maybeSleepForConcurrentMarkingMutatorDelays(regs, elementsTemp);
+  }
 
   
   masm.add32(Imm32(1), length);

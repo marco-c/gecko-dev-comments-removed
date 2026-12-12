@@ -7431,6 +7431,8 @@ bool CacheIRCompiler::emitStoreDenseElementHole(ObjOperandId objId,
     masm.bind(&outOfBounds);
     masm.prepareOOBStoreElement(obj, index, scratch, spectreTemp,
                                 failure->label(), liveVolatileRegs());
+    masm.maybeSleepForConcurrentMarkingMutatorDelays(liveVolatileRegs(),
+                                                     scratch);
 
     
     masm.jump(&storeSkipPreBarrier);
@@ -7512,6 +7514,7 @@ bool CacheIRCompiler::emitArrayPush(ObjOperandId objId, ValOperandId rhsId) {
   
   masm.add32(Imm32(1), elementsInitLength);
   masm.add32(Imm32(1), elementsLength);
+  masm.maybeSleepForConcurrentMarkingMutatorDelays(liveVolatileRegs(), scratch);
 
   
   BaseObjectElementIndex element(scratch, scratchLength);
