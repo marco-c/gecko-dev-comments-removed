@@ -879,29 +879,6 @@ export var PlacesUtils = {
   SYNC_BOOKMARK_VALIDATORS,
   SYNC_CHANGE_RECORD_VALIDATORS,
 
-  QueryInterface: ChromeUtils.generateQI(["nsIObserver"]),
-
-  _shutdownFunctions: [],
-  registerShutdownFunction(aFunc) {
-    // If this is the first registered function, add the shutdown observer.
-    if (!this._shutdownFunctions.length) {
-      Services.obs.addObserver(this, this.TOPIC_SHUTDOWN);
-    }
-    this._shutdownFunctions.push(aFunc);
-  },
-
-  // nsIObserver
-  observe(aSubject, aTopic) {
-    switch (aTopic) {
-      case this.TOPIC_SHUTDOWN:
-        Services.obs.removeObserver(this, this.TOPIC_SHUTDOWN);
-        while (this._shutdownFunctions.length) {
-          this._shutdownFunctions.shift().apply(this);
-        }
-        break;
-    }
-  },
-
   /**
    * Determines whether or not a ResultNode is a host container.
    *
@@ -1587,6 +1564,41 @@ export var PlacesUtils = {
   promiseLargeCacheDBConnection: () => lazy.gAsyncDBLargeCacheConnPromised,
   get largeCacheDBConnDeferred() {
     return gAsyncDBLargeCacheConnDeferred;
+  },
+
+  /**
+   * Runs a task whose statements on the large cache connection must not be
+   * interrupted by interruptLargeCacheDBConnection, like writes to temp tables.
+   *
+   * @template T
+   * @param {() => T} taskFn
+   *   The task to run.
+   * @returns {Promise<T>}
+   *   Resolves to the task's return value.
+   */
+  async runInLargeCacheDBCriticalSection(taskFn) {
+    gLargeCacheDBCriticalLevel++;
+    try {
+      return await taskFn();
+    } finally {
+      gLargeCacheDBCriticalLevel--;
+    }
+  },
+
+  /**
+   * Interrupts any statement running on the large cache connection, unless a
+   * runInLargeCacheDBCriticalSection task is running. Interrupted statements
+   * don't reject, they resolve with the rows read so far.
+   */
+  interruptLargeCacheDBConnection() {
+    if (!gLargeCacheDBConn || gLargeCacheDBCriticalLevel) {
+      return;
+    }
+    try {
+      gLargeCacheDBConn.interrupt();
+    } catch {
+      // The connection may already be closed.
+    }
   },
 
   /**
@@ -3145,6 +3157,8 @@ ChromeUtils.defineLazyGetter(lazy, "gAsyncDBWrapperPromised", () =>
 );
 
 var gAsyncDBLargeCacheConnDeferred = Promise.withResolvers();
+var gLargeCacheDBConn = null;
+var gLargeCacheDBCriticalLevel = 0;
 ChromeUtils.defineLazyGetter(lazy, "gAsyncDBLargeCacheConnPromised", () =>
   lazy.Sqlite.cloneStorageConnection({
     connection: PlacesUtils.history.DBConnection,
@@ -3178,6 +3192,7 @@ ChromeUtils.defineLazyGetter(lazy, "gAsyncDBLargeCacheConnPromised", () =>
             AND userContextId = NEW.userContextId
             AND groupId = NEW.groupId;
         END`);
+      gLargeCacheDBConn = conn;
       gAsyncDBLargeCacheConnDeferred.resolve(conn);
       return conn;
     })
