@@ -36,9 +36,13 @@ nsresult nsHtml5StringParser::ParseFragment(
     mozilla::Maybe<RefPtr<mozilla::dom::CustomElementRegistry>>
         aCustomElementRegistry,
     mozilla::dom::Sanitizer* aSanitizer,
-    nsContentUtils::SanitizerMode aSanitizerMode) {
+    nsContentUtils::SanitizerMode aSanitizerMode,
+    bool aAllowTemplateForPatching) {
   NS_ENSURE_TRUE(aSourceBuffer.Length() <= INT32_MAX, NS_ERROR_OUT_OF_MEMORY);
 
+  mBuilder->SetAllowTemplateForPatching(aAllowTemplateForPatching);
+  mBuilder->SetFragmentParser(true);
+  mBuilder->SetFragmentParseRoot(aTargetNode);
   mTokenizer->setProcessingInstructionsEnabled(
       mozilla::StaticPrefs::dom_template_for_enabled());
 
@@ -86,6 +90,7 @@ nsresult nsHtml5StringParser::ParseFragment(
   
   
   mTreeBuilder->SetCustomElementRegistry(mozilla::Nothing());
+  mBuilder->SetFragmentParseRoot(nullptr);
   return rv;
 }
 
@@ -98,6 +103,9 @@ nsresult nsHtml5StringParser::ParseDocument(
 
   NS_ENSURE_TRUE(aSourceBuffer.Length() <= INT32_MAX, NS_ERROR_OUT_OF_MEMORY);
 
+  mBuilder->SetAllowTemplateForPatching(true);
+  mBuilder->SetFragmentParser(false);
+  mBuilder->SetFragmentParseRoot(nullptr);
   mTokenizer->setProcessingInstructionsEnabled(
       mozilla::StaticPrefs::dom_template_for_enabled());
 
