@@ -114,6 +114,7 @@
 #include "mozilla/dom/PerformanceContainerTiming.h"
 #include "mozilla/dom/PointerEventHandler.h"
 #include "mozilla/dom/PolicyContainer.h"
+#include "mozilla/dom/ProcessingInstruction.h"
 #include "mozilla/dom/Promise.h"
 #include "mozilla/dom/SVGElement.h"
 #include "mozilla/dom/Sanitizer.h"
@@ -5894,7 +5895,7 @@ void Element::InsertAdjacentHTML(
       
       
       
-      !StaticPrefs::dom_template_for_enabled() &&
+      !ProcessingInstruction::SubtreeHasPatchMarkers(destination) &&
       ((position == eBeforeEnd && !oldLastChildIsText) ||
        (position == eAfterEnd && !GetNextSibling()) ||
        (position == eAfterBegin && !GetFirstChild()))) {
