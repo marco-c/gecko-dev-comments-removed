@@ -1015,6 +1015,7 @@ class Shims {
       let cookie = await browser.cookies.get({
         url: "https://www.facebook.com",
         name: "c_user",
+        storeId: tab.cookieStoreId,
       });
 
       
@@ -1172,7 +1173,7 @@ class Shims {
     
     
     
-    const shimFrameId = type === "sub_frame" ? details.parentFrameId : frameId;
+    let shimFrameId = type === "sub_frame" ? details.parentFrameId : frameId;
 
     
     if (tabId < 0) {
@@ -1270,6 +1271,13 @@ class Shims {
 
       let needConsoleMessage = true;
 
+      
+      
+      
+      if (shimToApply.isSmartblockEmbedShim && frameId !== 0) {
+        shimFrameId = details.parentFrameId;
+      }
+
       if (shimToApply.isSmartblockEmbedShim) {
         try {
           await browser.tabs.executeScript(tabId, {
@@ -1296,7 +1304,7 @@ class Shims {
         try {
           await browser.tabs.executeScript(tabId, {
             file: "/lib/shim_messaging_helper.js",
-            frameId,
+            frameId: shimFrameId,
             runAt: "document_start",
           });
           const origin = new URL(originUrl).origin;
