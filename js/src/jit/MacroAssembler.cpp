@@ -10267,6 +10267,13 @@ void MacroAssembler::prepareOOBStoreElement(Register object, Register index,
 
   bind(&noHoles);
 
+#ifdef JS_GC_CONCURRENT_MARKING
+  
+  
+  
+  storeValue(MagicValue(JS_ELEMENTS_HOLE), BaseValueIndex(elements, index));
+#endif
+
   
   add32(Imm32(1), temp);
   store32(temp, initLength);
