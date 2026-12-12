@@ -934,7 +934,7 @@ class GCBuffer : public BarrieredBase<T> {
   void pre(JS::Zone* zone) {
     if (isTraceable()) {
       auto* shadowZone = JS::shadow::Zone::from(zone);
-      if (!shadowZone->needsMarkingBarrier()) {
+      if (!shadowZone->needsIncrementalBarrier()) {
         return;
       }
 
@@ -1176,7 +1176,7 @@ void BarrieredMoveRangeImpl(gc::Cell* owner, void* dst, const T* src,
   
 
   bool nurseryOwned = !owner->isTenured();
-  if (owner->shadowZone()->needsMarkingBarrier()) {
+  if (owner->shadowZone()->needsIncrementalBarrier()) {
     
     BarrieredMoveRangeInner<T, true, true>(nurseryOwned, dst, src, count);
     return;
@@ -1204,7 +1204,7 @@ void BarrieredMoveRange(gc::Cell* owner, void* dst, const T* src,
     return;
   }
 
-  if (owner->isTenured() || owner->shadowZone()->needsMarkingBarrier()) {
+  if (owner->isTenured() || owner->shadowZone()->needsIncrementalBarrier()) {
     gc::BarrieredMoveRangeImpl(owner, dst, src, count);
     return;
   }

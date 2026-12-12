@@ -1721,7 +1721,7 @@ AbortReasonOr<bool> WarpScriptOracle::maybeInlineCall(
 
   
   Zone* zone = jitCode->zone();
-  if (zone->needsMarkingBarrier()) {
+  if (zone->needsIncrementalBarrier()) {
     TraceWeakCacheIRStub(zone->barrierTracer(), stub, stub->stubInfo());
   }
 
