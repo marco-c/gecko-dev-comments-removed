@@ -44,10 +44,6 @@
   }
 }
 
-*|*[hidden] {
-  display: none !important;
-}
-
 body {
   cursor: default;
 }
@@ -173,6 +169,10 @@ aboutaddons-themes-mode {
       display: none;
     }
   }
+}
+
+aboutaddons-themes-pickers {
+  display: contents;
 }
 
 aboutaddons-themes-picker {

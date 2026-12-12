@@ -33,6 +33,7 @@ video {
 
 .centered {
   position: absolute;
+  /* logical properties don't work with the transform */
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
@@ -51,5 +52,6 @@ video {
 
 /* Keep the hidden attribute working even when custom display value was set. */
 [hidden] {
+  /* The base sheet's [hidden] rule doesn't reach this shadow root. */
   display: none !important;
 }
