@@ -428,6 +428,7 @@ class JujutsuRepository(Repository):
         dest_branch = self.branch
         if not dest_branch:
             
+            
             template = (
                 self._run_read_only(
                     "config", "get", "templates.git_push_bookmark", return_codes=[0, 1]
@@ -443,7 +444,6 @@ class JujutsuRepository(Repository):
                 "--template",
                 template,
             ).strip()
-            self._run("bookmark", "create", dest_branch, "--revision", self.HEAD_REVSET)
 
         return dest_branch
 
