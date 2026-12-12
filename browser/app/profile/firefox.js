@@ -3977,20 +3977,6 @@ pref("browser.ipProtection.everOpenedPanel", false);
 
 pref("browser.ipProtection.openedPanelSince160", false);
 
-
-
-
-
-#ifdef NIGHTLY_BUILD
-pref("browser.ipProtection.hasSeenFeature", true);
-#else
-pref("browser.ipProtection.hasSeenFeature", false);
-#endif
-
-
-
-pref("browser.ipProtection.l10nGateVersion", 0);
-
 pref("browser.ipProtection.features.siteExceptions", true);
 
 pref("browser.ipProtection.features.siteInclusions", true);
