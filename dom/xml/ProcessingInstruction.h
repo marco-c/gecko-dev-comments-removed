@@ -5,6 +5,8 @@
 #ifndef mozilla_dom_ProcessingInstruction_h
 #define mozilla_dom_ProcessingInstruction_h
 
+#include "mozilla/UniquePtr.h"
+#include "mozilla/dom/BindingDeclarations.h"
 #include "mozilla/dom/CharacterData.h"
 #include "nsAString.h"
 
@@ -17,6 +19,13 @@ namespace mozilla {
 class StyleSheet;
 
 namespace dom {
+
+
+
+struct ProcessingInstructionAttribute {
+  RefPtr<nsAtom> mName;
+  nsString mValue;
+};
 
 class ProcessingInstruction : public CharacterData {
  public:
@@ -53,11 +62,24 @@ class ProcessingInstruction : public CharacterData {
 
   
   void GetTarget(nsAString& aTarget) { aTarget = NodeName(); }
+  bool HasAttributes();
+  void GetAttributeNames(nsTArray<nsString>& aNames);
+  void GetAttribute(const nsAString& aName, nsAString& aValue);
+  void SetAttribute(const nsAString& aName, const nsAString& aValue,
+                    ErrorResult& aRv);
+  void RemoveAttribute(const nsAString& aName);
+  bool ToggleAttribute(const nsAString& aName, const Optional<bool>& aForce,
+                       ErrorResult& aRv);
+  bool HasAttribute(const nsAString& aName);
   
   
   StyleSheet* GetSheetForBindings() const;
 
   NS_IMPL_FROMNODE_HELPER(ProcessingInstruction, IsProcessingInstruction())
+
+  
+  
+  void UpdateAttributesFromData() { mAttributes = nullptr; }
 
  protected:
   virtual ~ProcessingInstruction();
@@ -79,13 +101,24 @@ class ProcessingInstruction : public CharacterData {
       uint32_t aLength, bool aNotify,
       MutationEffectOnScript aMutationEffectOnScript =
           MutationEffectOnScript::DropTrustWorthiness,
-      CharacterDataChangeInfo::Details* aDetails = nullptr) override;
+      CharacterDataChangeInfo::Details* aDetails = nullptr,
+      bool aPiAttributesAlreadyUpdated = false) override;
 
   JSObject* WrapNode(JSContext*, JS::Handle<JSObject*> aGivenProto) override;
 
  private:
+  
+  
+  nsTArray<ProcessingInstructionAttribute>& Attributes();
+  const ProcessingInstructionAttribute* FindAttribute(nsAtom* aName);
+
+  
+  void UpdateDataFromAttributes();
+
   void UpdatePatchMarkerRegistration();
   void UnregisterPatchMarker();
+
+  UniquePtr<nsTArray<ProcessingInstructionAttribute>> mAttributes;
 
   
   

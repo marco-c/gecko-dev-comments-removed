@@ -196,6 +196,7 @@ struct LifecycleCallbackArgs;
 class MessageBroadcaster;
 class NodeInfo;
 class OwningFileOrUSVStringOrFormData;
+struct ProcessingInstructionAttribute;
 class Selection;
 struct SetHTMLOptions;
 struct SetHTMLUnsafeOptions;
@@ -3030,9 +3031,24 @@ class nsContentUtils {
 
 
 
-  static bool GetProcessingInstructionAttribute(const nsString& aSource,
-                                                nsAtom* aName,
-                                                nsAString& aValue);
+
+  static bool ParseProcessingInstructionAttributes(
+      const nsString& aSource,
+      nsTArray<mozilla::dom::ProcessingInstructionAttribute>& aAttributes);
+
+  
+
+
+
+
+  static bool IsValidXMLName(const nsAString& aName);
+
+  
+
+
+
+
+  static bool IsValidXMLCharData(const nsAString& aData);
 
   
 
