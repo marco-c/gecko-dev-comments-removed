@@ -119,8 +119,11 @@ class ShadowRoot;
 class SVGUseElement;
 class Text;
 class TextOrElementOrDocument;
+class TrustedHTMLOrString;
 struct DOMPointInit;
 struct GetRootNodeOptions;
+struct SetHTMLOptions;
+struct SetHTMLUnsafeOptions;
 enum class AllowRangeCrossShadowBoundary : bool;  
 enum class CallerType : uint32_t;
 struct AriaNotificationOptions;
@@ -1885,23 +1888,6 @@ class nsINode : public mozilla::dom::EventTarget {
 
   
   
-  
-  using UnbindCallback = void (*)(nsISupports*, nsINode*);
-  
-  struct BoundObject {
-    nsCOMPtr<nsISupports> mObject;
-    UnbindCallback mDtor = nullptr;
-
-    BoundObject(nsISupports* aObject, UnbindCallback aDtor)
-        : mObject(aObject), mDtor(aDtor) {}
-
-    bool operator==(nsISupports* aOther) const {
-      return mObject.get() == aOther;
-    }
-  };
-
-  
-  
   class nsSlots {
    public:
     nsSlots();
@@ -1943,7 +1929,7 @@ class nsINode : public mozilla::dom::EventTarget {
     nsNodeWeakReference* MOZ_NON_OWNING_REF mWeakReference;
 
     
-    nsTArray<BoundObject> mBoundObjects;
+    nsTArray<nsCOMPtr<nsISupports>> mBoundObjects;
 
     
 
@@ -3016,18 +3002,10 @@ class nsINode : public mozilla::dom::EventTarget {
 
  public:
   
-  
-  void BindObject(nsISupports* aObject, UnbindCallback = nullptr);
+  void BindObject(nsISupports* aObject);
   
   
   void UnbindObject(nsISupports* aObject);
-
-  bool HasBoundObjectsWithUnbindCallback() const {
-    nsSlots* slots = GetExistingSlots();
-    return slots &&
-           std::any_of(slots->mBoundObjects.begin(), slots->mBoundObjects.end(),
-                       [](const auto& o) { return !!o.mDtor; });
-  }
 
   void GenerateXPath(nsAString& aResult);
 
@@ -3140,6 +3118,29 @@ class nsINode : public mozilla::dom::EventTarget {
                                 ErrorResult& aRv);
   MOZ_CAN_RUN_SCRIPT void ReplaceWith(
       const Sequence<OwningNodeOrString>& aNodes, ErrorResult& aRv);
+
+  void BeforeHTML(const nsAString& aHTML,
+                  const mozilla::dom::SetHTMLOptions& aOptions,
+                  ErrorResult& aRv);
+  void AfterHTML(const nsAString& aHTML,
+                 const mozilla::dom::SetHTMLOptions& aOptions,
+                 ErrorResult& aRv);
+  void ReplaceWithHTML(const nsAString& aHTML,
+                       const mozilla::dom::SetHTMLOptions& aOptions,
+                       ErrorResult& aRv);
+
+  MOZ_CAN_RUN_SCRIPT void BeforeHTMLUnsafe(
+      const mozilla::dom::TrustedHTMLOrString& aHTML,
+      const mozilla::dom::SetHTMLUnsafeOptions& aOptions,
+      nsIPrincipal* aSubjectPrincipal, ErrorResult& aRv);
+  MOZ_CAN_RUN_SCRIPT void AfterHTMLUnsafe(
+      const mozilla::dom::TrustedHTMLOrString& aHTML,
+      const mozilla::dom::SetHTMLUnsafeOptions& aOptions,
+      nsIPrincipal* aSubjectPrincipal, ErrorResult& aRv);
+  MOZ_CAN_RUN_SCRIPT void ReplaceWithHTMLUnsafe(
+      const mozilla::dom::TrustedHTMLOrString& aHTML,
+      const mozilla::dom::SetHTMLUnsafeOptions& aOptions,
+      nsIPrincipal* aSubjectPrincipal, ErrorResult& aRv);
   
 
 
