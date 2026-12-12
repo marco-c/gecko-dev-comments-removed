@@ -96,7 +96,6 @@
 - kind: perftest
   perftest_name:
       - service-worker
-      - startup-geckoview
 
 - kind: browsertime
   test_platform: &perf-platforms
@@ -138,3 +137,4 @@
 
 ### Startup tests
 - kind: startup-test
+  shipping_product: firefox
