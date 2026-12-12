@@ -5737,9 +5737,8 @@ class MacroAssembler : public MacroAssemblerSpecific {
   
   
   void storeOOBElement(Register object, Register index, Register elements,
-                       const ConstantOrRegister& value,
-                       Register maybeTemp, Label* failure,
-                       LiveRegisterSet volatileLiveRegs);
+                       const ConstantOrRegister& value, Register maybeTemp,
+                       Label* failure, LiveRegisterSet volatileLiveRegs);
 
   
   
