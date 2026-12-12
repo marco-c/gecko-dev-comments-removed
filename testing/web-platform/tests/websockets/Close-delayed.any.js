@@ -3,6 +3,7 @@
 
 
 
+
 var test = async_test("Create WebSocket - Close the Connection - close should not emit until handshake completes - Connection should be closed");
 
 var wsocket = new WebSocket(`${SCHEME_DOMAIN_PORT}/delayed-passive-close`);

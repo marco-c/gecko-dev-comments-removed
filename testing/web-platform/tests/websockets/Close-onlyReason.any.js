@@ -3,6 +3,7 @@
 
 
 
+
 var test = async_test("Create WebSocket - Close the Connection - close(only reason) - INVALID_ACCESS_ERR is thrown");
 
 var wsocket = CreateWebSocket(false, false);

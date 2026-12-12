@@ -3,6 +3,7 @@
 
 
 
+
 var test = async_test("Send data on a WebSocket - Connection should be closed");
 
 var data = "Message to send";

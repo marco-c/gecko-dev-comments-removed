@@ -3,6 +3,7 @@
 
 
 
+
 test(function() {
   var ws = new WebSocket(SCHEME_DOMAIN_PORT + "/" + __PATH,
     "echo", "Stray argument")

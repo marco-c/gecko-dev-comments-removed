@@ -3,6 +3,7 @@
 
 
 
+
 var test = async_test("Send unpaired surrogates on a WebSocket - Connection should be closed");
 
 var data = "\uD807";

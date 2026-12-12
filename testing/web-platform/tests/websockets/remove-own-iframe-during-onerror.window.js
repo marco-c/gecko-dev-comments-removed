@@ -4,6 +4,7 @@
 
 
 
+
 async_test(t => {
   window.wsurl = SCHEME_DOMAIN_PORT + '/does-not-exist';
   let wsframe;

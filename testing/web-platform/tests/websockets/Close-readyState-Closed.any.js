@@ -3,6 +3,7 @@
 
 
 
+
 var test = async_test("Create WebSocket - Close the Connection - readyState should be in CLOSED state and wasClean is TRUE - Connection should be closed");
 
 var wsocket = CreateWebSocket(false, false);

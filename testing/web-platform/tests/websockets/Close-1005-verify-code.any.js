@@ -3,6 +3,7 @@
 
 
 
+
 var test = async_test("Create WebSocket - Close the Connection - close() - return close code is 1005 - Connection should be closed");
 
 var wsocket = CreateWebSocket(false, false);

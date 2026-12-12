@@ -3,6 +3,7 @@
 
 
 
+
 var test = async_test("Create WebSocket - Pass a valid URL and array of protocol strings - Connection should be closed");
 
 var wsocket = CreateWebSocket(false, true);

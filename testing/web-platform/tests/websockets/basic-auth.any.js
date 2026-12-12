@@ -3,6 +3,7 @@
 
 
 
+
 async_test(t => {
   const url = __SCHEME + '://' + 'foo:bar@' + __SERVER__NAME + ':' + __PORT + '/basic_auth';
   const ws = new WebSocket(url);

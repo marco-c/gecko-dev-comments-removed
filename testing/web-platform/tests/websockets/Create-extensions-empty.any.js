@@ -4,6 +4,7 @@
 
 
 
+
 var test = async_test("Create WebSocket - wsocket.extensions should be set to '' after connection is established - Connection should be closed");
 
 var wsocket = new WebSocket(SCHEME_DOMAIN_PORT + "/handshake_no_extensions");

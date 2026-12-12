@@ -3,6 +3,7 @@
 
 
 
+
 var test = async_test("Create WebSocket - wsocket.binaryType should be set to 'blob' after connection is established - Connection should be closed");
 
 var wsocket = CreateWebSocket(false, false);

@@ -3,6 +3,7 @@
 
 
 
+
 var test = async_test("Create WebSocket - Close the Connection - close(reason with unpaired surrogates) - connection should get closed");
 
 var wsocket = CreateWebSocket(false, false);

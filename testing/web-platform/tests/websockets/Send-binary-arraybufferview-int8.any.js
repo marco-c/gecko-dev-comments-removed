@@ -3,6 +3,7 @@
 
 
 
+
 var test = async_test("Send binary data on a WebSocket - ArrayBufferView - Int8Array - Connection should be closed");
 
 var data = "";
