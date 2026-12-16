@@ -9986,6 +9986,15 @@ Database::AllocPBackgroundIDBDatabaseFileParent(const IPCBlob& aIPCBlob) {
     actor = new DatabaseFile(std::move(fileInfo));
   } else {
     
+
+    
+    
+    
+    
+    if (mFileManager->Invalidated()) {
+      return nullptr;
+    }
+
     fileInfo = mFileManager->CreateFileInfo();
     if (NS_WARN_IF(!fileInfo)) {
       return nullptr;
