@@ -77,6 +77,12 @@ class nsBaseAppShell : public nsIAppShell,
 
   virtual bool ProcessNextNativeEvent(bool mayWait) = 0;
 
+  
+
+
+
+  bool ProcessedGeckoEvents() const { return mProcessedGeckoEvents; }
+
   int32_t mSuspendNativeCount;
   uint32_t mEventloopNestingLevel;
 
