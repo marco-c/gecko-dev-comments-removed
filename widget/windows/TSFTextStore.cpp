@@ -3316,7 +3316,7 @@ IMENotificationRequests TSFTextStore::GetIMENotificationRequests() const {
   
   
   return {IMENotificationRequest::TextChange,
-          IMENotificationRequest::PositionChange,
+          IMENotificationRequest::LayoutChange,
           IMENotificationRequest::MouseEventOnChar,
           IMENotificationRequest::NotifyDuringInactive};
 }

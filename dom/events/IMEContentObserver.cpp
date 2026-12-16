@@ -1547,11 +1547,15 @@ void IMEContentObserver::MaybeNotifyIMEOfPositionChange(
   
   
   
+  
+  
+  
+  
   if (mIsHandlingQueryContentEvent &&
-      mSendingNotification == NOTIFY_IME_OF_POSITION_CHANGE) {
+      mSendingNotification == NOTIFY_IME_OF_CONTENT_CHANGE) {
     MOZ_LOG(sIMECOLog, LogLevel::Verbose,
             ("0x%p   MaybeNotifyIMEOfPositionChange(), ignored since caused by "
-             "ContentEventHandler during sending NOTIFY_IME_OF_POSITION_CHANGE",
+             "ContentEventHandler during sending NOTIFY_IME_OF_CONTENT_CHANGE",
              this));
     return;
   }
@@ -2187,11 +2191,11 @@ void IMEContentObserver::IMENotificationSender::SendSelectionChange() {
            "NOTIFY_IME_OF_SELECTION_CHANGE... newSelChangeData=%s",
            this, ToString(newSelChangeData).c_str()));
 
-  IMENotification notification(NOTIFY_IME_OF_SELECTION_CHANGE);
+  IMENotification notification(NOTIFY_IME_OF_CONTENT_CHANGE);
   notification.mSelectionChangeData = Some(observer->mSelectionData);
 
   MOZ_RELEASE_ASSERT(observer->mSendingNotification == NOTIFY_IME_OF_NOTHING);
-  observer->mSendingNotification = NOTIFY_IME_OF_SELECTION_CHANGE;
+  observer->mSendingNotification = NOTIFY_IME_OF_CONTENT_CHANGE;
   IMEStateManager::NotifyIME(notification, observer->mWidget);
   observer->mSendingNotification = NOTIFY_IME_OF_NOTHING;
 
@@ -2255,12 +2259,12 @@ void IMEContentObserver::IMENotificationSender::SendTextChange() {
            "mTextChangeData=%s }",
            this, ToString(observer->mTextChangeData).c_str()));
 
-  IMENotification notification(NOTIFY_IME_OF_TEXT_CHANGE);
+  IMENotification notification(NOTIFY_IME_OF_CONTENT_CHANGE);
   notification.mTextChangeData = Some(observer->mTextChangeData);
   observer->mTextChangeData.Clear();
 
   MOZ_RELEASE_ASSERT(observer->mSendingNotification == NOTIFY_IME_OF_NOTHING);
-  observer->mSendingNotification = NOTIFY_IME_OF_TEXT_CHANGE;
+  observer->mSendingNotification = NOTIFY_IME_OF_CONTENT_CHANGE;
   IMEStateManager::NotifyIME(notification, observer->mWidget);
   observer->mSendingNotification = NOTIFY_IME_OF_NOTHING;
 
@@ -2310,10 +2314,12 @@ void IMEContentObserver::IMENotificationSender::SendPositionChange() {
            "NOTIFY_IME_OF_POSITION_CHANGE...",
            this));
 
+  IMENotification notification(NOTIFY_IME_OF_CONTENT_CHANGE);
+  notification.mLayoutChanged = true;
+
   MOZ_RELEASE_ASSERT(observer->mSendingNotification == NOTIFY_IME_OF_NOTHING);
-  observer->mSendingNotification = NOTIFY_IME_OF_POSITION_CHANGE;
-  IMEStateManager::NotifyIME(IMENotification(NOTIFY_IME_OF_POSITION_CHANGE),
-                             observer->mWidget);
+  observer->mSendingNotification = NOTIFY_IME_OF_CONTENT_CHANGE;
+  IMEStateManager::NotifyIME(notification, observer->mWidget);
   observer->mSendingNotification = NOTIFY_IME_OF_NOTHING;
 
   MOZ_LOG(sIMECOLog, LogLevel::Debug,

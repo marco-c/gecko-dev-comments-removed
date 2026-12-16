@@ -215,9 +215,10 @@ namespace widget {
 
 
 
+
 enum class IMENotificationRequest : uint8_t {
   TextChange,
-  PositionChange,
+  LayoutChange,
   
   
   
@@ -241,7 +242,7 @@ namespace widget {
 
 using IMENotificationRequests = EnumSet<IMENotificationRequest>;
 inline constexpr const IMENotificationRequests AllIMENotificationRequests = {
-    IMENotificationRequest::TextChange, IMENotificationRequest::PositionChange,
+    IMENotificationRequest::TextChange, IMENotificationRequest::LayoutChange,
     IMENotificationRequest::MouseEventOnChar};
 
 
@@ -636,9 +637,9 @@ enum IMEMessage : int8_t {
   
   NOTIFY_IME_OF_BLUR,
   
-  NOTIFY_IME_OF_SELECTION_CHANGE,
   
-  NOTIFY_IME_OF_TEXT_CHANGE,
+  
+  NOTIFY_IME_OF_CONTENT_CHANGE,
   
   
   
@@ -651,8 +652,6 @@ enum IMEMessage : int8_t {
   
   
   NOTIFY_IME_OF_COMPOSITION_EVENT_HANDLED,
-  
-  NOTIFY_IME_OF_POSITION_CHANGE,
   
   NOTIFY_IME_OF_MOUSE_BUTTON_EVENT,
   
@@ -667,13 +666,36 @@ const char* ToChar(IMEMessage aIMEMessage);
 
 struct IMENotification final {
   IMENotification() = default;
-
   IMENotification(const IMENotification& aOther) = default;
+
+  IMENotification GetRequestedNotification(
+      const IMENotificationRequests& aRequests) const {
+    if (mMessage != NOTIFY_IME_OF_CONTENT_CHANGE) {
+      return *this;
+    }
+    const bool clearTextChange =
+        mTextChangeData.isSome() &&
+        !aRequests.contains(IMENotificationRequest::TextChange);
+    const bool clearLayoutChange =
+        mLayoutChanged &&
+        !aRequests.contains(IMENotificationRequest::LayoutChange);
+    IMENotification result(*this);
+    if (clearTextChange) {
+      result.mTextChangeData.reset();
+    }
+    if (clearLayoutChange) {
+      result.mLayoutChanged = false;
+    }
+    if (result.mTextChangeData.isNothing() &&
+        result.mSelectionChangeData.isNothing() && !result.mLayoutChanged) {
+      result.mMessage = NOTIFY_IME_OF_NOTHING;
+    }
+    return result;
+  }
+
   ~IMENotification() { Clear(); }
 
-  MOZ_IMPLICIT IMENotification(IMEMessage aMessage)
-      : mMessage(aMessage),
-        mLayoutChanged(aMessage == NOTIFY_IME_OF_POSITION_CHANGE) {}
+  MOZ_IMPLICIT IMENotification(IMEMessage aMessage) : mMessage(aMessage) {}
 
   IMENotification& operator=(const IMENotification& aOther) = default;
 
@@ -711,7 +733,6 @@ struct IMENotification final {
 
   IMEMessage mMessage = NOTIFY_IME_OF_NOTHING;
 
-  
   struct SelectionChangeData {
     
     uint32_t mOffset = UINT32_MAX;
@@ -948,11 +969,7 @@ struct IMENotification final {
 
   
   Maybe<SelectionChangeData> mSelectionChangeData;
-
-  
   Maybe<TextChangeData> mTextChangeData;
-
-  
   bool mLayoutChanged = false;
 
   
