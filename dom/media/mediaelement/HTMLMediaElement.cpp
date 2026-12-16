@@ -933,9 +933,8 @@ class HTMLMediaElement::MediaStreamRenderer {
     }
     mWatchManager.Unwatch(mFirstFrameVideoOutput->mFirstFrameRendered,
                           &MediaStreamRenderer::SetFirstFrameRendered);
-    mWatchManager.Unwatch(mFirstFrameVideoOutput->mAttachment,
-                          &MediaStreamRenderer::UpdateVideoTrackListeners);
-    mFirstFrameVideoOutput = nullptr;
+    
+    UpdateVideoTrackListeners();
   }
 
   void SetProgressingCurrentTime(bool aProgress) {
@@ -1184,6 +1183,14 @@ class HTMLMediaElement::MediaStreamRenderer {
   }
 
   void UpdateVideoTrackListeners() {
+    if (mFirstFrameVideoOutput && mFirstFrameVideoOutput->mFirstFrameRendered &&
+        mFirstFrameVideoOutput->mAttachment == VideoOutput::State::Detached) {
+      
+      
+      mWatchManager.Unwatch(mFirstFrameVideoOutput->mAttachment,
+                            &MediaStreamRenderer::UpdateVideoTrackListeners);
+      mFirstFrameVideoOutput = nullptr;
+    }
     if (mFirstFrameVideoOutput &&
         mFirstFrameVideoOutput->mAttachment == VideoOutput::State::Detached &&
         mVideoTrack.Ref()) {
@@ -1205,6 +1212,13 @@ class HTMLMediaElement::MediaStreamRenderer {
       mVideoOutput = nullptr;
     }
     if (mRendering && mVideoTrack.Ref() && !mVideoOutput) {
+      if (mFirstFrameVideoOutput && mFirstFrameVideoOutput->mAttachment ==
+                                        VideoOutput::State::Detaching) {
+        
+        
+        
+        return;
+      }
       
       
       MOZ_ASSERT_IF(
