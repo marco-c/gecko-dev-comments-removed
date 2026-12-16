@@ -33,6 +33,9 @@ class AndroidDecoderModule : public PlatformDecoderModule {
       const SupportDecoderParams& aParams,
       DecoderDoctorDiagnostics* aDiagnostics) const override;
 
+  RefPtr<QueryDecodeSupportPromise> QueryDecodeSupport(
+      const SupportDecoderParams& aParams) const override;
+
   
   static media::MediaCodecsSupported GetSupportedCodecs();
 

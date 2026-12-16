@@ -10,6 +10,10 @@
 #include "FFmpegUtils.h"
 #include "FFmpegVideoDecoder.h"
 #include "MP4Decoder.h"
+#if defined(MOZ_WIDGET_ANDROID) && defined(FFVPX_VERSION) && \
+    defined(MOZ_USE_HWDECODE)
+#  include "MediaCodecDecodeSupport.h"
+#endif
 #include "PlatformDecoderModule.h"
 #include "VPXDecoder.h"
 #include "VideoUtils.h"
@@ -314,6 +318,61 @@ class FFmpegDecoderModule : public PlatformDecoderModule {
                 PromiseFlatCString(mimeType).get());
     return supports;
   }
+
+#if defined(MOZ_WIDGET_ANDROID) && defined(FFVPX_VERSION) && \
+    defined(MOZ_USE_HWDECODE)
+  RefPtr<QueryDecodeSupportPromise> QueryDecodeSupport(
+      const SupportDecoderParams& aParams) const override {
+    
+    
+    
+    const auto* videoInfo = aParams.mConfig.GetAsVideoInfo();
+    if (!videoInfo || (!XRE_IsGPUProcess() && !XRE_IsRDDProcess())) {
+      return PlatformDecoderModule::QueryDecodeSupport(aParams);
+    }
+    media::DecodeSupportSet support = Supports(aParams, nullptr);
+    const bool isH264OrHEVC = MP4Decoder::IsH264(aParams.MimeType()) ||
+                              MP4Decoder::IsHEVC(aParams.MimeType());
+    if (StaticPrefs::media_ffvpx_hw_minimal() && !isH264OrHEVC) {
+      
+      
+      support -= media::DecodeSupport::HardwareDecode;
+      return QueryDecodeSupportPromise::CreateAndResolve(Some(support),
+                                                         __func__);
+    }
+    if (FFmpegVideoDecoder<V>::ShouldDecodeInGPUProcess()) {
+      
+      
+      if (!IsSWDecodingSupported(
+              FFmpegVideoDecoder<V>::GetCodecId(aParams.MimeType()), aParams)) {
+        return QueryDecodeSupportPromise::CreateAndResolve(
+            Some(media::DecodeSupportSet{}), __func__);
+      }
+      support -= media::DecodeSupport::HardwareDecode;
+    }
+    
+    
+    
+    const bool softwareUsesMediaCodec = XRE_IsGPUProcess() || isH264OrHEVC;
+    if (support.contains(media::DecodeSupport::HardwareDecode) ||
+        (softwareUsesMediaCodec && !support.isEmpty())) {
+      if (Maybe<media::DecodeSupportSet> platform =
+              media::QueryMediaCodecDecodeSupport(*videoInfo,
+                                                  aParams.mRate.mValue)) {
+        if (!platform->contains(media::DecodeSupport::HardwareDecode)) {
+          support -= media::DecodeSupport::HardwareDecode;
+        }
+        if (softwareUsesMediaCodec &&
+            !platform->contains(media::DecodeSupport::SoftwareDecode)) {
+          support -= media::DecodeSupport::SoftwareDecode;
+        }
+      }
+    }
+    
+    
+    return QueryDecodeSupportPromise::CreateAndResolve(Some(support), __func__);
+  }
+#endif
 
  protected:
   bool SupportsColorDepth(
