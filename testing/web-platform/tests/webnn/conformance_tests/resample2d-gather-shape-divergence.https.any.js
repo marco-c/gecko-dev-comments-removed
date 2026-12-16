@@ -39,7 +39,9 @@ promise_setup(async () => {
   mlContext = await navigator.ml.createContext(contextOptions);
 });
 
-promise_test(async () => {
+add_completion_callback(() => mlContext && mlContext.destroy());
+
+promise_test(async (t) => {
   const builder = new MLGraphBuilder(mlContext);
 
   
@@ -77,6 +79,7 @@ promise_test(async () => {
         
         builder.build({'resampled': resampled, 'gathered': gathered}),
       ]);
+  t.add_cleanup(() => mlGraph.destroy());
 
   
   
