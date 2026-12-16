@@ -87,9 +87,8 @@ enum JSExnType {
   JSEXN_WASMCOMPILEERROR,
   JSEXN_WASMLINKERROR,
   JSEXN_WASMRUNTIMEERROR,
-#ifdef ENABLE_WASM_JSPI
   JSEXN_WASMSUSPENDERROR,
-#endif
+  JSEXN_WASMCOMPONENTERROR,
   JSEXN_ERROR_LIMIT,
   
   JSEXN_WARN = JSEXN_ERROR_LIMIT,
@@ -209,8 +208,8 @@ class JSErrorNotes {
                  js::ErrorArgumentsType argumentsType, va_list ap);
 
  public:
-  JSErrorNotes();
-  ~JSErrorNotes();
+  JSErrorNotes() = default;
+  ~JSErrorNotes() = default;
 
   
   bool addNoteASCII(JSContext* cx, const char* filename, unsigned sourceId,
