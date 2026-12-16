@@ -189,7 +189,7 @@ static CSSIntRect CalcInitialExtent(const CSSIntRect& aScreen,
   
   const CSSIntPoint pos = {
       std::max(aScreen.X(), aScreen.XMost() - aSize.width - 100),
-      std::max(aScreen.Y(), aScreen.YMost() - aSize.height - 100 - 80)};
+      std::max(aScreen.Y(), aScreen.YMost() - aSize.height - 100 - 40)};
   return CSSIntRect(pos, aSize);
 }
 
