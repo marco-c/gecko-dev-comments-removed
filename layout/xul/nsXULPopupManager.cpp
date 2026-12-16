@@ -1234,10 +1234,6 @@ void nsXULPopupManager::ShowPopupCallback(Element* aPopup,
   RefPtr popup = &aPopupFrame->PopupElement();
   popup->PopupOpened(aSelectFirstItem);
 
-  if (isMenu) {
-    UpdateMenuItems(aPopup);
-  }
-
   
   
   CheckCaretDrawingState();
@@ -1800,6 +1796,11 @@ void nsXULPopupManager::BeginShowingPopup(const PendingPopup& aPendingPopup,
     }
   }
 
+  if (popupType == PopupType::Menu &&
+      status != nsEventStatus_eConsumeNoDefault) {
+    UpdateMenuItems(popup);
+  }
+
   popup->OwnerDoc()->FlushPendingNotifications(FlushType::Frames);
 
   
@@ -1816,17 +1817,11 @@ void nsXULPopupManager::BeginShowingPopup(const PendingPopup& aPendingPopup,
     popupFrame->ClearTriggerContent();
     return;
   }
+
   
-  
-  
-  if (popup->AttrValueIs(kNameSpaceID_None, nsGkAtoms::type, nsGkAtoms::arrow,
-                         eCaseMatters)) {
-    popupFrame->ShowWithPositionedEvent();
-    presShell->FrameNeedsReflow(popupFrame, IntrinsicDirty::FrameAndAncestors,
-                                NS_FRAME_HAS_DIRTY_CHILDREN);
-  } else {
-    ShowPopupCallback(popup, popupFrame, aIsContextMenu, aSelectFirstItem);
-  }
+  popupFrame->ShowWithPositionedEvent(aIsContextMenu, aSelectFirstItem);
+  presShell->FrameNeedsReflow(popupFrame, IntrinsicDirty::FrameAndAncestors,
+                              NS_FRAME_HAS_DIRTY_CHILDREN);
 }
 
 void nsXULPopupManager::FirePopupHidingEvent(Element* aPopup,
@@ -2249,7 +2244,6 @@ void nsXULPopupManager::UpdateMenuItems(Element* aPopup) {
   
   
   
-
   nsCOMPtr<Document> document = aPopup->GetUncomposedDoc();
   if (!document) {
     return;
@@ -2893,17 +2887,10 @@ nsXULPopupHidingEvent::Run() {
   return NS_OK;
 }
 
-bool nsXULPopupPositionedEvent::DispatchIfNeeded(Element* aPopup) {
-  
-  if (aPopup->AttrValueIs(kNameSpaceID_None, nsGkAtoms::type, nsGkAtoms::arrow,
-                          eCaseMatters)) {
-    nsCOMPtr<nsIRunnable> event =
-        MakeAndAddRef<nsXULPopupPositionedEvent>(aPopup);
-    aPopup->OwnerDoc()->Dispatch(event.forget());
-    return true;
-  }
-
-  return false;
+void nsXULPopupPositionedEvent::Dispatch(Element* aPopup) {
+  nsCOMPtr<nsIRunnable> event =
+      MakeAndAddRef<nsXULPopupPositionedEvent>(aPopup);
+  aPopup->OwnerDoc()->Dispatch(event.forget());
 }
 
 static void AlignmentPositionToString(nsMenuPopupFrame* aFrame,
@@ -2978,7 +2965,8 @@ nsXULPopupPositionedEvent::Run() {
     return NS_OK;
   }
 
-  popupFrame->WillDispatchPopupPositioned();
+  const nsMenuPopupFrame::PendingShowArgs showArgs =
+      popupFrame->WillDispatchPopupPositioned();
 
   
   
@@ -3016,7 +3004,8 @@ nsXULPopupPositionedEvent::Run() {
   
   popupFrame = do_QueryFrame(mPopup->GetPrimaryFrame());
   if (popupFrame && popupFrame->PopupState() == ePopupPositioning) {
-    pm->ShowPopupCallback(mPopup, popupFrame, false, false);
+    pm->ShowPopupCallback(mPopup, popupFrame, showArgs.mIsContextMenu,
+                          showArgs.mSelectFirstItem);
   }
 
   return NS_OK;

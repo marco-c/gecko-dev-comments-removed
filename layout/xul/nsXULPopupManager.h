@@ -325,8 +325,7 @@ class nsXULPopupPositionedEvent : public mozilla::Runnable {
   NS_IMETHOD Run() override;
 
   
-  
-  static bool DispatchIfNeeded(Element* aPopup);
+  static void Dispatch(Element* aPopup);
 
  private:
   const nsCOMPtr<Element> mPopup;

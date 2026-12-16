@@ -1798,9 +1798,9 @@ void nsMenuPopupFrame::PerformMove(const Rects& aRects) {
       (mPopupState == ePopupShown &&
        aRects.mAlignmentOffset != mAlignmentOffset)) {
     mUsedScreenRect = aRects.mUsedRect;
-    if (!HasAnyStateBits(NS_FRAME_FIRST_REFLOW) && !mPendingPositionedEvent) {
-      mPendingPositionedEvent =
-          nsXULPopupPositionedEvent::DispatchIfNeeded(mContent->AsElement());
+    if (!mPendingPositionedEvent) {
+      mPendingPositionedEvent = true;
+      nsXULPopupPositionedEvent::Dispatch(mContent->AsElement());
     }
   }
 

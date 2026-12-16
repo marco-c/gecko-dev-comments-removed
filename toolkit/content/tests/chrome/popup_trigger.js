@@ -1110,11 +1110,11 @@ var popupTests = [
     testname: "openPopup with object argument",
     events: ["popupshowing thepopup 0000", "popupshown thepopup"],
     autohide: "thepopup",
-    test(testname) {
+    test(_testname) {
       gMenuPopup.openPopup(gTrigger, { position: "before_start", x: 5, y: 7 });
-      checkOpen("trigger", testname);
     },
     result(testname) {
+      checkOpen("trigger", testname);
       var triggerrect = gTrigger.getBoundingClientRect();
       var popuprect = gMenuPopup.getBoundingClientRect();
       is(
@@ -1133,13 +1133,15 @@ var popupTests = [
     testname: "openPopup with object argument with event",
     events: ["popupshowing thepopup 1000", "popupshown thepopup"],
     autohide: "thepopup",
-    test(testname) {
+    test(_testname) {
       gMenuPopup.openPopup(gTrigger, {
         position: "after_start",
         x: 0,
         y: 0,
         triggerEvent: new MouseEvent("mousedown", { altKey: true }),
       });
+    },
+    result(testname) {
       checkOpen("trigger", testname);
     },
   },
@@ -1169,8 +1171,7 @@ var popupTests = [
   },
   {
     
-    
-    testname: "openPopup synchronous",
+    testname: "openPopup submenu",
     events: [
       "popupshowing thepopup",
       "popupshowing submenupopup",
@@ -1178,11 +1179,19 @@ var popupTests = [
       "DOMMenuItemActive submenu",
       "popupshown submenupopup",
     ],
-    test(testname) {
+    test() {
+      gMenuPopup.addEventListener(
+        "popupshown",
+        () => {
+          document
+            .getElementById("submenupopup")
+            .openPopup(gTrigger, "end_before", 0, 0, false, true);
+        },
+        { once: true }
+      );
       gMenuPopup.openPopup(gTrigger, "after_start", 0, 0, false, true);
-      document
-        .getElementById("submenupopup")
-        .openPopup(gTrigger, "end_before", 0, 0, false, true);
+    },
+    result(testname) {
       checkOpen("trigger", testname);
       checkOpen("submenu", testname);
     },
