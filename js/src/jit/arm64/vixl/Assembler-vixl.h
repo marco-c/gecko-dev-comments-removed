@@ -1702,6 +1702,35 @@ class Assembler : public MozBaseAssembler {
 
   
   
+  BufferOffset pacib1716() {
+    return Emit(PACIB1716);
+  }
+
+  
+  
+  BufferOffset autib1716() {
+    return Emit(AUTIB1716);
+  }
+
+  
+  
+  BufferOffset pacibsp() {
+    return Emit(PACIBSP);
+  }
+
+  
+  
+  BufferOffset autibsp() {
+    return Emit(AUTIBSP);
+  }
+
+  
+  BufferOffset xpaclri() {
+    return Emit(XPACLRI);
+  }
+
+  
+  
   void fmov(const VRegister& vd, double imm);
 
   
@@ -3936,6 +3965,13 @@ class Assembler : public MozBaseAssembler {
 
   size_t size() const {
     return SizeOfCodeGenerated();
+  }
+
+  
+  
+  
+  size_t readableSize() const {
+    return armbuffer_.sizeExcludingCurrentPool();
   }
 
   size_t SizeOfCodeGenerated() const {
