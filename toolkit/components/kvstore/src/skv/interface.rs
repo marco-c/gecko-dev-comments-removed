@@ -47,7 +47,7 @@ use xpcom::{
 use crate::{
     fs::WidePathBuf,
     skv::{
-        abort::AbortError,
+        abort::{AbortError, AbortSignal},
         coordinator::{Coordinator, CoordinatorClient, CoordinatorError},
         database::{Database, DatabaseError, GetOptions},
         importer::{
@@ -188,6 +188,62 @@ where
     }
 }
 
+
+
+struct OwnedClient {
+    
+    client: Mutex<Option<CoordinatorClient<'static>>>,
+    
+    
+    signal: AbortSignal,
+}
+
+impl OwnedClient {
+    fn new(client: CoordinatorClient<'static>) -> Self {
+        let signal = client.signal();
+        Self {
+            client: Mutex::new(Some(client)),
+            signal,
+        }
+    }
+
+    
+    fn get(&self) -> Result<CoordinatorClient<'static>, InterfaceError> {
+        self.client
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or(InterfaceError::Nsresult(nserror::NS_ERROR_ABORT))
+    }
+
+    fn signal(&self) -> AbortSignal {
+        self.signal.clone()
+    }
+
+    
+    
+    fn take(&self) -> Option<CoordinatorClient<'static>> {
+        self.client.lock().unwrap().take()
+    }
+}
+
+
+
+impl Drop for OwnedClient {
+    fn drop(&mut self) {
+        let Some(client) = self.client.get_mut().unwrap().take() else {
+            return;
+        };
+        if self.signal.is_aborted() {
+            return;
+        }
+        drop(dispatch("skv:OwnedClient:Drop", None, move || {
+            client.invalidate();
+            Ok(())
+        }));
+    }
+}
+
 #[xpcom(implement(nsIKeyValueService), atomic)]
 pub struct KeyValueService {
     client: CoordinatorClient<'static>,
@@ -309,7 +365,7 @@ impl KeyValueService {
 
 #[xpcom(implement(nsIKeyValueDatabase), atomic)]
 pub struct KeyValueDatabase {
-    client: CoordinatorClient<'static>,
+    client: OwnedClient,
     path: StorePath,
     name: String,
     queue: RefPtr<nsISerialEventTarget>,
@@ -321,6 +377,7 @@ impl KeyValueDatabase {
         path: StorePath,
         name: String,
     ) -> Result<RefPtr<Self>, InterfaceError> {
+        let client = OwnedClient::new(client);
         let queue = moz_task::create_background_task_queue(c"KeyValueDatabase")?;
         Ok(Self::allocate(InitKeyValueDatabase {
             client,
@@ -330,6 +387,9 @@ impl KeyValueDatabase {
         }))
     }
 
+    
+    
+    
     fn request<T, F>(
         &self,
         name: &'static str,
@@ -339,11 +399,16 @@ impl KeyValueDatabase {
         T: Send + 'static,
         F: FnOnce() -> Result<T, InterfaceError> + Send + 'static,
     {
-        dispatch(name, Some(self.queue.coerce()), work)
+        let owner = RefPtr::new(self);
+        let request = dispatch(name, Some(self.queue.coerce()), work);
+        async move {
+            let _owner = owner;
+            request.await
+        }
     }
 
     fn store(&self) -> Result<Arc<Store>, InterfaceError> {
-        Ok(self.client.store_for_path(self.path.clone())?)
+        Ok(self.client.get()?.store_for_path(self.path.clone())?)
     }
 
     xpcom_method!(
@@ -816,15 +881,22 @@ impl KeyValueDatabase {
         )
     );
     fn close(&self, callback: &nsIKeyValueVoidCallback) -> Result<(), Infallible> {
-        let client = self.client.clone();
-        let request = moz_task::spawn_blocking("skv:KeyValueDatabase:Close:Request", async move {
-            client.invalidate()
+        let client = self.client.take();
+        let request = dispatch("skv:KeyValueDatabase:Close:Request", None, move || {
+            if let Some(client) = client {
+                client.invalidate();
+            }
+            Ok(())
         });
 
         let callback = RefPtr::new(callback);
         moz_task::spawn_local("skv:KeyValueDatabase:Close:Response", async move {
-            request.await;
-            unsafe { callback.Resolve() };
+            match request.await {
+                Ok(()) => unsafe { callback.Resolve() },
+                Err(err) => unsafe {
+                    callback.Reject(&raw const *nsCString::from(err.to_string()))
+                },
+            };
         })
         .detach();
 
@@ -971,7 +1043,7 @@ impl KeyValueServiceShutdownBlocker {
 
 #[xpcom(implement(nsIKeyValueImporter), atomic)]
 pub struct RkvSafeModeKeyValueImporter {
-    client: CoordinatorClient<'static>,
+    client: OwnedClient,
     specs: AtomicRefCell<Vec<RefPtr<KeyValueImportSourceSpec>>>,
 }
 
@@ -980,7 +1052,7 @@ impl RkvSafeModeKeyValueImporter {
 
     pub fn new(client: CoordinatorClient<'static>, dir: WidePathBuf) -> RefPtr<Self> {
         Self::allocate(InitRkvSafeModeKeyValueImporter {
-            client,
+            client: OwnedClient::new(client),
             
             specs: vec![KeyValueImportSourceSpec::new(dir)].into(),
         })
@@ -1026,14 +1098,14 @@ impl RkvSafeModeKeyValueImporter {
         )
     );
     fn import(&self, callback: &nsIKeyValueVoidCallback) -> Result<(), Infallible> {
-        let client = self.client.clone();
+        let client = self.client.get();
         let specs = self.specs.borrow().clone();
         let request = dispatch(
             "skv:RkvSafeModeKeyValueImporter:Import:Request",
             None,
             move || {
                 let path = store_path_from_wide(&specs[0].dir)?;
-                let store = client.store_for_path(path)?;
+                let store = client?.store_for_path(path)?;
                 let _legacy_files = RKV_FILES.lock().unwrap();
                 
                 
@@ -1071,10 +1143,12 @@ impl RkvSafeModeKeyValueImporter {
         );
 
         let signal = self.client.signal();
+        let owner = RefPtr::new(self);
         let callback = RefPtr::new(callback);
         moz_task::spawn_local(
             "skv:RkvSafeModeKeyValueImporter:Import:Response",
             async move {
+                let _owner = owner;
                 match signal.aborting(request).await {
                     Ok(()) => unsafe { callback.Resolve() },
                     Err(InterfaceError::Abort(_)) => unsafe {
