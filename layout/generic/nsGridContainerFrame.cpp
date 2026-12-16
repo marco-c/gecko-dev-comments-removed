@@ -8613,7 +8613,8 @@ nscoord nsGridContainerFrame::ReflowRowsInFragmentainer(
     
     
     
-    aFragmentainer.mIsTopOfPage = isRowTopOfPage && !rowCanGrow;
+    
+    aFragmentainer.mIsTopOfPage = didGrowRow || (isRowTopOfPage && !rowCanGrow);
     nsReflowStatus childStatus;
     
     nscoord bSize =
@@ -8631,58 +8632,44 @@ nscoord nsGridContainerFrame::ReflowRowsInFragmentainer(
       MOZ_ASSERT(
           !child->GetPrevInFlow(),
           "continuations should never report InlineBreak::Before status");
-      MOZ_ASSERT(!aFragmentainer.mIsTopOfPage,
-                 "got IsInlineBreakBefore() at top of page");
-      if (!didGrowRow) {
-        if (rowCanGrow) {
-          
-          aGridRI.mRows.ResizeRow(row, maxRowSize);
-          if (aGridRI.mSharedGridData) {
-            aGridRI.mSharedGridData->mRows.ResizeRow(row, maxRowSize);
-          }
-          didGrowRow = true;
-          aEndRow = row + 1;  
-          i = -1;             
-          isRowTopOfPage = isStartRowTopOfPage;
-          overflowIncompleteItems.Clear();
-          incompleteItems.Clear();
-          nscoord bEndRow =
-              aGridRI.mRows.GridLineEdge(aEndRow, GridLineSide::BeforeGridGap);
-          aFragmentainer.mToFragmentainerEnd = bEndRow;
-          if (aFragmentainer.mIsAutoBSize) {
-            aBSize =
-                ClampToCSSMaxBSize(bEndRow, aGridRI.mReflowInput, &aStatus);
-          } else if (aStatus.IsIncomplete()) {
-            aBSize = aGridRI.mReflowInput->ApplyMinMaxBSize(
-                aGridRI.mReflowInput->ComputedBSize());
-            aBSize = std::min(bEndRow, aBSize);
-          }
-          continue;
-        }
-
-        if (!isRowTopOfPage) {
-          
-          aEndRow = row;
-          aBSize =
-              aGridRI.mRows.GridLineEdge(aEndRow, GridLineSide::BeforeGridGap);
-          i = -1;  
-          isRowTopOfPage = isStartRowTopOfPage;
-          overflowIncompleteItems.Clear();
-          incompleteItems.Clear();
-          aStatus.SetIncomplete();
-          continue;
-        }
-        NS_ERROR("got InlineBreak::Before at top-of-page");
-        childStatus.Reset();
-      } else {
+      MOZ_RELEASE_ASSERT(!aFragmentainer.mIsTopOfPage,
+                         "got IsInlineBreakBefore() at top of page");
+      MOZ_ASSERT(!didGrowRow);
+      if (rowCanGrow) {
         
-        
-        childStatus.Reset();
-        if (child->GetNextInFlow()) {
-          
-          childStatus.SetIncomplete();
-        }  
+        aGridRI.mRows.ResizeRow(row, maxRowSize);
+        if (aGridRI.mSharedGridData) {
+          aGridRI.mSharedGridData->mRows.ResizeRow(row, maxRowSize);
+        }
+        didGrowRow = true;
+        aEndRow = row + 1;  
+        i = -1;             
+        isRowTopOfPage = isStartRowTopOfPage;
+        overflowIncompleteItems.Clear();
+        incompleteItems.Clear();
+        nscoord bEndRow =
+            aGridRI.mRows.GridLineEdge(aEndRow, GridLineSide::BeforeGridGap);
+        aFragmentainer.mToFragmentainerEnd = bEndRow;
+        if (aFragmentainer.mIsAutoBSize) {
+          aBSize = ClampToCSSMaxBSize(bEndRow, aGridRI.mReflowInput, &aStatus);
+        } else if (aStatus.IsIncomplete()) {
+          aBSize = aGridRI.mReflowInput->ApplyMinMaxBSize(
+              aGridRI.mReflowInput->ComputedBSize());
+          aBSize = std::min(bEndRow, aBSize);
+        }
+        continue;
       }
+
+      MOZ_ASSERT(!isRowTopOfPage);
+      
+      aEndRow = row;
+      aBSize = aGridRI.mRows.GridLineEdge(aEndRow, GridLineSide::BeforeGridGap);
+      i = -1;  
+      isRowTopOfPage = isStartRowTopOfPage;
+      overflowIncompleteItems.Clear();
+      incompleteItems.Clear();
+      aStatus.SetIncomplete();
+      continue;
     } else if (childStatus.IsInlineBreakAfter()) {
       MOZ_ASSERT_UNREACHABLE("unexpected child reflow status");
     }
