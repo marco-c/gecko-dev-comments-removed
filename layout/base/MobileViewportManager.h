@@ -38,7 +38,7 @@ class MobileViewportManager final : public nsIDOMEventListener,
 
 
 
-  enum class ManagerType { VisualAndMetaViewport, VisualViewportOnly };
+  enum class ManagerType { VisualAndLayoutViewport, VisualViewportOnly };
 
   explicit MobileViewportManager(mozilla::MVMContext* aContext,
                                  ManagerType aType);
