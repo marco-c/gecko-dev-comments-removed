@@ -465,45 +465,6 @@ bool Trace::GetStoredPosition(int reg, int* cp_offset) const {
   return false;
 }
 
-
-
-class DynamicBitSet : public ZoneObject {
- public:
-  V8_EXPORT_PRIVATE bool Get(unsigned value) const {
-    if (value < kFirstLimit) {
-      return (first_ & (1 << value)) != 0;
-    } else if (remaining_ == nullptr) {
-      return false;
-    } else {
-      return remaining_->Contains(value);
-    }
-  }
-
-  bool IsEmpty() const {
-    return first_ == 0 && (remaining_ == nullptr || remaining_->is_empty());
-  }
-
-  
-  void Set(unsigned value, Zone* zone) {
-    if (value < kFirstLimit) {
-      first_ |= (1 << value);
-    } else {
-      if (remaining_ == nullptr) {
-        remaining_ = zone->New<ZoneList<unsigned>>(1, zone);
-      }
-      if (remaining_->is_empty() || !remaining_->Contains(value)) {
-        remaining_->Add(value, zone);
-      }
-    }
-  }
-
- private:
-  static constexpr unsigned kFirstLimit = 32;
-
-  uint32_t first_ = 0;
-  ZoneList<unsigned>* remaining_ = nullptr;
-};
-
 void Trace::add_action(ActionNode* new_action) {
   DCHECK(action_ == nullptr);  
   action_ = new_action;
@@ -517,31 +478,14 @@ void Trace::add_action(ActionNode* new_action) {
   }
 }
 
-int Trace::FindAffectedRegisters(DynamicBitSet* affected_registers,
-                                 Zone* zone) {
-  int max_register = Compiler::kNoRegister;
-  for (auto trace : *this) {
-    if (ActionNode* action = trace->action_) {
-      int to = action->register_to();
-      for (int i = action->register_from(); i <= to; i++) {
-        affected_registers->Set(i, zone);
-      }
-      if (to > max_register) max_register = to;
-    }
-  }
-  return max_register;
-}
-
 void Trace::RestoreAffectedRegisters(RegExpMacroAssembler* assembler,
-                                     int max_register,
-                                     const DynamicBitSet& registers_to_pop,
-                                     const DynamicBitSet& registers_to_clear) {
-  for (int reg = max_register; reg >= 0; reg--) {
-    if (registers_to_pop.Get(reg)) {
+                                     const RegisterFlushInfos& infos) {
+  for (int reg = static_cast<int>(infos.size()) - 1; reg >= 0; reg--) {
+    if (infos[reg].undo_action == RESTORE) {
       assembler->PopRegister(reg);
-    } else if (registers_to_clear.Get(reg)) {
+    } else if (infos[reg].undo_action == CLEAR) {
       int clear_to = reg;
-      while (reg > 0 && registers_to_clear.Get(reg - 1)) {
+      while (reg > 0 && infos[reg - 1].undo_action == CLEAR) {
         reg--;
       }
       assembler->ClearRegisters(reg, clear_to);
@@ -552,17 +496,22 @@ void Trace::RestoreAffectedRegisters(RegExpMacroAssembler* assembler,
 
 
 
-void Trace::ScanDeferredActions(Trace* top, int reg, RegisterFlushInfo* info) {
+
+void Trace::ScanDeferredActions(RegisterFlushInfos* infos) const {
+  DCHECK(infos->empty());
   
   
   
 
   
   
-  for (auto trace : *top) {
+  for (auto trace : *this) {
     ActionNode* action = trace->action_;
     if (!action) continue;
-    if (action->Mentions(reg)) {
+    const int to = action->register_to();
+    if (to >= static_cast<int>(infos->size())) infos->resize(to + 1);
+    for (int reg = action->register_from(); reg <= to; reg++) {
+      RegisterFlushInfo* info = &(*infos)[reg];
       switch (action->action_type()) {
         case ActionNode::SET_REGISTER_FOR_LOOP: {
           if (!info->absolute) {
@@ -633,19 +582,12 @@ void Trace::ScanDeferredActions(Trace* top, int reg, RegisterFlushInfo* info) {
 }
 
 void Trace::PerformDeferredActions(RegExpMacroAssembler* assembler,
-                                   int max_register,
-                                   const DynamicBitSet& affected_registers,
-                                   DynamicBitSet* registers_to_pop,
-                                   DynamicBitSet* registers_to_clear,
-                                   Zone* zone) {
+                                   const RegisterFlushInfos& infos) {
   
   int pushes = 0;
 
-  for (int reg = 0; reg <= max_register; reg++) {
-    if (!affected_registers.Get(reg)) continue;
-
-    RegisterFlushInfo info;
-    ScanDeferredActions(this, reg, &info);
+  for (int reg = 0; reg < static_cast<int>(infos.size()); reg++) {
+    const RegisterFlushInfo& info = infos[reg];
 
     
     if (info.undo_action == RESTORE) {
@@ -659,9 +601,6 @@ void Trace::PerformDeferredActions(RegExpMacroAssembler* assembler,
       }
 
       assembler->PushRegister(reg, stack_check);
-      registers_to_pop->Set(reg, zone);
-    } else if (info.undo_action == CLEAR) {
-      registers_to_clear->Set(reg, zone);
     }
     
     
@@ -770,9 +709,6 @@ EmitResult Trace::Flush(Compiler* compiler, Node* successor,
   }
 
   
-  DynamicBitSet affected_registers;
-
-  
   
   
   
@@ -828,8 +764,9 @@ EmitResult Trace::Flush(Compiler* compiler, Node* successor,
     assembler->PushCurrentPosition();
   }
 
-  int max_register =
-      FindAffectedRegisters(&affected_registers, compiler->zone());
+  
+  RegisterFlushInfos infos;
+  ScanDeferredActions(&infos);
 
   
   
@@ -838,23 +775,13 @@ EmitResult Trace::Flush(Compiler* compiler, Node* successor,
   bool skip_undo_frame = false;
   if (drain_useless_loop != nullptr &&
       drain_useless_loop->KeepRecursing(compiler)) {
-    skip_undo_frame = true;
-    for (int reg = 0; reg <= max_register; ++reg) {
-      if (!affected_registers.Get(reg)) continue;
-      RegisterFlushInfo info;
-      ScanDeferredActions(this, reg, &info);
-      if (info.undo_action != IGNORE) {
-        skip_undo_frame = false;
-        break;
-      }
-    }
+    skip_undo_frame = std::all_of(infos.begin(), infos.end(),
+                                  [](const RegisterFlushInfo& info) {
+                                    return info.undo_action == IGNORE;
+                                  });
   }
 
-  DynamicBitSet registers_to_pop;
-  DynamicBitSet registers_to_clear;
-  PerformDeferredActions(assembler, max_register, affected_registers,
-                         &registers_to_pop, &registers_to_clear,
-                         compiler->zone());
+  PerformDeferredActions(assembler, infos);
   if (update_current_position) assembler->AdvanceCurrentPosition(cp_offset_);
 
   if (mode == kFlushSuccess) {
@@ -868,8 +795,6 @@ EmitResult Trace::Flush(Compiler* compiler, Node* successor,
     
     
     
-    DCHECK(registers_to_pop.IsEmpty());
-    DCHECK(registers_to_clear.IsEmpty());
     Trace new_state;
     new_state.set_backtrack(backtrack());
     
@@ -897,8 +822,7 @@ EmitResult Trace::Flush(Compiler* compiler, Node* successor,
 
   
   assembler->BindJumpTarget(&undo);
-  RestoreAffectedRegisters(assembler, max_register, registers_to_pop,
-                           registers_to_clear);
+  RestoreAffectedRegisters(assembler, infos);
   if (backtrack() == nullptr) {
     assembler->Backtrack();
   } else {
@@ -1424,7 +1348,18 @@ void EmitClassRanges(Compiler* compiler, RegExpMacroAssembler* macro_assembler,
 
   
   
-  if (one_byte) CharacterRange::ClampToOneByte(ranges);
+  if (one_byte) {
+    CharacterRange::ClampToOneByte(ranges);
+  } else {
+    
+    
+    
+    
+    while (!ranges->is_empty() &&
+           ranges->last().from() > String::kMaxUtf16CodeUnitU) {
+      ranges->RemoveLast();
+    }
+  }
 
   const int ranges_length = ranges->length();
   if (ranges_length == 0) {
@@ -3967,10 +3902,10 @@ int BoyerMooreLookahead::GetSkipTable(
   const int kDontSkipArrayEntry = 1;
 
   std::memset(boolean_skip_table->begin(), kSkipArrayEntry,
-              boolean_skip_table->ulength().value());
+              boolean_skip_table->length().value());
   const bool fill_nibble_table = !nibble_table.is_null();
   if (fill_nibble_table) {
-    std::memset(nibble_table->begin(), 0, nibble_table->ulength().value());
+    std::memset(nibble_table->begin(), 0, nibble_table->length().value());
   }
 
   for (int i = max_lookahead; i >= min_lookahead; i--) {
@@ -4964,10 +4899,10 @@ bool BuildBitTableForClassPrefix(ClassRanges* cr, bool one_byte,
     nibble_table =
         factory->NewByteArray(kSize / kBitsPerByte, AllocationType::kOld);
   }
-  std::memset(table->begin(), 0, table->ulength().value());
+  std::memset(table->begin(), 0, table->length().value());
   const bool fill_nibble = !nibble_table.is_null();
   if (fill_nibble) {
-    std::memset(nibble_table->begin(), 0, nibble_table->ulength().value());
+    std::memset(nibble_table->begin(), 0, nibble_table->length().value());
   }
 
   for (auto& r : *ranges) {

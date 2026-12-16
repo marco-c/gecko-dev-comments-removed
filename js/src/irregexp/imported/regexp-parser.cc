@@ -1020,6 +1020,10 @@ Tree* ParserImpl<CharT, mode>::ParsePattern() {
   Tree* result = ParseDisjunction(CHECK_FAILED);
   PatchNamedBackReferences(CHECK_FAILED);
   DCHECK(!has_more());
+  
+  
+  SBXCHECK_IMPLIES(is_scanned_for_captures_,
+                   capture_count_ == captures_started_);
   if constexpr (mode == ParseMode::kBuildAST) {
     
     

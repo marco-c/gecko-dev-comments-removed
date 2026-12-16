@@ -16,6 +16,7 @@ class RegExpData;
 class IrRegExpData;
 class AtomRegExpData;
 class RegExpMatchInfo;
+class SlicedString;
 class TrustedFixedArray;
 
 namespace regexp {
@@ -124,7 +125,7 @@ class RegExp final : public AllStatic {
   
   
   V8_EXPORT_PRIVATE V8_WARN_UNUSED_RESULT static MaybeDirectHandle<Object>
-  Exec_Single(Isolate* isolate, DirectHandle<JSRegExp> regexp,
+  Exec_Single(Isolate* isolate, DirectHandle<RegExpData> data,
               DirectHandle<String> subject, int index,
               DirectHandle<RegExpMatchInfo> last_match_info);
 
@@ -305,14 +306,21 @@ class ResultsCache final : public AllStatic {
 
 
 
+
+
+
+
 class ResultsCache_MatchGlobalAtom final : public AllStatic {
  public:
   static void TryInsert(Isolate* isolate, Tagged<String> subject,
                         Tagged<String> pattern, uint32_t number_of_matches,
                         int last_match_index);
+  
+  
   static bool TryGet(Isolate* isolate, Tagged<String> subject,
                      Tagged<String> pattern, uint32_t* number_of_matches_out,
-                     int* last_match_index_out);
+                     int* last_match_index_out,
+                     Tagged<SlicedString>* cached_subject_out);
   static void Clear(Heap* heap);
 
  private:
