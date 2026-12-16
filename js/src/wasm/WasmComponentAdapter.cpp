@@ -141,11 +141,9 @@ static bool IsSupportedAdapterType(const ComponentType& type) {
 
 
 [[nodiscard]] static bool CheckSupportedAdapterFuncType(
-    JSContext* cx, const ComponentFuncType& funcType,
-    const FlattenedFuncType& flattenedFuncType) {
-  bool supported = !flattenedFuncType.paramsInMemory &&
-                   (funcType.resultType.isNothing() ||
-                    IsSupportedAdapterType(*funcType.resultType));
+    JSContext* cx, const ComponentFuncType& funcType) {
+  bool supported = funcType.resultType.isNothing() ||
+                   IsSupportedAdapterType(*funcType.resultType);
   for (const ComponentType& type : funcType.paramTypes) {
     supported = supported && IsSupportedAdapterType(type);
   }
@@ -153,6 +151,27 @@ static bool IsSupportedAdapterType(const ComponentType& type) {
     JS_ReportErrorASCII(cx, "component function type is not supported yet");
     return false;
   }
+  return true;
+}
+
+
+
+[[nodiscard]] static bool GetParamsTupleIfInMemory(
+    const ComponentFuncType& funcType,
+    const FlattenedFuncType& flattenedFuncType,
+    mozilla::Maybe<ComponentType>* tuple) {
+  if (!flattenedFuncType.paramsInMemory) {
+    return true;
+  }
+  
+  
+  ComponentTypeVector types;
+  ComponentType tupleType;
+  if (!types.appendAll(funcType.paramTypes) ||
+      !ComponentType::tuple(std::move(types), &tupleType)) {
+    return false;
+  }
+  tuple->emplace(std::move(tupleType));
   return true;
 }
 
@@ -1326,6 +1345,12 @@ bool LiftLowerBuilder::importCanonOpts(
 
 
 
+
+
+
+
+
+
 bool LiftLowerBuilder::emitLiftAdapter(
     const ComponentLiftedFuncDesc& liftedFunc, uint32_t calleeIndex,
     mozilla::Maybe<uint32_t> postReturnFuncIndex) {
@@ -1340,18 +1365,52 @@ bool LiftLowerBuilder::emitLiftAdapter(
   mozilla::Span<const ValType> coreParams = coreFuncType.args();
 
   
-  
-  LocalRange coreArgs = addLocalSpan(coreParams);
-  for (uint32_t componentParamIndex = 0;
-       componentParamIndex < componentParams.Length(); componentParamIndex++) {
-    ValTypeRange coreParamRange =
-        flattenedFuncType.paramsToFlatParams[componentParamIndex];
-    if (!emitToComponentValue(
-            componentParams[componentParamIndex], Local(componentParamIndex),
-            ValueLoc::flat(LocalRange(coreArgs.start + coreParamRange.start,
-                                      coreParamRange.size())),
-            false)) {
+  mozilla::Maybe<ComponentType> paramTuple;
+  if (!GetParamsTupleIfInMemory(funcType, flattenedFuncType, &paramTuple)) {
+    return false;
+  }
+
+  LocalRange coreArgs;
+  if (paramTuple) {
+    
+    
+    Local size = addLocal(ValType::I32);
+    Local ptr = addLocal(ValType::I32);
+    ValueLocVector paramLocs;
+    if (!GetFieldLocs(paramTuple->asTuple(), ValueLoc::memory(ptr, 0),
+                      &paramLocs)) {
       return false;
+    }
+    coreArgs = LocalRange(ptr.index, 1);
+    i32Const(int32_t(CanonElemSize(*paramTuple)));
+    localSet(size);
+    emitAllocate(int32_t(CanonAlignment(*paramTuple)), size, ptr);
+    emitCheckPointer(*paramTuple, ptr);
+    for (uint32_t componentParamIndex = 0;
+         componentParamIndex < componentParams.Length();
+         componentParamIndex++) {
+      if (!emitToComponentValue(
+              componentParams[componentParamIndex], Local(componentParamIndex),
+              paramLocs[componentParamIndex], false)) {
+        return false;
+      }
+    }
+  } else {
+    
+    
+    coreArgs = addLocalSpan(coreParams);
+    for (uint32_t componentParamIndex = 0;
+         componentParamIndex < componentParams.Length();
+         componentParamIndex++) {
+      ValTypeRange coreParamRange =
+          flattenedFuncType.paramsToFlatParams[componentParamIndex];
+      if (!emitToComponentValue(
+              componentParams[componentParamIndex], Local(componentParamIndex),
+              ValueLoc::flat(LocalRange(coreArgs.start + coreParamRange.start,
+                                        coreParamRange.size())),
+              false)) {
+        return false;
+      }
     }
   }
 
@@ -1503,6 +1562,10 @@ bool LiftLowerBuilder::emitToJSValueResultUnwrapped(const ComponentType& type,
 
 
 
+
+
+
+
 bool LiftLowerBuilder::emitLowerAdapter(
     const ComponentFuncType& funcType,
     const ComponentLoweredFuncDesc& loweredFunc, uint32_t hostIndex) {
@@ -1510,6 +1573,25 @@ bool LiftLowerBuilder::emitLowerAdapter(
   const FlattenedFuncType& flattenedFuncType =
       loweredFunc.coreFlattenedFuncType;
   const FuncType& coreFuncType = flattenedFuncType.coreFuncTypeDef->funcType();
+
+  
+  mozilla::Maybe<ComponentType> paramTuple;
+  if (!GetParamsTupleIfInMemory(funcType, flattenedFuncType, &paramTuple)) {
+    return false;
+  }
+
+  
+  
+  uint32_t nextCoreParam = 0;
+  ValueLocVector paramLocs;
+  if (paramTuple) {
+    Local ptr(nextCoreParam++);
+    if (!GetFieldLocs(paramTuple->asTuple(), ValueLoc::memory(ptr, 0),
+                      &paramLocs)) {
+      return false;
+    }
+    emitCheckPointer(*paramTuple, ptr);
+  }
 
   
   
@@ -1520,7 +1602,6 @@ bool LiftLowerBuilder::emitLowerAdapter(
 
   
   
-  uint32_t nextCoreParam = 0;
   for (uint32_t componentParamIndex = 0;
        componentParamIndex < funcType.paramTypes.length();
        componentParamIndex++) {
@@ -1528,16 +1609,21 @@ bool LiftLowerBuilder::emitLowerAdapter(
         funcType.paramTypes[componentParamIndex];
 
     
-    ValTypeRange coreParamRange =
-        flattenedFuncType.paramsToFlatParams[componentParamIndex];
-    LocalRange flat(nextCoreParam, coreParamRange.size());
-    nextCoreParam += coreParamRange.size();
+    LocalRange flat;
+    if (!paramTuple) {
+      ValTypeRange coreParamRange =
+          flattenedFuncType.paramsToFlatParams[componentParamIndex];
+      flat = LocalRange(nextCoreParam, coreParamRange.size());
+      nextCoreParam += coreParamRange.size();
+    }
 
     
     Local jsParam = addExternRefLocal();
     jsParams.infallibleAppend(jsParam);
-    if (!emitToJSValue(componentParamType, ValueLoc::flat(flat),
-                       false)) {
+    if (!emitToJSValue(
+            componentParamType,
+            paramTuple ? paramLocs[componentParamIndex] : ValueLoc::flat(flat),
+            false)) {
       return false;
     }
     localSet(jsParam);
@@ -2874,8 +2960,7 @@ bool wasm::CreateLiftedFunction(
     const ComponentCanonOptValues& opts, Handle<JSAtom*> name,
     MutableHandleFunction result) {
   const ComponentFuncType& funcType = liftedFunc.funcTypeDef().asFunc();
-  if (!CheckSupportedAdapterFuncType(cx, funcType,
-                                     liftedFunc.coreFlattenedFuncType())) {
+  if (!CheckSupportedAdapterFuncType(cx, funcType)) {
     return false;
   }
 
@@ -2922,8 +3007,7 @@ bool wasm::CreateLoweredFunction(
     const ComponentFuncType& funcType,
     const ComponentLoweredFuncDesc& loweredFunc, HandleObject hostCallable,
     const ComponentCanonOptValues& opts, MutableHandleFunction result) {
-  if (!CheckSupportedAdapterFuncType(cx, funcType,
-                                     loweredFunc.coreFlattenedFuncType)) {
+  if (!CheckSupportedAdapterFuncType(cx, funcType)) {
     return false;
   }
 

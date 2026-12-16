@@ -51,6 +51,9 @@ namespace wasm {
 
 
 
+
+
+
 struct MOZ_STACK_CLASS ComponentCanonOptValues {
   ComponentStringEncoding stringEncoding = ComponentStringEncoding::UTF8;
   Rooted<WasmMemoryObject*> memory;
