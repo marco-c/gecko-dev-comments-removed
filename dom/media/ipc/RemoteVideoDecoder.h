@@ -3,6 +3,8 @@
 
 #ifndef include_dom_media_ipc_RemoteVideoDecoderChild_h
 #define include_dom_media_ipc_RemoteVideoDecoderChild_h
+#include <map>
+
 #include "RemoteDecoderChild.h"
 #include "RemoteDecoderParent.h"
 #include "RemoteMediaManagerChild.h"
@@ -43,8 +45,17 @@ class RemoteVideoDecoderChild : public RemoteDecoderChild {
 
   MediaResult ProcessOutput(DecodedOutputIPDL&& aDecodedData) override;
 
+ protected:
+  void OnDecode(const nsTArray<RefPtr<MediaRawData>>& aSamples) override;
+  void OnFlush() override;
+
  private:
   RefPtr<mozilla::layers::BufferRecycleBin> mBufferRecycleBin;
+  
+  
+  
+  
+  std::map<int64_t, gfx::IntSize> mDisplaySizes MOZ_GUARDED_BY(mManagerThread);
 };
 
 class RemoteVideoDecoderParent final : public RemoteDecoderParent {
@@ -58,6 +69,15 @@ class RemoteVideoDecoderParent final : public RemoteDecoderParent {
                            Maybe<TrackingId> aTrackingId,
                            RemoteCDMParent* aCDM);
 
+  using TextureFactoryIdentifierPromise =
+      MozPromise<Maybe<layers::TextureFactoryIdentifier>, nsresult,
+                  true>;
+  
+  
+  
+  
+  static RefPtr<TextureFactoryIdentifierPromise> GetTextureFactoryIdentifier();
+
  protected:
   void ActorDestroy(ActorDestroyReason aWhy) override;
 
@@ -69,7 +89,6 @@ class RemoteVideoDecoderParent final : public RemoteDecoderParent {
   MediaResult AdjustDecodeError(const MediaResult& aError) override;
 
  private:
-  void RequestTextureFactoryIdentifier(ConstructResolver&& aResolver);
   void CreateDecoder(const Maybe<layers::TextureFactoryIdentifier>& aIdentifier,
                      ConstructResolver&& aResolver);
 
@@ -81,10 +100,7 @@ class RemoteVideoDecoderParent final : public RemoteDecoderParent {
   const VideoInfo mVideoInfo;
   const float mFramerate;
   RefPtr<KnowsCompositorVideo> mKnowsCompositor;
-  MozPromiseRequestHolder<GenericNonExclusivePromise> mVideoBridgeRequest;
-  MozPromiseRequestHolder<
-      layers::VideoBridgeChild::GetTextureFactoryIdentifierPromise>
-      mIdentifierRequest;
+  MozPromiseRequestHolder<TextureFactoryIdentifierPromise> mIdentifierRequest;
 };
 
 }  
