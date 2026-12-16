@@ -805,6 +805,19 @@ class MOZ_STACK_CLASS StatefulMicroTask {
 
 
 
+static WebTaskSchedulingState* SchedulingStateFromHostDefinedData(
+    JSObject* aOptionalHostDefinedData) {
+  if (!aOptionalHostDefinedData) {
+    return nullptr;
+  }
+
+  MOZ_ASSERT(JS::GetClass(aOptionalHostDefinedData) == &sSchedulingStateClass);
+  return static_cast<WebTaskSchedulingState*>(
+      JS::GetObjectISupports<nsISupports>(aOptionalHostDefinedData));
+}
+
+
+
 
 void ExtractIncumbentAndSchedulingState(
     JS::Handle<JSObject*> aIncumbentGlobalObj,
@@ -817,13 +830,8 @@ void ExtractIncumbentAndSchedulingState(
   if (aIncumbentGlobalObj) {
     
     aIncumbentGlobal = xpc::NativeGlobal(aIncumbentGlobalObj);
-
-    if (aOptionalHostDefinedData) {
-      MOZ_ASSERT(JS::GetClass(aOptionalHostDefinedData) ==
-                 &sSchedulingStateClass);
-      aSchedulingState = static_cast<WebTaskSchedulingState*>(
-          JS::GetObjectISupports<nsISupports>(aOptionalHostDefinedData));
-    }
+    aSchedulingState =
+        SchedulingStateFromHostDefinedData(aOptionalHostDefinedData);
   }
 }
 
@@ -1095,21 +1103,18 @@ void RunJSMicroTask(JSContext* aCx, CycleCollectedJSContext* aCCJS,
         break;
       }
 
-      nsIGlobalObject* peekedIncumbentGlobal = nullptr;
-      WebTaskSchedulingState* peekedSchedulingState = nullptr;
-      ExtractIncumbentAndSchedulingState(
-          peekedIncumbentGlobalObj, peekedOptionalHostDefinedData,
-          peekedIncumbentGlobal, peekedSchedulingState);
-
       
-      if (peekedIncumbentGlobal != incumbentGlobal) {
+      if (peekedIncumbentGlobalObj != incumbentGlobalObj) {
         break;
       }
+
+      WebTaskSchedulingState* peekedSchedulingState =
+          SchedulingStateFromHostDefinedData(peekedOptionalHostDefinedData);
 
       
       
       nsIGlobalObject* peekedGlobal = GetCheckedGlobalObject(
-          peekedCallbackGlobal, isMainThread, peekedIncumbentGlobal);
+          peekedCallbackGlobal, isMainThread, incumbentGlobal);
       if (!peekedGlobal || peekedGlobal != globalObject) {
         break;
       }
