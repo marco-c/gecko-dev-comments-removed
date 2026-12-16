@@ -113,6 +113,53 @@ function liftRemoteControl(roots) {
 
 
 
+function slotTextNodes(slot) {
+  return slot
+    .assignedNodes({ flatten: true })
+    .filter(n => n.nodeType == Node.TEXT_NODE && parentOf(n) == slot);
+}
+
+
+
+
+
+
+
+
+function isVisible(el) {
+  if (el.localName == "slot" && !el.getBoundingClientRect().width) {
+    
+    
+    const win = el.ownerDocument.defaultView;
+    if (
+      win.getComputedStyle(el).visibility != "visible" ||
+      !isVisible(parentOf(el))
+    ) {
+      return false;
+    }
+    const range = el.ownerDocument.createRange();
+    return slotTextNodes(el).some(n => {
+      range.selectNodeContents(n);
+      const r = range.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+  }
+  const r = el.getBoundingClientRect();
+  return (
+    r.width > 0 &&
+    r.height > 0 &&
+    (!el.checkVisibility ||
+      el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+  );
+}
+
+
+
+
+
+
+
+
 
 
 function textOf(el, cs) {
@@ -143,8 +190,14 @@ function textOf(el, cs) {
   ) {
     return el.value ? { text: el.value, color: cs.webkitTextFillColor } : null;
   }
-  const text = [...el.childNodes]
-    .filter(n => n.nodeType == 3)
+  if (el.shadowRoot) {
+    return null;
+  }
+  const text = (
+    el.localName == "slot"
+      ? slotTextNodes(el)
+      : [...el.childNodes].filter(n => n.nodeType == Node.TEXT_NODE)
+  )
     .map(n => n.textContent)
     .join("")
     .trim();

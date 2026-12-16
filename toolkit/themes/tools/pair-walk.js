@@ -261,16 +261,6 @@ function nameOf(surface) {
   return surface.canvas ? "(canvas)" : describe(surface.el);
 }
 
-function visible(el) {
-  const r = el.getBoundingClientRect();
-  return (
-    r.width > 0 &&
-    r.height > 0 &&
-    (!el.checkVisibility ||
-      el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
-  );
-}
-
 
 
 
@@ -526,7 +516,7 @@ async function walkState(ctx, state) {
     };
     const skipped = new Set();
     for (const el of walk(subject)) {
-      if (visible(el)) {
+      if (isVisible(el)) {
         checkElement(ctx, entry, el, skipped);
       }
     }
