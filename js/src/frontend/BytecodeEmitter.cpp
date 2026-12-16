@@ -11172,7 +11172,7 @@ bool BytecodeEmitter::emitPrivateMethodInitializer(
   return true;
 }
 
-const MemberInitializers& BytecodeEmitter::findMemberInitializersForCall()
+const MemberInitializers& BytecodeEmitter::findConstructorMemberInitializers()
     const {
   for (const auto* current = this; current; current = current->parent) {
     if (current->sc->isFunctionBox()) {
@@ -11335,7 +11335,7 @@ bool BytecodeEmitter::emitInlinedFieldValue(const InlinedField& field) {
 bool BytecodeEmitter::emitInitializeInstanceMembers(
     bool isDerivedClassConstructor) {
   const MemberInitializers& memberInitializers =
-      findMemberInitializersForCall();
+      findConstructorMemberInitializers();
   MOZ_ASSERT(memberInitializers.valid);
 
   if (memberInitializers.hasPrivateBrand) {
