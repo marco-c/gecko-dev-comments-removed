@@ -29,6 +29,9 @@ const PAIRS = {
   Highlight: { text: ["HighlightText"], border: ["HighlightText"] },
   AccentColor: { text: ["AccentColorText"], border: ["AccentColorText"] },
   Mark: { text: ["MarkText"], border: ["MarkText"] },
+  
+  SelectedItemText: { text: ["SelectedItem"], border: ["SelectedItem"] },
+  ButtonText: { text: ["ButtonFace"], border: ["ButtonFace"] },
 };
 
 const FOREGROUNDS = [
@@ -40,6 +43,7 @@ const FOREGROUNDS = [
 const SYSTEM_COLORS = new Set(
   Object.entries(PAIRS).flatMap(([bg, p]) => [bg, ...p.text, ...p.border])
 );
+
 
 
 
@@ -309,7 +313,15 @@ function* walk(el) {
 function foregroundsOf(ctx, el) {
   const cs = ctx.win.getComputedStyle(el);
   const checks = [];
-  const authored = ctx.forcedColorsActive ? authoredBorders(ctx.win, el) : null;
+  const borderSides = SIDES.filter(
+    side =>
+      parseFloat(cs.getPropertyValue(`border-${side}-width`)) > 0 &&
+      !["none", "hidden"].includes(cs.getPropertyValue(`border-${side}-style`))
+  );
+  const authored =
+    ctx.forcedColorsActive && borderSides.length
+      ? authoredBorders(ctx.win, el)
+      : null;
   const text = textOf(el, cs);
   if (text) {
     checks.push({
@@ -320,28 +332,27 @@ function foregroundsOf(ctx, el) {
   }
   const svg = el.namespaceURI == SVG_NS;
   
+  
   const image =
     el.localName == "img" ||
-    cs.backgroundImage != "none" ||
-    cs.listStyleImage != "none";
-  if ((svg || image) && parseColor(ctx, cs.fill)) {
+    el.localName == "image" ||
+    cs.backgroundImage != "none";
+  const fill = parseColor(ctx, cs.fill);
+  
+  const initialFill = fill?.rgb == "0,0,0" && !ctx.blackIsSystem;
+  if ((svg || image) && fill && !initialFill) {
     checks.push({ prop: "fill", value: cs.fill, kind: "text" });
   }
   if (svg && parseColor(ctx, cs.stroke)) {
     checks.push({ prop: "stroke", value: cs.stroke, kind: "text" });
   }
-  for (const side of SIDES) {
-    if (
-      parseFloat(cs.getPropertyValue(`border-${side}-width`)) > 0 &&
-      !["none", "hidden"].includes(cs.getPropertyValue(`border-${side}-style`))
-    ) {
-      checks.push({
-        prop: `border-${side}-color`,
-        value: cs.getPropertyValue(`border-${side}-color`),
-        kind: "border",
-        authored: authored && authored[side],
-      });
-    }
+  for (const side of borderSides) {
+    checks.push({
+      prop: `border-${side}-color`,
+      value: cs.getPropertyValue(`border-${side}-color`),
+      kind: "border",
+      authored: authored && authored[side],
+    });
   }
   if (cs.outlineStyle != "none" && parseFloat(cs.outlineWidth) > 0) {
     checks.push({
@@ -387,20 +398,6 @@ function judgeForeground(ctx, entry, el, surface, foreground, halfPair) {
     }
     return;
   }
-  const was = authored && parseColor(ctx, authored);
-  if (kind == "border" && was && was.a == 0) {
-    entry.findings.push({
-      element: describe(el),
-      prop,
-      value,
-      authored,
-      problem:
-        "transparent as authored, painted under forced colors (a spacer border reverts to the element color)",
-      surface: nameOf(surface),
-      surfaceKeywords: keywordsFor(ctx, surface.rgb),
-    });
-    return;
-  }
   if (kind == "border" && p.a == 1 && p.rgb == surface.rgb) {
     entry.invisibleBorders.push({
       element: describe(el),
@@ -414,10 +411,26 @@ function judgeForeground(ctx, entry, el, surface, foreground, halfPair) {
   if (p.a == 1 && allowed.rgbs.has(p.rgb)) {
     return;
   }
+  
+  if (
+    !ctx.forcedColors &&
+    p.a == 1 &&
+    ((p.rgb == ctx.sys.AccentColor && p.rgb != surface.rgb) ||
+      !Object.values(ctx.sys).includes(p.rgb))
+  ) {
+    return;
+  }
+  const was = authored && parseColor(ctx, authored);
+  const spacer = kind == "border" && was && was.a == 0;
   entry.findings.push({
     element: describe(el),
     prop,
     value,
+    ...(spacer && {
+      authored,
+      problem:
+        "transparent as authored, painted under forced colors (a spacer border reverts to the element color)",
+    }),
     equals: Object.keys(ctx.sys).filter(n => ctx.sys[n] == p.rgb && p.a == 1),
     surface: nameOf(surface),
     surfaceKeywords: allowed.kws,
@@ -559,6 +572,7 @@ async function pairWalk(win, { selectors, states, surfaceSelector }) {
     surfaceEl: null,
     subject: null,
     sys: null,
+    blackIsSystem: false,
     forcedColors: out.regime.forcedColors,
     forcedColorsActive: out.regime.forcedColorsActive,
   };
@@ -590,6 +604,7 @@ async function pairWalk(win, { selectors, states, surfaceSelector }) {
       ctx.subject = subject;
       ctx.surfaceEl = standInSurface(ctx.surfaces, subject);
       ctx.sys = sysColors(ctx, subject);
+      ctx.blackIsSystem = Object.values(ctx.sys).includes("0,0,0");
       for (const state of states) {
         out.subjects.push(await walkState(ctx, state));
       }
