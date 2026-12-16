@@ -106,6 +106,10 @@ int32_t ComponentJSObjectSet(Instance* instance, void* objectRef, void* nameRef,
 
 
 
+void* ComponentNewVariantJSObject(Instance* instance, void* kindRef,
+                                  void* valueRef, int32_t hasValue);
+
+
 
 
 
