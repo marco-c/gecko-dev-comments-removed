@@ -117,6 +117,18 @@ bool ContentTriggeredURILoadIsAllowed(nsIURI* aURI,
       {ValidatePrincipalOptions::AllowNotLoadedOrigin});
 }
 
+nsCString AboutModuleOrSchemeForCrash(nsIURI* aURI) {
+  nsCString result;
+  if (aURI->SchemeIs("about")) {
+    (void)NS_GetAboutModuleName(aURI, result);
+    result.InsertLiteral("about:", 0);
+  } else {
+    aURI->GetScheme(result);
+    result.AppendLiteral(":");
+  }
+  return result;
+}
+
 }  
 
 nsDocShellLoadState::nsDocShellLoadState(nsIURI* aURI)
@@ -256,17 +268,9 @@ nsDocShellLoadState::nsDocShellLoadState(
     const RemoteType& effectiveRemoteType = GetEffectiveTriggeringRemoteType();
     if (!effectiveRemoteType.IsNotRemote() &&
         !ContentTriggeredURILoadIsAllowed(mURI, effectiveRemoteType)) {
-      nsAutoCString aboutModuleOrScheme;
-      if (mURI->SchemeIs("about")) {
-        (void)NS_GetAboutModuleName(mURI, aboutModuleOrScheme);
-        aboutModuleOrScheme.InsertLiteral("about:", 0);
-      } else {
-        mURI->GetScheme(aboutModuleOrScheme);
-        aboutModuleOrScheme.AppendLiteral(":");
-      }
       aActor->FatalError(
           nsPrintfCString("Illegal load attempt of %s URL from %s",
-                          aboutModuleOrScheme.get(),
+                          AboutModuleOrSchemeForCrash(mURI).get(),
                           effectiveRemoteType.StringifyKind().get())
               .get());
       return;
@@ -1425,8 +1429,7 @@ void nsDocShellLoadState::CalculateLoadURIFlags() {
 }
 
 nsLoadFlags nsDocShellLoadState::CalculateChannelLoadFlags(
-    BrowsingContext* aBrowsingContext, bool aUriModified,
-    Maybe<bool> aIsEmbeddingBlockedError) {
+    BrowsingContext* aBrowsingContext, bool aUriModified) {
   MOZ_ASSERT(aBrowsingContext);
 
   nsLoadFlags loadFlags = aBrowsingContext->GetDefaultLoadFlags();
@@ -1439,15 +1442,9 @@ nsLoadFlags nsDocShellLoadState::CalculateChannelLoadFlags(
   const uint32_t loadType = LoadType();
 
   
-  MOZ_ASSERT_IF(loadType == LOAD_ERROR_PAGE, aIsEmbeddingBlockedError.isSome());
-
-  if (loadType == LOAD_ERROR_PAGE) {
-    
-    
-    
-    if (!*aIsEmbeddingBlockedError) {
-      loadFlags |= nsIChannel::LOAD_BACKGROUND;
-    }
+  
+  if (loadType == LOAD_ERROR_PAGE && aBrowsingContext->IsTop()) {
+    loadFlags |= nsIChannel::LOAD_BACKGROUND;
   }
 
   

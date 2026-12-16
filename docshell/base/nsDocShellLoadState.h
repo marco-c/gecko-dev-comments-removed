@@ -47,7 +47,10 @@ namespace mozilla::dom {
 bool ContentTriggeredURILoadIsAllowed(
     nsIURI* aURI, const mozilla::dom::RemoteType& aEffectiveRemoteType);
 
-}
+
+nsCString AboutModuleOrSchemeForCrash(nsIURI* aURI);
+
+}  
 
 
 
@@ -444,11 +447,8 @@ class nsDocShellLoadState final {
   void CalculateLoadURIFlags();
 
   
-  
-  
   nsLoadFlags CalculateChannelLoadFlags(
-      mozilla::dom::BrowsingContext* aBrowsingContext, bool aUriModified,
-      mozilla::Maybe<bool> aIsEmbeddingBlockedError);
+      mozilla::dom::BrowsingContext* aBrowsingContext, bool aUriModified);
 
   mozilla::dom::DocShellLoadStateInit Serialize(
       mozilla::ipc::IProtocol* aActor);
