@@ -315,6 +315,16 @@ add_task(async function testRecentlyClosedRestoreAllTabs() {
     "Restore all menu item is not hidden"
   );
 
+  const restoringPromise = Promise.all(
+    closedTabInClosedWindowUrls.map(url =>
+      BrowserTestUtils.waitForEvent(
+        gBrowser.tabContainer,
+        "SSTabRestoring",
+        false,
+        event => event.target.linkedBrowser.currentURI.spec == url
+      )
+    )
+  );
   
   EventUtils.sendMouseEvent({ type: "click" }, restoreAllItem, window);
 
@@ -357,6 +367,9 @@ add_task(async function testRecentlyClosedRestoreAllTabs() {
       `Closed tab group in closed window tab #${index} has correct URL`
     );
   });
+  
+  
+  await restoringPromise;
   closedTabInClosedWindowUrls.forEach(expectedUrl => {
     ok(
       gBrowser.tabs.some(
