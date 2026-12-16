@@ -174,10 +174,12 @@ class WebExtensionDescriptorActor extends Actor {
     
     
     
+    const { webProgress } = this._browser;
     const onLocationChanged = new Promise(resolve => {
       const listener = {
         onLocationChange: () => {
-          this._browser.webProgress.removeProgressListener(listener);
+          webProgress.removeProgressListener(listener);
+          this._fallbackDocumentListener = null;
           resolve();
         },
         QueryInterface: ChromeUtils.generateQI([
@@ -186,7 +188,11 @@ class WebExtensionDescriptorActor extends Actor {
         ]),
       };
 
-      this._browser.webProgress.addProgressListener(
+      
+      
+      
+      this._fallbackDocumentListener = { webProgress, listener };
+      webProgress.addProgressListener(
         listener,
         Ci.nsIWebProgress.NOTIFY_LOCATION
       );
@@ -307,6 +313,11 @@ class WebExtensionDescriptorActor extends Actor {
     }
 
     if (this._browser) {
+      if (this._fallbackDocumentListener) {
+        const { webProgress, listener } = this._fallbackDocumentListener;
+        webProgress.removeProgressListener(listener);
+        this._fallbackDocumentListener = null;
+      }
       lazy.ExtensionParent.DebugUtils.releaseExtensionProcessBrowser(this);
       this._browser = null;
     }
