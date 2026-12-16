@@ -797,6 +797,10 @@ nsIFrame* nsInlineFrame::PullOneFrame(nsPresContext* aPresContext,
 
     if (frame) {
       
+      if (frame->GetParent() != nextInFlow) {
+        frame->SetParent(nextInFlow);
+      }
+      
       
       
       if (irs.mLineContainer && irs.mLineContainer->GetNextContinuation()) {
