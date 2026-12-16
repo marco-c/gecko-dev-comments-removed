@@ -117,19 +117,6 @@ static MOZ_ALWAYS_INLINE void PodCopy(T* aDst, const T* aSrc, size_t aNElem) {
     return;
   }
 
-
-
-
-
-#if defined(XP_LINUX)
-  if (aNElem < 128) {
-    for (const T* srcend = aSrc + aNElem; aSrc < srcend; aSrc++, aDst++) {
-      *aDst = *aSrc;
-    }
-    return;
-  }
-#endif
-
   memcpy(aDst, aSrc, aNElem * sizeof(T));
 #if defined(__GNUC__) && !defined(__clang__)
 #  pragma GCC diagnostic pop
