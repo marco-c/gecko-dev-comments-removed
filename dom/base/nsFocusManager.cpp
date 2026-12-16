@@ -1685,9 +1685,8 @@ void LogWarningFullscreenWindowRaise(Element* aElement) {
 
   
   nsAutoString localizedMsg;
-  nsTArray<nsString> params;
-  nsresult rv = nsContentUtils::FormatLocalizedString(
-      PropertiesFile::DOM_PROPERTIES, "FullscreenExitWindowFocus", params,
+  nsresult rv = nsContentUtils::FormatFluentString(
+      FluentResourceFile::DOM, "dom-fullscreen-exit-window-focus"_ns, {},
       localizedMsg);
 
   NS_ENSURE_SUCCESS_VOID(rv);
@@ -4661,6 +4660,20 @@ static Maybe<nsresult> MaybeDelegateToRemoteFrame(nsIContent* aContent,
   return Nothing();
 }
 
+static nsIContent* GetNextContentInTopLevelScope(nsIContent* aStartContent,
+                                                 bool aForward) {
+  MOZ_ASSERT(aStartContent);
+  MOZ_ASSERT(!FindScopeOwner(aStartContent));
+
+  nsIContent* resultContent =
+      aForward ? aStartContent->GetNextNode() : aStartContent->GetPrevNode();
+  while (resultContent && FindScopeOwner(resultContent)) {
+    resultContent =
+        aForward ? resultContent->GetNextNode() : resultContent->GetPrevNode();
+  }
+  return resultContent;
+}
+
 nsresult nsFocusManager::GetNextTabbableContent(
     PresShell* aPresShell, nsIContent* aRootContent,
     nsIContent* aOriginalStartContent, nsIContent* aStartContent, bool aForward,
@@ -4739,22 +4752,22 @@ nsresult nsFocusManager::GetNextTabbableContent(
       }
 
       
-      iterStartContent = aForward ? iterStartContent->GetNextNode()
-                                  : iterStartContent->GetPrevNode();
+      
+      iterStartContent =
+          GetNextContentInTopLevelScope(iterStartContent, aForward);
       if (!iterStartContent) {
         break;
       }
 
-      frame = nsLayoutUtils::GetPrimaryOrAreaImageFrame(iterStartContent);
       
-      if (!frame && IsScopeOwner(iterStartContent)) {
+      if (IsScopeOwner(iterStartContent)) {
         int32_t tabIndex = ScopeOwnerTabIndexValue(iterStartContent);
         if (tabIndex >= 0 &&
             (aIgnoreTabIndex || aCurrentTabIndex == tabIndex)) {
           nsIContent* contentToFocus = GetNextTabbableContentInScope(
               iterStartContent, iterStartContent, aOriginalStartContent,
               aForward, aForward ? 1 : 0, aIgnoreTabIndex,
-              aForDocumentNavigation, aNavigateByKey, true ,
+              aForDocumentNavigation, aNavigateByKey, false ,
               aReachedToEndForDocumentNavigation);
           if (contentToFocus) {
             if (auto rv = MaybeDelegateToRemoteFrame(contentToFocus,
@@ -4767,6 +4780,8 @@ nsresult nsFocusManager::GetNextTabbableContent(
           }
         }
       }
+
+      frame = nsLayoutUtils::GetPrimaryOrAreaImageFrame(iterStartContent);
       
       
       getNextFrame = false;

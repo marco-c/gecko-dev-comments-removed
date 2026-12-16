@@ -17402,13 +17402,13 @@ static bool HasFullscreenSubDocument(Document& aDoc) {
 
 const char* Document::GetFullscreenError(CallerType aCallerType) {
   if (!StaticPrefs::full_screen_api_enabled()) {
-    return "FullscreenDeniedDisabled";
+    return "dom-fullscreen-denied-disabled";
   }
 
   BrowsingContext* bc = GetBrowsingContext();
   
   if (!bc || bc->Top()->GetIsDocumentPiP()) {
-    return "FullscreenDeniedPiP";
+    return "dom-fullscreen-denied-pip";
   }
 
   if (aCallerType == CallerType::System) {
@@ -17418,17 +17418,17 @@ const char* Document::GetFullscreenError(CallerType aCallerType) {
   }
 
   if (!IsVisible()) {
-    return "FullscreenDeniedHidden";
+    return "dom-fullscreen-denied-hidden";
   }
 
   if (!PermissionsPolicyUtils::IsFeatureAllowed(this, u"fullscreen"_ns)) {
-    return "FullscreenDeniedPermissionsPolicy";
+    return "dom-fullscreen-denied-permissions-policy";
   }
 
   
   
   if (!bc->FullscreenAllowed()) {
-    return "FullscreenDeniedContainerNotAllowed";
+    return "dom-fullscreen-denied-container-not-allowed";
   }
 
   return nullptr;
@@ -17491,19 +17491,19 @@ Document::ElementReadyCheckResult Document::FullscreenElementReadyCheck(
                : ElementReadyCheckResult::eKeyboardLockOnly;
   }
   if (!elem->IsInComposedDoc()) {
-    aRequest.Reject("FullscreenDeniedNotInDocument");
+    aRequest.Reject("dom-fullscreen-denied-not-in-document");
     return ElementReadyCheckResult::eErrorPromiseRejected;
   }
   if (elem->IsPopoverOpen()) {
-    aRequest.Reject("FullscreenDeniedPopoverOpen");
+    aRequest.Reject("dom-fullscreen-denied-popover-open");
     return ElementReadyCheckResult::eErrorPromiseRejected;
   }
   if (elem->OwnerDoc() != this) {
-    aRequest.Reject("FullscreenDeniedMovedDocument");
+    aRequest.Reject("dom-fullscreen-denied-moved-document");
     return ElementReadyCheckResult::eErrorPromiseRejected;
   }
   if (!GetWindow()) {
-    aRequest.Reject("FullscreenDeniedLostWindow");
+    aRequest.Reject("dom-fullscreen-denied-lost-window");
     return ElementReadyCheckResult::eErrorPromiseRejected;
   }
   if (const char* msg = GetFullscreenError(aRequest.mCallerType)) {
@@ -17511,15 +17511,15 @@ Document::ElementReadyCheckResult Document::FullscreenElementReadyCheck(
     return ElementReadyCheckResult::eErrorPromiseRejected;
   }
   if (HasFullscreenSubDocument(*this)) {
-    aRequest.Reject("FullscreenDeniedSubDocFullScreen");
+    aRequest.Reject("dom-fullscreen-denied-subdocument-fullscreen");
     return ElementReadyCheckResult::eErrorPromiseRejected;
   }
   if (elem->IsHTMLElement(nsGkAtoms::dialog)) {
-    aRequest.Reject("FullscreenDeniedHTMLDialog");
+    aRequest.Reject("dom-fullscreen-denied-html-dialog");
     return ElementReadyCheckResult::eErrorPromiseRejected;
   }
   if (!nsContentUtils::IsChromeDoc(this) && !IsInFocusedTab(this)) {
-    aRequest.Reject("FullscreenDeniedNotFocusedTab");
+    aRequest.Reject("dom-fullscreen-denied-not-focused-tab");
     return ElementReadyCheckResult::eErrorPromiseRejected;
   }
   const bool isActiveDocumentChainConsistent = ([self = this]() {
@@ -17539,7 +17539,7 @@ Document::ElementReadyCheckResult Document::FullscreenElementReadyCheck(
     return true;
   })();
   if (!isActiveDocumentChainConsistent) {
-    aRequest.Reject("FullscreenDeniedHidden");
+    aRequest.Reject("dom-fullscreen-denied-hidden");
     return ElementReadyCheckResult::eErrorPromiseRejected;
   }
   return ElementReadyCheckResult::eOk;
@@ -17621,7 +17621,7 @@ void Document::RequestFullscreenInContentProcess(
     UniquePtr<FullscreenRequest> aRequest, bool aApplyFullscreenDirectly) {
   MOZ_ASSERT(XRE_IsContentProcess());
   if (!CheckFullscreenAllowedElementType(aRequest->Element())) {
-    aRequest->Reject("FullscreenDeniedNotHTMLSVGOrMathML");
+    aRequest->Reject("dom-fullscreen-denied-not-html-svg-or-mathml");
     return;
   }
 
@@ -17696,7 +17696,7 @@ void Document::RequestFullscreenInParentProcess(
   }
 
   if (!CheckFullscreenAllowedElementType(aRequest->Element())) {
-    aRequest->Reject("FullscreenDeniedNotHTMLSVGOrMathML");
+    aRequest->Reject("dom-fullscreen-denied-not-html-svg-or-mathml");
     return;
   }
 
