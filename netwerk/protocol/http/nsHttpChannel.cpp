@@ -9540,7 +9540,11 @@ nsHttpChannel::OnStartRequest(nsIRequest* request) {
     
     
     if (mResponseHead) {
-      if (AntiTrackingUtils::ProcessStorageAccessHeadersShouldRetry(this)) {
+      
+      
+      
+      if (!LoadOnStartRequestCalled() &&
+          AntiTrackingUtils::ProcessStorageAccessHeadersShouldRetry(this)) {
         
         if (mCacheEntry) {
           mCacheEntry->AsyncDoom(nullptr);
