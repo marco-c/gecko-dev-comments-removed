@@ -81,7 +81,7 @@ internal class CreditCardEditorMiddleware(
     private fun handleSaveAction(store: Store<CreditCardEditorState, CreditCardEditorAction>) {
         val state = store.state
 
-        if (!state.showCardNumberError && !state.showNameOnCardError) {
+        if (!state.showCardNumberError && !state.showNameOnCardError && !state.showSecurityCodeError) {
             addOrUpdateCard(state)
         }
     }
@@ -103,6 +103,7 @@ internal class CreditCardEditorMiddleware(
                     expiryMonth = state.selectedExpiryMonthIndex + 1L,
                     expiryYear = state.expiryYears[state.selectedExpiryYearIndex].toLong(),
                     cardType = state.cardNumber.creditCardIIN()?.creditCardIssuerNetwork?.name ?: "",
+                    cardCvv = state.updatedSecurityCode(),
                 )
 
             storage.updateCreditCard(state.guid, fields)
@@ -111,6 +112,7 @@ internal class CreditCardEditorMiddleware(
                 navigateBack()
             }
             CreditCards.modified.record(NoExtras())
+            state.recordSecurityCodeChange()
         }
     }
 
@@ -123,6 +125,7 @@ internal class CreditCardEditorMiddleware(
                     expiryMonth = state.selectedExpiryMonthIndex + 1L,
                     expiryYear = state.expiryYears[state.selectedExpiryYearIndex].toLong(),
                     cardType = state.cardNumber.creditCardIIN()?.creditCardIssuerNetwork?.name ?: "",
+                    cardCvv = state.newSecurityCode(),
                 )
 
             storage.addCreditCard(fields)
@@ -131,7 +134,33 @@ internal class CreditCardEditorMiddleware(
                 navigateBack()
             }
             CreditCards.saved.add()
+            state.recordSecurityCodeChange()
         }
+    }
+
+    /**
+     * The security code for an updated card: null keeps the stored one, an empty string removes it, and any other value
+     * replaces it.
+     */
+    private fun CreditCardEditorState.updatedSecurityCode(): String? = securityCode.takeIf {
+        showSecurityCodeField && isSecurityCodeChanged
+    }
+
+    private fun CreditCardEditorState.newSecurityCode(): String? = securityCode.takeIf {
+        showSecurityCodeField && it.isNotEmpty()
+    }
+
+    /** Records if and how the saved security code differs from [CreditCardEditorState.storedSecurityCode]. */
+    private fun CreditCardEditorState.recordSecurityCodeChange() {
+        val savedSecurityCode = (if (inEditMode) updatedSecurityCode() else newSecurityCode()) ?: return
+        val change =
+            when {
+                !inEditMode -> "add"
+                savedSecurityCode == storedSecurityCode -> return
+                savedSecurityCode.isEmpty() -> "clear"
+                else -> "edit"
+            }
+        CreditCards.settingsCvvValueChanged.record(CreditCards.SettingsCvvValueChangedExtra(change = change))
     }
 
     private fun CreditCardEditorAction.Initialization.handleInitAction(
@@ -175,6 +204,7 @@ internal class CreditCardEditorMiddleware(
             val state = store.state
 
             val years = calendarDataProvider.years(creditCard.expiryYear)
+            val storedSecurityCode = if (state.showSecurityCodeField) creditCard.cardCvv.orEmpty() else ""
 
             store.dispatch(
                 CreditCardEditorAction.Initialization.InitCompleted(
@@ -192,6 +222,9 @@ internal class CreditCardEditorMiddleware(
                                 },
                             inEditMode = true,
                             showDeleteDialog = false,
+                            securityCode = storedSecurityCode,
+                            isSecurityCodeChanged = false,
+                            storedSecurityCode = storedSecurityCode,
                         )
                 )
             )
