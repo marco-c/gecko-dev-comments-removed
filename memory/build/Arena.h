@@ -366,9 +366,8 @@ struct arena_t : public BaseAllocClass {
   
   
   
-  
-  
-  mozilla::Atomic<uint64_t> mLastPageReuseNS;
+  mozilla::Atomic<uint64_t, mozilla::Relaxed> mLastPageReuseNS
+      MOZ_GUARDED_BY(mLock);
 
   
   
@@ -702,7 +701,10 @@ struct arena_t : public BaseAllocClass {
   void RestartMaxPurgeDelay() MOZ_REQUIRES(mLock);
 
   
-  void NotifyPageReuse() MOZ_EXCLUDES(mLock);
+  void NotifyPageReuse() MOZ_REQUIRES(mLock);
+
+  
+  uint64_t LastPageReuseNS() const;
 
   bool IsMainThreadOnly() const { return !mLock.LockIsEnabled(); }
 
