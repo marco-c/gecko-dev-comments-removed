@@ -802,15 +802,14 @@ var gTests = [
       let checkbox = notification.checkbox;
 
       menulist.getItemAtIndex(2).doCommand();
-      checkbox.click();
-      ok(checkbox.checked, "checkbox now checked");
-
       if (ALLOW_SILENCING_NOTIFICATIONS) {
         
         
-        
+        ok(BrowserTestUtils.isHidden(checkbox), "checkbox is hidden");
         ok(!notification.button.disabled, "Allow button is not disabled");
       } else {
+        checkbox.click();
+        ok(checkbox.checked, "checkbox now checked");
         ok(notification.button.disabled, "Allow button is disabled");
         ok(
           !notification.hasAttribute("warninghidden"),
@@ -819,13 +818,10 @@ var gTests = [
       }
 
       menulist.getItemAtIndex(3).doCommand();
-      ok(checkbox.checked, "checkbox still checked");
       if (ALLOW_SILENCING_NOTIFICATIONS) {
-        
-        
-        
         ok(!notification.button.disabled, "Allow button remains not disabled");
       } else {
+        ok(checkbox.checked, "checkbox still checked");
         ok(notification.button.disabled, "Allow button remains disabled");
         ok(
           !notification.hasAttribute("warninghidden"),

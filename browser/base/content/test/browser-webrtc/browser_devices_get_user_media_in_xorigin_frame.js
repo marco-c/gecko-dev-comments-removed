@@ -102,12 +102,7 @@ async function promptNoDelegateScreenSharing(aThirdPartyOrgin) {
   
   const checkbox = notification.checkbox;
   ok(!!checkbox, "checkbox is present");
-
-  if (ALLOW_SILENCING_NOTIFICATIONS) {
-    ok(!checkbox.hidden, "Notification silencing checkbox is visible");
-  } else {
-    ok(checkbox.hidden, "checkbox is not visible");
-  }
+  ok(checkbox.hidden, "checkbox is not visible");
 
   ok(!checkbox.checked, "checkbox not checked");
 
@@ -226,7 +221,7 @@ var gTests = [
       
       const checkbox = notification.checkbox;
       ok(!!checkbox, "checkbox is present");
-      ok(!checkbox.hidden, "checkbox is visible");
+      ok(checkbox.hidden, "checkbox is not visible");
       ok(!checkbox.checked, "checkbox not checked");
 
       const menulist = document.getElementById("webRTC-selectWindow-menulist");

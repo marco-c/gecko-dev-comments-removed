@@ -2976,7 +2976,6 @@ pref("privacy.userContext.extension", "");
 pref("privacy.userContext.newTabContainerOnLeftClick.enabled", false);
 
 
-
 pref("privacy.webrtc.allowSilencingNotifications", true);
 pref("privacy.webrtc.hideGlobalIndicator", false);
 
