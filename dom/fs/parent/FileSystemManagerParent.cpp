@@ -298,6 +298,11 @@ mozilla::ipc::IPCResult FileSystemManagerParent::RecvGetWritable(
           this, entryId, fileId, mode == fs::FileMode::EXCLUSIVE,
           std::move(writeLease));
 
+  if (mode == fs::FileMode::EXCLUSIVE) {
+    writableFileStreamParent->SetSnapshotGroup(
+        mDataManager->GetOrCreateSnapshotGroup(fileId));
+  }
+
   RandomAccessStreamParams streamParams =
       mozilla::ipc::SerializeRandomAccessStream(
           WrapMovingNotNullUnchecked(std::move(stream)),
@@ -408,11 +413,7 @@ FileSystemManagerParent::GetFileProperties(const fs::EntryId& aEntryId,
   
   
   auto snapshotState = MakeRefPtr<fs::SnapshotState>();
-  if (mDataManager->IsExclusivelyLocked(aEntryId)) {
-    snapshotState->Invalidate(NS_ERROR_DOM_FILE_NOT_READABLE_ERR);
-  } else {
-    mDataManager->RegisterSnapshot(mainFileId, snapshotState);
-  }
+  mDataManager->RegisterSnapshot(mainFileId, snapshotState);
 
   int64_t fileSize = 0;
   QM_TRY(MOZ_TO_RESULT(fileObject->GetFileSize(&fileSize)));
