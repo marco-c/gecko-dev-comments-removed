@@ -2529,30 +2529,67 @@ void TrackBuffersManager::InsertFrames(TrackBuffer& aSamples,
     trackBuffer.mSanitizedBufferedRanges += range;
   }
 
+  
+  
+  RecordCompositionOffsets(trackBuffer, insertionStart, aSamples.Length());
   EndFramesAtNextPresentation(trackBuffer, insertionStart, aSamples.Length());
+}
+
+void TrackBuffersManager::RecordCompositionOffsets(TrackData& aTrackData,
+                                                   uint32_t aStart,
+                                                   uint32_t aCount) {
+  if (&aTrackData != &mVideoTracks) {
+    return;
+  }
+  TrackBuffer& data = aTrackData.GetTrackBuffer();
+  
+  
+  for (uint32_t i = aStart; i < aStart + aCount; i++) {
+    const TimeUnit& start = data[i]->mTime;
+    const TimeUnit& decodeTime = data[i]->mTimecode;
+    const TimeUnit smallest =
+        start.ToBase<TimeUnit::FloorPolicy>(decodeTime) - decodeTime;
+    const TimeUnit largest =
+        start.ToBase<TimeUnit::CeilingPolicy>(decodeTime) - decodeTime;
+    if (!smallest.IsValid() || smallest.IsInfinite() || !largest.IsValid() ||
+        largest.IsInfinite()) {
+      continue;
+    }
+    aTrackData.mMinCompositionOffset = Some(std::min(
+        aTrackData.mMinCompositionOffset.valueOr(smallest), smallest));
+    aTrackData.mMaxCompositionOffset = Some(
+        std::max(aTrackData.mMaxCompositionOffset.valueOr(largest), largest));
+  }
 }
 
 void TrackBuffersManager::EndFramesAtNextPresentation(TrackData& aTrackData,
                                                       uint32_t aStart,
                                                       uint32_t aCount) {
+  if (&aTrackData != &mVideoTracks || !aCount) {
+    return;
+  }
+  TrackBuffer& data = aTrackData.GetTrackBuffer();
+  const uint32_t newEnd = aStart + aCount;
   
   const bool isMp4 = mType.Type() == MEDIAMIMETYPE(VIDEO_MP4) ||
                      mType.Type() == MEDIAMIMETYPE(AUDIO_MP4);
   if (!StaticPrefs::media_mp4_frame_ends_across_fragments_enabled() || !isMp4 ||
-      &aTrackData != &mVideoTracks || !aCount) {
+      !aTrackData.mMaxCompositionOffset) {
     return;
   }
-  
-  
-  
-  constexpr uint32_t kMaxReorderedFrames = 16;
+  TimeUnit firstShownFrameStartTime = data[aStart]->mTime;
+  TimeUnit lastShownFrameStartTime = data[aStart]->mTime;
+  for (uint32_t i = aStart; i < newEnd; i++) {
+    firstShownFrameStartTime =
+        std::min(firstShownFrameStartTime, data[i]->mTime);
+    lastShownFrameStartTime = std::max(lastShownFrameStartTime, data[i]->mTime);
+  }
   
   
   
   
   
   const TimeUnit maxDecodeStep = aTrackData.mLongestFrameDuration * 2;
-  TrackBuffer& data = aTrackData.GetTrackBuffer();
   
   
   auto isContinuous = [&](uint32_t aIndex) {
@@ -2564,22 +2601,82 @@ void TrackBuffersManager::EndFramesAtNextPresentation(TrackData& aTrackData,
     const TimeUnit step = later - earlier;
     return step.IsValid() && step <= maxDecodeStep;
   };
+  
+  
+  
+  
+  const TimeUnit& minOffset = *aTrackData.mMinCompositionOffset;
+  const TimeUnit& maxOffset = *aTrackData.mMaxCompositionOffset;
+  auto startsBefore = [&](const MediaRawData* aFrame, const TimeUnit& aTime) {
+    const TimeUnit& decodeTime = aFrame->mTimecode;
+    const TimeUnit latestStart =
+        decodeTime + maxOffset.ToBase<TimeUnit::CeilingPolicy>(decodeTime);
+    return latestStart.IsValid() && latestStart < aTime;
+  };
+  auto startsAfter = [&](const MediaRawData* aFrame, const TimeUnit& aTime) {
+    const TimeUnit& decodeTime = aFrame->mTimecode;
+    const TimeUnit earliestStart =
+        decodeTime + minOffset.ToBase<TimeUnit::FloorPolicy>(decodeTime);
+    return earliestStart.IsValid() && earliestStart > aTime;
+  };
+  
+  
+  
+  
+  
+  
+  
+  constexpr uint32_t kMaxFramesToSearch = 64;
   uint32_t begin = aStart;
-  while (begin > 0 && aStart - begin < kMaxReorderedFrames &&
+  TimeUnit previousShownFrameStartTime = TimeUnit::FromNegativeInfinity();
+  TimeUnit nextShownFrameStartTime = TimeUnit::FromInfinity();
+  while (begin > 0 && aStart - begin < kMaxFramesToSearch &&
          isContinuous(begin - 1)) {
+    const MediaRawData* frame = data[begin - 1];
+    if (startsBefore(frame, previousShownFrameStartTime)) {
+      break;
+    }
     begin--;
+    if (frame->mTime < firstShownFrameStartTime &&
+        frame->mTime > previousShownFrameStartTime) {
+      previousShownFrameStartTime = frame->mTime;
+    }
+    if (frame->mTime > lastShownFrameStartTime &&
+        frame->mTime < nextShownFrameStartTime) {
+      nextShownFrameStartTime = frame->mTime;
+    }
   }
-  const uint32_t newEnd = aStart + aCount;
+  
+  
+  
+  
+  
   uint32_t end = newEnd;
-  while (end < data.Length() && end - newEnd < kMaxReorderedFrames &&
+  while (end < data.Length() && end - newEnd < kMaxFramesToSearch &&
          isContinuous(end - 1)) {
+    const MediaRawData* frame = data[end];
+    if (startsAfter(frame, nextShownFrameStartTime)) {
+      break;
+    }
     end++;
+    if (frame->mTime > lastShownFrameStartTime &&
+        frame->mTime < nextShownFrameStartTime) {
+      nextShownFrameStartTime = frame->mTime;
+    }
   }
 
+  
+  
   AutoTArray<PresentationFrame, 64> framesToEnd;
   for (uint32_t i = begin; i < end; i++) {
-    framesToEnd.AppendElement(PresentationFrame{
-        data[i]->mTime, data[i]->GetEndTime(), i >= aStart && i < newEnd, i});
+    const MediaRawData* frame = data[i];
+    const bool isNew = i >= aStart && i < newEnd;
+    if (!isNew && (frame->mTime < previousShownFrameStartTime ||
+                   frame->mTime > nextShownFrameStartTime)) {
+      continue;
+    }
+    framesToEnd.AppendElement(
+        PresentationFrame{frame->mTime, frame->GetEndTime(), isNew, i});
   }
 
   

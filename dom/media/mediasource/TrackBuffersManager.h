@@ -391,6 +391,11 @@ class TrackBuffersManager final
     media::TimeUnit mNextSampleTimecode;
     
     media::TimeUnit mNextSampleTime;
+    
+    
+    
+    Maybe<media::TimeUnit> mMinCompositionOffset;
+    Maybe<media::TimeUnit> mMaxCompositionOffset;
 
     struct EvictionIndex {
       EvictionIndex() { Reset(); }
@@ -428,6 +433,8 @@ class TrackBuffersManager final
       mNextGetSampleIndex.reset();
       mBufferedRanges.Clear();
       mSanitizedBufferedRanges.Clear();
+      mMinCompositionOffset.reset();
+      mMaxCompositionOffset.reset();
     }
 
     void AddSizeOfResources(MediaSourceDecoder::ResourceSizes* aSizes) const;
@@ -451,6 +458,11 @@ class TrackBuffersManager final
   
   void EndFramesAtNextPresentation(TrackData& aTrackData, uint32_t aStart,
                                    uint32_t aCount)
+      MOZ_REQUIRES(mTaskQueueCapability);
+  
+  
+  void RecordCompositionOffsets(TrackData& aTrackData, uint32_t aStart,
+                                uint32_t aCount)
       MOZ_REQUIRES(mTaskQueueCapability);
   void UpdateHighestTimestamp(TrackData& aTrackData,
                               const media::TimeUnit& aHighestTime)
