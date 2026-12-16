@@ -1172,10 +1172,6 @@ const gStoragePressureObserver = {
       },
       buttons
     );
-
-    
-    
-    document.l10n.translateFragment(gNotificationBox.currentNotification);
   },
 };
 
