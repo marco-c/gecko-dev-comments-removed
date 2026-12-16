@@ -1369,6 +1369,7 @@ int I422ToRAW(const uint8_t* src_y,
               int width,
               int height);
 
+
 LIBYUV_API
 int I420ToRGB565(const uint8_t* src_y,
                  int src_stride_y,
@@ -1380,6 +1381,7 @@ int I420ToRGB565(const uint8_t* src_y,
                  int dst_stride_rgb565,
                  int width,
                  int height);
+
 
 LIBYUV_API
 int J420ToRGB565(const uint8_t* src_y,
@@ -1393,6 +1395,7 @@ int J420ToRGB565(const uint8_t* src_y,
                  int width,
                  int height);
 
+
 LIBYUV_API
 int H420ToRGB565(const uint8_t* src_y,
                  int src_stride_y,
@@ -1404,6 +1407,7 @@ int H420ToRGB565(const uint8_t* src_y,
                  int dst_stride_rgb565,
                  int width,
                  int height);
+
 
 LIBYUV_API
 int I422ToRGB565(const uint8_t* src_y,
@@ -1434,6 +1438,7 @@ int I420ToRGB565Dither(const uint8_t* src_y,
                        int width,
                        int height);
 
+
 LIBYUV_API
 int I420ToARGB1555(const uint8_t* src_y,
                    int src_stride_y,
@@ -1445,6 +1450,7 @@ int I420ToARGB1555(const uint8_t* src_y,
                    int dst_stride_argb1555,
                    int width,
                    int height);
+
 
 LIBYUV_API
 int I420ToARGB4444(const uint8_t* src_y,

@@ -31,6 +31,27 @@ extern "C" {
 struct ArgbConstants;
 
 
+#define J444ToJ422 I444ToI422
+#define H444ToH422 I444ToI422
+LIBYUV_API
+int I444ToI422(const uint8_t* src_y,
+               int src_stride_y,
+               const uint8_t* src_u,
+               int src_stride_u,
+               const uint8_t* src_v,
+               int src_stride_v,
+               uint8_t* dst_y,
+               int dst_stride_y,
+               uint8_t* dst_u,
+               int dst_stride_u,
+               uint8_t* dst_v,
+               int dst_stride_v,
+               int width,
+               int height);
+
+
+#define J444ToJ420 I444ToI420
+#define H444ToH420 I444ToI420
 LIBYUV_API
 int I444ToI420(const uint8_t* src_y,
                int src_stride_y,
@@ -78,6 +99,8 @@ int I444ToNV21(const uint8_t* src_y,
                int height);
 
 
+#define J422ToJ420 I422ToI420
+#define H422ToH420 I422ToI420
 LIBYUV_API
 int I422ToI420(const uint8_t* src_y,
                int src_stride_y,
@@ -179,6 +202,21 @@ int MT2TToP010(const uint8_t* src_y,
                uint16_t* dst_y,
                int dst_stride_y,
                uint16_t* dst_uv,
+               int dst_stride_uv,
+               int width,
+               int height);
+
+
+LIBYUV_API
+int I422ToNV12(const uint8_t* src_y,
+               int src_stride_y,
+               const uint8_t* src_u,
+               int src_stride_u,
+               const uint8_t* src_v,
+               int src_stride_v,
+               uint8_t* dst_y,
+               int dst_stride_y,
+               uint8_t* dst_uv,
                int dst_stride_uv,
                int width,
                int height);
@@ -434,6 +472,25 @@ int P010ToNV12(const uint16_t* src_y,
                int dst_stride_y,
                uint8_t* dst_uv,
                int dst_stride_uv,
+               int width,
+               int height);
+
+#define I412ToI212 I410ToI210
+#define H410ToH210 I410ToI210
+#define H412ToH212 I410ToI210
+LIBYUV_API
+int I410ToI210(const uint16_t* src_y,
+               int src_stride_y,
+               const uint16_t* src_u,
+               int src_stride_u,
+               const uint16_t* src_v,
+               int src_stride_v,
+               uint16_t* dst_y,
+               int dst_stride_y,
+               uint16_t* dst_u,
+               int dst_stride_u,
+               uint16_t* dst_v,
+               int dst_stride_v,
                int width,
                int height);
 
@@ -695,6 +752,36 @@ int NV21ToI420(const uint8_t* src_y,
 
 
 LIBYUV_API
+int NV16ToI420(const uint8_t* src_y,
+               int src_stride_y,
+               const uint8_t* src_uv,
+               int src_stride_uv,
+               uint8_t* dst_y,
+               int dst_stride_y,
+               uint8_t* dst_u,
+               int dst_stride_u,
+               uint8_t* dst_v,
+               int dst_stride_v,
+               int width,
+               int height);
+
+
+LIBYUV_API
+int NV24ToI420(const uint8_t* src_y,
+               int src_stride_y,
+               const uint8_t* src_uv,
+               int src_stride_uv,
+               uint8_t* dst_y,
+               int dst_stride_y,
+               uint8_t* dst_u,
+               int dst_stride_u,
+               uint8_t* dst_v,
+               int dst_stride_v,
+               int width,
+               int height);
+
+
+LIBYUV_API
 int NV12ToNV24(const uint8_t* src_y,
                int src_stride_y,
                const uint8_t* src_uv,
@@ -709,6 +796,45 @@ int NV12ToNV24(const uint8_t* src_y,
 
 LIBYUV_API
 int NV16ToNV24(const uint8_t* src_y,
+               int src_stride_y,
+               const uint8_t* src_uv,
+               int src_stride_uv,
+               uint8_t* dst_y,
+               int dst_stride_y,
+               uint8_t* dst_uv,
+               int dst_stride_uv,
+               int width,
+               int height);
+
+
+LIBYUV_API
+int NV24ToNV16(const uint8_t* src_y,
+               int src_stride_y,
+               const uint8_t* src_uv,
+               int src_stride_uv,
+               uint8_t* dst_y,
+               int dst_stride_y,
+               uint8_t* dst_uv,
+               int dst_stride_uv,
+               int width,
+               int height);
+
+
+LIBYUV_API
+int NV16ToNV12(const uint8_t* src_y,
+               int src_stride_y,
+               const uint8_t* src_uv,
+               int src_stride_uv,
+               uint8_t* dst_y,
+               int dst_stride_y,
+               uint8_t* dst_uv,
+               int dst_stride_uv,
+               int width,
+               int height);
+
+
+LIBYUV_API
+int NV24ToNV12(const uint8_t* src_y,
                int src_stride_y,
                const uint8_t* src_uv,
                int src_stride_uv,
@@ -861,6 +987,63 @@ int P210ToP410(const uint16_t* src_y,
 
 
 #define P216ToP416 P210ToP410
+
+
+LIBYUV_API
+int P410ToP210(const uint16_t* src_y,
+               int src_stride_y,
+               const uint16_t* src_uv,
+               int src_stride_uv,
+               uint16_t* dst_y,
+               int dst_stride_y,
+               uint16_t* dst_uv,
+               int dst_stride_uv,
+               int width,
+               int height);
+
+
+#define P412ToP212 P410ToP210
+
+
+#define P416ToP216 P410ToP210
+
+
+LIBYUV_API
+int P210ToP010(const uint16_t* src_y,
+               int src_stride_y,
+               const uint16_t* src_uv,
+               int src_stride_uv,
+               uint16_t* dst_y,
+               int dst_stride_y,
+               uint16_t* dst_uv,
+               int dst_stride_uv,
+               int width,
+               int height);
+
+
+#define P212ToP012 P210ToP010
+
+
+#define P216ToP016 P210ToP010
+
+
+LIBYUV_API
+int P410ToP010(const uint16_t* src_y,
+               int src_stride_y,
+               const uint16_t* src_uv,
+               int src_stride_uv,
+               uint16_t* dst_y,
+               int dst_stride_y,
+               uint16_t* dst_uv,
+               int dst_stride_uv,
+               int width,
+               int height);
+
+
+#define P412ToP012 P410ToP010
+
+
+#define P416ToP016 P410ToP010
 
 
 LIBYUV_API
