@@ -176,7 +176,7 @@ def main(argv):
             
             
             js_config["TOPOBJDIR"] += "/js/src"
-            ret = config_status(js_config, execute=False)
+            ret = config_status(js_config, execute=False, path="js/src/")
             if ret:
                 return ret
         finally:
@@ -205,7 +205,20 @@ def check_unicode(obj):
     return True
 
 
-def config_status(config, execute=True):
+def config_status(config, execute=True, path=""):
+    with resource_marker("configure", f"write {path}config.status files"):
+        sanitized_config = write_config_status(config, execute)
+    if sanitized_config is None:
+        return 1
+    if execute:
+        with resource_marker("configure", "import mozbuild.config_status"):
+            from mozbuild.config_status import config_status
+
+        return config_status(args=[], **sanitized_config)
+    return 0
+
+
+def write_config_status(config, execute):
     
     
     
@@ -242,7 +255,7 @@ def config_status(config, execute=True):
     if not check_unicode(sanitized_config):
         print("Configuration should be all unicode.", file=sys.stderr)
         print("Please file a bug for the above.", file=sys.stderr)
-        return 1
+        return None
 
     
     
@@ -305,11 +318,7 @@ def config_status(config, execute=True):
     
     
     os.chmod("config.status", 0o755)
-    if execute:
-        from mozbuild.config_status import config_status
-
-        return config_status(args=[], **sanitized_config)
-    return 0
+    return sanitized_config
 
 
 def _activate_build_virtualenv():
