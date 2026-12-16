@@ -168,20 +168,6 @@ class Handle;
 #endif
 
 
-
-
-
-#define arraysize(array) (sizeof(ArraySizeHelper(array)))
-
-
-
-
-template <typename T, size_t N>
-char (&ArraySizeHelper(T (&array)[N]))[N];
-template <typename T, size_t N>
-char (&ArraySizeHelper(const T (&array)[N]))[N];
-
-
 #define DISALLOW_ASSIGN(TypeName) TypeName& operator=(const TypeName&) = delete
 
 
