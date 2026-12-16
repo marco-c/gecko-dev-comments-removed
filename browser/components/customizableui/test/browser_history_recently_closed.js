@@ -716,7 +716,13 @@ add_task(async function testRecentlyClosedTabsFromManyWindows() {
   const closedObjectsChangePromise = TestUtils.topicObserved(
     "sessionstore-closed-objects-changed"
   );
-  EventUtils.sendMouseEvent({ type: "click" }, closedTabItems[2], window);
+  
+  
+  const robotsItem = [...closedTabItems].find(
+    item => item.getAttribute("targetURI") == "about:robots"
+  );
+  Assert.ok(robotsItem, "Found the closed about:robots item");
+  EventUtils.sendMouseEvent({ type: "click" }, robotsItem, window);
   await newTabPromise;
   await closedObjectsChangePromise;
 
@@ -726,6 +732,9 @@ add_task(async function testRecentlyClosedTabsFromManyWindows() {
     "Closed tab from the second window is opened"
   );
 
+  
+  
+  await SimpleTest.promiseFocus(window);
   await SessionStoreTestUtils.promiseBrowserState(ORIG_STATE);
 });
 
