@@ -1726,28 +1726,6 @@ BufferOffset Assembler::as_dsb(BarrierOption option) {
 BufferOffset Assembler::as_isb() {
   return writeInst(0xf57ff06fU);  
 }
-BufferOffset Assembler::as_dsb_trap() {
-  
-  
-  
-  
-  
-  return writeInst(0xee070f9a);
-}
-BufferOffset Assembler::as_dmb_trap() {
-  
-  
-  
-  
-  return writeInst(0xee070fba);
-}
-BufferOffset Assembler::as_isb_trap() {
-  
-  
-  
-  
-  return writeInst(0xee070f94);
-}
 
 BufferOffset Assembler::as_csdb() {
   

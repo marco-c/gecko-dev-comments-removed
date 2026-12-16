@@ -1545,11 +1545,6 @@ class Assembler : public AssemblerShared {
   BufferOffset as_isb();
 
   
-  BufferOffset as_dsb_trap();
-  BufferOffset as_dmb_trap();
-  BufferOffset as_isb_trap();
-
-  
   BufferOffset as_csdb();
 
   

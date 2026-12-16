@@ -2784,7 +2784,6 @@ FaultingCodeRange MacroAssembler::storeFloat16(FloatRegister src,
 }
 
 void MacroAssembler::memoryBarrier(MemoryBarrier barrier) {
-  
   if (barrier.isSyncStoreStore()) {
     ma_dsb(BarrierST);
   } else if (barrier.hasSync()) {
