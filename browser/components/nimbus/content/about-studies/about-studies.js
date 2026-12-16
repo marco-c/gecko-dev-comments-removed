@@ -141,11 +141,7 @@ class StudyListContainer extends React.Component {
   }
 
   render() {
-    const {
-      learnMoreHref,
-      studiesEnabled,
-      experiments,
-    } = this.state;
+    const { learnMoreHref, studiesEnabled, experiments } = this.state;
 
     
     
@@ -285,11 +281,6 @@ class MessagingSystemListItem extends React.Component {
 }
 
 ReactDOM.render(
-  r(
-    React.Fragment,
-    {},
-    r(OptInBoxContainer),
-    r(StudyListContainer),
-  ),
+  r(React.Fragment, {}, r(OptInBoxContainer), r(StudyListContainer)),
   document.getElementById("app")
 );
