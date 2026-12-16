@@ -620,7 +620,9 @@ class nsDocShell final : public nsDocLoader,
       nsDocShell* aDocShell, mozilla::dom::Document* aDocument,
       uint32_t aLoadType, mozilla::dom::BrowsingContext* aBrowsingContext,
       nsIURI* aCurrentURI, nsIReferrerInfo* aReferrerInfo,
-      uint32_t aInternalLoadFlags, bool aNotifiedBeforeUnloadListeners = false);
+      uint32_t aInternalLoadFlags, const mozilla::Encoding* aReloadEncoding,
+      int32_t aReloadEncodingSource,
+      bool aNotifiedBeforeUnloadListeners = false);
 
  public:
   bool ShouldDoInitialAboutBlankSyncLoad(nsIURI* aURI,
@@ -1172,6 +1174,9 @@ class nsDocShell final : public nsDocLoader,
 
 
 
+
+
+
   MOZ_CAN_RUN_SCRIPT
   nsresult ReloadNavigable(
       mozilla::Maybe<mozilla::NotNull<JSContext*>> aCx, uint32_t aReloadFlags,
@@ -1179,7 +1184,9 @@ class nsDocShell final : public nsDocLoader,
       mozilla::dom::UserNavigationInvolvement aUserInvolvement =
           mozilla::dom::UserNavigationInvolvement::None,
       mozilla::dom::NavigationAPIMethodTracker* aNavigationAPIMethodTracker =
-          nullptr);
+          nullptr,
+      const mozilla::Encoding* aReloadEncoding = nullptr,
+      int32_t aReloadEncodingSource = kCharsetUninitialized);
 
   MOZ_CAN_RUN_SCRIPT
   void InformNavigationAPIAboutAbortingNavigation();
