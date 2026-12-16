@@ -21,8 +21,13 @@ _urlopen = request.urlopen
 
 
 def urlopen(url, data=None):
+    
+    
     return _urlopen(
-        url, data, context=ssl.create_default_context(cafile=certifi.where())
+        url,
+        data,
+        timeout=15,
+        context=ssl.create_default_context(cafile=certifi.where()),
     )
 
 
