@@ -19,7 +19,6 @@
   box-sizing: border-box;
   margin: 0;
   padding: 8px;
-  /* stylelint-disable-next-line media-query-no-invalid */
   @media -moz-pref("view_source.wrap_long_lines") {
     white-space: pre-wrap;
     word-wrap: break-word;
@@ -34,7 +33,7 @@ pre {
 
 span[id] {
   display: block;
-  margin-left: 5ch;
+  margin-inline-start: 5ch;
 }
 
 span[id]::before {
@@ -43,14 +42,13 @@ span[id]::before {
   user-select: none;
   display: inline-block;
   width: 5ch;
-  margin-left: -5ch;
-  text-align: right;
+  margin-inline-start: -5ch;
+  text-align: end;
   color: #ccc;
   font-weight: normal;
   font-style: normal;
 }
 
-/* stylelint-disable-next-line media-query-no-invalid */
 @media -moz-pref("view_source.syntax_highlight") {
   .start-tag,
   .end-tag {
