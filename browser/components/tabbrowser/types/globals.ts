@@ -34,3 +34,8 @@ interface GeckoEventTarget {
     wantsUntrusted?: boolean | null
   ): void;
 }
+
+
+interface WeakReferenceTo<T> extends xpcIJSWeakReference {
+  get(): T | null;
+}
