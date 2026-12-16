@@ -64,6 +64,7 @@ inline void EmitPreBarrier(MacroAssembler& masm, const AddrType& addr,
   
   Label done;
   masm.branchTestNeedsMarkingBarrier(Assembler::Zero, &done);
+  masm.stripReturnAddress();
   masm.push(lr);
   masm.unguardedCallPreBarrier(addr, type);
   masm.pop(lr);

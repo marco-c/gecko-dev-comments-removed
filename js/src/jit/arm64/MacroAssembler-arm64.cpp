@@ -1960,6 +1960,7 @@ void MacroAssembler::setupUnalignedABICall(Register scratch) {
   MOZ_ASSERT(!scratch64.Is(PseudoStackPointer64));
 
   
+  stripReturnAddress();
   push(lr);
 
   

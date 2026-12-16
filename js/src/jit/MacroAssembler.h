@@ -654,6 +654,12 @@ class MacroAssembler : public MacroAssemblerSpecific {
                                 Register scratch);
 
   
+  
+  
+  
+  inline void stripReturnAddress();
+
+  
   void moveRegPair(Register src0, Register src1, Register dst0, Register dst1,
                    MoveOp::Type type = MoveOp::GENERAL);
 

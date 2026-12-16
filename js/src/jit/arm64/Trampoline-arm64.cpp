@@ -770,8 +770,8 @@ uint32_t JitRuntime::generatePreBarrier(JSContext* cx, MacroAssembler& masm,
                       FloatRegisterSet(FloatRegisters::VolatileMask));
 
   
-  regs.add(lr);
-
+  
+  masm.push(lr);
   masm.PushRegsInMask(regs);
 
   masm.movePtr(ImmPtr(cx->runtime()), r3);
@@ -783,6 +783,7 @@ uint32_t JitRuntime::generatePreBarrier(JSContext* cx, MacroAssembler& masm,
 
   
   masm.PopRegsInMask(regs);
+  masm.pop(lr);
   masm.abiret();
 
   masm.bind(&noBarrier);
