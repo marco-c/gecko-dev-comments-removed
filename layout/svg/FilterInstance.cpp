@@ -284,12 +284,6 @@ WrFiltersStatus FilterInstance::BuildWebRenderFiltersImpl(
       } else {
         filterIsNoop = true;
       }
-      if (blur.mEdgeMode != SVGEdgeMode::None &&
-          !StaticPrefs::
-              gfx_webrender_svg_filter_effects_fegaussianblur_edgemode()) {
-        
-        return WrFiltersStatus::BLOB_FALLBACK;
-      }
     } else if (attr.is<DropShadowAttributes>()) {
       if (finalClip) {
         
@@ -964,12 +958,6 @@ static WrFiltersStatus WrFilterOpSVGFEGaussianBlur(
     const GaussianBlurAttributes& aAttributes) {
   
   if (!StaticPrefs::gfx_webrender_svg_filter_effects_fegaussianblur()) {
-    
-    return WrFiltersStatus::BLOB_FALLBACK;
-  }
-  if (aAttributes.mEdgeMode != SVGEdgeMode::None &&
-      !StaticPrefs::
-          gfx_webrender_svg_filter_effects_fegaussianblur_edgemode()) {
     
     return WrFiltersStatus::BLOB_FALLBACK;
   }
