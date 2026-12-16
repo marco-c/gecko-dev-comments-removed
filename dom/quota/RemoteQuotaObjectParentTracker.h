@@ -26,12 +26,6 @@ class RemoteQuotaObjectParentTracker : public nsISupports {
   virtual void UnregisterRemoteQuotaObjectParent(
       NotNull<RemoteQuotaObjectParent*> aActor) = 0;
 
-  
-
-
-
-  virtual void BeforeRemoteWrite() = 0;
-
  protected:
   virtual ~RemoteQuotaObjectParentTracker() = default;
 };

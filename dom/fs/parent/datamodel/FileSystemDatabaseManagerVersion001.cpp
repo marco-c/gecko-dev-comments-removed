@@ -808,10 +808,6 @@ Result<bool, QMResult> FileSystemDatabaseManagerVersion001::RemoveDirectoryImpl(
                  FindFilesWithoutDeprecatedLocksUnderEntry(entryId));
 
   const nsTArray<FileId>& descendants = unlockedFileInfo.first;
-  for (const auto& fileId : descendants) {
-    mDataManager->InvalidateSnapshots(fileId, NS_ERROR_FILE_NOT_FOUND);
-  }
-
   
   
   nsTArray<FileId> failedRemovals;
@@ -915,11 +911,6 @@ Result<bool, QMResult> FileSystemDatabaseManagerVersion001::RemoveFile(
                  FindFilesWithoutDeprecatedLocksUnderEntry(entryId));
 
   const nsTArray<FileId>& diskItems = unlockedFileInfo.first;
-  
-  for (const auto& fileId : diskItems) {
-    mDataManager->InvalidateSnapshots(fileId, NS_ERROR_FILE_NOT_FOUND);
-  }
-
   nsTArray<FileId> failedRemovals;
   QM_TRY_UNWRAP(DebugOnly<Usage> removedUsage,
                 mFileManager->RemoveFiles(diskItems, failedRemovals));
