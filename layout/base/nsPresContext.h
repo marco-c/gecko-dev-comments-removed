@@ -973,6 +973,12 @@ class nsPresContext : public nsISupports,
   bool IsReadyToReplaceRetainedPaintDeferred() const {
     return mReadyToReplaceRetainedPaintDeferred;
   }
+  bool IsReadyToReplaceRetainedPaintWaitingForComposite() const {
+    return mReadyToReplaceRetainedPaintTransactionId.isSome();
+  }
+  
+  
+  void EnsureReadyToReplaceRetainedPaintTimer();
   void SendReadyToReplaceRetainedPaintAfterNextComposite();
   void FlushDeferredReadyToReplaceRetainedPaint();
   
@@ -1331,6 +1337,9 @@ class nsPresContext : public nsISupports,
   
   
   Maybe<TransactionId> mReadyToReplaceRetainedPaintTransactionId;
+
+  
+  nsCOMPtr<nsITimer> mReadyToReplaceRetainedPaintTimer;
 
   mozilla::UniquePtr<mozilla::MediaFeatureChange>
       mPendingMediaFeatureValuesChange;

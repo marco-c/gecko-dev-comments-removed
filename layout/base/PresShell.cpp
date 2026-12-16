@@ -4383,7 +4383,12 @@ void PresShell::UnsuppressAndInvalidate() {
     rootFrame->InvalidateFrame();
   }
 
-  if (mPresContext->IsRootContentDocumentCrossProcess()) {
+  
+  
+  
+  
+  if (mPresContext->IsRootContentDocumentCrossProcess() &&
+      !mPresContext->IsReadyToReplaceRetainedPaintWaitingForComposite()) {
     
     
     if (mDocument->HasPendingInboundCrossDocumentViewTransition()) {

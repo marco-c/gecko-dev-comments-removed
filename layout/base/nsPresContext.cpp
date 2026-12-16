@@ -969,6 +969,10 @@ void nsPresContext::RecomputeBrowsingContextDependentData() {
 }
 
 void nsPresContext::DetachPresShell() {
+  if (mReadyToReplaceRetainedPaintTimer) {
+    mReadyToReplaceRetainedPaintTimer->Cancel();
+    mReadyToReplaceRetainedPaintTimer = nullptr;
+  }
   
   
   
@@ -2419,6 +2423,10 @@ void nsPresContext::NotifyRevokingDidPaint(TransactionId aTransactionId) {
 void nsPresContext::SendReadyToReplaceRetainedPaint() {
   mReadyToReplaceRetainedPaintDeferred = false;
   mReadyToReplaceRetainedPaintTransactionId.reset();
+  if (mReadyToReplaceRetainedPaintTimer) {
+    mReadyToReplaceRetainedPaintTimer->Cancel();
+    mReadyToReplaceRetainedPaintTimer = nullptr;
+  }
   if (!IsRootContentDocumentCrossProcess()) {
     return;
   }
@@ -2431,10 +2439,26 @@ void nsPresContext::SendReadyToReplaceRetainedPaint() {
   }
 }
 
+void nsPresContext::EnsureReadyToReplaceRetainedPaintTimer() {
+  if (mReadyToReplaceRetainedPaintTimer) {
+    return;
+  }
+  
+  static constexpr uint32_t kTimeoutMs = 1000;
+  mReadyToReplaceRetainedPaintTimer = CreateTimer(
+      [](nsITimer*, void* aPresContext) {
+        RefPtr<nsPresContext> pc = static_cast<nsPresContext*>(aPresContext);
+        pc->mReadyToReplaceRetainedPaintTimer = nullptr;
+        pc->FlushDeferredReadyToReplaceRetainedPaint();
+      },
+      "nsPresContext::ReadyToReplaceRetainedPaintTimer"_ns, kTimeoutMs);
+}
+
 void nsPresContext::SendReadyToReplaceRetainedPaintAfterNextComposite() {
   mReadyToReplaceRetainedPaintDeferred = false;
   mReadyToReplaceRetainedPaintTransactionId =
       Some(mRefreshDriver->LastTransactionId().Next());
+  EnsureReadyToReplaceRetainedPaintTimer();
 }
 
 void nsPresContext::FlushDeferredReadyToReplaceRetainedPaint() {
