@@ -654,9 +654,6 @@ enum class ARMCapability : uint32_t {
   FPHP,
 
   
-  FixupFault,
-
-  
   UseHardFpABI,
 
   
@@ -717,15 +714,6 @@ class ARMFlags final {
     MOZ_ASSERT(IsInitialized());
     return capabilities.contains(ARMCapability::FPHP);
   }
-
-#ifdef JS_SIMULATOR_ARM
-  
-  
-  static bool FixupFault() {
-    MOZ_ASSERT(IsInitialized());
-    return capabilities.contains(ARMCapability::FixupFault);
-  }
-#endif
 
 
 
