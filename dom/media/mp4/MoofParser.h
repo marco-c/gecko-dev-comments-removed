@@ -276,6 +276,9 @@ class Moof final : public Atom {
   mozilla::MediaByteRange mMdatRange;
   MP4Interval<media::TimeUnit> mTimeRange;
   FallibleTArray<Sample> mIndex;
+  
+  
+  Maybe<media::TimeUnit> mMaxCompositionOffset;
 
   FallibleTArray<CencSampleEncryptionInfoEntry>
       mFragmentSampleEncryptionInfoEntries;
@@ -389,11 +392,15 @@ class MoofParser : public DecoderDoctorLifeLogger<MoofParser> {
   
   
   void EndSamplesAtNextComposition(Moof& aNewMoof);
+  
+  void RecordCompositionOffsets(const Moof& aNewMoof);
   nsTArray<Moof> mMoofs;
   nsTArray<MediaByteRange> mMediaRanges;
   nsTArray<TrackEndCts> mTracksEndCts;
   const bool mIsAudio;
   uint64_t mLastDecodeTime;
+  
+  Maybe<media::TimeUnit> mMaxCompositionOffset;
   
   
   
