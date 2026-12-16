@@ -9,7 +9,12 @@ const WORKER2_URL = URL_ROOT + "resources/service-workers/debug.html";
 add_task(async function () {
   await enableApplicationPanel();
 
-  await openTabAndWaitForWorker(WORKER1_URL);
+  const { tab: tab1 } = await openTabAndWaitForWorker(WORKER1_URL);
+  
+  
+  await SpecialPowers.spawn(tab1.linkedBrowser, [], async () => {
+    await content.navigator.serviceWorker.ready;
+  });
   const { panel, tab, commands } = await openTabAndWaitForWorker(WORKER2_URL);
 
   const doc = panel.panelWin.document;
@@ -35,10 +40,10 @@ add_task(async function () {
   
   
   info("Check the workers data for this registration");
-  await waitFor(
-    () => registrationContainer.querySelectorAll(".js-sw-worker").length === 2,
-    "Wait until both workers are listed for the registration."
-  );
+  await waitFor(() => {
+    registrationContainer = getWorkerContainers(doc)[0];
+    return registrationContainer.querySelectorAll(".js-sw-worker").length === 2;
+  }, "Wait until both workers are listed for the registration.");
   const workers = registrationContainer.querySelectorAll(".js-sw-worker");
   is(workers.length, 2, "Registration has two workers");
   
