@@ -3,7 +3,7 @@
 
 
 const { AddressComparison, AddressComponent } = ChromeUtils.importESModule(
-  "resource://gre/modules/shared/AddressComponent.sys.mjs"
+  "moz-src:///toolkit/components/formautofill/shared/AddressComponent.sys.mjs"
 );
 
 const { FormAutofill } = ChromeUtils.importESModule(

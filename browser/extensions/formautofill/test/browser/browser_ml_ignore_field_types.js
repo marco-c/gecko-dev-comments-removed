@@ -5,7 +5,7 @@
 
 
 const { FormAutofillML } = ChromeUtils.importESModule(
-  "resource://gre/modules/shared/FormAutofillML.sys.mjs"
+  "moz-src:///toolkit/components/formautofill/shared/FormAutofillML.sys.mjs"
 );
 
 const IGNORE_PREF = "extensions.formautofill.useml.ignoreFieldTypes";

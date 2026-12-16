@@ -7,7 +7,7 @@
  * the doorhager UI for formautofill related features.
  */
 
-import { AutofillDataTypes } from "resource://gre/modules/shared/AutofillDataTypes.sys.mjs";
+import { AutofillDataTypes } from "moz-src:///toolkit/components/formautofill/shared/AutofillDataTypes.sys.mjs";
 
 const lazy = {};
 
@@ -15,7 +15,8 @@ ChromeUtils.defineESModuleGetters(lazy, {
   Address: "resource://gre/modules/GeckoViewAutocomplete.sys.mjs",
   CreditCard: "resource://gre/modules/GeckoViewAutocomplete.sys.mjs",
   GeckoViewAutocomplete: "resource://gre/modules/GeckoViewAutocomplete.sys.mjs",
-  GeckoViewPrompter: "resource://gre/modules/GeckoViewPrompter.sys.mjs",
+  GeckoViewPrompter:
+    "moz-src:///mobile/shared/components/geckoview/GeckoViewPrompter.sys.mjs",
 });
 
 // Sync with Autocomplete.SaveOption.Hint in Autocomplete.java

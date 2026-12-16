@@ -9,15 +9,18 @@ const { FormAutofill } = ChromeUtils.importESModule(
   "resource://autofill/FormAutofill.sys.mjs"
 );
 const { AutofillTelemetry } = ChromeUtils.importESModule(
-  "resource://gre/modules/shared/AutofillTelemetry.sys.mjs"
+  "moz-src:///toolkit/components/formautofill/shared/AutofillTelemetry.sys.mjs"
 );
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
-  AutofillDataTypes: "resource://gre/modules/shared/AutofillDataTypes.sys.mjs",
+  AutofillDataTypes:
+    "moz-src:///toolkit/components/formautofill/shared/AutofillDataTypes.sys.mjs",
   CreditCard: "resource://gre/modules/CreditCard.sys.mjs",
-  CreditCardRecord: "resource://gre/modules/shared/CreditCardRecord.sys.mjs",
-  FormAutofillUtils: "resource://gre/modules/shared/FormAutofillUtils.sys.mjs",
+  CreditCardRecord:
+    "moz-src:///toolkit/components/formautofill/shared/CreditCardRecord.sys.mjs",
+  FormAutofillUtils:
+    "moz-src:///toolkit/components/formautofill/shared/FormAutofillUtils.sys.mjs",
   formAutofillStorage: "resource://autofill/FormAutofillStorage.sys.mjs",
   FormAutofillPreferences:
     "resource://autofill/FormAutofillPreferences.sys.mjs",
@@ -105,8 +108,8 @@ class ManageRecords {
   }
 
   async _loadRecords() {
-    let storage = await this.getStorage();
-    let records = await storage.getAll();
+    let autofillStorage = await this.getStorage();
+    let records = await autofillStorage.getAll();
     // Sort by last used time starting with most recent
     records.sort((a, b) => {
       let aLastUsed = a.timeLastUsed || a.timeLastModified;
@@ -159,13 +162,13 @@ class ManageRecords {
    * @param  {Array<DOMElement>} options
    */
   async removeRecords(options) {
-    let storage = await this.getStorage();
+    let autofillStorage = await this.getStorage();
     // Pause listening to storage change event to avoid triggering `loadRecords`
     // when removing records
     Services.obs.removeObserver(this, "formautofill-storage-changed");
 
     for (let option of options) {
-      storage.remove(option.value);
+      autofillStorage.remove(option.value);
       option.remove();
     }
     this.updateButtonsStates(this._selectedOptions);

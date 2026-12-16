@@ -4599,17 +4599,25 @@ interface nsITextInputProcessorNotification extends nsISupports {
   
   readonly type: string;
   
-  readonly hasRange: boolean;
+  readonly textChanged: boolean;
   
-  readonly offset: u32;
+  readonly selectionChanged: boolean;
   
-  readonly text: string;
+  readonly layoutChanged: boolean;
   
-  readonly collapsed: boolean;
+  readonly hasSelectionRange: boolean;
   
-  readonly length: u32;
+  readonly textChangeOffset: u32;
   
-  readonly reversed: boolean;
+  readonly selectionOffset: u32;
+  
+  readonly selectedText: string;
+  
+  readonly selectionCollapsed: boolean;
+  
+  readonly selectionLength: u32;
+  
+  readonly selectionRangeReversed: boolean;
   
   readonly writingMode: string;
   
@@ -23597,8 +23605,6 @@ interface nsIGfxInfo extends nsISupports, Enums<typeof nsIGfxInfo_FontVisibility
   readonly textScaleFactor: float;
   
   readonly windowProtocol: string;
-  
-  readonly testType: string;
   
   readonly ContentBackend: string;
   
