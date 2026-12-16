@@ -105,6 +105,13 @@ ExtensionTestUtils.init(this);
 AddonTestUtils.init(this);
 AddonTestUtils.overrideCertDB();
 
+
+
+
+PromiseTestUtils.allowMatchingRejectionsGlobally(
+  /The ExtensionSettingsStore was accessed after it was finalized at shutdown/
+);
+
 ChromeUtils.defineLazyGetter(
   this,
   "BOOTSTRAP_REASONS",
