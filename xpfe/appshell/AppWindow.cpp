@@ -993,6 +993,7 @@ NS_IMETHODIMP AppWindow::ForceRoundedDimensions() {
 
   
   CSSIntSize chromeSizeCSS = windowSizeCSS - contentSizeCSS;
+  chromeSizeCSS -= GetOuterToInnerSizeDifferenceInCSSPixels(mWindow, scale);
 
   CSSIntSize targetSizeCSS;
   
