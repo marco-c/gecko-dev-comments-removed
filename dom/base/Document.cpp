@@ -14553,7 +14553,7 @@ void Document::ScrollToRef() {
       fragmentDirective->FindTextFragmentsInDocument();
   
   
-  const RefPtr<Range> textDirectiveToScroll =
+  const RefPtr<Range> firstRange =
       !textDirectives.IsEmpty() ? textDirectives[0] : nullptr;
   
   
@@ -14572,7 +14572,7 @@ void Document::ScrollToRef() {
   }
   
   
-  if (!textDirectiveToScroll && mScrollToRef.IsEmpty()) {
+  if (!firstRange && mScrollToRef.IsEmpty()) {
     return;
   }
 
@@ -14601,13 +14601,15 @@ void Document::ScrollToRef() {
     }
   }
 
-  const bool scrollToTextDirective =
-      textDirectiveToScroll
-          ? fragmentDirective->IsTextDirectiveAllowedToBeScrolledTo() && scroll
-          : scroll;
+  const RefPtr<Range> textDirectiveToScroll =
+      firstRange && fragmentDirective->IsTextDirectiveAllowedToBeScrolledTo()
+          ? firstRange
+          : nullptr;
+  if (!textDirectiveToScroll && ref.IsEmpty()) {
+    return;
+  }
 
-  auto rv =
-      presShell->GoToAnchor(ref, textDirectiveToScroll, scrollToTextDirective);
+  auto rv = presShell->GoToAnchor(ref, textDirectiveToScroll, scroll);
 
   
   
