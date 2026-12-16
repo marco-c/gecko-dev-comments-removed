@@ -1660,27 +1660,47 @@ static const float kRectVertexData[12] = {0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f,
 
 
 
+
+
+
+
+
 void SharedContextWebgl::ResetPathVertexBuffer() {
-  if (!mPathVertexBuffer) {
+  if (!mPathVertexArray) {
     MOZ_ASSERT(false);
     return;
   }
 
-  size_t oldCapacity = mPathVertexBuffer->ByteLength();
-  RemoveUntrackedTextureMemory(oldCapacity);
+  size_t oldCapacity = 0;
+  if (mPathVertexBuffer) {
+    oldCapacity = mPathVertexBuffer->ByteLength();
+    RemoveUntrackedTextureMemory(mPathVertexBuffer);
+  }
 
-  mWebgl->BindBuffer(LOCAL_GL_ARRAY_BUFFER, mPathVertexBuffer.get());
-  mWebgl->UninitializedBufferData_SizeOnly(
-      LOCAL_GL_ARRAY_BUFFER,
-      std::max(size_t(mPathVertexCapacity), sizeof(kRectVertexData)),
-      LOCAL_GL_DYNAMIC_DRAW);
-  mWebgl->BufferSubData(LOCAL_GL_ARRAY_BUFFER, 0, sizeof(kRectVertexData),
-                        (const uint8_t*)kRectVertexData);
-  mPathVertexOffset = sizeof(kRectVertexData);
+  size_t newCapacity = 0;
+  mPathVertexBuffer = mWebgl->CreateBuffer();
+  if (mPathVertexBuffer) {
+    mWebgl->BindVertexArray(mPathVertexArray.get());
+    mWebgl->BindBuffer(LOCAL_GL_ARRAY_BUFFER, mPathVertexBuffer.get());
+    mWebgl->UninitializedBufferData_SizeOnly(
+        LOCAL_GL_ARRAY_BUFFER,
+        std::max(size_t(mPathVertexCapacity), sizeof(kRectVertexData)),
+        LOCAL_GL_DYNAMIC_DRAW);
+    mWebgl->BufferSubData(LOCAL_GL_ARRAY_BUFFER, 0, sizeof(kRectVertexData),
+                          (const uint8_t*)kRectVertexData);
 
-  size_t newCapacity = mPathVertexBuffer->ByteLength();
+    webgl::VertAttribPointerDesc attribDesc;
+    attribDesc.channels = 3;
+    attribDesc.type = LOCAL_GL_FLOAT;
+    attribDesc.normalized = false;
+    mWebgl->VertexAttribPointer(0, attribDesc);
+
+    newCapacity = mPathVertexBuffer->ByteLength();
+    AddUntrackedTextureMemory(mPathVertexBuffer);
+  }
+
   if (newCapacity > 0) {
-    AddUntrackedTextureMemory(newCapacity);
+    mPathVertexOffset = sizeof(kRectVertexData);
   } else {
     mPathVertexCapacity = 0;
     mPathVertexOffset = 0;
@@ -1719,17 +1739,9 @@ bool SharedContextWebgl::CreateShaders() {
     mPathVertexArray = mWebgl->CreateVertexArray();
   }
   if (!mPathVertexBuffer) {
-    mPathVertexBuffer = mWebgl->CreateBuffer();
-    AddUntrackedTextureMemory(mPathVertexBuffer);
     mWebgl->BindVertexArray(mPathVertexArray.get());
     ResetPathVertexBuffer();
     mWebgl->EnableVertexAttribArray(0);
-
-    webgl::VertAttribPointerDesc attribDesc;
-    attribDesc.channels = 3;
-    attribDesc.type = LOCAL_GL_FLOAT;
-    attribDesc.normalized = false;
-    mWebgl->VertexAttribPointer(0, attribDesc);
   }
   if (!mImageProgram) {
     auto vsSource =
@@ -5201,7 +5213,6 @@ bool SharedContextWebgl::DrawWGRPath(
   
   if (vertexBytes > mPathVertexCapacity - mPathVertexOffset &&
       vertexBytes <= mPathVertexCapacity - sizeof(kRectVertexData)) {
-    
     
     
     if (mPathCache) {
