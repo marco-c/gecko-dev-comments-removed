@@ -1,0 +1,15 @@
+
+
+
+"use strict";
+
+ChromeUtils.defineESModuleGetters(this, {
+  AsyncShutdown: "resource://gre/modules/AsyncShutdown.sys.mjs",
+  FileUtils: "resource://gre/modules/FileUtils.sys.mjs",
+  KeyValueImporter: "moz-src:///toolkit/components/kvstore/kvstore.sys.mjs",
+  KeyValueService: "moz-src:///toolkit/components/kvstore/kvstore.sys.mjs",
+  SQLiteKeyValueService:
+    "moz-src:///toolkit/components/kvstore/kvstore.sys.mjs",
+});
+
+do_get_profile();
