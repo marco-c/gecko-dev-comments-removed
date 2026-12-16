@@ -3040,8 +3040,7 @@ class Document : public nsINode,
   bool ShouldLoadImages() const {
     
     
-    return IsCurrentActiveDocument() || IsBeingUsedAsImage() ||
-           IsStaticDocument();
+    return IsCurrentActiveDocument() || IsResourceDoc() || IsStaticDocument();
   }
 
   void SetHasPrintCallbacks() {
@@ -3470,6 +3469,7 @@ class Document : public nsINode,
   
   
   
+  bool ImageAnimationState() const { return mAnimatingImages; }
   void SetImageAnimationState(bool);
   void PropagateMediaFeatureChangeToTrackedImages(const MediaFeatureChange&);
 
