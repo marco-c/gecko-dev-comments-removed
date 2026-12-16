@@ -35,67 +35,61 @@ const certdb = Cc["@mozilla.org/security/x509certdb;1"].getService(
   Ci.nsIX509CertDB
 );
 
-function add_clear_override(host) {
-  add_test(function () {
-    let certOverrideService = Cc[
-      "@mozilla.org/security/certoverride;1"
-    ].getService(Ci.nsICertOverrideService);
-    certOverrideService.clearValidityOverride(host, gTLSServerPort, {});
-    run_next_test();
-  });
+function clearOverride(host) {
+  let certOverrideService = Cc[
+    "@mozilla.org/security/certoverride;1"
+  ].getService(Ci.nsICertOverrideService);
+  certOverrideService.clearValidityOverride(host, gTLSServerPort, {});
 }
 
-function test_strict() {
+async function test_strict() {
   
   
   
-  add_test(function () {
-    Services.prefs.setIntPref("security.cert_pinning.enforcement_level", 2);
-    run_next_test();
-  });
+  Services.prefs.setIntPref("security.cert_pinning.enforcement_level", 2);
 
   
   
-  add_prevented_cert_override_test(
+  await preventedCertOverrideTest(
     "unknownissuer.include-subdomains.pinning.example.com",
     SEC_ERROR_UNKNOWN_ISSUER
   );
-  add_clear_override("unknownissuer.include-subdomains.pinning.example.com");
+  clearOverride("unknownissuer.include-subdomains.pinning.example.com");
 
   
-  add_connection_test(
+  await asyncConnectTo(
     "bad.include-subdomains.pinning.example.com",
     MOZILLA_PKIX_ERROR_KEY_PINNING_FAILURE
   );
 
   
-  add_connection_test(
+  await asyncConnectTo(
     "bad.include-subdomains.pinning.example.com.",
     MOZILLA_PKIX_ERROR_KEY_PINNING_FAILURE
   );
   
-  add_connection_test(
+  await asyncConnectTo(
     "bad.include-subdomains.pinning.example.com..",
     MOZILLA_PKIX_ERROR_KEY_PINNING_FAILURE
   );
 
   
-  add_connection_test(
+  await asyncConnectTo(
     "include-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
-  add_connection_test(
+  await asyncConnectTo(
     "good.include-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
-  add_connection_test(
+  await asyncConnectTo(
     "exclude-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
 
   
   
-  add_connection_test(
+  await asyncConnectTo(
     "sub.exclude-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
@@ -104,28 +98,25 @@ function test_strict() {
   
   
   
-  add_connection_test("test-mode.pinning.example.com", PRErrorCodeSuccess);
+  await asyncConnectTo("test-mode.pinning.example.com", PRErrorCodeSuccess);
   
-  add_cert_override_test(
+  await certOverrideTest(
     "unknownissuer.test-mode.pinning.example.com",
     SEC_ERROR_UNKNOWN_ISSUER
   );
-  add_clear_override("unknownissuer.test-mode.pinning.example.com");
+  clearOverride("unknownissuer.test-mode.pinning.example.com");
 }
 
-function test_mitm() {
+async function test_mitm() {
   
   
-  add_test(function () {
-    Services.prefs.setIntPref("security.cert_pinning.enforcement_level", 1);
-    run_next_test();
-  });
+  Services.prefs.setIntPref("security.cert_pinning.enforcement_level", 1);
 
-  add_connection_test(
+  await asyncConnectTo(
     "include-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
-  add_connection_test(
+  await asyncConnectTo(
     "good.include-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
@@ -134,114 +125,108 @@ function test_mitm() {
   
   
   
-  add_prevented_cert_override_test(
+  await preventedCertOverrideTest(
     "unknownissuer.include-subdomains.pinning.example.com",
     SEC_ERROR_UNKNOWN_ISSUER
   );
-  add_clear_override("unknownissuer.include-subdomains.pinning.example.com");
+  clearOverride("unknownissuer.include-subdomains.pinning.example.com");
 
   
   
-  add_connection_test(
+  await asyncConnectTo(
     "bad.include-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
 
-  add_connection_test(
+  await asyncConnectTo(
     "exclude-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
-  add_connection_test(
+  await asyncConnectTo(
     "sub.exclude-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
-  add_connection_test("test-mode.pinning.example.com", PRErrorCodeSuccess);
-  add_cert_override_test(
+  await asyncConnectTo("test-mode.pinning.example.com", PRErrorCodeSuccess);
+  await certOverrideTest(
     "unknownissuer.test-mode.pinning.example.com",
     SEC_ERROR_UNKNOWN_ISSUER
   );
-  add_clear_override("unknownissuer.test-mode.pinning.example.com");
+  clearOverride("unknownissuer.test-mode.pinning.example.com");
 }
 
-function test_disabled() {
+async function test_disabled() {
   
-  add_test(function () {
-    Services.prefs.setIntPref("security.cert_pinning.enforcement_level", 0);
-    run_next_test();
-  });
+  Services.prefs.setIntPref("security.cert_pinning.enforcement_level", 0);
 
-  add_connection_test(
+  await asyncConnectTo(
     "include-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
-  add_connection_test(
+  await asyncConnectTo(
     "good.include-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
-  add_connection_test(
+  await asyncConnectTo(
     "bad.include-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
-  add_connection_test(
+  await asyncConnectTo(
     "exclude-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
-  add_connection_test(
+  await asyncConnectTo(
     "sub.exclude-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
-  add_connection_test("test-mode.pinning.example.com", PRErrorCodeSuccess);
+  await asyncConnectTo("test-mode.pinning.example.com", PRErrorCodeSuccess);
 
-  add_cert_override_test(
+  await certOverrideTest(
     "unknownissuer.include-subdomains.pinning.example.com",
     SEC_ERROR_UNKNOWN_ISSUER
   );
-  add_clear_override("unknownissuer.include-subdomains.pinning.example.com");
-  add_cert_override_test(
+  clearOverride("unknownissuer.include-subdomains.pinning.example.com");
+  await certOverrideTest(
     "unknownissuer.test-mode.pinning.example.com",
     SEC_ERROR_UNKNOWN_ISSUER
   );
-  add_clear_override("unknownissuer.test-mode.pinning.example.com");
+  clearOverride("unknownissuer.test-mode.pinning.example.com");
 }
 
-function test_enforce_test_mode() {
+async function test_enforce_test_mode() {
   
-  add_test(function () {
-    Services.prefs.setIntPref("security.cert_pinning.enforcement_level", 3);
-    run_next_test();
-  });
+  Services.prefs.setIntPref("security.cert_pinning.enforcement_level", 3);
 
   
   
-  add_prevented_cert_override_test(
+  await preventedCertOverrideTest(
     "unknownissuer.include-subdomains.pinning.example.com",
     SEC_ERROR_UNKNOWN_ISSUER
   );
-  add_clear_override("unknownissuer.include-subdomains.pinning.example.com");
+  clearOverride("unknownissuer.include-subdomains.pinning.example.com");
 
   
-  add_connection_test(
+  await asyncConnectTo(
     "bad.include-subdomains.pinning.example.com",
     MOZILLA_PKIX_ERROR_KEY_PINNING_FAILURE
   );
 
   
-  add_connection_test(
+  await asyncConnectTo(
     "include-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
-  add_connection_test(
+  await asyncConnectTo(
     "good.include-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
-  add_connection_test(
+  await asyncConnectTo(
     "exclude-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
 
   
   
-  add_connection_test(
+  await asyncConnectTo(
     "sub.exclude-subdomains.pinning.example.com",
     PRErrorCodeSuccess
   );
@@ -250,24 +235,22 @@ function test_enforce_test_mode() {
   
   
   
-  add_connection_test(
+  await asyncConnectTo(
     "test-mode.pinning.example.com",
     MOZILLA_PKIX_ERROR_KEY_PINNING_FAILURE
   );
   
   
-  add_prevented_cert_override_test(
+  await preventedCertOverrideTest(
     "unknownissuer.test-mode.pinning.example.com",
     SEC_ERROR_UNKNOWN_ISSUER
   );
-  add_clear_override("unknownissuer.test-mode.pinning.example.com");
+  clearOverride("unknownissuer.test-mode.pinning.example.com");
 }
 
 function check_pinning_telemetry() {
   let prod_histogram = Glean.certPinning.results.testGetValue();
-  console.log(prod_histogram);
   let test_histogram = Glean.certPinning.testResults.testGetValue();
-  console.log(test_histogram);
   
   
   equal(
@@ -291,28 +274,33 @@ function check_pinning_telemetry() {
     "Actual and expected test (non-Mozilla) success count should match"
   );
 
-  run_next_test();
+  let certChainSignatureTelemetry =
+    Glean.tls.certChainSignatureRsaPkcs1.testGetValue();
+  equal(
+    certChainSignatureTelemetry.denominator,
+    21,
+    "should have expected number of total cert chains"
+  );
+  equal(
+    certChainSignatureTelemetry.numerator,
+    21,
+    "should have expected number of cert chains using RSA-PKCS#1v1.5 (numerator)"
+  );
 }
 
-function run_test() {
+add_task(async function run_test() {
   Services.fog.initializeFOG();
   Services.fog.testResetFOG();
 
-  
-  Services.prefs.setBoolPref("security.cert_pinning.hpkp.enabled", false);
-
-  add_tls_server_setup("BadCertAndPinningServer", "bad_certs");
+  await asyncStartTLSTestServer("BadCertAndPinningServer", "bad_certs", true);
 
   
   addCertFromFile(certdb, "bad_certs/other-test-ca.pem", "CTu,u,u");
 
-  test_strict();
-  test_mitm();
-  test_disabled();
-  test_enforce_test_mode();
+  await test_strict();
+  await test_mitm();
+  await test_disabled();
+  await test_enforce_test_mode();
 
-  add_test(function () {
-    check_pinning_telemetry();
-  });
-  run_next_test();
-}
+  check_pinning_telemetry();
+});
