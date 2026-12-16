@@ -50,6 +50,13 @@ class HTMLSlotElement final : public nsGenericHTMLElement {
   void Assign(const Sequence<OwningElementOrText>& aNodes);
 
   
+
+
+
+
+  void CloneManualAssignmentsFrom(const HTMLSlotElement& aOriginalSlot);
+
+  
   Span<const RefPtr<nsINode>> AssignedNodes() const { return mAssignedNodes; }
   const nsTArray<nsINode*>& ManuallyAssignedNodes() const;
   void InsertAssignedNode(uint32_t aIndex, nsIContent&);
