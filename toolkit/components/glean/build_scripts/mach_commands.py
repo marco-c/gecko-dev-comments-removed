@@ -1,6 +1,6 @@
-
-
-
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 import re
 from pathlib import Path
@@ -17,11 +17,11 @@ GENERATED_HEADER = """
 ### DO NOT edit it by hand.
 """
 
-
-
-
+# A list of bug components only present in certain build configurations.
+# Include any valid BMO bug component that is missed when you run
+# `./mach update-glean-tags` on certain platforms.
 PLATFORM_SPECIFIC_COMPONENTS = [
-    "Toolkit :: Default Browser Agent",  
+    "Toolkit :: Default Browser Agent",  # Windows-only
 ]
 
 DEFAULT_TAG_CONTENT = {
@@ -55,9 +55,9 @@ curious), you can invoke glean_parser directly:
     description="Describe how Data Review works in mozilla-central",
 )
 def data_review(command_context):
-    
-    
-    
+    # Data Review happens in Phabricator now
+    # (https://groups.google.com/a/mozilla.org/g/firefox-dev/c/7z-i6UhPoKY)
+    # so explain how to do it.
 
     print(DATA_REVIEW_HELP)
 
@@ -98,8 +98,8 @@ def update_glean_tags(command_context):
     for bug_component in PLATFORM_SPECIFIC_COMPONENTS:
         tags[bug_component] = DEFAULT_TAG_CONTENT
 
-    
-    
+    # pyyaml will anchor+alias DEFAULT_TAG_CONTENT which would normally be fine,
+    # but I don't want the whole file to change all at once right now.
     yaml.Dumper.ignore_aliases = lambda self, data: True
 
     open(tags_filename, "w").write(
@@ -183,6 +183,11 @@ def update_glean(command_context, version):
         r"glean-sdk==[0-9.]+",
         f"glean-sdk=={version}",
     )
+    replace_in_file_or_die(
+        topsrcdir / "python" / "sites" / "python-test.txt",
+        r"glean-sdk==[0-9.]+",
+        f"glean-sdk=={version}",
+    )
 
     instructions = f"""
     We've edited the necessary files to require Glean SDK {version}.
@@ -228,8 +233,8 @@ def update_glean(command_context, version):
 )
 @CommandArgument("event", default=None, nargs="?", type=str, help="Event name.")
 def event_into_legacy(command_context, event=None, append=False):
-    
-    
+    # Get the metrics_index's list of metrics indices
+    # by loading the index as a module.
     import sys
     from os import path
 
@@ -341,8 +346,8 @@ def glean_dev(command_context, glean_path, branch):
 
     matches = re.finditer(TOML_GLEAN_PATCH_RE, content)
     for match in matches:
-        
-        
+        # Skip any already existing extended entry
+        # (such as the one that will be under `workspace.dependencies`)
         if match[0].startswith("glean = { version"):
             continue
 
