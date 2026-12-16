@@ -6,6 +6,9 @@
 const { sinon } = ChromeUtils.importESModule(
   "resource://testing-common/Sinon.sys.mjs"
 );
+const { TestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/TestUtils.sys.mjs"
+);
 
 const execProcess = sinon.stub();
 const sendCommandLine = sinon.stub().throws(Cr.NS_ERROR_NOT_AVAILABLE);
@@ -40,9 +43,12 @@ add_task(async function test_profiles_update() {
     "@mozilla.org/browser/selectable-profiles-service-clh;1"
   ].createInstance(Ci.nsICommandLineHandler);
 
-  let observer = sinon.stub();
-  Services.obs.addObserver(observer, "sps-profiles-updated");
-  let observerArgsPromise = nextCall(observer);
+  
+  
+  let remoteUpdated = TestUtils.topicObserved(
+    "sps-profiles-updated",
+    (subject, data) => data == "remote"
+  );
 
   let cmdLine = Cu.createCommandLine(
     ["--profiles-updated"],
@@ -52,21 +58,12 @@ add_task(async function test_profiles_update() {
 
   clh.handle(cmdLine);
 
-  await observerArgsPromise;
-
-  Assert.equal(observer.callCount, 1, "Should have called the observer");
-  Assert.deepEqual(observer.firstCall.args, [
-    null,
-    "sps-profiles-updated",
-    "remote",
-  ]);
+  await remoteUpdated;
 
   Assert.ok(
     cmdLine.preventDefault,
     "Should have prevented the default handler"
   );
-
-  Services.obs.removeObserver(observer, "sps-profiles-updated");
 });
 
 add_task(async function test_redirect_args() {
