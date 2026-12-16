@@ -5,7 +5,7 @@
 #ifndef mozilla_security_lockstore_LockstoreService_h
 #define mozilla_security_lockstore_LockstoreService_h
 
-#include "mozilla/Mutex.h"
+#include "mozilla/RecursiveMutex.h"
 #include "mozilla/Result.h"
 #include "mozilla/Span.h"
 #include "mozilla/security/lockstore/lockstore_ffi_generated.h"
@@ -97,6 +97,9 @@ class LockstoreService final : public nsILockstore, public nsIObserver {
                                const nsACString& aNewSecret);
   nsresult DoDeleteKek(const nsACString& aKekRef);
 
+  
+  RecursiveMutex& GetMutex() MOZ_RETURN_CAPABILITY(mMutex) { return mMutex; }
+
  private:
   ~LockstoreService();
 
@@ -119,7 +122,7 @@ class LockstoreService final : public nsILockstore, public nsIObserver {
   
   
   
-  Mutex mMutex;
+  RecursiveMutex mMutex;
 
   
   

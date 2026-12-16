@@ -7,9 +7,14 @@
 
 #include "mozilla/FunctionRef.h"
 #include "mozilla/Maybe.h"
+#include "mozilla/Result.h"
+#include "nsError.h"
 #include "nsLiteralString.h"
+#include "nsStringFwd.h"
 
 namespace mozilla::security::lockstore {
+
+class LockstoreService;
 
 
 
@@ -57,6 +62,21 @@ bool SyncIsSkippable(PrimaryPasswordSync aSync);
 
 
 bool SyncProfileKekAtStartup();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Result<nsCString, nsresult> GetActiveProfileKek(LockstoreService& aLockstore);
 
 }  
 

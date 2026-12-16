@@ -5,16 +5,19 @@
 #include <atomic>
 #include <set>
 
+#include "Helpers.h"
 #include "LockstoreService.h"
 #include "gtest/gtest.h"
 #include "mozilla/SpinEventLoopUntil.h"
 #include "mozilla/gtest/MozAssertions.h"
+#include "mozilla/security/lockstore/ProfileKek.h"
 #include "nsString.h"
 #include "nsTArray.h"
 #include "nsThreadUtils.h"
 
 using namespace mozilla;
 using namespace mozilla::security::lockstore;
+using testing::RunOnBackground;
 
 namespace {
 
@@ -28,33 +31,6 @@ nsCString UniqueDekName(const char* aPrefix) {
   out.AppendLiteral("-");
   out.AppendInt(++sCounter);
   return out;
-}
-
-
-
-
-template <typename Fn>
-void RunOnBackground(Fn&& aFn) {
-  
-  
-  bool done = false;
-  MOZ_ALWAYS_SUCCEEDS(NS_DispatchBackgroundTask(NS_NewRunnableFunction(
-      "TestLockstoreService::RunOnBackground",
-      [&done, fn = std::forward<Fn>(aFn)]() mutable {
-        fn();
-        
-        
-        
-        
-        
-        
-        
-        NS_DispatchToMainThread(NS_NewRunnableFunction(
-            "TestLockstoreService::RunOnBackground::Done",
-            [&done] { done = true; }));
-      })));
-  MOZ_ALWAYS_TRUE(
-      SpinEventLoopUntil("RunOnBackground"_ns, [&done]() { return done; }));
 }
 
 nsTArray<uint8_t> Bytes(const char* aLiteral) {
@@ -618,5 +594,113 @@ TEST_F(LockstoreServiceTest, ConcurrentMixedOpsAllComplete) {
                         << " should be gone but is still listed";
       }
     }
+  });
+}
+
+
+
+
+
+
+class ActiveProfileKekTest : public ::testing::Test {
+ protected:
+  static constexpr auto kPassword = "active-profile-kek-test"_ns;
+
+  void SetUp() override {
+    mService = LockstoreService::GetSingleton();
+    ASSERT_TRUE(mService);
+    bool passwordKekExists = true;
+    RunOnBackground([&]() {
+      Result exists = mService->DoKekExists(kProfilePasswordKek);
+      passwordKekExists = exists.isErr() || exists.unwrap();
+    });
+    ASSERT_FALSE(passwordKekExists)
+    << "a password profile KEK was left behind by an earlier test";
+  }
+
+  void TearDown() override {
+    if (!mService) {
+      return;
+    }
+    RunOnBackground([&]() {
+      if (!mParkedKek.IsEmpty()) {
+        
+        (void)mService->DoCreateKek("local"_ns, kProfileKekId, ""_ns,
+                                     0);
+        EXPECT_NS_SUCCEEDED(
+            mService->DoMigrateDeksAndDeleteKek(mParkedKek, kProfileLocalKek));
+      }
+      Result exists = mService->DoKekExists(kProfilePasswordKek);
+      if (exists.isErr() || !exists.unwrap()) {
+        return;
+      }
+      EXPECT_NS_SUCCEEDED(mService->DoDeleteKek(kProfilePasswordKek));
+    });
+  }
+
+  void CreatePasswordKek() {
+    RunOnBackground([&]() {
+      Result created = mService->DoCreateKek("password"_ns, kProfileKekId,
+                                             kPassword, UINT64_MAX);
+      ASSERT_TRUE(created.isOk());
+      EXPECT_EQ(created.unwrap(), kProfilePasswordKek);
+    });
+  }
+
+  
+  
+  nsCString mParkedKek;
+  RefPtr<LockstoreService> mService;
+};
+
+TEST_F(ActiveProfileKekTest, LocalKekWithoutPasswordKek) {
+  RunOnBackground([&]() {
+    
+    
+    Result parked = mService->DoCreateKek("local"_ns, ""_ns,
+                                          ""_ns,  0);
+    ASSERT_TRUE(parked.isOk());
+    mParkedKek = parked.unwrap();
+    ASSERT_NS_SUCCEEDED(
+        mService->DoMigrateDeksAndDeleteKek(kProfileLocalKek, mParkedKek));
+    Result existedBefore = mService->DoKekExists(kProfileLocalKek);
+
+    Result active = GetActiveProfileKek(*mService);
+    Result existsAfter = mService->DoKekExists(kProfileLocalKek);
+
+    ASSERT_TRUE(existedBefore.isOk());
+    ASSERT_FALSE(existedBefore.unwrap());
+    ASSERT_TRUE(active.isOk());
+    EXPECT_EQ(active.unwrap(), kProfileLocalKek);
+    ASSERT_TRUE(existsAfter.isOk());
+    EXPECT_TRUE(existsAfter.unwrap())
+        << "the LocalKey must be created on demand";
+  });
+}
+
+TEST_F(ActiveProfileKekTest, PasswordKekWinsOverLocalKek) {
+  RunOnBackground([&]() {
+    Result local = mService->DoCreateKek("local"_ns, kProfileKekId, ""_ns,
+                                          0);
+    ASSERT_TRUE(local.isOk());
+  });
+  CreatePasswordKek();
+
+  RunOnBackground([&]() {
+    Result active = GetActiveProfileKek(*mService);
+    ASSERT_TRUE(active.isOk());
+    EXPECT_EQ(active.unwrap(), kProfilePasswordKek);
+  });
+}
+
+
+TEST_F(ActiveProfileKekTest, LockedPasswordKekIsStillActive) {
+  CreatePasswordKek();
+
+  RunOnBackground([&]() {
+    EXPECT_NS_SUCCEEDED(mService->DoLockKek(kProfilePasswordKek));
+    Result active = GetActiveProfileKek(*mService);
+    ASSERT_TRUE(active.isOk());
+    EXPECT_EQ(active.unwrap(), kProfilePasswordKek);
   });
 }

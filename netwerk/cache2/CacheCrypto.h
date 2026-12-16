@@ -29,8 +29,6 @@ namespace net {
 
 
 
-
-
 class CacheCrypto {
  public:
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(CacheCrypto)
@@ -94,6 +92,9 @@ class CacheCrypto {
                         uint8_t* aOut, const uint8_t* aAad = nullptr,
                         uint32_t aAadLen = 0);
 
+  
+  
+  
   
   
   

@@ -62,7 +62,7 @@ nsresult LockstoreService::Init() {
   
   
   if (AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMWillShutdown)) {
-    MutexAutoLock lock(mMutex);
+    RecursiveMutexAutoLock lock(mMutex);
     mShutdown = true;
     return NS_OK;
   }
@@ -98,7 +98,7 @@ nsresult LockstoreService::Init() {
 void LockstoreService::CacheProfilePathOnMainThread() {
   MOZ_ASSERT(NS_IsMainThread());
   {
-    MutexAutoLock lock(mMutex);
+    RecursiveMutexAutoLock lock(mMutex);
     if (!mProfilePath.IsEmpty()) {
       
       return;
@@ -118,7 +118,7 @@ void LockstoreService::CacheProfilePathOnMainThread() {
   if (NS_FAILED(profileDir->GetPath(widePath))) {
     return;
   }
-  MutexAutoLock lock(mMutex);
+  RecursiveMutexAutoLock lock(mMutex);
   CopyUTF16toUTF8(widePath, mProfilePath);
 }
 
@@ -137,7 +137,7 @@ already_AddRefed<LockstoreService> LockstoreService::GetSingleton() {
 }
 
 nsresult LockstoreService::EnsureOpenLocked() {
-  mMutex.AssertCurrentThreadOwns();
+  mMutex.AssertCurrentThreadIn();
   if (mShutdown) {
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -174,7 +174,7 @@ LockstoreService::Observe(nsISupports* aSubject, const char* aTopic,
   
   
   
-  MutexAutoLock lock(mMutex);
+  RecursiveMutexAutoLock lock(mMutex);
   if (mShutdown) {
     return NS_OK;
   }
@@ -347,7 +347,7 @@ nsresult ImplXpcomMethod(LockstoreService* aLockstore, JSContext* aCx,
 
 NS_IMETHODIMP
 LockstoreService::IsKekUnlocked(const nsACString& aKekRef, bool* aOut) {
-  MutexAutoLock lock(mMutex);
+  RecursiveMutexAutoLock lock(mMutex);
   MOZ_TRY(EnsureOpenLocked());
   return keystore_is_kek_unlocked(mKeystore, &aKekRef, aOut);
 }
@@ -361,7 +361,7 @@ LockstoreService::IsKekUnlocked(const nsACString& aKekRef, bool* aOut) {
   MOZ_ASSERT(!NS_IsMainThread(),                                   \
              "Synchronous Lockstore I/O is forbidden on the main " \
              "thread; dispatch onto a background task instead.");  \
-  MutexAutoLock lock(mMutex);                                      \
+  RecursiveMutexAutoLock lock(mMutex);                             \
   MOZ_TRY(EnsureOpenLocked())
 
 Result<bool, nsresult> LockstoreService::DoKekExists(

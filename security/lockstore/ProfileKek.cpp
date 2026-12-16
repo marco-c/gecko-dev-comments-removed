@@ -6,6 +6,7 @@
 
 #include "LockstoreService.h"
 #include "mozilla/Preferences.h"
+#include "mozilla/RecursiveMutex.h"
 #include "mozilla/RefPtr.h"
 #include "mozilla/StaticPrefs_security.h"
 #include "nsCOMPtr.h"
@@ -61,18 +62,20 @@ static bool KekExists(LockstoreService* aLockstore, const nsACString& aKekRef) {
 }
 
 
+
+
 static nsresult MoveProfileDeksToLocalKey(LockstoreService* aLockstore) {
   auto created = aLockstore->DoCreateKek("local"_ns, kProfileKekId, ""_ns,
                                           0);
   if (created.isErr()) {
     return created.unwrapErr();
   }
-  nsresult rv =
-      aLockstore->DoMigrateDeks(kProfilePasswordKek, created.unwrap());
-  NS_ENSURE_SUCCESS(rv, rv);
   
   
-  return aLockstore->DoDeleteKek(kProfilePasswordKek);
+  
+  
+  return aLockstore->DoMigrateDeksAndDeleteKek(kProfilePasswordKek,
+                                               created.unwrap());
 }
 
 
@@ -262,6 +265,33 @@ bool SyncProfileKekAtStartup() {
   Preferences::RegisterCallback(&OnLockstoreUnlockPrefChanged,
                                 "security.lockstore.unlock.enabled"_ns);
   return canContinue;
+}
+
+Result<nsCString, nsresult> GetActiveProfileKek(LockstoreService& aLockstore) {
+  MOZ_ASSERT(!NS_IsMainThread());
+
+  
+  
+  RecursiveMutexAutoLock lock(aLockstore.GetMutex());
+
+  Result exists = aLockstore.DoKekExists(kProfilePasswordKek);
+  if (exists.isErr()) {
+    NS_WARNING("Failed to probe password profile KEK");
+    return Err(exists.unwrapErr());
+  }
+  if (exists.unwrap()) {
+    return nsCString(kProfilePasswordKek);
+  }
+
+  
+  
+  Result created = aLockstore.DoCreateKek("local"_ns, kProfileKekId, ""_ns,
+                                           0);
+  if (created.isErr()) {
+    NS_WARNING("Failed to obtain local profile KEK");
+    return Err(created.unwrapErr());
+  }
+  return created.unwrap();
 }
 
 }  

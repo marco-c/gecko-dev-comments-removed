@@ -14,6 +14,7 @@
 #include "mozilla/StaticMutex.h"
 #include "mozilla/StaticPrefs_browser.h"
 #include "mozilla/StaticPtr.h"
+#include "mozilla/security/lockstore/ProfileKek.h"
 #include "nsTArray.h"
 #include "nsThreadUtils.h"
 #include "pk11pub.h"
@@ -25,10 +26,7 @@ namespace net {
 
 using mozilla::security::lockstore::LockstoreService;
 
-
-
 static constexpr auto kDekName = "httpcache"_ns;
-static constexpr auto kKekIdentifier = "profile"_ns;
 
 
 
@@ -201,21 +199,29 @@ already_AddRefed<CacheCrypto> CacheCrypto::LoadFromKeystore(
     LockstoreService* aLockstore) {
   MOZ_ASSERT(!NS_IsMainThread());
 
-  
-  
-  auto kekRef = aLockstore->DoCreateKek("local"_ns, kKekIdentifier, ""_ns, 0);
-  if (kekRef.isErr()) {
-    LOG(
-        ("CacheCrypto::LoadFromKeystore() - could not obtain the KEK "
-         "[rv=%" PRIx32 "]",
-         static_cast<uint32_t>(kekRef.unwrapErr())));
-    return nullptr;
-  }
-
-  auto dek = aLockstore->DoGetDek(kDekName, kekRef.inspect());
+  Result dek = aLockstore->DoGetDekAutomatic(kDekName);
   if (dek.isErr()) {
+    Result active = security::lockstore::GetActiveProfileKek(*aLockstore);
+    if (active.isErr()) {
+      LOG(
+          ("CacheCrypto::LoadFromKeystore() - could not obtain the KEK "
+           "[rv=%" PRIx32 "]",
+           static_cast<uint32_t>(active.unwrapErr())));
+      return nullptr;
+    }
+
     
     
+    bool unlocked = false;
+    nsresult rv = aLockstore->IsKekUnlocked(active.inspect(), &unlocked);
+    if (NS_FAILED(rv) || !unlocked) {
+      LOG(
+          ("CacheCrypto::LoadFromKeystore() - the KEK is locked or its state "
+           "is unknown [rv=%" PRIx32 "]",
+           static_cast<uint32_t>(rv)));
+      return nullptr;
+    }
+
     
     
     
@@ -226,8 +232,8 @@ already_AddRefed<CacheCrypto> CacheCrypto::LoadFromKeystore(
     
     
     
-    nsresult rv = aLockstore->DoCreateDek(kDekName, kekRef.inspect(),
-                                           true, kKeyLength);
+    rv = aLockstore->DoCreateDek(kDekName, active.inspect(),
+                                  true, kKeyLength);
     if (NS_FAILED(rv)) {
       LOG(
           ("CacheCrypto::LoadFromKeystore() - could not create the DEK "
@@ -236,7 +242,7 @@ already_AddRefed<CacheCrypto> CacheCrypto::LoadFromKeystore(
       return nullptr;
     }
 
-    dek = aLockstore->DoGetDek(kDekName, kekRef.inspect());
+    dek = aLockstore->DoGetDek(kDekName, active.inspect());
   }
 
   if (dek.isErr()) {
