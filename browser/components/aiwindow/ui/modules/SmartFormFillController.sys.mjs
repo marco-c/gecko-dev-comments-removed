@@ -2,16 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-const lazy = {};
+import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 
-ChromeUtils.defineESModuleGetters(lazy, {
-  AutofillDataTypes: "resource://gre/modules/shared/AutofillDataTypes.sys.mjs",
+const lazy = XPCOMUtils.declareLazy({
   clearTimeout: "resource://gre/modules/Timer.sys.mjs",
   MAX_SELECTED_TABS:
     "chrome://browser/content/aiwindow/modules/SmartFormFillConstants.mjs",
   getTabList: "moz-src:///browser/components/aiwindow/models/Tools.sys.mjs",
-  FormAutofill: "resource://autofill/FormAutofill.sys.mjs",
-  formAutofillStorage: "resource://autofill/FormAutofillStorage.sys.mjs",
   FormAutofillUtils: "resource://gre/modules/shared/FormAutofillUtils.sys.mjs",
   FormHistory: "resource://gre/modules/FormHistory.sys.mjs",
   MemoriesManager:
@@ -19,6 +16,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
   setTimeout: "resource://gre/modules/Timer.sys.mjs",
   SmartFormFillModel:
     "moz-src:///browser/components/aiwindow/models/SmartFormFillModel.sys.mjs",
+  maxTabs: { pref: "browser.smartwindow.smartformfill.maxTabs" },
 });
 
 /** @typedef {import("moz-src:///browser/components/aiwindow/models/Tools.sys.mjs").TabInfo} TabInfo */
@@ -34,7 +32,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 /** @typedef {import("moz-src:///browser/components/aiwindow/models/SmartFormFillModel.sys.mjs").TabData} TabData */
 /** @typedef {import("moz-src:///browser/components/aiwindow/models/SmartFormFillModel.sys.mjs").RelevantTab} RelevantTab */
 /** @typedef {import("moz-src:///browser/components/aiwindow/ui/modules/SmartFormFillDocument.sys.mjs").FormData} FormData */
-/** @typedef {import("moz-src:///browser/components/aiwindow/ui/actors/SmartFormFillParent.sys.mjs").RequestObserver} RequestObserver */
+/** @typedef {import("moz-src:///browser/components/aiwindow/ui/modules/SmartFormFillTelemetry.sys.mjs").RequestObserver} RequestObserver */
 
 /**
  * @typedef {{
@@ -87,9 +85,6 @@ const TAB_RELEVANCE_THRESHOLD = "medium";
  *   id: string,
  * }} SelectedTab
  */
-
-// TODO: Adjust this based on evals for optimal amount
-const MAX_TABS = 30;
 
 const REQUEST_RETRY_BASE_DELAY_MS = 1000;
 const REQUEST_RETRY_JITTER_MS = 250;
@@ -357,6 +352,7 @@ export class SmartFormFillController {
    * @param {Array<SelectedTab>} selectedTabs
    * @param {Map<string, string>} tabContentById
    * @param {string} pageText
+   * @param {object | undefined} savedAddress Selected address record.
    *
    * @returns {Promise<FillFormResult | null>}
    */
@@ -365,7 +361,8 @@ export class SmartFormFillController {
     emptyFieldIds,
     selectedTabs,
     tabContentById,
-    pageText
+    pageText,
+    savedAddress
   ) {
     const formData = this.#formDataById.get(formId);
     if (!formData) {
@@ -385,7 +382,8 @@ export class SmartFormFillController {
       formData.fields,
       selectedTabs,
       tabContentById,
-      pageText
+      pageText,
+      savedAddress
     );
   }
 
@@ -400,6 +398,7 @@ export class SmartFormFillController {
    * @param {Array<SelectedTab>} selectedTabs
    * @param {Map<string, string>} tabContentById
    * @param {string} pageText
+   * @param {object | undefined} savedAddress Selected address record.
    *
    * @returns {Promise<FillFormResult>}
    */
@@ -409,7 +408,8 @@ export class SmartFormFillController {
     formFields,
     selectedTabs,
     tabContentById,
-    pageText
+    pageText,
+    savedAddress
   ) {
     this.#abortValueGenerationControllers.get(id)?.abort();
 
@@ -456,7 +456,7 @@ export class SmartFormFillController {
 
     try {
       const { candidates, valuesByToken, tokensByFieldId } =
-        await this.#getCandidates(fields);
+        await this.#getCandidates(fields, savedAddress);
       abortCtrl.signal.throwIfAborted();
 
       const request = {
@@ -629,15 +629,14 @@ export class SmartFormFillController {
    * Builds stored-value candidates for fields.
    *
    * @param {Array<FieldData>} fields
+   * @param {object | undefined} savedAddress Selected address record.
    * @returns {Promise<CandidateResult>}
    */
-  async #getCandidates(fields) {
+  async #getCandidates(fields, savedAddress) {
     const candidates = [];
     const valuesByToken = new Map();
     const tokensByFieldId = new Map();
     const typeCounts = new Map();
-    // Read once, and only for a form that has a field to spend it on.
-    let savedAddresses;
 
     for (const field of fields) {
       const type = field.localGuess;
@@ -646,9 +645,8 @@ export class SmartFormFillController {
       }
 
       let value;
-      if (lazy.FormAutofillUtils.isAddressField(type)) {
-        savedAddresses ??= await this.#getSavedAddresses();
-        value = savedAddresses.find(address => address[type])?.[type];
+      if (savedAddress && lazy.FormAutofillUtils.isAddressField(type)) {
+        value = savedAddress[type];
       }
       value ??= await this.#getFormHistoryValue(field);
 
@@ -667,34 +665,6 @@ export class SmartFormFillController {
     }
 
     return { candidates, valuesByToken, tokensByFieldId };
-  }
-
-  /**
-   * Gets the saved addresses autofill would offer, most recently used first.
-   * The local guess a field carries is the canonical autofill field name, so
-   * it is also the key these records hold their values under.
-   * Only addresses: a saved card's `cc-number` comes back masked and the real
-   * one needs an OSKeyStore decrypt, which prompts the user to reauthenticate.
-   *
-   * @returns {Promise<Array<object>>}
-   */
-  async #getSavedAddresses() {
-    if (
-      !lazy.FormAutofill.isAutofillTypeEnabled(lazy.AutofillDataTypes.ADDRESS)
-    ) {
-      return [];
-    }
-
-    try {
-      await lazy.formAutofillStorage.initialize();
-      const addresses = await lazy.formAutofillStorage.addresses.getAll();
-
-      return addresses.sort(
-        (a, b) => (b.timeLastUsed ?? 0) - (a.timeLastUsed ?? 0)
-      );
-    } catch {
-      return [];
-    }
   }
 
   /**
@@ -794,7 +764,7 @@ export class SmartFormFillController {
 
     this.#tabCounter = 0;
     this.#tabsById.clear();
-    this.#tabList = this.#getTabData(lazy.getTabList(MAX_TABS));
+    this.#tabList = this.#getTabData(lazy.getTabList(lazy.maxTabs));
   }
 
   /**
