@@ -9229,6 +9229,14 @@ Maybe<ScrollMetadata> nsLayoutUtils::GetRootMetadata(
     if (isRootContent && rootScrollContainerFrame) {
       scrollPortSize = rootScrollContainerFrame->GetScrollPortRect().Size();
     }
+    
+    
+    
+    
+    if (rootScrollContainerFrame &&
+        content == rootScrollContainerFrame->GetContent()) {
+      aBuilder->AddScrollContainerFrameToNotify(rootScrollContainerFrame);
+    }
     return Some(nsLayoutUtils::ComputeScrollMetadata(
         frame, rootScrollContainerFrame, content, frame,
         aBuilder->ToReferenceFrame(frame), aLayerManager,
