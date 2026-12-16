@@ -169,7 +169,7 @@ void nsIGlobalObject::TraverseObjectsInGlobal(
   NS_IMPL_CYCLE_COLLECTION_TRAVERSE(mWebTaskSchedulingState)
 }
 
-void nsIGlobalObject::SetWebTaskSchedulingState(
+void nsIGlobalObject::ChangeWebTaskSchedulingState(
     mozilla::dom::WebTaskSchedulingState* aState) {
   
   
