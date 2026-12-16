@@ -838,13 +838,9 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
       
       
       
-      bool enabled = StaticPrefs::gfx_webrender_svg_path();
-      if (axisAligned && style->mFill.kind.IsColor()) {
-        enabled = enabled || StaticPrefs::gfx_webrender_svg_path_solid();
-      } else if (axisAligned && style->mFill.kind.IsPaintServer()) {
-        enabled = enabled || StaticPrefs::gfx_webrender_svg_path_gradient();
-      }
-      if (!enabled) {
+      const bool solidFastPath = style->mFill.kind.IsColor() && axisAligned;
+      if (solidFastPath ? !StaticPrefs::gfx_webrender_svg_path_solid()
+                        : !StaticPrefs::gfx_webrender_svg_path()) {
         return Err(shapeError);
       }
     }

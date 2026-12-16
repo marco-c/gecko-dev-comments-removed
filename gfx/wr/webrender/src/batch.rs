@@ -47,7 +47,7 @@ pub enum BatchKind {
     TextRun(GlyphFormat),
     Quad(PatternKind),
     
-    Path(PatternKind),
+    Path,
 }
 
 
@@ -808,10 +808,6 @@ impl BatchBuilder {
             &prim.transform.then_translate(euclid::vec3(-content_origin.x, -content_origin.y, 0.0))
         );
 
-        let mut writer = gpu_buffer_builder.f32.write_blocks(1);
-        writer.push_one(prim.device_to_pattern.pre_offset(content_origin.to_vector().to_untyped()));
-        let pattern_transform_address = writer.finish();
-
         let z_id = z_generator.next();
         let path_address = PathPrimInfo {
             path: PathInfo {
@@ -823,11 +819,9 @@ impl BatchBuilder {
             z_id: z_id.0,
             color: prim.color,
             scissor,
-            pattern_input: prim.pattern_input,
-            pattern_transform_address,
         }.write_gpu_blocks(&mut gpu_buffer_builder.i32);
 
-        let is_opaque = prim.is_opaque && prim.blend_mode == BlendMode::PremultipliedAlpha;
+        let is_opaque = prim.color.a >= 1.0 && prim.blend_mode == BlendMode::PremultipliedAlpha;
         let bounding_rect = device_rect.intersection_unchecked(
             &scissor.to_f32().translate(content_origin.to_vector())
         );
@@ -835,13 +829,13 @@ impl BatchBuilder {
         
         
         let alpha_batch = self.batcher.alpha_batch_list.set_params_and_get_batch(
-            BatchKey::new(BatchKind::Path(prim.pattern_kind), prim.blend_mode, BatchTextures::empty()),
+            BatchKey::new(BatchKind::Path, prim.blend_mode, BatchTextures::empty()),
             &bounding_rect,
             z_id,
         );
         let opaque_batch = if is_opaque {
             Some(&mut self.batcher.opaque_batch_list.set_params_and_get_batch(
-                BatchKey::new(BatchKind::Path(prim.pattern_kind), BlendMode::None, BatchTextures::empty()),
+                BatchKey::new(BatchKind::Path, BlendMode::None, BatchTextures::empty()),
                 &bounding_rect,
             ).instances)
         } else {

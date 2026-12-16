@@ -86,12 +86,11 @@ use api::units::*;
 use euclid::default::Box2D;
 use euclid::{point2, Transform2D, Transform3D};
 
-use api::{PremultipliedColorF, ScaleOffset};
+use api::PremultipliedColorF;
 use crate::bezier;
 use crate::gpu_types::PrimitiveInstanceData;
 use crate::renderer::BlendMode;
 use crate::internal_types::FrameVec;
-use crate::pattern::{PatternKind, PatternShaderInput};
 use crate::renderer::{GpuBufferAddress, GpuBufferBlockEdge, GpuBufferBuilderI, GpuBufferWriterI, PathEdgeBufferBuilder};
 
 pub const TILE_SIZE: i32 = 16;
@@ -316,15 +315,11 @@ pub struct PathPrimInfo {
     
     
     pub scissor: DeviceIntRect,
-    pub pattern_input: PatternShaderInput,
-    
-    
-    pub pattern_transform_address: GpuBufferAddress,
 }
 
 impl PathPrimInfo {
     pub fn write_gpu_blocks(&self, gpu_buffer: &mut GpuBufferBuilderI) -> GpuBufferAddress {
-        let mut writer = gpu_buffer.write_blocks(4);
+        let mut writer = gpu_buffer.write_blocks(3);
         self.push_gpu_blocks(&mut writer);
         writer.finish()
     }
@@ -349,12 +344,6 @@ impl PathPrimInfo {
             self.scissor.max.x,
             self.scissor.max.y,
         ]);
-        writer.push_one([
-            self.pattern_input.0,
-            self.pattern_input.1,
-            self.pattern_transform_address.as_int(),
-            0,
-        ]);
     }
 }
 
@@ -369,13 +358,7 @@ pub struct PathPrimitive {
     pub transform: Transform3D<f32, LayoutPixel, DevicePixel>,
     
     pub scissor: DeviceIntRect,
-    pub pattern_kind: PatternKind,
-    pub pattern_input: PatternShaderInput,
-    
-    pub device_to_pattern: ScaleOffset,
-    
     pub color: PremultipliedColorF,
-    pub is_opaque: bool,
     pub blend_mode: BlendMode,
 }
 

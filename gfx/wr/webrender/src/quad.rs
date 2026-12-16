@@ -1846,15 +1846,11 @@ fn get_path_render_strategy(
         return None;
     }
 
-    let has_path_tile_shader = match pattern.kind {
-        PatternKind::ColorOrTexture => pattern.shader_input.0 == TEXTURED_SHADER_MODE_COLOR,
-        PatternKind::Gradient => true,
-        _ => false,
-    };
-    let supported = has_path_tile_shader
+    let is_solid_color = pattern.kind == PatternKind::ColorOrTexture
+        && pattern.shader_input.0 == TEXTURED_SHADER_MODE_COLOR
         && pattern.texture_input.task_ids.iter().all(|id| *id == RenderTaskId::INVALID)
         && pattern.blend_mode == BlendMode::PremultipliedAlpha;
-    if !supported {
+    if !is_solid_color {
         return None;
     }
 
@@ -1957,20 +1953,13 @@ fn prepare_path(
         return;
     };
 
-    
-    let device_to_pattern = transform.as_2d_scale_offset().unwrap().inverse();
-
     let path_index = scratch.frame.path_prims.len() as u32;
     scratch.frame.path_prims.push(PathPrimitive {
         path: path.clone(),
         fill_rule,
         transform: path_transform,
         scissor,
-        pattern_kind: pattern.kind,
-        pattern_input: pattern.shader_input,
-        device_to_pattern,
         color: pattern.base_color.premultiplied(),
-        is_opaque: pattern.is_opaque,
         blend_mode: pattern.blend_mode,
     });
 
