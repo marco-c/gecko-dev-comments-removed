@@ -128,9 +128,7 @@ bool nsWindowX11::ConfigureX11GLVisual() {
   int visualId = 0;
   bool haveVisual = false;
 
-  if (gfxVars::UseEGL()) {
-    haveVisual = GLContextEGL::FindVisual(&visualId);
-  }
+  haveVisual = GLContextEGL::FindVisual(&visualId);
 
   
   

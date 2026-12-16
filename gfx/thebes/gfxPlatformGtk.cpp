@@ -94,7 +94,6 @@ gfxPlatformGtk::gfxPlatformGtk() {
 
   mIsX11Display = gfxPlatform::IsHeadless() ? false : GdkIsX11Display();
   if (XRE_IsParentProcess()) {
-    gfxVars::SetUseEGL(true);
     InitDmabufConfig();
     if (gfxConfig::IsEnabled(Feature::DMABUF)) {
       gfxVars::SetUseDMABuf(true);
@@ -148,11 +147,6 @@ void gfxPlatformGtk::InitDmabufConfig() {
   } else if (!StaticPrefs::widget_dmabuf_enabled_AtStartup()) {
     feature.UserDisable("Force disable by pref",
                         "FEATURE_FAILURE_USER_FORCE_DISABLED"_ns);
-  }
-
-  if (!gfxVars::UseEGL()) {
-    feature.ForceDisable(FeatureStatus::Unavailable, "Requires EGL",
-                         "FEATURE_FAILURE_REQUIRES_EGL"_ns);
   }
 
   if (!gfxVars::WebglUseHardware()) {
@@ -274,13 +268,7 @@ void gfxPlatformGtk::InitPlatformHardwareVideoConfig() {
 
   FeatureState& featureDec =
       gfxConfig::GetFeature(Feature::HARDWARE_VIDEO_DECODING);
-  if (!gfxVars::UseEGL()) {
-    featureDec.ForceDisable(FeatureStatus::Unavailable, "Requires EGL",
-                            "FEATURE_FAILURE_REQUIRES_EGL"_ns);
-    gfxConfig::ForceDisable(Feature::HARDWARE_VIDEO_ENCODING,
-                            FeatureStatus::Unavailable, "Requires EGL",
-                            "FEATURE_FAILURE_REQUIRES_EGL"_ns);
-  }
+
   if (!gfxVars::UseDMABuf()) {
     featureDec.ForceDisable(FeatureStatus::Unavailable, "Requires DMABUF",
                             "FEATURE_FAILURE_REQUIRES_DMABUF"_ns);
@@ -977,10 +965,8 @@ gfxPlatformGtk::CreateGlobalHardwareVsyncSource() {
   
   
   
-  
   if (StaticPrefs::gfx_x11_glx_sgi_video_sync_AtStartup() &&
-      gfxConfig::IsEnabled(Feature::HW_COMPOSITING) && !isXwayland &&
-      (!gfxVars::UseEGL() || isMesa) &&
+      gfxConfig::IsEnabled(Feature::HW_COMPOSITING) && !isXwayland && isMesa &&
       gl::sGLXLibrary.SupportsVideoSync(DefaultXDisplay())) {
     RefPtr<GtkVsyncSource> vsyncSource = new GtkVsyncSource();
     if (!vsyncSource->Setup()) {
