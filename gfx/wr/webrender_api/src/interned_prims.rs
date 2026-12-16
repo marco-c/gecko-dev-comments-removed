@@ -16,7 +16,7 @@ use crate::serde::{Serialize, Deserialize};
 use crate::{
     AlphaMode, AlphaType, BorderRadius, BorderSide, BorderStyle, BoxShadowClipMode, ClipMode,
     ColorDepth, ColorF, ColorRange, ColorU, ExtendMode, FillRule, FontInstanceKey, GlyphOptions, GlyphShadowMode, ImageKey, ImageMask,
-    ImageRendering, LineOrientation, LineStyle, NormalBorder, PropertyBinding, RasterSpace, YuvColorSpace,
+    ImageRendering, LineOrientation, LineStyle, NormalBorder, PropertyBinding, RasterSpace, StrokeStyle, YuvColorSpace,
     YuvFormat,
 };
 use crate::interning::Handle;
@@ -342,7 +342,12 @@ pub enum ClipItemKeyKind {
     
     
     
+    
+    
     Path(Handle<Path>, FillRule, PointKey),
+    
+    
+    Stroke(Handle<Path>, StrokeStyle, PointKey),
     Border(BorderClipKey),
 }
 

@@ -968,6 +968,7 @@ pub struct SaveState {
     shadow_capture_keys_len: usize,
     pending_shadows_len: usize,
     raster_space_stack_len: usize,
+    spatial_offsets_len: usize,
 }
 
 
@@ -1121,6 +1122,8 @@ pub struct DisplayListBuilder {
     serialized_content_buffer: Option<String>,
     state: BuildState,
 
+    
+    
     
     
     
@@ -1309,6 +1312,7 @@ impl DisplayListBuilder {
             shadow_capture_keys_len: self.shadow_capture_keys.len(),
             pending_shadows_len: self.pending_shadows.len(),
             raster_space_stack_len: self.raster_space_stack.len(),
+            spatial_offsets_len: self.spatial_offsets.len(),
         });
     }
 
@@ -1339,8 +1343,12 @@ impl DisplayListBuilder {
 
         
         
-        let next_spatial_index = state.next_spatial_index;
-        self.spatial_offsets.retain(|id, _| id.0 < next_spatial_index);
+        
+        
+        if self.spatial_offsets.len() != state.spatial_offsets_len {
+            let next_spatial_index = state.next_spatial_index;
+            self.spatial_offsets.retain(|id, _| id.0 < next_spatial_index);
+        }
         self.last_scroll_offset = None;
     }
 
@@ -2708,7 +2716,7 @@ impl DisplayListBuilder {
         });
         self.push_spatial_tree_item(&descriptor);
         
-        self.record_scroll_offset(id, AuOffset::ZERO);
+        
 
         id
     }
@@ -2744,7 +2752,7 @@ impl DisplayListBuilder {
         });
         self.push_spatial_tree_item(&descriptor);
         
-        self.record_scroll_offset(id, AuOffset::ZERO);
+        
 
         id
     }
@@ -3147,18 +3155,52 @@ impl DisplayListBuilder {
         id
     }
 
+    
+    
     pub fn define_clip_path(
         &mut self,
         spatial_id: di::SpatialId,
         path: &Path,
         rect: LayoutRect,
+        origin: LayoutPoint,
         fill_rule: di::FillRule,
     ) -> di::ClipId {
         let id = self.generate_clip_index();
-        let rect = self.normalize_rect(rect, spatial_id);
+        let offset = self.accumulated_scroll_offset(spatial_id);
+        let rect = self.shift_rect(rect, offset);
+        let origin = self.shift_point(origin, offset);
         let path = self.interners.intern(path);
         let clip = self.interners.intern(&ClipItemKey {
-            kind: ClipItemKeyKind::Path(path, fill_rule, rect.min.into()),
+            kind: ClipItemKeyKind::Path(path, fill_rule, origin.into()),
+        });
+
+        self.push_item(&di::DisplayItem::PathClip(di::PathClipDisplayItem {
+            id,
+            spatial_id,
+            rect,
+            clip,
+        }));
+        id
+    }
+
+    
+    
+    
+    pub fn define_clip_stroke(
+        &mut self,
+        spatial_id: di::SpatialId,
+        path: &Path,
+        rect: LayoutRect,
+        origin: LayoutPoint,
+        style: di::StrokeStyle,
+    ) -> di::ClipId {
+        let id = self.generate_clip_index();
+        let offset = self.accumulated_scroll_offset(spatial_id);
+        let rect = self.shift_rect(rect, offset);
+        let origin = self.shift_point(origin, offset);
+        let path = self.interners.intern(path);
+        let clip = self.interners.intern(&ClipItemKey {
+            kind: ClipItemKeyKind::Stroke(path, style, origin.into()),
         });
 
         self.push_item(&di::DisplayItem::PathClip(di::PathClipDisplayItem {

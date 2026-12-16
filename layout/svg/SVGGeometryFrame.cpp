@@ -728,11 +728,12 @@ static wr::StrokeStyle ToWrStrokeStyle(
 
 
 static void PushPathStroke(wr::DisplayListBuilder& aBuilder,
-                           WrPathRecorder& aRecorder,
-                           const wr::StrokeStyle& aStyle, bool aBackfaceVisible,
+                           const CachedWrPath& aPath,
+                           const wr::StrokeStyle& aStyle,
+                           const Matrix& aTransform, bool aBackfaceVisible,
                            const wr::ColorF& aColor) {
-  Maybe<WrPathRecorder::StrokeClip> clip =
-      aRecorder.DefineStrokeClip(aBuilder, aStyle);
+  Maybe<CachedWrPath::StrokeClip> clip =
+      aPath.DefineStrokeClip(aBuilder, aStyle, aTransform);
   if (!clip) {
     return;
   }
@@ -965,33 +966,31 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
   
   const Matrix pathToDevice = Matrix::Scaling(cssToDev.scale, cssToDev.scale)
                                   .PostTranslate(offset.x, offset.y);
-  auto buildPath = [&]() {
-    RefPtr<WrPathRecorder> recorder = MakeRefPtr<WrPathRecorder>();
-    RefPtr<Path> unused = element->BuildPath(recorder);
-    unused = recorder->Finish();
-    return recorder;
-  };
+  RefPtr<CachedWrPath> path;
+  if (usePath) {
+    path = element->GetCachedWrPath();
+    if (!path || !path->Matches(pathToDevice)) {
+      RefPtr<WrPathRecorder> recorder = MakeRefPtr<WrPathRecorder>();
+      RefPtr<Path> unused = element->BuildPath(recorder);
+      unused = recorder->Finish();
+      path = recorder->TakeCachedPath(pathToDevice);
+      element->SetCachedWrPath(path);
+    }
+  }
 
   
   
   wr::LayoutRect pathRect{};
   Maybe<wr::WrClipChainId> pathFillClipChain;
-  if (usePath && hasFill) {
-    RefPtr<CachedWrPath> path = element->GetCachedWrPath();
-    if (!path || !path->Matches(pathToDevice)) {
-      path = buildPath()->TakeCachedPath(pathToDevice);
-      element->SetCachedWrPath(path);
-    }
-    if (path->IsValid()) {
-      pathRect = path->ClipRect(pathToDevice);
-      wr::WrClipId clipId = path->DefineClip(
-          aBuilder,
-          style->mFillRule == StyleFillRule::Nonzero ? wr::FillRule::Nonzero
-                                                     : wr::FillRule::Evenodd,
-          pathToDevice);
-      pathFillClipChain = Some(aBuilder.DefineClipChain(
-          {&clipId, 1}, aBuilder.CurrentClipChainIdIfNotRoot()));
-    }
+  if (path && hasFill && path->IsValid()) {
+    pathRect = path->ClipRect(pathToDevice);
+    wr::WrClipId clipId = path->DefineClip(
+        aBuilder,
+        style->mFillRule == StyleFillRule::Nonzero ? wr::FillRule::Nonzero
+                                                   : wr::FillRule::Evenodd,
+        pathToDevice);
+    pathFillClipChain = Some(aBuilder.DefineClipChain(
+        {&clipId, 1}, aBuilder.CurrentClipChainIdIfNotRoot()));
   }
 
   
@@ -1110,11 +1109,9 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
     }
 
     if (usePath) {
-      RefPtr<WrPathRecorder> recorder = buildPath();
-      recorder->Transform(pathToDevice);
-      PushPathStroke(aBuilder, *recorder,
+      PushPathStroke(aBuilder, *path,
                      ToWrStrokeStyle(strokeOptions, cssToDev.scale),
-                     backfaceVisible, color);
+                     pathToDevice, backfaceVisible, color);
       return;
     }
 

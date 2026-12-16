@@ -236,7 +236,6 @@ pub struct PathClipDisplayItem {
     pub spatial_id: SpatialId,
     
     
-    
     pub rect: LayoutRect,
     
     

@@ -21,7 +21,6 @@ class DisplayListBuilder;
 }
 
 
-
 class WrPathRecorder final : public gfx::PathBuilder {
  public:
   MOZ_DECLARE_REFCOUNTED_VIRTUAL_TYPENAME(WrPathRecorder, override)
@@ -58,19 +57,12 @@ class WrPathRecorder final : public gfx::PathBuilder {
   
   
   
-  wr::LayoutRect ClipRect() const { return ClipRect(0.0f); }
-
-  struct StrokeClip {
-    wr::WrClipId mClipId;
-    
-    wr::LayoutRect mRect;
-  };
+  wr::LayoutRect ClipRect() const { return InflatedClipRect(Bounds(), 0.0f); }
 
   
   
-  
-  Maybe<StrokeClip> DefineStrokeClip(wr::DisplayListBuilder& aBuilder,
-                                     const wr::StrokeStyle& aStyle);
+  static wr::LayoutRect InflatedClipRect(const wr::LayoutRect& aBounds,
+                                         float aOutset);
 
   
   
@@ -78,8 +70,10 @@ class WrPathRecorder final : public gfx::PathBuilder {
       const gfx::Matrix& aTransform = gfx::Matrix());
 
  private:
-  
-  wr::LayoutRect ClipRect(float aOutset) const;
+  wr::LayoutRect Bounds() const {
+    return wr::LayoutRect{wr::LayoutPoint{mMin.x, mMin.y},
+                          wr::LayoutPoint{mMax.x, mMax.y}};
+  }
   
   
   wr::LayoutRect MakeRelativeTo(const wr::LayoutRect& aRect);

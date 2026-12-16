@@ -3221,36 +3221,6 @@ pub extern "C" fn wr_dp_define_rect_clip(
 
 
 
-#[no_mangle]
-pub extern "C" fn wr_dp_define_stroke_clip(
-    state: &mut WrState,
-    space: WrSpatialId,
-    commands: *const PathCommand,
-    command_count: usize,
-    points: *const LayoutPoint,
-    point_count: usize,
-    aabb: LayoutRect,
-    rect: LayoutRect,
-    style: StrokeStyle,
-) -> WrClipId {
-    debug_assert!(unsafe { is_in_main_thread() });
-
-    let commands = unsafe { make_slice(commands, command_count) };
-    let points = unsafe { make_slice(points, point_count) };
-    let space = space.to_webrender(state.pipeline_id);
-
-    let clip_id = state.frame_builder.dl_builder.define_clip_stroke(
-        space,
-        &Path::from_slices(commands, points, aabb),
-        rect,
-        style,
-    );
-    WrClipId::from_webrender(clip_id)
-}
-
-
-
-
 pub struct WrPath(Path);
 
 #[no_mangle]
@@ -3274,11 +3244,12 @@ pub unsafe extern "C" fn wr_path_delete(path: *mut WrPath) {
 
 
 #[no_mangle]
-pub extern "C" fn wr_dp_define_shared_path_clip(
+pub extern "C" fn wr_dp_define_path_clip(
     state: &mut WrState,
     space: WrSpatialId,
     path: &WrPath,
     rect: LayoutRect,
+    origin: LayoutPoint,
     fill_rule: FillRule,
 ) -> WrClipId {
     debug_assert!(unsafe { is_in_main_thread() });
@@ -3287,7 +3258,28 @@ pub extern "C" fn wr_dp_define_shared_path_clip(
     let clip_id = state
         .frame_builder
         .dl_builder
-        .define_clip_path(space, &path.0, rect, fill_rule);
+        .define_clip_path(space, &path.0, rect, origin, fill_rule);
+    WrClipId::from_webrender(clip_id)
+}
+
+
+
+#[no_mangle]
+pub extern "C" fn wr_dp_define_stroke_clip(
+    state: &mut WrState,
+    space: WrSpatialId,
+    path: &WrPath,
+    rect: LayoutRect,
+    origin: LayoutPoint,
+    style: StrokeStyle,
+) -> WrClipId {
+    debug_assert!(unsafe { is_in_main_thread() });
+
+    let space = space.to_webrender(state.pipeline_id);
+    let clip_id = state
+        .frame_builder
+        .dl_builder
+        .define_clip_stroke(space, &path.0, rect, origin, style);
     WrClipId::from_webrender(clip_id)
 }
 
