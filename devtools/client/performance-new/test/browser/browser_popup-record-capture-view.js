@@ -87,6 +87,13 @@ add_task(async function test_in_private_window() {
 
   
   
+  
+  
+  await SimpleTest.promiseFocus(window);
+  await SimpleTest.promiseFocus(privateWindow);
+
+  
+  
   await openPopupAndAssertUrlForPreset({
     window: privateWindow,
     preset: "Web Developer",
