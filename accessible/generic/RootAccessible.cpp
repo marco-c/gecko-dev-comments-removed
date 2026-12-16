@@ -24,6 +24,8 @@
 #include "mozilla/dom/EventTarget.h"
 #include "mozilla/dom/ScriptSettings.h"
 #include "mozilla/dom/VisualViewport.h"
+#include "mozilla/dom/XULButtonElement.h"
+#include "mozilla/dom/XULMenuParentElement.h"
 #include "nsAccUtils.h"
 #include "nsAccessibilityService.h"
 #include "nsCoreUtils.h"
@@ -366,7 +368,7 @@ void RootAccessible::ProcessDOMEvent(Event* aDOMEvent, nsINode* aTarget) {
   } else if (eventType.EqualsLiteral("AlertActive")) {
     nsEventShell::FireEvent(nsIAccessibleEvent::EVENT_ALERT, accessible);
   } else if (eventType.EqualsLiteral("popupshown")) {
-    HandlePopupShownEvent(accessible);
+    HandlePopupShownEvent(accessible, aTarget);
   } else if (eventType.EqualsLiteral("DOMMenuInactive")) {
     if (accessible->Role() == roles::MENUPOPUP) {
       nsEventShell::FireEvent(nsIAccessibleEvent::EVENT_MENUPOPUP_END,
@@ -510,20 +512,49 @@ Relation RootAccessible::RelationByType(RelationType aType) const {
 
 
 
-void RootAccessible::HandlePopupShownEvent(LocalAccessible* aAccessible) {
+static void FocusActiveMenuItem(DocAccessible* aDoc, nsINode* aPopup) {
+  auto* popup = dom::XULMenuParentElement::FromNode(aPopup);
+  if (!popup) {
+    return;
+  }
+  dom::XULButtonElement* activeChild = popup->GetActiveMenuChild();
+  if (!activeChild) {
+    return;
+  }
+  if (LocalAccessible* item = aDoc->GetAccessible(activeChild)) {
+    FocusMgr()->ActiveItemChanged(item);
+#ifdef A11Y_LOG
+    if (logging::IsEnabled(logging::eFocus)) {
+      logging::ActiveItemChangeCausedBy("popupshown", item);
+    }
+#endif
+  }
+}
+
+void RootAccessible::HandlePopupShownEvent(LocalAccessible* aAccessible,
+                                           nsINode* aPopup) {
   roles::Role role = aAccessible->Role();
 
   if (role == roles::MENUPOPUP) {
     
     nsEventShell::FireEvent(nsIAccessibleEvent::EVENT_MENUPOPUP_START,
                             aAccessible);
+    FocusActiveMenuItem(aAccessible->Document(), aPopup);
+    return;
+  }
+
+  if (role == roles::PARENT_MENUITEM) {
+    
+    FocusActiveMenuItem(aAccessible->Document(), aPopup);
     return;
   }
 
   if (role == roles::COMBOBOX_LIST) {
     
     LocalAccessible* combobox = aAccessible->LocalParent();
-    if (!combobox) return;
+    if (!combobox) {
+      return;
+    }
 
     if (combobox->IsCombobox()) {
       auto event =
@@ -536,11 +567,9 @@ void RootAccessible::HandlePopupShownEvent(LocalAccessible* aAccessible) {
     
     
     
-    
     MOZ_ASSERT(aAccessible->Elm());
     if (aAccessible->Elm()->HasAttr(nsGkAtoms::aria_activedescendant)) {
-      LocalAccessible* activeDescendant = aAccessible->CurrentItem();
-      if (activeDescendant) {
+      if (LocalAccessible* activeDescendant = aAccessible->CurrentItem()) {
         FocusMgr()->ActiveItemChanged(activeDescendant, false);
 #ifdef A11Y_LOG
         if (logging::IsEnabled(logging::eFocus)) {
@@ -549,6 +578,8 @@ void RootAccessible::HandlePopupShownEvent(LocalAccessible* aAccessible) {
         }
 #endif
       }
+    } else {
+      FocusActiveMenuItem(aAccessible->Document(), aPopup);
     }
   }
 }
