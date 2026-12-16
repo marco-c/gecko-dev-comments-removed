@@ -329,17 +329,36 @@ function cardFor(panel, id) {
 
 
 
-async function selectView(panel, view) {
-  await TestUtils.waitForCondition(() => panel.picker, "Picker shown");
-  await panel.picker.updateComplete;
-  let item = panel.picker.querySelector(
-    `moz-segmented-control-item[value="${view}"]`
+function groupFor(panel, group) {
+  return panel.shadowRoot.querySelector(`moz-card[data-group="${group}"]`);
+}
+
+
+
+
+
+
+
+
+function groupHeadingFocused(panel, group) {
+  let card = groupFor(panel, group);
+  return (
+    !!card &&
+    panel.ownerDocument.activeElement == panel &&
+    card.shadowRoot.activeElement == card.summaryEl
   );
-  await item.updateComplete;
-  EventUtils.synthesizeMouseAtCenter(item, {}, panel.documentGlobal);
-  await TestUtils.waitForCondition(
-    () => panel.view == view,
-    `View changed to ${view}`
-  );
-  await panel.updateComplete;
+}
+
+
+
+
+
+
+
+
+async function setGroupExpanded(panel, group, expanded) {
+  let card = groupFor(panel, group);
+  await card.updateComplete;
+  card.expanded = expanded;
+  await card.updateComplete;
 }
