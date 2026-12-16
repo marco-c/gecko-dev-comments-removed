@@ -31,6 +31,11 @@ function testWindows(windowsToOpen, expectedResults) {
       openDialog(AppConstants.BROWSER_CHROME_URL, "", features, url);
       let win = await openWindowPromise;
       await BrowserTestUtils.closeWindow(win);
+
+      
+      
+      let tab = BrowserTestUtils.addTab(gBrowser, "about:blank");
+      BrowserTestUtils.removeTab(tab);
     }
 
     let closedWindowData = ss.getClosedWindowData();
