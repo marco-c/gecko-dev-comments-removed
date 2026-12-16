@@ -12,6 +12,7 @@
 #include "mozilla/ShmemPool.h"
 #include "mozilla/camera/PCamerasParent.h"
 #include "mozilla/dom/MediaStreamTrackBinding.h"
+#include "mozilla/dom/ipc/IdType.h"
 #include "mozilla/ipc/Shmem.h"
 #include "mozilla/media/MediaUtils.h"
 
@@ -166,7 +167,8 @@ class CamerasParent : public PCamerasParent {
 
   friend DeliverFrameRunnable;
 
-  static already_AddRefed<CamerasParent> Create();
+  static already_AddRefed<CamerasParent> Create(
+      const Maybe<dom::ContentParentId>& aSenderChildId);
 
   
 
@@ -229,7 +231,7 @@ class CamerasParent : public PCamerasParent {
       Variant<ShmemBuffer, webrtc::VideoFrame>&& aBuffer,
       const VideoFrameProperties& aProps) MOZ_REQUIRES(mPBackgroundEventTarget);
 
-  CamerasParent();
+  explicit CamerasParent(const Maybe<dom::ContentParentId>& aSenderChildId);
 
  protected:
   virtual ~CamerasParent();
@@ -265,6 +267,11 @@ class CamerasParent : public PCamerasParent {
   void CloseEngines() MOZ_REQUIRES(mVideoCaptureThread);
 
   void OnShutdown() MOZ_REQUIRES(mPBackgroundEventTarget);
+
+  
+  
+  
+  const Maybe<dom::ContentParentId> mSenderChildId;
 
   
   
