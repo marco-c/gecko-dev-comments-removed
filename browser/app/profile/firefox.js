@@ -1018,6 +1018,14 @@ pref("browser.search.serpEventTelemetryCategorization.enabled", true);
 
 
 
+#ifdef NIGHTLY_BUILD
+pref("browser.search.serpEventTelemetry.dclCategorization.enabled", true);
+#else
+pref("browser.search.serpEventTelemetry.dclCategorization.enabled", false);
+#endif
+
+
+
 
 pref("browser.search.serpMetricsRecordedCounter", 0);
 
