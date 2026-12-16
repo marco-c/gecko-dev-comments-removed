@@ -106,6 +106,8 @@ class RemoteMediaManagerChild final
   
   already_AddRefed<gfx::SourceSurface> Readback(
       const SurfaceDescriptorGPUVideo& aSD) override;
+  already_AddRefed<layers::Image> ReadbackYCbCr(
+      const SurfaceDescriptorGPUVideo& aSD) override;
   already_AddRefed<layers::Image> TransferToImage(
       const SurfaceDescriptorGPUVideo& aSD, const gfx::IntSize& aSize,
       const gfx::ColorDepth& aColorDepth,
@@ -192,6 +194,10 @@ class RemoteMediaManagerChild final
 
   
   const RemoteMediaIn mLocation;
+
+  
+  const RefPtr<layers::BufferRecycleBin> mReadbackRecycleBin =
+      MakeRefPtr<layers::BufferRecycleBin>();
 };
 
 }  
