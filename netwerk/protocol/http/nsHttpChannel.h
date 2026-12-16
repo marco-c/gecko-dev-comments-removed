@@ -630,7 +630,8 @@ class nsHttpChannel final : public HttpBaseChannel,
   
   
   
-  void ReEvaluateReferrerAfterTrackingStatusIsKnown();
+  
+  void PinOverriddenReferrerPolicy();
 
   
   

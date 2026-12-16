@@ -205,21 +205,7 @@ class ReferrerInfo : public nsIReferrerInfo {
 
 
 
-
-
-
-
   static ReferrerPolicyEnum GetDefaultReferrerPolicy(
-      nsIHttpChannel* aChannel = nullptr, nsIURI* aURI = nullptr,
-      bool aPrivateBrowsing = false);
-
-  
-
-
-
-
-
-  static ReferrerPolicyEnum GetDefaultThirdPartyReferrerPolicy(
       bool aPrivateBrowsing = false);
 
   

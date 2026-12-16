@@ -488,7 +488,6 @@ void HttpChannelChild::OnStartRequest(
     
     
     
-    
     (void)SetReferrerInfoInternal(aArgs.overrideReferrerInfo(), false, true,
                                   false);
   }

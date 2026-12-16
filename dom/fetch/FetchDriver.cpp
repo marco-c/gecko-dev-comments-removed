@@ -769,8 +769,7 @@ nsresult FetchDriver::HttpFetch(
     if (mRequest->ReferrerPolicy_() == ReferrerPolicy::_empty) {
       nsCOMPtr<nsILoadInfo> loadInfo = httpChan->LoadInfo();
       bool isPrivate = loadInfo->GetOriginAttributes().IsPrivateBrowsing();
-      referrerPolicy =
-          ReferrerInfo::GetDefaultReferrerPolicy(httpChan, uri, isPrivate);
+      referrerPolicy = ReferrerInfo::GetDefaultReferrerPolicy(isPrivate);
       mRequest->SetReferrerPolicy(referrerPolicy);
     }
 
@@ -1096,6 +1095,13 @@ FetchDriver::OnStartRequest(nsIRequest* aRequest) MOZ_CAN_RUN_SCRIPT_BOUNDARY {
   nsresult rv;
   aRequest->GetStatus(&rv);
   if (NS_FAILED(rv)) {
+    if (rv == NS_BINDING_ABORTED && mObserver) {
+      nsAutoCString reason;
+      aRequest->GetCanceledReason(reason);
+      if (reason.EqualsLiteral("navigation")) {
+        mObserver->SetAbortedByNavigation();
+      }
+    }
     FailWithNetworkError(rv);
     return rv;
   }
