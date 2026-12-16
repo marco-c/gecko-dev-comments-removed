@@ -3899,7 +3899,10 @@ void HTMLMediaElement::PauseInternal() {
   ClearResumeDelayedMediaPlaybackAgentIfNeeded();
 
   if (!oldPaused) {
-    FireTimeUpdate(TimeupdateType::eMandatory);
+    QueueTimeupdateTaskIfNeeded(TimeupdateType::eMandatory);
+    if (mTextTrackManager) {
+      mTextTrackManager->DispatchTimeMarchesOn();
+    }
     QueueEvent(u"pause"_ns);
     AsyncRejectPendingPlayPromises(NS_ERROR_DOM_MEDIA_ABORT_ERR);
   }
@@ -4755,7 +4758,9 @@ HTMLMediaElement* HTMLMediaElement::LookupMediaElementURITable(nsIURI* aURI) {
     bool equal;
     
     
-    if (NS_SUCCEEDED(elem->NodePrincipal()->Equals(NodePrincipal(), &equal)) &&
+    
+    if (elem->OwnerDoc() == OwnerDoc() &&
+        NS_SUCCEEDED(elem->NodePrincipal()->Equals(NodePrincipal(), &equal)) &&
         equal && elem->mCORSMode == mCORSMode) {
       
       
@@ -7920,19 +7925,24 @@ bool HTMLMediaElement::ShouldQueueTimeupdateAsyncTask(
   return true;
 }
 
+void HTMLMediaElement::QueueTimeupdateTaskIfNeeded(TimeupdateType aType) {
+  if (!ShouldQueueTimeupdateAsyncTask(aType)) {
+    return;
+  }
+  RefPtr<nsMediaEventRunner> runner =
+      GetEventRunner(u"timeupdate"_ns, aType == TimeupdateType::eMandatory
+                                           ? EventFlag::eMandatory
+                                           : EventFlag::eNone);
+  QueueTask(std::move(runner));
+  mQueueTimeUpdateRunnerTime = TimeStamp::Now();
+  mLastCurrentTime = CurrentTime();
+}
+
 void HTMLMediaElement::FireTimeUpdate(TimeupdateType aType) {
   NS_ASSERTION(NS_IsMainThread(), "Should be on main thread.");
   RefPtr<HTMLMediaElement> kungFuDeathGrip(this);
 
-  if (ShouldQueueTimeupdateAsyncTask(aType)) {
-    RefPtr<nsMediaEventRunner> runner =
-        GetEventRunner(u"timeupdate"_ns, aType == TimeupdateType::eMandatory
-                                             ? EventFlag::eMandatory
-                                             : EventFlag::eNone);
-    QueueTask(std::move(runner));
-    mQueueTimeUpdateRunnerTime = TimeStamp::Now();
-    mLastCurrentTime = CurrentTime();
-  }
+  QueueTimeupdateTaskIfNeeded(aType);
   if (mFragmentEnd >= 0.0 && CurrentTime() >= mFragmentEnd) {
     Pause();
     mFragmentEnd = -1.0;

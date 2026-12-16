@@ -340,9 +340,7 @@ class HTMLMediaElement : public nsGenericHTMLElement,
   void QueueTask(RefPtr<nsMediaEventRunner> aRunner);
 
   
-  void UpdateReadyState() override {
-    mWatchManager.ManualNotify(&HTMLMediaElement::UpdateReadyStateInternal);
-  }
+  void UpdateReadyState() override;
 
   
   nsresult DispatchPendingMediaEvents();
@@ -2058,6 +2056,9 @@ class HTMLMediaElement : public nsGenericHTMLElement,
 
   
   bool ShouldQueueTimeupdateAsyncTask(TimeupdateType aType) const;
+
+  
+  void QueueTimeupdateTaskIfNeeded(TimeupdateType aType);
 
   
   
