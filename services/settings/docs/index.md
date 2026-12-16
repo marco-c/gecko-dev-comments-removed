@@ -31,6 +31,14 @@ for (const entry of data) {
 The `id` and `last_modified` (timestamp) attributes are assigned by the server.
 :::
 
+### API Reference
+
+```{toctree}
+:maxdepth: 1
+
+api
+```
+
 ### Empty local database
 
 On new user profiles or for recently added use-cases, the local database will be empty until a synchronization with the server happens. Synchronizations are managed internally, and can sometimes be triggered minutes after browser starts.
@@ -313,7 +321,7 @@ In order to deliver settings to subsets of the population, you can set targets o
 From the client API standpoint, this is completely transparent: the `.get()` method — as well as the event data — will always filter the entries on which the target matches.
 
 :::{note}
-The remote settings targets follow the same approach as the {ref}`Normandy recipe client <components-normandy>` (ie. JEXL filter expressions).
+Remote Settings targets use JEXL filter expressions.
 :::
 
 (services-settings-uptake-telemetry)=
