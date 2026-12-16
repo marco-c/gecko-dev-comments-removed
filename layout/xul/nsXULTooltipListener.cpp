@@ -375,6 +375,13 @@ void nsXULTooltipListener::CheckTreeBodyMove(MouseEvent* aMouseEvent) {
 }
 
 nsresult nsXULTooltipListener::ShowTooltip() {
+  
+  
+  auto cleanup = MakeScopeExit([&] {
+    KillTooltipTimer();
+    mSourceNode = nullptr;
+  });
+
   nsCOMPtr<nsIContent> sourceNode = do_QueryReferent(mSourceNode);
 
   
@@ -394,7 +401,9 @@ nsresult nsXULTooltipListener::ShowTooltip() {
 
   
   
-  if (!sourceNode->IsInComposedDoc()) {
+  nsCOMPtr<nsIContent> targetNode = do_QueryReferent(mTargetNode);
+  if (!sourceNode->IsInComposedDoc() || !targetNode ||
+      !nsContentUtils::ContentIsCrossDocDescendantOf(targetNode, sourceNode)) {
     return NS_OK;
   }
 
@@ -405,7 +414,6 @@ nsresult nsXULTooltipListener::ShowTooltip() {
 
   mCurrentTooltip = do_GetWeakReference(tooltipNode);
   LaunchTooltip();
-  mTargetNode = nullptr;
 
   nsCOMPtr<nsIContent> currentTooltip = do_QueryReferent(mCurrentTooltip);
   if (!currentTooltip) {
@@ -427,7 +435,6 @@ nsresult nsXULTooltipListener::ShowTooltip() {
     doc->AddSystemEventListener(u"mouseup"_ns, this, true);
     doc->AddSystemEventListener(u"keydown"_ns, this, true);
   }
-  mSourceNode = nullptr;
 
   if (Document* sourceDoc = sourceNode->GetComposedDoc()) {
     mTooltipSourceDoc = do_GetWeakReference(sourceDoc);
