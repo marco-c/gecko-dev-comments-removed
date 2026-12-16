@@ -27,12 +27,12 @@ const TEST_DATA = [
     expectedAnimationNameLabel: "div-after",
   },
   {
-    expectedTargetLabel: "::backdrop",
-    expectedAnimationNameLabel: "dialog-backdrop",
-  },
-  {
     expectedTargetLabel: "::marker",
     expectedAnimationNameLabel: "div-marker",
+  },
+  {
+    expectedTargetLabel: "::backdrop",
+    expectedAnimationNameLabel: "dialog-backdrop",
   },
   {
     expectedTargetLabel: "::view-transition-group(root)",
@@ -255,6 +255,70 @@ add_task(async function () {
       TEST_DATA_WITHOUT_VIEW_TRANSITION[i]
     );
   }
+});
+
+add_task(async function () {
+  await addTab(
+    `data:text/html,<!DOCTYPE html><meta charset=utf8>${encodeURIComponent(
+      `<html>
+      <head>
+        <style>
+          h1.pseudo::after {
+            content: " world";
+          }
+        </style>
+      </head>
+      <h1>Hello</h1>
+    </html>`
+    )}`
+  );
+
+  
+  
+  await pushPref("devtools.inspector.activeSidebar", "ruleview");
+  const { panel, inspector } = await openAnimationInspector();
+  await selectNode("h1", inspector);
+
+  info("Add a pseudo element and animate it");
+  SpecialPowers.spawn(gBrowser.selectedBrowser, [], async () => {
+    const h1 = content.document.querySelector("h1");
+    h1.classList.add("pseudo");
+    
+    
+    h1.animate(
+      { color: ["red", "blue"] },
+      {
+        id: "after-color",
+        
+        duration: 1000 * 60,
+        pseudoElement: "::after",
+      }
+    );
+  });
+
+  info("Waiting for expected animations to be displayed");
+  await waitFor(
+    () => panel.querySelectorAll(".animation-list .animation-item").length === 1
+  );
+  ok(true, `Got one animation displayed`);
+  await checkAnimationItemAtIndex(panel, 0, {
+    expectedTargetLabel: "::after",
+    expectedAnimationNameLabel: "after-color",
+    expectedKeyframsGraphPathSegments: [
+      { x: 0, y: 0 },
+      { x: 1000, y: 100 },
+    ],
+  });
+
+  info("Remove the pseudo element");
+  SpecialPowers.spawn(gBrowser.selectedBrowser, [], () => {
+    content.document.querySelector("h1").classList.remove("pseudo");
+  });
+
+  await waitFor(
+    () => panel.querySelectorAll(".animation-list .animation-item").length === 0
+  );
+  ok(true, "The animation on the pseudo element was removed");
 });
 
 async function checkAnimationItemAtIndex(panel, index, testData) {
