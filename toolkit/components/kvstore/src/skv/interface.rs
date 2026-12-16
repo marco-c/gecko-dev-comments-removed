@@ -13,10 +13,11 @@
 )]
 
 use std::{
+    collections::{BTreeMap, BTreeSet},
     fs, io,
     ops::Bound,
-    path::Path,
-    sync::{Arc, Mutex, Once, OnceLock},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, Once, OnceLock, Weak},
 };
 
 use atomic_refcell::AtomicRefCell;
@@ -129,14 +130,18 @@ const RKV_CORRUPT_EXTENSION: &str = "bin.corrupt";
 
 
 
-fn apply_rkv_recovery_strategy(dir: &Path, strategy: RecoveryStrategy) -> Result<(), String> {
+
+fn apply_rkv_recovery_strategy(
+    dir: &Path,
+    strategy: RecoveryStrategy,
+) -> Result<Option<Rkv<RkvSafeModeEnvironment>>, String> {
     let rkv_path = dir.join(RKV_SAFE_MODE_FILENAME);
     if !rkv_path.exists() {
-        return Ok(());
+        return Ok(None);
     }
 
     match Rkv::new::<RkvSafeMode>(dir) {
-        Ok(_) => return Ok(()),
+        Ok(env) => return Ok(Some(env)),
         Err(rkv::StoreError::FileInvalid) => {}
         Err(err) => return Err(err.to_string()),
     }
@@ -146,17 +151,102 @@ fn apply_rkv_recovery_strategy(dir: &Path, strategy: RecoveryStrategy) -> Result
         RecoveryStrategy::Rename => {
             let corrupt_path = rkv_path.with_extension(RKV_CORRUPT_EXTENSION);
             fs::rename(&rkv_path, corrupt_path).map_err(|err| err.to_string())?;
-            Ok(())
+            Ok(None)
         }
         RecoveryStrategy::Discard => {
             fs::remove_file(&rkv_path).map_err(|err| err.to_string())?;
-            Ok(())
+            Ok(None)
         }
     }
 }
 
 
-static RKV_FILES: Mutex<()> = Mutex::new(());
+
+
+
+
+
+fn migrate_rkv(
+    dir: &Path,
+    env: &Rkv<RkvSafeModeEnvironment>,
+    store: &Store,
+) -> Result<(), InterfaceError> {
+    RkvImporter::new(
+        env,
+        store,
+        SourceDatabases::All {
+            conflict_policy: ConflictPolicy::Ignore,
+            cleanup_policy: CleanupPolicy::Keep,
+        },
+    )?
+    .import_once()?;
+    
+    
+    
+    let (busy, log, checkpointed) = store
+        .writer()?
+        .read(|conn| {
+            conn.query_row("PRAGMA wal_checkpoint(PASSIVE)", [], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, i64>(2)?,
+                ))
+            })
+        })
+        .map_err(StoreError::from)?;
+    if busy != 0 || log < 0 || checkpointed != log {
+        
+        return Ok(());
+    }
+    fs::remove_file(dir.join(RKV_SAFE_MODE_FILENAME))?;
+    Ok(())
+}
+
+
+
+
+
+
+fn recover_and_migrate_rkv(
+    dir: &Path,
+    strategy: RecoveryStrategy,
+    client: &CoordinatorClient,
+    path: &StorePath,
+) -> Result<(), InterfaceError> {
+    let lock = rkv_dir_lock(dir);
+    let _legacy_files = lock.lock().unwrap();
+    let Some(env) =
+        apply_rkv_recovery_strategy(dir, strategy).map_err(InterfaceError::RkvRecovery)?
+    else {
+        return Ok(());
+    };
+    let store = client.store_for_path(path.clone())?;
+    if let Err(err) = migrate_rkv(dir, &env, &store) {
+        
+        
+        
+        log::error!("kvstore: rkv migration failed: {err}");
+    }
+    Ok(())
+}
+
+
+
+
+static RKV_DIR_LOCKS: Mutex<BTreeMap<PathBuf, Weak<Mutex<()>>>> = Mutex::new(BTreeMap::new());
+
+
+fn rkv_dir_lock(dir: &Path) -> Arc<Mutex<()>> {
+    let mut locks = RKV_DIR_LOCKS.lock().unwrap();
+    locks.retain(|_, lock| lock.strong_count() > 0);
+    if let Some(lock) = locks.get(dir).and_then(Weak::upgrade) {
+        return lock;
+    }
+    let lock = Arc::new(Mutex::new(()));
+    locks.insert(dir.to_path_buf(), Arc::downgrade(&lock));
+    lock
+}
 
 fn dispatch<T, F>(
     name: &'static str,
@@ -333,16 +423,19 @@ impl KeyValueService {
         let request = dispatch("skv:KeyValueService:GetOrCreate:Request", None, move || {
             let _pending = pending?;
             let path = store_path_from_wide(&dir)?;
+            let database_client = client.child_with_name("skv:KeyValueDatabase")?;
             if let StorePath::OnDisk(file) = &path {
                 let dir = file.parent().unwrap();
                 
                 if dir.join(RKV_SAFE_MODE_FILENAME).exists() {
-                    let _legacy_files = RKV_FILES.lock().unwrap();
-                    apply_rkv_recovery_strategy(dir, strategy)
-                        .map_err(InterfaceError::RkvRecovery)?;
+                    if let Err(err) =
+                        recover_and_migrate_rkv(dir, strategy, &database_client, &path)
+                    {
+                        database_client.invalidate();
+                        return Err(err);
+                    }
                 }
             }
-            let database_client = client.child_with_name("skv:KeyValueDatabase")?;
             Ok((database_client, path))
         });
 
@@ -1166,7 +1259,16 @@ impl RkvSafeModeKeyValueImporter {
                 let _pending = pending?;
                 let path = store_path_from_wide(&specs[0].dir)?;
                 let store = client?.store_for_path(path)?;
-                let _legacy_files = RKV_FILES.lock().unwrap();
+                let mut sources = Vec::with_capacity(specs.len());
+                for spec in specs {
+                    if let Some(dbs) = spec.to_source_databases() {
+                        sources.push((spec.dir.canonicalize()?, dbs));
+                    }
+                }
+                
+                let dirs: BTreeSet<&Path> = sources.iter().map(|(dir, _)| dir.as_path()).collect();
+                let locks: Vec<_> = dirs.into_iter().map(rkv_dir_lock).collect();
+                let _legacy_files: Vec<_> = locks.iter().map(|lock| lock.lock().unwrap()).collect();
                 
                 
                 
@@ -1174,12 +1276,8 @@ impl RkvSafeModeKeyValueImporter {
                     let mut manager = rkv::Manager::<RkvSafeModeEnvironment>::singleton()
                         .write()
                         .unwrap();
-                    let mut rkvs = Vec::with_capacity(specs.len());
-                    for spec in specs {
-                        let Some(dbs) = spec.to_source_databases() else {
-                            continue;
-                        };
-                        let dir = spec.dir.canonicalize()?;
+                    let mut rkvs = Vec::with_capacity(sources.len());
+                    for (dir, dbs) in sources {
                         let builder = Rkv::environment_builder::<RkvSafeMode>();
                         let rkv = manager.get_or_create_from_builder(
                             dir.as_path(),

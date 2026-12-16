@@ -96,8 +96,29 @@ where
     
     
     pub fn import(&'env self) -> Result<(), ImporterError> {
+        self.import_inner(false)
+    }
+
+    
+    
+    
+    pub(crate) fn import_once(&'env self) -> Result<(), ImporterError> {
+        self.import_inner(true)
+    }
+
+    fn import_inner(&'env self, once: bool) -> Result<(), ImporterError> {
         let writer = self.store.writer()?;
         writer.write(|tx| {
+            if once {
+                let imported: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM meta WHERE key = 'rkv-imported')",
+                    [],
+                    |row| row.get(0),
+                )?;
+                if imported {
+                    return Ok(());
+                }
+            }
             for (db, store) in &self.sources {
                 let importer = RkvSingleStoreImporter {
                     name: &db.name,
@@ -107,6 +128,9 @@ where
                     conflict_policy: db.conflict_policy,
                 };
                 importer.import()?;
+            }
+            if once {
+                tx.execute("INSERT INTO meta(key, value) VALUES('rkv-imported', 1)", [])?;
             }
             Ok(())
         })
