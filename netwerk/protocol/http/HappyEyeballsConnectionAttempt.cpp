@@ -968,10 +968,6 @@ void HappyEyeballsConnectionAttempt::HandleConnectionResult(
   mConnectionEstablisherTable.Remove(aId);
   NetAddr addr = establisher->Addr();
 
-  
-  
-  mAllAttemptsRefusedLocal = false;
-
   LOG((
       "HappyEyeballsConnectionAttempt::HandleConnectionResult %p addr=[%s] "
       "family=[%d] id=%" PRIu64 " isUDP=%d",
@@ -1216,8 +1212,6 @@ nsresult HappyEyeballsConnectionAttempt::EstablishTCPConnection(
     if (establisher->RefusedForLocalAddress()) {
       mLocalAddrRefused = true;
       reason = NS_ERROR_CONNECTION_REFUSED;
-    } else {
-      mAllAttemptsRefusedLocal = false;
     }
     ProcessConnectionResult(
         aTarget.is<NetAddr>() ? aTarget.as<NetAddr>() : NetAddr{}, reason, aId);
@@ -1271,8 +1265,6 @@ nsresult HappyEyeballsConnectionAttempt::EstablishUDPConnection(
     if (establisher->RefusedForLocalAddress()) {
       mLocalAddrRefused = true;
       reason = NS_ERROR_CONNECTION_REFUSED;
-    } else {
-      mAllAttemptsRefusedLocal = false;
     }
     ProcessConnectionResult(aAddr, reason, aId);
   }
@@ -1438,20 +1430,20 @@ bool HappyEyeballsConnectionAttempt::ShouldRetryForLocalAddress(
   
   
   
+  if (aReason != happy_eyeballs::FailureReason::Connection) {
+    return false;
+  }
   
   
+  if (!mLocalAddrRefused) {
+    return false;
+  }
   
+  if (!mAllow1918) {
+    return false;
+  }
   
-  
-  
-  
-  
-  
-  
-  
-  return aReason == happy_eyeballs::FailureReason::Connection &&
-         mLocalAddrRefused && mAllAttemptsRefusedLocal && mAllow1918 &&
-         RealHttpTransaction();
+  return !!RealHttpTransaction();
 }
 
 void HappyEyeballsConnectionAttempt::RetryForLocalAddress() {

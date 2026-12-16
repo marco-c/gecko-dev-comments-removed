@@ -406,10 +406,6 @@ class HappyEyeballsConnectionAttempt final : public ConnectionAttempt,
   bool mLocalAddrRefused = false;
   
   bool mLocalAddrRetryScheduled = false;
-  
-  
-  
-  bool mAllAttemptsRefusedLocal = true;
 };
 
 }  
