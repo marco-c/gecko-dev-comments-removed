@@ -34,6 +34,9 @@ declare global {
   
   interface MozTabbox extends MozXULElement {
     readonly tabpanels: XULElement;
+    selectedIndex: number;
+    selectedTab: MozTab | null;
+    handleCtrlTab: boolean;
   }
 
   
@@ -78,10 +81,13 @@ declare global {
   
   
   
+  
   class MozTab extends MozXULElement {
     readonly selected: boolean;
     linkedPanel: string;
     label: string;
+    get image(): string | null;
+    set image(val: string);
     on_mousedown(event: MouseEvent): void;
   }
 

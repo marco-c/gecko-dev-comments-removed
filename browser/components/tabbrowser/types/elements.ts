@@ -27,6 +27,15 @@ interface MozTabbrowserTabGroupLabel extends XULElement {
   elementIndex: number;
 }
 
+type MozTabbrowserTabGroupMenu =
+  import("../content/tabgroup-menu.mjs").MozTabbrowserTabGroupMenu;
+
+type MozTabbrowserTabNoteMenu =
+  import("../content/tabnote-menu.mjs").MozTabbrowserTabNoteMenu;
+
+type MozAddressFooter =
+  import("../content/address-footer.mjs").MozAddressFooter;
+
 type MozTabSplitViewWrapper =
   import("../content/tabsplitview.mjs").MozTabSplitViewWrapper;
 
@@ -44,6 +53,39 @@ interface MozFindbar extends XULElement {
   findMode: number;
   close(noAnim?: boolean): void;
   onFindCommand(): Promise<void>;
+}
+
+
+
+interface MozNotificationBox {
+  readonly stack: XULElement;
+  
+  readonly _stack?: XULElement;
+  readonly PRIORITY_INFO_MEDIUM: number;
+  getNotificationWithValue(value: string): MozNotificationMessage | null;
+  appendNotification(
+    type: string,
+    notification: {
+      label: MozNotificationLabel;
+      image?: string;
+      priority: number;
+    },
+    buttons?: object[]
+  ): Promise<MozNotificationMessage>;
+}
+
+type MozNotificationLabel = string | { "l10n-id": string };
+
+
+
+interface MozNotificationMessage extends HTMLElement {
+  label: MozNotificationLabel;
+}
+
+
+
+interface MozNamedDeck extends HTMLElement {
+  selectedViewName: string;
 }
 
 
@@ -96,4 +138,14 @@ interface MozArrowScrollbox extends XULElement {
   _canScrollToElement(element: Element): boolean;
   ensureElementIsVisible(element: Element, aInstant?: boolean): void;
   scrollByPixels(aPixels: number, aInstant?: boolean): void;
+}
+
+
+
+interface MozTabpanels extends MozXULElement {
+  
+  splitViewPanels: string[];
+  updateSelectedIndex(index: number): void;
+  removeTabsFromSplitview(tabs: MozTabbrowserTab[]): void;
+  suspendSplitViewPanels(tabs: MozTabbrowserTab[]): void;
 }
