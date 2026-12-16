@@ -16,7 +16,7 @@ const lazy = XPCOMUtils.declareLazy({
     "moz-src:///browser/components/newtab/AboutNewTabComponents.sys.mjs",
   logConsole: () =>
     console.createInstance({
-      prefix: "ExternalComponentsFeed",
+      logModule: "ExternalComponentsFeed",
       maxLogLevel: Services.prefs.getBoolPref(
         "browser.newtabpage.activity-stream.externalComponents.log",
         false

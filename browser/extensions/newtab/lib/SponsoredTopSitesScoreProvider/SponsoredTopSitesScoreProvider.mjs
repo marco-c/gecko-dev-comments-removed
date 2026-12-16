@@ -20,7 +20,7 @@ const PREF_LOG =
 
 ChromeUtils.defineLazyGetter(lazy, "logConsole", function () {
   return console.createInstance({
-    prefix: "SponsoredTopSitesScoreProvider",
+    logModule: "SponsoredTopSitesScoreProvider",
     maxLogLevel: Services.prefs.getBoolPref(PREF_LOG, false) ? "Debug" : "Warn",
   });
 });

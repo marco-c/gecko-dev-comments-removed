@@ -43,7 +43,7 @@ const lazy = XPCOMUtils.declareLazy({
   },
   logConsole: () =>
     console.createInstance({
-      prefix: "RemoteRenderer",
+      logModule: "RemoteRenderer",
       maxLogLevel: Services.prefs.getBoolPref(
         "browser.newtabpage.activity-stream.remote-renderer.log",
         false

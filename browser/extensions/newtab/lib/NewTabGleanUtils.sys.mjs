@@ -6,7 +6,7 @@ const lazy = {};
 
 ChromeUtils.defineLazyGetter(lazy, "logConsole", function () {
   return console.createInstance({
-    prefix: "NewTabGleanUtils",
+    logModule: "NewTabGleanUtils",
     maxLogLevel: Services.prefs.getBoolPref(
       "browser.newtabpage.glean-utils.log",
       false

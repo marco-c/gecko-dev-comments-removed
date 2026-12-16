@@ -11,7 +11,7 @@ const lazy = {};
 
 ChromeUtils.defineLazyGetter(lazy, "logConsole", function () {
   return console.createInstance({
-    prefix: "NewTabAttributionParent",
+    logModule: "NewTabAttributionParent",
     maxLogLevel: "Warn",
   });
 });

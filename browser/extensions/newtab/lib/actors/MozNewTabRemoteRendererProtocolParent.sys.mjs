@@ -9,7 +9,7 @@ const lazy = XPCOMUtils.declareLazy({
   E10SUtils: "resource://gre/modules/E10SUtils.sys.mjs",
   logConsole: () =>
     console.createInstance({
-      prefix: "MozNewTabRemoteRendererProtocolParent",
+      logModule: "MozNewTabRemoteRendererProtocolParent",
       maxLogLevel: Services.prefs.getBoolPref(
         "browser.newtabpage.activity-stream.remote-renderer.log",
         false
