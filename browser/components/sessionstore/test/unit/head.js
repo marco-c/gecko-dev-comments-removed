@@ -1,5 +1,4 @@
 ChromeUtils.defineESModuleGetters(this, {
-  CrashMonitor: "resource://gre/modules/CrashMonitor.sys.mjs",
   SessionStartup:
     "moz-src:///browser/components/sessionstore/SessionStartup.sys.mjs",
   SessionStore:
@@ -57,19 +56,13 @@ function afterSessionStartupInitialization(cb) {
 
 
 
-
-
 async function promiseStartupWith({ session, checkpoints }) {
   Services.fog.initializeFOG();
-  let sessionPath = PathUtils.join(
-    PathUtils.profileDir,
-    "sessionstore.jsonlz4"
+  await IOUtils.writeJSON(
+    PathUtils.join(PathUtils.profileDir, "sessionstore.jsonlz4"),
+    session,
+    { compress: true }
   );
-  if (typeof session == "string") {
-    await IOUtils.writeUTF8(sessionPath, session, { compress: true });
-  } else if (session) {
-    await IOUtils.writeJSON(sessionPath, session, { compress: true });
-  }
   if (checkpoints) {
     await IOUtils.writeJSON(
       PathUtils.join(PathUtils.profileDir, "sessionCheckpoints.json"),
@@ -83,22 +76,6 @@ function shutdownSuccessEvents() {
   let events =
     Glean.sessionRestore.shutdownSuccessSessionStartup.testGetValue() ?? [];
   return events.map(event => event.extra);
-}
-
-
-
-
-
-
-
-
-
-
-async function promiseSessionAvailabilityEvent() {
-  await CrashMonitor.previousCheckpoints;
-  let events = Glean.sessionRestore.startupSessionAvailability.testGetValue();
-  Assert.equal(events?.length, 1, "Session availability is recorded once.");
-  return events[0];
 }
 
 function shutdownOkCounts() {
