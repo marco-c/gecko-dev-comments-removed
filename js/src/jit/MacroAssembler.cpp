@@ -2248,10 +2248,8 @@ void MacroAssembler::loadBigIntDigits(Register bigInt, Register digits) {
 
   
   
-  
-  cmp32LoadPtr(Assembler::AboveOrEqual,
-               Address(bigInt, BigInt::offsetOfLength()),
-               Imm32(int32_t(BigInt::inlineDigitsLength() + 1)),
+  cmp32LoadPtr(Assembler::Above, Address(bigInt, BigInt::offsetOfLength()),
+               Imm32(int32_t(BigInt::inlineDigitsLength())),
                Address(bigInt, BigInt::offsetOfHeapDigits()), digits);
 }
 
