@@ -247,6 +247,15 @@ class WidgetRenderingContext;
 
 - (void)scrollWheel:(NSEvent*)anEvent;
 
+
+
+
+
+- (void)handlePressureStage:(NSInteger)aStage
+              atWindowPoint:(NSPoint)aWindowPoint
+                  timestamp:(NSTimeInterval)aTimestamp
+        ignoreSystemSetting:(BOOL)aIgnoreSystemSetting;
+
 - (NSEvent*)lastKeyDownEvent;
 
 + (uint32_t)sUniqueKeyEventId;
