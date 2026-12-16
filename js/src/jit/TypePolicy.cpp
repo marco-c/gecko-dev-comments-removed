@@ -856,24 +856,6 @@ bool CallPolicy::adjustInputs(TempAllocator& alloc, MInstruction* ins) const {
   return true;
 }
 
-bool MegamorphicSetElementPolicy::adjustInputs(TempAllocator& alloc,
-                                               MInstruction* ins) const {
-  
-  if (!SingleObjectPolicy::staticAdjustInputs(alloc, ins)) {
-    return false;
-  }
-
-  
-  for (size_t i = 1, e = ins->numOperands(); i < e; i++) {
-    MDefinition* in = ins->getOperand(i);
-    if (in->type() == MIRType::Value) {
-      continue;
-    }
-    ins->replaceOperand(i, BoxAt(alloc, ins, in));
-  }
-  return true;
-}
-
 bool StoreUnboxedScalarPolicy::adjustValueInput(TempAllocator& alloc,
                                                 MInstruction* ins,
                                                 Scalar::Type writeType,
@@ -1031,27 +1013,26 @@ bool ClampPolicy::adjustInputs(TempAllocator& alloc, MInstruction* ins) const {
 }
 
 
-#define TYPE_POLICY_LIST(_)      \
-  _(AllDoublePolicy)             \
-  _(ArithPolicy)                 \
-  _(BigIntArithPolicy)           \
-  _(BitwisePolicy)               \
-  _(BoxInputsPolicy)             \
-  _(CallPolicy)                  \
-  _(MegamorphicSetElementPolicy) \
-  _(ClampPolicy)                 \
-  _(ComparePolicy)               \
-  _(PowPolicy)                   \
-  _(SignPolicy)                  \
-  _(StoreDataViewElementPolicy)  \
-  _(StoreTypedArrayHolePolicy)   \
-  _(StoreUnboxedScalarPolicy)    \
-  _(TestPolicy)                  \
-  _(ToDoublePolicy)              \
-  _(ToInt32Policy)               \
-  _(ToBigIntPolicy)              \
-  _(ToStringPolicy)              \
-  _(ToInt64Policy)               \
+#define TYPE_POLICY_LIST(_)     \
+  _(AllDoublePolicy)            \
+  _(ArithPolicy)                \
+  _(BigIntArithPolicy)          \
+  _(BitwisePolicy)              \
+  _(BoxInputsPolicy)            \
+  _(CallPolicy)                 \
+  _(ClampPolicy)                \
+  _(ComparePolicy)              \
+  _(PowPolicy)                  \
+  _(SignPolicy)                 \
+  _(StoreDataViewElementPolicy) \
+  _(StoreTypedArrayHolePolicy)  \
+  _(StoreUnboxedScalarPolicy)   \
+  _(TestPolicy)                 \
+  _(ToDoublePolicy)             \
+  _(ToInt32Policy)              \
+  _(ToBigIntPolicy)             \
+  _(ToStringPolicy)             \
+  _(ToInt64Policy)              \
   _(TypedArrayFillPolicy)
 
 #define TEMPLATE_TYPE_POLICY_LIST(_)                                          \
