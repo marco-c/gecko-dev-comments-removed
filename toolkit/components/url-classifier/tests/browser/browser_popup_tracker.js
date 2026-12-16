@@ -7,15 +7,9 @@ const { UrlClassifierTestUtils } = ChromeUtils.importESModule(
   "resource://testing-common/UrlClassifierTestUtils.sys.mjs"
 );
 
-const { RemoteSettings } = ChromeUtils.importESModule(
-  "resource://services-settings/remote-settings.sys.mjs"
-);
-
 const TRACKER_PATTERN = "*://tracking.example.org/*";
 const TRACKER_PAGE = "https://tracking.example.org/" + TEST_PATH + "page.html";
 const THIRD_PARTY_PAGE = "https://example.net/" + TEST_PATH + "page.html";
-const FEATURE_TRACKING_NAME = "tracking-annotation";
-const COLLECTION_NAME = "url-classifier-exceptions";
 
 add_setup(async function () {
   await SpecialPowers.pushPrefEnv({
@@ -46,16 +40,38 @@ function popupIsTracker(popupBrowser) {
 }
 
 
-function openPopupDirectly(target) {
-  return SpecialPowers.spawn(target, [TRACKER_PAGE], function (url) {
-    content.window.open(url, "TrackerPopup");
+
+function runInPage(target, source) {
+  return SpecialPowers.spawn(target, [source], function (src) {
+    let script = content.document.createElement("script");
+    script.textContent = src;
+    content.document.body.appendChild(script);
   });
+}
+
+
+function openPopupDirectly(target) {
+  return runInPage(
+    target,
+    `window.open(${JSON.stringify(TRACKER_PAGE)}, "TrackerPopup");`
+  );
 }
 
 
 
 
 function openPopupViaAboutBlank(target) {
+  return runInPage(
+    target,
+    `let popup = window.open("about:blank", "TrackerPopup");
+     popup.location.href = ${JSON.stringify(TRACKER_PAGE)};`
+  );
+}
+
+
+
+
+function openPopupViaAboutBlankFromTest(target) {
   return SpecialPowers.spawn(target, [TRACKER_PAGE], function (url) {
     let popup = content.window.open("about:blank", "TrackerPopup");
     popup.location.href = url;
@@ -118,51 +134,6 @@ async function checkPopupClassification({ openPopup, expectTracker, message }) {
   });
 }
 
-async function waitForExceptionListServiceSynced(urlPattern) {
-  info(
-    `Waiting for the exception list service to initialize for ${urlPattern}`
-  );
-  let classifier = Cc["@mozilla.org/url-classifier/dbservice;1"].getService(
-    Ci.nsIURIClassifier
-  );
-  let feature = classifier.getFeatureByName(FEATURE_TRACKING_NAME);
-  await TestUtils.waitForCondition(() => {
-    let entries = feature.exceptionList.testGetEntries();
-    if (urlPattern == null) {
-      return entries.length === 0;
-    }
-    return entries.some(entry => entry.urlPattern === urlPattern);
-  }, "Exception list service initialized");
-}
-
-
-
-async function withSiteSpecificException(topLevelUrlPattern, aCallback) {
-  let client = RemoteSettings(COLLECTION_NAME);
-  let db = client.db;
-  await db.clear();
-
-  let entry = await db.create({
-    category: "internal-pref",
-    urlPattern: TRACKER_PATTERN,
-    classifierFeatures: [FEATURE_TRACKING_NAME],
-    topLevelUrlPattern,
-  });
-
-  await db.importChanges({}, Date.now());
-  client.emit("sync", { data: { current: [entry] } });
-  await waitForExceptionListServiceSynced(TRACKER_PATTERN);
-
-  try {
-    await aCallback();
-  } finally {
-    await db.clear();
-    await db.importChanges({}, Date.now());
-    client.emit("sync", { data: { current: [] } });
-    await waitForExceptionListServiceSynced(null);
-  }
-}
-
 add_task(async function test_popup_tracker_classification() {
   await checkPopupClassification({
     openPopup: openPopupDirectly,
@@ -212,47 +183,81 @@ add_task(
 
 
 add_task(async function test_popup_tracker_site_specific_exception() {
-  await withSiteSpecificException("*://example.com/*", async function () {
-    await checkPopupClassification({
-      openPopup: openPopupViaAboutBlank,
-      expectTracker: false,
-      message:
-        "Popup opened by an exempted top-level site should not be a tracker",
-    });
-  });
+  await withSiteSpecificException(
+    TRACKER_PATTERN,
+    "*://example.com/*",
+    async function () {
+      await checkPopupClassification({
+        openPopup: openPopupViaAboutBlank,
+        expectTracker: false,
+        message:
+          "Popup opened by an exempted top-level site should not be a tracker",
+      });
+    }
+  );
+});
+
+
+
+add_task(async function test_popup_tracker_site_specific_exception_from_test() {
+  await withSiteSpecificException(
+    TRACKER_PATTERN,
+    "*://example.com/*",
+    async function () {
+      await checkPopupClassification({
+        openPopup: openPopupViaAboutBlankFromTest,
+        expectTracker: false,
+        message:
+          "Popup navigated by the test should use the about:blank " +
+          "document's principal for the exception",
+      });
+    }
+  );
 });
 
 
 
 add_task(async function test_popup_tracker_sandboxed_iframe() {
-  await withSiteSpecificException("*://example.com/*", async function () {
-    await checkPopupClassification({
-      openPopup: openPopupFromSandboxedIframe,
-      expectTracker: true,
-      message: "Popup with an opaque origin should still be a tracker",
-    });
-  });
+  await withSiteSpecificException(
+    TRACKER_PATTERN,
+    "*://example.com/*",
+    async function () {
+      await checkPopupClassification({
+        openPopup: openPopupFromSandboxedIframe,
+        expectTracker: true,
+        message: "Popup with an opaque origin should still be a tracker",
+      });
+    }
+  );
 });
 
 
 
 add_task(async function test_popup_tracker_third_party_iframe() {
-  await withSiteSpecificException("*://example.com/*", async function () {
-    await checkPopupClassification({
-      openPopup: openPopupFromThirdPartyIframe,
-      expectTracker: true,
-      message:
-        "Popup opened by a third-party iframe should not use the opener's " +
-        "top-level site for the exception",
-    });
-  });
+  await withSiteSpecificException(
+    TRACKER_PATTERN,
+    "*://example.com/*",
+    async function () {
+      await checkPopupClassification({
+        openPopup: openPopupFromThirdPartyIframe,
+        expectTracker: true,
+        message:
+          "Popup opened by a third-party iframe should not use the opener's " +
+          "top-level site for the exception",
+      });
+    }
+  );
 
-  await withSiteSpecificException("*://example.net/*", async function () {
-    await checkPopupClassification({
-      openPopup: openPopupFromThirdPartyIframe,
-      expectTracker: false,
-      message:
-        "Popup opened by an exempted third-party iframe should not be a tracker",
-    });
-  });
+  await withSiteSpecificException(
+    TRACKER_PATTERN,
+    "*://example.net/*",
+    async function () {
+      await checkPopupClassification({
+        openPopup: openPopupFromThirdPartyIframe,
+        expectTracker: false,
+        message:
+          "Popup opened by an exempted third-party iframe should not be a tracker",
+      });
+    }
+  );
 });
