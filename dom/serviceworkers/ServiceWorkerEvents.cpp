@@ -365,13 +365,31 @@ class StartResponse final : public Runnable {
     MOZ_ASSERT(aLoadInfo);
     nsresult rv;
     nsCOMPtr<nsIURI> uri = mInternalResponse->GetUnfilteredURL();
+    
+    
+    
+    
+    
+    
+    
+    const bool suppressCSPReports =
+        uri && mInternalResponse->GetUnfilteredURLList().Length() > 1 &&
+        aLoadInfo->GetSendCSPViolationEvents();
     if (!uri) {
       
       rv = NS_NewURI(getter_AddRefs(uri), mScriptSpec);
       NS_ENSURE_SUCCESS(rv, false);
     }
+
+    if (suppressCSPReports) {
+      aLoadInfo->SetSendCSPViolationEvents(false);
+    }
     int16_t decision = nsIContentPolicy::ACCEPT;
     rv = NS_CheckContentLoadPolicy(uri, aLoadInfo, &decision);
+    if (suppressCSPReports) {
+      aLoadInfo->SetSendCSPViolationEvents(true);
+    }
+
     NS_ENSURE_SUCCESS(rv, false);
     return decision == nsIContentPolicy::ACCEPT;
   }
