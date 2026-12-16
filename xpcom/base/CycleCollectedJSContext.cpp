@@ -899,8 +899,13 @@ static bool CanRunJSCallback(nsIGlobalObject* aGlobalObject,
   return true;
 }
 
+
 static bool ShouldPropagateUserInputEventHandlingState(
-    JS::Handle<MayConsumeMicroTask> aMicroTask) {
+    bool aIsMainThread, JS::Handle<MayConsumeMicroTask> aMicroTask) {
+  if (!aIsMainThread) {
+    return false;
+  }
+
   JSObject* maybePromise = AsJSMicroTask(aMicroTask).maybeGetPromise();
 
   
@@ -1031,9 +1036,9 @@ void RunJSMicroTask(JSContext* aCx, CycleCollectedJSContext* aCCJS,
       mozilla::Maybe<AutoHandlingUserInputStatePusher> userInputStateSwitcher;
       
       
-      if (isMainThread) {
-        bool propagate = ShouldPropagateUserInputEventHandlingState(aMicroTask);
-        userInputStateSwitcher.emplace(propagate);
+      if (ShouldPropagateUserInputEventHandlingState(isMainThread,
+                                                     aMicroTask)) {
+        userInputStateSwitcher.emplace( true);
       }
 
       if (incumbentGlobal) {
@@ -1136,9 +1141,9 @@ void RunJSMicroTask(JSContext* aCx, CycleCollectedJSContext* aCCJS,
       }
 
       mozilla::Maybe<AutoHandlingUserInputStatePusher> userInputStateSwitcher;
-      if (isMainThread) {
-        bool propagate = ShouldPropagateUserInputEventHandlingState(aMicroTask);
-        userInputStateSwitcher.emplace(propagate);
+      if (ShouldPropagateUserInputEventHandlingState(isMainThread,
+                                                     aMicroTask)) {
+        userInputStateSwitcher.emplace( true);
       }
 
       
