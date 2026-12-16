@@ -296,11 +296,10 @@ pub fn collect_scope_roots<E>(
     target: &ScopeTarget,
     matches_shadow_host: bool,
     scope_subject_map: &ScopeSubjectMap,
-) -> Vec<ScopeRootCandidate>
-where
+    result: &mut SmallVec<[ScopeRootCandidate; 1]>,
+) where
     E: TElement,
 {
-    let mut result = vec![];
     let mut parent = Some(element);
     let mut proximity = 0usize;
     while let Some(p) = parent {
@@ -323,7 +322,6 @@ where
             parent = p.containing_shadow_host();
         }
     }
-    result
 }
 
 

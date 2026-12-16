@@ -17,6 +17,7 @@ use crate::properties::longhands::display::computed_value::T as Display;
 use crate::properties::{ComputedValues, PropertyFlags};
 use crate::selector_parser::AttrValue as SelectorAttrValue;
 use crate::selector_parser::{PseudoElementCascadeType, SelectorParser};
+use crate::stylist::ScopeRootCache;
 use crate::values::{AtomIdent, AtomString};
 use crate::{Atom, CaseSensitivityExt, LocalName, Namespace, Prefix};
 use cssparser::{Parser as CssParser, ToCss, match_ignore_ascii_case, serialize_identifier};
@@ -567,6 +568,9 @@ pub struct ExtraMatchingData<'a> {
     
     
     pub originating_element_style: Option<&'a ComputedValues>,
+
+    
+    pub scope_root_cache: ScopeRootCache,
 }
 
 impl ::selectors::SelectorImpl for SelectorImpl {
