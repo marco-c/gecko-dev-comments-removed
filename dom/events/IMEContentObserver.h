@@ -417,8 +417,7 @@ class IMEContentObserver final : public nsStubMutationObserver,
   
 
 
-
-  MOZ_CAN_RUN_SCRIPT bool UpdateSelectionCache(bool aRequireFlush = true);
+  MOZ_CAN_RUN_SCRIPT_BOUNDARY bool UpdateSelectionCache();
 
   
 
@@ -454,6 +453,19 @@ class IMEContentObserver final : public nsStubMutationObserver,
       eChangeEventType_ContentLayoutChangeOnly,
       eChangeEventType_CompositionEventHandled
     };
+    friend auto format_as(ChangeEventType aType) {
+      switch (aType) {
+        case eChangeEventType_Focus:
+          return "eChangeEventType_Focus";
+        case eChangeEventType_Content:
+          return "eChangeEventType_Content";
+        case eChangeEventType_ContentLayoutChangeOnly:
+          return "eChangeEventType_ContentLayoutChangeOnly";
+        case eChangeEventType_CompositionEventHandled:
+          return "eChangeEventType_CompositionEventHandled";
+      }
+      return "<illegal value>";
+    }
 
     explicit AChangeEvent(const char* aName,
                           IMEContentObserver* aIMEContentObserver)
@@ -480,8 +492,23 @@ class IMEContentObserver final : public nsStubMutationObserver,
     
 
 
-    [[nodiscard]] bool IsSafeToNotifyIME(
-        IMEContentObserver&, ChangeEventType aChangeEventType) const;
+    [[nodiscard]] bool IsSafeToNotifyIME(IMEContentObserver&,
+                                         ChangeEventType) const;
+
+    enum class PreSendingNotificationState {
+      
+      Abort,
+      
+      SendLater,
+      
+      Send,
+    };
+
+    
+
+
+    [[nodiscard]] PreSendingNotificationState
+    FlushPendingNotificationsOfDocument(IMEContentObserver&, ChangeEventType);
   };
 
   class IMENotificationSender : public AChangeEvent {
