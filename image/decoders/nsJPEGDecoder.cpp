@@ -329,7 +329,6 @@ LexerTransition<nsJPEGDecoder::State> nsJPEGDecoder::ReadJPEGData(
             
             
             
-            mInfo.out_color_space = JCS_GRAYSCALE;
             inputType.emplace(QCMS_DATA_GRAY_8);
           }
 
@@ -355,6 +354,12 @@ LexerTransition<nsJPEGDecoder::State> nsJPEGDecoder::ReadJPEGData(
             mTransform = qcms_transform_create(mInProfile, *inputType,
                                                GetCMSOutputProfile(),
                                                outputType, (qcms_intent)intent);
+            
+            
+            
+            if (mTransform && *inputType == QCMS_DATA_GRAY_8) {
+              mInfo.out_color_space = JCS_GRAYSCALE;
+            }
           }
         } else if (mCMSMode == CMSMode::All) {
           mTransform = GetCMSsRGBTransform(SurfaceFormat::OS_RGBX);
