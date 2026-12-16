@@ -323,7 +323,9 @@ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
 }
 
 
-JNIEXPORT void Java_mozilla_components_lib_crash_NativeCrashTools_nativeInit(
+
+JNIEXPORT void
+Java_mozilla_components_lib_crash_NativeCrashTools_nativeInitCrashping(
     JNIEnv* env, jclass clazz, jstring data_path, jstring app_id,
     jstring build_id, jstring display_version, jstring server_endpoint,
     jboolean ping_upload_enabled) {
