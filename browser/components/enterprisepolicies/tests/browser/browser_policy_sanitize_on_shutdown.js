@@ -92,6 +92,41 @@ add_task(async function test_locked_policy_still_allows_sub_settings() {
   });
 });
 
+async function checkDeleteOnClose(expected) {
+  await BrowserTestUtils.withNewTab(
+    "about:preferences#privacy",
+    async browser => {
+      await SpecialPowers.spawn(browser, [expected], async exp => {
+        let el = content.document.querySelector(
+          "setting-group[groupid='cookiesAndSiteData'] #deleteOnClose"
+        );
+        if ("checked" in exp) {
+          is(el.checked, exp.checked, "#deleteOnClose checked state");
+        }
+        is(el.disabled, exp.disabled, "#deleteOnClose disabled state");
+      });
+    }
+  );
+}
+
+add_task(async function test_clearOnShutdown_cookies_locks_deleteOnClose() {
+  await setupPolicyEngineWithJson({
+    policies: {
+      ClearOnShutdown: { CookiesAndStorage: true, Cache: true },
+    },
+  });
+  await checkDeleteOnClose({ checked: true, disabled: true });
+});
+
+add_task(async function test_clearOnShutdown_other_leaves_deleteOnClose() {
+  await setupPolicyEngineWithJson({
+    policies: {
+      ClearOnShutdown: { BrowsingHistoryAndDownloads: true },
+    },
+  });
+  await checkDeleteOnClose({ disabled: false });
+});
+
 
 
 
