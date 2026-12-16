@@ -186,16 +186,7 @@ const CONFIGURATIONS = [
 
 
 
-const ALLOWLIST = [
-  {
-    config: "prefers-contrast",
-    surface: "tab context menu",
-    state: "default",
-    element: "label.menu-text",
-    prop: "-webkit-text-fill-color",
-    bug: 2102498,
-  },
-];
+const ALLOWLIST = [];
 
 function parseElement(element) {
   let [tag, ...parts] = element.split(/(?=[#.])/);
