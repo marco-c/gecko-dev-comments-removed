@@ -53,6 +53,8 @@ static int ReadMaintenanceServiceStrings(
     LPCWSTR path, MaintenanceServiceStringTable* results) {
   
   const unsigned int kNumStrings = 1;
+  
+  
   const char* kServiceKeys = "MozillaMaintenanceDescription\0";
   mozilla::UniquePtr<char[]> serviceString;
   int result = ReadStrings(path, kServiceKeys, kNumStrings, &serviceString);

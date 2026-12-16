@@ -168,6 +168,8 @@ int ReadStrings(const NS_tchar* path, const char* keyList,
 
 int ReadStrings(const NS_tchar* path, StringTable* results) {
   const unsigned int kNumStrings = 2;
+  
+  
   const char* kUpdaterKeys = "Title\0Info\0";
   mozilla::UniquePtr<char[]> updater_strings[kNumStrings];
 
