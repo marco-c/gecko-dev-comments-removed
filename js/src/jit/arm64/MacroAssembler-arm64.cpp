@@ -554,7 +554,7 @@ void MacroAssemblerCompat::profilerExitFrame() {
   jump(asMasm().runtime()->jitRuntime()->getProfilerExitFrameTail());
 }
 
-void MacroAssemblerCompat::breakpoint() {
+void MacroAssemblerCompat::resumableBreakpoint() {
   
   
   Brk(0xf000);
@@ -562,7 +562,7 @@ void MacroAssemblerCompat::breakpoint() {
 
 void MacroAssemblerCompat::crash() {
 #ifdef DEBUG
-  breakpoint();
+  resumableBreakpoint();
 #endif
   Unreachable();
 }
