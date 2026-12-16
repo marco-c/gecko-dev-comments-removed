@@ -235,12 +235,18 @@ impl ComputedCustomProperties {
     }
 
     
-    pub fn property_at(&self, index: usize) -> Option<(&Name, &Option<ComputedRegisteredValue>)> {
-        
-        
-        self.inherited
-            .get_index(index)
-            .or_else(|| self.non_inherited.get_index(index - self.inherited.len()))
+    pub fn len(&self) -> usize {
+        self.inherited.len() + self.non_inherited.len()
+    }
+
+    
+    pub fn property_at(&self, index: usize) -> Option<(&Name, &ComputedRegisteredValue)> {
+        let inherited_len = self.inherited.len();
+        if index < inherited_len {
+            self.inherited.get_index(index)
+        } else {
+            self.non_inherited.get_index(index - inherited_len)
+        }
     }
 
     
@@ -862,7 +868,8 @@ pub fn substitute_references_if_needed_and_apply(
         },
         SubstitutionFunctionKind::Env
         | SubstitutionFunctionKind::Ident
-        | SubstitutionFunctionKind::Inherit => {
+        | SubstitutionFunctionKind::Inherit
+        | SubstitutionFunctionKind::RandomItem => {
             unreachable!("Kind must be `var` or `attr`.")
         },
     }

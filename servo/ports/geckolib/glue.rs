@@ -9233,10 +9233,7 @@ pub unsafe extern "C" fn Servo_GetCustomPropertyValue(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn Servo_GetCustomPropertiesCount(computed_values: &ComputedValues) -> u32 {
-    
-    
-    let properties = computed_values.custom_properties();
-    properties.inherited.len() as u32 + properties.non_inherited.len() as u32
+    computed_values.custom_properties().len() as u32
 }
 
 #[unsafe(no_mangle)]

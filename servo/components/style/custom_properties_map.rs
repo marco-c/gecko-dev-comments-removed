@@ -41,7 +41,6 @@ struct Inner {
     own_properties: OwnMap,
     parent: Option<Arc<Inner>>,
     
-    
     len: usize,
     
     ancestor_count: u8,
@@ -58,7 +57,7 @@ pub struct Iter<'a> {
 }
 
 impl<'a> Iterator for Iter<'a> {
-    type Item = (&'a Name, &'a Option<ComputedRegisteredValue>);
+    type Item = (&'a Name, &'a ComputedRegisteredValue);
 
     fn next(&mut self) -> Option<Self::Item> {
         loop {
@@ -72,11 +71,16 @@ impl<'a> Iterator for Iter<'a> {
                     continue;
                 },
             };
+            let Some(value) = value else {
+                continue;
+            };
             
-            for descendant in &self.descendants {
-                if descendant.own_properties.contains_key(name) {
-                    continue;
-                }
+            if self
+                .descendants
+                .iter()
+                .any(|descendant| descendant.own_properties.contains_key(name))
+            {
+                continue;
             }
             return Some((name, value));
         }
@@ -160,9 +164,15 @@ impl Inner {
     }
 
     fn insert(&mut self, name: &Name, value: Option<ComputedRegisteredValue>) {
-        let new = self.own_properties.insert(name.clone(), value).is_none();
-        if new && self.parent.as_ref().is_none_or(|p| p.get(name).is_none()) {
-            self.len += 1;
+        let is_present = value.is_some();
+        let was_present = match self.own_properties.insert(name.clone(), value) {
+            Some(previous) => previous.is_some(),
+            None => self.parent.as_ref().is_some_and(|p| p.get(name).is_some()),
+        };
+        match (was_present, is_present) {
+            (false, true) => self.len += 1,
+            (true, false) => self.len -= 1,
+            _ => {},
         }
     }
 
@@ -188,7 +198,7 @@ impl CustomPropertiesMap {
     }
 
     
-    pub fn get_index(&self, index: usize) -> Option<(&Name, &Option<ComputedRegisteredValue>)> {
+    pub fn get_index(&self, index: usize) -> Option<(&Name, &ComputedRegisteredValue)> {
         if index >= self.len() {
             return None;
         }
