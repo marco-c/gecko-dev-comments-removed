@@ -93,6 +93,9 @@ add_task(async function unexpectedSchemeDoesNotLoad() {
     await NewtabSearchbarTestUtils.promiseAutocompleteResultPopup({
       browser: tab.linkedBrowser,
       value: query,
+      
+      
+      expectUnloadableIcons: true,
     });
     let icon = await NewtabSearchbarTestUtils.waitForRowIcon(
       tab.linkedBrowser,
