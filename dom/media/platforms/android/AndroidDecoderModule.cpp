@@ -193,13 +193,9 @@ media::DecodeSupportSet AndroidDecoderModule::Supports(
   }
 
   
-  
-  const bool isAV1 = AOMDecoder::IsAV1(aParams.MimeType());
-  if ((isAV1 && !StaticPrefs::media_av1_enabled()) ||
-      ((isAV1 || VPXDecoder::IsVPX(aParams.MimeType())) &&
-       (!support.contains(media::DecodeSupport::HardwareDecode) ||
-        aParams.mOptions.contains(
-            CreateDecoderParams::Option::HardwareDecoderNotAllowed)))) {
+  if (AOMDecoder::IsAV1(aParams.MimeType()) &&
+      (!StaticPrefs::media_av1_enabled() ||
+       !support.contains(media::DecodeSupport::HardwareDecode))) {
     return media::DecodeSupportSet{};
   }
 
