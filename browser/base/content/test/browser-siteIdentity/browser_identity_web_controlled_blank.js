@@ -80,7 +80,7 @@ async function web_controlled_about_blank_helper(id_to_click) {
     );
 
     
-    let securityButton = popupWindow.document.querySelector(
+    let securityButton = popupWindow.gBrowser.ownerDocument.querySelector(
       "#identity-popup-security-button"
     );
     is(
