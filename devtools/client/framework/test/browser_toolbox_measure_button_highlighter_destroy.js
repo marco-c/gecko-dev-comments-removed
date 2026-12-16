@@ -58,6 +58,15 @@ async function testMeasuringToolHighlighterDestroyed(toolbox) {
     !measuringHighlighterFront.isShown(),
     "Measuring tool highlighter is hidden after button disabled"
   );
+  
+  
+  
+  await waitFor(
+    () =>
+      !toolbox.commands.targetConfigurationCommand.configuration.enabledHighlighters.includes(
+        HIGHLIGHTER_TYPES.MEASURING
+      )
+  );
 
   info("Re-enabling the measure button");
   disableCheckbox.click();
