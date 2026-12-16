@@ -104,14 +104,19 @@ describe("run_search telemetry", () => {
       "Search handoff does not prematurely report turn completion"
     );
 
+    const sidebarBrowser = win.document.getElementById("ai-window-browser");
+    const chatBrowser = await getAichatBrowser(sidebarBrowser);
+    const { replyTextGapQueriesSettled } =
+      AIWindowTestUtils.observeReplyTextGapQueries(chatBrowser, sandbox);
+
     const completingAt = ChromeUtils.now();
-    continuation.respond("Here are your search results.");
+    continuation.respond(["Here are your ", "search results."]);
     await TestUtils.waitForCondition(
       () => firstCharacterDisplayed.called,
       "The sidebar receives the first-character event through the content actor"
     );
 
-    const sidebarBrowser = win.document.getElementById("ai-window-browser");
+    await replyTextGapQueriesSettled;
     const messages = await getSidebarChatMessages(sidebarBrowser);
     Assert.ok(
       messages.some(
@@ -131,6 +136,19 @@ describe("run_search telemetry", () => {
       () => !sidebarWindow.isGenerating,
       "The sidebar finishes the first turn"
     );
+    const replyTextGapEvents =
+      Glean.smartWindow.largestReplyTextUpdateGap.testGetValue() ?? [];
+    Assert.lessOrEqual(
+      replyTextGapEvents.length,
+      1,
+      "Search handoff does not duplicate reply text gap telemetry"
+    );
+    todo_is(
+      replyTextGapEvents.length,
+      1,
+      "Bug 2075708: One reply text gap event is recorded after search handoff"
+    );
+
     const completedTurns =
       Glean.smartWindow.timeToTurnComplete.testGetValue() ?? [];
     Assert.lessOrEqual(
