@@ -339,6 +339,9 @@ class CanonicalBrowsingContext final : public BrowsingContext {
   nsISecureBrowserUI* GetSecureBrowserUI();
 
   BrowsingContextWebProgress* GetWebProgress() { return mWebProgress; }
+  bool HasPlannedNavigationForWebDriver() const {
+    return mHasPlannedNavigationForWebDriver;
+  }
 
   
   
@@ -625,6 +628,15 @@ class CanonicalBrowsingContext final : public BrowsingContext {
     ~RestoreState() = default;
   };
 
+  
+  
+  void InitHasPlannedNavigationForWebDriver(nsIURI* aCreationURI);
+
+  
+  
+  already_AddRefed<SessionHistoryEntry> GetChildSHEntry(
+      SessionHistoryEntry** aParentEntry);
+
   friend class net::DocumentLoadListener;
   
   
@@ -738,6 +750,7 @@ class CanonicalBrowsingContext final : public BrowsingContext {
 
   RefPtr<nsSecureBrowserUI> mSecureBrowserUI;
   RefPtr<BrowsingContextWebProgress> mWebProgress;
+  bool mHasPlannedNavigationForWebDriver = false;
 
   
   

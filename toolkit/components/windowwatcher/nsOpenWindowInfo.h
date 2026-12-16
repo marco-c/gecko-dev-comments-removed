@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef nsOpenWindowInfo_h
 #define nsOpenWindowInfo_h
 
@@ -38,6 +36,7 @@ class nsOpenWindowInfo : public nsIOpenWindowInfo {
   nsCOMPtr<nsIPrincipal> mPrincipalToInheritForAboutBlank;
   nsCOMPtr<nsIPrincipal> mPartitionedPrincipalToInheritForAboutBlank;
   nsCOMPtr<nsIURI> mBaseUriToInheritForAboutBlank;
+  nsCOMPtr<nsIURI> mCreationURI;
   nsCOMPtr<nsIPolicyContainer> mPolicyContainerToInheritForAboutBlank;
   mozilla::Maybe<nsILoadInfo::CrossOriginEmbedderPolicy>
       mCoepToInheritForAboutBlank;

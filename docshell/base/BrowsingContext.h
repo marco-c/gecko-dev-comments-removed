@@ -452,7 +452,9 @@ class BrowsingContext : public nsILoadContext,
       BrowsingContextGroup* aSpecificGroup, const nsAString& aName, Type aType,
       CreateDetachedOptions aOptions);
 
-  void EnsureAttached();
+  
+  
+  void EnsureAttached(nsIURI* aCreationURI = nullptr);
 
   bool EverAttached() const { return mEverAttached; }
 
@@ -1005,6 +1007,11 @@ class BrowsingContext : public nsILoadContext,
     OriginAttributes mOriginAttributes;
     uint64_t mRequestContextId = 0;
 
+    
+    
+    
+    nsCOMPtr<nsIURI> mCreationURI;
+
     FieldValues mFields;
   };
 
@@ -1289,7 +1296,8 @@ class BrowsingContext : public nsILoadContext,
   [[nodiscard]] const char* BrowsingContextCoherencyChecks(
       ContentParent* aOriginProcess);
 
-  void Attach(bool aFromIPC, ContentParent* aOriginProcess);
+  void Attach(bool aFromIPC, ContentParent* aOriginProcess,
+              nsIURI* aCreationURI);
 
   
   

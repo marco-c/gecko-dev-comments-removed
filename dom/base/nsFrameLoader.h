@@ -461,6 +461,12 @@ class nsFrameLoader final : public nsStubMutationObserver,
 
   nsresult CheckURILoad(nsIURI* aURI, nsIPrincipal* aTriggeringPrincipal);
 
+  
+  
+  
+  nsresult ResolveFrameSrc(nsIURI** aURI, nsIPrincipal** aTriggeringPrincipal,
+                           nsIPolicyContainer** aPolicyContainer);
+
   MOZ_CAN_RUN_SCRIPT
   nsresult ReallyStartLoadingInternal();
 
@@ -488,6 +494,9 @@ class nsFrameLoader final : public nsStubMutationObserver,
       mozilla::OriginAttributes& aAttr);
 
   bool EnsureBrowsingContextAttached();
+  
+  
+  already_AddRefed<nsIURI> GetCreationURI();
 
   
   

@@ -1004,7 +1004,7 @@ nsresult ContentChild::ProvideWindowCommon(
     (void)browsingContext->SetPendingInitialization(false);
   });
 
-  browsingContext->EnsureAttached();
+  browsingContext->EnsureAttached(aOpenWindowInfo->CreationURI());
 
   
   

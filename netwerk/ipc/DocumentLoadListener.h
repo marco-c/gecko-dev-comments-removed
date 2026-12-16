@@ -187,6 +187,11 @@ class DocumentLoadListener : public nsIInterfaceRequestor,
 
   
   
+  static bool IsRecursiveFrameLoad(nsIURI* aURI,
+                                   dom::WindowGlobalParent* aEmbedder);
+
+  
+  
   
   
   
@@ -227,6 +232,12 @@ class DocumentLoadListener : public nsIInterfaceRequestor,
   void Cancel(const nsresult& aStatusCode, const nsACString& aReason);
 
   nsIChannel* GetChannel() const { return mChannel; }
+
+  
+  
+  
+  void SelectContainerForRedirect(nsIURI* aNewURI, uint32_t aRedirectFlags,
+                                  OriginAttributes& aAttrs);
 
   uint32_t GetRedirectChannelId() const { return mRedirectChannelId; }
 

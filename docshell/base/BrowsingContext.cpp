@@ -57,6 +57,7 @@
 #include "mozilla/dom/XULFrameElement.h"
 #include "mozilla/intl/Locale.h"
 #include "mozilla/ipc/ProtocolUtils.h"
+#include "mozilla/ipc/URIUtils.h"
 #include "mozilla/net/DocumentLoadListener.h"
 #include "mozilla/net/RequestContextService.h"
 #include "mozilla/Assertions.h"
@@ -81,7 +82,6 @@
 #include "nsIXULRuntime.h"
 
 #include "mozilla/dom/WorkerCommon.h"
-#include "nsAboutProtocolUtils.h"
 #include "nsExternalHelperAppService.h"
 #include "nsDocShell.h"
 #include "nsDocShellLoadState.h"
@@ -601,12 +601,12 @@ already_AddRefed<BrowsingContext> BrowsingContext::CreateIndependent(
   return bc.forget();
 }
 
-void BrowsingContext::EnsureAttached() {
+void BrowsingContext::EnsureAttached(nsIURI* aCreationURI) {
   if (!mEverAttached) {
     Register(this);
 
     
-    Attach( false,  nullptr);
+    Attach( false,  nullptr, aCreationURI);
   }
 }
 
@@ -706,7 +706,7 @@ mozilla::ipc::IPCResult BrowsingContext::CreateFromIPC(
 
   Register(context);
 
-  context->Attach( true, aOriginProcess);
+  context->Attach( true, aOriginProcess, aInit.mCreationURI);
 
   if (XRE_IsParentProcess()) {
     correction.SendCorrection(context, aOriginProcess);
@@ -1018,7 +1018,8 @@ const char* BrowsingContext::BrowsingContextCoherencyChecks(
   return nullptr;
 }
 
-void BrowsingContext::Attach(bool aFromIPC, ContentParent* aOriginProcess) {
+void BrowsingContext::Attach(bool aFromIPC, ContentParent* aOriginProcess,
+                             nsIURI* aCreationURI) {
   MOZ_DIAGNOSTIC_ASSERT(!mEverAttached);
   MOZ_DIAGNOSTIC_ASSERT_IF(aFromIPC, aOriginProcess || XRE_IsContentProcess());
   mEverAttached = true;
@@ -1084,9 +1085,11 @@ void BrowsingContext::Attach(bool aFromIPC, ContentParent* aOriginProcess) {
 
   if (XRE_IsContentProcess() && !aFromIPC) {
     
-    ContentChild::GetSingleton()->SendCreateBrowsingContext(
-        mGroup->Id(), GetIPCInitializer());
+    auto init = GetIPCInitializer();
+    init.mCreationURI = aCreationURI;
+    ContentChild::GetSingleton()->SendCreateBrowsingContext(mGroup->Id(), init);
   } else if (XRE_IsParentProcess()) {
+    Canonical()->InitHasPlannedNavigationForWebDriver(aCreationURI);
     
     
     
@@ -2435,17 +2438,10 @@ nsresult BrowsingContext::LoadURI(nsDocShellLoadState* aLoadState,
         !ContentTriggeredURILoadIsAllowed(aLoadState->URI(),
                                           effectiveRemoteType)) {
 #ifdef DEBUG
-      nsAutoCString aboutModuleOrScheme;
-      if (aLoadState->URI()->SchemeIs("about")) {
-        (void)NS_GetAboutModuleName(aLoadState->URI(), aboutModuleOrScheme);
-        aboutModuleOrScheme.InsertLiteral("about:", 0);
-      } else {
-        aLoadState->URI()->GetScheme(aboutModuleOrScheme);
-        aboutModuleOrScheme.AppendLiteral(":");
-      }
-      MOZ_CRASH_UNSAFE_PRINTF("Illegal load attempt of %s URL from %s",
-                              aboutModuleOrScheme.get(),
-                              effectiveRemoteType.StringifyKind().get());
+      MOZ_CRASH_UNSAFE_PRINTF(
+          "Illegal load attempt of %s URL from %s",
+          AboutModuleOrSchemeForCrash(aLoadState->URI()).get(),
+          effectiveRemoteType.StringifyKind().get());
 #endif
 
       return NS_ERROR_UNEXPECTED;
@@ -4774,13 +4770,11 @@ bool ParamTraits<MaybeDiscarded<BrowsingContext>>::Read(
   return true;
 }
 
-IMPLEMENT_IPC_SERIALIZER_WITH_FIELDS(BrowsingContext::IPCInitializer, mId,
-                                     mParentId, mOpenerInnerWindowId,
-                                     mWindowless, mUseRemoteTabs,
-                                     mUseRemoteSubframes, mCreatedDynamically,
-                                     mChildOffset, mOriginAttributes,
-                                     mRequestContextId, mSessionHistoryIndex,
-                                     mSessionHistoryCount, mFields);
+IMPLEMENT_IPC_SERIALIZER_WITH_FIELDS(
+    BrowsingContext::IPCInitializer, mId, mParentId, mOpenerInnerWindowId,
+    mWindowless, mUseRemoteTabs, mUseRemoteSubframes, mCreatedDynamically,
+    mChildOffset, mOriginAttributes, mRequestContextId, mSessionHistoryIndex,
+    mSessionHistoryCount, mCreationURI, mFields);
 
 template struct ParamTraits<BrowsingContext::BaseTransaction>;
 
