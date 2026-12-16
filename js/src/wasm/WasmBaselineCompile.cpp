@@ -349,14 +349,12 @@ void BaseCompiler::checkDivideSignedOverflow(RegI64 rhs, RegI64 srcDest,
 }
 
 void BaseCompiler::jumpTable(const LabelVector& labels, Label* theTable) {
-  
-  
-  masm.flush();
-
 #if defined(JS_CODEGEN_ARM) || defined(JS_CODEGEN_ARM64) || \
     defined(JS_CODEGEN_RISCV64)
   
-  AutoForbidNops afn(&masm);
+  
+  size_t tableInsts = labels.length() * (sizeof(void*) / sizeof(uint32_t));
+  AutoForbidPoolsAndNops afp(&masm, std::max<size_t>(tableInsts, 1));
 #endif
   masm.bind(theTable);
 
