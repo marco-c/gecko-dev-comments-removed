@@ -88,22 +88,6 @@ class XULDropmarkerAccessible : public LeafAccessible {
 
 
 
-class XULGroupboxAccessible final : public AccessibleWrap {
- public:
-  XULGroupboxAccessible(nsIContent* aContent, DocAccessible* aDoc);
-
-  
-  virtual mozilla::a11y::role NativeRole() const override;
-  virtual Relation RelationByType(RelationType aType) const override;
-
- protected:
-  
-  virtual ENameValueFlag NativeName(nsString& aName) const override;
-};
-
-
-
-
 class XULRadioButtonAccessible : public RadioButtonAccessible {
  public:
   XULRadioButtonAccessible(nsIContent* aContent, DocAccessible* aDoc);

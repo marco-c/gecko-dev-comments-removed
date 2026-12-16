@@ -255,43 +255,6 @@ uint64_t XULDropmarkerAccessible::NativeState() const {
 
 
 
-XULGroupboxAccessible::XULGroupboxAccessible(nsIContent* aContent,
-                                             DocAccessible* aDoc)
-    : AccessibleWrap(aContent, aDoc) {}
-
-role XULGroupboxAccessible::NativeRole() const { return roles::GROUPING; }
-
-ENameValueFlag XULGroupboxAccessible::NativeName(nsString& aName) const {
-  
-  LocalAccessible* label =
-      RelationByType(RelationType::LABELLED_BY).LocalNext();
-  if (label) {
-    label->Name(aName);
-    return eNameFromRelations;
-  }
-
-  return eNameOK;
-}
-
-Relation XULGroupboxAccessible::RelationByType(RelationType aType) const {
-  Relation rel = AccessibleWrap::RelationByType(aType);
-
-  
-  if (aType == RelationType::LABELLED_BY && ChildCount() > 0) {
-    LocalAccessible* childAcc = LocalChildAt(0);
-    if (childAcc->Role() == roles::LABEL &&
-        childAcc->GetContent()->IsXULElement(nsGkAtoms::label)) {
-      rel.AppendTarget(childAcc);
-    }
-  }
-
-  return rel;
-}
-
-
-
-
-
 XULRadioButtonAccessible::XULRadioButtonAccessible(nsIContent* aContent,
                                                    DocAccessible* aDoc)
     : RadioButtonAccessible(aContent, aDoc) {}
