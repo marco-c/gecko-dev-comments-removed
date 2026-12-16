@@ -92,6 +92,14 @@ class RemoteMediaManagerChild final
   
   static RefPtr<CodecSupportPromise> EnsureCodecSupportFor(
       RemoteMediaIn aLocation, bool aForceRefresh = false);
+
+  
+  
+  
+  
+  static RefPtr<PlatformDecoderModule::SupportsDecoderPromise>
+  CheckVideoDecodeSupport(RemoteMediaIn aLocation,
+                          const SupportDecoderParams& aParams);
   static RefPtr<PlatformEncoderModule::CreateEncoderPromise> InitializeEncoder(
       RefPtr<RemoteMediaDataEncoder>&& aEncoder, const EncoderConfig& aConfig);
 
