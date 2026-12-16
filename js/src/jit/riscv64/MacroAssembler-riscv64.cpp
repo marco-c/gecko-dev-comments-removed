@@ -2203,14 +2203,14 @@ static void AssertValidPayload(MacroAssemblerRiscv64Compat& masm,
     Label signExtended;
     masm.SignExtendWord(scratch, payload);
     masm.ma_b(payload, scratch, &signExtended, Assembler::Equal, ShortJump);
-    masm.breakpoint();
+    masm.crash();
     masm.bind(&signExtended);
   } else {
     
     Label zeroed;
     masm.srli(scratch, payload, PayloadSize(type));
     masm.ma_b(scratch, Imm32(0), &zeroed, Assembler::Equal, ShortJump);
-    masm.breakpoint();
+    masm.crash();
     masm.bind(&zeroed);
   }
 #endif
@@ -2282,20 +2282,20 @@ void MacroAssemblerRiscv64Compat::boxValue(Register type, Register src,
                     &isInt32OrMagic);
   
   
-  breakpoint();
+  crash();
   {
     bind(&isNullOrUndefined);
 
     
     ma_b(src, src, &done, Assembler::Zero, ShortJump);
-    breakpoint();
+    crash();
   }
   {
     bind(&isBoolean);
 
     
     ma_b(src, Imm32(1), &done, Assembler::BelowOrEqual, ShortJump);
-    breakpoint();
+    crash();
   }
   {
     bind(&isInt32OrMagic);
@@ -2305,7 +2305,7 @@ void MacroAssemblerRiscv64Compat::boxValue(Register type, Register src,
     Register scratch = temps.Acquire();
     SignExtendWord(scratch, src);
     ma_b(src, scratch, &done, Assembler::Equal, ShortJump);
-    breakpoint();
+    crash();
   }
   bind(&done);
 #endif

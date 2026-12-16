@@ -6415,14 +6415,14 @@ static void AssertValidPayload(MacroAssemblerLOONG64Compat& masm,
     Label signExtended;
     masm.as_slli_w(scratch, payload, 0);
     masm.ma_b(payload, scratch, &signExtended, Assembler::Equal, ShortJump);
-    masm.breakpoint();
+    masm.crash();
     masm.bind(&signExtended);
   } else {
     
     Label zeroed;
     masm.as_srli_d(scratch, payload, PayloadSize(type));
     masm.ma_b(scratch, scratch, &zeroed, Assembler::Zero, ShortJump);
-    masm.breakpoint();
+    masm.crash();
     masm.bind(&zeroed);
   }
 #endif
@@ -6487,20 +6487,20 @@ void MacroAssemblerLOONG64Compat::boxValue(Register type, Register src,
                     &isInt32OrMagic);
   
   
-  breakpoint();
+  crash();
   {
     bind(&isNullOrUndefined);
 
     
     ma_b(src, src, &done, Assembler::Zero, ShortJump);
-    breakpoint();
+    crash();
   }
   {
     bind(&isBoolean);
 
     
     ma_b(src, Imm32(1), &done, Assembler::BelowOrEqual, ShortJump);
-    breakpoint();
+    crash();
   }
   {
     bind(&isInt32OrMagic);
@@ -6510,7 +6510,7 @@ void MacroAssemblerLOONG64Compat::boxValue(Register type, Register src,
     Register scratch = temps.Acquire();
     as_slli_w(scratch, src, 0);
     ma_b(src, scratch, &done, Assembler::Equal, ShortJump);
-    breakpoint();
+    crash();
   }
   bind(&done);
 #endif

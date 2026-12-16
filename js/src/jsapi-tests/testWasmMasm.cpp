@@ -2,11 +2,7 @@
 
 
 
-
-
-
 #include "jit/MacroAssembler.h"
-
 #include "jsapi-tests/tests.h"
 #include "jsapi-tests/testsJit.h"
 
@@ -40,12 +36,12 @@ static bool GenerateAndRunSub32FromMem(JSContext* cx, int32_t init, int delta) {
     masm.jump(&end);
     masm.bind(&itWentNegative);
     masm.printf("Failed\n");
-    masm.breakpoint();
+    masm.crash();
   } else {
     
     
     masm.printf("Failed\n");
-    masm.breakpoint();
+    masm.crash();
     masm.bind(&itWentNegative);
   }
   masm.bind(&end);

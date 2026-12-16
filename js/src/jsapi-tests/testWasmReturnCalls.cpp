@@ -2,11 +2,7 @@
 
 
 
-
-
-
 #include "jit/MacroAssembler.h"
-
 #include "jsapi-tests/tests.h"
 #include "jsapi-tests/testsJit.h"
 
@@ -49,7 +45,7 @@ BEGIN_TEST(testWasmCheckSlowCallMarkerHit) {
 
   masm.bind(&fail);
   masm.printf("Failed\n");
-  masm.breakpoint();
+  masm.crash();
 
   masm.bind(&end);
   return ExecuteJit(cx, masm);
@@ -84,7 +80,7 @@ BEGIN_TEST(testWasmCheckSlowCallMarkerMiss) {
 
   masm.wasmCheckSlowCallsite(ra, &fast, ABINonArgReg1, ABINonArgReg2);
   masm.printf("Failed\n");
-  masm.breakpoint();
+  masm.crash();
 
   masm.bind(&fast);
   masm.abiret();

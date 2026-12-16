@@ -634,7 +634,7 @@ static bool GenerateInterpEntry(MacroAssembler& masm, const FuncExport& fe,
   
   
   if (masm.currentOffset() == 0) {
-    masm.breakpoint();
+    masm.crash();
   }
 
   masm.haltingAlign(CodeAlignment);
@@ -2383,7 +2383,7 @@ static bool GenerateImportJitExit(MacroAssembler& masm,
   {
     Label ok;
     masm.branchTestMagic(Assembler::NotEqual, JSReturnOperand, &ok);
-    masm.breakpoint();
+    masm.crash();
     masm.bind(&ok);
   }
 #endif
@@ -3182,7 +3182,7 @@ bool wasm::GenerateContBaseFrameStub(jit::MacroAssembler& masm,
       Address(WasmCallRefReg, FunctionExtended::offsetOfExtendedSlot(
                                   FunctionExtended::WASM_INSTANCE_SLOT)),
       InstanceReg, &sameInstance);
-  masm.breakpoint();
+  masm.crash();
   masm.bind(&sameInstance);
 #  endif
   masm.storePtr(InstanceReg, Address(masm.getStackPointer(),
@@ -3620,7 +3620,7 @@ static bool GenerateUpdateCallRefMetricsStub(MacroAssembler& masm,
   Label after1;
   masm.branchWasmAnyRefIsNull(false, regFuncRef, &after1);
 
-  masm.breakpoint();
+  masm.crash();
 
   masm.bind(&after1);
 #endif
@@ -3659,7 +3659,7 @@ static bool GenerateUpdateCallRefMetricsStub(MacroAssembler& masm,
   masm.loadPtr(Address(regMetrics, offsetOfTarget0), regScratch);
   masm.branchPtr(Assembler::NotEqual, regScratch, regFuncRef, &after3);
 
-  masm.breakpoint();
+  masm.crash();
 
   masm.bind(&after3);
 #endif
