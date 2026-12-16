@@ -803,10 +803,18 @@ bool nsXULPopupManager::ShowNativeMenuInternal(
   }
 
   
-  if (mNativeMenu) {
+  
+  while (mNativeMenu) {
     NS_WARNING("Native menu still open when trying to open another");
+    RefPtr<NativeMenu> menu = mNativeMenu;
+
     RollupNativeMenu();
-    ClearNativeMenuState();
+
+    
+    
+    if (mNativeMenu == menu) {
+      ClearNativeMenuState();
+    }
   }
 
   RefPtr<NativeMenu> menu;
