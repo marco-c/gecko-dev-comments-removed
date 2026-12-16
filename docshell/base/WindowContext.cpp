@@ -561,8 +561,9 @@ void WindowContext::ConsumeHistoryActivation() {
   
   
   
-  MOZ_ASSERT(XRE_IsContentProcess());
-  ContentChild::GetSingleton()->SendConsumeHistoryActivation(top);
+  if (XRE_IsContentProcess()) {
+    ContentChild::GetSingleton()->SendConsumeHistoryActivation(top);
+  }
 
   
   top->ConsumeHistoryActivation();
