@@ -5,6 +5,7 @@
 #ifndef DOM_SVG_SVGGEOMETRYELEMENT_H_
 #define DOM_SVG_SVGGEOMETRYELEMENT_H_
 
+#include "Units.h"
 #include "mozilla/EnumeratedArray.h"
 #include "mozilla/dom/SVGAnimatedNumber.h"
 #include "mozilla/dom/SVGGraphicsElement.h"
@@ -13,6 +14,7 @@
 namespace mozilla {
 
 class SVGMarkerFrame;
+class CachedWrPath;
 
 struct SVGMark {
   enum class Type {
@@ -71,7 +73,16 @@ class SVGGeometryElement : public SVGGeometryElementBase {
 
 
 
-  void ClearAnyCachedPath() final { mCachedPath = nullptr; }
+  void ClearAnyCachedPath() final;
+
+  
+
+
+
+
+
+  CachedWrPath* GetCachedWrPath() const;
+  void SetCachedWrPath(CachedWrPath* aPath) const;
 
   virtual bool AttributeDefinesGeometry(const nsAtom* aName);
 
@@ -115,56 +126,58 @@ class SVGGeometryElement : public SVGGeometryElementBase {
   
 
 
-  class SimplePath {
+
+
+
+  class SimpleShape {
    public:
-    SimplePath()
-        : mX(0.0),
-          mY(0.0),
-          mWidthOrX2(0.0),
-          mHeightOrY2(0.0),
-          mType(Type::None) {}
-    bool IsPath() const { return mType != Type::None; }
-    void SetRect(Float x, Float y, Float width, Float height) {
-      mX = x;
-      mY = y;
-      mWidthOrX2 = width;
-      mHeightOrY2 = height;
-      mType = Type::Rect;
+    bool IsRoundedRect() const { return mType == Type::RoundedRect; }
+    bool IsLine() const { return mType == Type::Line; }
+    
+    bool IsRect() const {
+      return mType == Type::RoundedRect && mRadii == CSSSize();
     }
-    void SetRect(const gfx::Rect& rect) {
-      mX = rect.x;
-      mY = rect.y;
-      mWidthOrX2 = rect.width;
-      mHeightOrY2 = rect.height;
-      mType = Type::Rect;
+
+    void SetRoundedRect(const CSSRect& aRect, const CSSSize& aRadii) {
+      mRect = aRect;
+      mRadii = aRadii;
+      mType = Type::RoundedRect;
     }
-    Rect AsRect() const {
-      MOZ_ASSERT(mType == Type::Rect);
-      return Rect(mX, mY, mWidthOrX2, mHeightOrY2);
+    void SetEllipse(const CSSPoint& aCenter, const CSSSize& aRadii) {
+      SetRoundedRect(
+          CSSRect(aCenter - CSSPoint(aRadii.width, aRadii.height), aRadii * 2),
+          aRadii);
     }
-    bool IsRect() const { return mType == Type::Rect; }
-    void SetLine(Float x1, Float y1, Float x2, Float y2) {
-      mX = x1;
-      mY = y1;
-      mWidthOrX2 = x2;
-      mHeightOrY2 = y2;
+    void SetLine(const CSSPoint& aStart, const CSSPoint& aEnd) {
+      mRect = CSSRect(aStart.x, aStart.y, aEnd.x, aEnd.y);
       mType = Type::Line;
     }
-    Point Point1() const {
-      MOZ_ASSERT(mType == Type::Line);
-      return Point(mX, mY);
-    }
-    Point Point2() const {
-      MOZ_ASSERT(mType == Type::Line);
-      return Point(mWidthOrX2, mHeightOrY2);
-    }
-    bool IsLine() const { return mType == Type::Line; }
     void Reset() { mType = Type::None; }
 
+    const CSSRect& AsRect() const {
+      MOZ_ASSERT(IsRoundedRect());
+      return mRect;
+    }
+    const CSSSize& Radii() const {
+      MOZ_ASSERT(IsRoundedRect());
+      return mRadii;
+    }
+    CSSPoint Point1() const {
+      MOZ_ASSERT(IsLine());
+      return mRect.TopLeft();
+    }
+    CSSPoint Point2() const {
+      MOZ_ASSERT(IsLine());
+      return CSSPoint(mRect.width, mRect.height);
+    }
+
    private:
-    enum class Type { None, Rect, Line };
-    Float mX, mY, mWidthOrX2, mHeightOrY2;
-    Type mType;
+    enum class Type { None, RoundedRect, Line };
+    
+    
+    CSSRect mRect;
+    CSSSize mRadii;
+    Type mType = Type::None;
   };
 
   
@@ -173,9 +186,7 @@ class SVGGeometryElement : public SVGGeometryElementBase {
 
 
 
-  virtual void GetAsSimplePath(SimplePath* aSimplePath) {
-    aSimplePath->Reset();
-  }
+  virtual void GetAsSimpleShape(SimpleShape* aShape) { aShape->Reset(); }
 
   
 
@@ -290,21 +301,32 @@ class SVGGeometryElement : public SVGGeometryElementBase {
   gfx::Matrix LocalTransform() const;
 
  protected:
+  ~SVGGeometryElement();
+
   
   NumberAttributesInfo GetNumberInfo() override;
 
   MOZ_CAN_RUN_SCRIPT void FlushIfNeeded();
 
+  float GetTotalLength();
+
   static NumberInfo sNumberInfo;
   SVGAnimatedNumber mPathLength;
   mutable RefPtr<Path> mCachedPath;
+  mutable RefPtr<CachedWrPath> mCachedWrPath;
+  
+  mutable AutoTArray<float, 4> mCachedWrPathLengths;
 
  private:
   already_AddRefed<Path> GetOrBuildPathForHitTest();
 
-  already_AddRefed<Path> GetTransformedPath(const Matrix& aPathTransform);
+  
+  
+  
+  
+  AutoTArray<float, 4> ContextDependentLengths() const;
 
-  float GetTotalLength();
+  already_AddRefed<Path> GetTransformedPath(const Matrix& aPathTransform);
 };
 
 }  

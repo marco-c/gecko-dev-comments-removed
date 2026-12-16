@@ -6,9 +6,12 @@
 
 #include "WrPathRecorder.h"
 
+#include <algorithm>
 #include <cmath>
+#include <numbers>
 
 #include "mozilla/AppUnits.h"
+#include "mozilla/CachedWrPath.h"
 #include "mozilla/gfx/PathHelpers.h"
 #include "mozilla/webrender/WebRenderAPI.h"
 
@@ -88,7 +91,7 @@ void WrPathRecorder::Transform(const gfx::Matrix& aTransform) {
   }
 }
 
-wr::LayoutRect WrPathRecorder::ClipRect() const {
+wr::LayoutRect WrPathRecorder::ClipRect(float aOutset) const {
   
   
   
@@ -98,9 +101,20 @@ wr::LayoutRect WrPathRecorder::ClipRect() const {
     const float auPerPx = float(AppUnitsPerCSSPixel());
     return std::floor(aValue * auPerPx) / auPerPx;
   };
+  const float outset = aOutset + 1.0f;
   return wr::LayoutRect{
-      wr::LayoutPoint{alignDown(mMin.x - 1.0f), alignDown(mMin.y - 1.0f)},
-      wr::LayoutPoint{mMax.x + 1.0f, mMax.y + 1.0f}};
+      wr::LayoutPoint{alignDown(mMin.x - outset), alignDown(mMin.y - outset)},
+      wr::LayoutPoint{mMax.x + outset, mMax.y + outset}};
+}
+
+wr::LayoutRect WrPathRecorder::MakeRelativeTo(const wr::LayoutRect& aRect) {
+  const gfx::Point origin(aRect.min.x, aRect.min.y);
+  for (auto& point : mPoints) {
+    point.x -= origin.x;
+    point.y -= origin.y;
+  }
+  return wr::LayoutRect{wr::LayoutPoint{mMin.x - origin.x, mMin.y - origin.y},
+                        wr::LayoutPoint{mMax.x - origin.x, mMax.y - origin.y}};
 }
 
 wr::WrClipId WrPathRecorder::DefineClip(wr::DisplayListBuilder& aBuilder,
@@ -111,16 +125,52 @@ wr::WrClipId WrPathRecorder::DefineClip(wr::DisplayListBuilder& aBuilder,
   }
 
   const wr::LayoutRect rect = ClipRect();
-  const gfx::Point origin(rect.min.x, rect.min.y);
-  for (auto& point : mPoints) {
-    point.x -= origin.x;
-    point.y -= origin.y;
-  }
-  const wr::LayoutRect aabb{
-      wr::LayoutPoint{mMin.x - origin.x, mMin.y - origin.y},
-      wr::LayoutPoint{mMax.x - origin.x, mMax.y - origin.y}};
-
+  const wr::LayoutRect aabb = MakeRelativeTo(rect);
   return aBuilder.DefinePathClip(mCommands, mPoints, aabb, rect, aFillRule);
+}
+
+already_AddRefed<CachedWrPath> WrPathRecorder::TakeCachedPath(
+    const gfx::Matrix& aTransform) {
+  MOZ_ASSERT(!mInSubPath, "Finish() must be called first");
+  Transform(aTransform);
+  wr::WrPath* path = nullptr;
+  wr::LayoutRect rect{};
+  if (!IsEmptyOrNonFinite()) {
+    rect = ClipRect();
+    const wr::LayoutRect aabb = MakeRelativeTo(rect);
+    path = wr_path_new(mCommands.Elements(), mCommands.Length(),
+                       mPoints.Elements(), mPoints.Length(), aabb);
+  }
+  Reset(gfx::FillRule::FILL_WINDING);
+  return do_AddRef(new CachedWrPath(path, rect, aTransform));
+}
+
+Maybe<WrPathRecorder::StrokeClip> WrPathRecorder::DefineStrokeClip(
+    wr::DisplayListBuilder& aBuilder, const wr::StrokeStyle& aStyle) {
+  MOZ_ASSERT(!mInSubPath, "Finish() must be called first");
+  if (IsEmptyOrNonFinite() || !(aStyle.width > 0.0f) ||
+      !std::isfinite(aStyle.width)) {
+    return Nothing();
+  }
+
+  
+  
+  
+  float reach = 1.0f;
+  if (aStyle.line_join == wr::LineJoin::Miter ||
+      aStyle.line_join == wr::LineJoin::MiterClip) {
+    reach = std::max(reach, aStyle.miter_limit);
+  }
+  if (aStyle.line_cap == wr::LineCap::Square) {
+    reach = std::max(reach, std::numbers::sqrt2_v<float>);
+  }
+
+  StrokeClip clip;
+  clip.mRect = ClipRect(aStyle.width * 0.5f * reach);
+  const wr::LayoutRect aabb = MakeRelativeTo(clip.mRect);
+  clip.mClipId =
+      aBuilder.DefineStrokeClip(mCommands, mPoints, aabb, clip.mRect, aStyle);
+  return Some(clip);
 }
 
 void WrPathRecorder::BeginSubPath(const gfx::Point& aPoint) {

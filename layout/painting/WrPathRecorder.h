@@ -9,14 +9,17 @@
 
 #include <limits>
 
+#include "mozilla/Maybe.h"
 #include "mozilla/gfx/2D.h"
 #include "mozilla/webrender/WebRenderTypes.h"
 #include "nsTArray.h"
 
 namespace mozilla {
+class CachedWrPath;
 namespace wr {
 class DisplayListBuilder;
 }
+
 
 
 class WrPathRecorder final : public gfx::PathBuilder {
@@ -54,7 +57,7 @@ class WrPathRecorder final : public gfx::PathBuilder {
 
   
   
-  wr::LayoutRect ClipRect() const;
+  wr::LayoutRect ClipRect() const { return ClipRect(0.0f); }
 
   
   
@@ -62,7 +65,28 @@ class WrPathRecorder final : public gfx::PathBuilder {
   wr::WrClipId DefineClip(wr::DisplayListBuilder& aBuilder,
                           wr::FillRule aFillRule);
 
+  struct StrokeClip {
+    wr::WrClipId mClipId;
+    
+    wr::LayoutRect mRect;
+  };
+
+  
+  
+  
+  Maybe<StrokeClip> DefineStrokeClip(wr::DisplayListBuilder& aBuilder,
+                                     const wr::StrokeStyle& aStyle);
+
+  
+  
+  already_AddRefed<CachedWrPath> TakeCachedPath(const gfx::Matrix& aTransform);
+
  private:
+  
+  wr::LayoutRect ClipRect(float aOutset) const;
+  
+  
+  wr::LayoutRect MakeRelativeTo(const wr::LayoutRect& aRect);
   void BeginSubPath(const gfx::Point& aPoint);
   
   void EnsureSubPath();

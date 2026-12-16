@@ -688,6 +688,11 @@ class DisplayListBuilder final {
                                 const wr::StrokeStyle& aStyle);
 
   
+  wr::WrClipId DefineSharedPathClip(const wr::WrPath& aPath,
+                                    const wr::LayoutRect& aRect,
+                                    wr::FillRule aFillRule);
+
+  
   wr::WrSpatialId DefineStickyFrame(wr::WrSpatialId aParentSpatialId,
                                     const wr::LayoutRect& aContentRect,
                                     const float* aTopMargin,
