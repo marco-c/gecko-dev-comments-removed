@@ -535,15 +535,29 @@ def _parse_external_manifest(filename, relpath):
                 "comment": comment.strip(),
             })
 
-    
-    
-    entries.sort(key=lambda x: x["path"])
     return entries
 
 
-def _apply_external_manifests(filename, testcase, entries, xul_tester):
+def _index_external_manifest(entries):
+    """
+    Returns a tuple: (entries_by_path, lengths)
+        entries_by_path: {str: [entry]} the entries of each path, in order
+        lengths: [int] the distinct lengths of these paths, ascending
+    """
+    entries_by_path = {}
     for entry in entries:
-        if filename.startswith(entry["path"]):
+        entries_by_path.setdefault(entry["path"], []).append(entry)
+    return entries_by_path, sorted({len(path) for path in entries_by_path})
+
+
+def _apply_external_manifests(filename, testcase, index, xul_tester):
+    
+    
+    entries_by_path, lengths = index
+    for length in lengths:
+        if length > len(filename):
+            break
+        for entry in entries_by_path.get(filename[:length], ()):
             
             
             
@@ -602,7 +616,9 @@ def load_reftests(location, path_options, xul_tester):
     - most commonly: the header of the test case itself.
     """
     manifestFile = os.path.join(location, "jstests.list")
-    externalManifestEntries = _parse_external_manifest(manifestFile, "")
+    externalManifestIndex = _index_external_manifest(
+        _parse_external_manifest(manifestFile, "")
+    )
 
     for root, basename in _find_all_js_files(location):
         
@@ -614,8 +630,6 @@ def load_reftests(location, path_options, xul_tester):
         fullpath = os.path.join(location, filename)
 
         testcase = RefTestCase(location, filename)
-        _apply_external_manifests(
-            filename, testcase, externalManifestEntries, xul_tester
-        )
+        _apply_external_manifests(filename, testcase, externalManifestIndex, xul_tester)
         _parse_test_header(fullpath, testcase, xul_tester)
         yield testcase
