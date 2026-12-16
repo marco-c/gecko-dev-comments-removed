@@ -516,7 +516,6 @@ struct InputContext final {
   }
 };
 
-
 const char* ToChar(InputContext::Origin aOrigin);
 
 struct InputContextAction final {
@@ -664,7 +663,6 @@ enum IMEMessage : IMEMessageType {
   
   REQUEST_TO_CANCEL_COMPOSITION
 };
-
 
 const char* ToChar(IMEMessage aIMEMessage);
 
