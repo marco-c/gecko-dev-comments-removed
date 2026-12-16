@@ -110,6 +110,20 @@ function timeoutPromise(t, ms) {
 
 
 
+async function waitForReport(t, url) {
+  let result = null;
+  await t.step_wait(async () => (result = await xhrRequest(url)) !== null,
+                    "The server never received the request.");
+  return wrapResult(result);
+}
+
+
+
+
+
+
+
+
 function getNormalizedPort(targetPort) {
   return ([80, 443, ""].indexOf(targetPort) >= 0) ? "" : ":" + targetPort;
 }
@@ -880,6 +894,51 @@ function requestViaSVGAnchor(url, additionalAttributes) {
 
 
 
+function requestViaMathMLAnchor(url, additionalAttributes) {
+  const name = guid();
+
+  const iframe =
+      createElement('iframe', {'name': name, 'id': name}, document.body, false);
+
+  
+  const math =
+      document.createElementNS('http://www.w3.org/1998/Math/MathML', 'math');
+
+  
+  const mathmlAnchor =
+      document.createElementNS('http://www.w3.org/1998/Math/MathML', 'a');
+  const link_attributes =
+      Object.assign({'href': url, 'target': name}, additionalAttributes);
+  setAttributes(mathmlAnchor, link_attributes);
+
+  
+  mathmlAnchor.textContent = 'MathML Link to resource';
+
+  math.appendChild(mathmlAnchor);
+  document.body.appendChild(math);
+
+  const promise =
+      bindEvents2(window, 'message', iframe, 'error', window, 'error')
+          .then(event => {
+            if (event.source !== iframe.contentWindow)
+              return Promise.reject(new Error('Unexpected event.source'));
+            return event.data;
+          });
+
+  
+  const event =
+      new MouseEvent('click', {view: window, bubbles: true, cancelable: true});
+  mathmlAnchor.dispatchEvent(event);
+
+  return promise;
+}
+
+
+
+
+
+
+
 
 
 
@@ -923,6 +982,10 @@ const subresourceMap = {
   "link-prefetch-tag": {
     path: "/common/security-features/subresource/empty.py",
     invoker: requestViaLinkPrefetch,
+  },
+  "mathml-a-tag": {
+    path: "/common/security-features/subresource/document.py",
+    invoker: requestViaMathMLAnchor,
   },
   "object-tag": {
     path: "/common/security-features/subresource/empty.py",
@@ -1067,7 +1130,6 @@ function getSubresourceOrigin(originType) {
     
     
     
-    
     "same-http-downgrade":
         httpProtocol + "://" + sameOriginHost + ":" + httpsRawPort,
     "cross-http-downgrade":
@@ -1100,7 +1162,10 @@ function getSubresourceOrigin(originType) {
 
 
 
-function getRequestURLs(subresourceType, originType, redirectionType) {
+
+
+
+function getRequestURLs(subresourceType, originType, redirectionType, checkScheme = false) {
   const key = guid();
   const value = guid();
 
@@ -1114,7 +1179,8 @@ function getRequestURLs(subresourceType, originType, redirectionType) {
       getSubresourceOrigin(originType) +
         subresourceMap[subresourceType].path +
         "?redirection=" + encodeURIComponent(redirectionType) +
-        "&action=purge&key=" + key +
+        "&action=" + (checkScheme && !["https", "wss"].includes(originType.split("-").pop()) ? "check-scheme" : "purge") +
+        "&key=" + key +
         "&path=" + stashPath,
     announceUrl: stashEndpoint + "&action=put&value=" + value,
     assertUrl: stashEndpoint + "&action=take",
@@ -1189,6 +1255,9 @@ function invokeRequest(subresource, sourceContextList) {
       invoker: invokeFromIframe,
     },
     "iframe-blank": { 
+      invoker: invokeFromIframe,
+    },
+    "iframe-data": {
       invoker: invokeFromIframe,
     },
     "worker-classic": {
@@ -1334,6 +1403,15 @@ function invokeFromIframe(subresource, sourceContextList) {
 
           iframe.contentDocument.write(frameContent);
           iframe.contentDocument.close();
+          return iframe.eventPromise;
+        });
+  } else if (currentSourceContext.sourceContextType === 'iframe-data') {
+    promise = fetch(frameUrl)
+      .then(r => r.text())
+      .then(content => {
+          let dataSrc = "data:text/html;base64," + btoa(content)
+          iframe = createElement(
+              "iframe", {src: dataSrc}, document.body, true);
           return iframe.eventPromise;
         });
   }
