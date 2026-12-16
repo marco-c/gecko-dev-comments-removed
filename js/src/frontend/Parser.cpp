@@ -8844,10 +8844,9 @@ GeneralParser<ParseHandler, Unit>::fieldInitializerOpt(
         JS::Prefs::experimental_inline_simple_field_initializers()) {
       
       
-      uint32_t index;
+      
       bool isPrivate = propAtom && handler_.isPrivateName(propName);
-      bool isPlainName = propAtom && (isPrivate || !this->parserAtoms().isIndex(
-                                                       propAtom, &index));
+      bool isPlainName = propAtom && propName->template is<NameNode>();
 
       InlinedFieldValueKind valueKind;
       double literalValue = 0;
