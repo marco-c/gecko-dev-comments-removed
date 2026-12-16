@@ -3676,13 +3676,6 @@ pref("browser.pageextractor.googledocs.enabled", true);
 pref("browser.pageextractor.googledocs.timeoutMs", 5000);
 
 
-pref("browser.pageextractor.idleCallbackTimeoutMs", 2000);
-
-
-
-pref("browser.pageextractor.hiddenSettledMs", 2000);
-
-
 
 
 
