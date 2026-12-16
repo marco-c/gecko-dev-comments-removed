@@ -15,15 +15,32 @@ const CONSENT_PREF = "browser.smartwindow.tos.consentTime";
 const TOOLBAR_ID = "smart-actions-toolbar";
 const PAGE_URL = "https://example.com/";
 const OTHER_URL = "https://example.org/";
-const STARTER = "What is this page about";
-const STARTER_PURPOSE = "convo-starters-sidebar";
+const SUGGESTION = "What is this page about";
+
+
+
+
+
+function chatActions(...labels) {
+  return JSON.stringify({
+    actions: labels.map(label => ({ type: "chat", label })),
+  });
+}
+
+
+
+
+
+function customPrompt(template) {
+  return [PROMPT_PREF, template];
+}
 
 useFilePrefs([
   [TOOLBAR_PREF, true],
   ["browser.smartwindow.actionsToolbar.actionCount", 3],
   [CONSENT_PREF, 1],
-  [PROMPT_PREF, ""],
   
+  customPrompt("Suggest for {url}"),
   ["browser.smartwindow.sidebar.openByDefault", false],
 ]);
 
@@ -32,18 +49,30 @@ useFilePrefs([
 
 
 
-async function openToolbarWindow() {
-  const win = await withMockedEngines(async () => {
-    const opened = await BrowserTestUtils.openNewBrowserWindow();
-    AIWindow.toggleAIWindow(opened, true);
-    return opened;
+
+
+
+
+function useToolbarWindow() {
+  const page = new AIWindowTestPage(useMockEngine());
+  page.tab = null;
+
+  add_setup(async () => {
+    page.win = await withMockedEngines(openSharedAIWindow);
+    page.tab = page.win.gBrowser.selectedTab;
   });
-  registerCleanupFunction(() => BrowserTestUtils.closeWindow(win));
-  return { win, tab: win.gBrowser.selectedTab };
+
+  afterEach(async () => {
+    await closeOpenPopups(page.win);
+    if (AIWindowUI.isSidebarOpen(page.win)) {
+      AIWindowUI.closeSidebar(page.win);
+    }
+  });
+
+  return page;
 }
 
 let pageCount = 0;
-
 
 
 
@@ -63,24 +92,16 @@ function isToolbarShown(win) {
 
 
 
-
-async function respondWithStarter(win, mockEngine) {
-  const { request, respond } = await mockEngine.captureRequest({
-    purpose: STARTER_PURPOSE,
+async function respondWithSuggestion({ win, engine }) {
+  const { request, respond } = await engine.captureRequest({
+    purpose: "chat",
   });
-  respond(STARTER);
+  respond(chatActions(SUGGESTION));
   const button = await waitForToolbar(
     win,
-    () => {
-      const found = win.document.querySelector(`#${TOOLBAR_ID} moz-button`);
-      return (
-        isToolbarShown(win) &&
-        found?.label === STARTER &&
-        !found.disabled &&
-        found
-      );
-    },
-    "Waiting for the starter to render"
+    () =>
+      suggestionButtons(win).find(candidate => candidate.label === SUGGESTION),
+    "Waiting for the suggestion to render"
   );
   return { request, button };
 }
@@ -95,23 +116,19 @@ async function respondWithStarter(win, mockEngine) {
 
 
 function waitForToolbar(win, condition, msg) {
-  return BrowserTestUtils.waitForMutationCondition(
-    win.document.getElementById(TOOLBAR_ID),
-    {
-      attributes: true,
-      attributeFilter: ["hidden", "label", "disabled"],
-      childList: true,
-      subtree: true,
-    },
-    condition,
-    { msg }
-  );
+  return waitForChange(win.document.getElementById(TOOLBAR_ID), condition, msg);
 }
 
-function toolbarLabels(win) {
-  return [...win.document.querySelectorAll(`#${TOOLBAR_ID} moz-button`)].map(
-    button => button.label
-  );
+
+
+
+
+function suggestionButtons(win) {
+  return [...win.document.querySelectorAll(`#${TOOLBAR_ID} moz-button`)];
+}
+
+function suggestionLabels(win) {
+  return suggestionButtons(win).map(button => button.label);
 }
 
 function loadInTab(tab, uriString) {
