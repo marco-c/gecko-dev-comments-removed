@@ -335,30 +335,6 @@ var allowlist = [
   {
     file: "moz-src:///browser/components/backup/resources/CookiesBackupResource.sys.mjs",
   },
-
-  
-  {
-    file: "chrome://browser/content/aiwindow/components/smartwindow-digest-form.mjs",
-  },
-
-  
-  {
-    file: "chrome://browser/content/aiwindow/components/smartwindow-digest-modal.mjs",
-  },
-  
-  {
-    file: "chrome://browser/content/aiwindow/components/smartwindow-digest-toast.mjs",
-  },
-  
-  {
-    file: "chrome://browser/content/aiwindow/components/smartwindow-confirmation-card.mjs",
-  },
-  {
-    file: "chrome://browser/content/aiwindow/components/smartwindow-confirmation-modal.mjs",
-  },
-  {
-    file: "chrome://browser/content/aiwindow/components/smartwindow-digest-delete-modal.mjs",
-  },
 ];
 
 if (AppConstants.NIGHTLY_BUILD) {
