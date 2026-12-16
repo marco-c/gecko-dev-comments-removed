@@ -37,58 +37,139 @@ function readOptinParams() {
 
 
 
-
-
-function initInfoBox({ learnMoreHref, studiesEnabled }) {
-  document.l10n.setAttributes(
-    document.getElementById("status-text"),
-    studiesEnabled
-      ? "about-studies-status-enabled"
-      : "about-studies-status-disabled"
-  );
-
-  document.getElementById("learn-more").href = learnMoreHref;
-
-  document
-    .getElementById("update-preferences")
-    .addEventListener("click", () =>
-      sendPageEvent("NavigateToDataPreferences")
-    );
-}
-
-
-
-
-
-class OptInBoxContainer extends React.Component {
+class AboutStudies extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { optInMessage: null };
+
+    this.remoteValueNameMap = {
+      MessagingSystemList: "experiments",
+      ShieldLearnMoreHref: "learnMoreHref",
+      StudiesEnabled: "studiesEnabled",
+      ShieldTranslations: "translations",
+    };
+
+    this.state = {};
+    for (const stateName of Object.values(this.remoteValueNameMap)) {
+      this.state[stateName] = null;
+    }
+    this.state.optInMessage = false;
+  }
+
+  initializeData() {
+    for (const remoteName of Object.keys(this.remoteValueNameMap)) {
+      document.addEventListener(`ReceiveRemoteValue:${remoteName}`, this);
+      sendPageEvent(`GetRemoteValue:${remoteName}`);
+    }
   }
 
   componentWillMount() {
-    const optinParams = readOptinParams();
+    let optinParams = readOptinParams();
     if (optinParams.branch && optinParams.slug) {
-      document.addEventListener("ReceiveRemoteValue:OptInMessage", this);
-      sendPageEvent("ExperimentOptIn", optinParams);
+      const onOptIn = ({ detail: value }) => {
+        this.setState({ optInMessage: value });
+        this.initializeData();
+        document.removeEventListener(
+          `ReceiveRemoteValue:OptInMessage`,
+          onOptIn
+        );
+      };
+      document.addEventListener(`ReceiveRemoteValue:OptInMessage`, onOptIn);
+      sendPageEvent(`ExperimentOptIn`, optinParams);
+    } else {
+      this.initializeData();
     }
   }
 
   componentWillUnmount() {
-    document.removeEventListener("ReceiveRemoteValue:OptInMessage", this);
+    for (const remoteName of Object.keys(this.remoteValueNameMap)) {
+      document.removeEventListener(`ReceiveRemoteValue:${remoteName}`, this);
+    }
   }
 
-  handleEvent({ detail: value }) {
-    this.setState({ optInMessage: value });
-    document.removeEventListener("ReceiveRemoteValue:OptInMessage", this);
+  
+  handleEvent({ type, detail: value }) {
+    const prefix = "ReceiveRemoteValue:";
+    if (type.startsWith(prefix)) {
+      const name = type.substring(prefix.length);
+      this.setState({ [this.remoteValueNameMap[name]]: value });
+    }
   }
 
   render() {
-    const { optInMessage } = this.state;
-    return optInMessage ? r(OptInBox, optInMessage) : null;
+    const {
+      translations,
+      learnMoreHref,
+      studiesEnabled,
+      experiments,
+      optInMessage,
+    } = this.state;
+    
+    
+    if (Object.values(this.state).some(v => v === null)) {
+      return null;
+    }
+
+    document.title = translations.pageTitle;
+
+    return r(
+      "div",
+      { className: "about-studies-container main-content" },
+      r(WhatsThisBox, { translations, learnMoreHref, studiesEnabled }),
+      optInMessage && r(OptInBox, optInMessage),
+      r(StudyList, {
+        translations,
+        experiments,
+      })
+    );
   }
 }
 
+
+
+
+class WhatsThisBox extends React.Component {
+  handleUpdateClick() {
+    sendPageEvent("NavigateToDataPreferences");
+  }
+
+  render() {
+    const { learnMoreHref, studiesEnabled, translations } = this.props;
+
+    return r(
+      "div",
+      { className: "info-box" },
+      r(
+        "div",
+        { className: "info-box-content" },
+        r(
+          "span",
+          {},
+          studiesEnabled ? translations.enabledList : translations.disabledList
+        ),
+        r(
+          "a",
+          { id: "shield-studies-learn-more", href: learnMoreHref },
+          translations.learnMore
+        ),
+
+        r(
+          "button",
+          {
+            id: "shield-studies-update-preferences",
+            onClick: this.handleUpdateClick,
+          },
+          r(
+            "div",
+            { className: "button-box" },
+            navigator.platform.includes("Win")
+              ? translations.updateButtonWin
+              : translations.updateButtonUnix
+          )
+        )
+      )
+    );
+  }
+}
 
 
 
@@ -103,73 +184,12 @@ function OptInBox({ error, message }) {
 
 
 
-
-class StudyListContainer extends React.Component {
-  constructor(props) {
-    super(props);
-
-    this.remoteValueNameMap = {
-      MessagingSystemList: "experiments",
-      ShieldLearnMoreHref: "learnMoreHref",
-      StudiesEnabled: "studiesEnabled",
-    };
-
-    this.state = {};
-    for (const stateName of Object.values(this.remoteValueNameMap)) {
-      this.state[stateName] = null;
-    }
-  }
-
-  componentWillMount() {
-    for (const remoteName of Object.keys(this.remoteValueNameMap)) {
-      document.addEventListener(`ReceiveRemoteValue:${remoteName}`, this);
-      sendPageEvent(`GetRemoteValue:${remoteName}`);
-    }
-  }
-
-  componentWillUnmount() {
-    for (const remoteName of Object.keys(this.remoteValueNameMap)) {
-      document.removeEventListener(`ReceiveRemoteValue:${remoteName}`, this);
-    }
-  }
-
-  
-  handleEvent({ type, detail: value }) {
-    const prefix = "ReceiveRemoteValue:";
-    const name = type.substring(prefix.length);
-    this.setState({ [this.remoteValueNameMap[name]]: value });
-  }
-
-  render() {
-    const { learnMoreHref, studiesEnabled, experiments } = this.state;
-
-    
-    
-    if (Object.values(this.state).some(v => v === null)) {
-      return null;
-    }
-
-    if (!this._infoBoxInitialized) {
-      this._infoBoxInitialized = true;
-      initInfoBox({ learnMoreHref, studiesEnabled });
-    }
-
-    return r(StudyList, { experiments });
-  }
-}
-
-
-
-
 class StudyList extends React.Component {
   render() {
-    const { experiments } = this.props;
+    const { translations, experiments } = this.props;
 
     if (!experiments.length) {
-      return r("p", {
-        className: "study-list-info",
-        "data-l10n-id": "about-studies-list-no-studies",
-      });
+      return r("p", { className: "study-list-info" }, translations.noStudies);
     }
 
     const activeStudies = [];
@@ -192,7 +212,7 @@ class StudyList extends React.Component {
     return r(
       "div",
       {},
-      r("h2", { "data-l10n-id": "about-studies-list-active-title" }),
+      r("h2", {}, translations.activeStudiesList),
       r(
         "ul",
         { className: "study-list active-study-list" },
@@ -200,10 +220,11 @@ class StudyList extends React.Component {
           r(MessagingSystemListItem, {
             key: study.slug,
             study,
+            translations,
           })
         )
       ),
-      r("h2", { "data-l10n-id": "about-studies-list-completed-title" }),
+      r("h2", {}, translations.completedStudiesList),
       r(
         "ul",
         { className: "study-list inactive-study-list" },
@@ -211,12 +232,16 @@ class StudyList extends React.Component {
           r(MessagingSystemListItem, {
             key: study.slug,
             study,
+            translations,
           })
         )
       )
     );
   }
 }
+StudyList.propTypes = {
+  translations: PropTypes.object.isRequired,
+};
 
 class MessagingSystemListItem extends React.Component {
   constructor(props) {
@@ -231,7 +256,7 @@ class MessagingSystemListItem extends React.Component {
   }
 
   render() {
-    const { study } = this.props;
+    const { study, translations } = this.props;
     const userFacingName = study.userFacingName || study.slug;
     const userFacingDescription =
       study.userFacingDescription || "Nimbus experiment.";
@@ -254,12 +279,13 @@ class MessagingSystemListItem extends React.Component {
             r("span", { className: "study-branch-slug" }, study.branch.slug),
             r("span", {}, "\u2022"), 
           ],
-          r("span", {
-            className: "study-status",
-            "data-l10n-id": study.active
-              ? "about-studies-study-status-active"
-              : "about-studies-study-status-complete",
-          })
+          r(
+            "span",
+            { className: "study-status" },
+            study.active
+              ? translations.activeStatus
+              : translations.completeStatus
+          )
         ),
         r("div", { className: "study-description" }, userFacingDescription)
       ),
@@ -270,17 +296,11 @@ class MessagingSystemListItem extends React.Component {
           r(
             "button",
             { className: "remove-button", onClick: this.handleClickRemove },
-            r("div", {
-              className: "button-box",
-              "data-l10n-id": "about-studies-study-remove-button-label",
-            })
+            r("div", { className: "button-box" }, translations.removeButton)
           )
       )
     );
   }
 }
 
-ReactDOM.render(
-  r(React.Fragment, {}, r(OptInBoxContainer), r(StudyListContainer)),
-  document.getElementById("app")
-);
+ReactDOM.render(r(AboutStudies), document.getElementById("app"));
