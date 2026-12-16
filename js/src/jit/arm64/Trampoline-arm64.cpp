@@ -587,10 +587,19 @@ bool JitRuntime::generateVMWrapper(JSContext* cx, MacroAssembler& masm,
   
   
   
+  
+  
+
+  
+  
+  
+  
+  masm.push(lr, FramePointer);
+
   size_t stackAdjustment = 0;
 
   
-  stackAdjustment += ExitFrameLayout::SizeWithFooter() - sizeof(uintptr_t);
+  stackAdjustment += ExitFrameLayout::SizeWithFooter() - 3 * sizeof(uintptr_t);
   stackAdjustment += f.sizeOfOutParamStackSlot();
 
   masm.SetStackPointer64(sp);
@@ -599,17 +608,6 @@ bool JitRuntime::generateVMWrapper(JSContext* cx, MacroAssembler& masm,
   masm.Sub(ARMRegister(temp, 64), masm.GetStackPointer64(),
            Operand(stackAdjustment));
   masm.And(sp, ARMRegister(temp, 64), ~(uint64_t(JitStackAlignment) - 1));
-
-  
-  
-  
-  
-  masm.str(ARMRegister(lr, 64),
-           MemOperand(PseudoStackPointer64, -8, vixl::PreIndex));
-
-  
-  masm.str(ARMRegister(FramePointer, 64),
-           MemOperand(PseudoStackPointer64, -8, vixl::PreIndex));
 
   
   

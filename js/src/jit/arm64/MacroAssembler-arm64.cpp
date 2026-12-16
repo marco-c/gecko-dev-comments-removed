@@ -29,6 +29,19 @@
 namespace js {
 namespace jit {
 
+void MacroAssemblerCompat::debugAssertContextReg() {
+#ifdef DEBUG
+  vixl::UseScratchRegisterScope temps(this);
+  const ARMRegister scratch = temps.AcquireX();
+  Label ok;
+  Mov(scratch, uint64_t(asMasm().runtime()->mainContextPtr()));
+  Sub(scratch, scratch, ARMRegister(ContextReg, 64));
+  Cbz(scratch, &ok);
+  crash();
+  bind(&ok);
+#endif
+}
+
 enum class Width { _32 = 32, _64 = 64 };
 
 static inline ARMRegister X(Register r) { return ARMRegister(r, 64); }
@@ -491,11 +504,8 @@ void MacroAssemblerCompat::handleFailureWithHandlerTail(
 
   movePtr(FramePointer, PseudoStackPointer);
   syncStackPtr();
-  vixl::MacroAssembler::Pop(ARMRegister(FramePointer, 64));
-
-  vixl::MacroAssembler::Pop(vixl::lr);
-  syncStackPtr();
-  vixl::MacroAssembler::Ret(vixl::lr);
+  pop(FramePointer);
+  ret();
 
   
   
@@ -511,6 +521,7 @@ void MacroAssemblerCompat::handleFailureWithHandlerTail(
 
   
   
+  
   bind(&wasmInterpEntry);
   Ldr(x29, MemOperand(PseudoStackPointer64,
                       ResumeFromException::offsetOfFramePointer()));
@@ -519,7 +530,8 @@ void MacroAssemblerCompat::handleFailureWithHandlerTail(
                  ResumeFromException::offsetOfStackPointer()));
   syncStackPtr();
   Mov(x23, int64_t(wasm::InterpFailInstanceReg));
-  ret();
+  vixl::MacroAssembler::Pop(vixl::lr);
+  abiret();
 
   
   bind(&wasmCatch);

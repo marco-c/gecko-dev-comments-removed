@@ -650,6 +650,10 @@ class MacroAssembler : public MacroAssemblerSpecific {
   void popReturnAddress() DEFINED_ON(mips64, arm, arm64, loong64, riscv64);
 
   
+  inline void copyReturnAddress(const Address& src, const Address& dest,
+                                Register scratch);
+
+  
   void moveRegPair(Register src0, Register src1, Register dst0, Register dst1,
                    MoveOp::Type type = MoveOp::GENERAL);
 
