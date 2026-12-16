@@ -20,21 +20,27 @@ class TestPingSubmitted(MarionetteTestCase):
         
         
         
-        
-        
         script = """
             let [outerResolve] = arguments;
             (async () => {
-                if (!Services.prefs.getBoolPref("browser.search.serpEventTelemetryCategorization.enabled")) {
-                    let inited = new Promise(innerResolve => {
+                const { SERPCategorizationRecorder } = ChromeUtils.importESModule(
+                    "moz-src:///browser/components/search/SERPCategorization.sys.mjs"
+                );
+                let isRecorderInitialized = () =>
+                    Array.from(
+                        Services.obs.enumerateObservers("user-interaction-active")
+                    ).some(o => (o.wrappedJSObject ?? o) === SERPCategorizationRecorder);
+                if (isRecorderInitialized()) {
+                    return;
+                }
+                let inited = new Promise(innerResolve => {
                     Services.obs.addObserver(function callback() {
                         Services.obs.removeObserver(callback, "categorization-recorder-init");
                         innerResolve();
                     }, "categorization-recorder-init");
-                    });
-                    Services.prefs.setBoolPref("browser.search.serpEventTelemetryCategorization.enabled", true);
-                    await inited;
-                }
+                });
+                Services.prefs.setBoolPref("browser.search.serpEventTelemetryCategorization.enabled", true);
+                await inited;
             })().then(outerResolve);
         """
         self.marionette.execute_async_script(script)
