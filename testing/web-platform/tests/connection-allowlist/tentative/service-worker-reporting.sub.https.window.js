@@ -25,7 +25,8 @@ async function service_worker_reporting_test(t, origin, expectation) {
   
   
   
-  const scope = '/';
+  
+  const scope = location.pathname;
   const registration = await service_worker_unregister_and_register(
       t, 'resources/service-worker-fetch-script-allow-all.js', scope);
   t.add_cleanup(async () => {
