@@ -20,6 +20,7 @@ BROWSER_CHROME_MANIFESTS += [
 ]
 
 MOZ_SRC_FILES += [
+    "AITask.sys.mjs",
     "AuthProvider.sys.mjs",
     "Chat.sys.mjs",
     "ChatUtils.sys.mjs",
@@ -40,6 +41,7 @@ MOZ_SRC_FILES += [
     "SmartWindowLocation.sys.mjs",
     "SmartWindowNavigationInfo.sys.mjs",
     "TelemetryManager.sys.mjs",
+    "TelemetryQueue.sys.mjs",
     "TelemetryUtils.sys.mjs",
     "TitleGeneration.sys.mjs",
     "TokenStreamParser.sys.mjs",
