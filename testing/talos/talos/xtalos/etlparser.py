@@ -333,7 +333,7 @@ def checkAllowlist(filename, allowlist):
     return False
 
 
-def etlparser(
+def etlparser(  
     xperf_path,
     etl_filename,
     processID,

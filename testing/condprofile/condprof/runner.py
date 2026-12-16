@@ -178,7 +178,7 @@ class Runner:
         self.changelog.save(self.archive)
 
 
-def run(
+def run(  
     archive,
     firefox=None,
     scenario="all",
