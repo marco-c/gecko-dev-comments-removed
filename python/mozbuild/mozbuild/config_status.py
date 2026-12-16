@@ -247,9 +247,7 @@ def config_status(
     summaries = {}
     
     
-    
-    
-    if len(selected_backends) > 1 and sys.platform.startswith("linux"):
+    if len(selected_backends) > 1 and "fork" in multiprocessing.get_all_start_methods():
         
         
         
