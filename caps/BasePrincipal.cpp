@@ -670,9 +670,9 @@ nsresult BasePrincipal::CheckMayLoadHelper(nsIURI* aURI,
   if (aReport) {
     
     
-    nsScriptSecurityManager::ReportError("CheckSameOriginError", prinURI, aURI,
-                                         mOriginAttributes.IsPrivateBrowsing(),
-                                         aInnerWindowID);
+    nsScriptSecurityManager::ReportError(
+        "security-check-same-origin-error"_ns, prinURI, aURI,
+        mOriginAttributes.IsPrivateBrowsing(), aInnerWindowID);
   }
 
   return NS_ERROR_DOM_BAD_URI;
