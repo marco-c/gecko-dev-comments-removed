@@ -299,12 +299,6 @@ class Loader final {
                           nsIURI* aURL, dom::MediaList* aMedia,
                           LoaderReusableStyleSheets* aSavedSheets);
 
-  
-
-
-  void DidHitCompleteSheetCache(const SheetLoadDataHashKey&,
-                                const StyleUseCounters* aCounters);
-
   enum class UseSystemPrincipal { No, Yes };
 
   
@@ -381,12 +375,6 @@ class Loader final {
 
 
 
-  
-
-
-
-
-
 
   bool GetEnabled() { return mEnabled; }
   void SetEnabled(bool aEnabled) { mEnabled = aEnabled; }
@@ -410,7 +398,9 @@ class Loader final {
 
 
 
-  bool HasPendingLoads();
+
+
+  bool HasPendingNonDeferredLoads() const;
 
   
 

@@ -464,7 +464,6 @@ void SharedSubResourceCache<Traits, Derived>::CancelPendingLoadsForLoader(
         continue;
       }
       
-      
       RefPtr<LoadingValue> strong =
           prev ? std::move(prev->mNext) : std::move(first);
       MOZ_ASSERT(strong == current);
@@ -484,7 +483,7 @@ void SharedSubResourceCache<Traits, Derived>::CancelPendingLoadsForLoader(
   }
 
   for (auto& loading : arr) {
-    loading->DidCancelLoad();
+    loading->Cancel();
   }
 }
 

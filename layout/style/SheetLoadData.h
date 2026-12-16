@@ -98,8 +98,6 @@ class SheetLoadData final
   css::Loader& Loader() { return *mLoader; }
   const css::Loader& Loader() const { return *mLoader; }
 
-  void DidCancelLoad() { mIsCancelled = true; }
-
   
   
   const RefPtr<css::Loader> mLoader;
@@ -154,9 +152,6 @@ class SheetLoadData final
   
   bool mIsLoading : 1;
 
-  
-  
-  
   
   bool mIsCancelled : 1;
 
@@ -299,7 +294,12 @@ class SheetLoadData final
   void SetLoadCompleted() override;
   void OnCoalescedTo(const SheetLoadData& aExistingLoad) override;
 
-  void Cancel() override { mIsCancelled = true; }
+  void Cancel() override {
+    mIsCancelled = true;
+    
+    
+    mIntentionallyDropped = true;
+  }
 
   void SetMinimumExpirationTime(const CacheExpirationTime& aExpirationTime) {
     mExpirationTime.SetMinimum(aExpirationTime);
