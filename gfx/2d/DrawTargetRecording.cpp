@@ -244,6 +244,9 @@ DrawTargetRecording::DrawTargetRecording(DrawEventRecorder* aRecorder,
   RecordEventSkipFlushTransform(
       RecordedDrawTargetCreation(this, mFinalDT->GetBackendType(), mRect,
                                  mFinalDT->GetFormat(), aHasData, snapshot));
+  
+  
+  RecordTransform(mTransform);
   mFormat = mFinalDT->GetFormat();
   DrawTarget::SetPermitSubpixelAA(IsOpaque(mFormat));
 }
