@@ -487,7 +487,8 @@ struct ComponentName {
 
 
 
-enum class ComponentJSCase : uint8_t { Pascal, Camel };
+
+enum class ComponentJSCase : uint8_t { Pascal, Camel, Verbatim };
 JSAtom* ComponentLabelToJS(JSContext* cx, mozilla::Span<const char> label,
                            ComponentJSCase jsCase);
 

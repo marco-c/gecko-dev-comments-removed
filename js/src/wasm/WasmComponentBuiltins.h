@@ -107,6 +107,10 @@ int32_t ComponentJSObjectSet(Instance* instance, void* objectRef, void* nameRef,
 
 
 
+
+
+
+
 void* ComponentScalarListToJSTypedArray(Instance* instance, int32_t ptr,
                                         int32_t length, int32_t scalarType);
 
@@ -171,6 +175,7 @@ void* ComponentStringToJSString(Instance* instance, int32_t ptr,
 enum class AdapterTrap : int32_t {
   UncaughtException,
   ImportException,
+  BadDiscriminant,
 };
 
 
