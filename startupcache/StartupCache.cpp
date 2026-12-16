@@ -533,6 +533,12 @@ struct WriteDataComparator {
 };
 
 Result<Ok, nsresult> StartupCache::WriteToDisk(WriteType aWriteType) {
+  MutexAutoLock ioLock(mIOLock);
+  return WriteToDiskLocked(aWriteType);
+}
+
+Result<Ok, nsresult> StartupCache::WriteToDiskLocked(WriteType aWriteType) {
+  mIOLock.AssertCurrentThreadOwns();
   if (!mTableDirty || mRegularWriteDone) {
     return Ok();
   }
@@ -553,7 +559,6 @@ Result<Ok, nsresult> StartupCache::WriteToDisk(WriteType aWriteType) {
   if (entries.IsEmpty()) {
     return Ok();
   }
-  MutexAutoLock ioLock(mIOLock);
   AutoFDClose raiiFd;
   if (!mFile) {
     return Err(NS_ERROR_UNEXPECTED);
@@ -719,6 +724,9 @@ void StartupCache::EnsureShutdownWriteComplete() {
   AssertIsOnMainThread();
   
   
+  MutexAutoLock ioLock(mIOLock);
+  
+  
   if (mRegularWriteDone ||
       (mCacheData.initialized() && !ShouldCompactCache())) {
     return;
@@ -733,7 +741,7 @@ void StartupCache::EnsureShutdownWriteComplete() {
   
   
 
-  auto writeResult = WriteToDisk(WriteType::RegularWrite);
+  auto writeResult = WriteToDiskLocked(WriteType::RegularWrite);
   (void)NS_WARN_IF(writeResult.isErr());
 }
 
