@@ -88,6 +88,9 @@ async function openSplitOrientationMenu(inspector, toolbox) {
   const button = inspector.panelDoc.getElementById(
     "inspector-split-orientation-button"
   );
+  
+  
+  await waitFor(() => button.style.pointerEvents !== "none");
   EventUtils.synthesizeMouseAtCenter(button, {}, inspector.panelWin);
 
   info("Waiting for the split orientation menu to be displayed");
