@@ -175,15 +175,3 @@ bool jit::JitSupportsWasmSimd() {
   return false;
 #endif
 }
-
-bool jit::JitSupportsAtomics() {
-#if defined(JS_CODEGEN_ARM)
-  
-  
-  
-  
-  return js::jit::ARMFlags::HasLDSTREXBHD();
-#else
-  return true;
-#endif
-}

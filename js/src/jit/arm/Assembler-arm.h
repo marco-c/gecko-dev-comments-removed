@@ -1507,12 +1507,6 @@ class Assembler : public AssemblerShared {
 
   
   
-  
-  
-  
-  
-  
-  
 
   
   BufferOffset as_ldrexd(Register rt, Register rt2, Register rn,

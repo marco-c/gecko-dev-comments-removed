@@ -257,10 +257,6 @@ bool wasm::HasPlatformSupport() {
     return false;
   }
 
-  if (!jit::JitSupportsAtomics()) {
-    return false;
-  }
-
   
   if (!jit::AtomicOperations::isLockfree8()) {
     return false;

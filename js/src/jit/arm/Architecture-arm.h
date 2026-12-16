@@ -696,12 +696,6 @@ class ARMFlags final {
     MOZ_ASSERT(IsInitialized());
     return capabilities.contains(ARMCapability::ARMv7);
   }
-  
-  static bool HasLDSTREXBHD() {
-    
-    MOZ_ASSERT(IsInitialized());
-    return capabilities.contains(ARMCapability::ARMv7);
-  }
   static bool HasVFP() {
     MOZ_ASSERT(IsInitialized());
     return capabilities.contains(ARMCapability::VFP);
