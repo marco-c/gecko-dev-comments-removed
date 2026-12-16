@@ -5,6 +5,7 @@
 import functools
 import multiprocessing
 import os
+import tempfile
 import unittest
 from concurrent.futures import ProcessPoolExecutor
 from unittest import mock
@@ -19,6 +20,7 @@ from mozbuild.frontend.reader import (
     BuildReaderError,
     _ContextPickler,
 )
+from mozbuild.frontend.sandbox import CodeCache
 from mozbuild.test.common import MockConfig
 
 data_path = mozpath.join(mozpath.abspath(mozpath.dirname(__file__)), "data")
@@ -89,11 +91,12 @@ class TestParallelBuildReader(unittest.TestCase):
         os.environ.clear()
         os.environ.update(self._old_env)
 
-    def reader(self, name):
+    def reader(self, name, code_cache=None):
         return BuildReader(
             MockConfig(
                 mozpath.join(data_path, name), extra_substs={"ENABLE_TESTS": "1"}
-            )
+            ),
+            code_cache=code_cache,
         )
 
     def start_method(self, method):
@@ -138,6 +141,48 @@ class TestParallelBuildReader(unittest.TestCase):
                         self.assertIs(context._finder, reader.finder)
                         self.assertIs(context._allowed_variables, VARIABLES)
 
+    def test_split_subtrees(self):
+        """Workers leave the directories they don't have time to read to
+        other workers, in groups."""
+        serial_reader = self.reader("reader-parallel")
+        serial = list(serial_reader.read_topsrcdir())
+        for method in START_METHODS:
+            with self.subTest(method=method):
+                reader = self.reader("reader-parallel")
+                reader.PARALLEL_READ_SPLIT_TIME = 0
+                reader.PARALLEL_READ_SPLIT_COUNT = 2
+                with mock.patch.object(
+                    BuildReader,
+                    "_receive_subtree",
+                    side_effect=BuildReader._receive_subtree,
+                    autospec=True,
+                ) as receive_subtree:
+                    contexts = self.read_parallel(reader, method)
+                self.assertEqual(describe(contexts), describe(serial))
+                self.assertEqual(
+                    reader._read_files.keys(), serial_reader._read_files.keys()
+                )
+                self.assertEqual(reader._file_count, serial_reader._file_count)
+                
+                
+                
+                self.assertEqual(receive_subtree.call_count, 8)
+
+    def test_code_cache(self):
+        serial = list(self.reader("reader-parallel").read_topsrcdir())
+        all_paths = sorted({p for c in serial for p in c.all_paths})
+        for method in START_METHODS:
+            with self.subTest(method=method), tempfile.TemporaryDirectory() as tmp:
+                path = os.path.join(tmp, "code.marshal")
+                code_cache = CodeCache(path)
+                reader = self.reader("reader-parallel", code_cache=code_cache)
+                reader.PARALLEL_READ_SPLIT_TIME = 0
+                self.read_parallel(reader, method)
+                code_cache.save()
+                self.assertEqual(
+                    sorted(p for p, _ in CodeCache(path)._cached), all_paths
+                )
+
     def test_gyp_in_subtree(self):
         def reader():
             return BuildReader(
@@ -157,28 +202,53 @@ class TestParallelBuildReader(unittest.TestCase):
                 contexts = self.read_parallel(reader(), method)
                 self.assertEqual(describe(contexts), describe(serial))
 
-    def assertSameError(self, name, method):
+    def assertSameError(self, name, method, split_time):
         with self.assertRaises(BuildReaderError) as serial:
             list(self.reader(name).read_topsrcdir())
+        reader = self.reader(name)
+        reader.PARALLEL_READ_SPLIT_TIME = split_time
         with self.assertRaises(BuildReaderError) as parallel:
-            self.read_parallel(self.reader(name), method)
+            self.read_parallel(reader, method)
         self.assertEqual(str(parallel.exception), str(serial.exception))
         return parallel.exception
 
     def test_error_in_subtree(self):
         for method in START_METHODS:
+            for split_time in (BuildReader.PARALLEL_READ_SPLIT_TIME, 0):
+                with self.subTest(method=method, split_time=split_time):
+                    e = self.assertSameError(
+                        "reader-parallel-error", method, split_time
+                    )
+                    self.assertEqual(
+                        e.actual_file,
+                        mozpath.join(
+                            data_path, "reader-parallel-error", "a/a1/moz.build"
+                        ),
+                    )
+
+    def test_error_in_split_subtree(self):
+        """With a split time of 0, the worker reading a/a1 leaves a/a1/d3,
+        where the error is, to another worker."""
+        for method in START_METHODS:
             with self.subTest(method=method):
-                e = self.assertSameError("reader-parallel-error", method)
+                e = self.assertSameError("reader-parallel-split-error", method, 0)
                 self.assertEqual(
                     e.actual_file,
-                    mozpath.join(data_path, "reader-parallel-error", "a/a1/moz.build"),
+                    mozpath.join(
+                        data_path, "reader-parallel-split-error", "a/a1/d3/moz.build"
+                    ),
                 )
 
     def test_repeated_dir_in_subtrees(self):
         for method in START_METHODS:
-            with self.subTest(method=method):
-                e = self.assertSameError("reader-parallel-repeated-dir", method)
-                self.assertIn("A directory should not be added to DIRS twice", str(e))
+            for split_time in (BuildReader.PARALLEL_READ_SPLIT_TIME, 0):
+                with self.subTest(method=method, split_time=split_time):
+                    e = self.assertSameError(
+                        "reader-parallel-repeated-dir", method, split_time
+                    )
+                    self.assertIn(
+                        "A directory should not be added to DIRS twice", str(e)
+                    )
 
     @unittest.skipUnless("fork" in START_METHODS, "Mocks need to be in the workers")
     def test_worker_exception(self):

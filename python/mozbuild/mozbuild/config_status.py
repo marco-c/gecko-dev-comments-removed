@@ -6,13 +6,16 @@
 
 
 
+import gc
 import logging
+import multiprocessing
 import os
 import sys
 import time
 from argparse import ArgumentParser
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from itertools import chain
-from multiprocessing import Pool, get_start_method
 
 from mach.logging import LoggingManager
 from mach.util import resource_marker
@@ -20,8 +23,9 @@ from mach.util import resource_marker
 from mozbuild.backend import backends, get_backend_class
 from mozbuild.backend.configenvironment import ConfigEnvironment
 from mozbuild.base import MachCommandConditions
-from mozbuild.frontend.emitter import TreeMetadataEmitter
+from mozbuild.frontend.emitter import ContextEmitter, TreeMetadataEmitter
 from mozbuild.frontend.reader import BuildReader
+from mozbuild.frontend.sandbox import CodeCache
 from mozbuild.mozinfo import write_mozinfo
 from mozbuild.util import FileAvoidWrite
 
@@ -52,10 +56,13 @@ class BackendPool:
 
     def __init__(self, definitions, *, processes=None):
         BackendPool._init_worker(definitions)
-        self.pool = Pool(
+        
+        
+        self.pool = ProcessPoolExecutor(
+            max_workers=processes,
+            mp_context=multiprocessing.get_context("fork"),
             initializer=BackendPool._init_worker,
             initargs=(definitions,),
-            processes=processes,
         )
 
     def run(self, backends):
@@ -66,9 +73,14 @@ class BackendPool:
         
         
         
-        async_tasks = self.pool.map_async(BackendPool._run_worker, backends[1:])
-        BackendPool._run_worker(backends[0])
-        async_tasks.wait()
+        with self.pool:
+            futures = [
+                self.pool.submit(BackendPool._run_worker, backend)
+                for backend in backends[1:]
+            ]
+            BackendPool._run_worker(backends[0])
+            for future in futures:
+                future.result()
 
     @staticmethod
     def _init_worker(state):
@@ -86,6 +98,28 @@ def _cpu_time():
     return t.user + t.system + t.children_user + t.children_system
 
 
+@contextmanager
+def _freeze_gc_survivors():
+    """Moves the objects that survive a full garbage collection to the
+    permanent generation, so that later collections don't traverse them again.
+
+    The objects stay frozen afterwards: config_status is the last thing the
+    processes that call it do, and unfreezing them would only make the final
+    collection at exit traverse them.
+    """
+
+    def freeze(phase, info):
+        if phase == "stop" and info["generation"] == 2:
+            gc.freeze()
+
+    gc.callbacks.append(freeze)
+    try:
+        yield
+    finally:
+        gc.callbacks.remove(freeze)
+
+
+@_freeze_gc_survivors()
 def config_status(
     topobjdir=".",
     topsrcdir=".",
@@ -183,10 +217,13 @@ def config_status(
         for b in selected_backends:
             b.dry_run = True
 
-    reader = BuildReader(env)
+    code_cache = CodeCache(os.path.join(topobjdir, "mozbuild-code.marshal"))
+    reader = BuildReader(env, code_cache=code_cache)
     emitter = TreeMetadataEmitter(env)
     
-    definitions = emitter.emit(reader.read_topsrcdir(parallel=True))
+    definitions = emitter.emit(
+        reader.read_topsrcdir(parallel=True, process=ContextEmitter(env))
+    )
 
     log_level = logging.DEBUG if options.verbose else logging.INFO
     log_manager.add_terminal_logging(level=log_level)
@@ -204,7 +241,8 @@ def config_status(
     
     
     
-    if len(selected_backends) > 1 and get_start_method() == "fork":
+    
+    if len(selected_backends) > 1 and sys.platform.startswith("linux"):
         
         
         
@@ -214,6 +252,9 @@ def config_status(
     else:
         for backend in selected_backends:
             backend.consume(definitions)
+
+    if not options.dry_run:
+        code_cache.save()
 
     execution_time = 0.0
     for obj in chain((reader, emitter), selected_backends):
