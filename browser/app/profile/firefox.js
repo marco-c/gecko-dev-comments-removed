@@ -2571,7 +2571,7 @@ pref("browser.smartwindow.manageTabs.includeChatTab", false);
 
 
 pref("browser.smartwindow.agent.enabled", true);
-pref("browser.smartwindow.agent.supportedRegions", '[["US",["*"]],["CA",["en-*"]],["GB",["en-*"]]]');
+pref("browser.smartwindow.agent.supportedRegions", '[["US",["*"]],["CA",["en-*"]],["GB",["en-*"]],["FR",["fr-*","en-*"]]]');
 
 pref("browser.smartwindow.agent.toolbar.enabled", true);
 
