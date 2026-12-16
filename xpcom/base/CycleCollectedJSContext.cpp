@@ -918,6 +918,30 @@ static bool ShouldPropagateUserInputEventHandlingState(
 
 
 
+static bool RunAndConsumeJSMicroTaskWithSchedulingState(
+    JSContext* aCx, JS::MutableHandle<MustConsumeMicroTask> aMicroTask,
+    nsIGlobalObject* aIncumbentGlobal,
+    WebTaskSchedulingState* aSchedulingState) {
+  if (aIncumbentGlobal) {
+    
+    
+    
+    aIncumbentGlobal->SetWebTaskSchedulingState(aSchedulingState);
+  }
+
+  bool ret = RunAndConsumeJSMicroTask(aCx, aMicroTask);
+
+  
+  
+  if (aIncumbentGlobal) {
+    aIncumbentGlobal->SetWebTaskSchedulingState(nullptr);
+  }
+
+  return ret;
+}
+
+
+
 
 
 
@@ -1041,23 +1065,8 @@ void RunJSMicroTask(JSContext* aCx, CycleCollectedJSContext* aCCJS,
         userInputStateSwitcher.emplace( true);
       }
 
-      if (incumbentGlobal) {
-        
-        
-        
-        incumbentGlobal->SetWebTaskSchedulingState(schedulingState);
-      }
-
-      
-      
-      
-      bool ret = RunAndConsumeJSMicroTask(aCx, aMicroTask);
-
-      
-      
-      if (incumbentGlobal) {
-        incumbentGlobal->SetWebTaskSchedulingState(nullptr);
-      }
+      bool ret = RunAndConsumeJSMicroTaskWithSchedulingState(
+          aCx, aMicroTask, incumbentGlobal, schedulingState);
 
       
       
@@ -1133,13 +1142,6 @@ void RunJSMicroTask(JSContext* aCx, CycleCollectedJSContext* aCCJS,
         JS::JobQueueIsEmpty(aCx);
       }
 
-      if (incumbentGlobal) {
-        
-        
-        
-        incumbentGlobal->SetWebTaskSchedulingState(peekedSchedulingState);
-      }
-
       mozilla::Maybe<AutoHandlingUserInputStatePusher> userInputStateSwitcher;
       if (ShouldPropagateUserInputEventHandlingState(isMainThread,
                                                      aMicroTask)) {
@@ -1148,14 +1150,8 @@ void RunJSMicroTask(JSContext* aCx, CycleCollectedJSContext* aCCJS,
 
       
       
-      bool ret = RunAndConsumeJSMicroTask(aCx, aMicroTask);
-
-      
-      
-      if (incumbentGlobal) {
-        incumbentGlobal->SetWebTaskSchedulingState(nullptr);
-      }
-
+      bool ret = RunAndConsumeJSMicroTaskWithSchedulingState(
+          aCx, aMicroTask, incumbentGlobal, peekedSchedulingState);
       if (!ret) {
         break;
       }
