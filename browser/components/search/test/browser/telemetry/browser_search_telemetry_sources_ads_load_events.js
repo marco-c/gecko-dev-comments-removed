@@ -1,14 +1,14 @@
+/* Any copyright is dedicated to the Public Domain.
+ * http://creativecommons.org/publicdomain/zero/1.0/ */
 
-
-
-
-
-
+/*
+ * Tests for SearchSERPTelemetry associated with ad links and load events.
+ */
 
 "use strict";
 
-
-
+// Note: example.org is used for the SERP page, and example.com is used to serve
+// the ads. This is done to simulate different domains like the real servers.
 const TEST_PROVIDER_INFO = [
   {
     telemetryId: "slow-page-load",
@@ -31,7 +31,7 @@ const TEST_PROVIDER_INFO = [
 add_setup(async function () {
   SearchSERPTelemetry.overrideSearchTelemetryForTests(TEST_PROVIDER_INFO);
   await waitForIdle();
-  
+  // Enable local telemetry recording for the duration of the tests.
   let oldCanRecord = Services.telemetry.canRecordExtended;
   Services.telemetry.canRecordExtended = true;
 
@@ -53,15 +53,17 @@ add_task(async function test_track_ad_on_DOMContentLoaded() {
       )
     );
   });
+  let adImpressionsReported = waitForPageWithAdImpressions();
 
   let tab = await BrowserTestUtils.openNewForegroundTab(
     gBrowser,
     getSERPUrl("slow_loading_page_with_ads.html")
   );
 
-  
-  
+  // Observe ad was counted on DOMContentLoaded.
+  // We do not count the ad again on load.
   await observeAdPreviouslyRecorded;
+  await adImpressionsReported;
 
   await assertSearchSourcesTelemetry(
     {},
