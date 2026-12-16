@@ -428,7 +428,11 @@ uint32_t CanonAlignment(const ComponentType& type);
 uint32_t CanonElemSize(const ComponentType& type);
 
 
-uint32_t CanonDiscriminantSize(const ComponentType& type);
+uint32_t CanonVariantDiscriminantSize(const ComponentType& type);
+
+
+
+uint32_t CanonVariantPayloadOffset(const ComponentType& type);
 
 enum class ComponentNameAttribute : uint8_t {
   Constructor,
