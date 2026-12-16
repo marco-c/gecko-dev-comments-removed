@@ -12,7 +12,6 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import reduce
 from io import StringIO
 from itertools import chain, repeat
-from operator import itemgetter
 from textwrap import dedent
 
 import mozpack.path as mozpath
@@ -910,35 +909,13 @@ class RecursiveMakeBackend(MakeBackend):
                 current = None
             return current, all_subdirs, []
 
-        
-        
-        
-        def libs_filter(current, subdirs):
-            if should_skip("libs", current) or current.startswith("subtiers/"):
-                current = None
-            return current, [], subdirs.dirs + subdirs.tests
-
-        
-        
-        
-        def tools_filter(current, subdirs):
-            if should_skip("tools", current) or current.startswith("subtiers/"):
-                current = None
-            return current, [], subdirs.dirs + subdirs.tests
-
-        filters = [
-            ("export", parallel_filter),
-            ("libs", libs_filter),
-            ("misc", parallel_filter),
-            ("tools", tools_filter),
-            ("check", parallel_filter),
-        ]
+        tiers = ["export", "libs", "misc", "tools", "check"]
 
         root_deps_mk = Makefile()
 
         
-        for tier, filter in sorted(filters, key=itemgetter(0)):
-            main, all_deps = self._traversal.compute_dependencies(filter)
+        for tier in sorted(tiers):
+            main, all_deps = self._traversal.compute_dependencies(parallel_filter)
             for dir, deps in sorted(all_deps.items()):
                 if deps is not None or (dir in self._idl_dirs and tier == "export"):
                     rule = root_deps_mk.create_rule(["%s/%s" % (dir, tier)])
@@ -1085,8 +1062,8 @@ class RecursiveMakeBackend(MakeBackend):
         root_mk = Makefile()
 
         
-        for tier, filter in filters:
-            all_dirs = self._traversal.traverse("", filter)
+        for tier in tiers:
+            all_dirs = self._traversal.traverse("", parallel_filter)
             root_mk.add_statement("%s_dirs := %s" % (tier, " ".join(all_dirs)))
 
         
