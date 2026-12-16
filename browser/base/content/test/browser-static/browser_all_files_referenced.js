@@ -323,6 +323,7 @@ var allowlist = [
   { file: "resource://gre/localization/en-US/dom/deprecations.ftl" },
   { file: "resource://gre/localization/en-US/dom/dialogs.ftl" },
   { file: "resource://gre/localization/en-US/dom/form-validation.ftl" },
+  { file: "resource://gre/localization/en-US/dom/htmlparser.ftl" },
 
   
   { file: "resource://gre/localization/en-US/dom/accessible.ftl" },
