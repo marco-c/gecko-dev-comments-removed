@@ -210,6 +210,11 @@ class Image : public imgIContainer {
   
 
 
+  virtual bool IsMultipart() const { return false; }
+
+  
+
+
 
 
   virtual size_t SizeOfSourceWithComputedFallback(

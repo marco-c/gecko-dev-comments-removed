@@ -17,6 +17,7 @@
 #include "imgRequestProxy.h"
 #include "mozilla/IntegerPrintfMacros.h"
 #include "mozilla/SizeOfState.h"
+#include "mozilla/dom/CacheablePerformanceTimingData.h"
 #include "mozilla/dom/Document.h"
 #include "nsComponentManagerUtils.h"
 #include "nsContentUtils.h"
@@ -640,7 +641,7 @@ NS_IMETHODIMP
 imgRequest::OnStartRequest(nsIRequest* aRequest) {
   LOG_SCOPE(gImgLog, "imgRequest::OnStartRequest");
 
-  RefPtr<Image> image;
+  bool rejectPart;
 
   if (nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(aRequest)) {
     nsresult rv;
@@ -660,14 +661,18 @@ imgRequest::OnStartRequest(nsIRequest* aRequest) {
     MOZ_ASSERT(multiPartChannel || !mIsMultiPartChannel,
                "Stopped being multipart?");
 
-    mNewPartPending = true;
-    image = mImage;
-    mIsMultiPartChannel = bool(multiPartChannel);
+    
+    
+    
+    rejectPart = mImage && !(multiPartChannel && mIsMultiPartChannel);
+    if (!rejectPart) {
+      mNewPartPending = true;
+      mIsMultiPartChannel = bool(multiPartChannel);
+    }
   }
 
-  
-  if (image && !multiPartChannel) {
-    MOZ_ASSERT_UNREACHABLE("Already have an image for a non-multipart request");
+  if (rejectPart) {
+    NS_WARNING("Got a new part for an image that isn't multipart");
     Cancel(NS_IMAGELIB_ERROR_FAILURE);
     return NS_ERROR_FAILURE;
   }
@@ -807,6 +812,17 @@ imgRequest::OnStopRequest(nsIRequest* aRequest, nsresult status) {
     
     UpdateCacheEntrySize();
 
+    
+    
+    bool reportTiming = false;
+    nsCOMPtr<nsITimedChannel> timedChannel = do_QueryInterface(aRequest);
+    if (timedChannel &&
+        NS_SUCCEEDED(timedChannel->GetReportResourceTiming(&reportTiming)) &&
+        reportTiming) {
+      nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(aRequest);
+      mPerfData = std::make_unique<dom::CacheablePerformanceTimingData>(
+          timedChannel, httpChannel);
+    }
   } else if (isPartial) {
     
     this->EvictFromCache();
@@ -942,6 +958,12 @@ static NewPartResult PrepareForNewPart(nsIRequest* aRequest,
       result.mImage = image::ImageFactory::CreateMultipartImage(
           partImage, aProgressTracker);
     } else {
+      if (!aExistingImage->IsMultipart()) {
+        MOZ_ASSERT_UNREACHABLE("New part for a non-multipart image?");
+        result.mImage = nullptr;
+        return result;
+      }
+
       
       auto multipartImage = static_cast<MultipartImage*>(aExistingImage);
       multipartImage->BeginTransitionToPart(partImage);
