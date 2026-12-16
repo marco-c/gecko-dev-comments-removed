@@ -42,7 +42,10 @@ addAccessibleTask(
     );
 
     
+    
+    let focused = waitForEvent(EVENT_FOCUS, "select");
     await invokeFocus(browser, "select");
+    await focused;
 
     
     let p = waitForEvent(EVENT_STATE_CHANGE, LOCAL_DROPDOWN_ID);
