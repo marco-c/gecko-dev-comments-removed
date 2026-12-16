@@ -570,10 +570,16 @@ class ScriptLoader final : public JS::loader::ScriptLoaderInterface {
   
 
 
-  nsresult CheckContentPolicy(nsIScriptElement* aElement,
-                              const nsAString& aNonce,
-                              ScriptLoadRequest* aRequest,
-                              ScriptFetchOptions* aFetchOptions, nsIURI* aURI);
+
+
+  already_AddRefed<nsILoadInfo> MaybeCreateSecCheckLoadInfo(
+      nsIScriptElement* aElement, const nsAString& aNonce,
+      ScriptLoadRequest* aRequest, ScriptFetchOptions* aFetchOptions);
+
+  
+
+
+  nsresult CheckContentPolicy(nsILoadInfo* aSecCheckLoadInfo, nsIURI* aURI);
 
   
 
