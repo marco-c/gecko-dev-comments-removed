@@ -338,6 +338,13 @@ add_task(async function test_optin_telemetry() {
     "step1-optin-denied",
     "Should show proper step and description"
   );
+
+  
+  
+  
+  let panelHidden = BrowserTestUtils.waitForPopupEvent(tabgroupPanel, "hidden");
+  tabgroupPanel.hidePopup();
+  await panelHidden;
   cleanup();
 });
 
