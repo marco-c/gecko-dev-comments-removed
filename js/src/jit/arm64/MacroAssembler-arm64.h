@@ -345,6 +345,14 @@ class MacroAssemblerCompat : public vixl::MacroAssembler {
       Mov(GetStackPointer64(), vixl::sp);
     }
   }
+
+  
+  
+  void signReturnAddress() {}
+  
+  
+  void authenticateReturnAddress() {}
+
   
   void assertStackPtrsSynced(uint32_t id) {
 #ifdef DEBUG
@@ -873,6 +881,8 @@ class MacroAssemblerCompat : public vixl::MacroAssembler {
     movePtr(address, scratch.asUnsized());
     Ldr(ARMRegister(dest, 64), MemOperand(scratch));
   }
+  void debugAssertContextReg();
+
   void loadPtr(AbsoluteAddress address, Register dest) {
     vixl::UseScratchRegisterScope temps(this);
     const ARMRegister scratch = temps.AcquireX();
