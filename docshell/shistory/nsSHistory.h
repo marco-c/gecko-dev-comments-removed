@@ -157,6 +157,11 @@ class nsSHistory : public mozilla::LinkedListElement<nsSHistory>,
   static void WalkClosestContiguousEntriesFrom(
       SessionHistoryEntry* aEntry,
       const std::function<bool(SessionHistoryEntry*)>& aCallback);
+  
+  
+  void ForEachReplicatedEntryOf(
+      SessionHistoryEntry* aEntry,
+      const std::function<void(SessionHistoryEntry*)>& aCallback);
 
   nsTArray<RefPtr<SessionHistoryEntry>>& Entries() { return mEntries; }
 
