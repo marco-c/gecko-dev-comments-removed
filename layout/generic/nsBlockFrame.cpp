@@ -8460,10 +8460,13 @@ void nsBlockFrame::RemoveFrameFromLine(nsIFrame* aChild,
                                        nsLineList::iterator aLine,
                                        nsFrameList& aFrameList,
                                        nsLineList& aLineList) {
-  aFrameList.RemoveFrame(aChild);
+  
+  
   if (aChild == aLine->mFirstChild) {
-    aLine->mFirstChild = aChild->GetNextSibling();
+    aLine->mFirstChild =
+        aLine->GetChildCount() > 1 ? aChild->GetNextSibling() : nullptr;
   }
+  aFrameList.RemoveFrame(aChild);
   aLine->NoteFrameRemoved(aChild);
   if (aLine->GetChildCount() > 0) {
     aLine->MarkDirty();
