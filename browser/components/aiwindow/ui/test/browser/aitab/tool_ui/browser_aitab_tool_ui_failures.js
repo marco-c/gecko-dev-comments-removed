@@ -19,6 +19,12 @@ describe("AITab ToolUI failure cleanup", () => {
   });
 
   it("updates the action log and retains the generation error", async () => {
+    
+    
+    generationRequest.respond("invalid JSON");
+    generationRequest = await context.engine.captureRequest({
+      purpose: "aitab",
+    });
     await checkFailure(
       "invalid JSON",
       "The page could not be created: the model did not return valid JSON. " +
