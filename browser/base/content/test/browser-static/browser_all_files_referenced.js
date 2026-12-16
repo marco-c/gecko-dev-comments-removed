@@ -338,6 +338,8 @@ var allowlist = [
   {
     file: "moz-src:///browser/components/backup/resources/CookiesBackupResource.sys.mjs",
   },
+  
+  { file: "chrome://global/content/pdf-default-info-bar.mjs" },
 ];
 
 if (AppConstants.NIGHTLY_BUILD) {
