@@ -153,6 +153,10 @@ class WebCryptoTask : public CancelableRunnable {
   RefPtr<Promise> mResultPromise;
   nsresult mEarlyRv;
   bool mEarlyComplete;
+  
+  
+  
+  bool mNeedsLargeStack;
 
   WebCryptoTask();
   virtual ~WebCryptoTask();
@@ -206,6 +210,7 @@ class GenerateAsymmetricKeyTask : public WebCryptoTask {
   PK11RSAGenParams mRsaParams;
   SECKEYDHParams mDhParams;
   CK_ML_KEM_PARAMETER_SET_TYPE mMLKEMParameterSet;
+  CK_ML_DSA_PARAMETER_SET_TYPE mMLDSAParameterSet;
   nsString mNamedCurve;
 
   

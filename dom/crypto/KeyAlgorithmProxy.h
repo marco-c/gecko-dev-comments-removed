@@ -51,7 +51,7 @@ struct RsaHashedKeyAlgorithmStorage {
 
 
 struct KeyAlgorithmProxy {
-  enum KeyAlgorithmType { AES, HMAC, RSA, EC, KDF, OKP, MLKEM };
+  enum KeyAlgorithmType { AES, HMAC, RSA, EC, KDF, OKP, MLKEM, MLDSA };
   KeyAlgorithmType mType;
 
   
@@ -64,6 +64,7 @@ struct KeyAlgorithmProxy {
   KeyAlgorithm mKDF;
   KeyAlgorithm mEd;
   KeyAlgorithm mMlKem;
+  KeyAlgorithm mMlDsa;
 
   
   bool WriteStructuredClone(JSStructuredCloneWriter* aWriter) const;
@@ -130,6 +131,12 @@ struct KeyAlgorithmProxy {
     mType = MLKEM;
     mName = aName;
     mMlKem.mName = aName;
+  }
+
+  void MakeMlDsa(const nsString& aName) {
+    mType = MLDSA;
+    mName = aName;
+    mMlDsa.mName = aName;
   }
 };
 
