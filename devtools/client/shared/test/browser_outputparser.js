@@ -10,6 +10,7 @@ add_task(async function () {
       ["layout.css.alpha-color-function.enabled", true],
       ["layout.css.backdrop-filter.enabled", true],
       ["layout.css.color-mix-multi-color.enabled", true],
+      ["layout.css.link-parameters.enabled", true],
       ["layout.css.random.enabled", true],
       ["security.allow_unsafe_parent_loads", true],
     ],
@@ -43,6 +44,7 @@ async function performTest() {
   testParseLightDark(doc, parser);
   testParseAttr(doc, parser);
   testParseForCssExplainers(doc, parser);
+  testParseParam(doc, parser);
 
   host.destroy();
 }
@@ -813,7 +815,7 @@ function testParseShape(doc, parser) {
       definition: "polygon(0px 0px, 10px 10px, 10px 20px)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `polygon(` +
@@ -843,7 +845,7 @@ function testParseShape(doc, parser) {
       definition: "polygon( 0px 0px , 10px 10px , 10px 20px )",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `polygon( ` +
@@ -873,7 +875,7 @@ function testParseShape(doc, parser) {
       definition: "polygon(nonzero, 0px 0px, 10px 10px, 10px 20px)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `polygon(nonzero, ` +
@@ -905,7 +907,7 @@ function testParseShape(doc, parser) {
         "12em var(--variable), 100% 100%) margin-box",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `polygon(` +
@@ -955,7 +957,7 @@ function testParseShape(doc, parser) {
         "12em var(--variable), 100% 100%) margin-box",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `POLYGON(` +
@@ -1008,7 +1010,7 @@ function testParseShape(doc, parser) {
       definition: "circle(25% at\n 30% 200px) border-box",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `circle(` +
@@ -1029,7 +1031,7 @@ function testParseShape(doc, parser) {
       definition: "circle(25em at 40%)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `circle(` +
@@ -1047,7 +1049,7 @@ function testParseShape(doc, parser) {
       definition: "circle(at 30% 40%)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `circle(` +
@@ -1066,7 +1068,7 @@ function testParseShape(doc, parser) {
       definition: "circle(at right center)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `circle(` +
@@ -1085,7 +1087,7 @@ function testParseShape(doc, parser) {
       definition: "circle(at left 10px top 15px)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `circle(` +
@@ -1108,7 +1110,7 @@ function testParseShape(doc, parser) {
       definition: "circle(12em)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `circle(` +
@@ -1122,7 +1124,7 @@ function testParseShape(doc, parser) {
       definition: "circle(farthest-side)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `circle(` +
@@ -1136,7 +1138,7 @@ function testParseShape(doc, parser) {
       definition: "circle(calc(10% + 12em))",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `circle(` +
@@ -1150,7 +1152,7 @@ function testParseShape(doc, parser) {
       definition: "circle(25% at calc(30% + 1px) calc(200px - 10%))",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `circle(` +
@@ -1170,7 +1172,7 @@ function testParseShape(doc, parser) {
       definition: "circle()",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `circle()` +
@@ -1182,7 +1184,7 @@ function testParseShape(doc, parser) {
       definition: "circle(25%at 30% 30%)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `circle(` +
@@ -1202,7 +1204,7 @@ function testParseShape(doc, parser) {
       definition: "CIRCLE(12em)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `CIRCLE(` +
@@ -1221,7 +1223,7 @@ function testParseShape(doc, parser) {
       definition: "ellipse(200px 10em at 25% 120px) content-box",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `ellipse(` +
@@ -1244,7 +1246,7 @@ function testParseShape(doc, parser) {
       definition: "ellipse(200px 10% at 120px)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `ellipse(` +
@@ -1264,7 +1266,7 @@ function testParseShape(doc, parser) {
       definition: "ellipse(at 25% 120px)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `ellipse(` +
@@ -1283,7 +1285,7 @@ function testParseShape(doc, parser) {
       definition: "ellipse(200px\n10em)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `ellipse(` +
@@ -1299,7 +1301,7 @@ function testParseShape(doc, parser) {
       definition: "ellipse(farthest-side closest-side)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `ellipse(` +
@@ -1316,7 +1318,7 @@ function testParseShape(doc, parser) {
         "ellipse(calc(25% + 1px) calc(50% - 2px) at calc(30% + 1px) calc(200px - 10%))",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `ellipse(` +
@@ -1338,7 +1340,7 @@ function testParseShape(doc, parser) {
       definition: "ellipse()",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `ellipse()` +
@@ -1350,7 +1352,7 @@ function testParseShape(doc, parser) {
       definition: "ELLIPSE(200px 10em)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `ELLIPSE(` +
@@ -1371,7 +1373,7 @@ function testParseShape(doc, parser) {
       definition: "inset(200px 100px\n 30%15%)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `inset(` +
@@ -1390,7 +1392,7 @@ function testParseShape(doc, parser) {
       definition: "inset(200px 100px 15%)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `inset(` +
@@ -1408,7 +1410,7 @@ function testParseShape(doc, parser) {
       definition: "inset(200px 100px)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `inset(` +
@@ -1424,7 +1426,7 @@ function testParseShape(doc, parser) {
       definition: "inset(200px)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `inset(` +
@@ -1443,7 +1445,7 @@ function testParseShape(doc, parser) {
       definition: "INSET(200px)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `INSET(` +
@@ -1458,7 +1460,7 @@ function testParseShape(doc, parser) {
       definition: "inset(200px)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `inset(` +
@@ -1472,7 +1474,7 @@ function testParseShape(doc, parser) {
       definition: "inset(200px calc(100px + 10%) 15%)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `inset(` +
@@ -1490,7 +1492,7 @@ function testParseShape(doc, parser) {
       definition: "inset(4rem round 1rem 2rem 3rem 4rem)",
       markup:
         
-        `<span>` +
+        `<span class="shape-container">` +
           `<button class="inspector-shape-swatch"></button>` +
           `<span class="inspector-shape">` +
             `inset(` +
@@ -3440,4 +3442,57 @@ function testParseForCssExplainers(doc, parser) {
     is(target.innerHTML, test.expected, test.message);
   }
   target.innerHTML = "";
+}
+
+function testParseParam(doc, parser) {
+  const TESTS = [
+    {
+      text: "param(--index: 4)",
+      expected: `param(<span class="inspector-param-name">--index</span>: 4)`,
+    },
+    {
+      text: "param(var(--param-name): 7)",
+      
+      expected:
+        `param(` +
+        `<span>` +
+          `var(` +
+          `<span data-variable="--index">`  +
+            `--param-name` +
+            `<button class="ruleview-variable-link jump-definition" data-variable-name="--param-name" title="Jump to variable definition"></button>` +
+          `</span>` +
+          `)` +
+        `</span>: 7)`,
+      variables: {
+        "--param-name": "--index",
+      },
+    },
+  ];
+
+  const target = doc.querySelector("div");
+
+  for (const test of TESTS) {
+    const getVariableData = function (varName) {
+      if (typeof test.variables?.[varName] === "string") {
+        const value = test.variables[varName];
+        return { value };
+      }
+
+      return {};
+    };
+
+    const frag = parser.parseCssProperty("link-parameters", test.text, {
+      getVariableData,
+    });
+
+    target.appendChild(frag);
+
+    is(
+      target.innerHTML,
+      test.expected,
+      `"link-parameters: ${test.text}" is parsed as expected`
+    );
+
+    target.innerHTML = "";
+  }
 }
