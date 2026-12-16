@@ -810,8 +810,6 @@ Assembler::Condition MacroAssemblerARM::ma_check_mul(Register src1,
                                                      Register dest,
                                                      AutoRegisterScope& scratch,
                                                      Condition cond) {
-  
-  
   if (cond == Equal || cond == NotEqual) {
     as_smull(scratch, dest, src1, src2, SetCC);
     return cond;
