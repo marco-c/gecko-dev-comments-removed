@@ -27,8 +27,19 @@ class TasksRegex(Schema, kw_only=True):
     exclude: Optional[list[str]] = None
 
 
+class AbConfig(Schema, kw_only=True):
+    
+    base_revision: str
+    base_project: Optional[str] = None
+    
+    base_builds: Optional[dict[str, str]] = None
+
+
 class TryTaskConfig(Schema, kw_only=True):
     tasks: Optional[list[str]] = None
+    
+    
+    ab: Optional[AbConfig] = None
     browsertime: Optional[bool] = None
     disable_pgo: Optional[bool] = None
     env: Optional[dict[str, str]] = None
