@@ -103,6 +103,20 @@ static MOZ_ALWAYS_INLINE void PodCopy(T* aDst, const T* aSrc, size_t aNElem) {
   MOZ_ASSERT(aNElem <= std::numeric_limits<size_t>::max() / sizeof(T),
              "trying to copy an impossible number of elements");
 
+  
+  
+  
+#if defined(__GNUC__) && !defined(__clang__)
+#  pragma GCC diagnostic push
+#  pragma GCC diagnostic ignored "-Wstringop-overflow"
+#endif
+  if (aNElem <= 1) {
+    if (aNElem == 1) {
+      *aDst = *aSrc;
+    }
+    return;
+  }
+
 
 
 
@@ -116,12 +130,6 @@ static MOZ_ALWAYS_INLINE void PodCopy(T* aDst, const T* aSrc, size_t aNElem) {
   }
 #endif
 
-  
-  
-#if defined(__GNUC__) && !defined(__clang__)
-#  pragma GCC diagnostic push
-#  pragma GCC diagnostic ignored "-Wstringop-overflow"
-#endif
   memcpy(aDst, aSrc, aNElem * sizeof(T));
 #if defined(__GNUC__) && !defined(__clang__)
 #  pragma GCC diagnostic pop
