@@ -1704,6 +1704,13 @@ pref("places.search.matchDiacritics", false);
 
 
 
+pref("places.pageLanguage.featureGate", true);
+
+
+
+pref("places.pageLanguage.telemetry.enabled", false);
+
+
 pref("places.frecency.origins.alternative.featureGate", false);
 
 
