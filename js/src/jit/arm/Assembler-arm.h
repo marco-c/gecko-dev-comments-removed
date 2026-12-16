@@ -1701,7 +1701,7 @@ class Assembler : public AssemblerShared {
 #endif
   }
 
-  static bool SupportsFloatingPoint() { return ARMFlags::HasVFP(); }
+  static bool SupportsFloatingPoint() { return ARMFlags::HasVFPv3(); }
   
   
   

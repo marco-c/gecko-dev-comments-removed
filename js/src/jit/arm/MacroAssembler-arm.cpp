@@ -1330,20 +1330,18 @@ static inline uint32_t DoubleLowWord(double d) {
 
 void MacroAssemblerARM::ma_vimm(double value, FloatRegister dest,
                                 Condition cc) {
-  if (ARMFlags::HasVFPv3()) {
-    if (DoubleLowWord(value) == 0) {
-      if (DoubleHighWord(value) == 0) {
-        
-        as_vimm(dest, VFPImm::One, cc);
-        as_vsub(dest, dest, dest, cc);
-        return;
-      }
+  if (DoubleLowWord(value) == 0) {
+    if (DoubleHighWord(value) == 0) {
+      
+      as_vimm(dest, VFPImm::One, cc);
+      as_vsub(dest, dest, dest, cc);
+      return;
+    }
 
-      VFPImm enc(DoubleHighWord(value));
-      if (enc.isValid()) {
-        as_vimm(dest, enc, cc);
-        return;
-      }
+    VFPImm enc(DoubleHighWord(value));
+    if (enc.isValid()) {
+      as_vimm(dest, enc, cc);
+      return;
     }
   }
   
@@ -1353,28 +1351,26 @@ void MacroAssemblerARM::ma_vimm(double value, FloatRegister dest,
 void MacroAssemblerARM::ma_vimm_f32(float value, FloatRegister dest,
                                     Condition cc) {
   VFPRegister vd = VFPRegister(dest).singleOverlay();
-  if (ARMFlags::HasVFPv3()) {
-    if (IsPositiveZero(value)) {
-      
-      as_vimm(vd, VFPImm::One, cc);
-      as_vsub(vd, vd, vd, cc);
-      return;
-    }
+  if (IsPositiveZero(value)) {
+    
+    as_vimm(vd, VFPImm::One, cc);
+    as_vsub(vd, vd, vd, cc);
+    return;
+  }
 
-    
-    
-    
-    
-    
-    
-    
-    double doubleValue(value);
-    if (DoubleLowWord(doubleValue) == 0) {
-      VFPImm enc(DoubleHighWord(doubleValue));
-      if (enc.isValid()) {
-        as_vimm(vd, enc, cc);
-        return;
-      }
+  
+  
+  
+  
+  
+  
+  
+  double doubleValue(value);
+  if (DoubleLowWord(doubleValue) == 0) {
+    VFPImm enc(DoubleHighWord(doubleValue));
+    if (enc.isValid()) {
+      as_vimm(vd, enc, cc);
+      return;
     }
   }
 
