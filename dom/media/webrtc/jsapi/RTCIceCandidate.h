@@ -49,8 +49,10 @@ class RTCIceCandidate final : public nsISupports, public nsWrapperCache {
   
   
   
+  
   static already_AddRefed<RTCIceCandidate> FromAttribute(
       nsIGlobalObject* aGlobal, const nsACString& aAttr,
+      const nsAString& aSdpMid, const Nullable<uint16_t>& aSdpMLineIndex,
       bool aHidePrflx = false);
 
   nsIGlobalObject* GetParentObject() const { return mGlobal; }

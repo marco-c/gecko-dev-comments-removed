@@ -63,7 +63,8 @@ already_AddRefed<RTCIceCandidate> RTCIceCandidate::Constructor(
 
 
 already_AddRefed<RTCIceCandidate> RTCIceCandidate::FromAttribute(
-    nsIGlobalObject* aGlobal, const nsACString& aAttr, bool aHidePrflx) {
+    nsIGlobalObject* aGlobal, const nsACString& aAttr, const nsAString& aSdpMid,
+    const Nullable<uint16_t>& aSdpMLineIndex, bool aHidePrflx) {
   nsString candidate;
   CopyUTF8toUTF16(aAttr, candidate);
   
@@ -71,8 +72,8 @@ already_AddRefed<RTCIceCandidate> RTCIceCandidate::FromAttribute(
   
   nsString nullStr;
   nullStr.SetIsVoid(true);
-  auto result = MakeRefPtr<RTCIceCandidate>(aGlobal, candidate, nullStr,
-                                            Nullable<uint16_t>(), nullStr);
+  auto result = MakeRefPtr<RTCIceCandidate>(aGlobal, candidate, aSdpMid,
+                                            aSdpMLineIndex, nullStr);
   
   
   
