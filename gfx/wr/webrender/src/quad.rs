@@ -1846,11 +1846,15 @@ fn get_path_render_strategy(
         return None;
     }
 
-    let is_solid_color = pattern.kind == PatternKind::ColorOrTexture
-        && pattern.shader_input.0 == TEXTURED_SHADER_MODE_COLOR
+    let has_path_tile_shader = match pattern.kind {
+        PatternKind::ColorOrTexture => pattern.shader_input.0 == TEXTURED_SHADER_MODE_COLOR,
+        PatternKind::Gradient => true,
+        _ => false,
+    };
+    let supported = has_path_tile_shader
         && pattern.texture_input.task_ids.iter().all(|id| *id == RenderTaskId::INVALID)
         && pattern.blend_mode == BlendMode::PremultipliedAlpha;
-    if !is_solid_color {
+    if !supported {
         return None;
     }
 
