@@ -1775,6 +1775,16 @@ export var Policies = {
     // and requires no validation (It's done by the schema).
   },
 
+  // ExtensionInstallAllowlist, ExtensionInstallBlocklist and
+  // ExtensionInstallForcelist are merged into ExtensionSettings by
+  // EnterprisePoliciesParent.sys.mjs, so they have no implementation of their
+  // own. They're listed here so they aren't reported as deprecated.
+  ExtensionInstallAllowlist: {},
+
+  ExtensionInstallBlocklist: {},
+
+  ExtensionInstallForcelist: {},
+
   Extensions: {
     onBeforeUIStartup(manager, param) {
       let uninstallingPromise = Promise.resolve(false);
@@ -1969,6 +1979,7 @@ export var Policies = {
           if (
             addon.isSystem ||
             addon.isBuiltin ||
+            addon.signedState === lazy.AddonManager.SIGNEDSTATE_SYSTEM ||
             !(addon.scope & lazy.AddonManager.SCOPE_PROFILE)
           ) {
             continue;
