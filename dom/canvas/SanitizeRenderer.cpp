@@ -302,8 +302,10 @@ std::string SanitizeRenderer(const std::string& raw_renderer) {
   const auto replacementDevice = [&]() -> std::optional<std::string> {
     
     
+    
     static const std::regex kReAngleDirect3D(
-        "ANGLE [(]([^,]*), ([^,]*)( Direct3D[^,]*), .*[)]");
+        "ANGLE [(]([^,]*), ([^,]*?)(?: [(]0x[0-9A-Fa-f]+[)])?( Direct3D[^,]*), "
+        ".*[)]");
     
     static const std::regex kReAngleVulkan(
         "ANGLE [(]+(.*)[)]( on Vulkan) [0-9\\.]*[)]*");
