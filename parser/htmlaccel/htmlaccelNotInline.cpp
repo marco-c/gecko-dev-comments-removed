@@ -120,24 +120,6 @@ MOZ_NEVER_INLINE int32_t AccelerateDataLineCol(const char16_t* aPtr,
 }
 
 
-
-MOZ_NEVER_INLINE int32_t AccelerateDataWriteThroughFastest(const char16_t* aPtr,
-                                                           const char16_t* aEnd,
-                                                           char16_t* aOut) {
-  return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_LT_AMP_CR,
-                                    true);
-}
-
-
-
-MOZ_NEVER_INLINE int32_t AccelerateDataWriteThroughLineCol(const char16_t* aPtr,
-                                                           const char16_t* aEnd,
-                                                           char16_t* aOut) {
-  return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_LT_AMP_CR_LF,
-                                    false);
-}
-
-
 MOZ_NEVER_INLINE int32_t AccelerateRawtextFastest(const char16_t* aPtr,
                                                   const char16_t* aEnd) {
   return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_LT_CR, true);
