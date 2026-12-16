@@ -186,6 +186,12 @@ add_task(async function test_telemetry_events() {
         ".save-changes-button"
       );
       saveButton.click();
+      
+      
+      await ContentTaskUtils.waitForCondition(
+        () => usernameField.defaultValue == "user1-modified",
+        "waiting for the modified login to be shown"
+      );
     });
     await Services.fog.testFlushAllChildren();
     Assert.equal(
@@ -194,9 +200,6 @@ add_task(async function test_telemetry_events() {
       "One save event"
     );
   }
-
-  
-  await new Promise(resolve => setTimeout(resolve, 100)); 
 
   await SpecialPowers.spawn(gBrowser.selectedBrowser, [], async function () {
     let loginItem = content.document.querySelector("login-item");
