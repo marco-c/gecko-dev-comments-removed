@@ -3100,31 +3100,6 @@ class MCompare : public MBinaryInstruction, public ComparePolicy::Data {
 };
 
 
-class MBox : public MUnaryInstruction, public NoTypePolicy::Data {
-  explicit MBox(MDefinition* ins) : MUnaryInstruction(classOpcode, ins) {
-    
-    MOZ_ASSERT(ins->type() != MIRType::Value);
-
-    setResultType(MIRType::Value);
-    setMovable();
-  }
-
- public:
-  INSTRUCTION_HEADER(Box)
-  TRIVIAL_NEW_WRAPPERS
-
-  bool congruentTo(const MDefinition* ins) const override {
-    return congruentIfOperandsEqual(ins);
-  }
-
-  MDefinition* foldsTo(TempAllocator& alloc) override;
-
-  AliasSet getAliasSet() const override { return AliasSet::None(); }
-
-  ALLOW_CLONE(MBox)
-};
-
-
 
 
 static inline Assembler::Condition JSOpToCondition(
@@ -3572,39 +3547,6 @@ class MInt32ToIntPtr : public MUnaryInstruction,
   MDefinition* foldsTo(TempAllocator& alloc) override;
 
   bool congruentTo(const MDefinition* ins) const override {
-    return congruentIfOperandsEqual(ins);
-  }
-  AliasSet getAliasSet() const override { return AliasSet::None(); }
-};
-
-
-
-class MAdjustDataViewLength : public MUnaryInstruction,
-                              public NoTypePolicy::Data {
-  const uint32_t byteSize_;
-
-  MAdjustDataViewLength(MDefinition* input, uint32_t byteSize)
-      : MUnaryInstruction(classOpcode, input), byteSize_(byteSize) {
-    MOZ_ASSERT(input->type() == MIRType::IntPtr);
-    MOZ_ASSERT(byteSize > 1);
-    setResultType(MIRType::IntPtr);
-    setMovable();
-    setGuard();
-  }
-
- public:
-  INSTRUCTION_HEADER(AdjustDataViewLength)
-  TRIVIAL_NEW_WRAPPERS
-
-  uint32_t byteSize() const { return byteSize_; }
-
-  bool congruentTo(const MDefinition* ins) const override {
-    if (!ins->isAdjustDataViewLength()) {
-      return false;
-    }
-    if (ins->toAdjustDataViewLength()->byteSize() != byteSize()) {
-      return false;
-    }
     return congruentIfOperandsEqual(ins);
   }
   AliasSet getAliasSet() const override { return AliasSet::None(); }
