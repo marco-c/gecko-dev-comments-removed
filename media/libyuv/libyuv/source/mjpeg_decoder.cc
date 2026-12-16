@@ -256,7 +256,7 @@ bool MJpegDecoder::UnloadFrame() {
 bool MJpegDecoder::DecodeToBuffers(uint8_t** planes,
                                    int dst_width,
                                    int dst_height) {
-  if (dst_width != GetWidth() || dst_height <= 0 || dst_height > GetHeight()) {
+  if (dst_width != GetWidth() || dst_height > GetHeight()) {
     
     return false;
   }
@@ -277,12 +277,8 @@ bool MJpegDecoder::DecodeToBuffers(uint8_t** planes,
   
   
   
-  int v_align = decompress_struct_->max_v_samp_factor;
-  if (v_align & 1) {
-    v_align *= 2;
-  }
   int skip = (GetHeight() - dst_height) / 2;
-  skip -= skip % v_align;
+  skip -= skip % decompress_struct_->max_v_samp_factor;
   if (skip > 0) {
     
     
@@ -356,7 +352,7 @@ bool MJpegDecoder::DecodeToCallback(CallbackFunction fn,
                                     void* opaque,
                                     int dst_width,
                                     int dst_height) {
-  if (dst_width != GetWidth() || dst_height <= 0 || dst_height > GetHeight()) {
+  if (dst_width != GetWidth() || dst_height > GetHeight()) {
     
     return false;
   }
@@ -377,12 +373,8 @@ bool MJpegDecoder::DecodeToCallback(CallbackFunction fn,
   
   
   
-  int v_align = decompress_struct_->max_v_samp_factor;
-  if (v_align & 1) {
-    v_align *= 2;
-  }
   int skip = (GetHeight() - dst_height) / 2;
-  skip -= skip % v_align;
+  skip -= skip % decompress_struct_->max_v_samp_factor;
   if (skip > 0) {
     while (skip >= GetImageScanlinesPerImcuRow()) {
       if (!DecodeImcuRow()) {

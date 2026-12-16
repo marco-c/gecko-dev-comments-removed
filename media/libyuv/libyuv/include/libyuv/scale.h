@@ -390,6 +390,10 @@ int Scale(const uint8_t* src_y,
           int dst_width,
           int dst_height,
           int interpolate);
+
+
+LIBYUV_API
+void SetUseReferenceImpl(int use);
 #endif  
 
 #ifdef __cplusplus

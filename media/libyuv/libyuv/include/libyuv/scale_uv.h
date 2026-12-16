@@ -33,6 +33,7 @@ int UVScale(const uint8_t* src_uv,
             enum FilterMode filtering);
 
 
+
 LIBYUV_API
 int UVScale_16(const uint16_t* src_uv,
                int src_stride_uv,
