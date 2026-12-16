@@ -8,8 +8,7 @@ import subprocess
 import sys
 from subprocess import CalledProcessError, check_output
 
-here = os.path.dirname(os.path.realpath(__file__))
-topsrcdir = os.path.join(here, os.pardir, os.pardir)
+topsrcdir = check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip()
 
 EXTRA_PATHS = (
     "python/mach",
