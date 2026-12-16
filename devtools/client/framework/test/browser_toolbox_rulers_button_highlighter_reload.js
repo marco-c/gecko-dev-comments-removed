@@ -201,6 +201,12 @@ add_task(async function testRulerDisabled() {
       return true;
     }, "Ruler highlighters are both hidden");
 
+    
+    
+    
+    
+    await toolbox.commands.client.waitForRequestsToSettle();
+
     await toolbox.destroy();
   }
 });
