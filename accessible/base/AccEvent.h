@@ -428,13 +428,6 @@ class AccSelChangeEvent : public AccEvent {
   
   LocalAccessible* Widget() const { return mWidget; }
 
-  
-
-
-
-
-  void ResolveEventType();
-
  private:
   RefPtr<LocalAccessible> mWidget;
   RefPtr<LocalAccessible> mItem;
