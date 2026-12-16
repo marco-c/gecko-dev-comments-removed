@@ -40,7 +40,7 @@
 
 
 
-#define ORT_API_VERSION 30
+#define ORT_API_VERSION 32
 
 #ifdef __cplusplus
 extern "C" {
@@ -190,6 +190,7 @@ extern "C" {
 
 
 
+
 typedef enum ONNXTensorElementDataType {
   ONNX_TENSOR_ELEMENT_DATA_TYPE_UNDEFINED,
   ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,   
@@ -223,6 +224,11 @@ typedef enum ONNXTensorElementDataType {
   ONNX_TENSOR_ELEMENT_DATA_TYPE_INT2,   
   
   ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT8E8M0,  
+  
+  
+  
+  ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT6E2M3,
+  ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT6E3M2,
 } ONNXTensorElementDataType;
 
 
@@ -307,6 +313,9 @@ ORT_RUNTIME_CLASS(ThreadingOptions);
 ORT_RUNTIME_CLASS(ArenaCfg);
 ORT_RUNTIME_CLASS(PrepackedWeightsContainer);
 ORT_RUNTIME_CLASS(TensorRTProviderOptionsV2);
+
+
+
 ORT_RUNTIME_CLASS(NvTensorRtRtxProviderOptions);
 ORT_RUNTIME_CLASS(CUDAProviderOptionsV2);
 ORT_RUNTIME_CLASS(CANNProviderOptions);
@@ -321,6 +330,7 @@ ORT_RUNTIME_CLASS(Node);
 ORT_RUNTIME_CLASS(Graph);
 ORT_RUNTIME_CLASS(Model);
 ORT_RUNTIME_CLASS(ModelCompilationOptions);
+ORT_RUNTIME_CLASS(EpContextConfig);
 ORT_RUNTIME_CLASS(HardwareDevice);
 ORT_RUNTIME_CLASS(EpDevice);
 ORT_RUNTIME_CLASS(KeyValuePairs);
@@ -332,6 +342,9 @@ ORT_RUNTIME_CLASS(ExternalSemaphoreHandle);
 ORT_RUNTIME_CLASS(DeviceEpIncompatibilityDetails);
 ORT_RUNTIME_CLASS(EpAssignedSubgraph);
 ORT_RUNTIME_CLASS(EpAssignedNode);
+ORT_RUNTIME_CLASS(ModelPackageOptions);
+ORT_RUNTIME_CLASS(ModelPackageContext);
+ORT_RUNTIME_CLASS(ModelPackageComponentContext);
 
 #ifdef _MSC_VER
 typedef _Return_type_success_(return == 0) OrtStatus* OrtStatusPtr;
@@ -586,6 +599,61 @@ typedef OrtStatus*(ORT_API_CALL* EpSelectionDelegate)(_In_ const OrtEpDevice** e
 typedef OrtStatus*(ORT_API_CALL* OrtWriteBufferFunc)(_In_ void* state,
                                                      _In_ const void* buffer,
                                                      _In_ size_t buffer_num_bytes);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+typedef OrtStatus*(ORT_API_CALL* OrtWriteNamedBufferFunc)(_In_ void* state,
+                                                          _In_ const char* name,
+                                                          _In_ const void* buffer,
+                                                          _In_ size_t buffer_num_bytes);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+typedef OrtStatus*(ORT_API_CALL* OrtReadNamedBufferFunc)(_In_ void* state,
+                                                         _In_ const char* name,
+                                                         _In_ OrtAllocator* allocator,
+                                                         _Outptr_result_buffer_maybenull_(*data_size) void** buffer,
+                                                         _Out_ size_t* data_size);
+
+
+
+
+
+typedef enum OrtEpContextDataCallbackSupportFlags {
+  
+  OrtEpContextDataCallbackSupportFlags_NONE = 0,
+
+  
+  OrtEpContextDataCallbackSupportFlags_READ = 1 << 0,
+
+  
+  OrtEpContextDataCallbackSupportFlags_WRITE = 1 << 1,
+} OrtEpContextDataCallbackSupportFlags;
 
 
 
@@ -918,6 +986,9 @@ typedef struct OrtCompileApi OrtCompileApi;
 
 struct OrtInteropApi;
 typedef struct OrtInteropApi OrtInteropApi;
+
+struct OrtModelPackageApi;
+typedef struct OrtModelPackageApi OrtModelPackageApi;
 
 struct OrtEpApi;
 typedef struct OrtEpApi OrtEpApi;
@@ -2384,6 +2455,8 @@ struct OrtApi {
                   _Out_ int64_t* out);
 
   
+
+
 
 
 
@@ -4103,6 +4176,14 @@ struct OrtApi {
 
 
 
+
+
+
+
+
+
+
+
   ORT_API2_STATUS(AddExternalInitializers, _In_ OrtSessionOptions* options,
                   _In_reads_(num_initializers) const char* const* initializer_names,
                   _In_reads_(num_initializers) const OrtValue* const* initializers, size_t num_initializers);
@@ -5314,6 +5395,11 @@ struct OrtApi {
 
 
 
+
+
+
+
+
   ORT_API2_STATUS(AddExternalInitializersFromFilesInMemory, _In_ OrtSessionOptions* options,
                   _In_reads_(num_external_initializer_files) const ORTCHAR_T* const* external_initializer_file_names,
                   _In_reads_(num_external_initializer_files) char* const* external_initializer_file_buffer_array,
@@ -5921,6 +6007,13 @@ struct OrtApi {
                   _In_ size_t num_consumers);
 
   
+
+
+
+
+
+
+
 
 
 
@@ -6905,6 +6998,15 @@ struct OrtApi {
 
 
 
+
+
+
+
+
+
+
+
+
   ORT_API2_STATUS(GetModelCompatibilityForEpDevices,
                   _In_reads_(num_ep_devices) const OrtEpDevice* const* ep_devices,
                   _In_ size_t num_ep_devices,
@@ -7512,6 +7614,8 @@ struct OrtApi {
 
 
 
+
+
   ORT_API_T(OrtExperimentalFnPtr, GetExperimentalFunction, _In_ const char* name);
 
   
@@ -7592,6 +7696,78 @@ struct OrtApi {
 
   ORT_API2_STATUS(KernelContext_GetPreallocatedOutput, _In_ const OrtKernelContext* context, _In_ size_t output_index,
                   _Outptr_result_maybenull_ OrtValue** output);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(SessionOptionsSetEpContextDataReadFunc, _Inout_ OrtSessionOptions* options,
+                  _In_opt_ OrtReadNamedBufferFunc read_func, _In_opt_ void* state);
+
+  
+
+
+
+
+
+
+
+
+  const OrtModelPackageApi*(ORT_API_CALL* GetModelPackageApi)(void);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(EpDevice_GetMemoryCapacity, _In_ const OrtEpDevice* ep_device,
+                  _In_ OrtDeviceMemoryType memory_type,
+                  _Out_opt_ uint64_t* total_memory_bytes, _Out_opt_ uint64_t* available_memory_bytes);
 };
 
 
@@ -7938,6 +8114,19 @@ struct OrtModelEditorApi {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
   ORT_API2_STATUS(AddInitializerToGraph, _Inout_ OrtGraph* graph, _In_ const char* name, _Inout_ OrtValue* tensor,
                   bool data_is_external);
 
@@ -8149,6 +8338,46 @@ typedef enum OrtCompileApiFlags {
   
   OrtCompileApiFlags_ERROR_IF_OUTPUT_FILE_EXISTS = 1 << 1,
 } OrtCompileApiFlags;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+typedef enum OrtWeightlessSupport {
+  
+  OrtWeightlessSupport_NONE = 0,
+
+  
+
+  OrtWeightlessSupport_EXTERNAL_ONLY = 1,
+
+  
+
+
+
+
+
+
+
+
+  OrtWeightlessSupport_ALL = 2,
+
+  
+
+
+  OrtWeightlessSupport_ALL_OR_EXTERNAL_ONLY = 3,
+} OrtWeightlessSupport;
 
 
 
@@ -8459,9 +8688,118 @@ struct OrtCompileApi {
 
 
 
+
+
+
   ORT_API2_STATUS(ModelCompilationOptions_SetWeightlessEnabled,
                   _In_ OrtModelCompilationOptions* model_compile_options,
                   _In_ bool use_weightless);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelCompilationOptions_SetEpContextDataWriteFunc,
+                  _In_ OrtModelCompilationOptions* model_compile_options,
+                  _In_opt_ OrtWriteNamedBufferFunc write_func, _In_opt_ void* state);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelCompilationOptions_SetOutputModelExternalInitializersBuffer,
+                  _In_ OrtModelCompilationOptions* model_compile_options,
+                  _In_ const ORTCHAR_T* logical_file_name,
+                  size_t external_initializers_size_threshold,
+                  _Inout_ OrtAllocator* allocator,
+                  _Outptr_ void** output_buffer_ptr,
+                  _Out_ size_t* output_buffer_size_ptr);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelCompilationOptions_SetOutputModelExternalInitializersAlignment,
+                  _In_ OrtModelCompilationOptions* model_compile_options,
+                  size_t alignment,
+                  size_t minimum_size);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelCompilationOptions_SetWeightlessMode,
+                  _In_ OrtModelCompilationOptions* model_compile_options,
+                  _In_ OrtWeightlessSupport weightless_mode);
 };
 
 
@@ -8726,6 +9064,267 @@ struct OrtInteropApi {
   ORT_API2_STATUS(DeinitGraphicsInteropForEpDevice, _In_ const OrtEpDevice* ep_device);
 
   
+};
+
+
+
+
+
+
+
+
+
+
+
+
+struct OrtModelPackageApi {
+  
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(CreateModelPackageOptionsFromSessionOptions,
+                  _In_ const OrtEnv* env,
+                  _In_ const OrtSessionOptions* session_options,
+                  _Outptr_ OrtModelPackageOptions** out);
+
+  
+
+
+
+
+
+  ORT_CLASS_RELEASE(ModelPackageOptions);
+
+  
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(CreateModelPackageContext,
+                  _In_ const ORTCHAR_T* package_root,
+                  _Outptr_ OrtModelPackageContext** out);
+
+  
+
+
+
+
+
+  ORT_CLASS_RELEASE(ModelPackageContext);
+
+  
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelPackage_GetSchemaVersion,
+                  _In_ const OrtModelPackageContext* ctx,
+                  _Out_ int64_t* out_version);
+
+  
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelPackage_GetComponentCount,
+                  _In_ const OrtModelPackageContext* ctx,
+                  _Out_ size_t* out_count);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelPackage_GetComponentNames,
+                  _In_ const OrtModelPackageContext* ctx,
+                  _Outptr_result_buffer_maybenull_(*out_count) const char* const** out_names,
+                  _Out_ size_t* out_count);
+
+  
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelPackage_GetVariantCount,
+                  _In_ const OrtModelPackageContext* ctx,
+                  _In_ const char* component_name,
+                  _Out_ size_t* out_count);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelPackage_GetVariantNames,
+                  _In_ const OrtModelPackageContext* ctx,
+                  _In_ const char* component_name,
+                  _Outptr_result_buffer_maybenull_(*out_count) const char* const** out_variant_names,
+                  _Out_ size_t* out_count);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelPackage_GetVariantEpName,
+                  _In_ const OrtModelPackageContext* ctx,
+                  _In_ const char* component_name,
+                  _In_ const char* variant_name,
+                  _Outptr_result_maybenull_ const char** out_ep);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelPackage_ResolveStringRef,
+                  _In_ const OrtModelPackageContext* ctx,
+                  _In_opt_ const char* base_dir,
+                  _In_ const char* input,
+                  _In_ int must_exist,
+                  _Outptr_ const char** out_path);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(SelectComponent,
+                  _In_ const OrtModelPackageContext* context,
+                  _In_ const char* component_name,
+                  _In_ const OrtModelPackageOptions* options,
+                  _Outptr_ OrtModelPackageComponentContext** out);
+
+  
+
+
+
+
+
+  ORT_CLASS_RELEASE(ModelPackageComponentContext);
+
+  
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelPackageComponent_GetSelectedVariantName,
+                  _In_ const OrtModelPackageComponentContext* ctx,
+                  _Outptr_ const char** out_name);
+
+  
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(ModelPackageComponent_GetSelectedVariantFolderPath,
+                  _In_ const OrtModelPackageComponentContext* ctx,
+                  _Outptr_ const ORTCHAR_T** folder_path);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(CreateSession,
+                  _In_ const OrtEnv* env,
+                  _In_ OrtModelPackageComponentContext* context,
+                  _In_opt_ const OrtSessionOptions* session_options,
+                  _Outptr_ OrtSession** session);
 };
 
 

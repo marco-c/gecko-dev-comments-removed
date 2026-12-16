@@ -475,6 +475,8 @@ typedef struct OrtEpProfilerImpl OrtEpProfilerImpl;
 
 
 
+
+
 struct OrtEpProfilerImpl {
   uint32_t ort_version_supported;  
 
@@ -722,6 +724,9 @@ struct OrtNodeComputeInfo {
 
 struct OrtKernelImpl;
 typedef struct OrtKernelImpl OrtKernelImpl;
+
+
+
 
 
 
@@ -2103,6 +2108,62 @@ struct OrtEpApi {
   ORT_API2_STATUS(SessionOptionsGetWeightlessSourceModelBuffer, _In_ const OrtSessionOptions* session_options,
                   _Outptr_result_maybenull_ const void** source_model_data,
                   _Out_ size_t* source_model_data_length);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(SessionOptionsGetEpContextConfig, _In_ const OrtSessionOptions* session_options,
+                  _Outptr_ OrtEpContextConfig** config);
+
+  
+
+
+
+  ORT_CLASS_RELEASE(EpContextConfig);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(EpContextConfigGetEpContextDataReadFunc, _In_ const OrtEpContextConfig* config,
+                  _Out_ OrtReadNamedBufferFunc* read_func, _Out_ void** state);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(EpContextConfigGetEpContextDataWriteFunc, _In_ const OrtEpContextConfig* config,
+                  _Out_ OrtWriteNamedBufferFunc* write_func, _Out_ void** state);
 };
 
 
@@ -2139,23 +2200,6 @@ typedef enum OrtGraphCaptureNodeAssignmentPolicy {
 
 
 
-
-
-
-
-
-
-typedef enum OrtWeightlessSupport {
-  
-  OrtWeightlessSupport_NONE = 0,
-
-  
-
-  OrtWeightlessSupport_EXTERNAL_ONLY = 1,
-
-  
-  OrtWeightlessSupport_ALL = 2,
-} OrtWeightlessSupport;
 
 
 
@@ -2202,6 +2246,12 @@ struct OrtEp {
                   _Inout_ OrtEpGraphSupportInfo* graph_support_info);
 
   
+
+
+
+
+
+
 
 
 
@@ -2370,6 +2420,9 @@ struct OrtEp {
 
 
 
+
+
+
   ORT_API2_STATUS(CreateAllocator, _In_ OrtEp* this_ptr,
                   _In_ const OrtMemoryInfo* memory_info,
                   _Outptr_result_maybenull_ OrtAllocator** allocator);
@@ -2395,6 +2448,11 @@ struct OrtEp {
                   _Outptr_ OrtSyncStreamImpl** stream);
 
   
+
+
+
+
+
 
 
 
@@ -2707,7 +2765,53 @@ struct OrtEp {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   ORT_API2_STATUS(GetWeightlessSupport, _In_ const OrtEp* this_ptr, _Out_ OrtWeightlessSupport* support);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(GetEpContextDataCallbackSupport, _In_ const OrtEp* this_ptr, _Out_ uint32_t* supported_flags);
 };
 
 
@@ -2750,6 +2854,9 @@ typedef OrtStatus* (*ReleaseEpApiFactoryFn)(_In_ OrtEpFactory* factory);
 
 
 
+
+
+
 struct OrtEpFactory {
   
 
@@ -2783,6 +2890,16 @@ struct OrtEpFactory {
   ORT_API_T(const char*, GetVendor, const OrtEpFactory* this_ptr);  
 
   
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -2890,6 +3007,34 @@ struct OrtEpFactory {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   ORT_API2_STATUS(ValidateCompiledModelCompatibilityInfo, _In_ OrtEpFactory* this_ptr,
                   _In_reads_(num_devices) const OrtHardwareDevice* const* devices,
                   _In_ size_t num_devices,
@@ -2910,12 +3055,20 @@ struct OrtEpFactory {
 
 
 
+
+
+
+
+
   ORT_API2_STATUS(CreateAllocator, _In_ OrtEpFactory* this_ptr,
                   _In_ const OrtMemoryInfo* memory_info,
                   _In_opt_ const OrtKeyValuePairs* allocator_options,
                   _Outptr_result_maybenull_ OrtAllocator** allocator);
 
   
+
+
+
 
 
 
@@ -3173,6 +3326,39 @@ struct OrtEpFactory {
                   _In_ size_t num_candidates,
                   _In_opt_ const OrtSessionOptions* session_options,
                   _Out_ size_t* selected_index);
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ORT_API2_STATUS(GetDeviceMemoryCapacity, _In_ OrtEpFactory* this_ptr,
+                  _In_ const OrtEpDevice* ep_device,
+                  _In_ OrtDeviceMemoryType memory_type,
+                  _Out_opt_ uint64_t* total_memory_bytes, _Out_opt_ uint64_t* available_memory_bytes);
 };
 
 #ifdef __cplusplus
