@@ -38,9 +38,7 @@
 
 #include "common/using_std_string.h"
 
-#if defined(MOZ_OXIDIZED_BREAKPAD)
 struct DirectAuxvDumpInfo;
-#endif 
 
 namespace google_breakpad {
 
@@ -54,9 +52,8 @@ public:
   using OnClientDumpRequestCallback = void (void* dump_context,
                                             const ClientInfo& client_info,
                                             const string& file_path);
-#if defined(MOZ_OXIDIZED_BREAKPAD)
+
   using GetAuxvInfoCallback = bool (pid_t pid, DirectAuxvDumpInfo*);
-#endif 
 
   
   
@@ -70,9 +67,7 @@ public:
   
   
   CrashGenerationServer(const int listen_fd,
-#if defined(MOZ_OXIDIZED_BREAKPAD)
                         std::function<GetAuxvInfoCallback> get_auxv_info,
-#endif 
                         std::function<OnClientDumpRequestCallback> dump_callback,
                         void* dump_context,
                         const string* dump_path);
@@ -119,12 +114,10 @@ private:
 
   int server_fd_;
 
-#if defined(MOZ_OXIDIZED_BREAKPAD)
   std::function<GetAuxvInfoCallback> get_auxv_info_;
   
   
   bool force_remote_executor_;
-#endif 
 
   std::function<OnClientDumpRequestCallback> dump_callback_;
   void* dump_context_;

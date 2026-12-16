@@ -28,10 +28,8 @@
 #  include <mach/mach.h>
 #elif defined(XP_LINUX)
 #  include <signal.h>
-#  if defined(MOZ_OXIDIZED_BREAKPAD)
 struct DirectAuxvDumpInfo;
-#  endif  
-#endif    
+#endif  
 
 class nsIFile;
 
@@ -61,7 +59,7 @@ typedef int FileHandle;
 const FileHandle kInvalidFileHandle = -1;
 #endif
 
-#if defined(XP_LINUX) && defined(MOZ_OXIDIZED_BREAKPAD)
+#if defined(XP_LINUX)
 void GetCurrentProcessAuxvInfo(DirectAuxvDumpInfo* aAuxvInfo);
 void RegisterChildAuxvInfo(pid_t aChildPid,
                            const DirectAuxvDumpInfo& aAuxvInfo);
@@ -175,10 +173,6 @@ void SetInactiveStateStart();
 
 nsresult SetRestartArgs(int argc, char** argv);
 nsresult SetupExtraData(nsIFile* aAppDataDirectory, nsIFile* aXreDirectory);
-
-nsresult RegisterAppMemory(void* ptr, size_t length);
-nsresult UnregisterAppMemory(void* ptr);
-
 
 void SetIncludeContextHeap(bool aValue);
 

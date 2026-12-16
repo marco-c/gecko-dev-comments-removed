@@ -44,9 +44,7 @@
 #include "common/using_std_string.h"
 #include "google_breakpad/common/minidump_format.h"
 
-#if defined(MOZ_OXIDIZED_BREAKPAD)
 struct DirectAuxvDumpInfo;
-#endif 
 
 #ifdef MOZ_PHC
 #include "PHC.h"
@@ -193,9 +191,7 @@ class ExceptionHandler {
   
   static bool WriteMinidumpForChild(pid_t child,
                                     pid_t child_blamed_thread,
-                                    #if defined(MOZ_OXIDIZED_BREAKPAD)
                                     const DirectAuxvDumpInfo* auxv_info,
-                                    #endif 
                                     const string& dump_path,
                                     MinidumpCallback callback,
                                     void* callback_context);
@@ -227,13 +223,6 @@ class ExceptionHandler {
                       uintptr_t start_address,
                       size_t mapping_size,
                       size_t file_offset);
-
-  
-  
-  void RegisterAppMemory(void* ptr, size_t length);
-
-  
-  void UnregisterAppMemory(void* ptr);
 
   
   bool SimulateSignalDelivery(int sig);
@@ -282,10 +271,6 @@ class ExceptionHandler {
   
   
   MappingList mapping_list_;
-
-  
-  
-  AppMemoryList app_memory_list_;
 };
 
 typedef bool (*FirstChanceHandler)(int, siginfo_t*, void*);
