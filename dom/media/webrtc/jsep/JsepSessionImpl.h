@@ -233,8 +233,6 @@ class JsepSessionImpl : public JsepSession, public JsepSessionCopyableStuff {
   Maybe<JsepTransceiver> GetTransceiverForLocal(size_t level);
   Maybe<JsepTransceiver> GetTransceiverForRemote(
       const SdpMediaSection& msection);
-  Maybe<JsepTransceiver> GetTransceiverWithTransport(
-      const std::string& transportId) const;
   
   
   
