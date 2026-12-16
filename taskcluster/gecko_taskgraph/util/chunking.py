@@ -117,6 +117,7 @@ def guess_mozinfo_from_task(task, repo="", app_version="", test_tags=[]):
 
     info["appname"] = "fennec" if info["os"] == "android" else "firefox"
     info["buildapp"] = "browser"
+    info["sync"] = info["appname"] == "firefox"
 
     
     info["processor"] = info["arch"] = platform_info.arch
@@ -388,6 +389,34 @@ def chunk_manifests(suite, platform, chunks, manifests):
     return chunked
 
 
+
+
+
+
+
+SUITES_WITHOUT_TAG = {
+    "crashtest",
+    "crashtest-qr",
+    "jsreftest",
+    "reftest",
+    "reftest-qr",
+}
+
+
+def get_active_tests(suite, tests, mozinfo):
+    """Return the tests among `tests` that aren't skipped (by their manifest
+    annotations or the test tags) in the configuration described by `mozinfo`,
+    a dict returned by `guess_mozinfo_from_task`."""
+    filters = []
+    mozinfo_tags = json.loads(mozinfo.get("tag", "[]"))
+    if suite not in SUITES_WITHOUT_TAG and mozinfo_tags:
+        filters.extend([tags([x]) for x in mozinfo_tags])
+
+    m = TestManifest()
+    m.tests = tests
+    return m.active_tests(disabled=False, exists=False, filters=filters, **mozinfo)
+
+
 class BaseManifestLoader(metaclass=ABCMeta):
     def __init__(self, params):
         self.params = params
@@ -498,33 +527,12 @@ class DefaultLoader(BaseManifestLoader):
                 "other_dirs": {},
             }
 
-        filters = []
-        SUITES_WITHOUT_TAG = {
-            "crashtest",
-            "crashtest-qr",
-            "jsreftest",
-            "reftest",
-            "reftest-qr",
-        }
-
-        
-        
-        
-        
-        
         
         
         
         assert suite not in ["gtest", "cppunittest", "jittest"]
 
-        if suite not in SUITES_WITHOUT_TAG and mozinfo_tags:
-            filters.extend([tags([x]) for x in mozinfo_tags])
-
-        m = TestManifest()
-        m.tests = self.get_tests(suite)
-        active_tests = m.active_tests(
-            disabled=False, exists=False, filters=filters, **mozinfo
-        )
+        active_tests = get_active_tests(suite, self.get_tests(suite), mozinfo)
 
         active_manifests = {chunk_by_runtime.get_manifest(t) for t in active_tests}
 
