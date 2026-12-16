@@ -6426,6 +6426,13 @@ interface SizeToContentConstraints {
     prefWidth?: number;
 }
 
+interface SnapEventInit extends EventInit {
+    
+    snapTargetBlock?: Node | null;
+    
+    snapTargetInline?: Node | null;
+}
+
 interface SocketOptions {
     
     binaryType?: TCPSocketBinaryType;
@@ -12269,6 +12276,8 @@ interface CanonicalBrowsingContext extends BrowsingContext {
     
     forceAppWindowActive: boolean;
     
+    readonly hasPlannedNavigationForWebDriver: boolean;
+    
     isActive: boolean;
     
     readonly isReplaced: boolean;
@@ -14584,6 +14593,8 @@ interface Document extends Node, ARIANotifyMixin, DocumentOrShadowRoot, FontFace
     
     readonly hidden: boolean;
     
+    imageAnimationState: boolean;
+    
     readonly images: HTMLCollection;
     
     readonly implementation: DOMImplementation;
@@ -14723,6 +14734,8 @@ interface Document extends Node, ARIANotifyMixin, DocumentOrShadowRoot, FontFace
     createElement<K extends keyof HTMLElementDeprecatedTagNameMap>(tagName: K, options?: ElementCreationOptions): HTMLElementDeprecatedTagNameMap[K];
     createElement(tagName: string, options?: ElementCreationOptions): HTMLElement;
     
+    createElementAndAppendChildAt(parentNode: Node, localName: string, options?: string | ElementCreationOptions): Node;
+    
     createElementNS(namespace: string | null, qualifiedName: string, options?: string | ElementCreationOptions): Element;
     
     createEvent(eventInterface: "AddonEvent"): AddonEvent;
@@ -14803,6 +14816,7 @@ interface Document extends Node, ARIANotifyMixin, DocumentOrShadowRoot, FontFace
     createEvent(eventInterface: "ScrollAreaEvent"): ScrollAreaEvent;
     createEvent(eventInterface: "SecurityPolicyViolationEvent"): SecurityPolicyViolationEvent;
     createEvent(eventInterface: "SimpleGestureEvent"): SimpleGestureEvent;
+    createEvent(eventInterface: "SnapEvent"): SnapEvent;
     createEvent(eventInterface: "SpeechRecognitionErrorEvent"): SpeechRecognitionErrorEvent;
     createEvent(eventInterface: "SpeechRecognitionEvent"): SpeechRecognitionEvent;
     createEvent(eventInterface: "SpeechSynthesisErrorEvent"): SpeechSynthesisErrorEvent;
@@ -15472,6 +15486,10 @@ interface Element extends Node, ARIAMixin, ARIANotifyMixin, Animatable, ChildNod
     
     readonly tagName: string;
     
+    appendHTML(html: string, options?: SetHTMLOptions): void;
+    
+    appendHTMLUnsafe(html: TrustedHTML | string, options?: SetHTMLUnsafeOptions): void;
+    
     attachShadow(shadowRootInitDict: ShadowRootInit): ShadowRoot;
     
     checkVisibility(options?: CheckVisibilityOptions): boolean;
@@ -15546,6 +15564,10 @@ interface Element extends Node, ARIAMixin, ARIANotifyMixin, Animatable, ChildNod
     
     mozScrollSnap(): void;
     
+    prependHTML(html: string, options?: SetHTMLOptions): void;
+    
+    prependHTMLUnsafe(html: TrustedHTML | string, options?: SetHTMLUnsafeOptions): void;
+    
     releaseCapture(): void;
     
     releasePointerCapture(pointerId: number): void;
@@ -15592,6 +15614,8 @@ interface Element extends Node, ARIAMixin, ARIANotifyMixin, Animatable, ChildNod
     setHTMLUnsafe(html: TrustedHTML | string, options?: SetHTMLUnsafeOptions): void;
     
     setPointerCapture(pointerId: number): void;
+    
+    streamAppendHTMLUnsafe(options?: SetHTMLUnsafeOptions): WritableStream;
     
     toggleAttribute(name: string, force?: boolean): boolean;
     
@@ -18327,6 +18351,8 @@ interface GlobalEventHandlersEventMap {
     "resize": Event;
     "scroll": Event;
     "scrollend": Event;
+    "scrollsnapchange": Event;
+    "scrollsnapchanging": Event;
     "securitypolicyviolation": Event;
     "seeked": Event;
     "seeking": Event;
@@ -18511,6 +18537,10 @@ interface GlobalEventHandlers {
     onscroll: ((this: GlobalEventHandlers, ev: Event) => any) | null;
     
     onscrollend: ((this: GlobalEventHandlers, ev: Event) => any) | null;
+    
+    onscrollsnapchange: ((this: GlobalEventHandlers, ev: Event) => any) | null;
+    
+    onscrollsnapchanging: ((this: GlobalEventHandlers, ev: Event) => any) | null;
     
     onsecuritypolicyviolation: ((this: GlobalEventHandlers, ev: Event) => any) | null;
     
@@ -26506,6 +26536,18 @@ interface NonDocumentTypeChildNode {
     readonly nextElementSibling: Element | null;
     
     readonly previousElementSibling: Element | null;
+    
+    afterHTML(html: string, options?: SetHTMLOptions): void;
+    
+    afterHTMLUnsafe(html: TrustedHTML | string, options?: SetHTMLUnsafeOptions): void;
+    
+    beforeHTML(html: string, options?: SetHTMLOptions): void;
+    
+    beforeHTMLUnsafe(html: TrustedHTML | string, options?: SetHTMLUnsafeOptions): void;
+    
+    replaceWithHTML(html: string, options?: SetHTMLOptions): void;
+    
+    replaceWithHTMLUnsafe(html: TrustedHTML | string, options?: SetHTMLUnsafeOptions): void;
 }
 
 
@@ -28465,6 +28507,20 @@ interface ProcessScriptLoader {
 interface ProcessingInstruction extends CharacterData, LinkStyle {
     
     readonly target: string;
+    
+    getAttribute(name: string): string | null;
+    
+    getAttributeNames(): string[];
+    
+    hasAttribute(name: string): boolean;
+    
+    hasAttributes(): boolean;
+    
+    removeAttribute(name: string): void;
+    
+    setAttribute(name: string, value: string): void;
+    
+    toggleAttribute(name: string, force?: boolean): boolean;
 }
 
 declare var ProcessingInstruction: {
@@ -30749,6 +30805,8 @@ declare var SVGFEFuncRElement: {
 
 interface SVGFEGaussianBlurElement extends SVGElement, SVGFilterPrimitiveStandardAttributes {
     
+    readonly edgeMode: SVGAnimatedEnumeration;
+    
     readonly in1: SVGAnimatedString;
     
     readonly stdDeviationX: SVGAnimatedNumber;
@@ -30756,6 +30814,14 @@ interface SVGFEGaussianBlurElement extends SVGElement, SVGFilterPrimitiveStandar
     readonly stdDeviationY: SVGAnimatedNumber;
     
     setStdDeviation(stdDeviationX: number, stdDeviationY: number): void;
+    
+    readonly SVG_EDGEMODE_UNKNOWN: 0;
+    
+    readonly SVG_EDGEMODE_DUPLICATE: 1;
+    
+    readonly SVG_EDGEMODE_WRAP: 2;
+    
+    readonly SVG_EDGEMODE_NONE: 3;
     addEventListener<K extends keyof SVGElementEventMap>(type: K, listener: (this: SVGFEGaussianBlurElement, ev: SVGElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
     addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
     removeEventListener<K extends keyof SVGElementEventMap>(type: K, listener: (this: SVGFEGaussianBlurElement, ev: SVGElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
@@ -30765,6 +30831,14 @@ interface SVGFEGaussianBlurElement extends SVGElement, SVGFilterPrimitiveStandar
 declare var SVGFEGaussianBlurElement: {
     prototype: SVGFEGaussianBlurElement;
     new(): SVGFEGaussianBlurElement;
+    
+    readonly SVG_EDGEMODE_UNKNOWN: 0;
+    
+    readonly SVG_EDGEMODE_DUPLICATE: 1;
+    
+    readonly SVG_EDGEMODE_WRAP: 2;
+    
+    readonly SVG_EDGEMODE_NONE: 3;
     
     isInstance: IsInstance<SVGFEGaussianBlurElement>;
 };
@@ -33047,6 +33121,10 @@ interface ShadowRoot extends DocumentFragment, DocumentOrShadowRoot {
     
     readonly slotAssignment: SlotAssignmentMode;
     
+    appendHTML(html: string, options?: SetHTMLOptions): void;
+    
+    appendHTMLUnsafe(html: TrustedHTML | string, options?: SetHTMLUnsafeOptions): void;
+    
     createElementAndAppendChildAt(parentNode: Node, localName: string): Node;
     
     getElementById(elementId: string): Element | null;
@@ -33057,11 +33135,17 @@ interface ShadowRoot extends DocumentFragment, DocumentOrShadowRoot {
     
     isUAWidget(): boolean;
     
+    prependHTML(html: string, options?: SetHTMLOptions): void;
+    
+    prependHTMLUnsafe(html: TrustedHTML | string, options?: SetHTMLUnsafeOptions): void;
+    
     setHTML(aInnerHTML: string, options?: SetHTMLOptions): void;
     
     setHTMLUnsafe(html: TrustedHTML | string, options?: SetHTMLUnsafeOptions): void;
     
     setIsUAWidget(): void;
+    
+    streamAppendHTMLUnsafe(options?: SetHTMLUnsafeOptions): WritableStream;
     addEventListener<K extends keyof ShadowRootEventMap>(type: K, listener: (this: ShadowRoot, ev: ShadowRootEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
     addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
     removeEventListener<K extends keyof ShadowRootEventMap>(type: K, listener: (this: ShadowRoot, ev: ShadowRootEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
@@ -33135,6 +33219,21 @@ declare var SimpleGestureEvent: {
     readonly ROTATION_CLOCKWISE: 2;
     
     isInstance: IsInstance<SimpleGestureEvent>;
+};
+
+
+interface SnapEvent extends Event {
+    
+    readonly snapTargetBlock: Node | null;
+    
+    readonly snapTargetInline: Node | null;
+}
+
+declare var SnapEvent: {
+    prototype: SnapEvent;
+    new(type: string, eventInitDict?: SnapEventInit): SnapEvent;
+    
+    isInstance: IsInstance<SnapEvent>;
 };
 
 interface SourceBufferEventMap {
@@ -44587,6 +44686,10 @@ declare var onresize: ((this: Window, ev: Event) => any) | null;
 declare var onscroll: ((this: Window, ev: Event) => any) | null;
 
 declare var onscrollend: ((this: Window, ev: Event) => any) | null;
+
+declare var onscrollsnapchange: ((this: Window, ev: Event) => any) | null;
+
+declare var onscrollsnapchanging: ((this: Window, ev: Event) => any) | null;
 
 declare var onsecuritypolicyviolation: ((this: Window, ev: Event) => any) | null;
 

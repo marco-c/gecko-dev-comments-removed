@@ -6692,6 +6692,8 @@ interface nsIWebAuthnService extends nsISupports {
   
   readonly isUVPAA: boolean;
   
+  readonly clientCapabilities: string[];
+  
   cancel(aTransactionId: u64): void;
   
   hasPendingConditionalGet(aBrowsingContextId: u64, aOrigin: string): u64;
