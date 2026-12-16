@@ -27,9 +27,10 @@ dependencies {
     implementation project(':components:support-utils')
 
     implementation libs.androidx.appcompat
+    implementation libs.androidx.appcompat.resources
     implementation libs.androidx.constraintlayout
     implementation libs.androidx.coordinatorlayout
-    implementation libs.androidx.core.ktx
+    implementation libs.androidx.core
     implementation libs.kotlinx.coroutines
 
     testImplementation project(':components:support-test')

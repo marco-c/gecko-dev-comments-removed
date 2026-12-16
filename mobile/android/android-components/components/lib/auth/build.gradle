@@ -14,8 +14,9 @@ android {
 dependencies {
     implementation project(':components:support-base')
 
+    api libs.androidx.fragment
     implementation libs.androidx.biometric
-    implementation libs.androidx.core.ktx
+    implementation libs.androidx.core
 
     testImplementation project(':components:support-test')
 

@@ -19,11 +19,9 @@ android {
 }
 
 dependencies {
-    // We expose the app-compat as API so that consumers get access to the Lifecycle classes automatically
-    api libs.androidx.appcompat
-
     implementation project(':components:support-base')
 
+    api libs.androidx.fragment
     implementation libs.androidx.activity
     implementation libs.androidx.activity.compose
     implementation libs.androidx.annotation
@@ -32,7 +30,6 @@ dependencies {
     implementation libs.androidx.compose.foundation
     implementation libs.androidx.compose.ui
     implementation libs.androidx.core
-    implementation libs.androidx.core.ktx
     implementation libs.androidx.documentfile
     implementation libs.disklrucache
     implementation libs.kotlinx.coroutines
