@@ -1,0 +1,24 @@
+
+
+
+
+
+importScripts("/resources/testharness.js");
+importScripts("/html/canvas/resources/canvas-tests.js");
+
+var t = async_test("Computationally dependent light-dark() is rejected without a style context");
+var t_pass = t.done.bind(t);
+var t_fail = t.step_func(function(reason) {
+    throw reason;
+});
+t.step(function() {
+
+  var canvas = new OffscreenCanvas(100, 50);
+  var ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#00ff00';
+  ctx.fillStyle = 'light-dark(rgb(calc(255 * 1em / 1px) 0 0), blue)';
+  _assertSame(ctx.fillStyle, '#00ff00', "ctx.fillStyle", "'#00ff00'");
+  t.done();
+});
+done();
