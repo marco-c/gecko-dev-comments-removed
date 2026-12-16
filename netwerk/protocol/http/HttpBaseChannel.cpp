@@ -2737,8 +2737,7 @@ nsresult HttpBaseChannel::ProcessCrossOriginEmbedderPolicyHeader() {
 
 nsresult HttpBaseChannel::ProcessCrossOriginResourcePolicyHeader(
     nsILoadInfo* aLoadInfo, const net::nsHttpResponseHead* aResponseHead,
-    dom::RequestMode aRequestMode,
-    bool aRequestIncludesCredentials,
+    dom::RequestMode aRequestMode, bool aRequestIncludesCredentials,
     mozilla::FunctionRef<already_AddRefed<nsIPrincipal>()> aGetChannelOrigin) {
   
   

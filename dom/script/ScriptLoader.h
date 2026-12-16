@@ -574,7 +574,8 @@ class ScriptLoader final : public JS::loader::ScriptLoaderInterface {
 
   already_AddRefed<nsILoadInfo> MaybeCreateSecCheckLoadInfo(
       nsIScriptElement* aElement, const nsAString& aNonce,
-      ScriptLoadRequest* aRequest, ScriptFetchOptions* aFetchOptions, ScriptLoadRequestType aRequestType);
+      ScriptLoadRequest* aRequest, ScriptFetchOptions* aFetchOptions,
+      ScriptLoadRequestType aRequestType);
 
   
 
@@ -585,8 +586,8 @@ class ScriptLoader final : public JS::loader::ScriptLoaderInterface {
 
 
   nsresult CheckCORPPolicy(
-    nsILoadInfo* aSecCheckLoadInfo,
-    RefPtr<SubResourceNetworkMetadataHolder>& aNetworkMetadata);
+      nsILoadInfo* aSecCheckLoadInfo,
+      RefPtr<SubResourceNetworkMetadataHolder>& aNetworkMetadata);
 
   
 
