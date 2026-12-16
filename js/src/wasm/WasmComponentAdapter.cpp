@@ -101,6 +101,7 @@ static bool IsSupportedAdapterType(const ComponentType& type) {
     case ComponentTypeKind::Variant:
     case ComponentTypeKind::Enum:
     case ComponentTypeKind::Option:
+    case ComponentTypeKind::Result:
       return IsSupportedVariant(type);
     case ComponentTypeKind::Bool:
     case ComponentTypeKind::F32:
@@ -244,6 +245,7 @@ static ScalarMemoryOps GetDiscriminantMemoryOps(const ComponentType& type) {
 enum class VariantRepr {
   
   
+  
   Object,
   
   Optional,
@@ -298,6 +300,13 @@ using VariantCaseVector = Vector<VariantCase, 4, SystemAllocPolicy>;
                                        mozilla::Nothing()}) &&
              cases->append(VariantCase{mozilla::MakeStringSpan("some"),
                                        mozilla::Some(type.asOption())});
+    case ComponentTypeKind::Result: {
+      ComponentResultType result = type.asResult();
+      return cases->append(
+                 VariantCase{mozilla::MakeStringSpan("ok"), result.type}) &&
+             cases->append(VariantCase{mozilla::MakeStringSpan("error"),
+                                       result.errorType});
+    }
     default:
       MOZ_CRASH("not a variant-like type");
   }
@@ -452,6 +461,12 @@ class MOZ_STACK_CLASS AdapterBuilder {
     i32Const(1);
     globalSet(liftCallEnteredGuestGlobal_);
   }
+  
+  void exitGuest() {
+    MOZ_ASSERT(shouldRecordEnteredGuest());
+    i32Const(0);
+    globalSet(liftCallEnteredGuestGlobal_);
+  }
   void i32Const(int32_t value) {
     op(Op::I32Const);
     check(encoder().writeVarS32(value));
@@ -482,6 +497,9 @@ class MOZ_STACK_CLASS AdapterBuilder {
   
   void tryTableCatchAll(uint32_t depth,
                         mozilla::Maybe<ValType> result = mozilla::Nothing());
+  
+  
+  void tryTableCatchAllRef(uint32_t depth);
   void br(uint32_t depth) {
     op(Op::Br);
     varU32(depth);
@@ -507,6 +525,10 @@ class MOZ_STACK_CLASS AdapterBuilder {
   
   
   void emitCheckObject(Local jsValue);
+
+  
+  template <typename F>
+  [[nodiscard]] bool trapIfThrow(AdapterTrap reason, F emitBody);
 
   
   
@@ -851,6 +873,13 @@ void AdapterBuilder::tryTableCatchAll(uint32_t depth,
   varU32(depth);
 }
 
+void AdapterBuilder::tryTableCatchAllRef(uint32_t depth) {
+  block(Op::TryTable);
+  varU32(1);
+  fixedU8(0x3);
+  varU32(depth);
+}
+
 void AdapterBuilder::brTableCases(uint32_t count) {
   op(Op::BrTable);
   varU32(count);
@@ -879,6 +908,28 @@ void AdapterBuilder::emitCheckObject(Local jsValue) {
   block(Op::If);
   throwTypeError(AdapterTypeError::ObjectRequired);
   end();
+}
+
+template <typename F>
+bool AdapterBuilder::trapIfThrow(AdapterTrap reason, F emitBody) {
+  block(Op::Block);
+  {
+    block(Op::Block);
+    {
+      tryTableCatchAll(0);
+      {
+        if (!emitBody()) {
+          return false;
+        }
+      }
+      end();
+      br(1);
+    }
+    end();
+    trap(reason);
+  }
+  end();
+  return true;
 }
 
 template <typename F>
@@ -1140,6 +1191,22 @@ class MOZ_STACK_CLASS LiftLowerBuilder : public AdapterBuilder {
 
   
   
+  
+  
+  
+  [[nodiscard]] bool emitToJSValueResultUnwrapped(const ComponentType& type,
+                                                  const ValueLoc& loc,
+                                                  Local jsResult,
+                                                  Local isError);
+
+  
+  [[nodiscard]] bool emitResultCaseToComponentValue(const ComponentType& type,
+                                                    uint32_t caseIndex,
+                                                    Local jsPayload,
+                                                    const ValueLoc& loc);
+
+  
+  
   void emitWrapInteger(ComponentTypeKind kind);
 
   
@@ -1254,6 +1321,11 @@ bool LiftLowerBuilder::importCanonOpts(
 
 
 
+
+
+
+
+
 bool LiftLowerBuilder::emitLiftAdapter(
     const ComponentLiftedFuncDesc& liftedFunc, uint32_t calleeIndex,
     mozilla::Maybe<uint32_t> postReturnFuncIndex) {
@@ -1292,26 +1364,45 @@ bool LiftLowerBuilder::emitLiftAdapter(
     calleeResult = addLocal(*calleeResultType);
   }
 
+  
   callGuest(calleeIndex, calleeResultType, [&]() { localGetRange(coreArgs); });
   if (calleeResultType) {
     localSet(calleeResult);
   }
 
+  
   Local jsResult;
+  mozilla::Maybe<Local> returnedResultError;
   if (funcType.resultType) {
+    const ComponentType& resultType = *funcType.resultType;
     ValueLoc loc = useRetPtr
                        ? ValueLoc::memory(calleeResult, 0)
                        : ValueLoc::flat(LocalRange(calleeResult.index, 1));
     jsResult = addExternRefLocal();
+
+    
     if (useRetPtr) {
-      emitCheckPointer(*funcType.resultType, calleeResult);
+      emitCheckPointer(resultType, calleeResult);
     }
-    if (!emitToJSValue(*funcType.resultType, loc, false)) {
-      return false;
+
+    if (resultType.kind() == ComponentTypeKind::Result) {
+      
+      
+      returnedResultError.emplace(addLocal(ValType::I32));
+      if (!emitToJSValueResultUnwrapped(resultType, loc, jsResult,
+                                        *returnedResultError)) {
+        return false;
+      }
+    } else {
+      
+      if (!emitToJSValue(resultType, loc, false)) {
+        return false;
+      }
+      localSet(jsResult);
     }
-    localSet(jsResult);
   }
 
+  
   if (postReturnFuncIndex) {
     callGuest(*postReturnFuncIndex, mozilla::Nothing(), [&]() {
       if (calleeResultType) {
@@ -1319,11 +1410,80 @@ bool LiftLowerBuilder::emitLiftAdapter(
       }
     });
   }
+
+  
+  
+  
+  if (returnedResultError) {
+    localGet(*returnedResultError);
+    block(Op::If);
+    {
+      exitGuest();
+      localGet(jsResult);
+      callBuiltin(Id::ComponentThrowError);
+      op(Op::Unreachable);
+    }
+    end();
+  }
+
+  
   if (funcType.resultType) {
     localGet(jsResult);
   }
   return true;
 }
+
+bool LiftLowerBuilder::emitToJSValueResultUnwrapped(const ComponentType& type,
+                                                    const ValueLoc& loc,
+                                                    Local jsResult,
+                                                    Local isError) {
+  
+  
+
+  
+  ComponentResultType resultType = type.asResult();
+  ValTypeVector joinedTypes;
+  if (!loc.inMemory() && !GetJoinedTypes(type, &joinedTypes)) {
+    return false;
+  }
+
+  ValueLoc payloadLoc = GetPayloadLoc(type, loc);
+  auto emitIndex = [&]() {
+    
+    emitGetScalar(GetDiscriminantMemoryOps(type), loc);
+  };
+  auto emitCase = [&](size_t i, uint32_t depth) {
+    
+    const mozilla::Maybe<ComponentType>& caseType =
+        i == 0 ? resultType.type : resultType.errorType;
+    bool ok = caseType ? emitPayloadToJSValue(*caseType, payloadLoc,
+                                              joinedTypes, false)
+                       : pushValue(UndefinedHandleValue);
+    if (!ok) {
+      return false;
+    }
+    localSet(jsResult);
+
+    
+    i32Const(int32_t(i));
+    localSet(isError);
+
+    
+    br(depth);
+    return true;
+  };
+  auto emitDefault = [&]() { trap(AdapterTrap::BadDiscriminant); };
+  return emitCaseSwitch(2, emitIndex, emitCase, emitDefault);
+}
+
+
+
+
+
+
+
+
+
 
 
 
@@ -1402,38 +1562,114 @@ bool LiftLowerBuilder::emitLowerAdapter(
   if (flatResultType) {
     flatResult = addLocal(*flatResultType);
   }
+  ValueLoc loc = useRetPtr ? ValueLoc::memory(retPtr, 0)
+                           : ValueLoc::flat(LocalRange(flatResult.index, 1));
+  bool isResult = funcType.resultType &&
+                  funcType.resultType->kind() == ComponentTypeKind::Result;
 
-  block(Op::Block);
+  auto emitReturn = [&]() {
+    if (flatResultType) {
+      localGet(flatResult);
+    }
+    op(Op::Return);
+  };
+
+  block(Op::Block, mozilla::Some(ValType(RefType::exn())));
   {
-    tryTableCatchAll(0, flatResultType);
+    tryTableCatchAllRef(0);
     {
+      
       for (Local jsParam : jsParams) {
         localGet(jsParam);
       }
       call(hostIndex);
       if (funcType.resultType) {
-        ValueLoc loc = useRetPtr
-                           ? ValueLoc::memory(retPtr, 0)
-                           : ValueLoc::flat(LocalRange(flatResult.index, 1));
         localSet(jsResult);
-        if (useRetPtr) {
-          emitCheckPointer(*funcType.resultType, retPtr);
-        }
-        if (!emitToComponentValue(*funcType.resultType, jsResult, loc,
-                                  false)) {
-          return false;
-        }
-      }
-      if (flatResultType) {
-        localGet(flatResult);
       }
     }
     end();
-    op(Op::Return);
+
+    
+    
+    if (funcType.resultType) {
+      if (!trapIfThrow(AdapterTrap::ImportException, [&]() {
+            
+            if (useRetPtr) {
+              emitCheckPointer(*funcType.resultType, retPtr);
+            }
+
+            
+            if (isResult) {
+              return emitResultCaseToComponentValue(*funcType.resultType, 0,
+                                                    jsResult, loc);
+            }
+
+            
+            return emitToComponentValue(*funcType.resultType, jsResult, loc,
+                                        false);
+          })) {
+        return false;
+      }
+    }
+    emitReturn();
   }
   end();
-  trap(AdapterTrap::ImportException);
+
+  
+  
+  if (!isResult) {
+    op(Op::Drop);
+    trap(AdapterTrap::ImportException);
+    return true;
+  }
+
+  Local exn = addLocal(ValType(RefType::exn()));
+  Local jsError = addExternRefLocal();
+  localSet(exn);
+  if (!trapIfThrow(AdapterTrap::ImportException, [&]() {
+        
+        
+        if (funcType.resultType->asResult().errorType) {
+          localGet(exn);
+          callBuiltin(Id::ComponentExceptionJSValue);
+          localSet(jsError);
+        }
+
+        
+        if (useRetPtr) {
+          emitCheckPointer(*funcType.resultType, retPtr);
+        }
+
+        
+        return emitResultCaseToComponentValue(*funcType.resultType, 1, jsError,
+                                              loc);
+      })) {
+    return false;
+  }
+
+  emitReturn();
   return true;
+}
+
+bool LiftLowerBuilder::emitResultCaseToComponentValue(const ComponentType& type,
+                                                      uint32_t caseIndex,
+                                                      Local jsPayload,
+                                                      const ValueLoc& loc) {
+  
+  ComponentResultType resultType = type.asResult();
+  ValTypeVector joinedTypes;
+  if (!loc.inMemory() && !GetJoinedTypes(type, &joinedTypes)) {
+    return false;
+  }
+
+  
+  i32Const(int32_t(caseIndex));
+  emitSetScalar(GetDiscriminantMemoryOps(type), loc);
+
+  
+  return emitPayloadToComponentValue(
+      caseIndex == 0 ? resultType.type : resultType.errorType, jsPayload,
+      GetPayloadLoc(type, loc), joinedTypes, false);
 }
 
 void LiftLowerBuilder::emitWrapInteger(ComponentTypeKind kind) {
@@ -1503,6 +1739,7 @@ bool LiftLowerBuilder::emitToComponentValue(const ComponentType& type,
     case ComponentTypeKind::Variant:
     case ComponentTypeKind::Enum:
     case ComponentTypeKind::Option:
+    case ComponentTypeKind::Result:
       return emitToComponentValueVariant(type, jsValue, loc,
                                          parentIsOption);
     case ComponentTypeKind::S8:
@@ -1568,6 +1805,7 @@ bool LiftLowerBuilder::emitToJSValue(const ComponentType& type,
     case ComponentTypeKind::Variant:
     case ComponentTypeKind::Enum:
     case ComponentTypeKind::Option:
+    case ComponentTypeKind::Result:
       return emitToJSValueVariant(type, loc, parentIsOption);
     case ComponentTypeKind::S8:
     case ComponentTypeKind::U8:
@@ -2716,4 +2954,4 @@ bool wasm::CreateLoweredFunction(
   return true;
 }
 
-#endif
+#endif  

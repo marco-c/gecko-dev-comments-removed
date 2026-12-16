@@ -196,6 +196,12 @@ enum class AdapterTypeError : int32_t {
 
 int32_t ComponentThrowTypeError(Instance* instance, int32_t reason);
 
+
+int32_t ComponentThrowError(Instance* instance, void* dataRef);
+
+
+void* ComponentExceptionJSValue(Instance* instance, void* exnRef);
+
 }  
 }  
 
