@@ -1734,7 +1734,16 @@ void nsCocoaWindow::LookUpDictionary(
     }
   }
 
-  [mChildView showDefinitionForAttributedString:attrStr atPoint:pt];
+  [mChildView willShowDictionaryPopup];
+
+  if (StaticPrefs::widget_macos_test_skip_dictionary_popup()) {
+    if (nsCOMPtr<nsIObserverService> obs = services::GetObserverService()) {
+      obs->NotifyObservers(nullptr, "test-dictionary-popup-skipped",
+                           PromiseFlatString(aText).get());
+    }
+  } else {
+    [mChildView showDefinitionForAttributedString:attrStr atPoint:pt];
+  }
 
   NS_OBJC_END_TRY_IGNORE_BLOCK;
 }
@@ -2255,6 +2264,8 @@ NSEvent* gLastDragMouseDownEvent = nil;
   [mPixelHostingView.layer addSublayer:mRootCALayer];
 
   mLastPressureStage = 0;
+  mForceClickLookupRequested = NO;
+  mForceClickConsumedClick = NO;
 
   
   [ChildView registerViewForDraggedTypes:self];
@@ -2885,6 +2896,9 @@ NSEvent* gLastDragMouseDownEvent = nil;
     mLastMouseDownEvent = [theEvent retain];
   }
 
+  mForceClickLookupRequested = NO;
+  mForceClickConsumedClick = NO;
+
   [gLastDragMouseDownEvent release];
   gLastDragMouseDownEvent = [theEvent retain];
   gLastDragView = self;
@@ -2954,6 +2968,10 @@ NSEvent* gLastDragMouseDownEvent = nil;
 
   gLastDragView = nil;
 
+  BOOL forceClickConsumedClick = mForceClickConsumedClick;
+  mForceClickLookupRequested = NO;
+  mForceClickConsumedClick = NO;
+
   if (!mGeckoChild || mBlockedLastMouseDown || mPerformedDrag) {
     
     
@@ -2976,6 +2994,11 @@ NSEvent* gLastDragMouseDownEvent = nil;
     geckoEvent.mButton = MouseButton::eSecondary;
   } else {
     geckoEvent.mButton = MouseButton::ePrimary;
+  }
+
+  
+  if (forceClickConsumedClick) {
+    geckoEvent.mClickEventPrevented = true;
   }
 
   
@@ -5088,10 +5111,20 @@ static NSURL* GetPasteLocation(NSPasteboard* aPasteboard, bool aUseFallback) {
         [userDefaults integerForKey:@"com.apple.trackpad.forceClick"] == 1) {
       
       
+      mForceClickLookupRequested = YES;
       [self lookUpDictionaryAtWindowPoint:aWindowPoint timestamp:aTimestamp];
     }
   }
   mLastPressureStage = aStage;
+}
+
+- (void)willShowDictionaryPopup {
+  
+  
+  if (mForceClickLookupRequested &&
+      StaticPrefs::widget_macos_force_click_lookup_prevents_click()) {
+    mForceClickConsumedClick = YES;
+  }
 }
 
 nsresult nsCocoaWindow::GetSelectionAsPlaintext(nsAString& aResult) {

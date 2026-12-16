@@ -191,6 +191,14 @@ class WidgetRenderingContext;
 
   
   NSInteger mLastPressureStage;
+
+  
+  
+  BOOL mForceClickLookupRequested;
+
+  
+  
+  BOOL mForceClickConsumedClick;
 }
 
 
@@ -255,6 +263,10 @@ class WidgetRenderingContext;
               atWindowPoint:(NSPoint)aWindowPoint
                   timestamp:(NSTimeInterval)aTimestamp
         ignoreSystemSetting:(BOOL)aIgnoreSystemSetting;
+
+
+
+- (void)willShowDictionaryPopup;
 
 - (NSEvent*)lastKeyDownEvent;
 
