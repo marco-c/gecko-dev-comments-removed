@@ -2151,7 +2151,6 @@ class BuildDriver(MozbuildObject):
         
         
         
-        
         clobberer = Clobberer(self.topsrcdir, self.topobjdir)
         clobber_output = io.StringIO()
         res = clobberer.maybe_do_clobber(os.getcwd(), False, clobber_output)
@@ -2171,9 +2170,7 @@ class BuildDriver(MozbuildObject):
             mozfile.remove(path)
 
         
-        for f in ("old-configure.vars", "config.cache", "configure.pkl"):
-            remove_objdir_path(f)
-            remove_objdir_path(mozpath.join("js", "src", f))
+        remove_objdir_path("config.cache")
 
         rm_dirs = [
             
