@@ -20,6 +20,7 @@
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/ImageDocument.h"
 #include "mozilla/dom/RemoteBrowser.h"
+#include "mozilla/dom/ViewTransition.h"
 #include "mozilla/layers/RenderRootStateManager.h"
 #include "mozilla/layers/StackingContextHelper.h"  
 #include "mozilla/layers/WebRenderScrollData.h"
@@ -383,14 +384,17 @@ void nsSubDocumentFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
     mLastPaintedPresShell = do_GetWeakReference(presShell);
   }
 
-  if (aBuilder->IsInFilter()) {
-    Document* outerDoc = PresShell()->GetDocument();
-    Document* innerDoc = presShell->GetDocument();
-    if (outerDoc && innerDoc) {
-      if (!outerDoc->NodePrincipal()->Equals(innerDoc->NodePrincipal())) {
-        outerDoc->SetUseCounter(eUseCounter_custom_FilteredCrossOriginIFrame);
-      }
-    }
+  Document* subdoc = presShell->GetDocument();
+  ViewTransition* vt = subdoc->GetActiveViewTransition();
+  if (vt && aBuilder->IsPaintingToWindow() &&
+      subdoc->RenderingSuppressedForViewTransitions() &&
+      vt->IsHoldingSubdocument()) {
+    DisplayListClipState::AutoSaveRestore clipState(aBuilder);
+    clipState.ClipContainingBlockDescendantsToContentBox(aBuilder, this);
+    aLists.Content()
+        ->AppendNewToTop<nsDisplayViewTransitionSubdocumentSnapshot>(
+            aBuilder, this, vt->SubdocumentSnapshotRect());
+    return;
   }
 
   nsIFrame* subdocRootFrame = presShell->GetRootFrame();
@@ -517,6 +521,17 @@ void nsSubDocumentFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
   if (layerItem) {
     childItems.AppendToTop(layerItem);
     layerItem->SetShouldFlattenAway(!needsOwnLayer);
+  }
+
+  if (vt && vt->IsCapturingSubdocumentSnapshot() &&
+      aBuilder->IsPaintingToWindow()) {
+    
+    
+    
+    childItems.AppendNewToTopWithIndex<nsDisplayViewTransitionCapture>(
+        aBuilder, this,  1, &childItems,
+        aBuilder->CurrentActiveScrolledRoot(),
+        nsDisplayViewTransitionCapture::Kind::Subdocument);
   }
 
   if (aBuilder->IsForFrameVisibility()) {
@@ -966,13 +981,13 @@ void nsSubDocumentFrame::Destroy(DestroyContext& aContext) {
     mPostedReflowCallback = false;
   }
 
+  ClearDisplayItems();
+  PrepareInProcessPresShellsForDetach();
+
   
   
   
   if (RefPtr<nsFrameLoader> frameloader = FrameLoader()) {
-    ClearDisplayItems();
-
-    PrepareInProcessPresShellsForDetach();
     frameloader->SetDetachedSubdocs(std::move(mInProcessPresShells));
 
     
@@ -1137,6 +1152,8 @@ static CallState BeginSwapDocShellsForDocument(Document& aDocument) {
 void nsSubDocumentFrame::PrepareInProcessPresShellsForDetach() {
   for (const auto& shell : mInProcessPresShells) {
     if (RefPtr<class PresShell> ps = do_QueryReferent(shell)) {
+      
+      ps->SetInProcessEmbedderFrame(nullptr);
       BeginSwapDocShellsForDocument(*ps->GetDocument());
     }
   }
