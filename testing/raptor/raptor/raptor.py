@@ -121,6 +121,8 @@ def main(args=sys.argv[1:]):
             install_extensions=args.install_extensions,
             test_bytecode_cache=args.test_bytecode_cache,
             chimera=args.chimera,
+            detect_mode=args.detect_mode,
+            base_binary=args.base_binary,
             project=args.project,
             verbose=args.verbose,
             fission=args.fission,
@@ -187,9 +189,19 @@ def main(args=sys.argv[1:]):
         os.sys.exit(1)
 
     
+    for suite, regressions in raptor.results_handler.detect_failures.items():
+        LOG.critical(
+            f"TEST-UNEXPECTED-FAIL | detect | {suite} regressed in "
+            f"{len(regressions)} measurement(s): {', '.join(regressions)}"
+        )
+    if raptor.results_handler.detect_failures:
+        os.sys.exit(1)
+
+    
     
     profiling = any([
         args.gecko_profile,
+        args.extra_profiler_run,
         args.simpleperf,
         args.samply_profile,
         args.perf_profile,
