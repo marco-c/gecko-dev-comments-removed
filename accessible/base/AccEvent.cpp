@@ -146,14 +146,21 @@ AccSelChangeEvent::AccSelChangeEvent(LocalAccessible* aWidget,
       mSelChangeType(aSelChangeType),
       mPreceedingCount(0),
       mPackedEvent(nullptr) {
-  if (aSelChangeType == eSelectionAdd) {
-    if (mWidget->GetSelectedItem(1)) {
-      mEventType = nsIAccessibleEvent::EVENT_SELECTION_ADD;
-    } else {
-      mEventType = nsIAccessibleEvent::EVENT_SELECTION;
-    }
-  } else {
-    mEventType = nsIAccessibleEvent::EVENT_SELECTION_REMOVE;
+  
+  
+  
+  
+  
+  mEventType = aSelChangeType == eSelectionAdd
+                   ? nsIAccessibleEvent::EVENT_SELECTION
+                   : nsIAccessibleEvent::EVENT_SELECTION_REMOVE;
+}
+
+void AccSelChangeEvent::ResolveEventType() {
+  if (mEventType == nsIAccessibleEvent::EVENT_SELECTION &&
+      mSelChangeType == eSelectionAdd && !mPackedEvent &&
+      !mWidget->IsDefunct() && mWidget->GetSelectedItem(1)) {
+    mEventType = nsIAccessibleEvent::EVENT_SELECTION_ADD;
   }
 }
 

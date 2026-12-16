@@ -129,7 +129,8 @@ const char* const kEventTypes[] = {
     
     "OpenStateChange", "popupshown", "popuphiding", "DOMMenuInactive",
     "DOMMenuItemActive", "DOMMenuItemInactive", "DOMMenuBarActive",
-    "DOMMenuBarInactive", "scroll", "DOMTitleChanged"};
+    "DOMMenuBarInactive", "scroll", "MozScrolledAreaChanged",
+    "DOMTitleChanged"};
 
 nsresult RootAccessible::AddEventListeners() {
   
@@ -236,6 +237,12 @@ RootAccessible::HandleEvent(Event* aDOMEvent) {
       
       
       document->HandleScroll(origTargetNode);
+    } else if (eventType.EqualsLiteral("MozScrolledAreaChanged")) {
+      
+      
+      
+      
+      document->QueueCacheUpdate(document, CacheDomain::ScrollPosition);
     } else {
       
       
@@ -353,6 +360,7 @@ void RootAccessible::ProcessDOMEvent(Event* aDOMEvent, nsINode* aTarget) {
 
       auto selChangeEvent = MakeRefPtr<AccSelChangeEvent>(
           treeAcc, treeItemAcc, AccSelChangeEvent::eSelectionAdd);
+      selChangeEvent->ResolveEventType();
       nsEventShell::FireEvent(selChangeEvent);
       return;
     }
