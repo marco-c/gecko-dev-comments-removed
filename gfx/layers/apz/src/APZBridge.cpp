@@ -271,12 +271,12 @@ APZEventResult APZBridge::ReceiveInputEvent(WidgetInputEvent& aEvent,
         
         
         
-        MOZ_ASSERT_IF((!mouseEvent.IsControl() ||
-                       mouseEvent.mMessage != eMouseDown ||
-                       mouseEvent.mButton != MouseButton::ePrimary) &&
-                          (mouseEvent.mMessage != eMouseUp ||
-                           mouseEvent.mButton == MouseButton::eMiddle),
-                      !mouseEvent.mClickEventPrevented);
+        MOZ_ASSERT_IF(
+            (!mouseEvent.IsControl() || mouseEvent.mMessage != eMouseDown ||
+             mouseEvent.mButton != MouseButton::ePrimary) &&
+                (mouseEvent.mMessage != eMouseUp ||
+                 mouseEvent.mButton == MouseButton::eMiddle),
+            !mouseEvent.mClickEventPrevented);
 #else
         MOZ_ASSERT(
             !mouseEvent.mClickEventPrevented,
