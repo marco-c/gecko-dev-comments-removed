@@ -55,6 +55,9 @@ add_task(async function () {
   );
   await pushPref("browser.display.document_color_use", 0);
   await pushPref("ui.useAccessibilityTheme", 0);
+  
+  
+  await waitFor(() => !root.hasAttribute("forced-colors-active"));
   checkTheme(root, {
     theme: isDark ? "dark" : "light",
     className: isDark ? "theme-dark" : "theme-light",
