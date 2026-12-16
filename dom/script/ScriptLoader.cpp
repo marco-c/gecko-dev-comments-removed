@@ -548,7 +548,7 @@ RequestMode ComputeRequestModeForContentPolicy(
 
 already_AddRefed<nsILoadInfo> ScriptLoader::MaybeCreateSecCheckLoadInfo(
     nsIScriptElement* aElement, const nsAString& aNonce,
-    ScriptLoadRequest* aRequest, ScriptFetchOptions* aFetchOptions) {
+    ScriptLoadRequest* aRequest, ScriptFetchOptions* aFetchOptions, ScriptLoadRequestType aRequestType) {
   MOZ_ASSERT(aRequest);
   MOZ_ASSERT(aFetchOptions);
 
@@ -557,7 +557,7 @@ already_AddRefed<nsILoadInfo> ScriptLoader::MaybeCreateSecCheckLoadInfo(
 
   nsCOMPtr<nsINode> requestingNode = do_QueryInterface(aElement);
   if (!requestingNode) {
-    MOZ_ASSERT(aRequest->IsModuleRequest());
+    MOZ_ASSERT(aRequest->IsModuleRequest() || aRequestType == ScriptLoadRequestType::Preload);
     requestingNode = mDocument;
   }
 
@@ -1463,25 +1463,27 @@ void ScriptLoader::TryUseCache(ReferrerPolicy aReferrerPolicy,
     return;
   }
 
-  if (aRequestType == ScriptLoadRequestType::External) {
+  if (aRequestType == ScriptLoadRequestType::External ||
+      aRequestType == ScriptLoadRequestType::Preload) {
     nsCOMPtr<nsILoadInfo> secCheckLoadInfo =
-        MaybeCreateSecCheckLoadInfo(aElement, aNonce, aRequest, aFetchOptions);
+        MaybeCreateSecCheckLoadInfo(aElement, aNonce, aRequest, aFetchOptions, aRequestType);
 
     
     
-    
-    
-    if (!secCheckLoadInfo ||
-        NS_FAILED(CheckContentPolicy(secCheckLoadInfo, aURI))) {
-      aRequest->NoCacheEntryFound(aReferrerPolicy, aFetchOptions, aURI);
-      LOG(
-          ("ScriptLoader (%p): Created LoadedScript (%p) for "
-           "ScriptLoadRequest(%p) because content policy violation %s.",
-           this, aRequest->getLoadedScript(), aRequest,
-           aRequest->URI()->GetSpecOrDefault().get()));
-      return;
+    if (aRequestType == ScriptLoadRequestType::External) {
+      
+      
+      if (!secCheckLoadInfo ||
+          NS_FAILED(CheckContentPolicy(secCheckLoadInfo, aURI))) {
+        aRequest->NoCacheEntryFound(aReferrerPolicy, aFetchOptions, aURI);
+        LOG(
+            ("ScriptLoader (%p): Created LoadedScript (%p) for "
+             "ScriptLoadRequest(%p) because content policy violation %s.",
+             this, aRequest->getLoadedScript(), aRequest,
+             aRequest->URI()->GetSpecOrDefault().get()));
+        return;
+      }
     }
-
     
     
     if (NS_FAILED(CheckCORPPolicy(secCheckLoadInfo,
@@ -1659,7 +1661,7 @@ bool ScriptLoader::ProcessExternalScript(nsIScriptElement* aElement,
                     {mozilla::MarkerStack::Capture()}, FlowMarker,
                     Flow::FromPointer(request.get()));
     nsCOMPtr<nsILoadInfo> secCheckLoadInfo = MaybeCreateSecCheckLoadInfo(
-        aElement, nonce, request, request->FetchOptions());
+        aElement, nonce, request, request->FetchOptions(), ScriptLoadRequestType::External);
 
     
     
@@ -1741,7 +1743,8 @@ bool ScriptLoader::ProcessExternalScript(nsIScriptElement* aElement,
         mModuleLoader->ModuleMapContainsRequestURL(
             request->AsModuleRequest())) {
       nsCOMPtr<nsILoadInfo> secCheckLoadInfo = MaybeCreateSecCheckLoadInfo(
-          aElement, nonce, request, request->FetchOptions());
+          aElement, nonce, request, request->FetchOptions(),
+          ScriptLoadRequestType::External);
       rv = secCheckLoadInfo
                ? CheckContentPolicy(secCheckLoadInfo, request->URI())
                : NS_ERROR_CONTENT_BLOCKED;
