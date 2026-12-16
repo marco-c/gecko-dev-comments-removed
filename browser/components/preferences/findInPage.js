@@ -471,16 +471,6 @@ var gSearchResultsPane = {
         }
         if (childMatched) {
           child.classList.remove("visually-hidden");
-
-          
-          let groupbox =
-            child.closest("groupbox") || child.closest("[data-category]");
-          let groupHeader =
-            groupbox && groupbox.querySelector(".search-header");
-          if (groupHeader) {
-            groupHeader.hidden = false;
-          }
-
           resultsFound = true;
         } else {
           child.classList.add("visually-hidden");
@@ -548,11 +538,6 @@ var gSearchResultsPane = {
         return;
       }
       srHeader.hidden = true;
-
-      
-      for (let element of document.querySelectorAll(".search-header")) {
-        element.hidden = true;
-      }
     }
 
     this.searchCompleted = true;
@@ -726,8 +711,7 @@ var gSearchResultsPane = {
     }
 
     
-    
-    if (nodeObject.localName == "deck" && nodeObject.id != "historyPane") {
+    if (nodeObject.localName == "deck") {
       let index = nodeObject.selectedIndex;
       if (index != -1) {
         let result = await this.searchChildNodeIfVisible(
@@ -779,12 +763,9 @@ var gSearchResultsPane = {
       }
 
       
-      
-      
       if (
         Element.isInstance(child) &&
-        (child.classList.contains("featureGate") ||
-          child.classList.contains("mozilla-product-item"))
+        child.classList.contains("featureGate")
       ) {
         this.subItems.set(child, result);
       }
