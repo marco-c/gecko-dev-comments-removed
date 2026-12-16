@@ -10,6 +10,7 @@
 #include "nsStringFwd.h"
 #include "ContentBlockingNotifier.h"
 
+#include "nsIClassifiedChannel.h"
 #include "nsILoadInfo.h"
 
 class nsPIDOMWindowInner;
@@ -149,6 +150,28 @@ class AntiTrackingUtils final {
   
   
   
+  static bool IsThirdPartyTrackingChannel(nsIChannel* aChannel);
+
+  
+  
+  
+  static bool IsFirstPartyTrackingChannel(nsIChannel* aChannel);
+
+  
+  
+  static net::ClassificationFlags GetClassificationFlags(nsIChannel* aChannel);
+
+  
+  
+  static bool IsThirdPartySocialTrackingChannel(nsIChannel* aChannel);
+
+  
+  
+  static bool IsTrackingProtectionEnabled(bool aIsPrivate);
+
+  
+  
+  
   static bool IsThirdPartyWindow(nsPIDOMWindowInner* aWindow, nsIURI* aURI);
 
   
@@ -177,9 +200,9 @@ class AntiTrackingUtils final {
   
   
   
-  static nsresult IsThirdPartyToPartitionKeySite(nsIChannel* aChannel,
-                                                 const nsCOMPtr<nsIURI>& aURI,
-                                                 bool* aIsThirdParty);
+  static nsresult GetPartitionKeySite(nsIChannel* aChannel,
+                                      nsIURI** aPartitionKeySite,
+                                      bool* aForeignByAncestorContext);
 };
 
 }  
