@@ -123,6 +123,8 @@ subsuite = "mozbuild"
 
 ["frontend/test_emitter.py"]
 
+["frontend/test_emitter_parallel.py"]
+
 ["frontend/test_file_info_reviewers.py"]
 
 ["frontend/test_gyp_reader.py"]
@@ -155,6 +157,8 @@ subsuite = "mozbuild"
 
 ["test_base.py"]
 
+["test_config_status.py"]
+
 ["test_confvars.py"]
 
 ["test_containers.py"]
@@ -170,6 +174,8 @@ subsuite = "mozbuild"
 ["test_legacy_test.py"]
 
 ["test_license_collection.py"]
+
+["test_license_credits.py"]
 
 ["test_licenses.py"]
 
