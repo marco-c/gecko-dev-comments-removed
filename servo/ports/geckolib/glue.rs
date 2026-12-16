@@ -20,7 +20,6 @@ use selectors::parser::PseudoElement as PseudoElementTrait;
 use selectors::{Element, OpaqueElement};
 use servo_arc::{Arc, ArcBorrow};
 use smallvec::SmallVec;
-use std::cell::UnsafeCell;
 use std::collections::{BTreeSet, HashSet};
 use std::fmt::Write;
 use std::iter;
@@ -57,7 +56,8 @@ use style::gecko::selector_parser::{NonTSPseudoClass, PseudoElement};
 use style::gecko::snapshot_helpers::classes_changed;
 use style::gecko::traversal::RecalcStyleOnly;
 use style::gecko::wrapper::{
-    GeckoElement, GeckoNode, slow_selector_flags_from_node_selector_flags,
+    GeckoElement, GeckoNode, defer_element_data_drop, drop_deferred_element_data, is_main_thread,
+    slow_selector_flags_from_node_selector_flags,
 };
 use style::gecko_bindings::bindings::{
     self, AnchorPosOffsetResolutionParams, AnchorPosResolutionParams, CallerType,
@@ -234,7 +234,7 @@ pub unsafe extern "C" fn Servo_Initialize(
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn Servo_Shutdown() {
-    drop_deferred_data();
+    drop_deferred_element_data();
     unsafe {
         DUMMY_URL_DATA = ptr::null_mut();
         DUMMY_CHROME_URL_DATA = ptr::null_mut();
@@ -253,11 +253,6 @@ unsafe fn dummy_chrome_url_data() -> &'static UrlExtraData {
     unsafe {
         UrlExtraData::from_ptr_ref(std::ptr::addr_of!(DUMMY_CHROME_URL_DATA).as_ref().unwrap())
     }
-}
-
-#[allow(dead_code)]
-fn is_main_thread() -> bool {
-    unsafe { bindings::Gecko_IsMainThread() }
 }
 
 #[allow(dead_code)]
@@ -1462,65 +1457,12 @@ pub extern "C" fn Servo_Property_IsDiscreteAnimatable(property: NonCustomCSSProp
     }
 }
 
-static mut DEFERRED_ELEMENT_DATA: UnsafeCell<Vec<Box<data::ElementDataWrapper>>> =
-    UnsafeCell::new(Vec::new());
-
-
-
-const MAX_DEFERRED_ELEMENT_DATA: usize = 20000;
-
-#[inline]
-fn schedule_deferred_data_drop() -> bool {
-    unsafe {
-        bindings::Gecko_ScheduleIdle(Some(drop_deferred_data), 1000 )
-    }
-}
 
 
 #[unsafe(no_mangle)]
 pub extern "C" fn Servo_Element_ClearData(element: &RawGeckoElement) {
     debug_assert!(is_main_thread());
-    let Some(data) = (unsafe { GeckoElement(element).take_data() }) else {
-        return;
-    };
-
-    
-    
-    
-    
-    #[allow(static_mut_refs)]
-    {
-        let deferred = unsafe { DEFERRED_ELEMENT_DATA.get_mut() };
-        if deferred.is_empty() && !schedule_deferred_data_drop() {
-            return;
-        }
-        if deferred.len() < MAX_DEFERRED_ELEMENT_DATA {
-            deferred.push(data);
-            return;
-        }
-    }
-
-    drop_deferred_data();
-}
-
-
-extern "C" fn drop_deferred_data() {
-    debug_assert!(is_main_thread());
-    
-    #[allow(static_mut_refs)]
-    let old = unsafe { std::mem::take(DEFERRED_ELEMENT_DATA.get_mut()) };
-
-    let mut roots_to_gc = HashSet::new();
-    for data in old {
-        let root = data.borrow().styles.primary().rules().root();
-        roots_to_gc.insert(root);
-        drop(data);
-    }
-    for root in roots_to_gc {
-        unsafe {
-            root.maybe_gc();
-        }
-    }
+    unsafe { defer_element_data_drop(GeckoElement(element).take_data()) };
 }
 
 #[unsafe(no_mangle)]

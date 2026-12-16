@@ -70,7 +70,7 @@ use selectors::matching::{ElementSelectorFlags, MatchingContext};
 use selectors::sink::Push;
 use selectors::{Element, OpaqueElement};
 use servo_arc::{Arc, ArcBorrow};
-use std::cell::Cell;
+use std::cell::{Cell, UnsafeCell};
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::{fmt, mem, ptr};
@@ -93,6 +93,80 @@ fn elements_with_id<'a, 'le>(
         }
 
         mem::transmute(elements)
+    }
+}
+
+static mut DEFERRED_ELEMENT_DATA: UnsafeCell<Vec<Box<ElementDataWrapper>>> =
+    UnsafeCell::new(Vec::new());
+
+
+
+const MAX_DEFERRED_ELEMENT_DATA: usize = 20000;
+
+
+#[inline]
+pub fn is_main_thread() -> bool {
+    unsafe { bindings::Gecko_IsMainThread() }
+}
+
+#[inline]
+fn schedule_deferred_data_drop() -> bool {
+    unsafe {
+        bindings::Gecko_ScheduleIdle(Some(drop_deferred_element_data), 1000 )
+    }
+}
+
+
+
+
+
+
+
+
+pub unsafe fn defer_element_data_drop<I>(data: I)
+where
+    I: IntoIterator<Item = Box<ElementDataWrapper>>,
+    I::IntoIter: ExactSizeIterator,
+{
+    debug_assert!(is_main_thread());
+    let mut data = data.into_iter();
+    if data.len() == 0 {
+        return;
+    }
+
+    
+    
+    
+    
+    #[allow(static_mut_refs)]
+    {
+        let deferred = unsafe { DEFERRED_ELEMENT_DATA.get_mut() };
+        if !deferred.is_empty() || schedule_deferred_data_drop() {
+            let room = MAX_DEFERRED_ELEMENT_DATA.saturating_sub(deferred.len());
+            deferred.extend(data.by_ref().take(room));
+        }
+    }
+
+    
+}
+
+
+pub extern "C" fn drop_deferred_element_data() {
+    debug_assert!(is_main_thread());
+    
+    #[allow(static_mut_refs)]
+    let old = unsafe { mem::take(DEFERRED_ELEMENT_DATA.get_mut()) };
+
+    let mut roots_to_gc = crate::FxHashSet::default();
+    for data in old {
+        let root = data.borrow().styles.primary().rules().root();
+        roots_to_gc.insert(root);
+        drop(data);
+    }
+    for root in roots_to_gc {
+        unsafe {
+            root.maybe_gc();
+        }
     }
 }
 
@@ -1435,6 +1509,15 @@ impl<'le> TElement for GeckoElement<'le> {
 
     unsafe fn clear_data(&self) {
         drop(unsafe { self.take_data() });
+    }
+
+    unsafe fn clear_data_into(&self, detached: &mut Vec<Box<ElementDataWrapper>>) {
+        
+        
+        if detached.len() >= MAX_DEFERRED_ELEMENT_DATA {
+            return unsafe { self.clear_data() };
+        }
+        detached.extend(unsafe { self.take_data() });
     }
 
     #[inline]

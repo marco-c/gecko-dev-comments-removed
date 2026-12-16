@@ -5,7 +5,7 @@
 
 
 use crate::context::{ElementCascadeInputs, SharedStyleContext, StyleContext};
-use crate::data::{ElementData, ElementDataFlags, ElementStyles, RestyleKind};
+use crate::data::{ElementData, ElementDataFlags, ElementDataWrapper, ElementStyles, RestyleKind};
 use crate::dom::{OpaqueNode, TElement, TNode};
 use crate::invalidation::element::restyle_hints::RestyleHint;
 use crate::matching::MatchMethods;
@@ -388,7 +388,7 @@ pub fn recalc_style_at<E, D, F>(
                 element
             );
             unsafe {
-                clear_descendant_data(element);
+                clear_descendant_data(element, &mut context.thread_local.detached_element_data);
             }
         }
 
@@ -843,7 +843,10 @@ where
 
 
 
-pub unsafe fn clear_descendant_data<E>(root: E)
+
+
+
+pub unsafe fn clear_descendant_data<E>(root: E, detached: &mut Vec<Box<ElementDataWrapper>>)
 where
     E: TElement,
 {
@@ -859,7 +862,7 @@ where
                 
                 if kid.has_data() {
                     unsafe {
-                        kid.clear_data();
+                        kid.clear_data_into(detached);
                     }
                     parents.push(kid);
                 }

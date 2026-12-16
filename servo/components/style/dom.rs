@@ -11,7 +11,7 @@ use crate::applicable_declarations::ApplicableDeclarationBlock;
 #[cfg(feature = "gecko")]
 use crate::context::UpdateAnimationsTasks;
 use crate::context::{SharedStyleContext, TreeCountingCaches};
-use crate::data::{ElementData, ElementDataMut, ElementDataRef};
+use crate::data::{ElementData, ElementDataMut, ElementDataRef, ElementDataWrapper};
 use crate::device::Device;
 use crate::properties::{AnimationDeclarations, ComputedValues, PropertyDeclarationBlock};
 use crate::selector_map::PrecomputedHashMap;
@@ -703,6 +703,13 @@ pub trait TElement:
     
     
     unsafe fn clear_data(&self);
+
+    
+    
+    
+    unsafe fn clear_data_into(&self, _detached: &mut Vec<Box<ElementDataWrapper>>) {
+        unsafe { self.clear_data() }
+    }
 
     
     fn has_data(&self) -> bool;
