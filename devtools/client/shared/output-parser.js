@@ -170,6 +170,8 @@ class OutputParser {
       this.#cssProperties.supportsType(name, "color") ||
       this.#cssProperties.supportsType(name, "gradient") ||
       
+      name === "link-parameters" ||
+      
       
       (options.isVariable &&
         (InspectorUtils.isValidCSSColor(value) ||
