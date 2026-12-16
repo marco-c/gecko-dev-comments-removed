@@ -4,10 +4,9 @@
 
 
 from taskcluster.exceptions import TaskclusterRestFailure
-from taskgraph.util.taskcluster import find_task_id, get_artifact
+from taskgraph.util.taskcluster import find_task_id, get_artifact, state_task
 
 from gecko_taskgraph.util.attributes import INTEGRATION_PROJECTS, TRY_PROJECTS
-from gecko_taskgraph.util.taskcluster import state_task
 
 BACKSTOP_PUSH_INTERVAL = 20
 BACKSTOP_TIME_INTERVAL = 60 * 4  
@@ -20,6 +19,15 @@ STRATEGY_TO_INDEX_MAP = {
     "android_perftest_backstop": ANDROID_PERFTEST_BACKSTOP_INDEX,
     "backstop": BACKSTOP_INDEX,
 }
+
+
+def is_expanded(params):
+    """Whether the given parameters represent an "expanded" push, a push at half
+    the backstop push interval that isn't a backstop push."""
+    return (
+        not params["backstop"]
+        and int(params["pushlog_id"]) % (BACKSTOP_PUSH_INTERVAL // 2) == 0
+    )
 
 
 def is_backstop(

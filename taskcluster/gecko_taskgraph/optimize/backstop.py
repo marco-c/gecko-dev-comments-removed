@@ -3,9 +3,9 @@
 
 
 
-from taskgraph.optimize.base import All, OptimizationStrategy, register_strategy
+from taskgraph.optimize.base import OptimizationStrategy, register_strategy
 
-from gecko_taskgraph.util.backstop import BACKSTOP_PUSH_INTERVAL
+from gecko_taskgraph.util.backstop import is_expanded
 
 
 @register_strategy("skip-unless-android-perftest-backstop")
@@ -44,13 +44,9 @@ class SkipUnlessPushInterval(OptimizationStrategy):
         return int(params["pushlog_id"]) % self.push_interval != 0
 
 
+@register_strategy("skip-unless-expanded")
+class SkipUnlessExpanded(OptimizationStrategy):
+    """Always removes tasks except on "expanded" and backstop pushes."""
 
-
-
-register_strategy(
-    "skip-unless-expanded",
-    args=(
-        "skip-unless-backstop",
-        SkipUnlessPushInterval(BACKSTOP_PUSH_INTERVAL / 2),
-    ),
-)(All)
+    def should_remove_task(self, task, params, _):
+        return not (params["backstop"] or is_expanded(params))
