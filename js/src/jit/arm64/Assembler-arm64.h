@@ -543,7 +543,6 @@ class Assembler : public vixl::Assembler {
   }
 
   static bool SupportsFloatingPoint() { return true; }
-  static bool SupportsUnalignedAccesses() { return true; }
   static bool SupportsFastUnalignedFPAccesses() { return true; }
   static bool SupportsWasmSimd() { return true; }
   static bool SupportsFloat64To16() { return true; }
@@ -708,6 +707,12 @@ static constexpr Register ABINonArgReturnVolatileReg = r8;
 
 static constexpr Register InstanceReg{Registers::x23};
 static constexpr Register HeapReg{Registers::x21};
+
+
+
+
+
+static constexpr Register ContextReg{Registers::x28};
 
 
 

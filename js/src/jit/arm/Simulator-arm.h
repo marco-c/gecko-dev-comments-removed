@@ -321,9 +321,6 @@ class Simulator {
   
   
   
-  
-  
-  
 
   enum UnalignedPolicy { ForbidUnaligned, AllowUnaligned };
 

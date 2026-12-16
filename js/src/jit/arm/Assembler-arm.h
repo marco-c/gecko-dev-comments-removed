@@ -1702,7 +1702,6 @@ class Assembler : public AssemblerShared {
   }
 
   static bool SupportsFloatingPoint() { return ARMFlags::HasVFP(); }
-  static bool SupportsUnalignedAccesses() { return ARMFlags::HasARMv7(); }
   
   
   

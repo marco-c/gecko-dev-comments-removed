@@ -253,10 +253,6 @@ bool wasm::HasPlatformSupport() {
     return false;
   }
 
-  if (!JitOptions.supportsUnalignedAccesses) {
-    return false;
-  }
-
   
   if (!jit::AtomicOperations::isLockfree8()) {
     return false;

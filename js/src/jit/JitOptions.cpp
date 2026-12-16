@@ -316,9 +316,6 @@ DefaultJitOptions::DefaultJitOptions() {
 #endif
 
   
-  SET_DEFAULT(supportsUnalignedAccesses, false);
-
-  
   
   
   
@@ -397,8 +394,7 @@ DefaultJitOptions::DefaultJitOptions() {
   
   
   SET_DEFAULT(correctness_fuzzer_suppressions, false);
-  
-  SET_DEFAULT(enable_regexp_unaligned_accesses, false);
+  SET_DEFAULT(enable_regexp_unaligned_accesses, true);
   
   
   SET_DEFAULT(regexp_possessive_quantifier, false);

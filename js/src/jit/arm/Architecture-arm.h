@@ -657,9 +657,6 @@ enum class ARMCapability : uint32_t {
   FixupFault,
 
   
-  AlignmentFault,
-
-  
   UseHardFpABI,
 
   
@@ -723,13 +720,6 @@ class ARMFlags final {
   static bool HasFPHalfPrecision() {
     MOZ_ASSERT(IsInitialized());
     return capabilities.contains(ARMCapability::FPHP);
-  }
-
-  
-  
-  static bool HasAlignmentFault() {
-    MOZ_ASSERT(IsInitialized());
-    return capabilities.contains(ARMCapability::AlignmentFault);
   }
 
 #ifdef JS_SIMULATOR_ARM

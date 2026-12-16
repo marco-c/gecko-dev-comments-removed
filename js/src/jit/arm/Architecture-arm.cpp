@@ -103,9 +103,6 @@ static auto ParseARMCpuFeatures(const char* features, bool override = false) {
       capabilities += ARMCapability::FPHP;
     } else if (name == "armv7") {
       capabilities += ARMCapability::ARMv7;
-    } else if (name == "align") {
-      capabilities +=
-          {ARMCapability::AlignmentFault, ARMCapability::FixupFault};
 #if defined(JS_SIMULATOR_ARM)
     } else if (name == "nofixup") {
       fixupAlignmentFault = false;
@@ -210,7 +207,6 @@ static auto ParseARMHwCapFlags(const char* armHwCap) {
         "  vfpd32   \n"
         "  fphp     \n"
         "  armv7    \n"
-        "  align    - unaligned accesses will trap and be emulated\n"
 #ifdef JS_SIMULATOR_ARM
         "  nofixup  - disable emulation of unaligned accesses\n"
         "  hardfp   \n"
@@ -262,7 +258,6 @@ static auto ReadARMHwCapFlags() {
   ARMCapabilities capabilities{};
 
 #ifdef JS_SIMULATOR_ARM
-  
   
   
   

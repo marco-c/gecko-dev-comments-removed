@@ -2,7 +2,7 @@
 
 
 
-
+#include "jit/AtomicOperations.h"
 
 #include "mozilla/Assertions.h"
 #include "mozilla/Attributes.h"
@@ -15,12 +15,7 @@
 #include <tuple>
 #include <utility>
 
-#include "jit/AtomicOperations.h"
 #include "js/GCAPI.h"
-
-#if defined(__arm__)
-#  include "jit/arm/Architecture-arm.h"
-#endif
 
 #ifdef JS_HAVE_GENERATED_ATOMIC_OPS
 
@@ -60,10 +55,8 @@ static bool UnalignedAccessesAreOK() {
   const char* flag = getenv("JS_NO_UNALIGNED_MEMCPY");
   if (flag && *flag == '1') return false;
 #  endif
-#  if defined(__x86_64__) || defined(__i386__)
+#  if defined(__x86_64__) || defined(__i386__) || defined(__arm__)
   return true;
-#  elif defined(__arm__)
-  return !ARMFlags::HasAlignmentFault();
 #  elif defined(__aarch64__)
   
   return true;
