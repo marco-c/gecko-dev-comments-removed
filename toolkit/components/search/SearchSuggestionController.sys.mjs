@@ -16,7 +16,7 @@ const lazy = XPCOMUtils.declareLazy({
   SearchUtils: "moz-src:///toolkit/components/search/SearchUtils.sys.mjs",
   logConsole: () =>
     console.createInstance({
-      prefix: "SearchSuggestionController",
+      logModule: "SearchSuggestionController",
       maxLogLevel: lazy.SearchUtils.loggingEnabled ? "Debug" : "Warn",
     }),
   /** Whether or not remote suggestions are turned on. */
@@ -242,15 +242,6 @@ export class SearchSuggestionController {
         : lazy.SearchUtils.URL_TYPE.SUGGEST_JSON
     );
   }
-
-  /**
-   * The last form history result used to improve the performance of
-   * subsequent searches. This shouldn't be used for any other purpose as it
-   * is never cleared and therefore could be stale.
-   *
-   * @type {object|null}
-   */
-  formHistoryResult = null;
 
   /**
    * @typedef {object} FetchResult
