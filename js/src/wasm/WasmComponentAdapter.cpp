@@ -100,6 +100,7 @@ static bool IsSupportedAdapterType(const ComponentType& type) {
   switch (type.kind()) {
     case ComponentTypeKind::Variant:
     case ComponentTypeKind::Enum:
+    case ComponentTypeKind::Option:
       return IsSupportedVariant(type);
     case ComponentTypeKind::Bool:
     case ComponentTypeKind::F32:
@@ -239,17 +240,29 @@ static ScalarMemoryOps GetDiscriminantMemoryOps(const ComponentType& type) {
 }
 
 
+
 enum class VariantRepr {
   
   
   Object,
   
+  Optional,
+  
   Label,
 };
 
-static VariantRepr GetVariantRepr(const ComponentType& type) {
-  return type.kind() == ComponentTypeKind::Enum ? VariantRepr::Label
-                                                : VariantRepr::Object;
+
+
+static VariantRepr GetVariantRepr(const ComponentType& type,
+                                  bool parentIsOption) {
+  switch (type.kind()) {
+    case ComponentTypeKind::Enum:
+      return VariantRepr::Label;
+    case ComponentTypeKind::Option:
+      return parentIsOption ? VariantRepr::Object : VariantRepr::Optional;
+    default:
+      return VariantRepr::Object;
+  }
 }
 
 namespace {
@@ -280,6 +293,11 @@ using VariantCaseVector = Vector<VariantCase, 4, SystemAllocPolicy>;
         }
       }
       return true;
+    case ComponentTypeKind::Option:
+      return cases->append(VariantCase{mozilla::MakeStringSpan("none"),
+                                       mozilla::Nothing()}) &&
+             cases->append(VariantCase{mozilla::MakeStringSpan("some"),
+                                       mozilla::Some(type.asOption())});
     default:
       MOZ_CRASH("not a variant-like type");
   }
@@ -1113,11 +1131,12 @@ class MOZ_STACK_CLASS LiftLowerBuilder : public AdapterBuilder {
   
   
   [[nodiscard]] bool emitToComponentValue(const ComponentType& type,
-                                          Local jsValue, const ValueLoc& loc);
+                                          Local jsValue, const ValueLoc& loc,
+                                          bool parentIsOption);
   
   
   [[nodiscard]] bool emitToJSValue(const ComponentType& type,
-                                   const ValueLoc& loc);
+                                   const ValueLoc& loc, bool parentIsOption);
 
   
   
@@ -1175,20 +1194,26 @@ class MOZ_STACK_CLASS LiftLowerBuilder : public AdapterBuilder {
                                         const ValueLoc& loc);
 
   
+  
   [[nodiscard]] bool emitToComponentValueVariant(const ComponentType& type,
                                                  Local jsValue,
-                                                 const ValueLoc& loc);
+                                                 const ValueLoc& loc,
+                                                 bool parentIsOption);
   [[nodiscard]] bool emitToJSValueVariant(const ComponentType& type,
-                                          const ValueLoc& loc);
+                                          const ValueLoc& loc,
+                                          bool parentIsOption);
   
   [[nodiscard]] bool emitPayloadToComponentValue(
       const mozilla::Maybe<ComponentType>& caseType, Local jsValue,
-      const ValueLoc& payloadLoc, const ValTypeVector& joinedTypes);
+      const ValueLoc& payloadLoc, const ValTypeVector& joinedTypes,
+      bool parentIsOption);
+  
   
   
   [[nodiscard]] bool emitPayloadToJSValue(const ComponentType& caseType,
                                           const ValueLoc& payloadLoc,
-                                          const ValTypeVector& joinedTypes);
+                                          const ValTypeVector& joinedTypes,
+                                          bool parentIsOption);
 };
 
 }  
@@ -1252,7 +1277,8 @@ bool LiftLowerBuilder::emitLiftAdapter(
     if (!emitToComponentValue(
             componentParams[componentParamIndex], Local(componentParamIndex),
             ValueLoc::flat(LocalRange(coreArgs.start + coreParamRange.start,
-                                      coreParamRange.size())))) {
+                                      coreParamRange.size())),
+            false)) {
       return false;
     }
   }
@@ -1280,7 +1306,7 @@ bool LiftLowerBuilder::emitLiftAdapter(
     if (useRetPtr) {
       emitCheckPointer(*funcType.resultType, calleeResult);
     }
-    if (!emitToJSValue(*funcType.resultType, loc)) {
+    if (!emitToJSValue(*funcType.resultType, loc, false)) {
       return false;
     }
     localSet(jsResult);
@@ -1350,7 +1376,8 @@ bool LiftLowerBuilder::emitLowerAdapter(
     
     Local jsParam = addExternRefLocal();
     jsParams.infallibleAppend(jsParam);
-    if (!emitToJSValue(componentParamType, ValueLoc::flat(flat))) {
+    if (!emitToJSValue(componentParamType, ValueLoc::flat(flat),
+                       false)) {
       return false;
     }
     localSet(jsParam);
@@ -1392,7 +1419,8 @@ bool LiftLowerBuilder::emitLowerAdapter(
         if (useRetPtr) {
           emitCheckPointer(*funcType.resultType, retPtr);
         }
-        if (!emitToComponentValue(*funcType.resultType, jsResult, loc)) {
+        if (!emitToComponentValue(*funcType.resultType, jsResult, loc,
+                                  false)) {
           return false;
         }
       }
@@ -1432,8 +1460,8 @@ void LiftLowerBuilder::emitWrapInteger(ComponentTypeKind kind) {
 }
 
 bool LiftLowerBuilder::emitToComponentValue(const ComponentType& type,
-                                            Local jsValue,
-                                            const ValueLoc& loc) {
+                                            Local jsValue, const ValueLoc& loc,
+                                            bool parentIsOption) {
   ComponentTypeKind kind = type.kind();
   switch (kind) {
     case ComponentTypeKind::Bool:
@@ -1474,7 +1502,9 @@ bool LiftLowerBuilder::emitToComponentValue(const ComponentType& type,
       return emitToComponentValueFlags(type, jsValue, loc);
     case ComponentTypeKind::Variant:
     case ComponentTypeKind::Enum:
-      return emitToComponentValueVariant(type, jsValue, loc);
+    case ComponentTypeKind::Option:
+      return emitToComponentValueVariant(type, jsValue, loc,
+                                         parentIsOption);
     case ComponentTypeKind::S8:
     case ComponentTypeKind::U8:
     case ComponentTypeKind::S16:
@@ -1492,7 +1522,7 @@ bool LiftLowerBuilder::emitToComponentValue(const ComponentType& type,
 }
 
 bool LiftLowerBuilder::emitToJSValue(const ComponentType& type,
-                                     const ValueLoc& loc) {
+                                     const ValueLoc& loc, bool parentIsOption) {
   ComponentTypeKind kind = type.kind();
   switch (kind) {
     case ComponentTypeKind::Bool:
@@ -1537,7 +1567,8 @@ bool LiftLowerBuilder::emitToJSValue(const ComponentType& type,
       return emitToJSValueFlags(type, loc);
     case ComponentTypeKind::Variant:
     case ComponentTypeKind::Enum:
-      return emitToJSValueVariant(type, loc);
+    case ComponentTypeKind::Option:
+      return emitToJSValueVariant(type, loc, parentIsOption);
     case ComponentTypeKind::S8:
     case ComponentTypeKind::U8:
     case ComponentTypeKind::S16:
@@ -1933,7 +1964,8 @@ bool LiftLowerBuilder::emitToComponentValueList(const ComponentType& type,
   if (!emitListLoop(ptr, length, elemSize, i, elemPtr, [&]() {
         emitArrayGet(array, i, elem);
         return emitToComponentValue(elemType, elem,
-                                    ValueLoc::memory(elemPtr, 0));
+                                    ValueLoc::memory(elemPtr, 0),
+                                    false);
       })) {
     return false;
   }
@@ -1987,7 +2019,8 @@ bool LiftLowerBuilder::emitToJSValueList(const ComponentType& type,
   if (!emitListLoop(ptr, length, elemSize, i, elemPtr, [&]() {
         localGet(array);
         localGet(i);
-        if (!emitToJSValue(elemType, ValueLoc::memory(elemPtr, 0))) {
+        if (!emitToJSValue(elemType, ValueLoc::memory(elemPtr, 0),
+                           false)) {
           return false;
         }
         callBuiltin(Id::ComponentJSArraySet);
@@ -2027,7 +2060,8 @@ bool LiftLowerBuilder::emitToComponentValueTuple(const ComponentType& type,
   for (size_t i = 0; i < itemTypes.length(); i++) {
     Local item = addExternRefLocal();
     emitArrayGetAt(array, i, item);
-    if (!emitToComponentValue(itemTypes[i], item, itemLocs[i])) {
+    if (!emitToComponentValue(itemTypes[i], item, itemLocs[i],
+                              false)) {
       return false;
     }
   }
@@ -2054,7 +2088,7 @@ bool LiftLowerBuilder::emitToJSValueTuple(const ComponentType& type,
   for (size_t i = 0; i < itemTypes.length(); i++) {
     localGet(array);
     i32Const(int32_t(i));
-    if (!emitToJSValue(itemTypes[i], itemLocs[i])) {
+    if (!emitToJSValue(itemTypes[i], itemLocs[i], false)) {
       return false;
     }
     callBuiltin(Id::ComponentJSArraySet);
@@ -2091,7 +2125,8 @@ bool LiftLowerBuilder::emitToComponentValueRecord(const ComponentType& type,
     }
     callBuiltin(Id::ComponentJSObjectGet);
     localSet(field);
-    if (!emitToComponentValue(fields[i].type, field, fieldLocs[i])) {
+    if (!emitToComponentValue(fields[i].type, field, fieldLocs[i],
+                              false)) {
       return false;
     }
   }
@@ -2121,7 +2156,8 @@ bool LiftLowerBuilder::emitToJSValueRecord(const ComponentType& type,
   for (size_t i = 0; i < fields.length(); i++) {
     localGet(record);
     if (!emitName(fields[i].name.utf8Bytes(), ComponentJSCase::Camel) ||
-        !emitToJSValue(fields[i].type, fieldLocs[i])) {
+        !emitToJSValue(fields[i].type, fieldLocs[i],
+                       false)) {
       return false;
     }
     callBuiltin(Id::ComponentJSObjectSet);
@@ -2257,38 +2293,49 @@ bool LiftLowerBuilder::emitToJSValueFlags(const ComponentType& type,
 
 
 
+
+
+
+
 bool LiftLowerBuilder::emitToComponentValueVariant(const ComponentType& type,
                                                    Local jsValue,
-                                                   const ValueLoc& loc) {
+                                                   const ValueLoc& loc,
+                                                   bool parentIsOption) {
   
   VariantCaseVector cases;
   ValTypeVector joinedTypes;
-  VariantRepr repr = GetVariantRepr(type);
+  VariantRepr repr = GetVariantRepr(type, parentIsOption);
   if (!GetVariantCases(type, &cases) ||
       (!loc.inMemory() && !GetJoinedTypes(type, &joinedTypes))) {
     return false;
   }
 
   Local disc = addLocal(ValType::I32);
-  Local label = addExternRefLocal();
 
   
-  if (repr == VariantRepr::Object) {
-    emitCheckObject(jsValue);
+  if (repr == VariantRepr::Optional) {
     localGet(jsValue);
-    if (!emitName(mozilla::MakeStringSpan("kind"), ComponentJSCase::Verbatim)) {
+    callBuiltin(Id::ComponentIsJSValueNullOrUndefined);
+    op(Op::I32Eqz);
+    localSet(disc);
+  } else {
+    Local label = addExternRefLocal();
+    if (repr == VariantRepr::Object) {
+      emitCheckObject(jsValue);
+      localGet(jsValue);
+      if (!emitName(mozilla::MakeStringSpan("kind"),
+                    ComponentJSCase::Verbatim)) {
+        return false;
+      }
+      callBuiltin(Id::ComponentJSObjectGet);
+    } else {
+      localGet(jsValue);
+    }
+    callBuiltin(Id::ComponentJSValueToJSString);
+    localSet(label);
+    if (!emitFindCase(cases, label, disc)) {
       return false;
     }
-    callBuiltin(Id::ComponentJSObjectGet);
-  } else {
-    localGet(jsValue);
-  }
-  callBuiltin(Id::ComponentJSValueToJSString);
-  localSet(label);
-
-  
-  if (!emitFindCase(cases, label, disc)) {
-    return false;
   }
   localGet(disc);
   emitSetScalar(GetDiscriminantMemoryOps(type), loc);
@@ -2298,7 +2345,7 @@ bool LiftLowerBuilder::emitToComponentValueVariant(const ComponentType& type,
   auto emitCase = [&](size_t i, uint32_t depth) {
     const VariantCase& c = cases[i];
     Local payload = jsValue;
-    if (c.type) {
+    if (c.type && repr == VariantRepr::Object) {
       payload = addExternRefLocal();
       localGet(jsValue);
       if (!emitName(mozilla::MakeStringSpan("value"),
@@ -2308,8 +2355,10 @@ bool LiftLowerBuilder::emitToComponentValueVariant(const ComponentType& type,
       callBuiltin(Id::ComponentJSObjectGet);
       localSet(payload);
     }
-    if (!emitPayloadToComponentValue(c.type, payload, payloadLoc,
-                                     joinedTypes)) {
+
+    if (!emitPayloadToComponentValue(
+            c.type, payload, payloadLoc, joinedTypes,
+            type.kind() == ComponentTypeKind::Option)) {
       return false;
     }
     br(depth);
@@ -2338,37 +2387,59 @@ bool LiftLowerBuilder::emitToComponentValueVariant(const ComponentType& type,
 
 
 
+
+
 bool LiftLowerBuilder::emitToJSValueVariant(const ComponentType& type,
-                                            const ValueLoc& loc) {
+                                            const ValueLoc& loc,
+                                            bool parentIsOption) {
   
   VariantCaseVector cases;
   ValTypeVector joinedTypes;
-  VariantRepr repr = GetVariantRepr(type);
+  VariantRepr repr = GetVariantRepr(type, parentIsOption);
   if (!GetVariantCases(type, &cases) ||
       (!loc.inMemory() && !GetJoinedTypes(type, &joinedTypes))) {
     return false;
   }
 
   Local result = addExternRefLocal();
+  bool isOption = type.kind() == ComponentTypeKind::Option;
   ValueLoc payloadLoc = GetPayloadLoc(type, loc);
   auto emitCase = [&](size_t i, uint32_t depth) {
     const VariantCase& c = cases[i];
-    
-    if (!emitName(c.label, ComponentJSCase::Verbatim)) {
-      return false;
-    }
-
-    if (repr == VariantRepr::Object) {
-      if (c.type) {
-        if (!emitPayloadToJSValue(*c.type, payloadLoc, joinedTypes)) {
+    switch (repr) {
+      case VariantRepr::Object:
+        
+        if (!emitName(c.label, ComponentJSCase::Verbatim)) {
           return false;
         }
-        i32Const(1);
-      } else {
-        refNullExtern();
-        i32Const(0);
+        if (c.type) {
+          if (!emitPayloadToJSValue(*c.type, payloadLoc, joinedTypes,
+                                    isOption)) {
+            return false;
+          }
+          i32Const(1);
+        } else {
+          refNullExtern();
+          i32Const(0);
+        }
+        callBuiltin(Id::ComponentNewVariantJSObject);
+        break;
+      case VariantRepr::Optional: {
+        bool ok = c.type ? emitPayloadToJSValue(*c.type, payloadLoc,
+                                                joinedTypes, isOption)
+                         : pushValue(UndefinedHandleValue);
+        if (!ok) {
+          return false;
+        }
+        break;
       }
-      callBuiltin(Id::ComponentNewVariantJSObject);
+      case VariantRepr::Label:
+        if (!emitName(c.label, ComponentJSCase::Verbatim)) {
+          return false;
+        }
+        break;
+      default:
+        MOZ_CRASH("invalid variant repr");
     }
     localSet(result);
 
@@ -2395,10 +2466,12 @@ bool LiftLowerBuilder::emitToJSValueVariant(const ComponentType& type,
 
 bool LiftLowerBuilder::emitPayloadToComponentValue(
     const mozilla::Maybe<ComponentType>& caseType, Local jsValue,
-    const ValueLoc& payloadLoc, const ValTypeVector& joinedTypes) {
+    const ValueLoc& payloadLoc, const ValTypeVector& joinedTypes,
+    bool parentIsOption) {
   
   if (payloadLoc.inMemory()) {
-    return !caseType || emitToComponentValue(*caseType, jsValue, payloadLoc);
+    return !caseType ||
+           emitToComponentValue(*caseType, jsValue, payloadLoc, parentIsOption);
   }
 
   
@@ -2414,7 +2487,8 @@ bool LiftLowerBuilder::emitPayloadToComponentValue(
 
     
     LocalRange caseLocals = addLocalSpan(caseTypes);
-    if (!emitToComponentValue(*caseType, jsValue, ValueLoc::flat(caseLocals))) {
+    if (!emitToComponentValue(*caseType, jsValue, ValueLoc::flat(caseLocals),
+                              parentIsOption)) {
       return false;
     }
 
@@ -2440,10 +2514,11 @@ bool LiftLowerBuilder::emitPayloadToComponentValue(
 
 bool LiftLowerBuilder::emitPayloadToJSValue(const ComponentType& caseType,
                                             const ValueLoc& payloadLoc,
-                                            const ValTypeVector& joinedTypes) {
+                                            const ValTypeVector& joinedTypes,
+                                            bool parentIsOption) {
   
   if (payloadLoc.inMemory()) {
-    return emitToJSValue(caseType, payloadLoc);
+    return emitToJSValue(caseType, payloadLoc, parentIsOption);
   }
 
   
@@ -2462,7 +2537,7 @@ bool LiftLowerBuilder::emitPayloadToJSValue(const ComponentType& caseType,
   }
 
   
-  return emitToJSValue(caseType, ValueLoc::flat(caseLocals));
+  return emitToJSValue(caseType, ValueLoc::flat(caseLocals), parentIsOption);
 }
 
 

@@ -110,6 +110,9 @@ void* ComponentNewVariantJSObject(Instance* instance, void* kindRef,
                                   void* valueRef, int32_t hasValue);
 
 
+int32_t ComponentIsJSValueNullOrUndefined(Instance* instance, void* valueRef);
+
+
 
 
 
