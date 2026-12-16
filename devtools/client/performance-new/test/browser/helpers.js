@@ -163,7 +163,7 @@ async function makeSureProfilerPopupIsEnabled() {
     ProfilerMenuButton.addToNavbar();
 
     await waitUntil(
-      () => gBrowser.ownerDocument.getElementById("profiler-button"),
+      () => document.getElementById("profiler-button"),
       "> Waiting until the profiler button is added to the browser."
     );
 
@@ -233,7 +233,7 @@ async function _toggleOpenProfilerPopup(window) {
   const popupShown = waitForProfilerPopupEvent(window, "popupshown");
 
   info("> Trigger a click on the profiler button dropmarker.");
-  await EventUtils.synthesizeMouseAtCenter(profilerDropmarker, {}, window);
+  EventUtils.synthesizeMouseAtCenter(profilerDropmarker, {}, window);
 
   if (profilerDropmarker.getAttribute("open") !== "true") {
     throw new Error(
@@ -727,7 +727,7 @@ async function getActiveButtonFromText(document, text) {
 async function waitForProfilerMenuButton() {
   info("Checking if the profiler menu button is enabled.");
   await waitUntil(
-    () => gBrowser.ownerDocument.getElementById("profiler-button"),
+    () => document.getElementById("profiler-button"),
     "> Waiting until the profiler button is added to the browser."
   );
 }
