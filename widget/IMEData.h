@@ -1001,10 +1001,6 @@ struct IMENotification final {
       
       return mAddedEndOffset;
     }
-
-#ifdef DEBUG
-    void Test();
-#endif  
   };
 
   
