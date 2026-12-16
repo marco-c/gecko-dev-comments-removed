@@ -1780,7 +1780,7 @@ void IMEContentObserver::TryToFlushPendingNotifications(bool aAllowAsync) {
            "IMENotificationSender forcibly",
            this));
   RefPtr<IMENotificationSender> queuedSender = mQueuedSender;
-  queuedSender->Run();
+  queuedSender->RunSync();
 }
 
 
@@ -1895,6 +1895,12 @@ bool IMEContentObserver::AChangeEvent::IsSafeToNotifyIME(
 
 void IMEContentObserver::IMENotificationSender::Dispatch(
     nsIDocShell* aDocShell) {
+  
+  MOZ_ASSERT(!mIsEnqueued);
+  if (mIsEnqueued) [[unlikely]] {
+    return;
+  }
+  mIsEnqueued = true;
   if (XRE_IsContentProcess() && aDocShell) {
     if (RefPtr<nsPresContext> presContext = aDocShell->GetPresContext()) {
       if (nsRefreshDriver* refreshDriver = presContext->RefreshDriver()) {
@@ -1937,13 +1943,18 @@ auto IMEContentObserver::IMENotificationSender::ComputeContentChangeEventTypes(
   return types;
 }
 
-NS_IMETHODIMP
-IMEContentObserver::IMENotificationSender::Run() {
+nsresult IMEContentObserver::IMENotificationSender::RunInternal(
+    bool aCalledAsync) {
+  if (aCalledAsync) {
+    MOZ_ASSERT(mIsEnqueued);
+    mIsEnqueued = false;
+  }
+
   if (NS_WARN_IF(mIsRunning)) {
-    MOZ_LOG(
-        sIMECOLog, LogLevel::Error,
-        ("0x%p IMENotificationSender::Run(), FAILED, due to called recursively",
-         this));
+    MOZ_LOG_FMT(sIMECOLog, LogLevel::Error,
+                "{} IMENotificationSender::RunInternal(aCalledAsync={}), "
+                "FAILED, due to called recursively",
+                static_cast<void*>(this), aCalledAsync);
     return NS_OK;
   }
 
@@ -1952,20 +1963,59 @@ IMEContentObserver::IMENotificationSender::Run() {
     return NS_OK;
   }
 
-  AutoRestore<bool> running(mIsRunning);
-  mIsRunning = true;
-
   
   if (observer->mQueuedSender != this) {
     return NS_OK;
   }
+
+  mIsRunning = true;
+  const auto ensureCleanedUp = MakeScopeExit([&]() {
+    mIsRunning = false;
+    if (!observer->HasPendingNotifications()) [[likely]] {
+      if (observer->mQueuedSender == this) [[likely]] {
+        observer->mQueuedSender = nullptr;
+      }
+      return;
+    }
+    if (observer->GetState() == eState_StoppedObserving) {
+      MOZ_LOG_FMT(
+          sIMECOLog, LogLevel::Debug,
+          "{} IMENotificationSender::RunInternal(aCalledAsync={}), waiting "
+          "IMENotificationSender to be reinitialized",
+          static_cast<void*>(this), aCalledAsync);
+      if (observer->mQueuedSender == this) [[likely]] {
+        observer->mQueuedSender = nullptr;
+      }
+      return;
+    }
+    MOZ_LOG_FMT(sIMECOLog, LogLevel::Debug,
+                "{} IMENotificationSender::RunInternal(aCalledAsync={}), "
+                "retrying to send notifications with {} "
+                "IMENotificationSender later, aObserver={{ mQueuedSender={}, "
+                "mNeedsToNotifyIMEOfTextChange={}, "
+                "mNeedsToNotifyIMEOfSelectionChange={}, "
+                "mTicksUntilNotifyIMEOfLayoutChange={}, "
+                "mNeedsToNotifyIMEOfCompositionEventHandled={} }}",
+                static_cast<void*>(this), aCalledAsync,
+                observer->mQueuedSender == this ? "this" : "another",
+                static_cast<void*>(observer->mQueuedSender),
+                observer->mNeedsToNotifyIMEOfTextChange,
+                observer->mNeedsToNotifyIMEOfSelectionChange,
+                observer->mTicksUntilNotifyIMEOfLayoutChange,
+                observer->mNeedsToNotifyIMEOfCompositionEventHandled);
+    if (observer->mQueuedSender != this) [[unlikely]] {
+      observer->mQueuedSender = new IMENotificationSender(observer);
+    }
+    if (!observer->mQueuedSender->mIsEnqueued) {
+      observer->mQueuedSender->Dispatch(observer->mDocShell);
+    }
+  });
 
   
   
 
   if (observer->mNeedsToNotifyIMEOfFocusSet) {
     SendFocusSet(*observer);
-    MOZ_ASSERT(observer->mQueuedSender != this);
     return NS_OK;
   }
 
@@ -1983,10 +2033,6 @@ IMEContentObserver::IMENotificationSender::Run() {
   if (!allowToNotifyIMEOfPositionChange &&
       observer->HasPendingLayoutChangeNotification()) {
     observer->mTicksUntilNotifyIMEOfLayoutChange--;
-    if (observer->mQueuedSender != this) {
-      observer->mQueuedSender = new IMENotificationSender(observer);
-    }
-    observer->mQueuedSender->Dispatch(observer->mDocShell);
     return NS_OK;
   }
 
@@ -2001,36 +2047,12 @@ IMEContentObserver::IMENotificationSender::Run() {
     }
   }
 
-  observer->mQueuedSender = nullptr;
-
-  
-  if (observer->HasPendingNotifications()) {
-    if (observer->GetState() == eState_StoppedObserving) {
-      MOZ_LOG(sIMECOLog, LogLevel::Debug,
-              ("0x%p IMENotificationSender::Run(), waiting "
-               "IMENotificationSender to be reinitialized",
-               this));
-    } else {
-      MOZ_LOG(sIMECOLog, LogLevel::Debug,
-              ("0x%p IMENotificationSender::Run(), posting "
-               "IMENotificationSender to current thread",
-               this));
-      observer->mQueuedSender = new IMENotificationSender(observer);
-      observer->mQueuedSender->Dispatch(observer->mDocShell);
-    }
-  }
   return NS_OK;
 }
 
 void IMEContentObserver::IMENotificationSender::SendFocusSet(
     IMEContentObserver& aObserver) {
   MOZ_ASSERT(aObserver.mNeedsToNotifyIMEOfFocusSet);
-
-  const auto ensureForgetUs = MakeScopeExit([&]() {
-    if (aObserver.mQueuedSender == this) {
-      aObserver.mQueuedSender = nullptr;
-    }
-  });
 
   if (!CanNotifyIME(aObserver, eChangeEventType_Focus)) [[unlikely]] {
     
@@ -2054,14 +2076,6 @@ void IMEContentObserver::IMENotificationSender::SendFocusSet(
     
     
     
-    MOZ_LOG_FMT(sIMECOLog, LogLevel::Debug,
-                "{} IMENotificationSender::SendFocusSet(), posting "
-                "IMENotificationSender to current thread, aObserver={{ "
-                "mNeedsToNotifyIMEOfFocusSet={} }}",
-                static_cast<void*>(this),
-                aObserver.mNeedsToNotifyIMEOfFocusSet);
-    aObserver.mQueuedSender = MakeRefPtr<IMENotificationSender>(&aObserver);
-    aObserver.mQueuedSender->Dispatch(aObserver.mDocShell);
     return;
   }
 
@@ -2091,11 +2105,6 @@ void IMEContentObserver::IMENotificationSender::SendFocusSet(
                 aObserver.mNeedsToNotifyIMEOfSelectionChange,
                 aObserver.mTicksUntilNotifyIMEOfLayoutChange,
                 aObserver.mNeedsToNotifyIMEOfCompositionEventHandled);
-    if (aObserver.HasPendingNotifications()) [[unlikely]] {
-      MOZ_ASSERT_IF(aObserver.mQueuedSender, aObserver.mQueuedSender == this);
-      aObserver.mQueuedSender = MakeRefPtr<IMENotificationSender>(&aObserver);
-      aObserver.mQueuedSender->Dispatch(aObserver.mDocShell);
-    }
     return;
   }
 
@@ -2132,16 +2141,6 @@ void IMEContentObserver::IMENotificationSender::SendFocusSet(
       aObserver.mNeedsToNotifyIMEOfSelectionChange,
       aObserver.mTicksUntilNotifyIMEOfLayoutChange,
       aObserver.mNeedsToNotifyIMEOfCompositionEventHandled);
-
-  if (aObserver.mQueuedSender == this) {
-    aObserver.mQueuedSender = nullptr;
-  }
-
-  
-  
-  if (aObserver.HasPendingNotifications()) {
-    aObserver.FlushMergeableNotifications();
-  }
 }
 
 void IMEContentObserver::IMENotificationSender::MaybeSendContentChange(
@@ -2175,11 +2174,11 @@ void IMEContentObserver::IMENotificationSender::MaybeSendContentChange(
   if (!IsSafeToNotifyIME(aObserver, changeEventType)) [[unlikely]] {
     MOZ_LOG_FMT(sIMECOLog, LogLevel::Warning,
                 "{}   IMENotificationSender::MaybeSendContentChange(), "
-                "Warning, does not send notification due to unsafe, retrying "
-                "to send NOTIFY_IME_OF_CONTENT_CHANGE...",
+                "Warning, does not send notification due to unsafe",
                 static_cast<void*>(this));
-    aObserver.mQueuedSender = MakeRefPtr<IMENotificationSender>(&aObserver);
-    aObserver.mQueuedSender->Dispatch(aObserver.mDocShell);
+    
+    
+    
     return;
   }
 
@@ -2330,8 +2329,9 @@ void IMEContentObserver::IMENotificationSender::SendCompositionEventHandled(
         "Warning, does not send notification due to unsafe, retrying to "
         "send NOTIFY_IME_OF_COMPOSITION_EVENT_HANDLED...",
         static_cast<void*>(this));
-    aObserver.mQueuedSender = MakeRefPtr<IMENotificationSender>(&aObserver);
-    aObserver.mQueuedSender->Dispatch(aObserver.mDocShell);
+    
+    
+    
     return;
   }
 
