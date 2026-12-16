@@ -226,6 +226,8 @@ class EventStateManager : public nsSupportsWeakReference, public nsIObserver {
 
   static LazyLogModule& MouseCursorUpdateLogRef();
 
+  static bool IsOutsideDragThreshold(const LayoutDeviceIntPoint& aDistance);
+
   
 
 

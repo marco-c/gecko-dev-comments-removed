@@ -3867,8 +3867,16 @@ void nsGenericHTMLElement::FocusPreviousElementAfterHidingPopover() {
   
   
   nsIContent* currentFocus = OwnerDoc()->GetUnretargetedFocusedContent();
-  if (currentFocus &&
-      currentFocus->IsShadowIncludingInclusiveDescendantOf(this)) {
+  if (!currentFocus) {
+    return;
+  }
+  
+  
+  
+  if (currentFocus->IsShadowIncludingInclusiveDescendantOf(
+          GetPseudoElementType() == PseudoStyleType::Picker
+              ? GetContainingShadowHost()
+              : this)) {
     FocusOptions options;
     options.mPreventScroll = true;
     control->Focus(options, CallerType::NonSystem, IgnoreErrors());
