@@ -4,7 +4,7 @@
 
 
 
-#include <dwrite.h>
+#include <dwrite_3.h>
 #include <shlobj.h>
 #include <windows.h>
 
@@ -41,6 +41,22 @@ static void RebuildFromSystemFonts() {
   RefPtr<IDWriteFontCollection> systemFonts = Factory::GetDWriteSystemFonts();
   ASSERT_TRUE(systemFonts);
   FontPathSet::RebuildFrom(systemFonts);
+}
+
+
+static RefPtr<IDWriteFontCollection> CreateSystemFontCollection() {
+  RefPtr<IDWriteFactory3> factory;
+  RefPtr<IDWriteFontSet> fontSet;
+  RefPtr<IDWriteFontCollection1> collection;
+  if (!Factory::EnsureDWriteFactory() ||
+      FAILED(Factory::GetDWriteFactory()->QueryInterface(
+          __uuidof(IDWriteFactory3), getter_AddRefs(factory))) ||
+      FAILED(factory->GetSystemFontSet(getter_AddRefs(fontSet))) ||
+      FAILED(factory->CreateFontCollectionFromFontSet(
+          fontSet, getter_AddRefs(collection)))) {
+    return nullptr;
+  }
+  return collection;
 }
 
 TEST(FontPathSet, ContainsSystemFont)
@@ -83,8 +99,14 @@ TEST(FontPathSet, RecordsBuildTelemetry)
       FontPathSet::Contains(GetSystemFontPath(u"notafont.ttf"_ns), MaxWait()));
   nsCString empty;
   ASSERT_EQ(NS_OK, glean::impl::fog_test_reset(&empty, &empty));
-  RebuildFromSystemFonts();
+  RefPtr<IDWriteFontCollection> collection = CreateSystemFontCollection();
+  ASSERT_TRUE(collection);
+  FontPathSet::RebuildFrom(collection);
   
+  ASSERT_FALSE(
+      FontPathSet::Contains(GetSystemFontPath(u"notafont.ttf"_ns), MaxWait()));
+  
+  FontPathSet::RebuildFrom(collection);
   ASSERT_FALSE(
       FontPathSet::Contains(GetSystemFontPath(u"notafont.ttf"_ns), MaxWait()));
 

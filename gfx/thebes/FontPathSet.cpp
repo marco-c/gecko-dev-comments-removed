@@ -29,6 +29,9 @@ static StaticRefPtr<nsISerialEventTarget> sTaskQueue MOZ_GUARDED_BY(sMonitor);
 static StaticRefPtr<IDWriteFontCollection> sPendingCollection
     MOZ_GUARDED_BY(sMonitor);
 
+static StaticRefPtr<IDWriteFontCollection> sLatestCollection
+    MOZ_GUARDED_BY(sMonitor);
+
 static Atomic<bool, Relaxed> sEnabled;
 
 static bool CollectFontPaths(IDWriteFontCollection* aCollection,
@@ -153,6 +156,7 @@ void FontPathSet::Enable() {
         sCurrent = nullptr;
         sTaskQueue = nullptr;
         sPendingCollection = nullptr;
+        sLatestCollection = nullptr;
         lock.NotifyAll();
       },
       ShutdownPhase::XPCOMWillShutdown);
@@ -177,7 +181,7 @@ void FontPathSet::RebuildFrom(IDWriteFontCollection* aCollection) {
   }
 
   StaticMonitorAutoLock lock(sMonitor);
-  if (!sTaskQueue) {
+  if (!sTaskQueue || aCollection == sLatestCollection) {
     return;
   }
 
@@ -191,6 +195,7 @@ void FontPathSet::RebuildFrom(IDWriteFontCollection* aCollection) {
     return;
   }
 
+  sLatestCollection = aCollection;
   sCurrent->mIsLatest = false;
 }
 

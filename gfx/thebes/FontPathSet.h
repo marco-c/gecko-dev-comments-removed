@@ -1,0 +1,86 @@
+
+
+
+
+
+
+#ifndef GFX_THEBES_FONTPATHSET_H_
+#define GFX_THEBES_FONTPATHSET_H_
+
+#include "mozilla/AlreadyAddRefed.h"
+#include "mozilla/TimeStamp.h"
+#include "nsISupportsImpl.h"
+#include "nsString.h"
+#include "nsTHashSet.h"
+
+struct IDWriteFontCollection;
+
+namespace mozilla::gfx {
+
+
+
+
+
+
+
+class FontPathSet final {
+ public:
+  NS_INLINE_DECL_THREADSAFE_REFCOUNTING(FontPathSet)
+
+  
+
+
+
+
+
+  static void Enable();
+
+  
+
+
+  static bool IsEnabled();
+
+  
+
+
+
+
+  static void RebuildFrom(IDWriteFontCollection* aCollection);
+
+  
+
+
+
+
+
+
+
+  static bool Contains(const nsAString& aPath,
+                       TimeDuration aMaxWait = TimeDuration());
+
+ private:
+  static void Build();
+
+  static already_AddRefed<FontPathSet> GetCurrent();
+
+  
+
+
+
+
+  static already_AddRefed<FontPathSet> GetNewerThan(const FontPathSet* aOld,
+                                                    TimeStamp aDeadline);
+
+  explicit FontPathSet(nsTHashSet<nsString>&& aPaths)
+      : mPaths(std::move(aPaths)) {}
+  ~FontPathSet() = default;
+
+  const nsTHashSet<nsString> mPaths;
+  
+  
+  bool mIsLatest = true;
+};
+
+}  
+
+#endif  
