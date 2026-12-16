@@ -59,7 +59,9 @@ class nsAHttpTransaction : public nsSupportsWeakReference {
   NS_INLINE_DECL_STATIC_IID(NS_AHTTPTRANSACTION_IID)
 
   
-  virtual void SetConnection(nsAHttpConnection*) = 0;
+  
+  virtual void SetConnection(nsAHttpConnection*,
+                             const char* aCaller = __builtin_FUNCTION()) = 0;
 
   
   
@@ -270,7 +272,8 @@ class nsAHttpTransaction : public nsSupportsWeakReference {
 };
 
 #define NS_DECL_NSAHTTPTRANSACTION                                             \
-  void SetConnection(nsAHttpConnection*) override;                             \
+  void SetConnection(nsAHttpConnection*,                                       \
+                     const char* aCaller = __builtin_FUNCTION()) override;     \
   nsAHttpConnection* Connection() override;                                    \
   void GetSecurityCallbacks(nsIInterfaceRequestor**) override;                 \
   void OnTransportStatus(nsITransport* transport, nsresult status,             \
