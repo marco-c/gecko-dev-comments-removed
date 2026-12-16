@@ -995,8 +995,6 @@ class AutofillRecords {
 
     await this._stripComputedFields(newRecord);
 
-    this._data[index] = newRecord;
-
     if (keepSyncMetadata) {
       // It's safe to move the Sync metadata from the old record to the new
       // record, since we always clone records when we return them, and we
@@ -1032,6 +1030,7 @@ class AutofillRecords {
     }
 
     await this.computeFields(newRecord);
+    this._data[index] = newRecord;
   }
 
   /**
@@ -1134,14 +1133,14 @@ class AutofillRecords {
           keepSyncMetadata: true,
         });
       } else {
-        // Merge conflict. Fork the local record, then replace the original
-        // with the merged record.
-        let forkedLocalRecord =
-          await this._forkLocalRecord(strippedLocalRecord);
-        forkedGUID = forkedLocalRecord.guid;
+        // Merge conflict. Replace the local record with the remote record,
+        // then fork the original local record.
         await this._replaceRecordAt(localIndex, remoteRecord, {
           keepSyncMetadata: false,
         });
+        let forkedLocalRecord =
+          await this._forkLocalRecord(strippedLocalRecord);
+        forkedGUID = forkedLocalRecord.guid;
       }
     }
 
@@ -1894,6 +1893,29 @@ export class CreditCardsBase extends AutofillRecords {
       return Promise.resolve(null);
     }
     return lazy.OSKeyStore.decrypt(ciphertext, trigger, reauth);
+  }
+
+  /**
+   * The cleartext of several fields of a stored record.
+   *
+   * A field this store does not keep encrypted, such as cc-csc, which it does
+   * not support, is always null.
+   *
+   * @param {object} record A record this store handed out.
+   * @param {Array<string>} fields The fields to read, from
+   *   CreditCardRecord.SECRET_FIELDS.
+   * @param {object} [options] As for decryptField.
+   * @returns {Promise<object>} Each field's cleartext, or null if the record
+   *   holds none.
+   */
+  async decryptFields(record, fields, options) {
+    const cleartext = {};
+    for (const field of fields) {
+      cleartext[field] = lazy.CreditCardRecord.hasCiphertextField(field)
+        ? await this.decryptField(record, field, options)
+        : null;
+    }
+    return cleartext;
   }
 
   async _stripComputedFields(creditCard) {
