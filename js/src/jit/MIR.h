@@ -8627,39 +8627,6 @@ class MResumePoint final : public MNode
 #endif
 };
 
-class MHasClass : public MUnaryInstruction, public SingleObjectPolicy::Data {
-  const JSClass* class_;
-
-  MHasClass(MDefinition* object, const JSClass* clasp)
-      : MUnaryInstruction(classOpcode, object), class_(clasp) {
-    MOZ_ASSERT(object->type() == MIRType::Object);
-    setResultType(MIRType::Boolean);
-    setMovable();
-  }
-
- public:
-  INSTRUCTION_HEADER(HasClass)
-  TRIVIAL_NEW_WRAPPERS
-  NAMED_OPERANDS((0, object))
-
-  const JSClass* getClass() const { return class_; }
-
-  MDefinition* foldsTo(TempAllocator& alloc) override;
-  AliasSet getAliasSet() const override {
-    
-    return AliasSet::Load(AliasSet::ObjectFields);
-  }
-  bool congruentTo(const MDefinition* ins) const override {
-    if (!ins->isHasClass()) {
-      return false;
-    }
-    if (getClass() != ins->toHasClass()->getClass()) {
-      return false;
-    }
-    return congruentIfOperandsEqual(ins);
-  }
-};
-
 class MGuardToClass : public MUnaryInstruction,
                       public SingleObjectPolicy::Data {
   const JSClass* class_;
@@ -8697,38 +8664,6 @@ class MGuardToClass : public MUnaryInstruction,
       return false;
     }
     if (getClass() != ins->toGuardToClass()->getClass()) {
-      return false;
-    }
-    return congruentIfOperandsEqual(ins);
-  }
-};
-
-class MGuardToFunction : public MUnaryInstruction,
-                         public SingleObjectPolicy::Data {
-  explicit MGuardToFunction(MDefinition* object)
-      : MUnaryInstruction(classOpcode, object) {
-    MOZ_ASSERT(object->type() == MIRType::Object);
-    setResultType(MIRType::Object);
-    setMovable();
-
-    
-    
-    setGuard();
-  }
-
- public:
-  INSTRUCTION_HEADER(GuardToFunction)
-  TRIVIAL_NEW_WRAPPERS
-  NAMED_OPERANDS((0, object))
-
-  MDefinition* foldsTo(TempAllocator& alloc) override;
-  AliasSet getAliasSet() const override {
-    
-    
-    return AliasSet::None();
-  }
-  bool congruentTo(const MDefinition* ins) const override {
-    if (!ins->isGuardToFunction()) {
       return false;
     }
     return congruentIfOperandsEqual(ins);
