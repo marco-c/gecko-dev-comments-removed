@@ -10,9 +10,10 @@ use crate::{
 };
 
 use std::{
-    cell::RefCell,
-    ffi::{CStr, CString, OsString},
-    os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle},
+    ffi::{CStr, CString, OsStr, OsString},
+    os::windows::io::{
+        AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle, RawHandle,
+    },
     ptr::null_mut,
     rc::Rc,
     str::FromStr,
@@ -33,7 +34,7 @@ pub struct IPCListener {
     
     server_addr: CString,
     
-    handle: RefCell<Rc<OwnedHandle>>,
+    handle: Rc<OwnedHandle>,
     
     overlapped: Option<OverlappedOperation>,
 }
@@ -45,13 +46,13 @@ impl IPCListener {
 
         Ok(IPCListener {
             server_addr,
-            handle: RefCell::new(Rc::new(pipe)),
+            handle: Rc::new(pipe),
             overlapped: None,
         })
     }
 
     pub(crate) fn as_raw(&self) -> HANDLE {
-        self.handle.borrow().as_raw_handle() as HANDLE
+        self.handle.as_raw_handle() as HANDLE
     }
 
     pub(crate) fn address(&self) -> &CStr {
@@ -59,7 +60,7 @@ impl IPCListener {
     }
 
     pub(crate) fn sched_listen(&self) -> Result<OverlappedOperation, IPCListenerError> {
-        OverlappedOperation::listen(&self.handle.borrow()).map_err(IPCListenerError::ListenError)
+        OverlappedOperation::listen(&self.handle).map_err(IPCListenerError::ListenError)
     }
 
     pub(crate) fn listen(&mut self) -> Result<(), IPCListenerError> {
@@ -76,10 +77,10 @@ impl IPCListener {
         self.replace_pipe()
     }
 
-    pub(crate) fn replace_pipe(&self) -> Result<IPCConnector, IPCListenerError> {
+    pub(crate) fn replace_pipe(&mut self) -> Result<IPCConnector, IPCListenerError> {
         let new_pipe = create_named_pipe(&self.server_addr,  false)
             .map_err(IPCListenerError::AcceptError)?;
-        let connected_pipe = self.handle.replace(Rc::new(new_pipe));
+        let connected_pipe = std::mem::replace(&mut self.handle, Rc::new(new_pipe));
 
         
         
@@ -92,18 +93,18 @@ impl IPCListener {
     
     
     pub fn serialize(&self) -> Result<OsString, IPCListenerError> {
-        let raw_handle = self.handle.borrow().as_raw_handle() as usize;
+        let raw_handle = self.handle.as_raw_handle() as usize;
         OsString::from_str(raw_handle.to_string().as_ref())
             .map_err(|_e| IPCListenerError::Serialize(PlatformError::InvalidString))
     }
 
     
     
-    pub fn deserialize(string: &CStr, pid: Pid) -> Result<IPCListener, IPCListenerError> {
+    pub fn deserialize(string: &OsStr, pid: Pid) -> Result<IPCListener, IPCListenerError> {
         let server_addr = server_addr(pid);
         let string = string
             .to_str()
-            .map_err(|_e| IPCError::Deserialize(PlatformError::InvalidString))?;
+            .ok_or(IPCError::Deserialize(PlatformError::InvalidString))?;
         let handle = usize::from_str(string)
             .map_err(|_e| IPCError::Deserialize(PlatformError::ParseHandle))?;
         
@@ -111,9 +112,15 @@ impl IPCListener {
 
         Ok(IPCListener {
             server_addr,
-            handle: RefCell::new(Rc::new(handle)),
+            handle: Rc::new(handle),
             overlapped: None,
         })
+    }
+}
+
+impl AsHandle for IPCListener {
+    fn as_handle<'a>(&'a self) -> BorrowedHandle<'a> {
+        self.handle.as_handle()
     }
 }
 

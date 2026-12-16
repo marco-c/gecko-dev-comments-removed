@@ -4,7 +4,7 @@
 
 use crate::{AsRawProcessHandle, AsRawThreadHandle, FromRawThreadHandle, Pid, IO_TIMEOUT};
 use std::{
-    ffi::{CStr, CString, OsString},
+    ffi::{CString, OsStr, OsString},
     mem::{zeroed, MaybeUninit},
     os::windows::io::{
         AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle, RawHandle,
@@ -45,8 +45,8 @@ impl ProcessHandle {
     }
 
     
-    pub fn deserialize(string: &CStr) -> Result<ProcessHandle, PlatformError> {
-        let string = string.to_str().map_err(|_e| PlatformError::ParseHandle)?;
+    pub fn deserialize(string: &OsStr) -> Result<ProcessHandle, PlatformError> {
+        let string = string.to_str().ok_or(PlatformError::ParseHandle)?;
         let handle = usize::from_str(string).map_err(|_e| PlatformError::ParseHandle)?;
 
         Ok(ProcessHandle(unsafe {
@@ -85,6 +85,12 @@ impl ProcessHandle {
 impl AsRawProcessHandle for ProcessHandle {
     fn as_raw_handle(&self) -> RawProcessHandle {
         self.0.as_raw_handle() as HANDLE
+    }
+}
+
+impl AsHandle for ProcessHandle {
+    fn as_handle(&self) -> BorrowedHandle<'_> {
+        self.0.as_handle()
     }
 }
 
@@ -154,7 +160,7 @@ pub enum PlatformError {
     WaitNamedPipeFailed(WIN32_ERROR),
 }
 
-pub(crate) fn get_last_error() -> WIN32_ERROR {
+pub fn get_last_error() -> WIN32_ERROR {
     
     unsafe { GetLastError() }
 }

@@ -14,9 +14,9 @@ use crate::{
 
 use bytes::{BufMut, BytesMut};
 use std::{
-    ffi::{CStr, OsString},
+    ffi::{CStr, OsStr, OsString},
     os::windows::io::{
-        AsHandle, AsRawHandle, FromRawHandle, IntoRawHandle, OwnedHandle, RawHandle,
+        AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, IntoRawHandle, OwnedHandle, RawHandle,
     },
     ptr::null_mut,
     rc::Rc,
@@ -219,10 +219,10 @@ impl IPCConnector {
     }
 
     
-    pub fn deserialize(string: &CStr) -> Result<IPCConnector, IPCError> {
+    pub fn deserialize(string: &OsStr) -> Result<IPCConnector, IPCError> {
         let string = string
             .to_str()
-            .map_err(|_e| IPCError::Deserialize(PlatformError::ParseHandle))?;
+            .ok_or(IPCError::Deserialize(PlatformError::ParseHandle))?;
         let handle = usize::from_str(string)
             .map_err(|_e| IPCError::Deserialize(PlatformError::ParseHandle))?;
 
@@ -386,6 +386,12 @@ impl IPCConnector {
 
         
         Ok(unsafe { OwnedHandle::from_raw_handle(dst_handle) })
+    }
+}
+
+impl AsHandle for IPCConnector {
+    fn as_handle(&self) -> BorrowedHandle<'_> {
+        (*self.handle).as_handle()
     }
 }
 
