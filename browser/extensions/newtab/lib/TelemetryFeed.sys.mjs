@@ -687,6 +687,7 @@ export class TelemetryFeed {
      */
     const appLocale =
       // @ts-expect-error
+      // eslint-disable-next-line mozilla/valid-services-property
       Services.locale.appLocale ?? Services.locale.appLocaleAsBCP47;
     Glean.newtab.locale.set(appLocale);
   }
@@ -3185,12 +3186,6 @@ export class TelemetryFeed {
         Glean.topsites.changeDisplay.record({
           newtab_visit_id: session.session_id,
           rows: action.data.value,
-        });
-        break;
-      case "weather.display":
-        Glean.newtab.weatherChangeDisplay.record({
-          newtab_visit_id: session.session_id,
-          weather_display_mode: action.data.value,
         });
         break;
       case "widgets.lists.enabled":
