@@ -5060,12 +5060,16 @@ bool nsDisplayOpacity::CanApplyOpacity(WebRenderLayerManager* aManager,
 }
 
 
-
-static const size_t kOpacityMaxChildCount = 3;
-
-
-
-static const size_t kOpacityMaxListSize = kOpacityMaxChildCount * 2;
+bool nsDisplayOpacity::RectsAreDisjoint(Span<const nsRect> aRects) {
+  for (size_t i = 0; i < aRects.Length(); i++) {
+    for (size_t j = i + 1; j < aRects.Length(); j++) {
+      if (aRects[i].Intersects(aRects[j])) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
 
 
 
@@ -5085,7 +5089,7 @@ static bool CollectItemsWithOpacity(WebRenderLayerManager* aManager,
                                     nsDisplayListBuilder* aBuilder,
                                     nsDisplayList* aList,
                                     nsTArray<nsPaintedDisplayItem*>& aArray) {
-  if (aList->Length() > kOpacityMaxListSize) {
+  if (aList->Length() > nsDisplayOpacity::kOpacityMaxListSize) {
     
     
     return false;
@@ -5110,7 +5114,7 @@ static bool CollectItemsWithOpacity(WebRenderLayerManager* aManager,
       continue;
     }
 
-    if (aArray.Length() == kOpacityMaxChildCount) {
+    if (aArray.Length() == nsDisplayOpacity::kOpacityMaxChildCount) {
       return false;
     }
 
@@ -5139,26 +5143,14 @@ bool nsDisplayOpacity::CanApplyToChildren(WebRenderLayerManager* aManager,
     return false;
   }
 
-  struct {
-    nsPaintedDisplayItem* item{};
-    nsRect bounds;
-  } children[kOpacityMaxChildCount];
-
-  bool snap;
-  size_t childCount = 0;
+  AutoTArray<nsRect, kOpacityMaxChildCount> bounds;
   for (nsPaintedDisplayItem* item : items) {
-    children[childCount].item = item;
-    children[childCount].bounds = item->GetBounds(aBuilder, &snap);
-    childCount++;
+    bool snap;
+    bounds.AppendElement(item->GetBounds(aBuilder, &snap));
   }
-
-  for (size_t i = 0; i < childCount; i++) {
-    for (size_t j = i + 1; j < childCount; j++) {
-      if (children[i].bounds.Intersects(children[j].bounds)) {
-        mChildOpacityState = ChildOpacityState::Deferred;
-        return false;
-      }
-    }
+  if (!RectsAreDisjoint(bounds)) {
+    mChildOpacityState = ChildOpacityState::Deferred;
+    return false;
   }
 
   mChildOpacityState = ChildOpacityState::Applied;
@@ -5192,8 +5184,7 @@ bool nsDisplayOpacity::ApplyToMask() {
 bool nsDisplayOpacity::CanApplyOpacityToChildren(
     WebRenderLayerManager* aManager, nsDisplayListBuilder* aBuilder,
     float aInheritedOpacity) {
-  if (mFrame->GetPrevContinuation() || mFrame->GetNextContinuation() ||
-      mFrame->HasAnyStateBits(NS_FRAME_PART_OF_IBSPLIT)) {
+  if (IsSplitForOpacity(mFrame)) {
     
     
     return false;
@@ -6624,12 +6615,17 @@ Matrix4x4 nsDisplayTransform::GetResultingTransformMatrixInternal(
 }
 
 bool nsDisplayOpacity::CanUseAsyncAnimations() {
-  if (ActiveLayerTracker::IsOpacityAnimated(mFrame)) {
+  return CanUseAsyncAnimations(mFrame);
+}
+
+
+bool nsDisplayOpacity::CanUseAsyncAnimations(nsIFrame* aFrame) {
+  if (ActiveLayerTracker::IsOpacityAnimated(aFrame)) {
     return true;
   }
 
   EffectCompositor::SetPerformanceWarning(
-      mFrame, nsCSSPropertyIDSet::OpacityProperties(),
+      aFrame, nsCSSPropertyIDSet::OpacityProperties(),
       AnimationPerformanceWarning(
           AnimationPerformanceWarning::Type::OpacityFrameInactive));
   return false;
@@ -6668,22 +6664,30 @@ static bool ShouldUsePartialPrerender(const nsIFrame* aFrame) {
 auto nsDisplayTransform::ShouldPrerenderTransformedContent(
     nsDisplayListBuilder* aBuilder, nsIFrame* aFrame, nsRect* aDirtyRect)
     -> PrerenderInfo {
-  PrerenderInfo result;
-
   
   
   
   
   
   if (!aBuilder->IsPaintingToWindow() && !aBuilder->IsForGenerateGlyphMask()) {
-    return result;
+    return {};
   }
+  return ShouldPrerenderTransformedContent(
+      aFrame, aDirtyRect, aBuilder->RootReferenceFrame(),
+      aBuilder->GetPreserves3DAllowAsyncAnimation());
+}
+
+
+auto nsDisplayTransform::ShouldPrerenderTransformedContent(
+    nsIFrame* aFrame, nsRect* aDirtyRect, const nsIFrame* aRootReferenceFrame,
+    bool aPreserves3DAllowAsyncAnimation) -> PrerenderInfo {
+  PrerenderInfo result;
 
   
   
   if ((aFrame->Extend3DContext() ||
        aFrame->Combines3DTransformWithAncestors()) &&
-      !aBuilder->GetPreserves3DAllowAsyncAnimation()) {
+      !aPreserves3DAllowAsyncAnimation) {
     return result;
   }
 
@@ -6760,7 +6764,7 @@ auto nsDisplayTransform::ShouldPrerenderTransformedContent(
       StaticPrefs::layout_animation_prerender_absolute_limit_x();
   uint32_t absoluteLimitY =
       StaticPrefs::layout_animation_prerender_absolute_limit_y();
-  nsSize refSize = aBuilder->RootReferenceFrame()->GetSize();
+  nsSize refSize = aRootReferenceFrame->GetSize();
 
   float resolution = aFrame->PresShell()->GetCumulativeResolution();
   if (resolution < 1.0f) {

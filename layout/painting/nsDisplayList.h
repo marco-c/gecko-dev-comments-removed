@@ -4980,6 +4980,25 @@ class nsDisplayWrapper final : public nsDisplayWrapList {
 
 class nsDisplayOpacity final : public nsDisplayWrapList {
  public:
+  
+  
+  
+  static constexpr size_t kOpacityMaxChildCount = 3;
+  
+  
+  static constexpr size_t kOpacityMaxListSize = kOpacityMaxChildCount * 2;
+
+  
+  
+  static bool IsSplitForOpacity(const nsIFrame* aFrame) {
+    return aFrame->GetPrevContinuation() || aFrame->GetNextContinuation() ||
+           aFrame->HasAnyStateBits(NS_FRAME_PART_OF_IBSPLIT);
+  }
+
+  
+  
+  static bool RectsAreDisjoint(Span<const nsRect> aRects);
+
   nsDisplayOpacity(nsDisplayListBuilder* aBuilder, nsIFrame* aFrame,
                    nsDisplayList* aList,
                    const ActiveScrolledRoot* aActiveScrolledRoot,
@@ -5071,6 +5090,7 @@ class nsDisplayOpacity final : public nsDisplayWrapList {
 
   void WriteDebugInfo(std::stringstream& aStream) override;
   bool CanUseAsyncAnimations() override;
+  static bool CanUseAsyncAnimations(nsIFrame* aFrame);
   WebRenderCommandsResult CreateWebRenderCommands(
       wr::DisplayListBuilder& aBuilder, wr::IpcResourceUpdateQueue& aResources,
       const StackingContextHelper& aSc,
@@ -6444,6 +6464,10 @@ class nsDisplayTransform final : public nsPaintedDisplayItem {
 
   static PrerenderInfo ShouldPrerenderTransformedContent(
       nsDisplayListBuilder* aBuilder, nsIFrame* aFrame, nsRect* aDirtyRect);
+  
+  static PrerenderInfo ShouldPrerenderTransformedContent(
+      nsIFrame* aFrame, nsRect* aDirtyRect, const nsIFrame* aRootReferenceFrame,
+      bool aPreserves3DAllowAsyncAnimation);
 
   bool CanUseAsyncAnimations() override;
 
