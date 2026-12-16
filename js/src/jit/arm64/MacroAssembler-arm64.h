@@ -385,10 +385,38 @@ class MacroAssemblerCompat : public vixl::MacroAssembler {
 
   
   
-  void signReturnAddress() {}
+  
+  void signReturnAddress() {
+#ifdef JS_PAC_RET
+#  ifdef DEBUG
+    
+    
+    {
+      vixl::UseScratchRegisterScope temps(this);
+      const ARMRegister scratch = temps.AcquireX();
+      Label ok;
+      Mov(scratch, vixl::lr);
+      xpaclri();
+      Eor(scratch, scratch, vixl::lr);
+      Cbz(scratch, &ok);
+      crash();
+      bind(&ok);
+    }
+#  endif
+    syncStackPtr();
+    pacibsp();
+#endif
+  }
   
   
-  void authenticateReturnAddress() {}
+  
+  
+  void authenticateReturnAddress() {
+#ifdef JS_PAC_RET
+    syncStackPtr();
+    autibsp();
+#endif
+  }
 
   
   void assertStackPtrsSynced(uint32_t id) {
@@ -1480,7 +1508,12 @@ class MacroAssemblerCompat : public vixl::MacroAssembler {
   BufferOffset ret() {
     pop(lr);
     BufferOffset ret(currentOffset());
+#ifdef JS_PAC_RET
+    
+    vixl::MacroAssembler::Ret(vixl::lr);
+#else
     abiret();
+#endif
     return ret;
   }
 

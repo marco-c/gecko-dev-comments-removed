@@ -188,8 +188,44 @@ void MacroAssembler::stripReturnAddress() {
 
 void MacroAssembler::copyReturnAddress(const Address& src, const Address& dest,
                                        Register scratch) {
+#ifdef JS_PAC_RET
+  static_assert(ScratchReg.code() == Registers::x16);
+  static_assert(ScratchReg2.code() == Registers::x17);
+  
+  
+  
+  
+  MOZ_ASSERT(src.base != ScratchReg && src.base != ScratchReg2);
+  MOZ_ASSERT(dest.base != ScratchReg && dest.base != ScratchReg2);
+  vixl::UseScratchRegisterScope temps(this);
+  MOZ_ASSERT(temps.IsAvailable(ScratchReg64) &&
+             temps.IsAvailable(ScratchReg2_64));
+  temps.Exclude(ScratchReg64, ScratchReg2_64);
+  loadPtr(src, ScratchReg2);
+  computeEffectiveAddress(
+      Address(src.base, src.offset + int32_t(sizeof(void*))), ScratchReg);
+  autib1716();
+  
+  
+  
+  
+  Label authenticated;
+  movePtr(lr, ScratchReg);
+  movePtr(ScratchReg2, lr);
+  xpaclri();
+  cmpPtr(lr, ScratchReg2);
+  movePtr(ScratchReg, lr);
+  j(Assembler::Equal, &authenticated);
+  crash();
+  bind(&authenticated);
+  computeEffectiveAddress(
+      Address(dest.base, dest.offset + int32_t(sizeof(void*))), ScratchReg);
+  pacib1716();
+  storePtr(ScratchReg2, dest);
+#else
   loadPtr(src, scratch);
   storePtr(scratch, dest);
+#endif
 }
 
 
