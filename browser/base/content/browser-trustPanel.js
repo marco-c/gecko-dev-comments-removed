@@ -728,6 +728,11 @@ class TrustPanel {
     }
     
     
+    if (!targetURI && this.#getCumulativeTrackerCount() > 0) {
+      return;
+    }
+    
+    
     this.#recordCurrentPageLog(gBrowser.selectedBrowser);
     const isSameSite = this.#continuesSiteVisit(targetURI);
     
