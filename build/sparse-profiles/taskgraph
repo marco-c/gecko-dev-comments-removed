@@ -97,6 +97,7 @@ path:config/milestone.txt
 path:mobile/android/mach_commands.py
 path:gradle/
 path:mobile/android/config/
+path:mobile/android/gradle/plugins/nimbus-gradle-plugin/src/
 path:third_party/application-services/.buildconfig-android.yml
 glob:**/*.gradle
 glob:**/*.gradle.kts
@@ -133,6 +134,9 @@ path:tools/crashreporter/
 path:mfbt
 path:config/external/zlib
 path:build/moz.configure
+
+# for the clang-plugin toolchain task
+path:tools/rewriting/
 
 # for the browsertime toolchain task
 path:tools/browsertime/mach_commands.py
