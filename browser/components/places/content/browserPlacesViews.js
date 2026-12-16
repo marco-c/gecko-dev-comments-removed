@@ -1960,8 +1960,7 @@ class PlacesToolbar extends PlacesViewBase {
         return;
       }
 
-      
-      if (draggedElt.open) {
+      if (draggedElt.menupopup.state != "closed") {
         draggedElt.menupopup.hidePopup();
         draggedElt.open = false;
       }
