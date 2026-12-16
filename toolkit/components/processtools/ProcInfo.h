@@ -175,12 +175,11 @@ typedef MozPromise<mozilla::HashMap<base::ProcessId, ProcInfo>, nsresult, true>
 struct ProcInfoRequest {
   ProcInfoRequest(base::ProcessId aPid, ProcType aProcessType,
                   const nsACString& aOrigin, nsTArray<WindowInfo>&& aWindowInfo,
-                  nsTArray<UtilityInfo>&& aUtilityInfo, uint32_t aChildId = 0
+                  nsTArray<UtilityInfo>&& aUtilityInfo,
 #ifdef XP_MACOSX
-                  ,
-                  mach_port_t aChildTask = 0
+                  mach_port_t aChildTask,
 #endif  
-                  )
+                  uint32_t aChildId = 0)
       : pid(aPid),
         processType(aProcessType),
         origin(aOrigin),
@@ -192,6 +191,12 @@ struct ProcInfoRequest {
         childTask(aChildTask)
 #endif  
   {
+#ifdef XP_MACOSX
+    MOZ_ASSERT(aChildTask != MACH_PORT_NULL,
+               "ProcInfoRequest requires a valid task port on macOS - "
+               "pass GetChildTask() for children, mach_task_self() for the "
+               "current process.");
+#endif  
   }
   const base::ProcessId pid;
   const ProcType processType;

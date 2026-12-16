@@ -1966,7 +1966,12 @@ already_AddRefed<Promise> ChromeUtils::RequestProcInfo(GlobalObject& aGlobal,
        ProcType::Browser,
        ""_ns,
        nsTArray<WindowInfo>(),
-       nsTArray<UtilityInfo>());
+       nsTArray<UtilityInfo>()
+#ifdef XP_MACOSX
+          ,
+       mach_task_self()
+#endif  
+  );
 
   
   for (auto& geckoProcess : mozilla::ipc::GeckoChildProcessHost::GetAll()) {
@@ -1976,6 +1981,13 @@ already_AddRefed<Promise> ChromeUtils::RequestProcInfo(GlobalObject& aGlobal,
       
       continue;
     }
+#ifdef XP_MACOSX
+    
+    
+    if (geckoProcess->GetChildTask() == MACH_PORT_NULL) {
+      continue;
+    }
+#endif
     mozilla::ProcType type = mozilla::ProcType::Unknown;
 
     switch (geckoProcess->GetProcessType()) {
@@ -2026,13 +2038,13 @@ already_AddRefed<Promise> ChromeUtils::RequestProcInfo(GlobalObject& aGlobal,
          nsTArray<WindowInfo>(),  
                                                      
                                                      
-         std::move(utilityActors),
-         geckoProcess->GetChildID()
+         std::move(utilityActors)
 #ifdef XP_MACOSX
             ,
          geckoProcess->GetChildTask()
 #endif  
-    );
+            ,
+         geckoProcess->GetChildID());
   }
 
   
@@ -2052,6 +2064,13 @@ already_AddRefed<Promise> ChromeUtils::RequestProcInfo(GlobalObject& aGlobal,
       
       continue;
     }
+#ifdef XP_MACOSX
+    
+    
+    if (contentParent->Process()->GetChildTask() == MACH_PORT_NULL) {
+      continue;
+    }
+#endif
 
     
     
@@ -2130,13 +2149,13 @@ already_AddRefed<Promise> ChromeUtils::RequestProcInfo(GlobalObject& aGlobal,
          type,
          origin,
          std::move(windows),
-         nsTArray<UtilityInfo>(),
-         contentParent->ChildID()
+         nsTArray<UtilityInfo>()
 #ifdef XP_MACOSX
             ,
          contentParent->Process()->GetChildTask()
 #endif  
-    );
+            ,
+         contentParent->ChildID());
   }
 
   
