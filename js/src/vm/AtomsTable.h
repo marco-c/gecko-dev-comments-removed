@@ -11,7 +11,9 @@
 
 #include "gc/Barrier.h"
 #include "js/GCHashTable.h"
+#include "js/RootingAPI.h"
 #include "js/TypeDecls.h"
+#include "js/UniquePtr.h"
 #include "js/Vector.h"
 #include "vm/StringType.h"
 
@@ -121,13 +123,12 @@ class AtomSet : public JS::GCHashSet<WeakHeapPtr<JSAtom*>, AtomHasher,
 
 
 class FrozenAtomSet {
-  AtomSet* mSet;
+  UniquePtr<AtomSet> mSet;
 
  public:
   
-  explicit FrozenAtomSet(AtomSet* set) { mSet = set; }
-
-  ~FrozenAtomSet() { js_delete(mSet); }
+  explicit FrozenAtomSet(MutableHandle<UniquePtr<AtomSet>> set)
+      : mSet(std::move(set.get())) {}
 
   MOZ_ALWAYS_INLINE AtomSet::Ptr readonlyThreadsafeLookup(
       const AtomSet::Lookup& l) const;
