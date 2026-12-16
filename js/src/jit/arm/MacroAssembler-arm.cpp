@@ -337,15 +337,11 @@ void MacroAssemblerARM::ma_nop() { as_nop(); }
 BufferOffset MacroAssemblerARM::ma_movPatchable(Imm32 imm_, Register dest,
                                                 Assembler::Condition c) {
   int32_t imm = imm_.value;
-  if (ARMFlags::HasMOVWT()) {
-    AutoForbidPoolsAndNops afp(this,
-                                2);
-    BufferOffset offset = as_movw(dest, Imm16(imm & 0xffff), c);
-    as_movt(dest, Imm16(imm >> 16 & 0xffff), c);
-    return offset;
-  } else {
-    return as_Imm32Pool(dest, imm, c);
-  }
+  AutoForbidPoolsAndNops afp(this,
+                              2);
+  BufferOffset offset = as_movw(dest, Imm16(imm & 0xffff), c);
+  as_movt(dest, Imm16(imm >> 16 & 0xffff), c);
+  return offset;
 }
 
 BufferOffset MacroAssemblerARM::ma_movPatchable(ImmPtr imm, Register dest,
@@ -356,32 +352,22 @@ BufferOffset MacroAssemblerARM::ma_movPatchable(ImmPtr imm, Register dest,
 
 template <class Iter>
 void MacroAssemblerARM::ma_mov_patch(Imm32 imm32, Register dest,
-                                     Assembler::Condition c, RelocStyle rs,
-                                     Iter iter) {
+                                     Assembler::Condition c, Iter iter) {
   
   
   MOZ_ASSERT(iter.cur());
   MOZ_ASSERT(iter.cur() == iter.maybeSkipAutomaticInstructions());
 
   int32_t imm = imm32.value;
-  switch (rs) {
-    case L_MOVWT:
-      Assembler::as_movw_patch(dest, Imm16(imm & 0xffff), c, iter.cur());
-      Assembler::as_movt_patch(dest, Imm16(imm >> 16 & 0xffff), c, iter.next());
-      break;
-    case L_LDR:
-      Assembler::WritePoolEntry(iter.cur(), c, imm);
-      break;
-  }
+  Assembler::as_movw_patch(dest, Imm16(imm & 0xffff), c, iter.cur());
+  Assembler::as_movt_patch(dest, Imm16(imm >> 16 & 0xffff), c, iter.next());
 }
 
 template void MacroAssemblerARM::ma_mov_patch(Imm32 imm32, Register dest,
                                               Assembler::Condition c,
-                                              RelocStyle rs,
                                               InstructionIterator iter);
 template void MacroAssemblerARM::ma_mov_patch(Imm32 imm32, Register dest,
                                               Assembler::Condition c,
-                                              RelocStyle rs,
                                               BufferInstructionIterator iter);
 
 void MacroAssemblerARM::ma_mov(Register src, Register dest, SBit s,
@@ -408,19 +394,12 @@ void MacroAssemblerARM::ma_mov(Imm32 imm, Register dest,
   }
 
   
-  if (ARMFlags::HasMOVWT()) {
-    
-    
-    
-    as_movw(dest, Imm16(imm.value & 0xffff), c);
-    if (uint32_t(imm.value) >> 16) {
-      as_movt(dest, Imm16(uint32_t(imm.value) >> 16), c);
-    }
-    return;
-  }
-
   
-  as_Imm32Pool(dest, imm.value, c);
+  
+  as_movw(dest, Imm16(imm.value & 0xffff), c);
+  if (uint32_t(imm.value) >> 16) {
+    as_movt(dest, Imm16(uint32_t(imm.value) >> 16), c);
+  }
 }
 
 void MacroAssemblerARM::ma_mov(ImmWord imm, Register dest,
@@ -4494,18 +4473,16 @@ CodeOffset MacroAssembler::move32WithPatch(Register dest) {
 
 void MacroAssembler::patchMove32(CodeOffset offset, Imm32 n) {
   Register dest;
-  Assembler::RelocStyle rs;
-
   {
     BufferInstructionIterator iter(BufferOffset(offset.offset()), &m_buffer);
-    DebugOnly<const uint32_t*> val = GetPtr32Target(iter, &dest, &rs);
+    DebugOnly<const uint32_t*> val = GetPtr32Target(iter, &dest);
     MOZ_ASSERT(uint32_t((const uint32_t*)val) == uint32_t(-1));
   }
 
   
   {
     BufferInstructionIterator iter(BufferOffset(offset.offset()), &m_buffer);
-    MacroAssembler::ma_mov_patch(n, dest, Always, rs, iter);
+    MacroAssembler::ma_mov_patch(n, dest, Always, iter);
   }
 }
 
