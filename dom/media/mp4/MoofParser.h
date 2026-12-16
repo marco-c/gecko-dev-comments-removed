@@ -12,6 +12,7 @@
 #include "MediaResource.h"
 #include "SinfParser.h"
 #include "TimeUnits.h"
+#include "mozilla/FunctionRef.h"
 #include "mozilla/Variant.h"
 
 namespace mozilla {
@@ -401,6 +402,45 @@ class MoofParser : public DecoderDoctorLifeLogger<MoofParser> {
   
   const TrackParseMode mTrackParseMode;
 };
+
+
+
+
+struct PresentationFrame {
+  media::TimeUnit mStart;
+  media::TimeUnit mEnd;
+  bool mIsNew;
+  size_t mPosition;
+};
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+using SetFrameEnd = FunctionRef<void(size_t, const media::TimeUnit&)>;
+void EndAtNextPresentationStart(nsTArray<PresentationFrame>& aFrames,
+                                SetFrameEnd aCut, SetFrameEnd aExtend);
+
 }  
 
 #endif

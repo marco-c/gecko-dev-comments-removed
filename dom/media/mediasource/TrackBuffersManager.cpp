@@ -10,6 +10,7 @@
 #include "MediaInfo.h"
 #include "MediaSourceDemuxer.h"
 #include "MediaSourceUtils.h"
+#include "MoofParser.h"
 #include "SourceBuffer.h"
 #include "SourceBufferResource.h"
 #include "SourceBufferTask.h"
@@ -2575,82 +2576,54 @@ void TrackBuffersManager::EndFramesAtNextPresentation(TrackData& aTrackData,
     end++;
   }
 
-  
-  struct Frame {
-    MediaRawData* mSample;
-    
-    
-    bool mIsInThisAppend;
-  };
-  AutoTArray<Frame, 64> frames;
+  AutoTArray<PresentationFrame, 64> framesToEnd;
   for (uint32_t i = begin; i < end; i++) {
-    frames.AppendElement(Frame{data[i].get(), i >= aStart && i < newEnd});
+    framesToEnd.AppendElement(PresentationFrame{
+        data[i]->mTime, data[i]->GetEndTime(), i >= aStart && i < newEnd, i});
   }
-  frames.StableSort([](const Frame& aA, const Frame& aB) {
-    const TimeUnit& a = aA.mSample->mTime;
-    const TimeUnit& b = aB.mSample->mTime;
-    return a < b ? -1 : (a > b ? 1 : 0);
-  });
 
   
   
   
-  
-  
-  
-  
   TimeIntervals extended;
-  for (size_t i = 1; i < frames.Length(); i++) {
-    if (frames[i - 1].mIsInThisAppend == frames[i].mIsInThisAppend) {
-      continue;
-    }
-    MediaRawData* frame = frames[i - 1].mSample;
-    const TimeUnit& nextStart = frames[i].mSample->mTime;
-    const TimeUnit oldEnd = frame->GetEndTime();
-    if (nextStart < oldEnd) {
-      
-      
-      
-      
-      if (frames[i - 1].mIsInThisAppend || nextStart <= frame->mTime) {
-        continue;
-      }
-      size_t next = i + 1;
-      while (next < frames.Length() && frames[next].mIsInThisAppend) {
-        next++;
-      }
-      if (next == frames.Length() || frames[next].mSample->mTime != oldEnd) {
-        continue;
-      }
-      MSE_DEBUGV("End frame [{},{}] at new frame start {}",
-                 frame->mTime.ToMicroseconds(), oldEnd.ToMicroseconds(),
-                 nextStart.ToMicroseconds());
-      frame->mDuration = nextStart - frame->mTime;
-      continue;
-    }
-    
-    if (frame->mOriginalPresentationWindow) {
-      continue;
-    }
-    
-    
-    
-    const TimeUnit duration = nextStart - frame->mTime;
-    const TimeUnit newFrameEnd =
-        duration.IsValid() ? frame->mTime + duration : TimeUnit::Invalid();
-    const TimeUnit newDecodeEnd =
-        duration.IsValid() ? frame->mTimecode + duration : TimeUnit::Invalid();
-    if (!newFrameEnd.IsValid() || newFrameEnd.IsInfinite() ||
-        !newDecodeEnd.IsValid() || newDecodeEnd.IsInfinite() ||
-        newFrameEnd <= oldEnd) {
-      continue;
-    }
-    MSE_DEBUGV("Extend frame [{},{}] to next presentation start {}",
-               frame->mTime.ToMicroseconds(), oldEnd.ToMicroseconds(),
-               nextStart.ToMicroseconds());
-    frame->mDuration = duration;
-    extended += TimeInterval(oldEnd, newFrameEnd);
-  }
+  EndAtNextPresentationStart(
+      framesToEnd,
+      [&](size_t aIndex, const TimeUnit& aNewEnd) {
+        MediaRawData* frame = data[aIndex];
+        MSE_DEBUGV("End frame [{},{}] at new frame start {}",
+                   frame->mTime.ToMicroseconds(),
+                   frame->GetEndTime().ToMicroseconds(),
+                   aNewEnd.ToMicroseconds());
+        frame->mDuration = aNewEnd - frame->mTime;
+      },
+      [&](size_t aIndex, const TimeUnit& aNewEnd) {
+        MediaRawData* frame = data[aIndex];
+        
+        if (frame->mOriginalPresentationWindow) {
+          return;
+        }
+        
+        
+        
+        
+        const TimeUnit oldEnd = frame->GetEndTime();
+        const TimeUnit duration = aNewEnd - frame->mTime;
+        const TimeUnit newFrameEnd =
+            duration.IsValid() ? frame->mTime + duration : TimeUnit::Invalid();
+        const TimeUnit newDecodeEnd = duration.IsValid()
+                                          ? frame->mTimecode + duration
+                                          : TimeUnit::Invalid();
+        if (!newFrameEnd.IsValid() || newFrameEnd.IsInfinite() ||
+            !newDecodeEnd.IsValid() || newDecodeEnd.IsInfinite() ||
+            newFrameEnd <= oldEnd) {
+          return;
+        }
+        MSE_DEBUGV("Extend frame [{},{}] to next presentation start {}",
+                   frame->mTime.ToMicroseconds(), oldEnd.ToMicroseconds(),
+                   aNewEnd.ToMicroseconds());
+        frame->mDuration = duration;
+        extended += TimeInterval(oldEnd, newFrameEnd);
+      });
   
   
   if (extended.IsEmpty()) {
