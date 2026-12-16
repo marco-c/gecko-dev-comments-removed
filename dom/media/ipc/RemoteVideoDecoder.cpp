@@ -68,6 +68,19 @@ MediaResult RemoteVideoDecoderChild::ProcessOutput(
       aDecodedData.get_ArrayOfRemoteVideoData()->Array();
 
   for (auto&& data : arrayData) {
+    gfx::IntSize display = data.display();
+    if (!mDisplaySizes.empty()) {
+      const int64_t time = data.base().time().ToMicroseconds();
+      auto it = mDisplaySizes.find(time);
+      if (it != mDisplaySizes.end()) {
+        display = it->second;
+      }
+      
+      
+      mDisplaySizes.erase(mDisplaySizes.begin(),
+                          mDisplaySizes.upper_bound(time));
+    }
+
     if (data.image().IsEmpty()) {
       
       mDecodedData.AppendElement(MakeRefPtr<NullData>(
@@ -80,7 +93,7 @@ MediaResult RemoteVideoDecoderChild::ProcessOutput(
     RefPtr<Image> image = data.image().TransferToImage(mBufferRecycleBin);
 
     RefPtr<VideoData> video = VideoData::CreateFromImage(
-        data.display(), data.base().offset(), data.base().time(),
+        display, data.base().offset(), data.base().time(),
         data.base().duration(), image, data.base().keyframe(),
         data.base().timecode());
 
@@ -91,6 +104,28 @@ MediaResult RemoteVideoDecoderChild::ProcessOutput(
     mDecodedData.AppendElement(std::move(video));
   }
   return NS_OK;
+}
+
+void RemoteVideoDecoderChild::OnDecode(
+    const nsTArray<RefPtr<MediaRawData>>& aSamples) {
+  AssertOnManagerThread();
+  if (!SupportDecoderRecycling()) {
+    return;
+  }
+  for (const auto& sample : aSamples) {
+    if (!sample->mTrackInfo) {
+      continue;
+    }
+    if (const VideoInfo* info = sample->mTrackInfo->GetAsVideoInfo()) {
+      mDisplaySizes.insert_or_assign(sample->mTime.ToMicroseconds(),
+                                     info->mDisplay);
+    }
+  }
+}
+
+void RemoteVideoDecoderChild::OnFlush() {
+  AssertOnManagerThread();
+  mDisplaySizes.clear();
 }
 
 MediaResult RemoteVideoDecoderChild::InitIPDL(
@@ -326,6 +361,17 @@ MediaResult RemoteVideoDecoderParent::AdjustDecodeError(
   return aError;
 }
 
+
+
+static Maybe<ChromaSubsampling> ChromaSubsamplingForReadback(
+    const PlanarYCbCrData* aData) {
+  if (!aData || aData->mAlpha || aData->mYSkip || aData->mCbSkip ||
+      aData->mCrSkip) {
+    return Nothing();
+  }
+  return Some(aData->mChromaSubsampling);
+}
+
 MediaResult RemoteVideoDecoderParent::ProcessDecodedData(
     MediaDataDecoder::DecodedData&& aData, DecodedOutputIPDL& aDecodedData) {
   MOZ_ASSERT(OnManagerThread());
@@ -443,8 +489,9 @@ MediaResult RemoteVideoDecoderParent::ProcessDecodedData(
             ? VideoBridgeSource::GpuProcess
             : (XRE_IsRDDProcess() ? VideoBridgeSource::RddProcess
                                   : VideoBridgeSource::MFMediaEngineCDMProcess),
-        size, video->mImage->GetColorDepth(), sd, yuvColorSpace, colorPrimaries,
-        transferFunction, colorRange);
+        size, video->mImage->GetColorDepth(),
+        needStorage ? ChromaSubsamplingForReadback(imageData) : Nothing(), sd,
+        yuvColorSpace, colorPrimaries, transferFunction, colorRange);
     MOZ_LOG_FMT(
         gRemoteDecodeLog, LogLevel::Verbose,
         "Remote video ts={} send via {}: {}", video->mTime.ToMicroseconds(),
