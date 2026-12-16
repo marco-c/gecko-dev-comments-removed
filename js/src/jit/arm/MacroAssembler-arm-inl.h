@@ -121,6 +121,10 @@ void MacroAssembler::load32SignExtendToPtr(const Address& src, Register dest) {
   load32(src, dest);
 }
 
+void MacroAssembler::load32ZeroExtendToPtr(const Address& src, Register dest) {
+  load32(src, dest);
+}
+
 void MacroAssembler::loadAbiReturnAddress(Register dest) { movePtr(lr, dest); }
 
 
@@ -404,6 +408,9 @@ void MacroAssembler::add64(Imm64 imm, Register64 dest) {
 }
 
 CodeOffset MacroAssembler::sub32FromStackPtrWithPatch(Register dest) {
+  
+  
+  MOZ_ASSERT(ARMFlags::HasMOVWT(), "by wasm::HasPlatformSupport() constraints");
   ScratchRegisterScope scratch(*this);
   BufferOffset offset = ma_movPatchable(Imm32(0), scratch, Always);
   ma_sub(getStackPointer(), scratch, dest);
@@ -414,8 +421,7 @@ void MacroAssembler::patchSub32FromStackPtr(CodeOffset offset, Imm32 imm) {
   ScratchRegisterScope scratch(*this);
   BufferInstructionIterator iter(BufferOffset(offset.offset()), &m_buffer);
   iter.maybeSkipAutomaticInstructions();
-  ma_mov_patch(imm, scratch, Always, ARMFlags::HasMOVWT() ? L_MOVWT : L_LDR,
-               iter);
+  ma_mov_patch(imm, scratch, Always, L_MOVWT, iter);
 }
 
 void MacroAssembler::addDouble(FloatRegister src, FloatRegister dest) {

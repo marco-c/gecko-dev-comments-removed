@@ -795,7 +795,6 @@ bool BaseCompiler::endFunction() {
 
   
   
-  masm.flush();
 
   
   if (masm.oom()) {
