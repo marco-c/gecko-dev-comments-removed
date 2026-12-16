@@ -404,6 +404,23 @@ PDMFactory::CheckAndMaybeCreateDecoder(CreateDecoderParamsForAsync&& aParams,
       __func__);
 }
 
+
+
+static already_AddRefed<layers::KnowsCompositor> GetImageBridgeForVideo() {
+  if (!XRE_IsContentProcess() && !XRE_IsParentProcess()) {
+    return nullptr;
+  }
+  RefPtr<layers::KnowsCompositor> knowsCompositor =
+      layers::ImageBridgeChild::GetSingleton();
+  
+  
+  if (!knowsCompositor || knowsCompositor->GetCompositorBackendType() ==
+                              layers::LayersBackend::LAYERS_NONE) {
+    return nullptr;
+  }
+  return knowsCompositor.forget();
+}
+
 RefPtr<PlatformDecoderModule::CreateDecoderPromise>
 PDMFactory::CreateDecoderWithPDM(PlatformDecoderModule* aPDM,
                                  const CreateDecoderParams& aParams) {
@@ -465,14 +482,9 @@ PDMFactory::CreateDecoderWithPDM(PlatformDecoderModule* aPDM,
   
   
   
-  if (!aParams.mKnowsCompositor &&
-      (XRE_IsContentProcess() || XRE_IsParentProcess())) {
-    RefPtr<layers::KnowsCompositor> knowsCompositor =
-        layers::ImageBridgeChild::GetSingleton();
-    
-    
-    if (knowsCompositor && knowsCompositor->GetCompositorBackendType() !=
-                               layers::LayersBackend::LAYERS_NONE) {
+  if (!aParams.mKnowsCompositor) {
+    if (RefPtr<layers::KnowsCompositor> knowsCompositor =
+            GetImageBridgeForVideo()) {
       CreateDecoderParams params(aParams);
       params.mKnowsCompositor = knowsCompositor;
       return aPDM->AsyncCreateDecoder(params);
@@ -564,7 +576,11 @@ RefPtr<PDMSupportsDecoderPromise> PDMFactory::CheckDecodeSupport(
 RefPtr<PDMSupportsDecoderPromise> PDMFactory::CheckDecodeSupportFrom(
     CreateDecoderParamsForAsync&& aParams, uint32_t aIndex,
     RefPtr<AllocPolicy> aPolicy) {
-  const SupportDecoderParams supportParams(aParams);
+  SupportDecoderParams supportParams(aParams);
+  
+  if (!supportParams.mKnowsCompositor && supportParams.mConfig.IsVideo()) {
+    supportParams.mKnowsCompositor = GetImageBridgeForVideo();
+  }
   for (uint32_t i = aIndex; i < mCurrentPDMs.Length(); i++) {
     if (mCurrentPDMs[i]->Supports(supportParams, nullptr).isEmpty()) {
       continue;
