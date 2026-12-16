@@ -3974,7 +3974,6 @@ pref("browser.ipProtection.optedOut", false);
 pref("browser.ipProtection.features.autoStart", false);
 
 pref("browser.ipProtection.autoStartEnabled", false);
-pref("browser.ipProtection.autoStartPrivateEnabled", false);
 pref("browser.ipProtection.autoRestoreEnabled", false);
 
 pref("browser.ipProtection.userEnabled", false);

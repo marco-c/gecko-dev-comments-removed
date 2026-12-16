@@ -127,6 +127,31 @@ async function awaitRows(list, expectedOrigins) {
 
 
 
+add_task(async function test_site_rules_button_auto_on_string() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["browser.ipProtection.features.autoStart", true]],
+  });
+
+  await BrowserTestUtils.withNewTab(
+    { gBrowser, url: "about:preferences#privacy" },
+    async function (browser) {
+      let siteRulesButton = browser.contentDocument.querySelector(
+        `setting-group[groupid="ipprotection"] #ipProtectionSiteRules`
+      );
+      is_element_visible(siteRulesButton, "Site rules button is shown");
+      is(
+        siteRulesButton.getAttribute("data-l10n-id"),
+        "ip-protection-site-rules-button-2",
+        "Site rules button uses the auto-on string"
+      );
+    }
+  );
+
+  await SpecialPowers.popPrefEnv();
+});
+
+
+
 
 add_task(async function test_site_rules_button_opens_sub_pane() {
   await BrowserTestUtils.withNewTab(
