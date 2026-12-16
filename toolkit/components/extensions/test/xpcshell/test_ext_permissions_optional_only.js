@@ -45,13 +45,15 @@ async function test_optional_only_permission_in_permissions(manifest_version) {
   let extension = ExtensionTestUtils.loadExtension({
     manifest: {
       manifest_version,
-      permissions: ["trialML", "webNavigation"],
+      permissions: ["userScripts", "webNavigation"],
     },
     background() {
       browser.test.onMessage.addListener(async msg => {
         if (msg === "check_permissions") {
           browser.test.assertEq(
-            await browser.permissions.contains({ permissions: ["trialML"] }),
+            await browser.permissions.contains({
+              permissions: ["userScripts"],
+            }),
             false,
             "Optional-only permission not granted when in permissions[]."
           );
@@ -64,8 +66,8 @@ async function test_optional_only_permission_in_permissions(manifest_version) {
         }
         if (msg === "request") {
           await browser.test.assertRejects(
-            browser.permissions.request({ permissions: ["trialML"] }),
-            "Cannot request permission trialML since it was not declared in optional_permissions",
+            browser.permissions.request({ permissions: ["userScripts"] }),
+            "Cannot request permission userScripts since it was not declared in optional_permissions",
             "Cannot request permission not listed in optional_permissions"
           );
           browser.test.sendMessage("request:done");
@@ -92,7 +94,7 @@ async function test_optional_only_permission_in_permissions(manifest_version) {
   });
 
   Assert.ok(
-    !extension.extension.hasPermission("trialML"),
+    !extension.extension.hasPermission("userScripts"),
     "extension.hasPermission() of optional-only permission is false"
   );
 
@@ -107,7 +109,7 @@ async function test_optional_only_permission_in_permissions(manifest_version) {
     expected: [
       {
         message:
-          /Reading manifest: Warning processing permissions: Error processing permissions.0: Value "trialML" must either:/,
+          /Reading manifest: Warning processing permissions: Error processing permissions.0: Value "userScripts" must either:/,
       },
     ],
   });
@@ -123,16 +125,17 @@ add_task(async function test_optional_only_permission_in_permissions_mv3() {
 
 
 
+
 async function test_optional_only_in_optional_permissions(manifest_version) {
   let extension = ExtensionTestUtils.loadExtension({
     manifest: {
       manifest_version,
-      optional_permissions: ["trialML"],
+      optional_permissions: ["userScripts"],
     },
     background() {
       browser.runtime.onInstalled.addListener(async () => {
         browser.test.assertEq(
-          await browser.permissions.contains({ permissions: ["trialML"] }),
+          await browser.permissions.contains({ permissions: ["userScripts"] }),
           false,
           "Optional-only permission not granted at first."
         );
@@ -141,7 +144,7 @@ async function test_optional_only_in_optional_permissions(manifest_version) {
       browser.test.onMessage.addListener(async msg => {
         browser.test.assertEq("request", msg);
         let granted = await browser.permissions.request({
-          permissions: ["trialML"],
+          permissions: ["userScripts"],
         });
         browser.test.sendMessage("request:result", granted);
       });
@@ -173,10 +176,6 @@ async function test_optional_only_in_optional_permissions(manifest_version) {
   await extension.unload();
 }
 
-add_task(async function test_optional_only_in_optional_permissions_mv2() {
-  await test_optional_only_in_optional_permissions(2);
-});
-
 add_task(async function test_optional_only_in_optional_permissions_mv3() {
   await test_optional_only_in_optional_permissions(3);
 });
@@ -204,8 +203,6 @@ add_task(
           
           "cookies",
           
-          "trialML",
-          
           "userScripts",
           
           "webNavigation",
@@ -217,7 +214,7 @@ add_task(
       },
       async background() {
         const ERROR_ONLY_ONE_PERM_ALLOWED =
-          "Cannot request permission trialML with another permission";
+          "Cannot request permission userScripts with another permission";
 
         async function testPermissionsRequest(permissions) {
           return new Promise(resolve => {
@@ -228,45 +225,33 @@ add_task(
         }
 
         await browser.test.assertRejects(
-          testPermissionsRequest({ permissions: ["webNavigation", "trialML"] }),
+          testPermissionsRequest({
+            permissions: ["webNavigation", "userScripts"],
+          }),
           ERROR_ONLY_ONE_PERM_ALLOWED,
           "Should reject regular permission + optional-only permission"
         );
 
         await browser.test.assertRejects(
-          testPermissionsRequest({ permissions: ["trialML", "cookies"] }),
+          testPermissionsRequest({ permissions: ["userScripts", "cookies"] }),
           ERROR_ONLY_ONE_PERM_ALLOWED,
           "Should reject optional-only permission + permission without warning"
         );
 
+        
+        
+        
         await browser.test.assertRejects(
-          testPermissionsRequest({ permissions: ["trialML", "webNavigation"] }),
+          testPermissionsRequest({
+            permissions: ["userScripts", "webNavigation"],
+          }),
           ERROR_ONLY_ONE_PERM_ALLOWED,
           "Should reject optional-only permissions + regular permission"
         );
 
         await browser.test.assertRejects(
-          testPermissionsRequest({ permissions: ["trialML", "userScripts"] }),
-          ERROR_ONLY_ONE_PERM_ALLOWED,
-          "Should reject optional-only permissions (trialML, userScripts)"
-        );
-
-        
-        
-        
-        
-        await browser.test.assertRejects(
-          testPermissionsRequest({ permissions: ["userScripts", "trialML"] }),
-          
-          
-          
-          "Cannot request permission userScripts with another permission",
-          "Should reject optional-only permissions (userScripts, trialML)"
-        );
-
-        await browser.test.assertRejects(
           testPermissionsRequest({
-            permissions: ["trialML"],
+            permissions: ["userScripts"],
             origins: ["https://example.com/*"],
           }),
           ERROR_ONLY_ONE_PERM_ALLOWED,
@@ -279,8 +264,7 @@ add_task(
           
           
           testPermissionsRequest({
-            permissions: ["trialML", "trialML"],
-            origins: ["https://example.com/*"],
+            permissions: ["userScripts", "userScripts"],
           }),
           ERROR_ONLY_ONE_PERM_ALLOWED,
           "Should reject optional-only permission if it is listed twice"
@@ -316,8 +300,6 @@ add_task(
         manifest_version: 3,
         optional_permissions: [
           
-          "trialML",
-          
           "userScripts",
         ],
         browser_specific_settings: {
@@ -336,15 +318,6 @@ add_task(
             );
           });
         }
-
-        await browser.test.assertRejects(
-          testPermissionsRequest({
-            permissions: ["trialML"],
-            data_collection: ["technicalAndInteraction"],
-          }),
-          "Cannot request permission trialML with another permission",
-          "Should reject data collection permission + optional-only permission"
-        );
 
         await browser.test.assertRejects(
           testPermissionsRequest({
