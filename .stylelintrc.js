@@ -272,21 +272,9 @@ module.exports = {
         ignorePseudoElements: ["slider-track", "slider-fill", "slider-thumb"],
       },
     ],
-    "csstools/use-logical": [
-      "always",
-      {
-        
-        
-        except: [
-          /^(min-|max-)?width/i,
-          /^(min-|max-)?height/i,
-          /^(border|margin|padding|inset|scroll-margin|scroll-padding)-(top|bottom)$/i,
-          /^(border)-(top|bottom)-(color|width|style)$/i,
-          /^(top|bottom)$/i,
-        ],
-        severity: "error",
-      },
-    ],
+    
+    
+    "csstools/use-logical": null,
     
     
     
@@ -399,6 +387,14 @@ module.exports = {
           {
             message:
               "Avoid literal values. Use variables (e.g. var(--font-size-small)) or inherit/unset/etc.",
+          },
+        ],
+        "csstools/use-logical": [
+          "always",
+          {
+            
+            except: [/^(min-|max-)?width/i, /^(min-|max-)?height/i],
+            severity: "error",
           },
         ],
       },
