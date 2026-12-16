@@ -674,19 +674,14 @@ class DisplayListBuilder final {
   
   
   
-  wr::WrClipId DefinePathClip(Span<const wr::PathCommand> aCommands,
-                              Span<const wr::LayoutPoint> aPoints,
-                              const wr::LayoutRect& aAabb,
-                              const wr::LayoutRect& aRect,
-                              wr::FillRule aFillRule);
-  
-  
   wr::WrClipId DefineStrokeClip(Span<const wr::PathCommand> aCommands,
                                 Span<const wr::LayoutPoint> aPoints,
                                 const wr::LayoutRect& aAabb,
                                 const wr::LayoutRect& aRect,
                                 const wr::StrokeStyle& aStyle);
 
+  
+  
   
   wr::WrClipId DefineSharedPathClip(const wr::WrPath& aPath,
                                     const wr::LayoutRect& aRect,

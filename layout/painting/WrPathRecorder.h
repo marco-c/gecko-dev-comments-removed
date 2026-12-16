@@ -57,13 +57,8 @@ class WrPathRecorder final : public gfx::PathBuilder {
 
   
   
+  
   wr::LayoutRect ClipRect() const { return ClipRect(0.0f); }
-
-  
-  
-  
-  wr::WrClipId DefineClip(wr::DisplayListBuilder& aBuilder,
-                          wr::FillRule aFillRule);
 
   struct StrokeClip {
     wr::WrClipId mClipId;
@@ -79,7 +74,8 @@ class WrPathRecorder final : public gfx::PathBuilder {
 
   
   
-  already_AddRefed<CachedWrPath> TakeCachedPath(const gfx::Matrix& aTransform);
+  already_AddRefed<CachedWrPath> TakeCachedPath(
+      const gfx::Matrix& aTransform = gfx::Matrix());
 
  private:
   
