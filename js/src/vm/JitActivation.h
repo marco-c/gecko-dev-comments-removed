@@ -20,14 +20,15 @@
 #ifdef CHECK_OSIPOINT_REGISTERS
 #  include "jit/Registers.h"  
 #endif
-#include "jit/RematerializedFrame.h"  
-#include "js/GCVector.h"              
-#include "js/HashTable.h"             
-#include "js/UniquePtr.h"             
-#include "vm/Activation.h"            
-#include "wasm/WasmCodegenTypes.h"    
-#include "wasm/WasmConstants.h"       
-#include "wasm/WasmFrame.h"           
+#include "jit/RematerializedFrame.h"     
+#include "js/GCVector.h"                 
+#include "js/HashTable.h"                
+#include "js/UniquePtr.h"                
+#include "util/PointerAuthentication.h"  
+#include "vm/Activation.h"               
+#include "wasm/WasmCodegenTypes.h"       
+#include "wasm/WasmConstants.h"          
+#include "wasm/WasmFrame.h"              
 #include "wasm/WasmFrameIter.h"  
 
 struct JS_PUBLIC_API JSContext;
@@ -208,7 +209,10 @@ class JitActivation : public Activation {
   static size_t offsetOfLastProfilingCallSite() {
     return offsetof(JitActivation, lastProfilingCallSite_);
   }
-  void* lastProfilingCallSite() { return lastProfilingCallSite_; }
+  void* lastProfilingCallSite() {
+    
+    return StripInstructionPAC(lastProfilingCallSite_.load());
+  }
   void setLastProfilingCallSite(void* ptr) { lastProfilingCallSite_ = ptr; }
 
   
