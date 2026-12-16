@@ -418,6 +418,11 @@ async function test_swapped_browser_while_playing(oldTab, newBrowser) {
     isPinned || isVerticalAndCollapsed
       ? newTab.overlayIcon
       : newTab.audioButton;
+  
+  
+  if (!gBrowser.tabContainer.openAnimationFinished(newTab)) {
+    await BrowserTestUtils.waitForEvent(newTab, "TabAnimationEnd");
+  }
   await test_tooltip(icon, "Unmute tab", true, newTab);
 }
 
