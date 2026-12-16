@@ -298,8 +298,16 @@ void JitRuntime::generateEnterJIT(JSContext* cx, MacroAssembler& masm,
     Register scratch = regs.takeAny();
 
     
-    masm.Adr(ARMRegister(scratch, 64), &osrReturnPoint);
-    masm.push(scratch, FramePointer);
+    
+    
+    Label osrEntry;
+    masm.call(&osrEntry);
+    masm.jump(&osrReturnPoint);
+
+    masm.bind(&osrEntry);
+
+    
+    masm.push(lr, FramePointer);
     masm.moveStackPtrTo(FramePointer);
 
     
