@@ -13,6 +13,8 @@
 
 void EnsureUseCocoaDockAPI();
 void SetupMacApplicationDelegate(bool* gRestartedByOS);
+void ActivateMacAppAfterLaunch();
+bool IsMacAppActivationPending();
 void InitializeMacApp();
 nsTArray<nsCString> TakeStartupURLs();
 void RegisterEarlyUserDefaults();
