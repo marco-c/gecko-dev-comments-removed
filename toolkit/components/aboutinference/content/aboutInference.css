@@ -27,6 +27,35 @@ body {
   flex: 1;
 }
 
+#categories {
+  display: flex;
+  flex-direction: column;
+}
+
+#memories-link {
+  margin-block: auto var(--space-xxlarge);
+  margin-inline-start: var(--space-xxlarge);
+  font-size: var(--font-size-small);
+  color: var(--text-color-deemphasized);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+body:not(.memories) > #memories,
+body.memories > :not(#memories) {
+  display: none;
+}
+
+#memories {
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: 56rem;
+  margin-inline: auto;
+  padding: var(--space-xxlarge) var(--space-xlarge);
+}
+
 .tab {
   padding: 0.5em 0;
 }
@@ -96,7 +125,7 @@ legend {
 }
 .form-container {
   margin: auto;
-  padding-right: 10px;
+  padding-inline-end: 10px;
 }
 
 .form-container div {
@@ -113,7 +142,7 @@ legend {
 .form-container textarea {
   width: 100%;
   padding: 8px;
-  margin-left: 10px;
+  margin-inline-start: 10px;
   border: 1px solid #ccc;
   border-radius: var(--border-radius-small);
 }
@@ -156,6 +185,8 @@ legend {
   position: absolute;
   z-index: 1;
   bottom: 125%;
+  /* Physical properties are necessary when used with translateX() */
+  /* stylelint-disable-next-line csstools/use-logical */
   left: 50%;
   transform: translateX(-50%);
   opacity: 0;
@@ -173,6 +204,8 @@ legend {
   content: "";
   position: absolute;
   top: 100%;
+  /* Physical properties are necessary when used with translateX() */
+  /* stylelint-disable-next-line csstools/use-logical */
   left: 50%;
   transform: translateX(-50%);
   border-width: 5px;
@@ -196,7 +229,7 @@ legend {
   background-color: #4caf50;
   text-align: center;
   color: white;
-  padding-left: 5px;
+  padding-inline-start: 5px;
   line-height: 20px;
   border-radius: 5px;
 }

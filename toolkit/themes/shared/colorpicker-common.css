@@ -77,7 +77,7 @@ http://www.briangrinstead.com/blog/keep-aspect-ratio-with-html-and-css */
 .spectrum-color {
   position: absolute;
   top: 0;
-  left: 0;
+  inset-inline-start: 0;
   bottom: 0;
   width: 100%;
 }
@@ -85,10 +85,7 @@ http://www.briangrinstead.com/blog/keep-aspect-ratio-with-html-and-css */
 .spectrum-sat,
 .spectrum-val {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
 }
 
 .spectrum-alpha {
@@ -157,6 +154,8 @@ http://www.briangrinstead.com/blog/keep-aspect-ratio-with-html-and-css */
   user-select: none;
   position: absolute;
   top: 0;
+  /* This is positioned in JS using style.left */
+  /* stylelint-disable-next-line csstools/use-logical */
   left: 0;
   cursor: pointer;
   border-radius: 50%;
