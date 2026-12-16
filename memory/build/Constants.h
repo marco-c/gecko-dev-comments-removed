@@ -123,4 +123,9 @@ constexpr size_t kCacheLineMask = kCacheLineSize - 1;
 
 static constexpr size_t gRecycleLimit = 128_MiB;
 
+
+
+
+constexpr size_t kMaxSpareChunksPerArena = 32;
+
 #endif 
