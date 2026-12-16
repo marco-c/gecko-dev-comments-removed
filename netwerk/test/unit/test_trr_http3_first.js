@@ -19,7 +19,6 @@ const mockNetwork = Cc[
   "@mozilla.org/network/mock-network-controller;1"
 ].getService(Ci.nsIMockNetworkLayerController);
 
-let h2Port;
 let h3ReverseProxyPort;
 
 add_setup(async function setup() {
@@ -27,10 +26,6 @@ add_setup(async function setup() {
     Ci.nsIX509CertDB
   );
   addCertFromFile(certdb, "http2-ca.pem", "CTu,u,u");
-
-  h2Port = Services.env.get("MOZHTTP2_PORT");
-  Assert.notEqual(h2Port, null);
-  Assert.notEqual(h2Port, "");
 
   let h3ServerPath = Services.env.get("MOZ_HTTP3_SERVER_PATH");
   let h3DBPath = Services.env.get("MOZ_HTTP3_CERT_DB_PATH");
@@ -182,12 +177,19 @@ add_task(async function test_doh_http3_blackholed_after_connect() {
 
   
   
+  let h2Server = new TRRServer();
+  await h2Server.start();
+  let proxyPort = h2Server.port();
+
+  
+  
   let h3Server = new HTTP3Server();
   await h3Server.start(
     Services.env.get("MOZ_HTTP3_SERVER_PATH"),
-    Services.env.get("MOZ_HTTP3_CERT_DB_PATH")
+    Services.env.get("MOZ_HTTP3_CERT_DB_PATH"),
+    { MOZ_HTTP3_PROXY_PORT: `${proxyPort}` }
   );
-  let proxyPort = h3Server.reverse_proxy_port();
+  Assert.equal(h3Server.reverse_proxy_port(), proxyPort);
 
   Services.prefs.setBoolPref("network.socket.attach_mock_network_layer", true);
   Services.prefs.setBoolPref("network.http.http3.use_nspr_for_io", true);
@@ -204,7 +206,6 @@ add_task(async function test_doh_http3_blackholed_after_connect() {
   }
 
   
-  
   Services.prefs.setCharPref(
     "network.http.http3.alt-svc-mapping-for-testing",
     `${host};h3=:${proxyPort}`
@@ -217,8 +218,6 @@ add_task(async function test_doh_http3_blackholed_after_connect() {
     ""
   );
 
-  let h2Server = new TRRServer();
-  await h2Server.start(proxyPort);
   for (let name of names) {
     await h2Server.registerDoHAnswers(name, "A", {
       answers: [{ name, ttl: 55, type: "A", flush: false, data: "3.3.3.3" }],
