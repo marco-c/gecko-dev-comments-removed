@@ -228,10 +228,14 @@ add_task(async function test_sidebar_splitter_has_a11y_attributes() {
   );
 
   
+  
+  const sidebarBox = document.getElementById("sidebar-box");
   await BrowserTestUtils.waitForMutationCondition(
     splitter,
     { attributeFilter: ["aria-valuenow"] },
-    () => splitter.hasAttribute("aria-valuenow")
+    () =>
+      Number(splitter.getAttribute("aria-valuenow")) ==
+      Math.round(sidebarBox.getBoundingClientRect().width)
   );
   const valuemin = Number(splitter.getAttribute("aria-valuemin"));
   const valuemax = Number(splitter.getAttribute("aria-valuemax"));
