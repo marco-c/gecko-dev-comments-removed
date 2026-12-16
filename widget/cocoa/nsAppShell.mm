@@ -151,6 +151,12 @@ extern int32_t gXULModalLevel;
 
 static bool gAppShellMethodsSwizzled = false;
 
+
+
+
+static const CFStringRef kGeckoEventsOnlyRunLoopMode =
+    CFSTR("org.mozilla.GeckoEventsOnlyRunLoopMode");
+
 void OnUncaughtException(NSException* aException) {
   nsObjCExceptionLog(aException);
   MOZ_CRASH(
@@ -371,11 +377,15 @@ nsAppShell::~nsAppShell() {
     if (mCFRunLoopSource) {
       ::CFRunLoopRemoveSource(mCFRunLoop, mCFRunLoopSource,
                               kCFRunLoopCommonModes);
+      ::CFRunLoopRemoveSource(mCFRunLoop, mCFRunLoopSource,
+                              kGeckoEventsOnlyRunLoopMode);
       ::CFRelease(mCFRunLoopSource);
     }
     if (mCFRunLoopObserver) {
       ::CFRunLoopRemoveObserver(mCFRunLoop, mCFRunLoopObserver,
                                 kCFRunLoopCommonModes);
+      ::CFRunLoopRemoveObserver(mCFRunLoop, mCFRunLoopObserver,
+                                kGeckoEventsOnlyRunLoopMode);
       ::CFRelease(mCFRunLoopObserver);
     }
     ::CFRelease(mCFRunLoop);
@@ -540,6 +550,8 @@ nsresult nsAppShell::Init() {
   NS_ENSURE_STATE(mCFRunLoopSource);
 
   ::CFRunLoopAddSource(mCFRunLoop, mCFRunLoopSource, kCFRunLoopCommonModes);
+  ::CFRunLoopAddSource(mCFRunLoop, mCFRunLoopSource,
+                       kGeckoEventsOnlyRunLoopMode);
 
   
   
@@ -554,6 +566,8 @@ nsresult nsAppShell::Init() {
   NS_ENSURE_STATE(mCFRunLoopObserver);
 
   ::CFRunLoopAddObserver(mCFRunLoop, mCFRunLoopObserver, kCFRunLoopCommonModes);
+  ::CFRunLoopAddObserver(mCFRunLoop, mCFRunLoopObserver,
+                         kGeckoEventsOnlyRunLoopMode);
 
   hal::Init();
 
@@ -794,6 +808,9 @@ extern "C" EventAttributes GetEventAttributes(EventRef inEvent);
 
 
 
+
+
+
 bool nsAppShell::ProcessNextNativeEvent(bool aMayWait) {
   bool moreEvents = false;
 
@@ -851,6 +868,17 @@ bool nsAppShell::ProcessNextNativeEvent(bool aMayWait) {
         [NSApp sendEvent:nextEvent];
         eventProcessed = true;
       }
+    } else if (aMayWait) {
+      
+      
+      
+      
+      mRunningEventLoop = false;
+      ::CFRunLoopRunInMode(kGeckoEventsOnlyRunLoopMode,
+                           [waitUntil timeIntervalSinceNow], true);
+      
+      moreEvents = !NS_HasPendingEvents(NS_GetCurrentThread());
+      break;
     } else {
       
       
