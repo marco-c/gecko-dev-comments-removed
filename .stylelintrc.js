@@ -400,6 +400,21 @@ module.exports = {
       },
     },
     {
+      
+      
+      
+      name: "chrome-pixel-spacing",
+      files: [
+        
+      ],
+      rules: {
+        "stylelint-plugin-mozilla/use-design-tokens": [
+          true,
+          { allowPixelSpacing: true },
+        ],
+      },
+    },
+    {
       name: "design-token-rules-off",
       files: [
         

@@ -5,13 +5,8 @@ padding, gaps, inset, etc.) use design token variables instead of hardcoded valu
 This ensures consistent spacing across the application and makes it easier to
 maintain design system consistency.
 
-This rule applies to the following properties:
-
-- `padding` and all of its longhand properties
-- `margin` and all of its longhand properties
-- `inset` and all of its longhand properties
-- `gap`, `column-gap`, `row-gap`
-- Positioning attributes: `left`, `right`, `top`, and `bottom`.
+{ref}`use-design-tokens-space` in the checked properties lists the properties it
+applies to.
 
 Note that the following properties accept both space and size tokens:
 
@@ -32,6 +27,11 @@ A px value and the space token this rule suggests for it are therefore equal onl
 system font, such as a geometric bleed, an overlay inset or an icon box, use a fixed-px
 token instead: `--size-item-*`, `--icon-size-*`, `--size-image-*` and `--size-layout-*`
 are all literal px.
+
+Stylesheets listed in the `chrome-pixel-spacing` override in `.stylelintrc.js` run this
+rule with `allowPixelSpacing` to allow px values to pass the linter. Additionally, fixes
+to remove px values are not applied with `--fix`. In other files, px values still cause
+linting errors.
 
 ## Examples of incorrect code for this rule
 
@@ -115,42 +115,14 @@ are all literal px.
 }
 ```
 
-The rule also allows these values to be non-token values:
-
-```css
-.inherited-inset {
-  inset: inherit;
-}
-```
-
-```css
-.unset-padding {
-  padding: unset;
-}
-```
-
-```css
-.initial-row-gap {
-  row-gap: initial;
-}
-```
-
-```css
-.auto-margin {
-  margin-inline: auto;
-}
-```
-
-```css
-.zero-padding {
-  padding: 0;
-}
-```
+The rule also allows the non-token values listed for
+{ref}`use-design-tokens-space` in the checked properties.
 
 ## Autofix functionality
 
-This rule can automatically fix some violations by replacing common pixel values with
-appropriate space tokens. Examples of autofixable violations:
+This rule can automatically fix some violations by replacing common pixel values
+with appropriate space tokens. {ref}`use-design-tokens-space` in the checked
+properties lists every value it fixes. For example:
 
 ```css
 /* Before */
