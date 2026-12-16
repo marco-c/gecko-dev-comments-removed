@@ -109,6 +109,7 @@ static bool IsSupportedAdapterType(const ComponentType& type) {
     case ComponentTypeKind::S64:
     case ComponentTypeKind::U64:
     case ComponentTypeKind::String:
+    case ComponentTypeKind::Flags:
       return true;
     case ComponentTypeKind::List:
       return IsSupportedAdapterType(type.asList());
@@ -211,6 +212,20 @@ static ScalarMemoryOps GetScalarMemoryOps(ComponentTypeKind kind) {
       return {Op::F64Load, Op::F64Store, 3, ValType::F64};
     default:
       MOZ_CRASH("not a scalar type");
+  }
+}
+
+
+
+static ScalarMemoryOps GetUintMemoryOps(uint32_t size) {
+  switch (size) {
+    case 1:
+      return GetScalarMemoryOps(ComponentTypeKind::U8);
+    case 2:
+      return GetScalarMemoryOps(ComponentTypeKind::U16);
+    default:
+      MOZ_ASSERT(size == 4);
+      return GetScalarMemoryOps(ComponentTypeKind::U32);
   }
 }
 
@@ -948,6 +963,11 @@ class MOZ_STACK_CLASS LiftLowerBuilder : public AdapterBuilder {
                                                 const ValueLoc& loc);
   [[nodiscard]] bool emitToJSValueRecord(const ComponentType& type,
                                          const ValueLoc& loc);
+  [[nodiscard]] bool emitToComponentValueFlags(const ComponentType& type,
+                                               Local jsValue,
+                                               const ValueLoc& loc);
+  [[nodiscard]] bool emitToJSValueFlags(const ComponentType& type,
+                                        const ValueLoc& loc);
 };
 
 }  
@@ -1229,6 +1249,8 @@ bool LiftLowerBuilder::emitToComponentValue(const ComponentType& type,
       return emitToComponentValueTuple(type, jsValue, loc);
     case ComponentTypeKind::Record:
       return emitToComponentValueRecord(type, jsValue, loc);
+    case ComponentTypeKind::Flags:
+      return emitToComponentValueFlags(type, jsValue, loc);
     case ComponentTypeKind::S8:
     case ComponentTypeKind::U8:
     case ComponentTypeKind::S16:
@@ -1287,6 +1309,8 @@ bool LiftLowerBuilder::emitToJSValue(const ComponentType& type,
       return emitToJSValueTuple(type, loc);
     case ComponentTypeKind::Record:
       return emitToJSValueRecord(type, loc);
+    case ComponentTypeKind::Flags:
+      return emitToJSValueFlags(type, loc);
     case ComponentTypeKind::S8:
     case ComponentTypeKind::U8:
     case ComponentTypeKind::S16:
@@ -1853,6 +1877,109 @@ bool LiftLowerBuilder::emitToJSValueRecord(const ComponentType& type,
 
 
 
+
+
+
+
+
+
+
+
+
+
+bool LiftLowerBuilder::emitToComponentValueFlags(const ComponentType& type,
+                                                 Local jsValue,
+                                                 const ValueLoc& loc) {
+  const CacheableNameVector& labels = type.asFlags();
+  Local bits = addLocal(ValType::I32);
+
+  
+  emitCheckObject(jsValue);
+
+  
+  for (size_t i = 0; i < labels.length(); i++) {
+    
+    localGet(jsValue);
+    if (!emitName(labels[i].utf8Bytes(), ComponentJSCase::Camel)) {
+      return false;
+    }
+    callBuiltin(Id::ComponentJSObjectGet);
+    callBuiltin(Id::ComponentJSValueToBool);
+
+    
+    i32Const(int32_t(i));
+    op(Op::I32Shl);
+
+    
+    localGet(bits);
+    op(Op::I32Or);
+    localSet(bits);
+  }
+
+  
+  localGet(bits);
+  emitSetScalar(GetUintMemoryOps(CanonElemSize(type)), loc);
+
+  
+  
+  i32Const(int32_t(0));
+  localSet(bits);
+  return true;
+}
+
+
+
+
+
+
+
+
+
+
+bool LiftLowerBuilder::emitToJSValueFlags(const ComponentType& type,
+                                          const ValueLoc& loc) {
+  const CacheableNameVector& labels = type.asFlags();
+  Local bits = addLocal(ValType::I32);
+  Local flagsObject = addExternRefLocal();
+
+  
+  emitGetScalar(GetUintMemoryOps(CanonElemSize(type)), loc);
+  localSet(bits);
+
+  
+  callBuiltin(Id::ComponentNewNullProtoJSObject);
+  localSet(flagsObject);
+
+  
+  for (size_t i = 0; i < labels.length(); i++) {
+    
+    localGet(flagsObject);
+
+    
+    if (!emitName(labels[i].utf8Bytes(), ComponentJSCase::Camel)) {
+      return false;
+    }
+
+    
+    localGet(bits);
+    i32Const(int32_t(i));
+    op(Op::I32ShrU);
+    i32Const(1);
+    op(Op::I32And);
+    callBuiltin(Id::ComponentBoolToJSValue);
+
+    
+    callBuiltin(Id::ComponentJSObjectSet);
+  }
+
+  localGet(flagsObject);
+  return true;
+}
+
+
+
+
+
 enum LiftedFunctionSlots {
   LiftedFunctionSlot_Adapter,
   LiftedFunctionSlot_Instance,
@@ -2025,4 +2152,4 @@ bool wasm::CreateLoweredFunction(
   return true;
 }
 
-#endif  
+#endif
