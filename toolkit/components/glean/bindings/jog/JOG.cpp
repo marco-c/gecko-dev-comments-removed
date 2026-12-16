@@ -9,6 +9,7 @@
 #include "mozilla/AppShutdown.h"
 #include "mozilla/Atomics.h"
 #include "mozilla/ClearOnShutdown.h"
+#include "mozilla/DataMutex.h"
 #include "mozilla/glean/bindings/jog/jog_ffi_generated.h"
 #include "mozilla/Logging.h"
 #include "mozilla/IntegerPrintfMacros.h"
@@ -45,11 +46,12 @@ bool JOG::HasCategory(const nsACString& aCategoryName) {
   return gCategories && gCategories->Contains(aCategoryName);
 }
 
-static Atomic<bool> sHasTriedToLoadJogfile;
+static StaticDataMutex<bool> sHasTriedToLoadJogfile{
+    false, "mozilla::glean::sHasTriedToLoadJogfile"};
 static Atomic<bool> sFoundAndLoadedJogfile;
 
+
 void RegisterRuntimeMetrics(bool aForce) {
-  MOZ_ASSERT(!sHasTriedToLoadJogfile);
   MOZ_ASSERT(NS_IsMainThread());
 
   MOZ_LOG(sJOGLog, LogLevel::Debug,
@@ -139,16 +141,18 @@ void RegisterRuntimeMetrics(bool aForce) {
 
 
 void JOG::EnsureRuntimeMetricsRegistered(bool aForce) {
-  if (sHasTriedToLoadJogfile) {
+  auto lock = sHasTriedToLoadJogfile.Lock();
+  if (lock) {
     return;
   }
   RegisterRuntimeMetrics(aForce);
-  sHasTriedToLoadJogfile = true;
+  *lock = true;
 }
 
 
 bool JOG::AreRuntimeMetricsComprehensive() {
-  return sHasTriedToLoadJogfile && sFoundAndLoadedJogfile;
+  auto lock = sHasTriedToLoadJogfile.Lock();
+  return lock && sFoundAndLoadedJogfile;
 }
 
 
@@ -318,17 +322,19 @@ extern "C" NS_EXPORT void JOG_MaybeReload() {
   
   
   
-  if (!mozilla::glean::sHasTriedToLoadJogfile ||
-      !mozilla::glean::sFoundAndLoadedJogfile) {
-    return;
-  }
+  {
+    auto lock = mozilla::glean::sHasTriedToLoadJogfile.Lock();
+    if (!mozilla::glean::sFoundAndLoadedJogfile) {
+      return;
+    }
 
-  gCategories = nullptr;
-  gMetricNames = nullptr;
-  gMetrics = nullptr;
-  gPings = nullptr;
-  jog_test_clear_registered_metrics_and_pings();
-  mozilla::glean::sHasTriedToLoadJogfile = false;
+    gCategories = nullptr;
+    gMetricNames = nullptr;
+    gMetrics = nullptr;
+    gPings = nullptr;
+    jog_test_clear_registered_metrics_and_pings();
+    *lock = false;
+  }
   mozilla::glean::JOG::EnsureRuntimeMetricsRegistered();
 }
 
