@@ -225,6 +225,11 @@ add_task(async function test_turn_on_custom_location_filepicker() {
     );
     assertLocationInputLabelled(turnOnScheduledBackups, filePathInputCustom);
 
+    Assert.ok(
+      BackupService.prototype.createBackup.notCalled,
+      "Picking a location in the turn-on dialog should not create a backup"
+    );
+
     
     let confirmButton = turnOnScheduledBackups.confirmButtonEl;
     Assert.ok(confirmButton, "Confirm button should be found");
