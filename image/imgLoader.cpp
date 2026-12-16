@@ -2588,8 +2588,11 @@ nsresult imgLoader::LoadImage(
   if (!*_retval) {
     
     
+    
+    
     const auto* perfData = request->GetPerfData();
-    if (perfData && aLoadingDocument &&
+    if (perfData && aLoadingDocument && aTriggeringPrincipal &&
+        aTriggeringPrincipal->Equals(aLoadingDocument->NodePrincipal()) &&
         !request->CanReuseWithoutValidation(aLoadingDocument)) {
       nsAutoCString spec;
       aURI->GetSpec(spec);
