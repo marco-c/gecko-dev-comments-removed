@@ -77,10 +77,6 @@ class SubResourceNetworkMetadataHolder final {
     return mResponseHead.get();
   }
 
-  nsIPrincipal* GetOriginPrincipal() const { return mOriginPrincipal.get(); }
-
-  dom::RequestMode GetRequestMode() const { return mRequestMode; }
-
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(SubResourceNetworkMetadataHolder)
 
   size_t SizeOfIncludingThis(MallocSizeOf aMallocSizeOf) const {
@@ -92,12 +88,7 @@ class SubResourceNetworkMetadataHolder final {
   ~SubResourceNetworkMetadataHolder();
 
   mozilla::Maybe<dom::CacheablePerformanceTimingData> mPerfData;
-  
   mozilla::UniquePtr<net::nsHttpResponseHead> mResponseHead;
-  
-  nsCOMPtr<nsIPrincipal> mOriginPrincipal;
-  
-  dom::RequestMode mRequestMode;
 };
 
 enum class CachedSubResourceState {

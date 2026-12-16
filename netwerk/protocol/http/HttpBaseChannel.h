@@ -14,7 +14,6 @@
 #include "mozilla/Atomics.h"
 #include "mozilla/CompactPair.h"
 #include "mozilla/DataMutex.h"
-#include "mozilla/FunctionRef.h"
 #include "mozilla/dom/DOMTypes.h"
 #include "mozilla/net/DNS.h"
 #include "mozilla/net/NeckoChannelParams.h"
@@ -921,14 +920,6 @@ class HttpBaseChannel : public nsHashPropertyBag,
   void SetEarlyHints(
       nsTArray<mozilla::net::EarlyHintConnectArgs>&& aEarlyHints);
   nsTArray<mozilla::net::EarlyHintConnectArgs>&& TakeEarlyHints();
-
-  
-  
-  
-  static nsresult ProcessCrossOriginResourcePolicyHeader(
-      nsILoadInfo* aLoadInfo, const net::nsHttpResponseHead* aResponseHead,
-      dom::RequestMode aRequestMode, bool aRequestIncludesCredentials,
-      mozilla::FunctionRef<already_AddRefed<nsIPrincipal>()> aGetChannelOrigin);
 
  protected:
   
