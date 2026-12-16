@@ -60,6 +60,8 @@ HARNESS_TIMEOUT = 30
 TIMEOUT_MINIDUMP_WAIT = 30
 TBPL_RETRY = 4  
 
+MSIX_LAUNCH_WINERROR = -1073283046
+
 
 
 
@@ -259,10 +261,6 @@ class XPCShellTestThread(Thread):
     def run(self):
         try:
             self.run_test()
-        except PermissionError as e:
-            self.infra = True
-            self.exception = e
-            self.traceback = traceback.format_exc()
         except Exception as e:
             self.exception = e
             self.traceback = traceback.format_exc()
@@ -1180,15 +1178,31 @@ class XPCShellTestThread(Thread):
                 self.logCommand(name, self.command, test_dir)
 
             launch_time = time.monotonic()
-            proc = self.launchProcess(
-                self.command,
-                stdout=self.pStdout,
-                stderr=self.pStderr,
-                env=self.env,
-                cwd=test_dir,
-                timeout=testTimeoutInterval,
-                test_name=name,
-            )
+            try:
+                proc = self.launchProcess(
+                    self.command,
+                    stdout=self.pStdout,
+                    stderr=self.pStderr,
+                    env=self.env,
+                    cwd=test_dir,
+                    timeout=testTimeoutInterval,
+                    test_name=name,
+                )
+            except OSError as e:
+                
+                
+                
+                if (
+                    isinstance(e, PermissionError)
+                    or getattr(e, "winerror", None) == MSIX_LAUNCH_WINERROR
+                ):
+                    self.infra = True
+                    self.retry = False
+                with self.lock:
+                    if self.timer:
+                        self.timer.cancel()
+                        self.timer = None
+                raise
 
             if hasattr(proc, "pid"):
                 self.proc_ident = proc.pid
@@ -2641,7 +2655,7 @@ class XPCShellTests:
         
         running_tests = set()
         keep_going = True
-        infra_abort = False
+        infra_failure = None
         exceptions = []
         tracebacks = []
         self.try_again_list = []
@@ -2715,7 +2729,8 @@ class XPCShellTests:
                         
                         
                         keep_going = False
-                    infra_abort = infra_abort and test.infra
+                    if test.infra:
+                        infra_failure = test
                     keep_going = keep_going and test.keep_going
                     self.addTestResults(test)
 
@@ -2725,9 +2740,6 @@ class XPCShellTests:
         
         if parallel_group_started:
             self.log.group_end(name="parallel")
-
-        if infra_abort:
-            return TBPL_RETRY  
 
         if keep_going:
             
@@ -2751,6 +2763,9 @@ class XPCShellTests:
                     test.log_full_output(mark_failures_as_expected=True)
                     continue
                 self.addTestResults(test)
+                if test.infra:
+                    infra_failure = test
+                    break
                 
                 if test.exception:
                     exceptions.append(test.exception)
@@ -2762,14 +2777,15 @@ class XPCShellTests:
                 self.log.group_end(name="sequential")
 
         
-        if self.try_again_list:
+        retry_list = [] if infra_failure else self.try_again_list
+        if retry_list:
             self.log.info("Retrying tests that failed when run in parallel.")
             self.log.group_start(name="retry")
 
         try_again_kwargs = kwargs.copy()
         try_again_kwargs["retry"] = False
         try_again_kwargs["is_retry"] = True
-        for test_object in self.try_again_list:
+        for test_object in retry_list:
             test = testClass(
                 test_object,
                 verbose=self.verbose,
@@ -2780,6 +2796,9 @@ class XPCShellTests:
             self.join_test(test)
             self.test_ended(test)
             self.addTestResults(test)
+            if test.infra:
+                infra_failure = test
+                break
             
             if test.exception:
                 exceptions.append(test.exception)
@@ -2787,7 +2806,7 @@ class XPCShellTests:
                 break
             keep_going = test.keep_going
 
-        if self.try_again_list:
+        if retry_list:
             self.log.group_end(name="retry")
 
         
@@ -2803,6 +2822,18 @@ class XPCShellTests:
                 shutil.rmtree(directory)
             except Exception:
                 self.log.info("%s could not be cleaned up." % directory)
+
+        if infra_failure:
+            
+            
+            in_automation = os.environ.get("MOZ_AUTOMATION") == "1"
+            prefix = "INFRA-ERROR" if in_automation else "TEST-UNEXPECTED-FAIL"
+            self.log.error(
+                f"{prefix} | {infra_failure.test_object['id']} | "
+                f"Failed to launch xpcshell: {infra_failure.exception}"
+            )
+            self.log.info(infra_failure.traceback)
+            return TBPL_RETRY if in_automation else False
 
         if exceptions:
             self.log.info("Following exceptions were raised:")
