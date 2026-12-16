@@ -50,7 +50,7 @@ class ChooserParser(BaseTryParser):
     ]
 
 
-def run(
+def run(  
     metrics,
     update=False,
     query=None,

@@ -483,7 +483,7 @@ def make_repackage_description(config, jobs):
 
 
 @transforms.add
-def make_job_description(config, jobs):
+def make_job_description(config, jobs):  
     for job in jobs:
         dep_job = get_primary_dependency(config, job)
         assert dep_job
