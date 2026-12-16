@@ -584,6 +584,13 @@ class ScriptLoader final : public JS::loader::ScriptLoaderInterface {
   
 
 
+  nsresult CheckCORPPolicy(
+    nsILoadInfo* aSecCheckLoadInfo,
+    RefPtr<SubResourceNetworkMetadataHolder>& aNetworkMetadata);
+
+  
+
+
 
 
 
