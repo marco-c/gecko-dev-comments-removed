@@ -5398,6 +5398,15 @@ class MacroAssembler : public MacroAssemblerSpecific {
 #endif
   ContextFieldAddress contextField(size_t offset);
 
+  
+  
+  
+  
+  Register wasmJSContext(Register instance, Register scratch);
+
+  
+  void loadWasmJSContext(Register instance, Register dest);
+
   void loadGlobalObjectData(Register dest);
 
   void loadRealmFuse(RealmFuses::FuseIndex index, Register dest);

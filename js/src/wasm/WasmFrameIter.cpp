@@ -733,8 +733,8 @@ static const unsigned PoppedFPJitEntry = 4;
 void wasm::LoadActivation(MacroAssembler& masm, Register instance,
                           Register dest) {
   
-  masm.loadPtr(Address(instance, wasm::Instance::offsetOfCx()), dest);
-  masm.loadPtr(Address(dest, JSContext::offsetOfActivation()), dest);
+  Register cx = masm.wasmJSContext(instance, dest);
+  masm.loadPtr(Address(cx, JSContext::offsetOfActivation()), dest);
 }
 
 void wasm::SetExitFP(MacroAssembler& masm, ExitReason reason,
@@ -1269,7 +1269,7 @@ void wasm::GenerateExitPrologueMainStackSwitch(
       Address(savedStackSlots.base, savedStackSlots.offset + sizeof(void*));
 
   
-  masm.loadPtr(Address(instance, wasm::Instance::offsetOfCx()), scratch1);
+  masm.loadWasmJSContext(instance, scratch1);
 
   
   masm.loadPtr(Address(scratch1, JSContext::offsetOfWasm() +
@@ -1413,7 +1413,7 @@ void wasm::GenerateExitEpilogueMainStackReturn(MacroAssembler& masm,
 #  endif
 
   
-  masm.loadPtr(Address(InstanceReg, wasm::Instance::offsetOfCx()), scratch1);
+  masm.loadWasmJSContext(InstanceReg, scratch1);
 
   
   masm.assertPtrZero(Address(
@@ -1477,7 +1477,7 @@ void wasm::GenerateExitEpilogueMainStackReturn(MacroAssembler& masm,
   }
 
   
-  masm.loadPtr(Address(InstanceReg, wasm::Instance::offsetOfCx()), scratch1);
+  masm.loadWasmJSContext(InstanceReg, scratch1);
 
   
   masm.loadPtr(savedBaseHandlersSlot, scratch2);
