@@ -11,6 +11,7 @@ Services.scriptloader.loadSubScript(
 
 const TOOLBAR_PREF = "browser.smartwindow.actionsToolbar.enabled";
 const PROMPT_PREF = "browser.smartwindow.actionsToolbar.prompt";
+const AUTO_SUGGEST_PREF = "browser.smartwindow.actionsToolbar.autoSuggest";
 const CONSENT_PREF = "browser.smartwindow.tos.consentTime";
 const TOOLBAR_ID = "smart-actions-toolbar";
 const PAGE_URL = "https://example.com/";
@@ -37,6 +38,8 @@ function customPrompt(template) {
 
 useFilePrefs([
   [TOOLBAR_PREF, true],
+  
+  [AUTO_SUGGEST_PREF, false],
   ["browser.smartwindow.actionsToolbar.actionCount", 3],
   [CONSENT_PREF, 1],
   
@@ -91,11 +94,28 @@ function isToolbarShown(win) {
 
 
 
+function waitForSuggestButton(win, l10nId = "smart-actions-suggest") {
+  return waitForToolbar(
+    win,
+    () => {
+      const button = win.document.querySelector(
+        `#${TOOLBAR_ID} moz-button[data-l10n-id="${l10nId}"]`
+      );
+      return isToolbarShown(win) && button;
+    },
+    `Waiting for the ${l10nId} button`
+  );
+}
 
-async function respondWithSuggestion({ win, engine }) {
-  const { request, respond } = await engine.captureRequest({
-    purpose: "chat",
-  });
+
+
+
+
+
+
+async function respondWithSuggestion(page) {
+  const { win } = page;
+  const { request, respond } = await askForSuggestions(page);
   respond(chatActions(SUGGESTION));
   const button = await waitForToolbar(
     win,
@@ -123,8 +143,41 @@ function waitForToolbar(win, condition, msg) {
 
 
 
+
+function isSuggestButtonShown(win) {
+  return !!win.document.querySelector(
+    `#${TOOLBAR_ID} [data-l10n-id^="smart-actions-suggest"]`
+  );
+}
+
+
+
+
+
+
+
+
+async function askForSuggestions({ win, engine }) {
+  (await waitForSuggestButton(win)).click();
+  const { request, respond } = await engine.captureRequest({
+    purpose: "chat",
+  });
+  const { content } = request.args.findLast(message => message.role === "user");
+  return { request, content, respond };
+}
+
+
+
+
+
+
+
 function suggestionButtons(win) {
-  return [...win.document.querySelectorAll(`#${TOOLBAR_ID} moz-button`)];
+  return [
+    ...win.document.querySelectorAll(
+      `#${TOOLBAR_ID} moz-button:not([data-l10n-id])`
+    ),
+  ];
 }
 
 function suggestionLabels(win) {
