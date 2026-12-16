@@ -23,6 +23,21 @@ const kColorFiles = {
   
   
   oneFramePerFragment: "one_frame_per_fragment.mp4",
+  
+  
+  deepReorder: "deep_reorder_across_fragments.mp4",
+  
+  deepReorderTwoPerFragment: "deep_reorder_two_frames_per_fragment.mp4",
+  
+  
+  openGop: "open_gop_leading_frames.mp4",
+  
+  openGopNegativeOffsets: "open_gop_negative_offsets.mp4",
+  
+  
+  
+  abrShallow: "abr_shallow_reorder.mp4",
+  abrDeep: "abr_deep_reorder.mp4",
 };
 
 
