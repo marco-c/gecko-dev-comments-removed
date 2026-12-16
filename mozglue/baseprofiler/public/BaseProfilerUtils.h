@@ -17,7 +17,7 @@ using ThreadIdType = unsigned;
 }  
 
 
-#elif defined(XP_WIN)
+#elif defined(_WIN32)
 
 namespace mozilla::baseprofiler::detail {
 using ProcessIdType = int;
@@ -35,7 +35,7 @@ using ProcessIdType = decltype(getpid());
 
 
 
-#  if defined(XP_MACOSX)
+#  if defined(__APPLE__)
 
 namespace mozilla::baseprofiler::detail {
 using ThreadIdType = uint64_t;
@@ -43,7 +43,7 @@ using ThreadIdType = uint64_t;
 
 
 
-#  elif defined(__ANDROID__) || defined(ANDROID)
+#  elif defined(__ANDROID__)
 
 #    include <sys/types.h>
 namespace mozilla::baseprofiler::detail {
@@ -51,14 +51,14 @@ using ThreadIdType = decltype(gettid());
 }  
 
 
-#  elif defined(XP_LINUX)
+#  elif defined(__linux__)
 
 namespace mozilla::baseprofiler::detail {
 using ThreadIdType = long;
 }  
 
 
-#  elif defined(XP_FREEBSD)
+#  elif defined(__FreeBSD__)
 
 namespace mozilla::baseprofiler::detail {
 using ThreadIdType = long;
@@ -122,8 +122,6 @@ class BaseProfilerProcessId {
 
   [[nodiscard]] constexpr bool operator==(
       const BaseProfilerProcessId& aOther) const = default;
-  [[nodiscard]] constexpr bool operator!=(
-      const BaseProfilerProcessId& aOther) const = default;
 
  private:
   static constexpr NumberType scUnspecified = 0;
@@ -176,8 +174,6 @@ class BaseProfilerThreadId {
   }
 
   [[nodiscard]] constexpr bool operator==(
-      const BaseProfilerThreadId& aOther) const = default;
-  [[nodiscard]] constexpr bool operator!=(
       const BaseProfilerThreadId& aOther) const = default;
 
  private:

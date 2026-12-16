@@ -7,6 +7,7 @@
 
 #include "mozilla/Assertions.h"
 #include "mozilla/Attributes.h"
+#include "mozilla/CheckedArithmetic.h"
 #include "mozilla/FloatingPoint.h"
 #include "mozilla/Types.h"
 #include <algorithm>  
@@ -29,6 +30,13 @@ class TimeStampTests;
 
 
 
+#if defined(_WIN32) || (defined(__APPLE__) && defined(__MACH__))
+#  define MOZ_TIMESTAMP_TICK_RATE_IS_DYNAMIC 1
+#endif
+
+
+
+
 class BaseTimeDurationPlatformUtils {
  public:
   static MFBT_API double ToSeconds(int64_t aTicks);
@@ -37,6 +45,73 @@ class BaseTimeDurationPlatformUtils {
   
   static MFBT_API int64_t ToTicksAtRate(int64_t aTicks, uint32_t aRate);
 };
+
+namespace detail {
+
+
+
+
+
+
+
+
+
+
+
+#ifdef MOZ_TIMESTAMP_TICK_RATE_IS_DYNAMIC
+
+MFBT_API int64_t TicksFromSecondCount(int64_t aCount);
+MFBT_API int64_t TicksFromMillisecondCount(int64_t aCount);
+MFBT_API int64_t TicksFromMicrosecondCount(int64_t aCount);
+MFBT_API int64_t TicksFromNanosecondCount(int64_t aCount);
+
+
+
+
+
+
+
+void InitTickScales(uint64_t aTickRateNum, uint64_t aTickRateDen);
+
+#else
+
+
+
+
+
+
+
+constexpr int64_t SaturatingTicks(int64_t aCount, int64_t aTicksPerUnit) {
+  int64_t ticks;
+  if (MOZ_LIKELY(SafeMul(aCount, aTicksPerUnit, &ticks))) {
+    return ticks;
+  }
+  return aCount < 0 ? INT64_MIN : INT64_MAX;
+}
+constexpr int64_t TicksFromSecondCount(int64_t aCount) {
+  return SaturatingTicks(aCount, 1000000000);
+}
+constexpr int64_t TicksFromMillisecondCount(int64_t aCount) {
+  return SaturatingTicks(aCount, 1000000);
+}
+constexpr int64_t TicksFromMicrosecondCount(int64_t aCount) {
+  return SaturatingTicks(aCount, 1000);
+}
+constexpr int64_t TicksFromNanosecondCount(int64_t aCount) { return aCount; }
+
+#endif
+
+
+
+
+
+template <typename T>
+inline constexpr bool IsCharacterType =
+    std::is_same_v<T, char> || std::is_same_v<T, char8_t> ||
+    std::is_same_v<T, char16_t> || std::is_same_v<T, char32_t> ||
+    std::is_same_v<T, wchar_t>;
+
+}  
 
 
 
@@ -155,6 +230,41 @@ class BaseTimeDuration {
   }
   static inline BaseTimeDuration FromMicroseconds(double aMicroseconds) {
     return FromMilliseconds(aMicroseconds / 1000.0);
+  }
+  static inline BaseTimeDuration FromNanoseconds(double aNanoseconds) {
+    return FromMilliseconds(aNanoseconds / 1000000.0);
+  }
+
+  
+  
+  
+  
+  
+  
+  
+  
+  template <typename T>
+    requires(std::is_integral_v<T>)
+  static BaseTimeDuration FromSeconds(T aSeconds) {
+    return FromIntegerUnits<1>(aSeconds);
+  }
+  template <typename T>
+    requires(std::is_integral_v<T>)
+  static BaseTimeDuration FromMilliseconds(T aMilliseconds) {
+    return FromIntegerUnits<1000>(aMilliseconds);
+  }
+  template <typename T>
+    requires(std::is_integral_v<T>)
+  static BaseTimeDuration FromMicroseconds(T aMicroseconds) {
+    return FromIntegerUnits<1000000>(aMicroseconds);
+  }
+  
+  
+  
+  template <typename T>
+    requires(std::is_integral_v<T>)
+  static BaseTimeDuration FromNanoseconds(T aNanoseconds) {
+    return FromIntegerUnits<1000000000>(aNanoseconds);
   }
 
   static constexpr BaseTimeDuration Zero() { return BaseTimeDuration(); }
@@ -285,6 +395,36 @@ class BaseTimeDuration {
     return FromTicks(SaturatingTicksFromDouble(aTicks));
   }
 
+  template <uint32_t UnitsPerSecond, typename T>
+  static BaseTimeDuration FromIntegerUnits(T aCount) {
+    static_assert(!std::is_same_v<T, bool>,
+                  "Building a duration out of a bool is almost certainly a "
+                  "mistake; pass an integer count of units");
+    static_assert(!detail::IsCharacterType<T>,
+                  "Building a duration out of a character type is almost "
+                  "certainly a mistake; pass an integer count of units");
+
+    int64_t count;
+    if constexpr (std::is_unsigned_v<T> && sizeof(T) >= sizeof(int64_t)) {
+      
+      
+      count = aCount > uint64_t(INT64_MAX) ? INT64_MAX : int64_t(aCount);
+    } else {
+      count = int64_t(aCount);
+    }
+
+    if constexpr (UnitsPerSecond == 1) {
+      return FromTicks(detail::TicksFromSecondCount(count));
+    } else if constexpr (UnitsPerSecond == 1000) {
+      return FromTicks(detail::TicksFromMillisecondCount(count));
+    } else if constexpr (UnitsPerSecond == 1000000) {
+      return FromTicks(detail::TicksFromMicrosecondCount(count));
+    } else {
+      static_assert(UnitsPerSecond == 1000000000, "No such unit");
+      return FromTicks(detail::TicksFromNanosecondCount(count));
+    }
+  }
+
   
   int64_t mValue;
 };
@@ -378,11 +518,7 @@ class TimeStamp {
 
 
 
-
-
-
-
-#if defined(XP_DARWIN) || defined(MOZ_WIDGET_ANDROID) || defined(MOZ_WIDGET_GTK)
+#ifndef _WIN32
   static TimeStamp FromSystemTime(int64_t aSystemTime) {
     static_assert(sizeof(aSystemTime) == sizeof(TimeStampValue),
                   "System timestamp should be same units as TimeStampValue");
@@ -452,18 +588,18 @@ class TimeStamp {
 
   static MFBT_API void RecordProcessRestart();
 
-#ifdef XP_LINUX
+#ifdef __linux__
   uint64_t RawClockMonotonicNanosecondsSinceBoot() const {
     return static_cast<uint64_t>(mValue);
   }
 #endif
 
-#ifdef XP_DARWIN
+#if defined(__APPLE__) && defined(__MACH__)
   
   MFBT_API uint64_t RawMachAbsoluteTimeNanoseconds() const;
 #endif
 
-#ifdef XP_WIN
+#ifdef _WIN32
   uint64_t RawQueryPerformanceCounterValue() const {
     return static_cast<uint64_t>(mValue);
   }

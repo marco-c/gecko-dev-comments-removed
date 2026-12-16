@@ -15,16 +15,16 @@
 #include "mozilla/UniquePtr.h"
 #include "mozilla/fallible.h"
 
-#ifdef XP_WIN
+#ifdef _WIN32
 #  include <cstdint>
 #endif
-#if defined(XP_DARWIN)
+#if defined(__APPLE__) && defined(__MACH__)
 #  include <mach/mach.h>
 
 #  include "mozilla/Assertions.h"
 #  include "mozilla/DebugOnly.h"
 #endif
-#if defined(XP_UNIX) && (defined(DEBUG) || defined(FUZZING))
+#if !defined(_WIN32) && (defined(DEBUG) || defined(FUZZING))
 #  include "mozilla/Assertions.h"
 #endif
 
@@ -98,19 +98,17 @@ struct FreePolicy {
   void operator()(const void* ptr) { free(const_cast<void*>(ptr)); }
 };
 
-#if defined(XP_WIN)
+#ifdef _WIN32
 
 
 typedef void* FileHandleType;
-#elif defined(XP_UNIX)
-typedef int FileHandleType;
 #else
-#  error "Unsupported OS?"
+typedef int FileHandleType;
 #endif
 
 struct FileHandleHelper {
   MOZ_IMPLICIT FileHandleHelper(FileHandleType aHandle) : mHandle(aHandle) {
-#if defined(XP_UNIX) && (defined(DEBUG) || defined(FUZZING))
+#if !defined(_WIN32) && (defined(DEBUG) || defined(FUZZING))
     MOZ_RELEASE_ASSERT(aHandle == kInvalidHandle || aHandle > 2);
 #endif
   }
@@ -121,7 +119,7 @@ struct FileHandleHelper {
       : FileHandleHelper() {}
 
   static bool IsValid(FileHandleType aHandle) {
-#ifdef XP_WIN
+#ifdef _WIN32
     
     
     
@@ -138,7 +136,7 @@ struct FileHandleHelper {
 
   operator FileHandleType() const { return mHandle; }
 
-#ifdef XP_WIN
+#ifdef _WIN32
   
   
   
@@ -155,7 +153,7 @@ struct FileHandleHelper {
  private:
   FileHandleType mHandle{kInvalidHandle};
 
-#ifdef XP_WIN
+#ifdef _WIN32
   
   
   static constexpr FileHandleType kInvalidHandle = nullptr;
@@ -170,7 +168,7 @@ struct FileHandleDeleter {
   MFBT_API void operator()(FileHandleHelper aHelper);
 };
 
-#if defined(XP_DARWIN)
+#if defined(__APPLE__) && defined(__MACH__)
 struct MachPortHelper {
   MOZ_IMPLICIT MachPortHelper(mach_port_t aPort) : mPort(aPort) {}
 
@@ -237,7 +235,7 @@ inline UniqueFileHandle DuplicateFileHandle(const UniqueFileHandle& aFile) {
 }
 #endif  
 
-#ifdef XP_UNIX
+#ifndef _WIN32
 
 MFBT_API void SetCloseOnExec(detail::FileHandleType aFile);
 inline void SetCloseOnExec(const UniqueFileHandle& aFile) {
@@ -252,7 +250,7 @@ inline bool FileHandleIsValid(const UniqueFileHandle& aFile) {
   return aFile != nullptr;
 }
 
-#if defined(XP_DARWIN)
+#if defined(__APPLE__) && defined(__MACH__)
 
 using UniqueMachSendRight =
     UniquePtr<mach_port_t, detail::MachSendRightDeleter>;

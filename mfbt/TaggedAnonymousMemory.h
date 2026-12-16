@@ -29,18 +29,18 @@
 #ifndef mozilla_TaggedAnonymousMemory_h
 #define mozilla_TaggedAnonymousMemory_h
 
-#ifndef XP_WIN
+#ifndef _WIN32
 
 #  ifdef __wasi__
 #    include <stdlib.h>
 #  else
-#    include <sys/types.h>
 #    include <sys/mman.h>
+#    include <sys/types.h>
 #  endif  
 
 #  include "mozilla/Types.h"  
 
-#  ifdef XP_LINUX
+#  ifdef __linux__
 
 #    ifdef __cplusplus
 extern "C" {

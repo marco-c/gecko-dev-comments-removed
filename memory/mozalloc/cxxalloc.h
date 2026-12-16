@@ -78,7 +78,7 @@ MOZALLOC_EXPORT_NEW void operator delete[](
   return free_impl(ptr);
 }
 
-#if defined(XP_WIN)
+#if defined(_WIN32)
 
 
 MOZALLOC_EXPORT_NEW void operator delete(void* ptr,

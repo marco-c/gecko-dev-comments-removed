@@ -9,8 +9,8 @@
 
 #ifdef MOZILLA_INTERNAL_API
 
-#  include "prlink.h"
 #  include "mozilla/Char16.h"
+#  include "prlink.h"
 
 namespace mozilla {
 
@@ -21,14 +21,14 @@ namespace mozilla {
 
 
 inline PRLibrary*
-#  ifdef XP_WIN
+#  ifdef _WIN32
 LoadLibraryWithFlags(char16ptr_t aPath, PRUint32 aFlags = 0)
 #  else
 LoadLibraryWithFlags(const char* aPath, PRUint32 aFlags = 0)
 #  endif
 {
   PRLibSpec libSpec;
-#  ifdef XP_WIN
+#  ifdef _WIN32
   libSpec.type = PR_LibSpec_PathnameU;
   libSpec.value.pathname_u = aPath;
 #  else

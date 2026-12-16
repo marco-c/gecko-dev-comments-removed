@@ -32,7 +32,7 @@
 
 
 
-#if defined(ANDROID) && !defined(__LP64__)
+#if defined(__ANDROID__) && !defined(__LP64__)
 #  undef PRIdPTR      /* intptr_t  */
 #  define PRIdPTR "d" /* intptr_t  */
 #  undef PRIiPTR      /* intptr_t  */
@@ -52,7 +52,7 @@
 
 
 
-#if defined(ANDROID) && defined(__LP64__)
+#if defined(__ANDROID__) && defined(__LP64__)
 #  undef PRIdFAST16         /* int_fast16_t */
 #  define PRIdFAST16 PRId64 /* int_fast16_t */
 #  undef PRIiFAST16         /* int_fast16_t */

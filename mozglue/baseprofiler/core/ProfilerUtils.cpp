@@ -27,7 +27,7 @@ BaseProfilerThreadId profiler_current_thread_id() {
 }  
 
 
-#elif defined(XP_WIN)
+#elif defined(_WIN32)
 
 #  include <process.h>
 #  include <processthreadsapi.h>
@@ -64,7 +64,7 @@ BaseProfilerProcessId profiler_current_process_id() {
 
 
 
-#  if defined(XP_MACOSX)
+#  if defined(__APPLE__)
 
 #    include <pthread.h>
 
@@ -82,7 +82,7 @@ BaseProfilerThreadId profiler_current_thread_id() {
 
 
 
-#  elif defined(__ANDROID__) || defined(ANDROID)
+#  elif defined(__ANDROID__)
 
 namespace mozilla::baseprofiler {
 
@@ -93,7 +93,7 @@ BaseProfilerThreadId profiler_current_thread_id() {
 }  
 
 
-#  elif defined(XP_LINUX)
+#  elif defined(__linux__)
 
 #    include <sys/syscall.h>
 
@@ -111,7 +111,7 @@ BaseProfilerThreadId profiler_current_thread_id() {
 }  
 
 
-#  elif defined(XP_FREEBSD)
+#  elif defined(__FreeBSD__)
 
 #    include <sys/thr.h>
 

@@ -26,7 +26,7 @@ typedef uintptr_t MozRefCountType;
 
 
 
-#ifdef XP_WIN
+#ifdef _WIN32
 typedef unsigned long MozExternalRefCountType;
 #else
 typedef uint32_t MozExternalRefCountType;

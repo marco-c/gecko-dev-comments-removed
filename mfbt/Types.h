@@ -34,7 +34,7 @@
 
 
 
-#if defined(WIN32)
+#if defined(_WIN32)
 #  define MOZ_EXPORT __declspec(dllexport)
 #else 
 #  ifdef HAVE_VISIBILITY_ATTRIBUTE
