@@ -5899,36 +5899,6 @@ class MBigIntPtrRsh : public MBigIntPtrBinaryBitwiseInstruction {
   ALLOW_CLONE(MBigIntPtrRsh)
 };
 
-class MConcat : public MBinaryInstruction,
-                public MixPolicy<ConvertToStringPolicy<0>,
-                                 ConvertToStringPolicy<1>>::Data {
-  MConcat(MDefinition* left, MDefinition* right)
-      : MBinaryInstruction(classOpcode, left, right) {
-    
-    MOZ_ASSERT(left->type() == MIRType::String ||
-               right->type() == MIRType::String);
-
-    setMovable();
-    setResultType(MIRType::String);
-  }
-
- public:
-  INSTRUCTION_HEADER(Concat)
-  TRIVIAL_NEW_WRAPPERS
-
-  MDefinition* foldsTo(TempAllocator& alloc) override;
-  bool congruentTo(const MDefinition* ins) const override {
-    return congruentIfOperandsEqual(ins);
-  }
-  AliasSet getAliasSet() const override { return AliasSet::None(); }
-
-  [[nodiscard]] bool writeRecoverData(
-      CompactBufferWriter& writer) const override;
-  bool canRecoverOnBailout() const override { return true; }
-
-  ALLOW_CLONE(MConcat)
-};
-
 
 
 
@@ -7399,29 +7369,6 @@ class MEffectiveAddress2 : public MUnaryInstruction, public NoTypePolicy::Data {
   ALLOW_CLONE(MEffectiveAddress2)
 };
 
-
-class MClampToUint8 : public MUnaryInstruction, public ClampPolicy::Data {
-  explicit MClampToUint8(MDefinition* input)
-      : MUnaryInstruction(classOpcode, input) {
-    setResultType(MIRType::Int32);
-    setMovable();
-  }
-
- public:
-  INSTRUCTION_HEADER(ClampToUint8)
-  TRIVIAL_NEW_WRAPPERS
-
-  MDefinition* foldsTo(TempAllocator& alloc) override;
-
-  bool congruentTo(const MDefinition* ins) const override {
-    return congruentIfOperandsEqual(ins);
-  }
-  AliasSet getAliasSet() const override { return AliasSet::None(); }
-  void computeRange(TempAllocator& alloc) override;
-
-  ALLOW_CLONE(MClampToUint8)
-};
-
 class MLoadFixedSlot : public MUnaryInstruction,
                        public SingleObjectPolicy::Data {
   size_t slot_;
@@ -8699,33 +8646,6 @@ class MIsTypedArray : public MUnaryInstruction,
     }
     return AliasSet::None();
   }
-};
-
-class MAtomicIsLockFree : public MUnaryInstruction,
-                          public ConvertToInt32Policy<0>::Data {
-  explicit MAtomicIsLockFree(MDefinition* value)
-      : MUnaryInstruction(classOpcode, value) {
-    setResultType(MIRType::Boolean);
-    setMovable();
-  }
-
- public:
-  INSTRUCTION_HEADER(AtomicIsLockFree)
-  TRIVIAL_NEW_WRAPPERS
-
-  MDefinition* foldsTo(TempAllocator& alloc) override;
-
-  AliasSet getAliasSet() const override { return AliasSet::None(); }
-
-  bool congruentTo(const MDefinition* ins) const override {
-    return congruentIfOperandsEqual(ins);
-  }
-
-  [[nodiscard]] bool writeRecoverData(
-      CompactBufferWriter& writer) const override;
-  bool canRecoverOnBailout() const override { return true; }
-
-  ALLOW_CLONE(MAtomicIsLockFree)
 };
 
 class MCompareExchangeTypedArrayElement
