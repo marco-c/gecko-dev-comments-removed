@@ -1068,7 +1068,8 @@ void wasm::GenerateFunctionPrologue(MacroAssembler& masm,
   
   
   
-  masm.flushBuffer();
+  
+  masm.flushBufferIfDue();
   masm.haltingAlign(CodeAlignment);
 
   Label functionBody;
