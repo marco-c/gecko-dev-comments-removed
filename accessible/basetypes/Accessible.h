@@ -22,6 +22,10 @@ class nsIURI;
 namespace mozilla {
 class WritingMode;
 
+namespace intl {
+struct FluentArg;
+}
+
 namespace a11y {
 
 class AccAttributes;
@@ -402,6 +406,13 @@ class Accessible {
 
 
 
+
+  virtual uint64_t ExplicitState() const = 0;
+
+  
+
+
+
   virtual uint32_t StartOffset();
 
   
@@ -524,16 +535,15 @@ class Accessible {
   
 
 
+
+
+
   virtual void ActionNameAt(uint8_t aIndex, nsAString& aName) = 0;
 
   
 
 
-  void ActionDescriptionAt(uint8_t aIndex, nsAString& aDescription) {
-    nsAutoString name;
-    ActionNameAt(aIndex, name);
-    TranslateString(name, aDescription);
-  }
+  void ActionDescriptionAt(uint8_t aIndex, nsAString& aDescription);
 
   
 
@@ -818,8 +828,11 @@ class Accessible {
   
 
 
-  static void TranslateString(const nsString& aKey, nsAString& aStringOut,
-                              const nsTArray<nsString>& aParams = {});
+
+  static void TranslateString(const nsACString& aL10nId, nsAString& aStringOut);
+  static void TranslateString(const nsACString& aL10nId,
+                              const nsTArray<intl::FluentArg>& aArgs,
+                              nsAString& aStringOut);
 
   
 
