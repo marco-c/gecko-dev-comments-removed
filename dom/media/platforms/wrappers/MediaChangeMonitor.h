@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef mozilla_H264Converter_h
 #define mozilla_H264Converter_h
 
@@ -32,6 +30,14 @@ class MediaChangeMonitor final
 
   static RefPtr<PlatformDecoderModule::CreateDecoderPromise> Create(
       PDMFactory* aPDMFactory, const CreateDecoderParams& aParams);
+
+  
+  static bool IsNeeded(const CreateDecoderParams& aParams);
+
+  
+  
+  static UniquePtr<TrackInfo> GetUpdatedConfig(
+      const CreateDecoderParams& aParams);
 
   RefPtr<InitPromise> Init() override;
   RefPtr<DecodePromise> Decode(MediaRawData* aSample) override;
@@ -102,6 +108,10 @@ class MediaChangeMonitor final
   };
 
  private:
+  
+  static UniquePtr<CodecChangeMonitor> CreateChangeMonitor(
+      const CreateDecoderParams& aParams);
+
   MediaChangeMonitor(PDMFactory* aPDMFactory,
                      UniquePtr<CodecChangeMonitor>&& aCodecChangeMonitor,
                      MediaDataDecoder* aDecoder,
@@ -114,7 +124,7 @@ class MediaChangeMonitor final
   }
 
   
-  MediaDataDecoder* GetDecoderOnNonOwnerThread() const;
+  RefPtr<MediaDataDecoder> GetDecoderOnNonOwnerThread() const;
 
   bool CanRecycleDecoder() const;
 
@@ -137,7 +147,11 @@ class MediaChangeMonitor final
   UniquePtr<TrackInfo> mCurrentConfig;
   nsCOMPtr<nsISerialEventTarget> mThread;
   RefPtr<MediaDataDecoder> mDecoder;
-  MozPromiseRequestHolder<CreateDecoderPromise> mDecoderRequest;
+  MozPromiseRequestHolder<CreateDecoderPromise> mCreateAndInitRequest;
+  MozPromiseRequestHolder<PlatformDecoderModule::CreateDecoderPromise>
+      mCreateDecoderRequest;
+  MozPromiseHolder<CreateDecoderPromise> mCreateDecoderHolder;
+  MozPromiseHolder<ShutdownPromise> mShutdownWhileCreationPromise;
   MozPromiseRequestHolder<InitPromise> mInitPromiseRequest;
   MozPromiseHolder<InitPromise> mInitPromise;
   MozPromiseRequestHolder<DecodePromise> mDecodePromiseRequest;

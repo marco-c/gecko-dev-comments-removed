@@ -63,7 +63,7 @@ class PDMFactory final {
   
   
   
-  static RefPtr<PDMSupportsDecoderPromise> StrictSupportsAsync(
+  RefPtr<PDMSupportsDecoderPromise> CheckDecodeSupport(
       const CreateDecoderParams& aParams, AllocPolicy* aPolicy = nullptr);
 
   
@@ -116,6 +116,12 @@ class PDMFactory final {
   RefPtr<PDMCreateDecoderPromise> CheckAndMaybeCreateDecoder(
       CreateDecoderParamsForAsync&& aParams, uint32_t aIndex,
       Maybe<MediaResult> aEarlierError = Nothing());
+  RefPtr<PDMSupportsDecoderPromise> CheckDecodeSupportFrom(
+      CreateDecoderParamsForAsync&& aParams, uint32_t aIndex,
+      RefPtr<AllocPolicy> aPolicy);
+  RefPtr<PDMSupportsDecoderPromise> CreateDecoderToCheckSupport(
+      CreateDecoderParamsForAsync&& aParams, uint32_t aIndex,
+      RefPtr<AllocPolicy> aPolicy);
 
   nsTArray<RefPtr<PlatformDecoderModule>> mCurrentPDMs;
   RefPtr<PlatformDecoderModule> mEMEPDM;

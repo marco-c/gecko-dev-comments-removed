@@ -460,6 +460,24 @@ class PlatformDecoderModule {
                                                     __func__);
   }
 
+  using QueryDecodeSupportPromise =
+      MozPromise<Maybe<media::DecodeSupportSet>, nsresult,
+                  true>;
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  virtual RefPtr<QueryDecodeSupportPromise> QueryDecodeSupport(
+      const SupportDecoderParams& aParams) const {
+    return QueryDecodeSupportPromise::CreateAndResolve(Nothing(), __func__);
+  }
+
  protected:
   PlatformDecoderModule() = default;
   virtual ~PlatformDecoderModule() = default;

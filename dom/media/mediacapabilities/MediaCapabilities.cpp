@@ -1409,7 +1409,6 @@ MediaCapabilities::CheckVideoDecodingInfo(
           
           
           
-          
           LOG("Using strict decoder probing for codec mime type '{}'", type);
           supportsPromise = supportsPromise->Then(
               GetCurrentSerialEventTarget(),
@@ -1439,7 +1438,8 @@ MediaCapabilities::CheckVideoDecodingInfo(
                 return WithAllocPolicy(
                     u"MediaCapabilities::CheckVideoDecodingInfo"_ns,
                     [&params](AllocPolicy* aPolicy) {
-                      return PDMFactory::StrictSupportsAsync(params, aPolicy);
+                      return MakeRefPtr<PDMFactory>()->CheckDecodeSupport(
+                          params, aPolicy);
                     });
               });
         }

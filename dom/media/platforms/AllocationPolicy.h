@@ -166,16 +166,6 @@ class AllocationWrapper final : public MediaDataDecoder {
     return mDecoder->GetDecodeProperty(aName);
   }
 
-  typedef MozPromise<RefPtr<MediaDataDecoder>, MediaResult,
-                      true>
-      AllocateDecoderPromise;
-  
-  
-  
-  
-  static RefPtr<AllocateDecoderPromise> CreateDecoder(
-      const CreateDecoderParams& aParams, AllocPolicy* aPolicy = nullptr);
-
  private:
   ~AllocationWrapper();
 
