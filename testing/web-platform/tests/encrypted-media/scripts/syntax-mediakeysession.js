@@ -186,6 +186,7 @@ function runTest(config) {
     
     
     
+    
     function test_generateRequest(testCase, mediaKeys, type, initData) {
         var mediaKeySession;
         try {
@@ -195,7 +196,9 @@ function runTest(config) {
             assert_equals(e.name, 'NotSupportedError');
             return Promise.resolve('not supported');
         }
-        return mediaKeySession.generateRequest(type, initData);
+        return mediaKeySession.generateRequest(type, initData).then(function () {
+            mediaKeySession.close().catch(function () {});
+        });
     }
     function generateRequestForVariousSessions(){
         return new Promise(function(resolve, reject){
@@ -281,6 +284,8 @@ function runTest(config) {
                         var mediaKeySession = mediaKeys.createSession();
                         return mediaKeySession.generateRequest(initDataType, initData).then(function (result) {
                             return test_exception(testCase, mediaKeySession);
+                        }).then(function () {
+                            mediaKeySession.close().catch(function () {});
                         });
                     });
                     assert_not_equals(mp4SessionPromises.length, 0);
