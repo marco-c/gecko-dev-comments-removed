@@ -1,5 +1,11 @@
 
 
+
+
+if (gczeal() & (1 << 16)) {
+  gczeal(0);
+}
+
 var body = "";
 for (var i = 0; i < 900; i++) {
   body += "for (;;) { yield " + i + "; break; }\n";

@@ -813,11 +813,6 @@ void GCRuntime::setZeal(uint8_t zeal, uint32_t frequency) {
     nursery().enterZealMode();
   }
 
-  if (zealMode == ZealMode::ConcurrentMarking &&
-      !isConcurrentMarkingEnabled()) {
-    return;
-  }
-
   zealModeBits |= 1 << zeal;
   zealFrequency = frequency;
 
@@ -985,7 +980,17 @@ bool GCRuntime::zealModeControlsYieldPoint() const {
   
   
   
-  return hasAnyZealModeOf(YieldPointZealModes);
+
+  if (!hasAnyZealModeOf(YieldPointZealModes)) {
+    return false;
+  }
+
+  if (hasZealMode(ZealMode::ConcurrentMarking)) {
+    
+    return isConcurrentMarkingEnabled();
+  }
+
+  return true;
 }
 
 bool GCRuntime::hasZealMode(ZealMode mode) const {
