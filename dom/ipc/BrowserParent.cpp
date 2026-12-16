@@ -3992,6 +3992,15 @@ nsresult BrowserParent::HandleEvent(Event* aEvent) {
   aEvent->GetType(eventType);
   if (eventType.EqualsLiteral("MozUpdateWindowPos") ||
       eventType.EqualsLiteral("fullscreenchange")) {
+    if (eventType.EqualsLiteral("fullscreenchange") &&
+        aEvent->GetComposedTarget() ==
+            static_cast<EventTarget*>(mFrameElement)) {
+      
+      
+      
+      
+      mUpdatedDimensions = false;
+    }
     
     
     return UpdatePosition();
