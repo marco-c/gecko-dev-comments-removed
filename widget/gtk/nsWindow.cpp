@@ -6747,6 +6747,10 @@ void nsWindow::SetCustomTitlebar(bool aState) {
   
   
   SetInputRegion(mInputRegion);
+  auto toggleClass =
+      aState ? gtk_style_context_add_class : gtk_style_context_remove_class;
+  toggleClass(gtk_widget_get_style_context(GTK_WIDGET(mShell)),
+              "moz-custom-titlebar");
 }
 
 GtkWindow* nsWindow::GetCurrentTopmostWindow() const {
