@@ -271,13 +271,13 @@ LoadInfo::LoadInfo(
           mTopLevelPrincipal = innerWindow->GetPrincipal();
         }
       }
-    }
 
-    
-    
-    mCookieJarSettings = CookieJarSettings::Cast(
-                             aLoadingContext->OwnerDoc()->CookieJarSettings())
-                             ->Clone();
+      
+      
+      mCookieJarSettings = CookieJarSettings::Cast(
+                               aLoadingContext->OwnerDoc()->CookieJarSettings())
+                               ->Clone();
+    }
     
     
 

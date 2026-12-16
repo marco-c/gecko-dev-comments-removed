@@ -200,9 +200,9 @@ class AntiTrackingUtils final {
   
   
   
-  static nsresult GetPartitionKeySite(nsIChannel* aChannel,
-                                      nsIURI** aPartitionKeySite,
-                                      bool* aForeignByAncestorContext);
+  static nsresult IsThirdPartyToPartitionKeySite(nsIChannel* aChannel,
+                                                 const nsCOMPtr<nsIURI>& aURI,
+                                                 bool* aIsThirdParty);
 };
 
 }  
