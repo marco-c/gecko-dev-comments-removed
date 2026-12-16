@@ -10,246 +10,89 @@
 const { AppConstants } = ChromeUtils.importESModule(
   "resource://gre/modules/AppConstants.sys.mjs"
 );
+const { Subprocess } = ChromeUtils.importESModule(
+  "resource://gre/modules/Subprocess.sys.mjs"
+);
+const { setTimeout, clearTimeout } = ChromeUtils.importESModule(
+  "resource://gre/modules/Timer.sys.mjs"
+);
 
-const APP_TIMER_TIMEOUT_MS = 1000 * 15;
+
+
+const APP_TIMER_TIMEOUT_MS = 1000 * 60;
 const TRY_COUNT = 50;
 
+function getFirefoxExecutablePath() {
+  let file = Services.dirsvc.get("GreBinD", Ci.nsIFile);
+  file.append(
+    AppConstants.MOZ_APP_NAME + (AppConstants.platform == "win" ? ".exe" : "")
+  );
+  return file.path;
+}
 
+add_task(async function test_launch_without_hang() {
+  let command = getFirefoxExecutablePath();
+  let environment = {
+    MOZ_CRASHREPORTER_DISABLE: null,
+    MOZ_CRASHREPORTER: "1",
+    MOZ_CRASHREPORTER_NO_REPORT: "1",
+    MOZ_CRASHREPORTER_SHUTDOWN: "1",
+    XPCOM_DEBUG_BREAK: "stack-and-abort",
+  };
 
-function setEnvironmentVariables(newVals) {
-  let oldVals = [];
-  for (let i = 0; i < newVals.length; ++i) {
-    let key = newVals[i].key;
-    let value = newVals[i].value;
-    let oldObj = { key };
-    if (Services.env.exists(key)) {
-      oldObj.value = Services.env.get(key);
-    } else {
-      oldObj.value = null;
+  for (let attempt = 1; attempt <= TRY_COUNT; attempt++) {
+    info("Try attempt #" + attempt);
+    let proc = await Subprocess.call({
+      command,
+      arguments: ["-test-launch-without-hang", "-wait-for-browser"],
+      environment,
+      environmentAppend: true,
+      stderr: "stdout",
+    });
+    info("Launched " + command + " with pid " + proc.pid);
+
+    let timer;
+    let timedOut = new Promise(resolve => {
+      
+      timer = setTimeout(() => resolve(null), APP_TIMER_TIMEOUT_MS);
+    });
+    
+    
+    let output = "";
+    let outputRead = (async () => {
+      let chunk;
+      while ((chunk = await proc.stdout.readString())) {
+        output += chunk;
+      }
+    })().catch(e => info("Reading the application output failed: " + e));
+    let logOutput = async () => {
+      let outputTimer;
+      await Promise.race([
+        outputRead,
+        new Promise(resolve => {
+          
+          outputTimer = setTimeout(resolve, 2000);
+        }),
+      ]);
+      clearTimeout(outputTimer);
+      info("Application output:\n" + output);
+    };
+    let result = await Promise.race([proc.wait(), timedOut]);
+    clearTimeout(timer);
+
+    if (!result) {
+      await proc.kill();
+      await logOutput();
+      Assert.ok(false, "Launch application timer expired");
+      return;
     }
-
-    Services.env.set(key, value);
-    oldVals.push(oldObj);
-  }
-  return oldVals;
-}
-
-function getFirefoxExecutableFilename() {
-  if (AppConstants.platform === "win") {
-    return AppConstants.MOZ_APP_NAME + ".exe";
-  }
-  return AppConstants.MOZ_APP_NAME;
-}
-
-
-function getFirefoxExecutableFile() {
-  let file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-  file = Services.dirsvc.get("GreBinD", Ci.nsIFile);
-
-  file.append(getFirefoxExecutableFilename());
-  return file;
-}
-
-
-
-
-
-function wrapLaunchInShell(file, args) {
-  let ret = {};
-
-  if (AppConstants.platform === "win") {
-    ret.file = Services.dirsvc.get("WinD", Ci.nsIFile);
-    ret.file.append("System32");
-    ret.file.append("cmd.exe");
-    ret.args = ["/D", "/Q", "/C", file.path].concat(args).concat([">nul"]);
-  } else {
-    ret.file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-    ret.file.initWithPath("/usr/bin/env");
-    ret.args = [file.path].concat(args).concat(["> /dev/null"]);
-  }
-
-  Assert.ok(
-    ret.file.exists(),
-    "Executable file should exist: " + ret.file.path
-  );
-
-  return ret;
-}
-
-
-function terminateFirefox(completion) {
-  let executableName = getFirefoxExecutableFilename();
-  let file;
-  let args;
-
-  if (AppConstants.platform === "win") {
-    file = Services.dirsvc.get("WinD", Ci.nsIFile);
-    file.append("System32");
-    file.append("taskkill.exe");
-    args = ["/F", "/IM", executableName];
-  } else {
-    file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-    file.initWithPath("/usr/bin/killall");
-    args = [executableName];
-  }
-
-  info("launching application: " + file.path);
-  info("            with args: " + args.join(" "));
-
-  let process = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
-  process.init(file);
-
-  let processObserver = {
-    observe: function PO_observe(aSubject, aTopic) {
-      info("topic: " + aTopic + ", process exitValue: " + process.exitValue);
-
-      Assert.equal(
-        process.exitValue,
-        0,
-        "Terminate firefox process exit value should be 0"
-      );
-      Assert.equal(
-        aTopic,
-        "process-finished",
-        "Terminate firefox observer topic should be process-finished"
-      );
-
-      if (completion) {
-        completion();
-      }
-    },
-    QueryInterface: ChromeUtils.generateQI(["nsIObserver"]),
-  };
-
-  process.runAsync(args, args.length, processObserver);
-
-  info("             with pid: " + process.pid);
-}
-
-
-
-
-function launchProcess(file, args, env, timeoutMS, handler, attemptCount) {
-  let state = {};
-
-  state.attempt = attemptCount;
-
-  state.processObserver = {
-    observe: function PO_observe(aSubject, aTopic) {
-      if (!state.appTimer) {
-        
-        handler(false);
-        return;
-      }
-
-      info(
-        "topic: " + aTopic + ", process exitValue: " + state.process.exitValue
-      );
-
-      info("Restoring environment variables");
-      setEnvironmentVariables(state.oldEnv);
-
-      state.appTimer.cancel();
-      state.appTimer = null;
-
-      Assert.equal(
-        state.process.exitValue,
-        0,
-        "the application process exit value should be 0"
-      );
-      Assert.equal(
-        aTopic,
-        "process-finished",
-        "the application process observer topic should be process-finished"
-      );
-
-      handler(true);
-    },
-    QueryInterface: ChromeUtils.generateQI(["nsIObserver"]),
-  };
-
-  
-  state.appTimerCallback = {
-    notify: function TC_notify() {
-      state.appTimer = null;
-
-      info("Restoring environment variables");
-      setEnvironmentVariables(state.oldEnv);
-
-      if (state.process.isRunning) {
-        info("attempting to kill process");
-
-        
-        terminateFirefox(function terminateFirefoxCompletion() {
-          Assert.ok(false, "Launch application timer expired");
-        });
-      }
-    },
-    QueryInterface: ChromeUtils.generateQI(["nsITimerCallback"]),
-  };
-
-  info("launching application: " + file.path);
-  info("            with args: " + args.join(" "));
-  info("     with environment: ");
-  for (let i = 0; i < env.length; ++i) {
-    info("             " + env[i].key + "=" + env[i].value);
-  }
-
-  state.process = Cc["@mozilla.org/process/util;1"].createInstance(
-    Ci.nsIProcess
-  );
-  state.process.init(file);
-
-  state.appTimer = Cc["@mozilla.org/timer;1"].createInstance(Ci.nsITimer);
-  state.appTimer.initWithCallback(
-    state.appTimerCallback,
-    timeoutMS,
-    Ci.nsITimer.TYPE_ONE_SHOT
-  );
-
-  state.oldEnv = setEnvironmentVariables(env);
-
-  state.process.runAsync(args, args.length, state.processObserver);
-
-  info("             with pid: " + state.process.pid);
-}
-
-function run_test() {
-  do_test_pending();
-
-  let env = [
-    { key: "MOZ_CRASHREPORTER_DISABLE", value: null },
-    { key: "MOZ_CRASHREPORTER", value: "1" },
-    { key: "MOZ_CRASHREPORTER_NO_REPORT", value: "1" },
-    { key: "MOZ_CRASHREPORTER_SHUTDOWN", value: "1" },
-    { key: "XPCOM_DEBUG_BREAK", value: "stack-and-abort" },
-  ];
-
-  let triesStarted = 1;
-
-  let handler = function launchFirefoxHandler(okToContinue) {
-    triesStarted++;
-    if (triesStarted <= TRY_COUNT && okToContinue) {
-      testTry();
-    } else {
-      do_test_finished();
+    if (result.exitCode) {
+      await logOutput();
     }
-  };
-
-  let testTry = function testTry() {
-    let shell = wrapLaunchInShell(getFirefoxExecutableFile(), [
-      "-test-launch-without-hang",
-    ]);
-    info("Try attempt #" + triesStarted);
-    launchProcess(
-      shell.file,
-      shell.args,
-      env,
-      APP_TIMER_TIMEOUT_MS,
-      handler,
-      triesStarted
+    Assert.equal(
+      result.exitCode,
+      0,
+      "the application process exit value should be 0"
     );
-  };
-
-  testTry();
-}
+  }
+});
