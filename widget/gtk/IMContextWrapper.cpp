@@ -1675,7 +1675,7 @@ void IMContextWrapper::OnSelectionChange(
     }
     
     
-    if (aIMENotification.mSelectionChangeData.EqualsRange(
+    if (aIMENotification.mSelectionChangeData->EqualsRange(
             mContentSelection.ref())) {
       return false;
     }
@@ -1687,16 +1687,16 @@ void IMContextWrapper::OnSelectionChange(
     
     
     
-    if (!aIMENotification.mSelectionChangeData.HasRange()) [[unlikely]] {
+    if (!aIMENotification.mSelectionChangeData->HasRange()) [[unlikely]] {
       return false;
     }
-    return !(aIMENotification.mSelectionChangeData.StartOffset() >=
+    return !(aIMENotification.mSelectionChangeData->StartOffset() >=
                  mCompositionStart &&
-             aIMENotification.mSelectionChangeData.EndOffset() <=
+             aIMENotification.mSelectionChangeData->EndOffset() <=
                  mCompositionStart + mDispatchedCompositionString.Length());
   }();
   mContentSelection =
-      Some(ContentSelection(aIMENotification.mSelectionChangeData));
+      Some(ContentSelection(aIMENotification.mSelectionChangeData.ref()));
   const bool retrievedSurroundingSignalReceived =
       mRetrieveSurroundingSignalReceived;
   mRetrieveSurroundingSignalReceived = false;
@@ -1705,8 +1705,8 @@ void IMContextWrapper::OnSelectionChange(
     return;
   }
 
-  const IMENotification::SelectionChangeDataBase& selectionChangeData =
-      aIMENotification.mSelectionChangeData;
+  const IMENotification::SelectionChangeData& selectionChangeData =
+      aIMENotification.mSelectionChangeData.ref();
 
   MOZ_LOG(gIMELog, LogLevel::Info,
           ("0x%p OnSelectionChange(aCaller=0x%p, aIMENotification={ "

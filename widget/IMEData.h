@@ -627,8 +627,7 @@ struct InputContextAction final {
 
 
 
-using IMEMessageType = int8_t;
-enum IMEMessage : IMEMessageType {
+enum IMEMessage : int8_t {
   
   
   NOTIFY_IME_OF_NOTHING,
@@ -667,123 +666,65 @@ enum IMEMessage : IMEMessageType {
 const char* ToChar(IMEMessage aIMEMessage);
 
 struct IMENotification final {
-  IMENotification() : mMessage(NOTIFY_IME_OF_NOTHING), mSelectionChangeData() {}
+  IMENotification() = default;
 
-  IMENotification(const IMENotification& aOther)
-      : mMessage(NOTIFY_IME_OF_NOTHING) {
-    Assign(aOther);
-  }
-
+  IMENotification(const IMENotification& aOther) = default;
   ~IMENotification() { Clear(); }
 
-  MOZ_IMPLICIT IMENotification(IMEMessage aMessage)
-      : mMessage(aMessage), mSelectionChangeData() {
-    switch (aMessage) {
-      case NOTIFY_IME_OF_SELECTION_CHANGE:
-        mSelectionChangeData.mString = new nsString();
-        mSelectionChangeData.Clear();
-        break;
-      case NOTIFY_IME_OF_TEXT_CHANGE:
-        mTextChangeData.Clear();
-        break;
-      case NOTIFY_IME_OF_MOUSE_BUTTON_EVENT:
-        mMouseButtonEventData.mEventMessage = eVoidEvent;
-        mMouseButtonEventData.mOffset = UINT32_MAX;
-        mMouseButtonEventData.mCursorPos.MoveTo(0, 0);
-        mMouseButtonEventData.mCharRect.SetRect(0, 0, 0, 0);
-        mMouseButtonEventData.mButton = -1;
-        mMouseButtonEventData.mButtons = 0;
-        mMouseButtonEventData.mModifiers = 0;
-        break;
-      default:
-        break;
-    }
-  }
+  MOZ_IMPLICIT IMENotification(IMEMessage aMessage) : mMessage(aMessage) {}
 
-  void Assign(const IMENotification& aOther) {
-    bool changingMessage = mMessage != aOther.mMessage;
-    if (changingMessage) {
-      Clear();
-      mMessage = aOther.mMessage;
-    }
-    switch (mMessage) {
-      case NOTIFY_IME_OF_SELECTION_CHANGE:
-        if (changingMessage) {
-          mSelectionChangeData.mString = new nsString();
-        }
-        mSelectionChangeData.Assign(aOther.mSelectionChangeData);
-        break;
-      case NOTIFY_IME_OF_TEXT_CHANGE:
-        mTextChangeData = aOther.mTextChangeData;
-        break;
-      case NOTIFY_IME_OF_MOUSE_BUTTON_EVENT:
-        mMouseButtonEventData = aOther.mMouseButtonEventData;
-        break;
-      default:
-        break;
-    }
-  }
-
-  IMENotification& operator=(const IMENotification& aOther) {
-    Assign(aOther);
-    return *this;
-  }
+  IMENotification& operator=(const IMENotification& aOther) = default;
 
   void Clear() {
-    if (mMessage == NOTIFY_IME_OF_SELECTION_CHANGE) {
-      MOZ_ASSERT(mSelectionChangeData.mString);
-      delete mSelectionChangeData.mString;
-      mSelectionChangeData.mString = nullptr;
-    }
     mMessage = NOTIFY_IME_OF_NOTHING;
+    mTextChangeData.reset();
+    mSelectionChangeData.reset();
+    mMouseButtonEventData.reset();
   }
 
   bool HasNotification() const { return mMessage != NOTIFY_IME_OF_NOTHING; }
 
   void MergeWith(const IMENotification& aNotification) {
-    switch (mMessage) {
-      case NOTIFY_IME_OF_NOTHING:
-        MOZ_ASSERT(aNotification.mMessage != NOTIFY_IME_OF_NOTHING);
-        Assign(aNotification);
-        break;
-      case NOTIFY_IME_OF_SELECTION_CHANGE:
-        MOZ_ASSERT(aNotification.mMessage == NOTIFY_IME_OF_SELECTION_CHANGE);
-        mSelectionChangeData.Assign(aNotification.mSelectionChangeData);
-        break;
-      case NOTIFY_IME_OF_TEXT_CHANGE:
-        MOZ_ASSERT(aNotification.mMessage == NOTIFY_IME_OF_TEXT_CHANGE);
-        mTextChangeData += aNotification.mTextChangeData;
-        break;
-      case NOTIFY_IME_OF_POSITION_CHANGE:
-      case NOTIFY_IME_OF_COMPOSITION_EVENT_HANDLED:
-        MOZ_ASSERT(aNotification.mMessage == mMessage);
-        break;
-      default:
-        MOZ_CRASH("Merging notification isn't supported");
-        break;
+    if (mMessage == NOTIFY_IME_OF_NOTHING) {
+      MOZ_ASSERT(aNotification.mMessage != NOTIFY_IME_OF_NOTHING);
+      *this = aNotification;
+      return;
+    }
+    if (aNotification.mTextChangeData) {
+      if (!mTextChangeData) {
+        mTextChangeData.emplace(aNotification.mTextChangeData.ref());
+      } else {
+        mTextChangeData->MergeWith(aNotification.mTextChangeData.ref());
+      }
+    }
+    if (aNotification.mSelectionChangeData) {
+      mSelectionChangeData = aNotification.mSelectionChangeData;
+    }
+    if (aNotification.mMouseButtonEventData) {
+      mMouseButtonEventData = aNotification.mMouseButtonEventData;
     }
   }
 
-  IMEMessage mMessage;
+  IMEMessage mMessage = NOTIFY_IME_OF_NOTHING;
 
   
-  struct SelectionChangeDataBase {
+  struct SelectionChangeData {
     
-    uint32_t mOffset;
+    uint32_t mOffset = UINT32_MAX;
 
     
-    nsString* mString;
+    nsString mString;
 
     
-    uint8_t mWritingModeBits;
+    uint8_t mWritingModeBits = 0;
 
-    bool mIsInitialized;
-    bool mHasRange;
+    bool mIsInitialized = false;
+    bool mHasRange = false;
     
-    bool mReversed;
-    bool mCausedByComposition;
-    bool mCausedBySelectionEvent;
-    bool mOccurredDuringComposition;
+    bool mReversed = false;
+    bool mCausedByComposition = false;
+    bool mCausedBySelectionEvent = false;
+    bool mOccurredDuringComposition = false;
 
     void SetWritingMode(const WritingMode& aWritingMode);
     WritingMode GetWritingMode() const;
@@ -806,23 +747,23 @@ struct IMENotification final {
     }
     const nsString& String() const {
       MOZ_ASSERT(mHasRange);
-      return *mString;
+      return mString;
     }
     uint32_t Length() const {
       MOZ_ASSERT(mHasRange);
-      return mString->Length();
+      return mString.Length();
     }
     bool IsInInt32Range() const {
       return mHasRange && mOffset <= INT32_MAX && Length() <= INT32_MAX &&
              mOffset + Length() <= INT32_MAX;
     }
     bool HasRange() const { return mIsInitialized && mHasRange; }
-    bool IsCollapsed() const { return !mHasRange || mString->IsEmpty(); }
+    bool IsCollapsed() const { return !mHasRange || mString.IsEmpty(); }
     void ClearSelectionData() {
       mIsInitialized = false;
       mHasRange = false;
       mOffset = UINT32_MAX;
-      mString->Truncate();
+      mString.Truncate();
       mWritingModeBits = 0;
       mReversed = false;
     }
@@ -833,17 +774,17 @@ struct IMENotification final {
       mOccurredDuringComposition = false;
     }
     bool IsInitialized() const { return mIsInitialized; }
-    void Assign(const SelectionChangeDataBase& aOther) {
+    void Assign(const SelectionChangeData& aOther) {
       mIsInitialized = aOther.mIsInitialized;
       mHasRange = aOther.mHasRange;
       if (mIsInitialized && mHasRange) {
         mOffset = aOther.mOffset;
-        *mString = aOther.String();
+        mString = aOther.mString;
         mReversed = aOther.mReversed;
         mWritingModeBits = aOther.mWritingModeBits;
       } else {
         mOffset = UINT32_MAX;
-        mString->Truncate();
+        mString.Truncate();
         mReversed = false;
         
         
@@ -859,21 +800,21 @@ struct IMENotification final {
       mOccurredDuringComposition = aOccurredDuringComposition;
     }
 
-    bool EqualsRange(const SelectionChangeDataBase& aOther) const {
+    bool EqualsRange(const SelectionChangeData& aOther) const {
       if (HasRange() != aOther.HasRange()) {
         return false;
       }
       if (!HasRange()) {
         return true;
       }
-      return mOffset == aOther.mOffset && mString->Equals(*aOther.mString);
+      return mOffset == aOther.mOffset && mString.Equals(aOther.mString);
     }
-    bool EqualsRangeAndDirection(const SelectionChangeDataBase& aOther) const {
+    bool EqualsRangeAndDirection(const SelectionChangeData& aOther) const {
       return EqualsRange(aOther) &&
              (!HasRange() || mReversed == aOther.mReversed);
     }
     bool EqualsRangeAndDirectionAndWritingMode(
-        const SelectionChangeDataBase& aOther) const {
+        const SelectionChangeData& aOther) const {
       return EqualsRangeAndDirection(aOther) &&
              mWritingModeBits == aOther.mWritingModeBits;
     }
@@ -883,71 +824,55 @@ struct IMENotification final {
         const ContentSelection& aContentSelection) const;
 
     OffsetAndData<uint32_t> ToUint32OffsetAndData() const {
-      return OffsetAndData<uint32_t>(mOffset, *mString,
+      return OffsetAndData<uint32_t>(mOffset, mString,
                                      OffsetAndDataFor::SelectedString);
     }
   };
 
-  
-  
-  
-  
-  struct SelectionChangeData final : public SelectionChangeDataBase {
-    SelectionChangeData() {
-      mString = &mStringInstance;
-      Clear();
-    }
-    explicit SelectionChangeData(const SelectionChangeDataBase& aOther) {
-      mString = &mStringInstance;
-      Assign(aOther);
-    }
-    SelectionChangeData(const SelectionChangeData& aOther) {
-      mString = &mStringInstance;
-      Assign(aOther);
-    }
-    SelectionChangeData& operator=(const SelectionChangeDataBase& aOther) {
-      mString = &mStringInstance;
-      Assign(aOther);
-      return *this;
-    }
-    SelectionChangeData& operator=(const SelectionChangeData& aOther) {
-      mString = &mStringInstance;
-      Assign(aOther);
-      return *this;
+  struct TextChangeData {
+    TextChangeData() = default;
+    TextChangeData(uint32_t aStartOffset, uint32_t aRemovedEndOffset,
+                   uint32_t aAddedEndOffset, bool aCausedByComposition,
+                   bool aOccurredDuringComposition)
+        : mStartOffset(aStartOffset),
+          mRemovedEndOffset(aRemovedEndOffset),
+          mAddedEndOffset(aAddedEndOffset),
+          mCausedOnlyByComposition(aCausedByComposition),
+          mIncludingChangesDuringComposition(!aCausedByComposition &&
+                                             aOccurredDuringComposition),
+          mIncludingChangesWithoutComposition(!aCausedByComposition &&
+                                              !aOccurredDuringComposition) {
+      MOZ_ASSERT(aRemovedEndOffset >= aStartOffset,
+                 "removed end offset must not be smaller than start offset");
+      MOZ_ASSERT(aAddedEndOffset >= aStartOffset,
+                 "added end offset must not be smaller than start offset");
     }
 
-   private:
     
     
-    nsString mStringInstance;
-  };
-
-  struct TextChangeDataBase {
-    
-    
-    uint32_t mStartOffset;
+    uint32_t mStartOffset = UINT32_MAX;
     
     
     
-    uint32_t mRemovedEndOffset;
+    uint32_t mRemovedEndOffset = 0;
     
     
-    uint32_t mAddedEndOffset;
+    uint32_t mAddedEndOffset = 0;
 
     
     
 
     
     
-    bool mCausedOnlyByComposition;
+    bool mCausedOnlyByComposition = false;
     
     
     
     
-    bool mIncludingChangesDuringComposition;
+    bool mIncludingChangesDuringComposition = false;
     
     
-    bool mIncludingChangesWithoutComposition;
+    bool mIncludingChangesWithoutComposition = false;
 
     uint32_t OldLength() const {
       MOZ_ASSERT(IsValid());
@@ -977,8 +902,8 @@ struct IMENotification final {
       mRemovedEndOffset = mAddedEndOffset = 0;
     }
 
-    void MergeWith(const TextChangeDataBase& aOther);
-    TextChangeDataBase& operator+=(const TextChangeDataBase& aOther) {
+    void MergeWith(const TextChangeData& aOther);
+    TextChangeData& operator+=(const TextChangeData& aOther) {
       MergeWith(aOther);
       return *this;
     }
@@ -1001,66 +926,30 @@ struct IMENotification final {
     }
   };
 
-  
-  
-  
-  struct TextChangeData : public TextChangeDataBase {
-    TextChangeData() { Clear(); }
-
-    TextChangeData(uint32_t aStartOffset, uint32_t aRemovedEndOffset,
-                   uint32_t aAddedEndOffset, bool aCausedByComposition,
-                   bool aOccurredDuringComposition) {
-      MOZ_ASSERT(aRemovedEndOffset >= aStartOffset,
-                 "removed end offset must not be smaller than start offset");
-      MOZ_ASSERT(aAddedEndOffset >= aStartOffset,
-                 "added end offset must not be smaller than start offset");
-      mStartOffset = aStartOffset;
-      mRemovedEndOffset = aRemovedEndOffset;
-      mAddedEndOffset = aAddedEndOffset;
-      mCausedOnlyByComposition = aCausedByComposition;
-      mIncludingChangesDuringComposition =
-          !aCausedByComposition && aOccurredDuringComposition;
-      mIncludingChangesWithoutComposition =
-          !aCausedByComposition && !aOccurredDuringComposition;
-    }
-  };
-
   struct MouseButtonEventData {
     
-    EventMessage mEventMessage;
+    EventMessage mEventMessage = eVoidEvent;
     
-    uint32_t mOffset;
+    uint32_t mOffset = UINT32_MAX;
     
-    LayoutDeviceIntPoint mCursorPos;
+    LayoutDeviceIntPoint mCursorPos = {0, 0};
     
-    LayoutDeviceIntRect mCharRect;
+    LayoutDeviceIntRect mCharRect = {0, 0, 0, 0};
     
-    int16_t mButton;
-    int16_t mButtons;
+    int16_t mButton = -1;
+    int16_t mButtons = 0;
     
-    Modifiers mModifiers;
+    Modifiers mModifiers = 0;  
   };
 
-  union {
-    
-    SelectionChangeDataBase mSelectionChangeData;
+  
+  Maybe<SelectionChangeData> mSelectionChangeData;
 
-    
-    TextChangeDataBase mTextChangeData;
+  
+  Maybe<TextChangeData> mTextChangeData;
 
-    
-    MouseButtonEventData mMouseButtonEventData;
-  };
-
-  void SetData(const SelectionChangeDataBase& aSelectionChangeData) {
-    MOZ_RELEASE_ASSERT(mMessage == NOTIFY_IME_OF_SELECTION_CHANGE);
-    mSelectionChangeData.Assign(aSelectionChangeData);
-  }
-
-  void SetData(const TextChangeDataBase& aTextChangeData) {
-    MOZ_RELEASE_ASSERT(mMessage == NOTIFY_IME_OF_TEXT_CHANGE);
-    mTextChangeData = aTextChangeData;
-  }
+  
+  Maybe<MouseButtonEventData> mMouseButtonEventData;
 };
 
 std::ostream& operator<<(std::ostream& aStream, const IMEEnabled& aEnabled);
@@ -1074,9 +963,9 @@ std::ostream& operator<<(std::ostream& aStream,
 std::ostream& operator<<(std::ostream& aStream,
                          const InputContextAction::FocusChange& aFocusChange);
 std::ostream& operator<<(std::ostream& aStream,
-                         const IMENotification::SelectionChangeDataBase& aData);
+                         const IMENotification::SelectionChangeData& aData);
 std::ostream& operator<<(std::ostream& aStream,
-                         const IMENotification::TextChangeDataBase& aData);
+                         const IMENotification::TextChangeData& aData);
 
 }  
 }  

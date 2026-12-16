@@ -80,7 +80,7 @@ class ContentCache {
     };
 
     explicit Selection(
-        const IMENotification::SelectionChangeDataBase& aSelectionChangeData)
+        const IMENotification::SelectionChangeData& aSelectionChangeData)
         : mAnchor(UINT32_MAX),
           mFocus(UINT32_MAX),
           mWritingMode(aSelectionChangeData.GetWritingMode()),
@@ -351,13 +351,11 @@ class ContentCacheInChild final : public ContentCache {
 
   [[nodiscard]] bool SetSelection(
       nsIWidget* aWidget,
-      const IMENotification::SelectionChangeDataBase& aSelectionChangeData);
+      const IMENotification::SelectionChangeData& aSelectionChangeData);
 
  private:
-  
-  
-  bool QueryFirstCharFallbackRect(nsIWidget* aWidget,
-                                  LayoutDeviceIntRect& aCharRect) const;
+  bool QueryCharRect(nsIWidget* aWidget, uint32_t aOffset,
+                     LayoutDeviceIntRect& aCharRect) const;
   bool QueryCharRectArray(nsIWidget* aWidget, uint32_t aOffset,
                           uint32_t aLength, RectArray& aCharRectArray) const;
   bool CacheSelection(nsIWidget* aWidget,

@@ -27,10 +27,9 @@ namespace mozilla {
 
 class ContentSelection {
  public:
-  using SelectionChangeDataBase =
-      widget::IMENotification::SelectionChangeDataBase;
+  using SelectionChangeData = widget::IMENotification::SelectionChangeData;
   ContentSelection() = default;
-  explicit ContentSelection(const SelectionChangeDataBase& aSelectionChangeData)
+  explicit ContentSelection(const SelectionChangeData& aSelectionChangeData)
       : mOffsetAndData(Some(aSelectionChangeData.ToUint32OffsetAndData())),
         mWritingMode(aSelectionChangeData.GetWritingMode()) {}
   explicit ContentSelection(const QueryContentResult&);

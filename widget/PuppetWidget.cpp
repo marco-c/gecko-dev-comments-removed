@@ -101,6 +101,9 @@ nsresult PuppetWidget::Create(nsIWidget* aParent,
 }
 
 void PuppetWidget::InitIMEState() {
+  if (mOnDestroyCalled) [[unlikely]] {
+    return;
+  }
   MOZ_ASSERT(mBrowserChild);
   if (mNeedIMEStateInit) {
     mContentCache.Clear();
@@ -771,7 +774,7 @@ nsresult PuppetWidget::NotifyIMEOfSelectionChange(
   
   
   if (MOZ_UNLIKELY(!mContentCache.SetSelection(
-          this, aIMENotification.mSelectionChangeData))) {
+          this, aIMENotification.mSelectionChangeData.ref()))) {
     
     
     
