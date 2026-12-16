@@ -15,8 +15,6 @@
 #include "mozilla/dom/WorkerScope.h"
 #include "nsIDUtils.h"
 #include "nsIGlobalObject.h"
-#include "nsNetUtil.h"
-#include "nsURLHelper.h"
 
 namespace mozilla::dom {
 
@@ -174,35 +172,8 @@ already_AddRefed<Promise> Client::Navigate(const nsAString& aURL,
   MOZ_DIAGNOSTIC_ASSERT(workerPrivate->IsServiceWorker());
   workerPrivate->AssertIsOnWorkerThread();
 
-  NS_ConvertUTF16toUTF8 spec(aURL);
-  nsIURI* baseURI = workerPrivate->GetBaseURI();
-
-  
-  
-  
-  
-  
-  
-  
-  bool shouldUseBaseURL = true;
-  nsAutoCString scheme;
-  if (NS_SUCCEEDED(net_ExtractURLScheme(spec, scheme)) &&
-      scheme.LowerCaseEqualsLiteral("view-source")) {
-    shouldUseBaseURL = false;
-  }
-
-  nsCOMPtr<nsIURI> uri;
-  nsresult rv = NS_NewURI(getter_AddRefs(uri), spec, nullptr,
-                          shouldUseBaseURL ? baseURI : nullptr);
-  if (NS_FAILED(rv)) {
-    
-    
-    aRv.ThrowTypeError<MSG_INVALID_URL>(spec);
-    return nullptr;
-  }
-
-  if (NS_IsAboutBlankAllowQueryAndFragment(uri)) {
-    aRv.ThrowTypeError("Navigation to \"about:blank\" is not allowed");
+  nsCOMPtr<nsIURI> uri = ParseAndValidateClientURL(aURL, workerPrivate, aRv);
+  if (!uri) {
     return nullptr;
   }
 
@@ -211,6 +182,7 @@ already_AddRefed<Promise> Client::Navigate(const nsAString& aURL,
     return outerPromise.forget();
   }
 
+  nsIURI* baseURI = workerPrivate->GetBaseURI();
   ClientNavigateArgs args(mData->info(), WrapNotNull(uri.get()),
                           WrapNotNull(baseURI),
                           workerPrivate->GetServiceWorkerDescriptor().ToIPC());

@@ -10,8 +10,14 @@
 #include "mozilla/dom/WorkerPrivate.h"
 
 class nsIGlobalObject;
+class nsIURI;
 
 namespace mozilla::dom {
+
+
+
+already_AddRefed<nsIURI> ParseAndValidateClientURL(
+    const nsAString& aURL, WorkerPrivate* aWorkerPrivate, ErrorResult& aRv);
 
 
 
