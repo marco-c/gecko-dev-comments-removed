@@ -31,9 +31,10 @@ void JitRuntime::generateEnterJIT(JSContext* cx, MacroAssembler& masm,
   AutoCreatedBy acb(masm, "JitRuntime::generateEnterJIT");
 
   if (mode == EnterJitMode::GeneratorResume) {
-    enterJITGeneratorResumeOffset_ = startTrampolineCode(masm);
+    enterJITGeneratorResumeOffset_ =
+        startTrampolineCode(masm, TargetKind::Call);
   } else {
-    enterJITOffset_ = startTrampolineCode(masm);
+    enterJITOffset_ = startTrampolineCode(masm, TargetKind::Call);
   }
 
   const Register reg_code = IntArgReg0;      
@@ -59,7 +60,7 @@ void JitRuntime::generateEnterJIT(JSContext* cx, MacroAssembler& masm,
   
   masm.push(r19, r20, r21, r22);
   masm.push(r23, r24, r25, r26);
-  masm.push(r27, r28, r7, r30);
+  masm.push(r27, r28, r7, r8);
 
   
   
@@ -75,6 +76,8 @@ void JitRuntime::generateEnterJIT(JSContext* cx, MacroAssembler& masm,
 
   
   masm.assertStackAlignment(JitStackAlignment);
+
+  masm.movePtr(ImmPtr(cx), ContextReg);
 
   if (mode == EnterJitMode::GeneratorResume) {
     
@@ -402,7 +405,7 @@ void JitRuntime::generateEnterJIT(JSContext* cx, MacroAssembler& masm,
 
   
   
-  masm.pop(r30, r7, r28, r27);
+  masm.pop(r8, r7, r28, r27);
   masm.pop(r26, r25, r24, r23);
   masm.pop(r22, r21, r20, r19);
 
@@ -465,7 +468,7 @@ static void PushRegisterDump(MacroAssembler& masm) {
 void JitRuntime::generateInvalidator(MacroAssembler& masm, Label* bailoutTail) {
   AutoCreatedBy acb(masm, "JitRuntime::generateInvalidator");
 
-  invalidatorOffset_ = startTrampolineCode(masm);
+  invalidatorOffset_ = startTrampolineCode(masm, TargetKind::Jump);
 
   
   
@@ -540,7 +543,7 @@ void JitRuntime::generateBailoutHandler(MacroAssembler& masm,
                                         Label* bailoutTail) {
   AutoCreatedBy acb(masm, "JitRuntime::generateBailoutHandler");
 
-  bailoutHandlerOffset_ = startTrampolineCode(masm);
+  bailoutHandlerOffset_ = startTrampolineCode(masm, TargetKind::Jump);
 
   GenerateBailoutThunk(masm, bailoutTail);
 }
@@ -550,7 +553,7 @@ bool JitRuntime::generateVMWrapper(JSContext* cx, MacroAssembler& masm,
                                    DynFn nativeFun, uint32_t* wrapperOffset) {
   AutoCreatedBy acb(masm, "JitRuntime::generateVMWrapper");
 
-  *wrapperOffset = startTrampolineCode(masm);
+  *wrapperOffset = startTrampolineCode(masm, TargetKind::Call);
 
   
   
@@ -742,7 +745,7 @@ uint32_t JitRuntime::generatePreBarrier(JSContext* cx, MacroAssembler& masm,
                                         MIRType type) {
   AutoCreatedBy acb(masm, "JitRuntime::generatePreBarrier");
 
-  uint32_t offset = startTrampolineCode(masm);
+  uint32_t offset = startTrampolineCode(masm, TargetKind::Call);
 
   static_assert(PreBarrierReg == r1);
   Register temp1 = r2;

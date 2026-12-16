@@ -42,16 +42,16 @@ inline void EmitReturnFromIC(MacroAssembler& masm) {
 }
 
 inline void EmitBaselineLeaveStubFrame(MacroAssembler& masm) {
-  vixl::UseScratchRegisterScope temps(&masm.asVIXL());
-  const ARMRegister scratch64 = temps.AcquireX();
-
   Address stubAddr(FramePointer, BaselineStubFrameLayout::ICStubOffsetFromFP);
   masm.loadPtr(stubAddr, ICStubReg);
 
   masm.moveToStackPtr(FramePointer);
 
   
-  masm.pop(FramePointer, ICTailCallReg, scratch64.asUnsized());
+  
+  
+  masm.pop(FramePointer, ICTailCallReg);
+  masm.addToStackPtr(Imm32(sizeof(uintptr_t)));
 
   
   masm.checkStackAlignment();
