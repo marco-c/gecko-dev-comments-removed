@@ -4,7 +4,6 @@
 #ifndef mozilla_dom_HTMLSelectElement_h
 #define mozilla_dom_HTMLSelectElement_h
 
-#include "Units.h"
 #include "mozilla/Attributes.h"
 #include "mozilla/EnumSet.h"
 #include "mozilla/dom/BindingDeclarations.h"
@@ -327,14 +326,8 @@ class HTMLSelectElement final : public nsGenericHTMLFormControlElementWithState,
 
   bool IsBaseSelectAppearance() const;
   nsGenericHTMLElement* GetPickerElement() const;
-  bool IsOpen() const { return State().HasState(ElementState::OPEN); }
-  bool IsBaseAppearancePickerOpen() const {
-    return IsBaseSelectAppearance() && IsOpen();
-  }
-  
-  
-  
-  MOZ_CAN_RUN_SCRIPT bool TogglePickerInternal(uint32_t aFocusFlags);
+  MOZ_CAN_RUN_SCRIPT void TogglePickerInternal(
+      bool aIsSourceTouchEvent = false);
 
   bool OpenInParentProcess() const { return mIsOpenInParentProcess; }
   void SetOpenInParentProcess(bool aVal) {
@@ -487,42 +480,11 @@ class HTMLSelectElement final : public nsGenericHTMLFormControlElementWithState,
 
   void SetUserInteracted(bool) final;
 
-  
-  enum class KeyboardAction {
-    None,
-    Next,
-    Previous,
-    NextPage,
-    PreviousPage,
-    First,
-    Last
-  };
-  MOZ_CAN_RUN_SCRIPT void HandleBaseSelectComboboxKeyboardAction(
-      HTMLOptionElement& aTargetOption, KeyboardAction aAction);
-
   MOZ_CAN_RUN_SCRIPT nsresult HandleKeyDown(EventChainPostVisitor&);
-  MOZ_CAN_RUN_SCRIPT nsresult HandleBaseSelectKeyDown(EventChainPostVisitor&);
   MOZ_CAN_RUN_SCRIPT nsresult HandleKeyPress(EventChainPostVisitor&);
-  HTMLOptionElement* GetOptionForPageKeyInPicker(HTMLOptionElement& aOption,
-                                                 int32_t aDirection);
   MOZ_CAN_RUN_SCRIPT nsresult HandleMouseDown(EventChainPostVisitor&);
   MOZ_CAN_RUN_SCRIPT nsresult HandleMouseUp(EventChainPostVisitor&);
   MOZ_CAN_RUN_SCRIPT nsresult HandleMouseMove(EventChainPostVisitor&);
-
-  
-  MOZ_CAN_RUN_SCRIPT void PickOption(HTMLOptionElement& aOption);
-  
-  
-  MOZ_CAN_RUN_SCRIPT bool FocusOptionInPicker(uint32_t aFocusFlags);
-  
-  
-  HTMLOptionElement* FindFocusableOptionFrom(int32_t aIndex,
-                                             int32_t aDirection) const;
-
-  
-  
-  HTMLOptionElement* GetOptionFromEventTarget(
-      const EventChainPostVisitor& aVisitor) const;
 
   
   
@@ -565,9 +527,8 @@ class HTMLSelectElement final : public nsGenericHTMLFormControlElementWithState,
   void PostHandleKeyEvent(int32_t aNewIndex, uint32_t aCharCode, bool aIsShift,
                           bool aIsControlOrMeta);
 
-  HTMLOptionElement* GetNonDisabledOptionFrom(int32_t aFromIndex,
-                                              int32_t* aFoundIndex = nullptr,
-                                              int32_t aDirection = 1) const;
+  HTMLOptionElement* GetNonDisabledOptionFrom(
+      int32_t aFromIndex, int32_t* aFoundIndex = nullptr) const;
 
   MOZ_CAN_RUN_SCRIPT void FireDropDownEvent(bool aShow,
                                             bool aIsSourceTouchEvent);
@@ -592,13 +553,6 @@ class HTMLSelectElement final : public nsGenericHTMLFormControlElementWithState,
   
   bool mIsOpenInParentProcess : 1 = false;
   bool mButtonDown : 1 = false;
-  
-
-
-
-
-
-  bool mPickerOpenedByMouseDown : 1 = false;
   bool mControlSelectMode : 1 = false;
   
 
@@ -619,8 +573,6 @@ class HTMLSelectElement final : public nsGenericHTMLFormControlElementWithState,
 
 
   bool mListBoxSelectionChangedSinceDragStart : 1 = false;
-  
-  LayoutDeviceIntPoint mPickerMouseDownScreenPoint;
   
 
 

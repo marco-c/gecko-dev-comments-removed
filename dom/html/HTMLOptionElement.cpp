@@ -314,20 +314,6 @@ void HTMLOptionElement::UnbindFromTree(UnbindContext& aContext) {
   UpdateDisabledState(false);
 }
 
-bool HTMLOptionElement::IsHTMLFocusable(IsFocusableFlags aFlags,
-                                        bool* aIsFocusable,
-                                        int32_t* aTabIndex) {
-  if (nsGenericHTMLElement::IsHTMLFocusable(aFlags, aIsFocusable, aTabIndex)) {
-    return true;
-  }
-  if (!*aIsFocusable && !IsDisabled()) {
-    HTMLSelectElement* select = GetSelect();
-    *aIsFocusable =
-        select && !select->IsDisabled() && select->IsBaseAppearancePickerOpen();
-  }
-  return false;
-}
-
 
 void HTMLOptionElement::UpdateNearestAncestorSelect() {
   
