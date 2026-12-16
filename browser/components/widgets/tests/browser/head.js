@@ -18,6 +18,10 @@ const { UIState } = ChromeUtils.importESModule(
 
 const WIDGETS_VIEW = "viewWidgetsSidebar";
 
+registerCleanupFunction(() => {
+  Services.prefs.clearUserPref("browser.widgets.studio.expandedGroups");
+});
+
 let gUIStateGet;
 let gGetSignedInUser;
 
@@ -273,6 +277,7 @@ async function installGeneratedWidget({ name, prompt = name }) {
 
 
 
+
 async function uninstallGeneratedWidgets() {
   let { GeneratedWidgetsProvider } = ChromeUtils.importESModule(
     "moz-src:///toolkit/components/widgets/GeneratedWidgetsProvider.sys.mjs"
@@ -289,6 +294,7 @@ async function uninstallGeneratedWidgets() {
     () => !WidgetManager.getWidgets().filter(widget => widget.generated).length,
     "Generated widgets removed"
   );
+  Services.prefs.clearUserPref("browser.widgets.studio.expandedGroups");
 }
 
 
@@ -361,4 +367,12 @@ async function setGroupExpanded(panel, group, expanded) {
   await card.updateComplete;
   card.expanded = expanded;
   await card.updateComplete;
+  await TestUtils.waitForCondition(
+    () =>
+      Services.prefs
+        .getStringPref("browser.widgets.studio.expandedGroups", "sidebar")
+        .split(",")
+        .includes(group) == expanded,
+    "Custom Widgets sidebar saves the group's expansion state"
+  );
 }
