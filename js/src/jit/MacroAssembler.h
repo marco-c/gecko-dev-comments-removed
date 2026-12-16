@@ -5311,6 +5311,13 @@ class MacroAssembler : public MacroAssemblerSpecific {
   
 
 
+
+
+  void unboxObjectChain(Register obj, int32_t offset, unsigned hops);
+
+  
+
+
   void loadBigIntDigits(Register bigInt, Register digits);
 
   

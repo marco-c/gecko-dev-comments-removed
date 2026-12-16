@@ -104,6 +104,7 @@ class MacroAssemblerX64 : public MacroAssemblerX86Shared {
   MacroAssemblerX64() = default;
 
   void allowTagPool() { tagPoolAllowed_ = true; }
+  bool tagPoolAllowed() const { return tagPoolAllowed_; }
 
   
   
