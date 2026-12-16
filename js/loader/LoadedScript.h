@@ -16,6 +16,8 @@
 #include "mozilla/Variant.h"
 #include "mozilla/Vector.h"
 
+#include <atomic>  
+
 #include "jsapi.h"
 #include "nsCOMPtr.h"
 #include "nsCycleCollectionParticipant.h"
@@ -501,16 +503,20 @@ class LoadedScript final : public nsISupports {
     mIsDirty = false;
   }
 
-  bool HasCacheEntryId() const { return mCacheEntryId != InvalidCacheEntryId; }
+  bool HasCacheEntryId() const {
+    return mCacheEntryIdLow != InvalidCacheEntryIdLow ||
+           mCacheEntryIdHigh != InvalidCacheEntryIdHigh;
+  }
   uint64_t CacheEntryId() const {
     MOZ_ASSERT(HasCacheEntryId());
-    return mCacheEntryId;
+    return (uint64_t(mCacheEntryIdHigh) << 32) | uint64_t(mCacheEntryIdLow);
   }
   void SetCacheEntryId(uint64_t aId) {
-    mCacheEntryId = aId;
+    mCacheEntryIdLow = uint32_t(aId & 0xFFFFFFFFULL);
+    mCacheEntryIdHigh = uint16_t((aId >> 32) & 0xFFFFULL);
 
     
-    MOZ_ASSERT(mCacheEntryId == aId);
+    MOZ_ASSERT(CacheEntryId() == aId);
   }
 
   void AddFetchCount() {
@@ -578,7 +584,8 @@ class LoadedScript final : public nsISupports {
   uint32_t mSerializedStencilOffset;
 
  private:
-  static constexpr uint64_t InvalidCacheEntryId = 0;
+  static constexpr uint32_t InvalidCacheEntryIdLow = 0;
+  static constexpr uint16_t InvalidCacheEntryIdHigh = 0;
 
   
   
@@ -593,10 +600,25 @@ class LoadedScript final : public nsISupports {
   
   
   
+  uint32_t mCacheEntryIdLow;
+  uint16_t mCacheEntryIdHigh;
+
   
   
   
-  uint64_t mCacheEntryId : 48;
+  
+  uint8_t mIsDirty : 1;
+
+  
+  
+  
+  
+  
+  
+  uint8_t mTookLongInPreviousRuns : 1;
+
+  
+  uint8_t mIsEverHitFromMemoryCache : 1;
 
   
   
@@ -605,24 +627,7 @@ class LoadedScript final : public nsISupports {
   
   
   
-  uint64_t mIsDirty : 1;
-
-  
-  
-  
-  
-  
-  
-  uint64_t mTookLongInPreviousRuns : 1;
-
-  
-  uint64_t mIsEverHitFromMemoryCache : 1;
-
-  
-  
-  
-  
-  uint64_t mDependsOnClassicScriptHintEncoding : 1;
+  std::atomic<bool> mDependsOnClassicScriptHintEncoding;
 
   nsCOMPtr<nsIURI> mURI;
 
