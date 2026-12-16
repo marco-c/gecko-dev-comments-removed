@@ -7804,36 +7804,6 @@ class MGuardProto : public MBinaryInstruction, public SingleObjectPolicy::Data {
 };
 
 
-class MGuardNullProto : public MUnaryInstruction,
-                        public SingleObjectPolicy::Data {
-  explicit MGuardNullProto(MDefinition* obj)
-      : MUnaryInstruction(classOpcode, obj) {
-    setGuard();
-    setMovable();
-    setResultType(MIRType::Object);
-  }
-
- public:
-  INSTRUCTION_HEADER(GuardNullProto)
-  TRIVIAL_NEW_WRAPPERS
-  NAMED_OPERANDS((0, object))
-
-  bool congruentTo(const MDefinition* ins) const override {
-    return congruentIfOperandsEqual(ins);
-  }
-  AliasSet getAliasSet() const override {
-    return AliasSet::Load(AliasSet::ObjectFields);
-  }
-  AliasType mightAlias(const MDefinition* def) const override {
-    
-    if (def->isAddAndStoreSlot() || def->isAllocateAndStoreSlot()) {
-      return AliasType::NoAlias;
-    }
-    return AliasType::MayAlias;
-  }
-};
-
-
 class MGuardValue : public MUnaryInstruction, public BoxInputsPolicy::Data {
   ValueOrNurseryValueIndex expected_;
 
@@ -7913,39 +7883,6 @@ class MGuardFunctionFlags : public MUnaryInstruction,
   AliasSet getAliasSet() const override {
     return AliasSet::Load(AliasSet::ObjectFields);
   }
-};
-
-
-class MGuardObjectIdentity : public MBinaryInstruction,
-                             public SingleObjectPolicy::Data {
-  bool bailOnEquality_;
-
-  MGuardObjectIdentity(MDefinition* obj, MDefinition* expected,
-                       bool bailOnEquality)
-      : MBinaryInstruction(classOpcode, obj, expected),
-        bailOnEquality_(bailOnEquality) {
-    setGuard();
-    setMovable();
-    setResultType(MIRType::Object);
-  }
-
- public:
-  INSTRUCTION_HEADER(GuardObjectIdentity)
-  TRIVIAL_NEW_WRAPPERS
-  NAMED_OPERANDS((0, object), (1, expected))
-
-  bool bailOnEquality() const { return bailOnEquality_; }
-  MDefinition* foldsTo(TempAllocator& alloc) override;
-  bool congruentTo(const MDefinition* ins) const override {
-    if (!ins->isGuardObjectIdentity()) {
-      return false;
-    }
-    if (bailOnEquality() != ins->toGuardObjectIdentity()->bailOnEquality()) {
-      return false;
-    }
-    return congruentIfOperandsEqual(ins);
-  }
-  AliasSet getAliasSet() const override { return AliasSet::None(); }
 };
 
 
@@ -9335,38 +9272,6 @@ class MDebugger : public MNullaryInstruction {
  public:
   INSTRUCTION_HEADER(Debugger)
   TRIVIAL_NEW_WRAPPERS
-};
-
-
-
-class MObjectStaticProto : public MUnaryInstruction,
-                           public SingleObjectPolicy::Data {
-  explicit MObjectStaticProto(MDefinition* object)
-      : MUnaryInstruction(classOpcode, object) {
-    setResultType(MIRType::Object);
-    setMovable();
-  }
-
- public:
-  INSTRUCTION_HEADER(ObjectStaticProto)
-  TRIVIAL_NEW_WRAPPERS
-  NAMED_OPERANDS((0, object))
-
-  bool congruentTo(const MDefinition* ins) const override {
-    return congruentIfOperandsEqual(ins);
-  }
-
-  AliasSet getAliasSet() const override {
-    return AliasSet::Load(AliasSet::ObjectFields);
-  }
-  AliasType mightAlias(const MDefinition* def) const override {
-    
-    if (def->isAddAndStoreSlot() || def->isAllocateAndStoreSlot() ||
-        def->isStoreElementHole() || def->isArrayPush()) {
-      return AliasType::NoAlias;
-    }
-    return AliasType::MayAlias;
-  }
 };
 
 class MConstantProto : public MUnaryInstruction,
