@@ -2079,10 +2079,36 @@ bool HappyEyeballsConnectionAttempt::Claim(nsHttpTransaction* newTransaction) {
       mTransaction = newTransaction;
       ReplayTransportStatuses(mTransaction);
     }
+    ScheduleRetryForLocalAddressAfterClaim();
     return true;
   }
 
   return false;
+}
+
+void HappyEyeballsConnectionAttempt::ScheduleRetryForLocalAddressAfterClaim() {
+  
+  
+  
+  
+  
+  if (!mLocalAddrRefused || mLocalAddrRetryScheduled) {
+    return;
+  }
+  if (!mEntry || !RealHttpTransaction()) {
+    return;
+  }
+  mLocalAddrRetryScheduled = true;
+  DispatchToCurrent(NS_NewRunnableFunction(
+      "HappyEyeballsConnectionAttempt::RetryForLocalAddressAfterClaim",
+      [self = RefPtr{this}]() {
+        if (self->IsTerminal() || !self->mEntry ||
+            !self->RealHttpTransaction()) {
+          return;
+        }
+        self->DoRetry( false,
+                      "RetryForLocalAddressAfterClaim");
+      }));
 }
 
 NS_IMETHODIMP

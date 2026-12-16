@@ -243,6 +243,10 @@ class HappyEyeballsConnectionAttempt final : public ConnectionAttempt,
   bool ShouldRetryForLocalAddress(happy_eyeballs::FailureReason aReason) const;
   
   
+  
+  void ScheduleRetryForLocalAddressAfterClaim();
+  
+  
   void RetryForLocalAddress();
   
   
@@ -400,6 +404,8 @@ class HappyEyeballsConnectionAttempt final : public ConnectionAttempt,
   
   
   bool mLocalAddrRefused = false;
+  
+  bool mLocalAddrRetryScheduled = false;
   
   
   
