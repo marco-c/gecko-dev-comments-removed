@@ -100,9 +100,13 @@ function startFromUrlBar(aWindow = window) {
 
 
 
+
+
 async function waitUntilReloadEnabled() {
   let button = document.getElementById("reload-button");
-  await TestUtils.waitForCondition(() => !button.disabled);
+  await TestUtils.waitForCondition(
+    () => !button.disabled && !button.hasAttribute("displaystop")
+  );
 }
 
 
