@@ -13,6 +13,8 @@ subsuite = "mach"
 
 ["test_definitions.py"]
 
+["test_dispatch_subcommands.py"]
+
 ["test_dispatcher.py"]
 
 ["test_entry_point.py"]
@@ -24,6 +26,8 @@ subsuite = "mach"
 ["test_logger.py"]
 
 ["test_mach.py"]
+
+["test_resource_usage.py"]
 
 ["test_site.py"]
 
