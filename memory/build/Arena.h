@@ -311,6 +311,7 @@ struct arena_t : public BaseAllocClass {
   
   mozilla::DoublyLinkedList<arena_chunk_t, mozilla::DirtyChunkListTrait> mSpares
       MOZ_GUARDED_BY(mLock);
+  size_t mNumSpares MOZ_GUARDED_BY(mLock) = 0;
 
   
   
