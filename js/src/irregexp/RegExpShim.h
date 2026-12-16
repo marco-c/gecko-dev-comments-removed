@@ -112,6 +112,7 @@ class Handle;
 #define SBXCHECK_GE(lhs, rhs) MOZ_ASSERT((lhs) >= (rhs))
 #define SBXCHECK_LT(lhs, rhs) MOZ_ASSERT((lhs) < (rhs))
 #define SBXCHECK_LE(lhs, rhs) MOZ_ASSERT((lhs) <= (rhs))
+#define SBXCHECK_IMPLIES(lhs, rhs) MOZ_ASSERT(!(lhs) || (rhs))
 
 
 
