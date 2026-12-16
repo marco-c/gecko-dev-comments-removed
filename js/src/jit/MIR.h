@@ -6803,35 +6803,6 @@ class MStoreElement : public MTernaryInstruction,
 };
 
 
-
-
-
-class MStoreElementHole
-    : public MQuaternaryInstruction,
-      public MixPolicy<SingleObjectPolicy, NoFloatPolicy<3>>::Data {
-  MStoreElementHole(MDefinition* object, MDefinition* elements,
-                    MDefinition* index, MDefinition* value)
-      : MQuaternaryInstruction(classOpcode, object, elements, index, value) {
-    MOZ_ASSERT(elements->type() == MIRType::Elements);
-    MOZ_ASSERT(index->type() == MIRType::Int32);
-    MOZ_ASSERT(value->type() != MIRType::MagicHole);
-  }
-
- public:
-  INSTRUCTION_HEADER(StoreElementHole)
-  TRIVIAL_NEW_WRAPPERS
-  NAMED_OPERANDS((0, object), (1, elements), (2, index), (3, value))
-
-  AliasSet getAliasSet() const override {
-    
-    
-    return AliasSet::Store(AliasSet::ObjectFields | AliasSet::Element);
-  }
-
-  ALLOW_CLONE(MStoreElementHole)
-};
-
-
 class MArrayPopShift : public MUnaryInstruction,
                        public SingleObjectPolicy::Data {
  public:
@@ -7801,33 +7772,6 @@ class MStoreDynamicSlot : public MBinaryInstruction,
 #endif
 
   ALLOW_CLONE(MStoreDynamicSlot)
-};
-
-class MStoreDynamicSlotFromOffset
-    : public MTernaryInstruction,
-      public MixPolicy<UnboxedInt32Policy<1>, NoFloatPolicy<2>>::Data {
-  MStoreDynamicSlotFromOffset(MDefinition* slots, MDefinition* offset,
-                              MDefinition* rval)
-      : MTernaryInstruction(classOpcode, slots, offset, rval) {
-    MOZ_ASSERT(slots->type() == MIRType::Slots);
-  }
-
- public:
-  INSTRUCTION_HEADER(StoreDynamicSlotFromOffset)
-  NAMED_OPERANDS((0, slots), (1, offset), (2, value))
-
-  static MStoreDynamicSlotFromOffset* New(TempAllocator& alloc,
-                                          MDefinition* slots,
-                                          MDefinition* offset,
-                                          MDefinition* rval) {
-    return new (alloc) MStoreDynamicSlotFromOffset(slots, offset, rval);
-  }
-
-  AliasSet getAliasSet() const override {
-    return AliasSet::Store(AliasSet::DynamicSlot);
-  }
-
-  ALLOW_CLONE(MStoreDynamicSlotFromOffset)
 };
 
 class MSetPropertyCache : public MTernaryInstruction,
