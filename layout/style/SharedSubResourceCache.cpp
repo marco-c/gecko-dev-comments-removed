@@ -56,13 +56,9 @@ void RemoveMemoryPressureAndSafeBrowsingObserver(nsIObserver* aObserver) {
 
 void AddPerformanceEntryForCache(
     const nsString& aEntryName, const nsString& aInitiatorType,
-    const SubResourceNetworkMetadataHolder* aNetworkMetadata,
-    TimeStamp aStartTime, TimeStamp aEndTime, dom::Document* aDocument) {
+    const dom::CacheablePerformanceTimingData& aPerfData, TimeStamp aStartTime,
+    TimeStamp aEndTime, dom::Document* aDocument) {
   MOZ_ASSERT(aDocument);
-
-  if (!aNetworkMetadata || !aNetworkMetadata->GetPerfData()) {
-    return;
-  }
 
   nsPIDOMWindowInner* win = aDocument->GetInnerWindow();
   if (!win) {
@@ -76,9 +72,8 @@ void AddPerformanceEntryForCache(
   
   auto renderBlocking = dom::RenderBlockingStatusType::Non_blocking;
 
-  UniquePtr<dom::PerformanceTimingData> data(
-      dom::PerformanceTimingData::Create(*aNetworkMetadata->GetPerfData(), 0,
-                                         aStartTime, aEndTime, renderBlocking));
+  UniquePtr<dom::PerformanceTimingData> data(dom::PerformanceTimingData::Create(
+      aPerfData, 0, aStartTime, aEndTime, renderBlocking));
   if (!data) {
     return;
   }
@@ -170,7 +165,8 @@ bool ShouldClearEntry(nsIURI* aEntryURI, nsIPrincipal* aEntryPartitionPrincipal,
 SubResourceNetworkMetadataHolder::~SubResourceNetworkMetadataHolder() = default;
 
 SubResourceNetworkMetadataHolder::SubResourceNetworkMetadataHolder(
-    nsIRequest* aRequest) {
+    nsIRequest* aRequest)
+    : mRequestMode(dom::RequestMode::No_cors) {
   nsCOMPtr<nsITimedChannel> timedChannel = do_QueryInterface(aRequest);
   if (timedChannel) {
     nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(aRequest);
@@ -180,6 +176,11 @@ SubResourceNetworkMetadataHolder::SubResourceNetworkMetadataHolder(
   RefPtr<net::HttpBaseChannel> httpBaseChannel = do_QueryObject(aRequest);
   if (httpBaseChannel) {
     mResponseHead = httpBaseChannel->MaybeCloneResponseHeadForCachedResource();
+
+    nsContentUtils::GetSecurityManager()->GetChannelResultPrincipal(
+      httpBaseChannel, getter_AddRefs(mOriginPrincipal));
+
+    MOZ_ALWAYS_SUCCEEDS(httpBaseChannel->GetRequestMode(&mRequestMode));
   }
 }
 
