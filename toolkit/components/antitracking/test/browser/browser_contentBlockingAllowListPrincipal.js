@@ -101,17 +101,6 @@ function createFrame(browser, src, id, sandboxAttr) {
   );
 }
 
-add_task(async () => {
-  
-  
-  
-  await SpecialPowers.pushPrefEnv({
-    set: [
-      ["privacy.restrict3rdpartystorage.heuristic.recently_visited", false],
-    ],
-  });
-});
-
 
 
 
