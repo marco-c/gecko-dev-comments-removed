@@ -26,6 +26,7 @@ var gPermissionPanel = {
       let wrapper = document.getElementById("template-permission-popup");
       wrapper.replaceWith(wrapper.content);
       this._popupInitialized = true;
+      MozXULElement.insertFTLIfNeeded("browser/sitePermissions.ftl");
       this._permissionPopup.addEventListener("popupshown", this);
       this._permissionPopup.addEventListener("popuphidden", this);
     }
@@ -273,8 +274,6 @@ var gPermissionPanel = {
 
     
     this._permissionReloadHint.hidden = true;
-
-    
     this._refreshPermissionPopup();
 
     
@@ -464,9 +463,7 @@ var gPermissionPanel = {
     
     this._permissionLabelIndex = 0;
 
-    let permissions = SitePermissions.getAllPermissionDetailsForBrowser(
-      this.browser
-    );
+    let permissions = SitePermissions.getAllForBrowser(this.browser);
 
     
     
@@ -662,9 +659,19 @@ var gPermissionPanel = {
       this._defaultPermissionAnchor.appendChild(item);
       this._createBlockedPopupIndicator(totalBlockedPopups, isRedirectBlocked);
     }
+
+    
+    
+    let labels = this._permissionList.querySelectorAll(
+      '[data-l10n-id^="site-permissions-"]'
+    );
+    if (labels.length) {
+      this._l10n.translateElements(labels).catch(console.error);
+    }
   },
 
   
+
 
 
 
@@ -722,16 +729,20 @@ var gPermissionPanel = {
     let nameLabel = document.createXULElement("label");
     nameLabel.setAttribute("flex", "1");
     nameLabel.setAttribute("class", "permission-popup-permission-label");
-    let label = SitePermissions.getPermissionLabel(permission.id);
-    if (label === null) {
-      return null;
-    }
     if (nowrapLabel) {
+      let [, label] = permission.id.split(SitePermissions.PERM_KEY_DELIMITER);
+      if (!label) {
+        return null;
+      }
       nameLabel.setAttribute("value", label);
       nameLabel.setAttribute("tooltiptext", label);
       nameLabel.setAttribute("crop", "end");
     } else {
-      nameLabel.textContent = label;
+      let l10nId = SitePermissions.getPermissionL10nId(permission.id);
+      if (!l10nId) {
+        return null;
+      }
+      document.l10n.setAttributes(nameLabel, l10nId);
     }
     
     
@@ -774,9 +785,9 @@ var gPermissionPanel = {
           menuitem.setAttribute("value", state);
         }
 
-        menuitem.setAttribute(
-          "label",
-          SitePermissions.getMultichoiceStateLabel(idNoSuffix, state)
+        document.l10n.setAttributes(
+          menuitem,
+          SitePermissions.getMultichoiceStateL10nId(idNoSuffix, state)
         );
         menupopup.appendChild(menuitem);
       }
@@ -880,11 +891,10 @@ var gPermissionPanel = {
       state = SitePermissions.ALLOW;
       scope = SitePermissions.SCOPE_REQUEST;
     }
-    label.textContent = SitePermissions.getCurrentStateLabel(
-      state,
-      idNoSuffix,
-      scope
-    );
+    let l10nId = SitePermissions.getCurrentStateL10nId(state, scope);
+    if (l10nId) {
+      document.l10n.setAttributes(label, l10nId);
+    }
     return label;
   },
 
@@ -1203,8 +1213,6 @@ var gPermissionPanel = {
     indicator.setAttribute("align", "center");
     indicator.setAttribute("id", "blocked-popup-indicator-item");
 
-    MozXULElement.insertFTLIfNeeded("browser/sitePermissions.ftl");
-
     if (aIsRedirectBlocked) {
       indicator.appendChild(this._createBlockedRedirectText());
     }
@@ -1218,6 +1226,12 @@ var gPermissionPanel = {
       .appendChild(indicator);
   },
 };
+
+ChromeUtils.defineLazyGetter(
+  gPermissionPanel,
+  "_l10n",
+  () => new DOMLocalization(["browser/sitePermissions.ftl"], true)
+);
 
 
 
