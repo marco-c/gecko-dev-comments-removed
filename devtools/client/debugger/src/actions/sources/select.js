@@ -182,6 +182,11 @@ async function mayBeSelectMappedSource(location, keepContext, thunkArgs) {
     return { shouldSelectOriginalLocation, newLocation: location };
   }
 
+  
+  if (location.source.isHTML) {
+    return { shouldSelectOriginalLocation: false, newLocation: location };
+  }
+
   if (keepContext) {
     if (shouldSelectOriginalLocation != location.source.isOriginal) {
       
@@ -336,6 +341,7 @@ export function selectLocation(
     
     
     if (
+      !location.source.isHTML &&
       !location.source.isOriginal &&
       isSourceActorWithSourceMap(getState(), sourceActor.id)
     ) {
@@ -435,7 +441,10 @@ export function selectSpecificLocationOrSameUrl(location) {
         location.source.id
       );
       location = createLocation({ ...location, source, sourceActor });
-    } else if (!hasSourceActor(getState(), location.sourceActor.id)) {
+    } else if (
+      location.sourceActor &&
+      !hasSourceActor(getState(), location.sourceActor.id)
+    ) {
       
       const sourceActor = getFirstSourceActorForGeneratedSource(
         getState(),

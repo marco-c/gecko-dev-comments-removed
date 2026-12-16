@@ -53,7 +53,10 @@ export function setBreakableLines(location) {
         source: location.source,
         breakableLines,
       });
-    } else if (location.source.isHTML) {
+    } else if (
+      location.source.isHTML ||
+      location.source.isNonFrameTargetInlineSource
+    ) {
       
       
       
