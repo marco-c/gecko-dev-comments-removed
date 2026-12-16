@@ -50,7 +50,7 @@ async function testReloading(styleSheetInDebuggerEnabled) {
   await waitForDispatch(
     dbg.store,
     "ADD_SOURCES",
-    styleSheetInDebuggerEnabled ? 2 : 1
+    styleSheetInDebuggerEnabled ? 3 : 2
   );
   reloads.push(reload(dbg));
 
@@ -58,7 +58,7 @@ async function testReloading(styleSheetInDebuggerEnabled) {
   await waitForDispatch(
     dbg.store,
     "ADD_SOURCES",
-    styleSheetInDebuggerEnabled ? 2 : 1
+    styleSheetInDebuggerEnabled ? 3 : 2
   );
   reloads.push(reload(dbg));
 

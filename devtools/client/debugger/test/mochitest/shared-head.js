@@ -141,12 +141,17 @@ async function waitForSources(dbg, ...sources) {
 
 
 
-function waitForSource(dbg, url) {
-  return waitForState(
+
+async function waitForSource(dbg, url) {
+  const source = await waitForState(
     dbg,
     () => findSource(dbg, url, { silent: true }),
     "source exists"
   );
+  if (source.isHTML || source.isNonFrameTargetInlineSource) {
+    await waitForSourceActors(dbg, source);
+  }
+  return source;
 }
 
 async function waitForElement(dbg, name, ...args) {
@@ -237,6 +242,24 @@ async function waitForSelectedLocation(dbg, line, column) {
 
 
 
+
+
+function waitForSourceActors(dbg, source) {
+  return waitFor(
+    () => !!dbg.selectors.getSourceActorsForSource(source.id).length,
+    `source actors for ${source.url}`
+  );
+}
+
+
+
+
+
+
+
+
+
+
 function waitForSelectedSource(dbg, sourceOrUrl) {
   const {
     getSelectedSourceTextContent,
@@ -275,7 +298,10 @@ function waitForSelectedSource(dbg, sourceOrUrl) {
       }
 
       
-      if (location.source.isHTML) {
+      if (
+        location.source.isHTML ||
+        location.source.isNonFrameTargetInlineSource
+      ) {
         
         
         
@@ -3066,10 +3092,16 @@ async function waitForNodeToGainFocus(dbg, index) {
   });
 }
 
-async function assertNodeIsFocused(dbg, index) {
+async function assertNodeIsFocused(dbg, index, expectedNodeValue) {
   await waitForNodeToGainFocus(dbg, index);
   const node = findElement(dbg, "sourceNode", index);
   ok(node.classList.contains("focused"), `node ${index} is focused`);
+  if (expectedNodeValue) {
+    ok(
+      node.innerText.includes(expectedNodeValue),
+      `The node displayed value "${expectedNodeValue}" is correct`
+    );
+  }
 }
 
 
