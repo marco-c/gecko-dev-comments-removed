@@ -4,6 +4,7 @@
 #ifndef mozilla_dom_HTMLSelectElement_h
 #define mozilla_dom_HTMLSelectElement_h
 
+#include "Units.h"
 #include "mozilla/Attributes.h"
 #include "mozilla/EnumSet.h"
 #include "mozilla/dom/BindingDeclarations.h"
@@ -326,8 +327,14 @@ class HTMLSelectElement final : public nsGenericHTMLFormControlElementWithState,
 
   bool IsBaseSelectAppearance() const;
   nsGenericHTMLElement* GetPickerElement() const;
-  MOZ_CAN_RUN_SCRIPT void TogglePickerInternal(
-      bool aIsSourceTouchEvent = false);
+  bool IsOpen() const { return State().HasState(ElementState::OPEN); }
+  bool IsBaseAppearancePickerOpen() const {
+    return IsBaseSelectAppearance() && IsOpen();
+  }
+  
+  
+  
+  MOZ_CAN_RUN_SCRIPT bool TogglePickerInternal(uint32_t aFocusFlags);
 
   bool OpenInParentProcess() const { return mIsOpenInParentProcess; }
   void SetOpenInParentProcess(bool aVal) {
@@ -487,6 +494,21 @@ class HTMLSelectElement final : public nsGenericHTMLFormControlElementWithState,
   MOZ_CAN_RUN_SCRIPT nsresult HandleMouseMove(EventChainPostVisitor&);
 
   
+  MOZ_CAN_RUN_SCRIPT void PickOption(HTMLOptionElement& aOption);
+  
+  
+  MOZ_CAN_RUN_SCRIPT bool FocusOptionInPicker(uint32_t aFocusFlags);
+  
+  
+  HTMLOptionElement* FindFocusableOptionFrom(int32_t aIndex,
+                                             int32_t aDirection) const;
+
+  
+  
+  HTMLOptionElement* GetOptionFromEventTarget(
+      const EventChainPostVisitor& aVisitor) const;
+
+  
   
   HTMLOptionElement* GetListBoxOptionFromEvent(const WidgetMouseEvent&);
 
@@ -553,6 +575,13 @@ class HTMLSelectElement final : public nsGenericHTMLFormControlElementWithState,
   
   bool mIsOpenInParentProcess : 1 = false;
   bool mButtonDown : 1 = false;
+  
+
+
+
+
+
+  bool mPickerOpenedByMouseDown : 1 = false;
   bool mControlSelectMode : 1 = false;
   
 
@@ -573,6 +602,8 @@ class HTMLSelectElement final : public nsGenericHTMLFormControlElementWithState,
 
 
   bool mListBoxSelectionChangedSinceDragStart : 1 = false;
+  
+  LayoutDeviceIntPoint mPickerMouseDownScreenPoint;
   
 
 
