@@ -427,12 +427,17 @@ nsresult SubstitutingProtocolHandler::NewURI(const nsACString& aSpec,
   
   
   nsresult rv;
+  
+  
+  nsAutoCString filtered;
+  net_FilterURIString(aSpec, filtered);
+
   nsAutoCString spec;
-  const char* src = aSpec.BeginReading();
-  const char* end = aSpec.EndReading();
+  const char* src = filtered.BeginReading();
+  const char* end = filtered.EndReading();
   const char* last = src;
 
-  spec.SetCapacity(aSpec.Length() + 1);
+  spec.SetCapacity(filtered.Length() + 1);
   for (; src < end; ++src) {
     if (*src == '%' && (src < end - 2) && *(src + 1) == '2') {
       char ch = '\0';
@@ -699,6 +704,21 @@ nsresult SubstitutingProtocolHandler::ResolveURI(nsIURI* uri,
   rv = url->GetFilePath(pathname);
   if (NS_FAILED(rv)) return rv;
 
+  
+  
+  nsAutoCString unescapedPathname(pathname);
+  NS_UnescapeURL(unescapedPathname);
+  if (unescapedPathname.FindChar('\\') != -1) {
+    return NS_ERROR_MALFORMED_URI;
+  }
+  
+  
+  
+  if (unescapedPathname.Find("/../") != kNotFound ||
+      StringEndsWith(unescapedPathname, "/.."_ns)) {
+    return NS_ERROR_MALFORMED_URI;
+  }
+
   if (ResolveSpecialCases(host, path, pathname, result)) {
     return NS_OK;
   }
@@ -706,12 +726,6 @@ nsresult SubstitutingProtocolHandler::ResolveURI(nsIURI* uri,
   nsCOMPtr<nsIURI> baseURI;
   rv = GetSubstitution(host, getter_AddRefs(baseURI));
   if (NS_FAILED(rv)) return rv;
-
-  
-  NS_UnescapeURL(pathname);
-  if (pathname.FindChar('\\') != -1) {
-    return NS_ERROR_MALFORMED_URI;
-  }
 
   
   
