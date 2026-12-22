@@ -1148,7 +1148,7 @@ secmod_HandleWaitForSlotEvent(SECMODModule *mod, unsigned long flags,
             removableSlotsFound = PR_TRUE;
             
 
-            series = PK11_GetSlotSeries(slot);
+            series = slot->series;
             present = PK11_IsPresent(slot);
             if ((slot->flagSeries != series) || (slot->flagState != present)) {
                 slot->flagState = present;

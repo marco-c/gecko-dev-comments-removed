@@ -1385,10 +1385,8 @@ PK11_InitToken(PK11SlotInfo *slot)
     pk11_SetTokenInfo(slot, &tokenInfo);
 
     
-    PR_Lock(slot->nssTokenLock);
     slot->series++; 
 
-    PR_Unlock(slot->nssTokenLock);
     pk11_SetLastLoginCheck(slot, 0);
     slot->lastState = 0;
     (void)PK11_MakeString(NULL, slot->token_name,
@@ -1937,10 +1935,7 @@ PK11_GetSlotName(PK11SlotInfo *slot)
 int
 PK11_GetSlotSeries(PK11SlotInfo *slot)
 {
-    PR_Lock(slot->nssTokenLock);
-    int series = slot->series;
-    PR_Unlock(slot->nssTokenLock);
-    return series;
+    return slot->series;
 }
 
 int
