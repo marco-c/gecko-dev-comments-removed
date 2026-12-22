@@ -15,10 +15,12 @@
 class nsIContent;
 class nsIFrame;
 class nsIGlobalObject;
+class nsPresContext;
 struct JSContext;
 
 namespace mozilla {
 
+class ComputedStyle;
 class EffectSet;
 class ErrorResult;
 
@@ -193,6 +195,17 @@ class AnimationUtils {
   
   static std::pair<const dom::Element*, PseudoStyleRequest>
   GetElementPseudoPair(const dom::Element* aElementOrPseudo);
+
+  
+
+
+
+
+
+
+  static bool ShouldTerminateAnimationsForDisplayNone(
+      nsPresContext& aPresContext, dom::Element* aElement,
+      const PseudoStyleRequest& aRequest, const ComputedStyle& aStyle);
 };
 
 }  

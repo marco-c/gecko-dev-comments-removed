@@ -142,6 +142,19 @@ impl ComputedValues {
     }
 
     
+    pub fn is_display_property_changed_to_none(
+        &self,
+        old_values: Option<&ComputedValues>
+    ) -> bool {
+        use crate::properties::longhands::display::computed_value::T as Display;
+
+        old_values.is_some_and(|old| {
+            *old.get_box().get_display() != Display::None &&
+            *self.get_box().get_display() == Display::None
+        })
+    }
+
+    
     pub fn each_cached_lazy_pseudo<F>(&self, mut f: F)
     where
         F: FnMut(&Self),

@@ -39,9 +39,12 @@ class nsTransitionManager final
   
 
 
+
+
+
   bool UpdateTransitions(mozilla::dom::Element* aElement,
                          const mozilla::PseudoStyleRequest& aPseudoRequest,
-                         const mozilla::ComputedStyle& aOldStyle,
+                         const mozilla::ComputedStyle* aOldStyle,
                          const mozilla::ComputedStyle& aNewStyle);
 
  protected:
