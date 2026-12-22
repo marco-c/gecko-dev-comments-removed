@@ -58,7 +58,7 @@ public class GeckoNetworkManager extends BroadcastReceiver {
   
   private Context mContext;
 
-  public static void destroy() {
+  public static synchronized void destroy() {
     if (instance != null) {
       instance.onDestroy();
       instance = null;
@@ -82,7 +82,8 @@ public class GeckoNetworkManager extends BroadcastReceiver {
 
   
   
-  private static volatile boolean sIsPrivateDnsActive = false;
+  
+  private static Boolean sIsPrivateDnsActive;
 
   private ConnectivityManager.NetworkCallback mNetworkCallback;
   
@@ -103,7 +104,9 @@ public class GeckoNetworkManager extends BroadcastReceiver {
     handleManagerEvent(ManagerEvent.stop);
   }
 
-  public static GeckoNetworkManager getInstance() {
+  
+  
+  public static synchronized GeckoNetworkManager getInstance() {
     if (instance == null) {
       instance = new GeckoNetworkManager();
     }
@@ -176,6 +179,21 @@ public class GeckoNetworkManager extends BroadcastReceiver {
           String[].class,
           exclusionList);
     }
+  }
+
+  
+
+
+
+
+
+   synchronized void onLinkStatusQueried(final Context context, final boolean isUp) {
+    if (mPreviousNetworkStatus != NetworkStatus.UNKNOWN) {
+      return;
+    }
+    updateNetworkStateAndConnectionType(context);
+    sendNetworkStateToListeners(context);
+    mPreviousNetworkStatus = isUp ? NetworkStatus.UP : NetworkStatus.DOWN;
   }
 
   public void start(final Context context) {
@@ -402,7 +420,10 @@ public class GeckoNetworkManager extends BroadcastReceiver {
 
 
   @WrapForJNI(calledFrom = "gecko")
-  private static boolean isPrivateDnsActive() {
+  private static synchronized boolean isPrivateDnsActive() {
+    if (sIsPrivateDnsActive == null) {
+      sIsPrivateDnsActive = false;
+    }
     return sIsPrivateDnsActive;
   }
 
@@ -425,6 +446,13 @@ public class GeckoNetworkManager extends BroadcastReceiver {
     }
 
     
+    
+    if (mPreviousNetworkStatus == NetworkStatus.UNKNOWN) {
+      mPreviousNetworkStatus = mCurrentNetworkStatus;
+      return;
+    }
+
+    
     if (mCurrentNetworkStatus == mPreviousNetworkStatus && !connectionTypeChanged) {
       return;
     }
@@ -439,6 +467,10 @@ public class GeckoNetworkManager extends BroadcastReceiver {
       status = mCurrentNetworkStatus.value;
     }
 
+    notifyStatusChanged(status);
+  }
+
+  private void notifyStatusChanged(final String status) {
     if (GeckoThread.isRunning()) {
       onStatusChanged(status);
     } else {
@@ -570,16 +602,13 @@ public class GeckoNetworkManager extends BroadcastReceiver {
 
 
   private void updatePrivateDnsState(final boolean isActive) {
-    if (isActive == sIsPrivateDnsActive) {
-      return;
+    final Boolean wasActive;
+    synchronized (GeckoNetworkManager.class) {
+      wasActive = sIsPrivateDnsActive;
+      sIsPrivateDnsActive = isActive;
     }
-    sIsPrivateDnsActive = isActive;
-
-    if (GeckoThread.isRunning()) {
-      onStatusChanged(LINK_DATA_CHANGED);
-    } else {
-      GeckoThread.queueNativeCall(
-          GeckoNetworkManager.class, "onStatusChanged", String.class, LINK_DATA_CHANGED);
+    if (wasActive != null && wasActive != isActive) {
+      notifyStatusChanged(LINK_DATA_CHANGED);
     }
   }
 }
