@@ -90,13 +90,15 @@ void InProcessParent::Shutdown() {
 
   sShutdown = true;
 
-  RefPtr<InProcessParent> parent = sSingleton;
+  
+  
+  RefPtr<InProcessParent> parent = InProcessParent::sSingleton;
+  RefPtr<InProcessChild> child = InProcessChild::sSingleton;
+  parent->Close();
+  child->Close();
+
   InProcessParent::sSingleton = nullptr;
   InProcessChild::sSingleton = nullptr;
-
-  
-  
-  parent->Close();
 }
 
 NS_IMETHODIMP
@@ -109,12 +111,10 @@ InProcessParent::Observe(nsISupports* aSubject, const char* aTopic,
 
 void InProcessParent::ActorDestroy(ActorDestroyReason aWhy) {
   JSActorDidDestroy();
-  InProcessParent::Shutdown();
 }
 
 void InProcessChild::ActorDestroy(ActorDestroyReason aWhy) {
   JSActorDidDestroy();
-  InProcessParent::Shutdown();
 }
 
 
