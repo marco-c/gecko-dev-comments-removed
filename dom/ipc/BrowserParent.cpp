@@ -4197,7 +4197,7 @@ mozilla::ipc::IPCResult BrowserParent::RecvLookUpDictionary(
 }
 
 mozilla::ipc::IPCResult BrowserParent::RecvShowCanvasPermissionPrompt(
-    const nsCString& aOrigin, const bool& aHideDoorHanger) {
+    const uint64_t& aInnerWindowId, const bool& aHideDoorHanger) {
   nsCOMPtr<nsIBrowser> browser =
       mFrameElement ? mFrameElement->AsBrowser() : nullptr;
   if (!browser) {
@@ -4205,6 +4205,22 @@ mozilla::ipc::IPCResult BrowserParent::RecvShowCanvasPermissionPrompt(
     
     return IPC_OK();
   }
+
+  
+  
+  RefPtr<WindowGlobalParent> wgp =
+      WindowGlobalParent::GetByInnerWindowId(aInnerWindowId);
+  if (!wgp || wgp->GetBrowserParent() != this || !wgp->IsCurrentGlobal()) {
+    return IPC_OK();
+  }
+
+  nsIPrincipal* principal = wgp->DocumentPrincipal();
+  nsAutoCString origin;
+  if (!principal || !principal->GetIsContentPrincipal() ||
+      NS_FAILED(principal->GetOrigin(origin))) {
+    return IPC_OK();
+  }
+
   nsCOMPtr<nsIObserverService> os = services::GetObserverService();
   if (!os) {
     return IPC_FAIL_NO_REASON(this);
@@ -4213,7 +4229,7 @@ mozilla::ipc::IPCResult BrowserParent::RecvShowCanvasPermissionPrompt(
       browser,
       aHideDoorHanger ? "canvas-permissions-prompt-hide-doorhanger"
                       : "canvas-permissions-prompt",
-      NS_ConvertUTF8toUTF16(aOrigin).get());
+      NS_ConvertUTF8toUTF16(origin).get());
   if (NS_FAILED(rv)) {
     return IPC_FAIL_NO_REASON(this);
   }
