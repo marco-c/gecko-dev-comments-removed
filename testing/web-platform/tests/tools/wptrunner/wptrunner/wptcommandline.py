@@ -167,6 +167,12 @@ scheme host and port.""")
                                       help="Enable tests that require WebTransport over HTTP/3 server (default: true)")
     test_selection_group.add_argument("--no-enable-webtransport-h3", action="store_false", dest="enable_webtransport_h3",
                                       help="Do not enable WebTransport tests on experimental channels")
+    test_selection_group.add_argument("--enable-websocket-h3", action="store_true",
+                                      default=None,
+                                      help="Enable the WebSocket over HTTP/3 server (default: false)")
+    test_selection_group.add_argument("--no-enable-websocket-h3", action="store_false",
+                                      dest="enable_websocket_h3",
+                                      help="Disable the WebSocket over HTTP/3 server")
     test_selection_group.add_argument("--enable-dns",
                                       action="store_true",
                                       default=None,
@@ -332,6 +338,12 @@ scheme host and port.""")
                              help="Run tests without electrolysis preferences")
     gecko_group.add_argument("--disable-fission", action="store_true",
                              help="Disable fission in Gecko.")
+    gecko_group.add_argument("--enable-async-input", action="append",
+                             choices=["mouse", "touch", "wheel", "none"],
+                             help="Input source that dispatches async widget events. Can be "
+                             "specified multiple times, or \"none\" to disable all input "
+                             "sources. Defaults to the product's default, and none for wdspec "
+                             "tests.")
     gecko_group.add_argument("--stackfix-dir",
                              help="Path to directory containing assertion stack fixing scripts")
     gecko_group.add_argument("--specialpowers-path",
