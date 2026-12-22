@@ -688,6 +688,12 @@ void nsTableWrapperFrame::Reflow(nsPresContext* aPresContext,
     }
   }
 
+  if (!CanBreakBefore(aOuterRI)) {
+    
+    
+    innerRI->mFlags.mIsTopOfPage = true;
+  }
+
   
   
   ReflowOutput innerMet(innerRI->GetWritingMode());
