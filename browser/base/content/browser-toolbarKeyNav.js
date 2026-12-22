@@ -30,6 +30,7 @@ ToolbarKeyboardNavigator = {
     CustomizableUI.AREA_TABSTRIP,
     CustomizableUI.AREA_NAVBAR,
     CustomizableUI.AREA_BOOKMARKS,
+    "smart-actions-toolbar",
   ],
   
   
