@@ -650,6 +650,7 @@ trait PrivateMatchMethods: TElement {
         pseudo_element: Option<PseudoElement>,
     ) -> bool {
         use crate::animation::{AnimationSetKey, AnimationState};
+        use crate::properties::longhands::animation_fill_mode::computed_value::single_value::T as AnimationFillMode;
 
         
         
@@ -718,9 +719,16 @@ trait PrivateMatchMethods: TElement {
             .transitions
             .retain(|transition| transition.state != AnimationState::Finished);
 
-        animation_set
-            .animations
-            .retain(|animation| animation.state != AnimationState::Finished);
+        
+        
+        
+        animation_set.animations.retain(|animation| {
+            animation.state != AnimationState::Finished
+                || matches!(
+                    animation.fill_mode,
+                    AnimationFillMode::Forwards | AnimationFillMode::Both
+                )
+        });
 
         
         
