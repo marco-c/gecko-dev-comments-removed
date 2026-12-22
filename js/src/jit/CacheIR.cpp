@@ -7975,7 +7975,19 @@ AttachDecision InlinableNativeIRGenerator::tryAttachIntrinsicRegExpExec(
 AttachDecision InlinableNativeIRGenerator::tryAttachRegExpMatcherSearcher(
     InlinableNative native) {
   
+  
+#ifdef NIGHTLY_BUILD
+  bool hasUseGlobalCacheArg = argsLength() == 4;
+  MOZ_ASSERT(argsLength() == 3 || (native == InlinableNative::RegExpSearcher &&
+                                   hasUseGlobalCacheArg));
+  MOZ_ASSERT_IF(hasUseGlobalCacheArg, arg(3).isBoolean());
+  if (hasUseGlobalCacheArg &&
+      JS::Prefs::experimental_regexp_global_mode_cache()) {
+    return AttachDecision::NoAction;
+  }
+#else
   MOZ_ASSERT(argsLength() == 3);
+#endif
   MOZ_ASSERT(arg(0).isObject());
   MOZ_ASSERT(arg(1).isString());
   MOZ_ASSERT(arg(2).isNumber());
