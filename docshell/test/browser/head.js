@@ -144,6 +144,9 @@ function assertBackForwardState(canGoBack, canGoForward) {
 }
 
 class SHListener {
+  
+  
+  static #listeners = new Set();
   static NewEntry = 0;
   static Reload = 1;
   static GotoIndex = 2;
@@ -168,6 +171,7 @@ class SHListener {
 
       function finish() {
         history.removeSHistoryListener(listener);
+        SHListener.#listeners.delete(listener);
         resolve();
       }
       switch (event) {
@@ -191,6 +195,7 @@ class SHListener {
           break;
       }
 
+      SHListener.#listeners.add(listener);
       history.addSHistoryListener(listener);
     });
   }
