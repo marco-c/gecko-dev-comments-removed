@@ -168,3 +168,44 @@ add_task(async function test_webext_stream_filter_retargets() {
     BrowserTestUtils.removeTab(tab);
   });
 });
+
+
+
+
+add_task(async function test_webext_auth_required_redirect_retargets() {
+  function background() {
+    browser.webRequest.onAuthRequired.addListener(() => {}, {
+      urls: ["<all_urls>"],
+    });
+  }
+
+  await withRedirectExtension(
+    background,
+    {
+      manifest: {
+        permissions: [
+          "webRequest",
+          "webRequestBlocking",
+          "https://example.com/*",
+          "https://example.org/*",
+        ],
+      },
+    },
+    async () => {
+      let redirectURL =
+        BASE_COM +
+        "siteContainer_redirect.sjs?to=" +
+        encodeURIComponent(URL_ORG);
+      let { tab, retargeted } = await retargetFrom(
+        OTHER_CONTAINER,
+        BOUND_CONTAINER,
+        redirectURL,
+        "A redirect into a bound site is retargeted despite onAuthRequired",
+        { wantLoad: URL_ORG }
+      );
+
+      BrowserTestUtils.removeTab(retargeted);
+      BrowserTestUtils.removeTab(tab);
+    }
+  );
+});

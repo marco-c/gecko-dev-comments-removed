@@ -4712,9 +4712,12 @@ already_AddRefed<nsILoadInfo> HttpBaseChannel::CloneLoadInfoForRedirect(
 
     
     
-    RefPtr<DocumentLoadListener> documentLoadListener;
-    NS_QueryNotificationCallbacks(this, NS_GET_IID(DocumentLoadListener),
-                                  getter_AddRefs(documentLoadListener));
+    
+    
+    
+    RefPtr<DocumentLoadListener> documentLoadListener =
+        XRE_IsParentProcess() ? DocumentLoadListener::GetForChannel(this)
+                              : nullptr;
     if (documentLoadListener) {
       documentLoadListener->SelectContainerForRedirect(aNewURI, aRedirectFlags,
                                                        attrs);

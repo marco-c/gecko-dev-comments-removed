@@ -235,6 +235,12 @@ class DocumentLoadListener : public nsIInterfaceRequestor,
   
   
   
+  static already_AddRefed<DocumentLoadListener> GetForChannel(
+      nsIChannel* aChannel);
+
+  
+  
+  
   void SelectContainerForRedirect(nsIURI* aNewURI, uint32_t aRedirectFlags,
                                   OriginAttributes& aAttrs);
 
