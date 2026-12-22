@@ -37,16 +37,6 @@ pub type TransformOrigin = generic::TransformOrigin<
     Length,
 >;
 
-#[cfg(feature = "gecko")]
-fn all_transform_boxes_are_enabled(_context: &ParserContext) -> bool {
-    true
-}
-
-#[cfg(feature = "servo")]
-fn all_transform_boxes_are_enabled(_context: &ParserContext) -> bool {
-    false
-}
-
 
 
 
@@ -72,11 +62,9 @@ fn all_transform_boxes_are_enabled(_context: &ParserContext) -> bool {
 )]
 #[repr(u8)]
 pub enum TransformBox {
-    #[parse(condition = "all_transform_boxes_are_enabled")]
     ContentBox,
     BorderBox,
     FillBox,
-    #[parse(condition = "all_transform_boxes_are_enabled")]
     StrokeBox,
     ViewBox,
 }
