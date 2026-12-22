@@ -139,7 +139,6 @@ interface MozVisualPickerItem extends HTMLElement {
 
 
 interface MozArrowScrollbox extends XULElement {
-  readonly scrollbox: Element;
   readonly overflowing: boolean;
   smoothScroll: boolean;
   readonly scrollClientRect: DOMRect;
