@@ -113,9 +113,6 @@ extern "C" {
 #if (__GNUC__ >= 9)
 #define GCC_HAS_AVX512 1
 #endif  
-#if (__GNUC__ >= 11)
-#define GCC_HAS_ACEV1 1
-#endif  
 #endif  
 
 
