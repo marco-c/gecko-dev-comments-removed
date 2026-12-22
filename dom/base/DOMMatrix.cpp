@@ -1071,10 +1071,14 @@ DOMMatrix* DOMMatrix::InvertSelf() {
   return this;
 }
 
+
 DOMMatrixReadOnly* DOMMatrixReadOnly::SetMatrixValue(
     const nsACString& aTransformList, ErrorResult& aRv) {
   
+  
   if (aTransformList.IsEmpty()) {
+    mMatrix2D = std::make_unique<gfx::MatrixDouble>();
+    mMatrix3D = nullptr;
     return this;
   }
 
