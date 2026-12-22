@@ -532,8 +532,9 @@ class nsRFPService final : public nsIObserver, public nsIRFPService {
 
   
   static nsresult RandomizePixels(nsICookieJarSettings* aCookieJarSettings,
-                                  uint8_t* aData, uint32_t aWidth,
-                                  uint32_t aHeight, uint32_t aSize,
+                                  nsIPrincipal* aPrincipal, uint8_t* aData,
+                                  uint32_t aWidth, uint32_t aHeight,
+                                  uint32_t aSize,
                                   mozilla::gfx::SurfaceFormat aSurfaceFormat);
   
   
@@ -541,12 +542,10 @@ class nsRFPService final : public nsIObserver, public nsIRFPService {
   
   
   
-  static nsresult RandomizeElements(nsICookieJarSettings* aCookieJarSettings,
-                                    uint8_t* aData, uint32_t aSizeInBytes,
-                                    uint8_t aElementsPerGroup,
-                                    uint8_t aBytesPerElement,
-                                    uint8_t aElementOffset,
-                                    bool aSkipLastElement);
+  static nsresult RandomizeElements(
+      nsICookieJarSettings* aCookieJarSettings, nsIPrincipal* aPrincipal,
+      uint8_t* aData, uint32_t aSizeInBytes, uint8_t aElementsPerGroup,
+      uint8_t aBytesPerElement, uint8_t aElementOffset, bool aSkipLastElement);
 
   
 
