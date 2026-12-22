@@ -28,6 +28,7 @@
 #include "VisualViewport.h"
 #include "WindowRenderer.h"
 #include "gfxPlatform.h"
+#include "mozilla/AbsoluteContainingBlock.h"
 #include "mozilla/Attributes.h"
 #include "mozilla/ContentEvents.h"
 #include "mozilla/DisplayPortUtils.h"
@@ -6450,6 +6451,21 @@ void ScrollContainerFrame::UpdateMinimumScaleSize(
   mIsUsingMinimumScaleSize = true;
 }
 
+static bool HasFixedPosChildPaintedWithoutFixedPosItem(nsIFrame* aViewport) {
+  if (!aViewport->IsAbsoluteContainer()) {
+    return false;
+  }
+  for (nsIFrame* child :
+       aViewport->GetAbsoluteContainingBlock()->GetChildList()) {
+    if (child->HasDisplayItems() &&
+        !child->HasDisplayItem(
+            uint32_t(DisplayItemType::TYPE_FIXED_POSITION))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool ScrollContainerFrame::ReflowFinished() {
   mPostedReflowCallback = false;
 
@@ -6570,9 +6586,13 @@ bool ScrollContainerFrame::ReflowFinished() {
   
   
   
-  if (mScrollPortOrScrolledAreaBoundsChanged &&
-      mInactiveWithActiveDescendantScrollFrames && !IsFrameModified() &&
-      !DisplayPortUtils::HasDisplayPort(GetContent()) && WantAsyncScroll()) {
+  
+  
+  
+  if (mScrollPortOrScrolledAreaBoundsChanged && !IsFrameModified() &&
+      !DisplayPortUtils::HasDisplayPort(GetContent()) && WantAsyncScroll() &&
+      (mInactiveWithActiveDescendantScrollFrames ||
+       (mIsRoot && HasFixedPosChildPaintedWithoutFixedPosItem(GetParent())))) {
     MarkNeedsDisplayItemRebuild();
   }
 
