@@ -72,7 +72,8 @@ namespace internal {
 
 struct ArenaTestPeer;        
 class InternalMetadata;      
-class LazyField;             
+template <typename MessageType>
+class ByTemplate;            
 class EpsCopyInputStream;    
 class UntypedMapBase;        
 class RepeatedPtrFieldBase;  
@@ -82,6 +83,14 @@ SerialArena* PROTOBUF_NULLABLE GetSerialArena(Arena* PROTOBUF_NULLABLE);
 
 template <typename Type>
 class GenericTypeHandler;  
+
+
+
+
+bool HasArena(const MessageLite& message);
+
+
+Arena* PROTOBUF_NULLABLE GetArena(const MessageLite& message);
 
 
 
@@ -286,7 +295,7 @@ class PROTOBUF_EXPORT PROTOBUF_ALIGNAS(8)
   
   
   template <typename T>
-  class ABSL_MUST_USE_RESULT ABSL_ATTRIBUTE_TRIVIAL_ABI Ptr;
+  class [[nodiscard]] ABSL_ATTRIBUTE_TRIVIAL_ABI Ptr;
 
   
   
@@ -730,15 +739,13 @@ class PROTOBUF_EXPORT PROTOBUF_ALIGNAS(8)
     }
   }
 
-  template <typename T, bool trivial = std::is_trivially_destructible_v<T>>
+  template <typename T>
   PROTOBUF_NDEBUG_INLINE void* PROTOBUF_NONNULL AllocateInternal() {
-    if (trivial) {
+    if constexpr (is_destructor_skippable<T>::value) {
       return AllocateAligned(sizeof(T), alignof(T));
     } else {
-      
-      constexpr auto dtor = &internal::cleanup::arena_destruct_object<
-          std::conditional_t<trivial, std::string, T>>;
-      return AllocateAlignedWithCleanup(sizeof(T), alignof(T), dtor);
+      return AllocateAlignedWithCleanup(
+          sizeof(T), alignof(T), &internal::cleanup::arena_destruct_object<T>);
     }
   }
 
@@ -764,9 +771,7 @@ class PROTOBUF_EXPORT PROTOBUF_ALIGNAS(8)
   PROTOBUF_NDEBUG_INLINE T* PROTOBUF_NONNULL DoCreateMessage(Args&&... args) {
     using ArenaRepT = typename internal::FieldArenaRep<T>::Type;
     auto* arena_repr = InternalHelper<ArenaRepT>::ConstructOnArena(
-        AllocateInternal<ArenaRepT,
-                         is_destructor_skippable<ArenaRepT>::value>(),
-        *this, std::forward<Args>(args)...);
+        AllocateInternal<ArenaRepT>(), *this, std::forward<Args>(args)...);
     
     
     return internal::FieldArenaRep<T>::Get(arena_repr);
@@ -832,7 +837,8 @@ class PROTOBUF_EXPORT PROTOBUF_ALIGNAS(8)
   template <typename Type>
   friend class internal::GenericTypeHandler;
   friend class internal::InternalMetadata;    
-  friend class internal::LazyField;           
+  template <typename>
+  friend class internal::ByTemplate;          
   friend class internal::EpsCopyInputStream;  
   friend class internal::TcParser;            
   friend class MessageLite;
@@ -1058,7 +1064,7 @@ class
 };
 
 template <typename T>
-class ABSL_MUST_USE_RESULT ABSL_ATTRIBUTE_TRIVIAL_ABI Arena::Ptr final
+class [[nodiscard]] ABSL_ATTRIBUTE_TRIVIAL_ABI Arena::Ptr final
     : internal::ArenaPtrCmpBase {
  public:
   using pointer = T*;
@@ -1188,7 +1194,7 @@ PROTOBUF_NOINLINE void* PROTOBUF_NONNULL Arena::CopyConstruct(
 }
 
 template <>
-inline void* PROTOBUF_NONNULL Arena::AllocateInternal<std::string, false>() {
+inline void* PROTOBUF_NONNULL Arena::AllocateInternal<std::string>() {
   return impl_.AllocateFromStringBlock();
 }
 
@@ -1215,6 +1221,20 @@ inline SerialArena* PROTOBUF_NULLABLE
 GetSerialArena(const MessageLite* PROTOBUF_NONNULL elem) {
   const auto* dependent_elem = (delay, ..., elem);
   return GetSerialArena(dependent_elem->GetArena());
+}
+
+inline Arena* PROTOBUF_NULLABLE GetArena(Arena* PROTOBUF_NULLABLE arena) {
+  return arena;
+}
+
+
+
+
+template <auto... delay>
+inline Arena* PROTOBUF_NULLABLE
+GetArena(const MessageLite* PROTOBUF_NONNULL elem) {
+  const auto* dependent_elem = (delay, ..., elem);
+  return dependent_elem->GetArena();
 }
 
 

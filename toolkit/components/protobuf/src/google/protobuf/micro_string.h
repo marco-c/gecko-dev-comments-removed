@@ -10,13 +10,16 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <string>
 #include <type_traits>
+#include <utility>
 
-#include "absl/base/config.h"
 #include "absl/log/absl_check.h"
 #include "absl/strings/cord.h"
 #include "absl/strings/string_view.h"
 #include "google/protobuf/arena.h"
+#include "google/protobuf/port.h"
 
 
 #include "google/protobuf/port_def.inc"
@@ -77,18 +80,18 @@ class PROTOBUF_EXPORT MicroString {
 
     absl::string_view view() const { return {payload, size}; }
     char* owned_head() {
-      ABSL_DCHECK_GE(capacity, (unsigned)kOwned);
+      ABSL_DCHECK_GE(capacity, static_cast<uint32_t>(kOwned));
       return reinterpret_cast<char*>(this + 1);
     }
 
     void SetExternalBuffer(absl::string_view buffer) {
       payload = const_cast<char*>(buffer.data());
-      size = buffer.size();
+      size = static_cast<uint32_t>(buffer.size());
     }
 
     void SetInitialSize(size_t size) {
       PoisonMemoryRegion(owned_head() + size, capacity - size);
-      this->size = size;
+      this->size = static_cast<uint32_t>(size);
     }
 
     void Unpoison() { UnpoisonMemoryRegion(owned_head(), capacity); }
@@ -96,7 +99,7 @@ class PROTOBUF_EXPORT MicroString {
     void ChangeSize(size_t new_size) {
       PoisonMemoryRegion(owned_head() + new_size, capacity - new_size);
       UnpoisonMemoryRegion(owned_head(), new_size);
-      size = new_size;
+      size = static_cast<uint32_t>(new_size);
     }
   };
 
@@ -188,69 +191,76 @@ class PROTOBUF_EXPORT MicroString {
   }
 
   
-  void Set(const MicroString& other, Arena* arena) {
-    SetFromOtherImpl(*this, other, arena);
+  void Set(const MicroString& other, const MessageLite& parent) {
+    SetFromOtherImpl(*this, other, parent);
   }
 
-  void Set(const MicroString& other, Arena* arena, size_t inline_capacity) {
+  void Set(const MicroString& other, const MessageLite& parent,
+           size_t inline_capacity) {
     
     if (other.is_large_rep() && other.large_rep_kind() == kUnowned) {
-      if (arena == nullptr) Destroy();
+      if (GetArena(parent) == nullptr) Destroy();
       rep_ = other.rep_;
       return;
     }
-    Set(other.Get(), arena, inline_capacity);
+    Set(other.Get(), parent, inline_capacity);
   }
 
   
   void Set(absl::string_view data, Arena* arena) {
     SetMaybeConstant(*this, data, arena);
   }
+  void Set(absl::string_view data, const MessageLite& parent) {
+    SetMaybeConstant(*this, data, parent);
+  }
 
-  void Set(const absl::Cord& value, Arena* arena) {
-    SetInChunks(value.size(), arena, [&value](auto append) {
+  void Set(const absl::Cord& value, const MessageLite& parent) {
+    SetInChunks(value.size(), parent, [&value](auto append) {
       for (absl::string_view chunk : value.Chunks()) {
         append(chunk);
       }
     });
   }
-  void Set(absl::string_view data, Arena* arena, size_t inline_capacity) {
-    SetImpl(data, arena, inline_capacity);
+  void Set(absl::string_view data, const MessageLite& parent,
+           size_t inline_capacity) {
+    SetImpl(data, parent, inline_capacity);
   }
 
   
   
   
   template <typename... Args>
-  void Set(const std::string& data, Args... args) {
-    Set(absl::string_view(data), args...);
+  void Set(const std::string& data, Args&&... args) {
+    Set(absl::string_view(data), std::forward<Args>(args)...);
   }
   template <typename... Args>
-  void Set(std::string&& data, Args... args) {
-    SetString(std::move(data), args...);
+  void Set(std::string&& data, Args&&... args) {
+    SetString(std::move(data), std::forward<Args>(args)...);
   }
   template <typename... Args>
-  void Set(const char* data, Args... args) {
-    Set(absl::string_view(data), args...);
+  void Set(const char* data, Args&&... args) {
+    Set(absl::string_view(data), std::forward<Args>(args)...);
   }
 
   
-  void SetAlias(absl::string_view data, Arena* arena,
+  void SetAlias(absl::string_view data, const MessageLite& parent,
                 size_t inline_capacity = kInlineCapacity);
 
   
   
-  void SetUnowned(const UnownedPayload& unowned_input, Arena* arena);
+  void SetUnowned(const UnownedPayload& unowned_input,
+                  const MessageLite& parent);
 
   
   
   
   
-  void ClearToDefault(const UnownedPayload& unowned_input, Arena* arena);
+  void ClearToDefault(const UnownedPayload& unowned_input,
+                      const MessageLite& parent);
 
   
   
-  void ClearToDefault(const MicroString& other, Arena* arena);
+  void ClearToDefault(const MicroString& other, const MessageLite& parent);
 
   
   
@@ -272,7 +282,7 @@ class PROTOBUF_EXPORT MicroString {
   
   
   template <typename F>
-  void SetInChunks(size_t size, Arena* arena, F setter,
+  void SetInChunks(size_t size, const MessageLite& parent, F setter,
                    size_t inline_capacity = kInlineCapacity);
 
   
@@ -420,15 +430,17 @@ class PROTOBUF_EXPORT MicroString {
   MicroString(FromOtherTag, const Self& other, Arena* arena) {
     if (other.is_inline()) {
       static_cast<Self&>(*this) = other;
-      return;
+    } else if (other.is_large_rep() && other.large_rep_kind() == kUnowned) {
+      rep_ = other.rep_;
+    } else {
+      InitDefault();
+      SetImpl(other.Get(), arena, Self::kInlineCapacity);
     }
-    
-    InitDefault();
-    SetFromOtherSlow(other, arena, Self::kInlineCapacity);
   }
 
   template <typename Self>
-  static void SetFromOtherImpl(Self& self, const Self& other, Arena* arena) {
+  static void SetFromOtherImpl(Self& self, const Self& other,
+                               const MessageLite& parent) {
     
     
     
@@ -437,21 +449,21 @@ class PROTOBUF_EXPORT MicroString {
       self = other;
       return;
     }
-    self.SetFromOtherSlow(other, arena, Self::kInlineCapacity);
+    self.SetFromOtherSlow(other, parent, Self::kInlineCapacity);
   }
 
   
-  void SetString(std::string&& data, Arena* arena,
+  void SetString(std::string&& data, const MessageLite& parent,
                  size_t inline_capacity = kInlineCapacity);
 
-  void SetFromOtherSlow(const MicroString& other, Arena* arena,
+  void SetFromOtherSlow(const MicroString& other, const MessageLite& parent,
                         size_t inline_capacity);
 
   void ClearSlow();
 
-  template <typename Self>
+  template <typename Self, typename ArenaProvider>
   static void SetMaybeConstant(Self& self, absl::string_view data,
-                               Arena* arena) {
+                               ArenaProvider& arena_provider) {
     const size_t size = data.size();
     if (PROTOBUF_BUILTIN_CONSTANT_P(size <= Self::kInlineCapacity) &&
         size <= Self::kInlineCapacity && self.is_inline()) {
@@ -465,9 +477,11 @@ class PROTOBUF_EXPORT MicroString {
       self = tmp;
       return;
     }
-    self.SetImpl(data, arena, Self::kInlineCapacity);
+    self.SetImpl(data, arena_provider, Self::kInlineCapacity);
   }
   void SetImpl(absl::string_view data, Arena* arena, size_t inline_capacity);
+  void SetImpl(absl::string_view data, const MessageLite& parent,
+               size_t inline_capacity);
 
   void DestroySlow();
 
@@ -484,7 +498,7 @@ class PROTOBUF_EXPORT MicroString {
 };
 
 template <typename F>
-void MicroString::SetInChunks(size_t size, Arena* arena, F setter,
+void MicroString::SetInChunks(size_t size, const MessageLite& parent, F setter,
                               size_t inline_capacity) {
   const auto invoke_setter = [&](char* p) {
     char* start = p;
@@ -545,6 +559,7 @@ void MicroString::SetInChunks(size_t size, Arena* arena, F setter,
   }
 
   
+  Arena* arena = GetArena(parent);
   if (arena == nullptr) Destroy();
 
   if (size <= inline_capacity) {
@@ -609,24 +624,24 @@ class MicroStringExtraImpl : private MicroString {
 
   using MicroString::Get;
   
-  void Set(const MicroStringExtraImpl& other, Arena* arena) {
-    SetFromOtherImpl(*this, other, arena);
+  void Set(const MicroStringExtraImpl& other, const MessageLite& parent) {
+    SetFromOtherImpl(*this, other, parent);
   }
-  void Set(absl::string_view data, Arena* arena) {
-    SetMaybeConstant(*this, data, arena);
+  void Set(absl::string_view data, const MessageLite& parent) {
+    SetMaybeConstant(*this, data, parent);
   }
-  void Set(const std::string& data, Arena* arena) {
-    Set(absl::string_view(data), arena);
+  void Set(const std::string& data, const MessageLite& parent) {
+    Set(absl::string_view(data), parent);
   }
-  void Set(const char* data, Arena* arena) {
-    Set(absl::string_view(data), arena);
+  void Set(const char* data, const MessageLite& parent) {
+    Set(absl::string_view(data), parent);
   }
-  void Set(std::string&& str, Arena* arena) {
-    MicroString::SetString(std::move(str), arena, kInlineCapacity);
+  void Set(std::string&& str, const MessageLite& parent) {
+    MicroString::SetString(std::move(str), parent, kInlineCapacity);
   }
 
-  void SetAlias(absl::string_view data, Arena* arena) {
-    MicroString::SetAlias(data, arena, kInlineCapacity);
+  void SetAlias(absl::string_view data, const MessageLite& parent) {
+    MicroString::SetAlias(data, parent, kInlineCapacity);
   }
 
   using MicroString::Destroy;

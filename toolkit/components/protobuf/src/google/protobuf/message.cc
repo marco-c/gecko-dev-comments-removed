@@ -74,7 +74,7 @@ void RegisterFileLevelMetadata(const DescriptorTable* descriptor_table);
 
 namespace {
 
-Metadata GetMetadataImpl(const internal::ClassDataFull& data) {
+Metadata GetMetadataImpl(const internal::ClassData& data) {
   auto* table = data.descriptor_table();
   
   
@@ -91,7 +91,7 @@ Metadata GetMetadataImpl(const internal::ClassDataFull& data) {
 
 
 absl::string_view GetTypeNameImpl(const ClassData* data) {
-  return GetMetadataImpl(data->full()).descriptor->full_name();
+  return GetMetadataImpl(*data).descriptor->full_name();
 }
 
 
@@ -104,7 +104,7 @@ std::string InitializationErrorStringImpl(const MessageLite& msg) {
 
 struct DescriptorMethodsFriend {
   static const TcParseTableBase* GetTcParseTable(const ClassData* data) {
-    return GetMetadataImpl(data->full()).reflection->GetTcParseTable();
+    return GetMetadataImpl(*data).reflection->GetTcParseTable();
   }
 };
 
@@ -347,8 +347,8 @@ void Message::MergeImpl(MessageLite& to, const MessageLite& from) {
                        DownCastMessage<Message>(&to));
 }
 
-void Message::ClearImpl() {
-  ReflectionOps::Clear(DownCastMessage<Message>(this));
+void Message::ClearImpl(MessageLite& msg) {
+  ReflectionOps::Clear(DownCastMessage<Message>(&msg));
 }
 
 size_t Message::ByteSizeLongImpl(const MessageLite& msg) {
@@ -371,7 +371,7 @@ void Message::MergeFrom(const Message& from) {
   if (class_to == nullptr || class_to != class_from) {
     ReflectionOps::Merge(from, this);
   } else {
-    class_to->full().merge_to_from(*this, from);
+    class_to->MergeToFrom(*this, from);
   }
 }
 
@@ -388,7 +388,7 @@ void Message::CopyFrom(const Message& from) {
     ABSL_DCHECK(!internal::IsDescendant(from, *this))
         << "Target of CopyFrom cannot be a descendant of the source.";
     Clear();
-    class_to->full().merge_to_from(*this, from);
+    class_to->MergeToFrom(*this, from);
   } else {
     const Descriptor* descriptor = GetDescriptor();
     ABSL_CHECK_EQ(from.GetDescriptor(), descriptor)
@@ -431,10 +431,10 @@ void Message::DiscardUnknownFields() {
 }
 
 Metadata Message::GetMetadata() const {
-  return GetMetadataImpl(GetClassData()->full());
+  return GetMetadataImpl(*GetClassData());
 }
 
-Metadata Message::GetMetadataImpl(const internal::ClassDataFull& data) {
+Metadata Message::GetMetadataImpl(const internal::ClassData& data) {
   return internal::GetMetadataImpl(data);
 }
 
@@ -470,7 +470,7 @@ size_t Message::MaybeComputeUnknownFieldsSize(
 }
 
 size_t Message::SpaceUsedLong() const {
-  return GetClassData()->full().descriptor_methods()->space_used_long(*this);
+  return GetClassData()->descriptor_methods()->space_used_long(*this);
 }
 
 namespace internal {
@@ -613,7 +613,7 @@ const Message* GeneratedMessageFactory::GetPrototype(const Descriptor* type) {
     result = dropped_defaults_factory_.GetPrototype(type);
 
     {
-      absl::WriterMutexLock lock(&mutex_);
+      absl::WriterMutexLock lock(mutex_);
       
       
       
@@ -628,7 +628,7 @@ const Message* GeneratedMessageFactory::TryGetPrototype(
     const Descriptor* type) {
   absl::optional<const Message*> result;
   {
-    absl::ReaderMutexLock lock(&mutex_);
+    absl::ReaderMutexLock lock(mutex_);
     result = FindInTypeMap(type);
     if (result.has_value() && *result != nullptr) {
       return *result;
@@ -650,7 +650,7 @@ const Message* GeneratedMessageFactory::TryGetPrototype(
   }
 
   {
-    absl::WriterMutexLock lock(&mutex_);
+    absl::WriterMutexLock lock(mutex_);
 
     
     result = FindInTypeMap(type);

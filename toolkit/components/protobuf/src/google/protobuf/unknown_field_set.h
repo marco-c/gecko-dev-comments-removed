@@ -162,8 +162,8 @@ class PROTOBUF_EXPORT UnknownFieldSet {
   
   
   
-  static void MergeToInternalMetadata(const UnknownFieldSet& other,
-                                      internal::InternalMetadata* metadata);
+  static void MergeToInternalMetadata(MessageLite& message,
+                                      const UnknownFieldSet& other);
 
   
   void Swap(UnknownFieldSet* x);
@@ -229,7 +229,7 @@ class PROTOBUF_EXPORT UnknownFieldSet {
   PROTOBUF_FUTURE_ADD_EARLY_NODISCARD bool ParseFromArray(const void* data,
                                                           int size);
   PROTOBUF_FUTURE_ADD_EARLY_NODISCARD bool ParseFromString(
-      const absl::string_view data);
+      absl::string_view data);
 
   
   
@@ -441,6 +441,7 @@ struct InternalMetadata::Container<UnknownFieldSet>
   using DestructorSkippable_ = void;
 };
 }  
+
 
 }  
 }  

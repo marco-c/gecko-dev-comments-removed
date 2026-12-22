@@ -9,11 +9,11 @@ namespace protobuf {
 absl::string_view TypeId::name() const {
   if (!data_->is_lite) {
     
-    return data_->full().descriptor_methods()->get_type_name(data_);
+    return data_->descriptor_methods()->get_type_name(data_);
   }
 
   
-  return static_cast<const internal::ClassDataLite*>(data_)->type_name();
+  return data_->type_name();
 }
 
 }  

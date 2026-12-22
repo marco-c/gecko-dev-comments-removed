@@ -52,12 +52,13 @@
 #include "absl/functional/function_ref.h"
 #include "absl/log/absl_check.h"
 #include "absl/log/absl_log.h"
-#include "absl/log/log.h"
 #include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
 #include "absl/synchronization/mutex.h"
+#include "google/protobuf/class_data.h"
 #include "google/protobuf/descriptor_lite.h"  
 #include "google/protobuf/extension_set.h"
+#include "google/protobuf/offset_ptr.h"
 #include "google/protobuf/port.h"
 
 
@@ -125,9 +126,11 @@ class MessageLite;
 class Message;
 class Reflection;
 
-
 namespace internal {
+
 class DescriptorBuilder;
+
+class AggregateOptionFinder;
 }
 class FileDescriptorTables;
 
@@ -265,7 +268,18 @@ class PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED DescriptorNames {
  public:
   
   DescriptorNames() = default;
-  explicit DescriptorNames(const char* payload) : payload_(payload) {}
+
+  
+#ifndef SWIG
+  DescriptorNames(const DescriptorNames&) = delete;
+  DescriptorNames& operator=(const DescriptorNames&) = delete;
+#endif
+
+  struct Input {
+    const char* value;
+  };
+
+  void SetPayload(Input value) { payload_ = value.value; }
 
   
   
@@ -307,7 +321,7 @@ class PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED DescriptorNames {
     return absl::string_view(payload_ - offset, size);
   }
 
-  const char* payload_;
+  internal::NonnullOffsetPtr<const char> payload_;
 };
 
 class FlatAllocator;
@@ -820,25 +834,20 @@ class PROTOBUF_EXPORT Descriptor : private internal::SymbolBase {
   
   uint16_t sequential_field_limit_;
 
-  int field_count_;
-
   internal::DescriptorNames all_names_;
-  const FileDescriptor* file_;
-  const Descriptor* containing_type_;
-  const MessageOptions* options_;
-  const FeatureSet* proto_features_;
-  const FeatureSet* merged_features_;
+  internal::NonnullOffsetPtr<const FileDescriptor> file_;
+  internal::NullableOffsetPtr<const Descriptor> containing_type_;
+  internal::OffsetProtoPtr<const MessageOptions> options_;
+  internal::NonnullOffsetPtr<FieldDescriptor> fields_;
+  internal::NonnullOffsetPtr<OneofDescriptor> oneof_decls_;
+  internal::NonnullOffsetPtr<Descriptor> nested_types_;
+  internal::NonnullOffsetPtr<EnumDescriptor> enum_types_;
+  internal::NonnullOffsetPtr<ExtensionRange> extension_ranges_;
+  internal::NonnullOffsetPtr<FieldDescriptor> extensions_;
+  internal::NonnullOffsetPtr<ReservedRange> reserved_ranges_;
+  internal::NonnullOffsetPtr<const std::string*> reserved_names_;
 
-  
-  FieldDescriptor* fields_;
-  OneofDescriptor* oneof_decls_;
-  Descriptor* nested_types_;
-  EnumDescriptor* enum_types_;
-  ExtensionRange* extension_ranges_;
-  FieldDescriptor* extensions_;
-  ReservedRange* reserved_ranges_;
-  const std::string** reserved_names_;
-
+  int field_count_;
   int oneof_decl_count_;
   int real_oneof_decl_count_;
   int nested_type_count_;
@@ -847,6 +856,9 @@ class PROTOBUF_EXPORT Descriptor : private internal::SymbolBase {
   int extension_count_;
   int reserved_range_count_;
   int reserved_name_count_;
+
+  const FeatureSet* proto_features_;
+  const FeatureSet* merged_features_;
 
   
   
@@ -865,7 +877,8 @@ class PROTOBUF_EXPORT Descriptor : private internal::SymbolBase {
   friend class SymbolChecker;
 };
 
-PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(Descriptor, 160);
+PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(Descriptor, 112);
+PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(Descriptor::ExtensionRange, 40);
 
 
 
@@ -1271,6 +1284,9 @@ class PROTOBUF_EXPORT FieldDescriptor : private internal::SymbolBase,
 
   CppRepeatedType CalculateCppRepeatedType() const;
 
+  static void TypeOnceInit(const FieldDescriptor* to_init);
+  void InternalTypeOnceInit() const;
+
   bool has_default_value_ : 1;
   bool proto3_optional_ : 1;
   
@@ -1306,25 +1322,32 @@ class PROTOBUF_EXPORT FieldDescriptor : private internal::SymbolBase,
   
   int number_;
   internal::DescriptorNames all_names_;
-  const FileDescriptor* file_;
+  internal::NonnullOffsetPtr<const FileDescriptor> file_;
+
+  union {
+    internal::NonnullOffsetPtr<const OneofDescriptor> containing_oneof;
+    internal::NullableOffsetPtr<const Descriptor> extension_scope;
+  } scope_;
+
+  internal::OffsetProtoPtr<const FieldOptions> options_;
 
   
   
+  
   absl::once_flag* type_once_;
-  static void TypeOnceInit(const FieldDescriptor* to_init);
-  void InternalTypeOnceInit() const;
+
+  
   const Descriptor* containing_type_;
+
   union {
-    const OneofDescriptor* containing_oneof;
-    const Descriptor* extension_scope;
-  } scope_;
-  union {
+    
     mutable const Descriptor* message_type;
     mutable const EnumDescriptor* enum_type;
   } type_descriptor_;
-  const FieldOptions* options_;
+
   const FeatureSet* proto_features_;
   const FeatureSet* merged_features_;
+
   
   
   
@@ -1340,7 +1363,7 @@ class PROTOBUF_EXPORT FieldDescriptor : private internal::SymbolBase,
 
     mutable const EnumValueDescriptor* default_value_enum_;
     const std::string* default_value_string_;
-    mutable std::atomic<const Message*> default_generated_instance_;
+    mutable std::atomic<const internal::ClassData*> generated_class_data_;
   };
 
   static const CppType kTypeToCppTypeMap[MAX_TYPE + 1];
@@ -1354,12 +1377,13 @@ class PROTOBUF_EXPORT FieldDescriptor : private internal::SymbolBase,
   
   FieldDescriptor();
   friend class internal::DescriptorBuilder;
+  friend class internal::AggregateOptionFinder;
   friend class FileDescriptor;
   friend class Descriptor;
   friend class OneofDescriptor;
 };
 
-PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(FieldDescriptor, 88);
+PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(FieldDescriptor, 72);
 
 
 class PROTOBUF_EXPORT OneofDescriptor : private internal::SymbolBase {
@@ -1448,11 +1472,12 @@ class PROTOBUF_EXPORT OneofDescriptor : private internal::SymbolBase {
   int field_count_;
 
   internal::DescriptorNames all_names_;
-  const Descriptor* containing_type_;
-  const OneofOptions* options_;
+  internal::NonnullOffsetPtr<const Descriptor> containing_type_;
+  internal::OffsetProtoPtr<const OneofOptions> options_;
+  internal::NonnullOffsetPtr<const FieldDescriptor> fields_;
+
   const FeatureSet* proto_features_;
   const FeatureSet* merged_features_;
-  const FieldDescriptor* fields_;
 
   
   
@@ -1466,7 +1491,7 @@ class PROTOBUF_EXPORT OneofDescriptor : private internal::SymbolBase {
   friend class Reflection;
 };
 
-PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(OneofDescriptor, 56);
+PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(OneofDescriptor, 40);
 
 
 
@@ -1622,6 +1647,9 @@ class PROTOBUF_EXPORT EnumDescriptor : private internal::SymbolBase {
   friend class internal::InternalFeatureHelper;
 
   
+  const uint32_t* GetEnumValidationData() const;
+
+  
   
   
   
@@ -1660,20 +1688,20 @@ class PROTOBUF_EXPORT EnumDescriptor : private internal::SymbolBase {
   
   int16_t sequential_value_limit_;
 
-  int value_count_;
-
   internal::DescriptorNames all_names_;
-  const FileDescriptor* file_;
-  const Descriptor* containing_type_;
-  const EnumOptions* options_;
-  const FeatureSet* proto_features_;
-  const FeatureSet* merged_features_;
-  EnumValueDescriptor* values_;
+  internal::NonnullOffsetPtr<const FileDescriptor> file_;
+  internal::NullableOffsetPtr<const Descriptor> containing_type_;
+  internal::OffsetProtoPtr<const EnumOptions> options_;
+  internal::NonnullOffsetPtr<EnumValueDescriptor> values_;
+  internal::NonnullOffsetPtr<EnumDescriptor::ReservedRange> reserved_ranges_;
+  internal::NonnullOffsetPtr<const std::string*> reserved_names_;
 
+  int value_count_;
   int reserved_range_count_;
   int reserved_name_count_;
-  EnumDescriptor::ReservedRange* reserved_ranges_;
-  const std::string** reserved_names_;
+
+  const FeatureSet* proto_features_;
+  const FeatureSet* merged_features_;
 
   
   
@@ -1689,9 +1717,10 @@ class PROTOBUF_EXPORT EnumDescriptor : private internal::SymbolBase {
   friend class FileDescriptor;
   friend class DescriptorPool;
   friend class Reflection;
+  friend internal::DescriptorPoolExtensionFinder;
 };
 
-PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(EnumDescriptor, 88);
+PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(EnumDescriptor, 64);
 
 
 
@@ -1786,9 +1815,11 @@ class PROTOBUF_EXPORT EnumValueDescriptor : private internal::SymbolBaseN<0>,
   
   
   
-  const std::string* all_names_;
+  internal::NonnullOffsetPtr<const std::string> all_names_;
+  internal::OffsetProtoPtr<const EnumValueOptions> options_;
+  
+  
   const EnumDescriptor* type_;
-  const EnumValueOptions* options_;
   const FeatureSet* proto_features_;
   const FeatureSet* merged_features_;
   
@@ -1804,7 +1835,7 @@ class PROTOBUF_EXPORT EnumValueDescriptor : private internal::SymbolBaseN<0>,
   friend class Reflection;
 };
 
-PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(EnumValueDescriptor, 48);
+PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(EnumValueDescriptor, 40);
 
 
 
@@ -1894,12 +1925,14 @@ class PROTOBUF_EXPORT ServiceDescriptor : private internal::SymbolBase {
   void GetLocationPath(std::vector<int>* output) const;
 
   internal::DescriptorNames all_names_;
-  const FileDescriptor* file_;
-  const ServiceOptions* options_;
+  internal::NonnullOffsetPtr<const FileDescriptor> file_;
+  internal::OffsetProtoPtr<const ServiceOptions> options_;
+  internal::NonnullOffsetPtr<MethodDescriptor> methods_;
+  int method_count_;
+
   const FeatureSet* proto_features_;
   const FeatureSet* merged_features_;
-  MethodDescriptor* methods_;
-  int method_count_;
+
   
   
   
@@ -1911,7 +1944,7 @@ class PROTOBUF_EXPORT ServiceDescriptor : private internal::SymbolBase {
   friend class MethodDescriptor;
 };
 
-PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(ServiceDescriptor, 64);
+PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(ServiceDescriptor, 40);
 
 
 
@@ -2004,10 +2037,13 @@ class PROTOBUF_EXPORT MethodDescriptor : private internal::SymbolBase {
   bool client_streaming_;
   bool server_streaming_;
   internal::DescriptorNames all_names_;
-  const ServiceDescriptor* service_;
+  internal::NonnullOffsetPtr<const ServiceDescriptor> service_;
+
+  internal::OffsetProtoPtr<const MethodOptions> options_;
+
   mutable internal::LazyDescriptor input_type_;
   mutable internal::LazyDescriptor output_type_;
-  const MethodOptions* options_;
+
   const FeatureSet* proto_features_;
   const FeatureSet* merged_features_;
   
@@ -2020,7 +2056,7 @@ class PROTOBUF_EXPORT MethodDescriptor : private internal::SymbolBase {
   friend class ServiceDescriptor;
 };
 
-PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(MethodDescriptor, 80);
+PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(MethodDescriptor, 64);
 
 
 
@@ -2196,19 +2232,6 @@ class PROTOBUF_EXPORT FileDescriptor : private internal::SymbolBase {
   friend class FileDescriptorLegacy;
   typedef FileOptions OptionsType;
 
-  bool is_placeholder_;
-  
-  
-  
-  bool finished_building_;
-  
-  int extension_count_;
-
-  const std::string* name_;
-  const std::string* package_;
-  const DescriptorPool* pool_;
-  Edition edition_;
-
   
   
   Edition edition() const;
@@ -2220,12 +2243,16 @@ class PROTOBUF_EXPORT FileDescriptor : private internal::SymbolBase {
   const FeatureSet& features() const { return *merged_features_; }
   friend class internal::InternalFeatureHelper;
 
+  bool is_placeholder_;
   
   
   
-  absl::once_flag* dependencies_once_;
-  static void DependenciesOnceInit(const FileDescriptor* to_init);
-  void InternalDependenciesOnceInit() const;
+  bool finished_building_;
+  
+  int extension_count_;
+
+  internal::NonnullOffsetPtr<const std::string> name_;
+  Edition edition_;
 
   
   int dependency_count_;
@@ -2236,21 +2263,34 @@ class PROTOBUF_EXPORT FileDescriptor : private internal::SymbolBase {
   int enum_type_count_;
   int service_count_;
 
-  mutable const FileDescriptor** dependencies_;
-  int* public_dependencies_;
-  int* weak_dependencies_;
-  absl::string_view* option_dependencies_;
+  internal::NonnullOffsetPtr<const FileDescriptor*> dependencies_;
+  internal::NonnullOffsetPtr<int> public_dependencies_;
+  internal::NonnullOffsetPtr<int> weak_dependencies_;
+  internal::NonnullOffsetPtr<absl::string_view> option_dependencies_;
 
-  Descriptor* message_types_;
-  EnumDescriptor* enum_types_;
-  ServiceDescriptor* services_;
-  FieldDescriptor* extensions_;
-  const FileOptions* options_;
+  internal::NonnullOffsetPtr<Descriptor> message_types_;
+  internal::NonnullOffsetPtr<EnumDescriptor> enum_types_;
+  internal::NonnullOffsetPtr<ServiceDescriptor> services_;
+  internal::NonnullOffsetPtr<FieldDescriptor> extensions_;
+  internal::OffsetProtoPtr<const FileOptions> options_;
+
+  internal::OffsetProtoPtr<const SourceCodeInfo> source_code_info_;
+
+  const std::string* package_;
+
+  
+  
+  
+  absl::once_flag* dependencies_once_;
+  static void DependenciesOnceInit(const FileDescriptor* to_init);
+  void InternalDependenciesOnceInit() const;
+
+  const DescriptorPool* pool_;
+
   const FeatureSet* proto_features_;
   const FeatureSet* merged_features_;
 
   const FileDescriptorTables* tables_;
-  const SourceCodeInfo* source_code_info_;
 
   
   
@@ -2269,7 +2309,7 @@ class PROTOBUF_EXPORT FileDescriptor : private internal::SymbolBase {
   friend class ServiceDescriptor;
 };
 
-PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(FileDescriptor, 184);
+PROTOBUF_INTERNAL_CHECK_CLASS_SIZE(FileDescriptor, 136);
 
 #ifndef SWIG
 enum class ExtDeclEnforcementLevel : uint8_t {
@@ -2739,7 +2779,7 @@ class PROTOBUF_EXPORT DescriptorPool {
     }
     auto key = std::pair<const void*, const void*>(descriptor, secondary_key);
     {
-      absl::ReaderMutexLock lock(&pool->field_memo_table_mutex_);
+      absl::ReaderMutexLock lock(pool->field_memo_table_mutex_);
       auto it = pool->field_memo_table_->find(key);
       if (it != pool->field_memo_table_->end()) {
         return internal::DownCast<const MemoData<ResultT>&>(*it->second).value;
@@ -2748,7 +2788,7 @@ class PROTOBUF_EXPORT DescriptorPool {
     auto result = std::make_unique<MemoData<ResultT>>();
     result->value = func(descriptor);
     {
-      absl::MutexLock lock(&pool->field_memo_table_mutex_);
+      absl::MutexLock lock(pool->field_memo_table_mutex_);
       auto insert_result =
           pool->field_memo_table_->insert({key, std::move(result)});
       auto it = insert_result.first;
@@ -2900,9 +2940,6 @@ class PROTOBUF_EXPORT DescriptorPool {
     return FIELD##s_ + index;                              \
   }
 
-#define PROTOBUF_DEFINE_OPTIONS_ACCESSOR(CLASS, TYPE) \
-  inline const TYPE& CLASS::options() const { return *options_; }
-
 PROTOBUF_DEFINE_NAME_ACCESSOR(Descriptor)
 PROTOBUF_DEFINE_ACCESSOR(Descriptor, file, const FileDescriptor*)
 PROTOBUF_DEFINE_ACCESSOR(Descriptor, containing_type, const Descriptor*)
@@ -2933,7 +2970,6 @@ PROTOBUF_DEFINE_ARRAY_ACCESSOR(Descriptor, reserved_range,
                                const Descriptor::ReservedRange*)
 PROTOBUF_DEFINE_ACCESSOR(Descriptor, reserved_name_count, int)
 
-PROTOBUF_DEFINE_OPTIONS_ACCESSOR(Descriptor, MessageOptions)
 PROTOBUF_DEFINE_ACCESSOR(Descriptor, is_placeholder, bool)
 
 PROTOBUF_DEFINE_NAME_ACCESSOR(FieldDescriptor)
@@ -2941,7 +2977,6 @@ PROTOBUF_DEFINE_ACCESSOR(FieldDescriptor, file, const FileDescriptor*)
 PROTOBUF_DEFINE_ACCESSOR(FieldDescriptor, number, int)
 PROTOBUF_DEFINE_ACCESSOR(FieldDescriptor, is_extension, bool)
 PROTOBUF_DEFINE_ACCESSOR(FieldDescriptor, containing_type, const Descriptor*)
-PROTOBUF_DEFINE_OPTIONS_ACCESSOR(FieldDescriptor, FieldOptions)
 PROTOBUF_DEFINE_ACCESSOR(FieldDescriptor, has_default_value, bool)
 PROTOBUF_DEFINE_ACCESSOR(FieldDescriptor, has_json_name, bool)
 PROTOBUF_DEFINE_ACCESSOR(FieldDescriptor, default_value_int32_t, int32_t)
@@ -2957,7 +2992,6 @@ PROTOBUF_DEFINE_NAME_ACCESSOR(OneofDescriptor)
 PROTOBUF_DEFINE_ACCESSOR(OneofDescriptor, containing_type, const Descriptor*)
 PROTOBUF_DEFINE_ACCESSOR(OneofDescriptor, field_count, int)
 PROTOBUF_DEFINE_ARRAY_ACCESSOR(OneofDescriptor, field, const FieldDescriptor*)
-PROTOBUF_DEFINE_OPTIONS_ACCESSOR(OneofDescriptor, OneofOptions)
 
 PROTOBUF_DEFINE_NAME_ACCESSOR(EnumDescriptor)
 PROTOBUF_DEFINE_ACCESSOR(EnumDescriptor, file, const FileDescriptor*)
@@ -2965,7 +2999,6 @@ PROTOBUF_DEFINE_ACCESSOR(EnumDescriptor, containing_type, const Descriptor*)
 PROTOBUF_DEFINE_ACCESSOR(EnumDescriptor, value_count, int)
 PROTOBUF_DEFINE_ARRAY_ACCESSOR(EnumDescriptor, value,
                                const EnumValueDescriptor*)
-PROTOBUF_DEFINE_OPTIONS_ACCESSOR(EnumDescriptor, EnumOptions)
 PROTOBUF_DEFINE_ACCESSOR(EnumDescriptor, is_placeholder, bool)
 PROTOBUF_DEFINE_ACCESSOR(EnumDescriptor, reserved_range_count, int)
 PROTOBUF_DEFINE_ARRAY_ACCESSOR(EnumDescriptor, reserved_range,
@@ -2980,18 +3013,15 @@ inline absl::string_view EnumValueDescriptor::full_name() const {
 }
 PROTOBUF_DEFINE_ACCESSOR(EnumValueDescriptor, number, int)
 PROTOBUF_DEFINE_ACCESSOR(EnumValueDescriptor, type, const EnumDescriptor*)
-PROTOBUF_DEFINE_OPTIONS_ACCESSOR(EnumValueDescriptor, EnumValueOptions)
 
 PROTOBUF_DEFINE_NAME_ACCESSOR(ServiceDescriptor)
 PROTOBUF_DEFINE_ACCESSOR(ServiceDescriptor, file, const FileDescriptor*)
 PROTOBUF_DEFINE_ACCESSOR(ServiceDescriptor, method_count, int)
 PROTOBUF_DEFINE_ARRAY_ACCESSOR(ServiceDescriptor, method,
                                const MethodDescriptor*)
-PROTOBUF_DEFINE_OPTIONS_ACCESSOR(ServiceDescriptor, ServiceOptions)
 
 PROTOBUF_DEFINE_NAME_ACCESSOR(MethodDescriptor)
 PROTOBUF_DEFINE_ACCESSOR(MethodDescriptor, service, const ServiceDescriptor*)
-PROTOBUF_DEFINE_OPTIONS_ACCESSOR(MethodDescriptor, MethodOptions)
 PROTOBUF_DEFINE_ACCESSOR(MethodDescriptor, client_streaming, bool)
 PROTOBUF_DEFINE_ACCESSOR(MethodDescriptor, server_streaming, bool)
 
@@ -3006,7 +3036,6 @@ PROTOBUF_DEFINE_ACCESSOR(FileDescriptor, message_type_count, int)
 PROTOBUF_DEFINE_ACCESSOR(FileDescriptor, enum_type_count, int)
 PROTOBUF_DEFINE_ACCESSOR(FileDescriptor, service_count, int)
 PROTOBUF_DEFINE_ACCESSOR(FileDescriptor, extension_count, int)
-PROTOBUF_DEFINE_OPTIONS_ACCESSOR(FileDescriptor, FileOptions)
 PROTOBUF_DEFINE_ACCESSOR(FileDescriptor, is_placeholder, bool)
 
 PROTOBUF_DEFINE_ARRAY_ACCESSOR(FileDescriptor, message_type, const Descriptor*)
@@ -3082,7 +3111,7 @@ inline absl::string_view FieldDescriptor::json_name() const {
 
 inline const OneofDescriptor* FieldDescriptor::containing_oneof() const {
   if (is_oneof_) {
-    auto* res = scope_.containing_oneof;
+    const OneofDescriptor* res = scope_.containing_oneof;
     PROTOBUF_ASSUME(res != nullptr);
     return res;
   }
@@ -3207,18 +3236,6 @@ inline FieldDescriptor::CppType FieldDescriptor::cpp_type() const {
 
 inline absl::string_view FieldDescriptor::cpp_type_name() const {
   return kCppTypeToName[kTypeToCppTypeMap[type()]];
-}
-
-inline FieldDescriptor::CppType FieldDescriptor::TypeToCppType(Type type) {
-  return kTypeToCppTypeMap[type];
-}
-
-inline absl::string_view FieldDescriptor::TypeName(Type type) {
-  return kTypeToName[type];
-}
-
-inline absl::string_view FieldDescriptor::CppTypeName(CppType cpp_type) {
-  return kCppTypeToName[cpp_type];
 }
 
 inline bool FieldDescriptor::IsTypePackable(Type field_type) {

@@ -21,6 +21,8 @@
 
 #include "google/protobuf/port_def.inc"
 
+
+
 namespace google {
 namespace protobuf {
 
@@ -171,7 +173,7 @@ class RepeatedFieldProxyBase {
 
   
   
-  [[nodiscard]] const_reference get(size_type index) const {
+  [[nodiscard]] const const_reference get(size_type index) const {
     return field()[index];
   }
 
@@ -322,6 +324,7 @@ class PROTOBUF_DECLSPEC_EMPTY_BASES RepeatedFieldProxyWithPushBack<
 
 
 
+
 template <typename ElementType, bool kOrProxy, typename Enable = void>
 class PROTOBUF_DECLSPEC_EMPTY_BASES RepeatedFieldProxyWithEmplaceBack {
  public:
@@ -329,6 +332,22 @@ class PROTOBUF_DECLSPEC_EMPTY_BASES RepeatedFieldProxyWithEmplaceBack {
   
   template <typename... Args>
   auto& emplace_back(Args&&... args) const {
+    return RepeatedFieldProxyInternalPrivateAccessHelper<
+        ElementType, kOrProxy>::Emplace(this, std::forward<Args>(args)...);
+  }
+};
+
+
+
+template <typename ElementType, bool kOrProxy>
+class PROTOBUF_DECLSPEC_EMPTY_BASES RepeatedFieldProxyWithEmplaceBack<
+    ElementType, kOrProxy,
+    std::enable_if_t<RepeatedElementTypeIsPrimitive<ElementType>>> {
+ public:
+  
+  
+  template <typename... Args>
+  const ElementType emplace_back(Args&&... args) const {
     return RepeatedFieldProxyInternalPrivateAccessHelper<
         ElementType, kOrProxy>::Emplace(this, std::forward<Args>(args)...);
   }
@@ -344,35 +363,36 @@ class PROTOBUF_DECLSPEC_EMPTY_BASES RepeatedFieldProxyWithEmplaceBack<
  public:
   
   
-  absl::string_view emplace_back() const {
+  const absl::string_view emplace_back() const {
     return RepeatedFieldProxyInternalPrivateAccessHelper<
         ElementType, kOrProxy>::Emplace(this);
   }
 
   
   
-  absl::string_view emplace_back(absl::string_view value) const {
+  const absl::string_view emplace_back(absl::string_view value) const {
     return RepeatedFieldProxyInternalPrivateAccessHelper<
         ElementType, kOrProxy>::Emplace(this, value);
   }
 
   
   
-  absl::string_view emplace_back(std::string&& value) const {
+  const absl::string_view emplace_back(std::string&& value) const {
     return RepeatedFieldProxyInternalPrivateAccessHelper<
         ElementType, kOrProxy>::Emplace(this, std::move(value));
   }
 
   
   
-  absl::string_view emplace_back(const std::string& value) const {
+  const absl::string_view emplace_back(const std::string& value) const {
     return RepeatedFieldProxyInternalPrivateAccessHelper<
         ElementType, kOrProxy>::Emplace(this, value);
   }
 
   
   
-  absl::string_view emplace_back(const char* PROTOBUF_NONNULL value) const {
+  const absl::string_view emplace_back(
+      const char* PROTOBUF_NONNULL value) const {
     return RepeatedFieldProxyInternalPrivateAccessHelper<
         ElementType, kOrProxy>::Emplace(this, value);
   }
@@ -460,7 +480,7 @@ class PROTOBUF_DECLSPEC_EMPTY_BASES MutableRepeatedFieldProxyImpl
 
   
   
-  [[nodiscard]] reference operator[](size_type index) const {
+  [[nodiscard]] const reference operator[](size_type index) const {
     return field()[index];
   }
 
@@ -567,7 +587,14 @@ class PROTOBUF_DECLSPEC_EMPTY_BASES MutableRepeatedFieldProxyImpl
  private:
   friend RepeatedFieldProxyInternalPrivateAccessHelper<ElementType, kOrProxy>;
 
-  Arena* PROTOBUF_NULLABLE const arena_;
+  
+  
+  void rebind(const MutableRepeatedFieldProxyImpl& other) {
+    static_cast<Base&>(*this) = static_cast<const Base&>(other);
+    arena_ = other.arena_;
+  }
+
+  Arena* PROTOBUF_NULLABLE arena_;
 };
 
 template <typename ElementType, bool kOrProxy>
@@ -603,7 +630,7 @@ class PROTOBUF_DECLSPEC_EMPTY_BASES ConstRepeatedFieldProxyImpl
 
   
   
-  [[nodiscard]] const_reference operator[](size_type index) const {
+  [[nodiscard]] const const_reference operator[](size_type index) const {
     return field()[index];
   }
 
@@ -730,6 +757,8 @@ class RepeatedFieldProxyInternalPrivateAccessHelper {
       std::conditional_t<kOrProxy, RepeatedFieldOrProxy<ElementType>,
                          RepeatedFieldProxy<ElementType>>;
 
+  using MutableProxyImpl = MutableRepeatedFieldProxyImpl<ElementType, kOrProxy>;
+
   
   
   
@@ -754,6 +783,10 @@ class RepeatedFieldProxyInternalPrivateAccessHelper {
   template <typename C>
   static auto& field(const C* PROTOBUF_NONNULL proxy) {
     return ToProxyType(proxy).field();
+  }
+
+  static void rebind(MutableProxyImpl& proxy, const MutableProxyImpl& other) {
+    proxy.rebind(other);
   }
 
   template <typename C, typename... Args>
@@ -1045,8 +1078,28 @@ void c_stable_sort(internal::RepeatedFieldOrProxy<T> cont) {
   google::protobuf::stable_sort(cont.begin(), cont.end());
 }
 
+
+
+template <typename T>
+auto RepeatedFieldBackInserter(RepeatedFieldProxy<T> field) {
+  return internal::RepeatedFieldProxyBackInsertIteratorImpl<T,
+                                                            false>(
+      field);
+}
+
+
+
+template <typename T>
+auto RepeatedFieldBackInserter(internal::RepeatedFieldOrProxy<T> field) {
+  return internal::RepeatedFieldProxyBackInsertIteratorImpl<T,
+                                                            true>(
+      field);
+}
+
 }  
 }  
+
+
 
 #include "google/protobuf/port_undef.inc"
 

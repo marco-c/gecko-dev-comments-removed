@@ -49,6 +49,8 @@ struct PROTOBUF_EXPORT TailCallTableInfo {
   
   
   static constexpr int kMaxFastFieldHasbitIndex = 31;
+  
+  static constexpr int kMaxSkipEntrySpacing = 96;
 
   struct MessageOptions {
     bool is_lite;
@@ -182,9 +184,8 @@ struct PROTOBUF_EXPORT TailCallTableInfo {
     kNothing = 0,
     kSplitOffset,
     kSplitSizeof,
-    kSubMessageGlobals,
-    kSubTable,
-    kSubMessageGlobalsWeak,
+    kClassData,
+    kClassDataWeak,
     kMessageVerifyFunc,
     kSelfVerifyFunc,
     kEnumRange,

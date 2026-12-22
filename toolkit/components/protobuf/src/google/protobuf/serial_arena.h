@@ -202,7 +202,7 @@ class PROTOBUF_EXPORT SerialArena {
     ABSL_DCHECK(internal::ArenaAlignDefault::IsAligned(n));
     ABSL_DCHECK_GE(limit_, ptr());
     char* ret = ptr();
-    if (ABSL_PREDICT_FALSE(limit_ - ret < static_cast<ptrdiff_t>(n))) {
+    if (ABSL_PREDICT_FALSE(static_cast<size_t>(limit_ - ret) < n)) {
       return false;
     }
     internal::UnpoisonMemoryRegion(ret, n);
@@ -249,6 +249,44 @@ class PROTOBUF_EXPORT SerialArena {
   ABSL_ATTRIBUTE_RETURNS_NONNULL void* AllocateFromStringBlock();
 
   std::vector<void*> PeekCleanupListForTesting();
+
+  
+  
+  
+  
+  bool TryGrowTail(void* alloc_end, size_t desired_growth) {
+    char* tail = ptr();
+    if (static_cast<char*>(alloc_end) != tail) {
+      return false;
+    }
+    if (static_cast<size_t>(limit_ - tail) < desired_growth) {
+      return false;
+    }
+    internal::UnpoisonMemoryRegion(tail, desired_growth);
+    set_ptr(tail + desired_growth);
+    return true;
+  }
+
+  
+  
+  
+  
+  
+  bool TryTrimTail(void* alloc_end, void* desired_end) {
+    ABSL_DCHECK_LE(desired_end, alloc_end);
+    ABSL_DCHECK(ArenaAlignDefault::IsAligned(desired_end));
+
+    char* tail = ptr();
+    if (static_cast<char*>(alloc_end) != tail) {
+      return false;
+    }
+
+    ABSL_DCHECK_LE(static_cast<void*>(head()), desired_end);
+    char* desired = static_cast<char*>(desired_end);
+    internal::PoisonMemoryRegion(desired, tail - desired);
+    set_ptr(desired);
+    return true;
+  }
 
  private:
   friend class ThreadSafeArena;
@@ -377,6 +415,8 @@ class PROTOBUF_EXPORT SerialArena {
   }
 
 
+  
+  
   
   
   

@@ -33,6 +33,7 @@
 #include <utility>
 
 #include "absl/base/attributes.h"
+#include "absl/base/macros.h"
 #include "absl/base/no_destructor.h"
 #include "absl/base/optimization.h"
 #include "absl/base/prefetch.h"
@@ -41,11 +42,13 @@
 #include "absl/strings/string_view.h"
 #include "google/protobuf/arena.h"
 #include "google/protobuf/arena_align.h"
+#include "google/protobuf/class_data.h"
 #include "google/protobuf/field_with_arena.h"
 #include "google/protobuf/internal_metadata_locator.h"
 #include "google/protobuf/internal_visibility.h"
 #include "google/protobuf/message_lite.h"
 #include "google/protobuf/port.h"
+#include "google/protobuf/serial_arena.h"
 
 
 #include "google/protobuf/port_def.inc"
@@ -336,7 +339,7 @@ class PROTOBUF_EXPORT RepeatedPtrFieldBase {
   void DestroyMessageLites(const ClassData* class_data);
 #endif  
 
-  inline bool NeedsDestroy() const {
+  bool NeedsDestroy() const {
     
     
     return tagged_rep_or_elem_ != nullptr;
@@ -392,6 +395,21 @@ class PROTOBUF_EXPORT RepeatedPtrFieldBase {
     };
   }
 
+  
+  
+  
+  
+  
+  
+  
+  template <typename TypeHandler>
+  PROTOBUF_ALWAYS_INLINE Value<TypeHandler>* AddFromClassData(
+      Arena* arena, const ClassData* class_data) {
+    using H = CommonHandler<TypeHandler>;
+    Value<TypeHandler>* result = cast<TypeHandler>(
+        AddInternal(arena, H::GetNewFromClassDataFunc(class_data)));
+    return result;
+  }
 
   template <typename TypeHandler>
   void Clear() {
@@ -422,7 +440,7 @@ class PROTOBUF_EXPORT RepeatedPtrFieldBase {
     MergeFromConcreteMessage(from, arena, Arena::CopyConstruct<T>);
   }
 
-  inline void InternalSwap(RepeatedPtrFieldBase* PROTOBUF_RESTRICT rhs) {
+  void InternalSwap(RepeatedPtrFieldBase* PROTOBUF_RESTRICT rhs) {
     ABSL_DCHECK(this != rhs);
 
     
@@ -432,15 +450,11 @@ class PROTOBUF_EXPORT RepeatedPtrFieldBase {
   }
 
   
-  PROTOBUF_FUTURE_ADD_NODISCARD bool PrepareForParse() {
-    return allocated_size() == current_size_;
-  }
-
   
   
   
-  void AddAllocatedForParse(void* value, Arena* arena) {
-    ABSL_DCHECK(PrepareForParse());
+  void AddAllocatedForParse(void* value, SerialArena* arena) {
+    ABSL_DCHECK_EQ(allocated_size(), size());
     if (ABSL_PREDICT_FALSE(SizeAtCapacity())) {
       *InternalExtend(1, arena) = value;
       ++rep()->allocated_size;
@@ -453,6 +467,22 @@ class PROTOBUF_EXPORT RepeatedPtrFieldBase {
       }
     }
     ExchangeCurrentSize(current_size_ + 1);
+  }
+
+  
+  void TryShrinkToFit(internal::SerialArena* arena) {
+    if (using_sso() || arena == nullptr) return;
+    auto* r = rep();
+    size_t desired_capacity = r->allocated_size;
+    if constexpr (ArenaAlignDefault::Ceil(sizeof(void*)) != sizeof(void*)) {
+      desired_capacity =
+          ArenaAlignDefault::Ceil(desired_capacity * sizeof(void*)) /
+          sizeof(void*);
+    }
+    if (arena->TryTrimTail(r->elements + r->capacity,
+                           r->elements + desired_capacity)) {
+      r->capacity = desired_capacity;
+    }
   }
 
  protected:
@@ -481,7 +511,7 @@ class PROTOBUF_EXPORT RepeatedPtrFieldBase {
   void ReserveWithArena(Arena* arena, int capacity);
 
   template <typename TypeHandler>
-  static inline Value<TypeHandler>* copy(const Value<TypeHandler>* value) {
+  static Value<TypeHandler>* copy(const Value<TypeHandler>* value) {
     return cast<TypeHandler>(CloneSlow(nullptr, *value));
   }
 
@@ -543,8 +573,10 @@ class PROTOBUF_EXPORT RepeatedPtrFieldBase {
   template <typename TypeHandler>
   Value<TypeHandler>* AddFromCleared() {
     if (current_size_ < allocated_size()) {
-      return cast<TypeHandler>(
-          element_at(ExchangeCurrentSize(current_size_ + 1)));
+      auto* res =
+          cast<TypeHandler>(element_at(ExchangeCurrentSize(current_size_ + 1)));
+      PROTOBUF_ASSUME(res != nullptr);
+      return res;
     } else {
       return nullptr;
     }
@@ -674,7 +706,7 @@ class PROTOBUF_EXPORT RepeatedPtrFieldBase {
                                       Arena* other_arena);
 
   
-  inline Arena* GetArena() const {
+  Arena* GetArena() const {
     return ResolveArena<&RepeatedPtrFieldBase::resolver_>(this);
   }
 
@@ -756,16 +788,16 @@ class PROTOBUF_EXPORT RepeatedPtrFieldBase {
   
   
   
-  inline int ExchangeCurrentSize(int new_size) {
+  int ExchangeCurrentSize(int new_size) {
     return std::exchange(current_size_, new_size);
   }
-  inline bool SizeAtCapacity() const {
+  bool SizeAtCapacity() const {
     
     ABSL_DCHECK_LE(size(), allocated_size());
     ABSL_DCHECK_LE(allocated_size(), Capacity());
     return current_size_ == Capacity();
   }
-  inline bool AllocatedSizeAtCapacity() const {
+  bool AllocatedSizeAtCapacity() const {
     
     ABSL_DCHECK_LE(size(), allocated_size());
     ABSL_DCHECK_LE(allocated_size(), Capacity());
@@ -808,17 +840,17 @@ class PROTOBUF_EXPORT RepeatedPtrFieldBase {
   }
 
   template <typename TypeHandler>
-  static inline Value<TypeHandler>* cast(void* element) {
+  static Value<TypeHandler>* cast(void* element) {
     return reinterpret_cast<Value<TypeHandler>*>(element);
   }
   template <typename TypeHandler>
-  static inline const Value<TypeHandler>* cast(const void* element) {
+  static const Value<TypeHandler>* cast(const void* element) {
     return reinterpret_cast<const Value<TypeHandler>*>(element);
   }
 
   
   template <typename TypeHandler>
-  static inline void Delete(void* obj) {
+  static void Delete(void* obj) {
     TypeHandler::Delete(cast<TypeHandler>(obj));
   }
 
@@ -856,10 +888,11 @@ class PROTOBUF_EXPORT RepeatedPtrFieldBase {
   
   
   void** InternalExtend(int extend_amount, Arena* arena);
+  void** InternalExtend(int extend_amount, SerialArena* arena);
 
   
   
-  inline void** InternalReserve(int n, Arena* arena) {
+  void** InternalReserve(int n, Arena* arena) {
     if (n <= Capacity()) {
       void** elements = using_sso() ? &tagged_rep_or_elem_ : rep()->elements;
       return elements + current_size_;
@@ -951,8 +984,7 @@ template <>
 struct FieldArenaRep<RepeatedPtrFieldBase> {
   using Type = RepeatedPtrFieldWithArenaBase;
 
-  static inline RepeatedPtrFieldBase* Get(
-      RepeatedPtrFieldWithArenaBase* arena_rep) {
+  static RepeatedPtrFieldBase* Get(RepeatedPtrFieldWithArenaBase* arena_rep) {
     return &arena_rep->field();
   }
 };
@@ -961,7 +993,7 @@ template <>
 struct FieldArenaRep<const RepeatedPtrFieldBase> {
   using Type = const RepeatedPtrFieldWithArenaBase;
 
-  static inline const RepeatedPtrFieldBase* Get(
+  static const RepeatedPtrFieldBase* Get(
       const RepeatedPtrFieldWithArenaBase* arena_rep) {
     return &arena_rep->field();
   }
@@ -1082,25 +1114,31 @@ class GenericTypeHandler {
   static constexpr auto GetNewFromPrototypeFunc(const Type* prototype) {
     static_assert(std::is_base_of_v<MessageLite, Type>);
     ABSL_DCHECK(prototype != nullptr);
-    return
-        [prototype](Arena* arena, void*& ptr) { ptr = prototype->New(arena); };
+    return [prototype](Arena* arena, void*& ptr) {
+      ptr = GetClassData(*prototype)->New(arena);
+    };
+  }
+  static constexpr auto GetNewFromClassDataFunc(
+      const ClassData* class_data ABSL_ATTRIBUTE_LIFETIME_BOUND) {
+    ABSL_DCHECK(class_data != nullptr);
+    return [class_data](Arena* arena, void*& ptr) {
+      ptr = class_data->New(arena);
+    };
   }
 
-  static inline Arena* GetArena(Type* value) {
-    return Arena::InternalGetArena(value);
-  }
+  static Arena* GetArena(Type* value) { return Arena::InternalGetArena(value); }
 
-  static inline void Delete(Type* value) {
+  static void Delete(Type* value) {
     static_assert(std::is_base_of_v<MessageLite, Type>);
     
     
     InternalOutOfLineDeleteMessageLite(value);
   }
-  static inline void Clear(Type* value) {
+  static void Clear(Type* value) {
     static_assert(std::is_base_of_v<MessageLite, Type>);
     value->Clear();
   }
-  static inline size_t SpaceUsedLong(const Type& value) {
+  static size_t SpaceUsedLong(const Type& value) {
     
     static_assert(std::is_base_of_v<Message, Type>);
     return value.SpaceUsedLong();
@@ -1112,8 +1150,8 @@ class GenericTypeHandler {
 
   static const Type& default_instance() {
     static_assert(has_default_instance());
-    return *static_cast<const GenericType*>(
-        MessageTraits<Type>::default_instance());
+    return *reinterpret_cast<const GenericType*>(
+        MessageTraits<Type>::class_data()->default_instance());
   }
   static constexpr bool has_default_instance() {
     return !std::is_same_v<Type, Message> && !std::is_same_v<Type, MessageLite>;
@@ -1154,11 +1192,11 @@ class GenericTypeHandler<std::string> {
     return GetNewFunc();
   }
 
-  static inline Arena* GetArena(Type*) { return nullptr; }
+  static Arena* GetArena(Type*) { return nullptr; }
 
-  static inline void Delete(Type* value) { delete value; }
-  static inline void Clear(Type* value) { value->clear(); }
-  static inline void Merge(const Type& from, Type* to) { *to = from; }
+  static void Delete(Type* value) { delete value; }
+  static void Clear(Type* value) { value->clear(); }
+  static void Merge(const Type& from, Type* to) { *to = from; }
   static size_t SpaceUsedLong(const Type& value) {
     return sizeof(value) + StringSpaceUsedExcludingSelfLong(value);
   }
@@ -1604,10 +1642,6 @@ class ABSL_ATTRIBUTE_WARN_UNUSED RepeatedPtrField final
 
   void ExtractSubrangeWithArena(Arena* arena, int start, int num,
                                 Element** elements);
-
-  void AddAllocatedForParse(Element* p, Arena* arena) {
-    return RepeatedPtrFieldBase::AddAllocatedForParse(p, arena);
-  }
 };
 
 
@@ -2084,7 +2118,7 @@ template <typename Element>
 struct FieldArenaRep<RepeatedPtrField<Element>> {
   using Type = RepeatedPtrFieldWithArena<Element>;
 
-  static inline RepeatedPtrField<Element>* Get(
+  static RepeatedPtrField<Element>* Get(
       RepeatedPtrFieldWithArena<Element>* arena_rep) {
     return &arena_rep->field();
   }
@@ -2094,7 +2128,7 @@ template <typename Element>
 struct FieldArenaRep<const RepeatedPtrField<Element>> {
   using Type = const RepeatedPtrFieldWithArena<Element>;
 
-  static inline const RepeatedPtrField<Element>* Get(
+  static const RepeatedPtrField<Element>* Get(
       const RepeatedPtrFieldWithArena<Element>* arena_rep) {
     return &arena_rep->field();
   }
@@ -2131,16 +2165,17 @@ class RustRepeatedMessageHelper {
   }
 
   static void Reserve(RepeatedPtrFieldBase& field, size_t additional) {
-    field.ReserveWithArena(field.GetArena(), field.size() + additional);
+    field.ReserveWithArena(field.GetArena(),
+                           internal::CheckedAdd(field.size(), additional));
   }
 
   static const MessageLite& At(const RepeatedPtrFieldBase& field,
                                size_t index) {
-    return field.at<GenericTypeHandler<MessageLite>>(index);
+    return field.at<GenericTypeHandler<MessageLite>>(static_cast<int>(index));
   }
 
   static MessageLite& At(RepeatedPtrFieldBase& field, size_t index) {
-    return field.at<GenericTypeHandler<MessageLite>>(index);
+    return field.at<GenericTypeHandler<MessageLite>>(static_cast<int>(index));
   }
 };
 
@@ -2648,19 +2683,20 @@ class UnsafeArenaAllocatedRepeatedPtrFieldBackInsertIterator {
 
 
 
+
 template <typename T>
-internal::RepeatedPtrFieldBackInsertIterator<T> RepeatedPtrFieldBackInserter(
+internal::RepeatedPtrFieldBackInsertIterator<T> RepeatedFieldBackInserter(
     RepeatedPtrField<T>* const mutable_field) {
   return internal::RepeatedPtrFieldBackInsertIterator<T>(mutable_field);
 }
 
 
 
-
 template <typename T>
-internal::RepeatedPtrFieldBackInsertIterator<T> RepeatedFieldBackInserter(
+PROTOBUF_DEPRECATE_AND_INLINE()
+internal::RepeatedPtrFieldBackInsertIterator<T> RepeatedPtrFieldBackInserter(
     RepeatedPtrField<T>* const mutable_field) {
-  return internal::RepeatedPtrFieldBackInsertIterator<T>(mutable_field);
+  return RepeatedFieldBackInserter(mutable_field);
 }
 
 

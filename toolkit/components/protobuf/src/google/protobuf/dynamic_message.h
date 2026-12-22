@@ -63,6 +63,11 @@ class DescriptorPool;
 
 
 
+
+
+
+
+
 class PROTOBUF_EXPORT DynamicMessageFactory : public MessageFactory {
  public:
   

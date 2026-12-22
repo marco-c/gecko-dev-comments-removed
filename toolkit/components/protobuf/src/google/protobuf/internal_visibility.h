@@ -22,8 +22,8 @@ class InternalMetadata;
 class ParseContext;
 
 template <typename T, bool sign>
-const char* VarintParser(void* object, Arena* arena, const char* ptr,
-                         ParseContext* ctx);
+const char* VarintParser(const MessageLite& parent, void* object,
+                         const char* ptr, ParseContext* ctx);
 
 
 
@@ -40,8 +40,9 @@ class InternalVisibility {
   friend class ::google::protobuf::internal::InternalMetadata;
 
   template <typename T, bool sign>
-  friend const char* internal::VarintParser(void* object, Arena* arena,
-                                            const char* ptr, ParseContext* ctx);
+  friend const char* internal::VarintParser(const MessageLite& parent,
+                                            void* object, const char* ptr,
+                                            ParseContext* ctx);
 
   friend class InternalVisibilityForTesting;
 };

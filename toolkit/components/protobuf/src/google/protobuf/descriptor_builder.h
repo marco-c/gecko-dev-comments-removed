@@ -14,12 +14,11 @@
 #include <string>
 #include <vector>
 
-#include "absl/status/status.h"
-#include "absl/strings/string_view.h"
-
 #include "absl/container/flat_hash_map.h"
 #include "absl/container/flat_hash_set.h"
 #include "absl/functional/function_ref.h"
+#include "absl/status/status.h"
+#include "absl/strings/string_view.h"
 #include "absl/types/optional.h"
 #include "google/protobuf/descriptor.h"
 #include "google/protobuf/descriptor.pb.h"
@@ -35,6 +34,9 @@
 namespace google {
 namespace protobuf {
 namespace internal {
+
+class OptionInterpreter;
+class AggregateOptionFinder;
 
 
 
@@ -89,6 +91,8 @@ class DescriptorBuilder {
   const FileDescriptor* BuildFile(const FileDescriptorProto& proto);
 
  private:
+  static constexpr size_t kMaxNumErrors = 1000;
+
   DescriptorBuilder(const DescriptorPool* pool, DescriptorPool::Tables* tables,
                     DescriptorPool::DeferredValidation& deferred_validation,
                     DescriptorPool::ErrorCollector* error_collector);
@@ -98,6 +102,8 @@ class DescriptorBuilder {
   
   FileDescriptor* BuildFileImpl(const FileDescriptorProto& proto,
                                 internal::FlatAllocator& alloc);
+
+  bool has_errors() const { return error_count_ != 0; }
 
   const DescriptorPool* pool_;
   DescriptorPool::Tables* tables_;  
@@ -111,7 +117,8 @@ class DescriptorBuilder {
   
   std::vector<OptionsToInterpret> options_to_interpret_;
 
-  bool had_errors_;
+  size_t error_count_ = 0;
+  size_t warning_count_ = 0;
   std::string filename_;
   FileDescriptor* file_;
   FileDescriptorTables* file_tables_ = nullptr;
@@ -423,145 +430,6 @@ class DescriptorBuilder {
                                           absl::string_view type);
 
   
-  class OptionInterpreter {
-   public:
-    
-    
-    
-    explicit OptionInterpreter(DescriptorBuilder* builder);
-    OptionInterpreter(const OptionInterpreter&) = delete;
-    OptionInterpreter& operator=(const OptionInterpreter&) = delete;
-
-    ~OptionInterpreter();
-
-    
-    
-    
-    bool InterpretOptionExtensions(OptionsToInterpret* options_to_interpret);
-
-    
-    
-    
-    bool InterpretNonExtensionOptions(OptionsToInterpret* options_to_interpret);
-
-    
-    
-    void UpdateSourceCodeInfo(SourceCodeInfo* info);
-
-    class AggregateOptionFinder;
-
-   private:
-    bool InterpretOptionsImpl(OptionsToInterpret* options_to_interpret,
-                              bool skip_extensions);
-
-    
-    
-    
-    
-    
-    
-    
-    
-    bool InterpretSingleOption(Message* options, const SourceCodePath& src_path,
-                               const SourceCodePath& options_path,
-                               bool skip_extensions);
-
-    
-    
-    
-    void AddWithoutInterpreting(const UninterpretedOption& uninterpreted_option,
-                                Message* options);
-
-    
-    
-    
-    bool ExamineIfOptionIsSet(
-        std::vector<const FieldDescriptor*>::const_iterator
-            intermediate_fields_iter,
-        std::vector<const FieldDescriptor*>::const_iterator
-            intermediate_fields_end,
-        const FieldDescriptor* innermost_field,
-        const std::string& debug_msg_name,
-        const UnknownFieldSet& unknown_fields);
-
-    
-    
-    bool SetOptionValue(const FieldDescriptor* option_field,
-                        UnknownFieldSet* unknown_fields, Message* options);
-
-    
-    
-    bool SetAggregateOption(const FieldDescriptor* option_field,
-                            UnknownFieldSet* unknown_fields, Message* options);
-
-    
-    
-    void SetInt32(int number, int32_t value, FieldDescriptor::Type type,
-                  UnknownFieldSet* unknown_fields);
-    void SetInt64(int number, int64_t value, FieldDescriptor::Type type,
-                  UnknownFieldSet* unknown_fields);
-    void SetUInt32(int number, uint32_t value, FieldDescriptor::Type type,
-                   UnknownFieldSet* unknown_fields);
-    void SetUInt64(int number, uint64_t value, FieldDescriptor::Type type,
-                   UnknownFieldSet* unknown_fields);
-
-    
-    
-    bool AddOptionError(DescriptorPool::ErrorCollector::ErrorLocation location,
-                        absl::FunctionRef<std::string()> make_error) {
-      builder_->AddError(options_to_interpret_->element_name,
-                         *uninterpreted_option_, location, make_error);
-      return false;
-    }
-
-    
-    
-    bool AddNameError(absl::FunctionRef<std::string()> make_error) {
-#ifdef PROTOBUF_INTERNAL_IGNORE_FIELD_NAME_ERRORS_
-      return true;
-#else   
-      return AddOptionError(DescriptorPool::ErrorCollector::OPTION_NAME,
-                            make_error);
-#endif  
-    }
-
-    
-    
-    bool AddValueError(absl::FunctionRef<std::string()> make_error) {
-      return AddOptionError(DescriptorPool::ErrorCollector::OPTION_VALUE,
-                            make_error);
-    }
-
-    
-    
-    DescriptorBuilder* builder_;
-
-    
-    
-    const OptionsToInterpret* options_to_interpret_;
-
-    
-    
-    
-    
-    const UninterpretedOption* uninterpreted_option_;
-
-    
-    
-    
-    absl::flat_hash_map<SourceCodePath, SourceCodePath> interpreted_paths_;
-
-    
-    
-    
-    absl::flat_hash_map<SourceCodePath, int> repeated_option_counts_;
-
-    
-    
-    DynamicMessageFactory dynamic_factory_;
-  };
-
-  
   
   
   
@@ -569,7 +437,7 @@ class DescriptorBuilder {
   
   
   friend class OptionInterpreter;
-  friend class OptionInterpreter::AggregateOptionFinder;
+  friend class AggregateOptionFinder;
 
   static bool get_allow_unknown(const DescriptorPool* pool) {
     return pool->allow_unknown_;
@@ -644,8 +512,7 @@ class DescriptorBuilder {
                       const FieldDescriptorProto& proto);
 
   template <typename DescriptorT, typename DescriptorProtoT>
-  void ValidateNamingStyle(const DescriptorT*,
-                           const DescriptorProtoT&);
+  void ValidateNamingStyle(const DescriptorT*, const DescriptorProtoT&);
 
   template <typename DescriptorT>
   bool IsStyleOrGreater(const DescriptorT* descriptor,

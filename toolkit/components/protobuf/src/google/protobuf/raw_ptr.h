@@ -47,6 +47,12 @@ class RawPtr {
   T* operator->() const { return Get(); }
   T& operator*() const { return *Get(); }
 
+  
+  operator const T&() const { return *Get(); }  
+  operator T&() { return *Get(); }              
+  auto begin() const { return Get()->begin(); }
+  auto end() const { return Get()->end(); }
+
  private:
   void* p_;
 };

@@ -123,6 +123,7 @@ class alignas(8) HeapRep {
   ~HeapRep() = delete;
 
   uint32_t capacity() const { return capacity_; }
+  void set_capacity(uint32_t c) { capacity_ = c; }
 
   template <typename Element>
   const Element* elements() const {
@@ -598,9 +599,6 @@ class ABSL_ATTRIBUTE_WARN_UNUSED PROTOBUF_DECLSPEC_EMPTY_BASES
 
   template <typename ArenaProvider>
   void ReserveWithArena(ArenaProvider arena_provider, int new_size);
-  void GrowByWithArena(Arena* arena, int grow_by) {
-    ReserveWithArena(arena, size() + grow_by);
-  }
 
   template <typename ArenaProvider>
   void* AddUninitializedWithArena(ArenaProvider arena_provider);
@@ -631,16 +629,16 @@ class ABSL_ATTRIBUTE_WARN_UNUSED PROTOBUF_DECLSPEC_EMPTY_BASES
   
   
   
-  static inline void UninitializedCopyN(const Element* PROTOBUF_RESTRICT src,
-                                        int n, Element* PROTOBUF_RESTRICT dst) {
+  static void UninitializedCopyN(const Element* PROTOBUF_RESTRICT src, int n,
+                                 Element* PROTOBUF_RESTRICT dst) {
     std::uninitialized_copy_n(src, n, dst);
   }
 
   
   
   template <typename Iter>
-  static inline void UninitializedCopy(Iter begin, Iter end,
-                                       Element* PROTOBUF_RESTRICT dst) {
+  static void UninitializedCopy(Iter begin, Iter end,
+                                Element* PROTOBUF_RESTRICT dst) {
     std::uninitialized_copy(begin, end, dst);
   }
 
@@ -696,7 +694,7 @@ class ABSL_ATTRIBUTE_WARN_UNUSED PROTOBUF_DECLSPEC_EMPTY_BASES
   
   
   
-  inline int ExchangeCurrentSize(int new_size) {
+  int ExchangeCurrentSize(int new_size) {
     const int prev_size = size();
     AnnotateSize(prev_size, new_size);
     set_size(new_size);
@@ -736,7 +734,8 @@ class ABSL_ATTRIBUTE_WARN_UNUSED PROTOBUF_DECLSPEC_EMPTY_BASES
   void InternalDeallocate(ArenaProvider arena_provider) {
     ABSL_DCHECK(!is_soo());
     ABSL_DCHECK_EQ(ResolveArena(arena_provider), GetSerialArena());
-    const size_t bytes = Capacity(false) * sizeof(Element) + kHeapRepHeaderSize;
+    const size_t bytes =
+        Capacity(false) * sizeof(Element) + kHeapRepHeaderSize;
     if constexpr (in_destructor &&
                   Arena::is_destructor_skippable<RepeatedField>::value) {
       
@@ -1220,11 +1219,12 @@ inline void RepeatedField<Element>::RemoveLast() {
 template <typename Element>
 void RepeatedField<Element>::ExtractSubrange(int start, int num,
                                              Element* elements) {
-  ABSL_DCHECK_GE(start, 0);
-  ABSL_DCHECK_GE(num, 0);
+  internal::RuntimeAssertInBoundsGE(start, 0);
+  internal::RuntimeAssertInBoundsGE(num, 0);
   const bool is_soo = this->is_soo();
   const int old_size = size();
-  ABSL_DCHECK_LE(start + num, old_size);
+  internal::RuntimeAssertInBoundsLE(static_cast<int64_t>(start) + num,
+                                    old_size);
   Element* elem = unsafe_elements(is_soo);
 
   
@@ -1256,10 +1256,10 @@ inline void RepeatedField<Element>::MergeFrom(const RepeatedField& other) {
   const bool other_is_soo = other.is_soo();
   if (auto other_size = other.size()) {
     const int old_size = size();
-    Reserve(old_size + other_size);
+    const int new_size = internal::CheckedAdd(old_size, other_size);
+    Reserve(new_size);
     const bool is_soo = this->is_soo();
-    Element* dst =
-        elements(is_soo) + ExchangeCurrentSize(old_size + other_size);
+    Element* dst = elements(is_soo) + ExchangeCurrentSize(new_size);
     UninitializedCopyN(other.elements(other_is_soo), other_size, dst);
   }
 }
@@ -1416,6 +1416,7 @@ inline size_t RepeatedField<Element>::SpaceUsedExcludingSelfLong() const {
              ? capacity * sizeof(Element) + kHeapRepHeaderSize
              : 0;
 }
+
 
 
 template <typename T, typename Pred>
@@ -1579,7 +1580,21 @@ PROTOBUF_NOINLINE void RepeatedField<Element>::GrowNoAnnotate(
                   sizeof(Element)) {
       
       bytes = internal::ArenaAlignDefault::Ceil(bytes);
+      new_size = (bytes - kHeapRepHeaderSize) / sizeof(Element);
     }
+
+    
+    if (!was_soo) {
+      internal::HeapRep* rep = soo_rep_.heap_rep();
+      const size_t old_bytes =
+          kHeapRepHeaderSize + sizeof(Element) * old_capacity;
+      if (arena->TryGrowTail(rep->elements<Element>() + old_capacity,
+                             bytes - old_bytes)) {
+        rep->set_capacity(new_size);
+        return;
+      }
+    }
+
     new_rep =
         new (arena->AllocateAligned<internal::AllocationClient::kArray>(bytes))
             internal::HeapRep(new_size);

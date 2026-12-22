@@ -223,16 +223,12 @@ TailCallTableInfo::FastFieldInfo::Field MakeFastFieldEntry(
       }
       break;
     case FieldDescriptor::TYPE_MESSAGE:
-      picked =
-          (HasLazyRep(field, options) ? PROTOBUF_PICK_SINGLE_FUNCTION(kFastMl)
-           : options.use_direct_tcparser_table
-               ? PROTOBUF_PICK_REPEATABLE_FUNCTION(kFastMt)
-               : PROTOBUF_PICK_REPEATABLE_FUNCTION(kFastMd));
+      picked = HasLazyRep(field, options)
+                   ? PROTOBUF_PICK_SINGLE_FUNCTION(kFastMl)
+                   : PROTOBUF_PICK_REPEATABLE_FUNCTION(kFastMc);
       break;
     case FieldDescriptor::TYPE_GROUP:
-      picked = (options.use_direct_tcparser_table
-                    ? PROTOBUF_PICK_REPEATABLE_FUNCTION(kFastGt)
-                    : PROTOBUF_PICK_REPEATABLE_FUNCTION(kFastGd));
+      picked = PROTOBUF_PICK_REPEATABLE_FUNCTION(kFastGc);
       break;
   }
 
@@ -453,7 +449,6 @@ TailCallTableInfo::NumToEntryTable MakeNumToEntryTable(
   if (field_entry_index == N) return num_to_entry_table;
 
   TailCallTableInfo::SkipEntryBlock* block = nullptr;
-  bool start_new_block = true;
   
   
   uint32_t last_skip_entry_start = 0;
@@ -461,30 +456,40 @@ TailCallTableInfo::NumToEntryTable MakeNumToEntryTable(
     auto* field_descriptor = ordered_fields[field_entry_index].field;
     uint32_t fnum = static_cast<uint32_t>(field_descriptor->number());
     ABSL_CHECK_GT(fnum, last_skip_entry_start);
-    if (start_new_block == false) {
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      if (fnum - last_skip_entry_start > 96) start_new_block = true;
-    }
-    if (start_new_block) {
+
+    const auto new_block = [&] {
       num_to_entry_table.blocks.push_back({fnum});
       block = &num_to_entry_table.blocks.back();
-      start_new_block = false;
+    };
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    if (block == nullptr || fnum - last_skip_entry_start >
+                                TailCallTableInfo::kMaxSkipEntrySpacing) {
+      new_block();
     }
 
-    auto skip_entry_num = (fnum - block->first_fnum) / 16;
-    auto skip_entry_index = (fnum - block->first_fnum) % 16;
-    while (skip_entry_num >= block->entries.size())
+    uint32_t skip_entry_num = (fnum - block->first_fnum) / 16;
+
+    if (skip_entry_num >= 0xFFFF) {
+      
+      new_block();
+      skip_entry_num = (fnum - block->first_fnum) / 16;
+    }
+
+    uint32_t skip_entry_index = (fnum - block->first_fnum) % 16;
+    while (skip_entry_num >= block->entries.size()) {
       block->entries.push_back({0xFFFF, field_entry_index});
+    }
     block->entries[skip_entry_num].skipmap -= 1 << (skip_entry_index);
 
     last_skip_entry_start = fnum - skip_entry_index;
@@ -612,10 +617,8 @@ uint16_t MakeTypeCardForField(const FieldDescriptor* field, bool has_hasbit,
       type_card |= 0 | fl::kMessage | fl::kRepGroup;
       if (options.is_implicitly_weak) {
         type_card |= fl::kTvWeakPtr;
-      } else if (options.use_direct_tcparser_table) {
-        type_card |= fl::kTvTable;
       } else {
-        type_card |= fl::kTvDefault;
+        type_card |= fl::kTvClassData;
       }
       break;
     case FieldDescriptor::TYPE_MESSAGE:
@@ -630,10 +633,8 @@ uint16_t MakeTypeCardForField(const FieldDescriptor* field, bool has_hasbit,
         } else {
           if (options.is_implicitly_weak) {
             type_card |= fl::kTvWeakPtr;
-          } else if (options.use_direct_tcparser_table) {
-            type_card |= fl::kTvTable;
           } else {
-            type_card |= fl::kTvDefault;
+            type_card |= fl::kTvClassData;
           }
         }
       }
@@ -754,8 +755,7 @@ TailCallTableInfo::BuildFieldEntries(
     return (field->type() == FieldDescriptor::TYPE_MESSAGE ||
             field->type() == FieldDescriptor::TYPE_GROUP) &&
            !field->is_map() && !field_is_weak && !HasLazyRep(field, options) &&
-           !options.is_implicitly_weak && options.use_direct_tcparser_table &&
-           is_non_cold(options);
+           !options.is_implicitly_weak && is_non_cold(options);
   };
   for (const FieldOptions& options : ordered_fields) {
     if (is_non_cold_subtable(options)) {
@@ -787,7 +787,7 @@ TailCallTableInfo::BuildFieldEntries(
           
           auto* map_value = field->message_type()->map_value();
           if (map_value->message_type() != nullptr) {
-            aux_entries.push_back({kSubTable, {map_value}});
+            aux_entries.push_back({kClassData, {map_value}});
           } else if (map_value->type() == FieldDescriptor::TYPE_ENUM &&
                      !cpp::HasPreservingUnknownEnumSemantics(map_value)) {
             aux_entries.push_back({kEnumValidator, {map_value}});
@@ -801,7 +801,7 @@ TailCallTableInfo::BuildFieldEntries(
       } else if (HasLazyRep(field, options)) {
         if (message_options.uses_codegen) {
           entry.aux_idx = aux_entries.size();
-          aux_entries.push_back({kSubMessageGlobals, {field}});
+          aux_entries.push_back({kClassData, {field}});
           if (options.lazy_opt == field_layout::kTvEager) {
             aux_entries.push_back({kMessageVerifyFunc, {field}});
           } else {
@@ -811,10 +811,8 @@ TailCallTableInfo::BuildFieldEntries(
           entry.aux_idx = TcParseTableBase::FieldEntry::kNoAuxIdx;
         }
       } else {
-        AuxType type = options.is_implicitly_weak ? kSubMessageGlobalsWeak
-                       : options.use_direct_tcparser_table ? kSubTable
-                                                           : kSubMessageGlobals;
-        if (type == kSubTable && is_non_cold(options)) {
+        AuxType type = options.is_implicitly_weak ? kClassDataWeak : kClassData;
+        if (type == kClassData && is_non_cold(options)) {
           aux_entries[subtable_aux_idx] = {type, {field}};
           entry.aux_idx = subtable_aux_idx;
           ++subtable_aux_idx;

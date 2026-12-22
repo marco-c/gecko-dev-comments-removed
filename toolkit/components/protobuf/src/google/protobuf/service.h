@@ -77,6 +77,7 @@
 #ifndef GOOGLE_PROTOBUF_SERVICE_H__
 #define GOOGLE_PROTOBUF_SERVICE_H__
 
+#include <functional>
 #include <string>
 
 #include "google/protobuf/stubs/callback.h"
@@ -111,7 +112,7 @@ class Message;
 
 class PROTOBUF_EXPORT Service {
  public:
-  inline Service() {}
+  Service() {}
   Service(const Service&) = delete;
   Service& operator=(const Service&) = delete;
   virtual ~Service();
@@ -150,9 +151,11 @@ class PROTOBUF_EXPORT Service {
   
   
   
+  
   virtual void CallMethod(const MethodDescriptor* method,
                           RpcController* controller, const Message* request,
-                          Message* response, Closure* done) = 0;
+                          Message* response, Closure* done)
+      = 0;
 
   
   
@@ -183,7 +186,7 @@ class PROTOBUF_EXPORT Service {
 
 class PROTOBUF_EXPORT RpcController {
  public:
-  inline RpcController() {}
+  RpcController() {}
   RpcController(const RpcController&) = delete;
   RpcController& operator=(const RpcController&) = delete;
   virtual ~RpcController();
@@ -235,7 +238,8 @@ class PROTOBUF_EXPORT RpcController {
   
   
   
-  virtual void NotifyOnCancel(Closure* callback) = 0;
+  virtual void NotifyOnCancel(Closure* callback)
+      = 0;
 };
 
 
@@ -248,7 +252,7 @@ class PROTOBUF_EXPORT RpcController {
 
 class PROTOBUF_EXPORT RpcChannel {
  public:
-  inline RpcChannel() {}
+  RpcChannel() {}
   RpcChannel(const RpcChannel&) = delete;
   RpcChannel& operator=(const RpcChannel&) = delete;
   virtual ~RpcChannel();
@@ -260,8 +264,10 @@ class PROTOBUF_EXPORT RpcChannel {
   
   virtual void CallMethod(const MethodDescriptor* method,
                           RpcController* controller, const Message* request,
-                          Message* response, Closure* done) = 0;
+                          Message* response, Closure* done)
+      = 0;
 };
+
 
 }  
 }  

@@ -67,6 +67,7 @@
 
 #include "google/protobuf/io/tokenizer.h"
 
+#include <algorithm>
 #include <limits>
 #include <string>
 
@@ -1177,7 +1178,9 @@ void Tokenizer::ParseStringAppend(const std::string& text,
   
   const size_t new_len = text_size + output->size();
   if (new_len > output->capacity()) {
-    output->reserve(new_len);
+    
+    output->reserve(
+        output->empty() ? new_len : std::max(new_len, output->capacity() * 2));
   }
 
   
