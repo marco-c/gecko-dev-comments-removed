@@ -174,6 +174,8 @@ ChromeUtils.defineESModuleGetters(lazy, {
   ExtensionSettingsStore:
     "resource://gre/modules/ExtensionSettingsStore.sys.mjs",
   AddonManager: "resource://gre/modules/AddonManager.sys.mjs",
+  ExtensionPreferencesManager:
+    "resource://gre/modules/ExtensionPreferencesManager.sys.mjs",
   Management: "resource://gre/modules/Extension.sys.mjs",
 });
 
@@ -258,7 +260,7 @@ export class Setting extends EventEmitter {
 
     /** @type {SettingControllingExtensionInfo} */
     this.controllingExtensionInfo = {
-      ...this.config.controllingExtensionInfo,
+      ...this.config?.controllingExtensionInfo,
     };
     if (this.config.controllingExtensionInfo?.storeId) {
       this._checkForControllingExtension();
@@ -350,7 +352,7 @@ export class Setting extends EventEmitter {
    * @returns {SettingControlConfig}
    */
   getControlConfig(config) {
-    if (this.config.getControlConfig) {
+    if (this.config?.getControlConfig) {
       return this.config.getControlConfig(config, this.deps, this);
     }
     return config;
@@ -393,7 +395,7 @@ export class Setting extends EventEmitter {
     }
   }
 
-  async disableControllingExtension() {
+  disableControllingExtension = async () => {
     if (
       this.controllingExtensionInfo.name &&
       this.controllingExtensionInfo.id
@@ -408,7 +410,7 @@ export class Setting extends EventEmitter {
         await addon.disable();
       }
     }
-  }
+  };
 
   _checkForControllingExtension = async () => {
     // Make sure all settings API modules are loaded
@@ -422,7 +424,12 @@ export class Setting extends EventEmitter {
       "prefs",
       this.config.controllingExtensionInfo?.storeId
     );
-    if (info && info.id) {
+    if (
+      info?.id &&
+      !lazy.ExtensionPreferencesManager.isSettingLocked(
+        this.config.controllingExtensionInfo.storeId
+      )
+    ) {
       let addon = await lazy.AddonManager.getAddonByID(info.id);
       if (addon) {
         this.controllingExtensionInfo.name = addon.name;
