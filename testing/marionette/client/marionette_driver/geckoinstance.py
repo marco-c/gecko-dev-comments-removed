@@ -686,6 +686,9 @@ class DesktopInstance(GeckoInstance):
         
         "browser.backup.enabled": False,
         
+        
+        "browser.bypassAutoTriggerActions": True,
+        
         "browser.dom.window.dump.enabled": True,
         "devtools.console.stdout.chrome": True,
         
@@ -710,6 +713,10 @@ class DesktopInstance(GeckoInstance):
         
         "browser.preonboarding.enabled": False,
         
+        
+        
+        "browser.privateWindowSeparation.enabled": False,
+        
         "browser.safebrowsing.update.enabled": False,
         
         "browser.search.update": False,
@@ -717,6 +724,8 @@ class DesktopInstance(GeckoInstance):
         "browser.sessionstore.resume_from_crash": False,
         
         "browser.shell.checkDefaultBrowser": False,
+        
+        "browser.shell.customIcon.enabled": False,
         
         "browser.startup.couldRestoreSession.count": -1,
         
