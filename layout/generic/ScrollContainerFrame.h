@@ -809,6 +809,27 @@ class ScrollContainerFrame : public nsContainerFrame,
                                  nullptr);
   }
 
+  struct PaintedScrollableLayer {
+    
+    
+    nsRect mVisibleRect;
+    bool mHasDisplayPort = false;
+  };
+
+  
+
+
+
+  PaintedScrollableLayer DecideScrollableLayerForPainting(
+      const nsRect& aVisibleRect, bool aSetBase, bool aActivateAll,
+      bool aInViewTransitionCapture);
+
+  
+
+
+
+  bool BuildsLayerWithNonMinimalDisplayPort() const;
+
   
 
 
@@ -1357,6 +1378,12 @@ class ScrollContainerFrame : public nsContainerFrame,
   void RemoveObservers();
 
  private:
+  
+
+
+  nsRect ComputeDisplayPortBase(const nsRect& aVisibleRect,
+                                bool aHasDisplayPort);
+
   static StyleDirection GetScrolledFrameDir(const nsIFrame*,
                                             bool aForTextInput);
 
