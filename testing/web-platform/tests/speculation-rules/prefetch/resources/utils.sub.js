@@ -85,17 +85,46 @@ class PrefetchAgent extends RemoteContext {
   
   async forceSpeculationRulesAndWaitForStatus(
       rules, awaitedUrl, targetStatus = PRELOADING_STATUS.READY) {
+    return this.executeScriptAndWaitForPrefetchStatus(
+        awaitedUrl, rules => insertSpeculationRules(rules), [rules],
+        targetStatus);
+  }
+
+  
+  
+  
+  async executeScriptAndWaitForPrefetchStatus(
+      url, fn, args = [], targetStatus = PRELOADING_STATUS.READY) {
     const unsubscribe = await subscribePrefetchStatusUpdated();
     if (unsubscribe === null) {
-      return this.forceSpeculationRules(rules);
+      await this.execute_script(fn, args);
+      return new Promise(resolve => this.t.step_timeout(resolve, 2000));
     }
+    const controller = new AbortController();
+    let triggerTimeoutId;
     try {
-      const statusReached = waitForPrefetchStatus(awaitedUrl, targetStatus);
-      await this.execute_script((rules) => {
-        insertSpeculationRules(rules);
-      }, [rules]);
-      return await statusReached;
+      const triggerPromise =
+          Promise
+              .race([
+                Promise.resolve().then(() => this.execute_script(fn, args)),
+                new Promise((resolve, reject) => {
+                  triggerTimeoutId = this.t.step_timeout(() => {
+                    reject(new Error(
+                        'Timed out waiting for prefetch trigger response'));
+                  }, PREFETCH_TRIGGER_TIMEOUT_MS);
+                }),
+              ])
+              .finally(() => clearTimeout(triggerTimeoutId));
+      const statusReached = waitForPrefetchStatus(
+          this.t, url, targetStatus, controller.signal, triggerPromise);
+      const [event] = await Promise.all([
+        statusReached,
+        triggerPromise,
+      ]);
+      return event;
     } finally {
+      clearTimeout(triggerTimeoutId);
+      controller.abort();
       await unsubscribe();
     }
   }
@@ -219,6 +248,45 @@ async function spawnWindow(t, options = {}, uuid = token()) {
   return agent_window_pair.agent;
 }
 
+
+
+
+
+async function clearCookiesAtOrigin(url, cookies) {
+  const destination = new URL(url, location.href);
+  const agent = new RemoteContext(token());
+  const cleanupUrl = remoteExecutorUrl(agent.context_id, {
+    host: destination.host,
+    protocol: destination.protocol,
+  });
+  const cleanupWindow = window.open();
+  assert_not_equals(cleanupWindow, null, 'Cookie cleanup window must open');
+  let timeoutId;
+  try {
+    
+    cleanupWindow.location = cleanupUrl;
+    await Promise.race([
+      agent.execute_script(
+          cookies => {
+            for (const {name, path} of cookies) {
+              document.cookie = `${name}=; path=${path}; max-age=0`;
+            }
+          },
+          [cookies]),
+      new Promise((resolve, reject) => {
+        
+        timeoutId = step_timeout(() => {
+          reject(new Error(
+              `Timed out clearing cookies for ${destination.origin}`));
+        }, 10000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeoutId);
+    cleanupWindow.close();
+  }
+}
+
 function insertSpeculationRules(body) {
   let script = document.createElement('script');
   script.type = 'speculationrules';
@@ -251,11 +319,15 @@ function insertSpeculationRules(body) {
 
 
 
-
 const PRELOADING_STATUS = {
   READY: 'ready',
   FAILURE: 'failure',
 };
+
+
+
+const PREFETCH_TRIGGER_TIMEOUT_MS = 10000;
+const PREFETCH_STATUS_UPDATE_TIMEOUT_MS = 2000;
 
 
 
@@ -291,25 +363,70 @@ async function subscribePrefetchStatusUpdated() {
 
 
 
-function waitForPrefetchStatus(url, targetStatus = PRELOADING_STATUS.READY) {
+
+
+
+
+
+function waitForPrefetchStatus(t, url, targetStatus = PRELOADING_STATUS.READY,
+                               signal = t.get_signal(), triggerPromise = null) {
   const targetHref = url == null ? null : new URL(url, location.href).href;
   return new Promise((resolve, reject) => {
-    const removeHandler =
+    let removeHandler = () => {};
+    let timeoutId;
+    let settled = false;
+    const cleanup = () => {
+      settled = true;
+      clearTimeout(timeoutId);
+      removeHandler();
+      signal.removeEventListener('abort', onAbort);
+      t.get_signal().removeEventListener('abort', onAbort);
+    };
+    const onAbort = () => {
+      cleanup();
+      reject(new DOMException('Prefetch status wait aborted', 'AbortError'));
+    };
+    if (signal.aborted || t.get_signal().aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener('abort', onAbort, {once: true});
+    t.get_signal().addEventListener('abort', onAbort, {once: true});
+    const startTimeout = () => {
+      if (settled) {
+        return;
+      }
+      timeoutId = t.step_timeout(() => {
+        cleanup();
+        reject(new Error(
+            `Timed out waiting for prefetch status '${targetStatus}' for ` +
+            `${targetHref ?? 'any URL'}`));
+      }, PREFETCH_STATUS_UPDATE_TIMEOUT_MS);
+    };
+    removeHandler =
         test_driver.bidi.speculation.prefetch_status_updated.on(event => {
           if (targetHref !== null && event.url !== targetHref) {
             return;
           }
           if (event.status === targetStatus) {
-            removeHandler();
+            cleanup();
             resolve(event);
           } else if (event.status === PRELOADING_STATUS.FAILURE &&
                      targetStatus !== PRELOADING_STATUS.FAILURE) {
-            removeHandler();
+            cleanup();
             reject(new Error(
                 `Prefetch for ${event.url} reported 'failure' while waiting ` +
                 `for '${targetStatus}'.`));
           }
         });
+    if (triggerPromise === null) {
+      startTimeout();
+    } else {
+      triggerPromise.then(startTimeout, error => {
+        cleanup();
+        reject(error);
+      });
+    }
   });
 }
 
