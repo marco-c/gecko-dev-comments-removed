@@ -6832,9 +6832,12 @@ void PresShell::PaintInternal(nsIFrame* aFrame, WindowRenderer* aRenderer,
     return;
   }
 
-  
-  
   if (layerManager) {
+    
+    
+    layerManager->SetTransactionIdAllocator(presContext->RefreshDriver());
+
+    
     layerManager->SetFocusTarget(focusTarget);
   }
 
@@ -6845,10 +6848,6 @@ void PresShell::PaintInternal(nsIFrame* aFrame, WindowRenderer* aRenderer,
     if (!(aFlags & PaintInternalFlags::PaintSyncDecodeImages) &&
         !(aFlags & PaintInternalFlags::PaintCompositeOffscreen) &&
         !aFrame->HasAnyStateBits(NS_FRAME_UPDATE_LAYER_TREE)) {
-      if (layerManager) {
-        layerManager->SetTransactionIdAllocator(presContext->RefreshDriver());
-      }
-
       if (aRenderer->EndEmptyTransaction(
               (aFlags & PaintInternalFlags::PaintComposite)
                   ? WindowRenderer::END_DEFAULT
@@ -6895,7 +6894,6 @@ void PresShell::PaintInternal(nsIFrame* aFrame, WindowRenderer* aRenderer,
                                  wr::ToColorF(ToDeviceColor(bgcolor)));
     WrFiltersHolder wrFilters;
 
-    layerManager->SetTransactionIdAllocator(presContext->RefreshDriver());
     layerManager->EndTransactionWithoutLayer(
         nullptr, nullptr, std::move(wrFilters), &data, 0, offscreen);
     return;
