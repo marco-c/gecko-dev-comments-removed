@@ -432,6 +432,7 @@ class pdfpaint(PageloaderTest):
     preferences = {
         "pdfjs.disableWorkerRendering": False,
         "pdfjs.enableHWA": True,
+        "gfx.webgpu.ignore-blocklist": True,  
     }
 
 
@@ -442,6 +443,7 @@ class pdfpaint_main_hwa(pdfpaint):
     preferences = {
         "pdfjs.disableWorkerRendering": True,
         "pdfjs.enableHWA": True,
+        "gfx.webgpu.ignore-blocklist": True,  
     }
 
 
@@ -452,6 +454,7 @@ class pdfpaint_main_sw(pdfpaint):
     preferences = {
         "pdfjs.disableWorkerRendering": True,
         "pdfjs.enableHWA": False,
+        "gfx.webgpu.ignore-blocklist": True,  
     }
 
 
