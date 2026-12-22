@@ -2227,6 +2227,10 @@ void CodeGenerator::visitRegExp(LRegExp* lir) {
 
 
 
+
+
+
+
 static constexpr size_t RegExpInputOutputDataOffset = 2 * sizeof(void*);
 
 static constexpr size_t RegExpPairsVectorStartOffset =
@@ -2327,17 +2331,23 @@ static void UpdateRegExpStatics(MacroAssembler& masm, Register regexp,
 
 
 
-static bool PrepareAndExecuteRegExp(MacroAssembler& masm, Register regexp,
-                                    Register input, Register lastIndex,
-                                    Register temp1, Register temp2,
-                                    Register temp3, gc::Heap initialStringHeap,
-                                    Label* notFound, Label* failure,
-                                    JitZone::StubKind kind) {
+static bool PrepareAndExecuteRegExp(
+    MacroAssembler& masm, Register regexp, Register input, Register lastIndex,
+    Register useGlobalModeCache, Register temp1, Register temp2, Register temp3,
+    gc::Heap initialStringHeap, Label* notFound, Label* failure,
+    JitZone::StubKind kind, Register outEngineResult = Register::Invalid()) {
   JitSpew(JitSpew_Codegen, "# Emitting PrepareAndExecuteRegExp");
+#ifdef NIGHTLY_BUILD
+  MOZ_ASSERT_IF(kind != JitZone::StubKind::RegExpGlobalSearcher,
+                useGlobalModeCache == Register::Invalid());
+#else
+  MOZ_ASSERT(useGlobalModeCache == Register::Invalid());
+#endif
 
   using irregexp::InputOutputData;
 
   
+
 
 
 
@@ -2398,8 +2408,7 @@ static bool PrepareAndExecuteRegExp(MacroAssembler& masm, Register regexp,
       FramePointer, ioOffset + InputOutputData::offsetOfPairsPerMatch());
 
   Address matchPairsAddress(FramePointer, matchPairsOffset);
-  Address pairCountAddress(FramePointer,
-                           matchPairsOffset + MatchPairs::offsetOfPairCount());
+  Address pairCountAddress = RegExpPairCountAddress();
   Address pairsPointerAddress(FramePointer,
                               matchPairsOffset + MatchPairs::offsetOfPairs());
 
@@ -2436,6 +2445,12 @@ static bool PrepareAndExecuteRegExp(MacroAssembler& masm, Register regexp,
   if (regexp.volatile_()) {
     volatileRegs.add(regexp);
   }
+#ifdef NIGHTLY_BUILD
+  if (useGlobalModeCache != Register::Invalid() &&
+      useGlobalModeCache.volatile_()) {
+    volatileRegs.add(useGlobalModeCache);
+  }
+#endif
 
   
   Label isLinear;
@@ -2484,6 +2499,15 @@ static bool PrepareAndExecuteRegExp(MacroAssembler& masm, Register regexp,
     MOZ_ASSERT(!volatileRegs.has(temp1));
     masm.storeCallInt32Result(temp1);
     masm.PopRegsInMask(volatileRegs);
+
+#ifdef NIGHTLY_BUILD
+    
+    
+    
+    if (useGlobalModeCache != Register::Invalid()) {
+      masm.move32(Imm32(0), useGlobalModeCache);
+    }
+#endif
 
     masm.jump(&checkSuccess);
   }
@@ -2543,6 +2567,9 @@ static bool PrepareAndExecuteRegExp(MacroAssembler& masm, Register regexp,
   
   bool skipMatchPairs = kind == JitZone::StubKind::RegExpSearcher ||
                         kind == JitZone::StubKind::RegExpExecTest;
+#ifdef NIGHTLY_BUILD
+  skipMatchPairs |= kind == JitZone::StubKind::RegExpGlobalSearcher;
+#endif
   if (!skipMatchPairs) {
     
     masm.load32(Address(regexpReg, RegExpShared::offsetOfPairCount()), temp2);
@@ -2586,6 +2613,19 @@ static bool PrepareAndExecuteRegExp(MacroAssembler& masm, Register regexp,
 
   
   masm.store32(Imm32(0), canResumeAddress);
+#ifdef NIGHTLY_BUILD
+  if (kind == JitZone::StubKind::RegExpGlobalSearcher) {
+    Label useStackPairs;
+    masm.branchTest32(Assembler::Zero, useGlobalModeCache, useGlobalModeCache,
+                      &useStackPairs);
+    auto* cache = static_cast<const JSContext::RegExpGlobalCacheData*>(
+        masm.runtime()->addressOfRegExpGlobalCacheData());
+    masm.movePtr(ImmPtr(cache->matches), temp2);
+    masm.storePtr(temp2, pairsPointerAddress);
+    masm.store32(Imm32(GlobalModeCachePairCount), pairCountAddress);
+    masm.bind(&useStackPairs);
+  }
+#endif
   masm.computeEffectiveAddress(matchPairsAddress, temp2);
   masm.storePtr(temp2, matchesAddress);
   masm.storePtr(lastIndex, startIndexAddress);
@@ -2605,6 +2645,14 @@ static bool PrepareAndExecuteRegExp(MacroAssembler& masm, Register regexp,
                 Imm32(int32_t(RegExpRunStatus::NotFound())), notFound);
   masm.branch32(Assembler::Equal, temp1,
                 Imm32(int32_t(RegExpRunStatus::Error())), failure);
+
+#ifdef NIGHTLY_BUILD
+  if (outEngineResult != Register::Invalid()) {
+    masm.move32(temp1, outEngineResult);
+    
+    return true;
+  }
+#endif
 
   
   size_t offset = GlobalObjectData::offsetOfRegExpRealm() +
@@ -2994,9 +3042,9 @@ static JitCode* GenerateRegExpMatchStubShared(JSContext* cx,
   }
 
   Label notFound, oolEntry;
-  if (!PrepareAndExecuteRegExp(masm, regexp, input, lastIndex, temp1, temp2,
-                               temp3, initialStringHeap, &notFound, &oolEntry,
-                               kind)) {
+  if (!PrepareAndExecuteRegExp(masm, regexp, input, lastIndex,
+                               Register::Invalid(), temp1, temp2, temp3,
+                               initialStringHeap, &notFound, &oolEntry, kind)) {
     return nullptr;
   }
 
@@ -3440,8 +3488,9 @@ JitCode* JitZone::generateRegExpSearcherStub(JSContext* cx) {
 #endif
 
   Label notFound, oolEntry;
-  if (!PrepareAndExecuteRegExp(masm, regexp, input, lastIndex, temp1, temp2,
-                               temp3, initialStringHeap, &notFound, &oolEntry,
+  if (!PrepareAndExecuteRegExp(masm, regexp, input, lastIndex,
+                               Register::Invalid(), temp1, temp2, temp3,
+                               initialStringHeap, &notFound, &oolEntry,
                                JitZone::StubKind::RegExpSearcher)) {
     return nullptr;
   }
@@ -3502,14 +3551,16 @@ void CodeGenerator::visitRegExpSearcher(LRegExpSearcher* lir) {
     Register input = ToRegister(lir->string());
     Register regexp = ToRegister(lir->regexp());
 
+    pushArg(Imm32(false));
     pushArg(lastIndex);
     pushArg(input);
     pushArg(regexp);
 
     
     
-    using Fn = bool (*)(JSContext* cx, HandleObject regexp, HandleString input,
-                        int32_t lastIndex, int32_t* result);
+    using Fn =
+        bool (*)(JSContext* cx, HandleObject regexp, HandleString input,
+                 int32_t lastIndex, bool useGlobalModeCache, int32_t* result);
     callVM<Fn, RegExpSearcherRaw>(lir);
 
     masm.jump(ool.rejoin());
@@ -3525,6 +3576,195 @@ void CodeGenerator::visitRegExpSearcher(LRegExpSearcher* lir) {
 
   masm.freeStack(RegExpReservedStack);
 }
+
+#ifdef NIGHTLY_BUILD
+JitCode* JitZone::generateRegExpGlobalSearcherStub(JSContext* cx) {
+  JitSpew(JitSpew_Codegen, "# Emitting RegExpGlobalSearcher stub");
+  MOZ_ASSERT(IsRegExpGlobalModeCacheEnabled());
+
+  Register regexp = RegExpSearcherRegExpReg;
+  Register input = RegExpSearcherStringReg;
+  Register lastIndex = RegExpSearcherLastIndexReg;
+  Register useGlobalModeCache = RegExpUseGlobalModeCacheReg;
+  Register result = ReturnReg;
+
+  static_assert(RegExpUseGlobalModeCacheReg != ReturnReg);
+
+  AllocatableGeneralRegisterSet regs(GeneralRegisterSet::All());
+  regs.take(input);
+  regs.take(regexp);
+  regs.take(lastIndex);
+  regs.take(useGlobalModeCache);
+  regs.take(result);
+
+  Register temp1 = regs.takeAny();
+  Register temp2 = regs.takeAny();
+  Register temp3 = regs.takeAny();
+  Register temp4 = regs.takeAny();  
+
+  TempAllocator temp(&cx->tempLifoAlloc());
+  JitContext jcx(cx);
+  StackMacroAssembler masm(cx, temp);
+  AutoCreatedBy acb(masm, "JitZone::generateRegExpGlobalSearcherStub");
+
+  masm.indirectTarget(TargetKind::Call);
+
+#  ifdef JS_USE_LINK_REGISTER
+  masm.pushRegs(LinkRegister, FramePointer);
+#  else
+  masm.push(FramePointer);
+#  endif
+  masm.moveStackPtrTo(FramePointer);
+
+#  ifdef DEBUG
+  masm.loadJSContext(temp1);
+  masm.store32(Imm32(RegExpSearcherLastLimitSentinel),
+               Address(temp1, JSContext::offsetOfRegExpSearcherLastLimit()));
+#  endif
+
+  Label notFound, oolEntry, onMatch;
+
+  
+  Label runEngine;
+  masm.branchTest32(Assembler::Zero, useGlobalModeCache, useGlobalModeCache,
+                    &runEngine);
+
+  using CacheData = JSContext::RegExpGlobalCacheData;
+  constexpr auto matchesOffset = offsetof(CacheData, matches);
+  masm.movePtr(ImmPtr(masm.runtime()->addressOfRegExpGlobalCacheData()), temp3);
+
+  
+  Label readFromCache;
+  masm.load32(Address(temp3, offsetof(CacheData, successfulMatches)), temp1);
+  masm.load32(Address(temp3, offsetof(CacheData, currentMatch)), temp2);
+  masm.branch32(Assembler::LessThan, temp2, temp1, &readFromCache);
+
+  
+  
+  masm.load32(Address(temp3, offsetof(CacheData, reachedEnd)), temp1);
+  masm.branch32(Assembler::NotEqual, temp1, Imm32(0), &notFound);
+
+  masm.bind(&runEngine);
+  if (!PrepareAndExecuteRegExp(
+          masm, regexp, input, lastIndex, useGlobalModeCache, temp1, temp2,
+          temp3, initialStringHeap, &notFound, &oolEntry,
+          JitZone::StubKind::RegExpGlobalSearcher, temp4)) {
+    return nullptr;
+  }
+
+  
+  Label engineMatchReady;
+  masm.branchTest32(Assembler::Zero, useGlobalModeCache, useGlobalModeCache,
+                    &engineMatchReady);
+
+  
+  
+
+  
+  masm.movePtr(ImmPtr(masm.runtime()->addressOfRegExpGlobalCacheData()), temp3);
+
+  
+  masm.move32(Imm32(1), temp1);
+  masm.store32(temp1, Address(temp3, offsetof(CacheData, pairsPerMatch)));
+
+  
+  masm.store32(temp1, Address(temp3, offsetof(CacheData, currentMatch)));
+  masm.store32(temp4, Address(temp3, offsetof(CacheData, successfulMatches)));
+
+  
+  masm.move32(Imm32(0), temp1);
+  Label cacheFull;
+  masm.branch32(Assembler::Equal, temp4, Imm32(GlobalModeCachePairCount),
+                &cacheFull);
+  masm.move32(Imm32(1), temp1);
+  masm.bind(&cacheFull);
+  masm.store32(temp1, Address(temp3, offsetof(CacheData, reachedEnd)));
+
+  masm.bind(&engineMatchReady);
+  {
+    Address pairsPointerAddress(FramePointer, RegExpInputOutputDataOffset +
+                                                  InputOutputDataSize +
+                                                  MatchPairs::offsetOfPairs());
+    masm.loadPtr(pairsPointerAddress, temp4);
+    masm.jump(&onMatch);
+  }
+
+  
+  masm.bind(&readFromCache);
+  {
+    
+    masm.computeEffectiveAddress(
+        BaseIndex(temp3, temp2, TimesEight, matchesOffset), temp4);
+    
+    masm.load32(Address(temp3, offsetof(CacheData, pairsPerMatch)), temp1);
+    masm.add32(temp1, temp2);
+    masm.store32(temp2, Address(temp3, offsetof(CacheData, currentMatch)));
+    masm.load32(Address(temp4, MatchPair::offsetOfStart()), lastIndex);
+  }
+
+  
+  
+  
+  masm.bind(&onMatch);
+  {
+    masm.load32(Address(temp4, MatchPair::offsetOfStart()), result);
+    masm.load32(Address(temp4, MatchPair::offsetOfLimit()), temp4);
+    
+    size_t staticsOffset = GlobalObjectData::offsetOfRegExpRealm() +
+                           RegExpRealm::offsetOfRegExpStatics();
+    masm.loadGlobalObjectData(temp1);
+    masm.loadPtr(Address(temp1, staticsOffset), temp1);
+    
+    
+    LiveGeneralRegisterSet volatileRegs;
+    if (result.volatile_()) {
+      volatileRegs.add(result);
+    }
+    if (temp4.volatile_()) {
+      volatileRegs.add(temp4);
+    }
+    if (regexp.volatile_()) {
+      volatileRegs.add(regexp);
+    }
+    if (input.volatile_()) {
+      volatileRegs.add(input);
+    }
+    if (lastIndex.volatile_()) {
+      volatileRegs.add(lastIndex);
+    }
+    UpdateRegExpStatics(masm, regexp, input, lastIndex, temp1, temp2, temp3,
+                        initialStringHeap, volatileRegs);
+    masm.loadJSContext(input);
+    masm.store32(temp4,
+                 Address(input, JSContext::offsetOfRegExpSearcherLastLimit()));
+    masm.pop(FramePointer);
+    masm.ret();
+  }
+
+  masm.bind(&notFound);
+  masm.move32(Imm32(RegExpSearcherResultNotFound), result);
+  masm.pop(FramePointer);
+  masm.ret();
+
+  masm.bind(&oolEntry);
+  masm.move32(Imm32(RegExpSearcherResultFailed), result);
+  masm.pop(FramePointer);
+  masm.ret();
+
+  Linker linker(masm);
+  JitCode* code = linker.newCode(cx, CodeKind::Other);
+  if (!code) {
+    return nullptr;
+  }
+
+  CollectPerfSpewerJitCodeProfile(code, "RegExpGlobalSearcherStub");
+#  ifdef MOZ_VTUNE
+  vtune::MarkStub(code, "RegExpGlobalSearcherStub");
+#  endif
+
+  return code;
+}
+#endif
 
 void CodeGenerator::visitRegExpSearcherLastLimit(
     LRegExpSearcherLastLimit* lir) {
@@ -3577,8 +3817,9 @@ JitCode* JitZone::generateRegExpExecTestStub(JSContext* cx) {
   masm.loadRegExpLastIndex(regexp, input, lastIndex, &notFoundZeroLastIndex);
 
   Label notFound, oolEntry;
-  if (!PrepareAndExecuteRegExp(masm, regexp, input, lastIndex, temp1, temp2,
-                               temp3, initialStringHeap, &notFound, &oolEntry,
+  if (!PrepareAndExecuteRegExp(masm, regexp, input, lastIndex,
+                               Register::Invalid(), temp1, temp2, temp3,
+                               initialStringHeap, &notFound, &oolEntry,
                                JitZone::StubKind::RegExpExecTest)) {
     return nullptr;
   }

@@ -545,9 +545,8 @@ enum class AssembleResult {
         v8::internal::regexp::GlobalCacheMode::Disabled;
 #ifdef NIGHTLY_BUILD
     
-    global_cache_mode = JS::Prefs::experimental_regexp_global_mode_cache() &&
-                                re->global() && !re->unicode() &&
-                                !re->unicodeSets()
+    global_cache_mode = IsRegExpGlobalModeCacheEnabled() && re->global() &&
+                                !re->unicode() && !re->unicodeSets()
                             ? v8::internal::regexp::GlobalCacheMode::Enabled
                             : v8::internal::regexp::GlobalCacheMode::Disabled;
 #endif
