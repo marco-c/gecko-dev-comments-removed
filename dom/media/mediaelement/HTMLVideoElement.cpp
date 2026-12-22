@@ -929,21 +929,22 @@ bool HTMLVideoElement::WillFireVideoFrameCallbacks(
 
   
   
+  
+  
+  
   if (tsMaker && perf) {
     if (hasCaptureTimeNtp) {
       const int64_t capt64 = selected->mWebrtcCaptureTime.as<int64_t>();
       webrtc::Timestamp captTs = webrtc::Timestamp::Millis(capt64);
-      aMd.mCaptureTime.Construct(
-          RTCStatsTimestamp::FromNtp(*tsMaker, captTs).ToDom() -
-          perf->TimeOrigin());
+      aMd.mCaptureTime.Construct(perf->GetReducedTimePrecisionDOMHighRes(
+          RTCStatsTimestamp::FromNtp(*tsMaker, captTs).ToMozTime()));
     }
 
     if (hasReceiveTimeReal) {
       const int64_t recvUs = selected->mWebrtcReceiveTime.value();
       webrtc::Timestamp recvTs = webrtc::Timestamp::Micros(recvUs);
-      aMd.mReceiveTime.Construct(
-          RTCStatsTimestamp::FromRealtime(*tsMaker, recvTs).ToDom() -
-          perf->TimeOrigin());
+      aMd.mReceiveTime.Construct(perf->GetReducedTimePrecisionDOMHighRes(
+          RTCStatsTimestamp::FromRealtime(*tsMaker, recvTs).ToMozTime()));
     }
   }
 
