@@ -10,9 +10,11 @@ import mozilla.components.service.glean.net.ConceptFetchHttpUploader
 import mozilla.components.support.base.log.logger.Logger
 import mozilla.telemetry.glean.Glean
 import mozilla.telemetry.glean.config.Configuration
+import org.mozilla.experiments.nimbus.Nimbus.Pings as NimbusPings
 import org.mozilla.fenix.BuildConfig
 import org.mozilla.fenix.Config
 import org.mozilla.fenix.GleanMetrics.GleanBuildInfo
+import org.mozilla.fenix.GleanMetrics.GleanFlows
 import org.mozilla.fenix.GleanMetrics.Pings
 import org.mozilla.fenix.debugsettings.gleandebugtools.DefaultGleanDebugToolsStorage
 import org.mozilla.fenix.ext.components
@@ -51,12 +53,14 @@ fun initializeGlean(applicationContext: Context, logger: Logger, isTelemetryUplo
             delayPingLifetimeIo = FxNimbus.features.glean.value().delayPingLifetimeIo,
             pingLifetimeThreshold = FxNimbus.features.glean.value().pingLifetimeThreshold,
             pingLifetimeMaxTime = FxNimbus.features.glean.value().pingLifetimeMaxTime,
+            flows = GleanFlows.definitions,
         )
 
     // Since Glean v63.0.0, custom pings need to be registered prior to Glean init
     // in order to ensure they are enabled and able to collect data.
     // See https://bugzilla.mozilla.org/1934931 for more information.
     Glean.registerPings(Pings)
+    Glean.registerPings(NimbusPings.nimbusTargetingContext)
 
     // Set the metric configuration from Nimbus.
     Glean.applyServerKnobsConfig(FxNimbus.features.glean.value().gleanMetricConfiguration.toJSONObject().toString())
