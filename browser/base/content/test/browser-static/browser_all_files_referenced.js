@@ -296,6 +296,11 @@ var allowlist = [
 
   
   {
+    file: "resource://gre/localization/en-US/toolkit/global/profileStartup.ftl",
+  },
+
+  
+  {
     file: "resource://gre/localization/en-US/toolkit/global/rosettaNotification.ftl",
     platforms: ["linux", "win"],
   },

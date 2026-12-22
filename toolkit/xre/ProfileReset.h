@@ -9,6 +9,11 @@
 #include "nsIFile.h"
 #include "nsIThread.h"
 #include "nsThreadUtils.h"
+#include "mozilla/AlreadyAddRefed.h"
+
+namespace mozilla::intl {
+class Localization;
+}
 
 static bool gProfileResetCleanupCompleted = false;
 static const char kResetProgressURL[] =
@@ -16,6 +21,10 @@ static const char kResetProgressURL[] =
 
 MOZ_CAN_RUN_SCRIPT nsresult ProfileResetCleanup(
     nsToolkitProfileService* aService, nsIToolkitProfile* aOldProfile);
+
+
+
+already_AddRefed<mozilla::intl::Localization> CreateProfileStartupL10n();
 
 class ProfileResetCleanupResultTask : public mozilla::Runnable {
  public:
