@@ -471,6 +471,11 @@ nsBufferedInputStream::ReadSegments(nsWriteSegmentFun writer, void* closure,
         rv = NS_OK;
         break;
       }
+      if (read > amt) {
+        
+        rv = NS_ERROR_UNEXPECTED;
+        break;
+      }
       *result += read;
       count -= read;
       mCursor += read;

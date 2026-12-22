@@ -184,6 +184,7 @@ class Http2Session final : public ASpdySession,
     
     SETTINGS_TYPE_MAX_FRAME_SIZE = 5,
     
+    SETTINGS_TYPE_MAX_HEADER_LIST = 6,
     
     
     SETTINGS_TYPE_ENABLE_CONNECT_PROTOCOL = 8,
@@ -310,6 +311,10 @@ class Http2Session final : public ASpdySession,
   int64_t ServerSessionWindow() { return mServerSessionWindow; }
   void DecrementServerSessionWindow(uint32_t bytes) {
     mServerSessionWindow -= bytes;
+  }
+  
+  void IncrementServerSessionWindow(uint32_t bytes) {
+    mServerSessionWindow += bytes;
   }
   uint32_t InitialRwin() { return mInitialRwin; }
 

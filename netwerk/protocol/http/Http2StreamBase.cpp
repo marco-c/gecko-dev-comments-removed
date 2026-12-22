@@ -1292,6 +1292,16 @@ nsresult Http2StreamBase::OnReadSegment(const char* buf, uint32_t count,
 
     case SENDING_BODY:
       MOZ_ASSERT(mTxInlineFrameUsed, "OnReadSegment Send Data Header 0b");
+      if (count < mTxStreamFrameSize) {
+        
+        
+        
+        
+        session->IncrementServerSessionWindow(mTxStreamFrameSize);
+        mServerReceiveWindow += mTxStreamFrameSize;
+        mTransmitError = NS_ERROR_UNEXPECTED;
+        return NS_ERROR_UNEXPECTED;
+      }
       rv = TransmitFrame(buf, countRead, false);
       MOZ_ASSERT(NS_FAILED(rv) || !mTxInlineFrameUsed,
                  "Transmit Frame should be all or nothing");
