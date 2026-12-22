@@ -1216,9 +1216,12 @@ mozilla::ipc::IPCResult BrowserChild::RecvChildToParentMatrix(
 
   
   
+  
   if (RefPtr<Document> toplevelDoc = GetTopLevelDocument()) {
     if (nsPresContext* pc = toplevelDoc->GetPresContext()) {
-      pc->RefreshDriver()->EnsureIntersectionObservationsUpdateHappens();
+      pc->RefreshDriver()->ScheduleRenderingPhases(
+          {RenderingPhase::Layout,
+           RenderingPhase::UpdateIntersectionObservations});
     }
   }
 
