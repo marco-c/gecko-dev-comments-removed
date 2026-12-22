@@ -453,7 +453,11 @@ bool nsVideoFrame::ShouldDisplayPoster() const {
 
   auto* element = static_cast<HTMLVideoElement*>(GetContent());
   if (element->GetPlayedOrSeeked() && HasVideoData()) {
-    return false;
+    
+    ImageContainer* container = element->GetImageContainer();
+    if (!container || container->HasCurrentImage()) {
+      return false;
+    }
   }
 
   nsCOMPtr<nsIImageLoadingContent> imgContent = do_QueryInterface(mPosterImage);
