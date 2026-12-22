@@ -49,6 +49,30 @@ function _checkArrayValues(actualValues, expectedValues, msg) {
 
 
 
+
+
+
+
+async function getLoginLabelWithDate(username, date) {
+  return SpecialPowers.spawnChrome([username, date], (user, timestamp) => {
+    const win = Services.wm.getMostRecentBrowserWindow();
+    const l10n = new win.Localization(
+      ["toolkit/passwordmgr/passwordmgr.ftl"],
+      true
+    );
+    return l10n.formatValueSync("password-manager-login-with-date", {
+      username:
+        user ??
+        l10n.formatValueSync("password-manager-no-username-placeholder"),
+      date: timestamp,
+    });
+  });
+}
+
+
+
+
+
 function checkAutoCompleteResults(actualValues, expectedValues, hostname, msg) {
   if (hostname === null) {
     _checkArrayValues(actualValues, expectedValues, msg);
