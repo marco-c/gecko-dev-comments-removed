@@ -304,9 +304,16 @@ void InnerConnectionAttempt::StartEndpoint(
     mTransaction->GetSecurityCallbacks(getter_AddRefs(callbacks));
   }
 
+  
+  
+  TunnelSetupTransaction::RequestHeaderSnapshot headers =
+      TunnelSetupTransaction::SnapshotHeaders(mTransaction);
+  if (headers.mProxyAuthorization.IsEmpty()) {
+    headers.mProxyAuthorization = info->ProxyAuthorizationHeader();
+  }
+
   RefPtr<InnerConnectionEstablisher> establisher = mEstablisherFactory->Create(
-      mOuterConn, info, mCaps,
-      TunnelSetupTransaction::SnapshotHeaders(mTransaction), callbacks);
+      mOuterConn, info, mCaps, std::move(headers), callbacks);
   mEndpoints.AppendElement(Endpoint{aId, establisher});
 
   
