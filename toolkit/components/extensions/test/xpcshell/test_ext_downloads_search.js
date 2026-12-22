@@ -142,7 +142,25 @@ add_task(async function test_search() {
   await extension.awaitMessage("ready");
 
   
-  const time1 = new Date();
+  
+  
+  
+  async function timeBoundary() {
+    async function nextMillisecond() {
+      const now = new Date();
+      await TestUtils.waitForCondition(
+        () => Date.now() > now.valueOf(),
+        "clock ticked",
+        1
+      );
+      return now;
+    }
+    await nextMillisecond();
+    return nextMillisecond();
+  }
+
+  
+  const time1 = await timeBoundary();
 
   let downloadIds = {};
   let msg = await download({ url: TXT_URL });
@@ -158,7 +176,7 @@ add_task(async function test_search() {
   equal(msg.status, "success", "download() succeeded");
   downloadIds.txt3 = msg.id;
 
-  const time2 = new Date();
+  const time2 = await timeBoundary();
 
   msg = await download({ url: HTML_URL });
   equal(msg.status, "success", "download() succeeded");
@@ -169,7 +187,7 @@ add_task(async function test_search() {
   equal(msg.status, "success", "download() succeeded");
   downloadIds.html2 = msg.id;
 
-  const time3 = new Date();
+  const time3 = await timeBoundary();
 
   
   
@@ -333,11 +351,13 @@ add_task(async function test_search() {
   await checkSearch({ query: ["nEwfILe"] }, ["txt2"], "term nEwfiLe");
 
   
-  await checkSearch({ query: ["-txt"] }, ["html1", "html2"], "term -txt");
+  
+  
+  await checkSearch({ query: ["-.txt"] }, ["html1", "html2"], "term -.txt");
 
   
   await checkSearch(
-    { query: ["html", "-renamed"] },
+    { query: [".html", "-renamed"] },
     ["html1"],
     "positive and negative terms"
   );
