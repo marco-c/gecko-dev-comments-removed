@@ -1469,8 +1469,11 @@ ModuleNamespaceObject* js::GetOrCreateModuleNamespace(
 
   
   
-  MOZ_ASSERT(module->status() != ModuleStatus::New &&
-             module->status() != ModuleStatus::Unlinked);
+  
+  
+  
+  
+  MOZ_ASSERT(module->status() != ModuleStatus::New);
 
   
   
