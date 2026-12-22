@@ -17,11 +17,11 @@ add_task(async function test_openPreferences_aboutSettings() {
       );
 
       
-      await openPreferences("paneGeneral");
+      await openPreferences("paneSync");
 
       is(
         gBrowser.currentURI.spec,
-        "about:settings#general",
+        "about:settings#sync",
         "openPreferences should keep about:settings"
       );
     }

@@ -6,7 +6,7 @@
 
 
 add_task(async function () {
-  await openPreferencesViaOpenPreferencesAPI("paneGeneral", {
+  await openPreferencesViaOpenPreferencesAPI("paneSync", {
     leaveOpen: true,
   });
   await evaluateSearchResults("allowed to install add-ons", "permissions");
@@ -17,7 +17,7 @@ add_task(async function () {
 
 
 add_task(async function () {
-  await openPreferencesViaOpenPreferencesAPI("paneGeneral", {
+  await openPreferencesViaOpenPreferencesAPI("paneSync", {
     leaveOpen: true,
   });
   await evaluateSearchResults(

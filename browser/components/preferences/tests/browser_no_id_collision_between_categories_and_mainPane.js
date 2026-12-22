@@ -8,7 +8,7 @@
 
 
 add_task(async function test_no_category_values_as_markup_ids() {
-  await openPreferencesViaOpenPreferencesAPI("paneGeneral", {
+  await openPreferencesViaOpenPreferencesAPI("paneSync", {
     leaveOpen: true,
   });
 

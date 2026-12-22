@@ -49,7 +49,7 @@ add_task(async function testDialogAccept() {
     set: [["identity.fxaccounts.enabled", true]],
   });
 
-  await openPreferencesViaOpenPreferencesAPI("paneGeneral", {
+  await openPreferencesViaOpenPreferencesAPI("paneSync", {
     leaveOpen: true,
   });
 
@@ -100,7 +100,7 @@ add_task(async function testDialogTitleForPerDeviceSync() {
     ],
   });
 
-  await openPreferencesViaOpenPreferencesAPI("paneGeneral", {
+  await openPreferencesViaOpenPreferencesAPI("paneSync", {
     leaveOpen: true,
   });
 
@@ -159,7 +159,7 @@ add_task(async function testDialogCancel() {
     set: [["identity.fxaccounts.enabled", true]],
   });
 
-  await openPreferencesViaOpenPreferencesAPI("paneGeneral", {
+  await openPreferencesViaOpenPreferencesAPI("paneSync", {
     leaveOpen: true,
   });
 
@@ -351,7 +351,7 @@ add_task(async function testTelemetrySentOnDialogAccept() {
     "services.sync.engine.creditcards": false,
   };
 
-  await openPreferencesViaOpenPreferencesAPI("paneGeneral", {
+  await openPreferencesViaOpenPreferencesAPI("paneSync", {
     leaveOpen: true,
   });
 
@@ -450,6 +450,91 @@ add_task(async function testTelemetrySentOnDialogAccept() {
 
   BrowserTestUtils.removeTab(gBrowser.selectedTab);
   Assert.ok(callbackCalled, "Accept callback was called");
+
+  await SpecialPowers.popPrefEnv();
+});
+
+add_task(async function testCwtsNoMigrationNotice() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["identity.fxaccounts.enabled", true],
+      ["services.sync.perDeviceEngineChoices", false],
+    ],
+  });
+  Services.fog.testResetFOG();
+
+  await runWithCWTSDialog(async win => {
+    const doc = win.document;
+    const migrationNotice = doc.getElementById("syncCwtsMigrationNotification");
+    Assert.ok(!migrationNotice, "Should be no migration notice");
+    Assert.equal(
+      Glean.syncSettings.cwtsUpgradeNoticeShown.testGetValue(),
+      null,
+      "Should not be telemetry for CWTS Migration message being shown"
+    );
+    Assert.equal(
+      Glean.syncSettings.cwtsUpgradeNoticeLinkClicked.testGetValue(),
+      null,
+      "Should not be telemetry for CWTS Migration message link being clicked"
+    );
+  });
+
+  await SpecialPowers.popPrefEnv();
+});
+
+add_task(async function testCwtsMigrationNotice() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["identity.fxaccounts.enabled", true],
+      ["services.sync.perDeviceEngineChoices", true],
+      
+      
+      ["services.sync.cwtsMigrationNotification.dismissed", true],
+    ],
+  });
+  Services.fog.testResetFOG();
+
+  await runWithCWTSDialog(async win => {
+    const doc = win.document;
+    const migrationNotice = doc.getElementById("syncCwtsMigrationNotification");
+    Assert.ok(!!migrationNotice, "Migration notice should exist");
+
+    Assert.equal(
+      Glean.syncSettings.cwtsUpgradeNoticeShown.testGetValue()?.length,
+      1,
+      "Should be 1 telemetry event for CWTS Migration message being shown"
+    );
+    Assert.equal(
+      Glean.syncSettings.cwtsUpgradeNoticeShown.testGetValue()[0].extra.surface,
+      "cwtsDialog",
+      "CWTS Migration message shown telemetry should describe the right surface"
+    );
+
+    Assert.equal(
+      Glean.syncSettings.cwtsUpgradeNoticeLinkClicked.testGetValue(),
+      null,
+      "Should not be telemetry for CWTS Migration message link being clicked"
+    );
+    const learnMoreLink = doc.getElementById(
+      "syncCwtsMigrationNotificationLearnMore"
+    );
+    
+    
+    learnMoreLink.href = "";
+    learnMoreLink.target = "";
+    learnMoreLink.click();
+    Assert.equal(
+      Glean.syncSettings.cwtsUpgradeNoticeLinkClicked.testGetValue()?.length,
+      1,
+      "Should be 1 telemetry event for CWTS Migration message link being clicked"
+    );
+    Assert.equal(
+      Glean.syncSettings.cwtsUpgradeNoticeLinkClicked.testGetValue()[0].extra
+        .surface,
+      "cwtsDialog",
+      "CWTS Migration message link clicked telemetry should describe the right surface"
+    );
+  });
 
   await SpecialPowers.popPrefEnv();
 });

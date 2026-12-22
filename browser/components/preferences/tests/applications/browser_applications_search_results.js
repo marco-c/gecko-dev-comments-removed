@@ -32,7 +32,7 @@ add_setup(async function () {
 add_task(async function testApplicationsLoadInSearchResults() {
   
   
-  await openPreferencesViaOpenPreferencesAPI("paneGeneral", {
+  await openPreferencesViaOpenPreferencesAPI("paneSync", {
     leaveOpen: true,
   });
 
