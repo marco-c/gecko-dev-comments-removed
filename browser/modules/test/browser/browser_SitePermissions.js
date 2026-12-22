@@ -268,6 +268,39 @@ add_task(async function testTemporaryChangeEvent() {
   BrowserTestUtils.removeTab(tab);
 });
 
+add_task(async function testGloballyBlockedClearedOnReloadAfterGC() {
+  let tab = await BrowserTestUtils.openNewForegroundTab(
+    gBrowser,
+    "https://example.com"
+  );
+  let browser = tab.linkedBrowser;
+
+  SitePermissions.setForPrincipal(
+    browser.contentPrincipal,
+    "autoplay-media",
+    SitePermissions.BLOCK,
+    SitePermissions.SCOPE_GLOBAL,
+    browser
+  );
+  let isGloballyBlocked = () =>
+    SitePermissions.getAllForBrowser(browser).some(
+      ({ id, scope }) =>
+        id == "autoplay-media" && scope == SitePermissions.SCOPE_GLOBAL
+    );
+  ok(isGloballyBlocked(), "Should be globally blocked before the reload");
+
+  
+  Cu.forceGC();
+  Cu.forceCC();
+
+  let loaded = BrowserTestUtils.browserLoaded(browser);
+  BrowserCommands.reload();
+  await loaded;
+  ok(!isGloballyBlocked(), "Should no longer be blocked after the reload");
+
+  BrowserTestUtils.removeTab(tab);
+});
+
 
 
 
