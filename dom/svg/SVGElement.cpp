@@ -25,6 +25,7 @@
 #include "SVGMotionSMILAttr.h"
 #include "mozAutoDocUpdate.h"
 #include "mozilla/AlreadyAddRefed.h"
+#include "mozilla/BitSet.h"
 #include "mozilla/EventListenerManager.h"
 #include "mozilla/PresShell.h"
 #include "mozilla/RestyleManager.h"
@@ -949,7 +950,7 @@ bool SVGElement::IsNoNamespaceAttrMapped(const nsAtom* name) const {
     return SVGElementBase::IsNoNamespaceAttrMapped(name);
   }
 
-  static const MappedAttributeEntry attributes[] = {
+  static constexpr MappedAttributeEntry attributes[] = {
       
       
       {nsGkAtoms::baseline_shift},
@@ -1011,9 +1012,17 @@ bool SVGElement::IsNoNamespaceAttrMapped(const nsAtom* name) const {
       {nsGkAtoms::writing_mode},
       {nullptr}};
 
-  static const MappedAttributeEntry* const map[] = {attributes};
+  static constexpr BitSet<nsGkAtoms::kStaticAtomCount> sMappedAttributes = [] {
+    BitSet<nsGkAtoms::kStaticAtomCount> mapped;
+    for (const MappedAttributeEntry* entry = attributes; entry->attribute;
+         ++entry) {
+      mapped[nsGkAtoms::IndexOf(entry->attribute)] = true;
+    }
+    return mapped;
+  }();
 
-  return FindAttributeDependence(name, map) ||
+  return (name->IsStatic() &&
+          sMappedAttributes.test(nsGkAtoms::IndexOf(name->AsStatic()))) ||
          SVGElementBase::IsNoNamespaceAttrMapped(name);
 }
 
@@ -1469,8 +1478,7 @@ void SVGElement::DidChangeValue(nsAtom* aName, nsAttrValue& aNewValue,
   const nsAttrValue emptyValue;
   SetAttrAndNotify(kNameSpaceID_None, aName, nullptr, &emptyValue, aNewValue,
                    nullptr, modType, kNotifyDocumentObservers,
-                   kCallAfterSetAttr, GetComposedDoc(), aProofOfUpdate,
-                   mozilla::dom::IsKnownNewAttr::No);
+                   kCallAfterSetAttr, aProofOfUpdate, IsKnownNewAttr::No);
 }
 
 nsAtom* SVGElement::GetEventNameForAttr(nsAtom* aAttr) {
@@ -2080,11 +2088,10 @@ void SVGElement::DidAnimateAttribute(int32_t aNameSpaceID, nsAtom* aAttribute) {
 nsresult SVGElement::ReportAttributeParseFailure(Document* aDocument,
                                                  nsAtom* aAttribute,
                                                  const nsAString& aValue) {
-  AutoTArray<nsString, 2> strings;
-  strings.AppendElement(nsDependentAtomString(aAttribute));
-  strings.AppendElement(aValue);
-  return SVGContentUtils::ReportToConsole(aDocument, "AttributeParseWarning",
-                                          strings);
+  return SVGContentUtils::ReportToConsole(
+      aDocument, "dom-svg-attribute-parse-warning"_ns,
+      {{"attribute"_ns, nsDependentAtomString(aAttribute)},
+       {"value"_ns, aValue}});
 }
 
 std::unique_ptr<SMILAttr> SVGElement::GetAnimatedAttr(int32_t aNamespaceID,
