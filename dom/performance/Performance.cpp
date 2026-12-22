@@ -1049,6 +1049,10 @@ void Performance::InsertResourceEntry(PerformanceEntry* aEntry) {
   }
 
   
+  
+  IncrementDroppedEntriesCount(kResourceTimingName);
+
+  
 
 
 
@@ -1073,6 +1077,15 @@ void Performance::InsertResourceEntry(PerformanceEntry* aEntry) {
 
   mSecondaryResourceEntries.InsertElementSorted(aEntry,
                                                 PerformanceEntryComparator());
+}
+
+void Performance::IncrementDroppedEntriesCount(const nsAString& aEntryType) {
+  mDroppedEntriesCount.LookupOrInsert(aEntryType, 0)++;
+}
+
+uint64_t Performance::GetDroppedEntriesCount(
+    const nsAString& aEntryType) const {
+  return mDroppedEntriesCount.Get(aEntryType);
 }
 
 void Performance::AddObserver(PerformanceObserver* aObserver) {

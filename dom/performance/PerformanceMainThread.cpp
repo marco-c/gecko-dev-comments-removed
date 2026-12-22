@@ -296,6 +296,8 @@ void PerformanceMainThread::BufferEventTimingEntryIfNeeded(
     PerformanceEventTiming* aEventEntry) {
   if (mEventTimingEntries.Length() < kDefaultEventTimingBufferSize) {
     mEventTimingEntries.AppendElement(aEventEntry);
+  } else {
+    IncrementDroppedEntriesCount(kEventTimingName);
   }
 }
 
@@ -305,6 +307,8 @@ void PerformanceMainThread::BufferLargestContentfulPaintEntryIfNeeded(
   if (mLargestContentfulPaintEntries.Length() <
       kMaxLargestContentfulPaintBufferSize) {
     mLargestContentfulPaintEntries.AppendElement(aEntry);
+  } else {
+    IncrementDroppedEntriesCount(kLargestContentfulPaintName);
   }
 }
 
@@ -335,6 +339,8 @@ void PerformanceMainThread::QueueContainerTimingEntry(
   
   if (mContainerTimingEntries.Length() < kMaxContainerTimingBufferSize) {
     mContainerTimingEntries.AppendElement(aEntry);
+  } else {
+    IncrementDroppedEntriesCount(kContainerTimingName);
   }
   QueueEntry(aEntry);
 }
