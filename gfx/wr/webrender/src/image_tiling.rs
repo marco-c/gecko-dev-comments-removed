@@ -66,6 +66,10 @@ impl Iterator for RepetitionIterator {
 }
 
 
+
+const MAX_REPETITIONS: f32 = 65536.0;
+
+
 pub fn repetitions(
     pattern_rect: &LayoutRect,
     coverage_rect: &LayoutRect,
@@ -114,7 +118,8 @@ pub fn repetitions(
     
     let valid = x_count.is_finite()
         & y_count.is_finite()
-        & stride.is_finite();
+        & stride.is_finite()
+        & (x_count * y_count <= MAX_REPETITIONS);
 
     if !valid {
         x_count = 0.0;
