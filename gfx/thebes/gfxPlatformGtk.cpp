@@ -177,7 +177,7 @@ void gfxPlatformGtk::InitDmabufConfig() {
 }
 
 bool gfxPlatformGtk::CheckDmabuf(FeatureState& aFeature) {
-  if (!gfxConfig::IsEnabled(Feature::DMABUF)) {
+  if (!gfxVars::UseDMABuf()) {
     aFeature.ForceDisable(FeatureStatus::Unavailable, "Requires Dmabuf",
                           "FEATURE_FAILURE_REQUIRES_DMABUF"_ns);
     return false;
@@ -270,13 +270,8 @@ void gfxPlatformGtk::InitPlatformHardwareVideoConfig() {
   FeatureState& featureDec =
       gfxConfig::GetFeature(Feature::HARDWARE_VIDEO_DECODING);
 
-  if (!gfxVars::UseDMABuf()) {
-    featureDec.ForceDisable(FeatureStatus::Unavailable, "Requires DMABUF",
-                            "FEATURE_FAILURE_REQUIRES_DMABUF"_ns);
-    gfxConfig::ForceDisable(Feature::HARDWARE_VIDEO_ENCODING,
-                            FeatureStatus::Unavailable, "Requires DMABUF",
-                            "FEATURE_FAILURE_REQUIRES_DMABUF"_ns);
-  }
+  CheckDmabuf(featureDec);
+  CheckDmabuf(gfxConfig::GetFeature(Feature::HARDWARE_VIDEO_ENCODING));
 
   if (!featureDec.IsEnabled()) {
     return;
@@ -329,22 +324,17 @@ void gfxPlatformGtk::InitWebRenderConfig() {
   
 #if defined(MOZ_WAYLAND)
   if (feature.IsEnabled()) {
-    if (!IsWaylandDisplay()) {
+    if (!IsWaylandDisplay() || !widget::WaylandDisplayGet()) {
       feature.ForceDisable(FeatureStatus::Unavailable,
                            "Wayland support missing",
                            "FEATURE_FAILURE_NO_WAYLAND"_ns);
-    } else if (gfxConfig::IsEnabled(Feature::WEBRENDER) &&
-               !gfxConfig::IsEnabled(Feature::DMABUF)) {
-      
-      
-      
-      feature.ForceDisable(FeatureStatus::Unavailable,
-                           "Hardware Webrender requires DMAbuf support",
-                           "FEATURE_FAILURE_NO_DMABUF"_ns);
     } else if (!widget::WaylandDisplayGet()->GetViewporter()) {
       feature.ForceDisable(FeatureStatus::Unavailable,
                            "Requires wp_viewporter protocol support",
                            "FEATURE_FAILURE_REQUIRES_WPVIEWPORTER"_ns);
+    } else if (gfxConfig::IsEnabled(Feature::WEBRENDER)) {
+      
+      CheckDmabuf(feature);
     }
   }
 #else  
