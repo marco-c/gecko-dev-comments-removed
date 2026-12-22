@@ -26,6 +26,7 @@ static int testRegExpFuzz(const uint8_t* buf, size_t size) {
   auto gcGuard = mozilla::MakeScopeExit([&] {
     JS::PrepareForFullGC(gCx);
     JS::NonIncrementalGC(gCx, JS::GCOptions::Normal, JS::GCReason::API);
+    gCx->clearPendingException();
   });
 
   const uint32_t HEADER_LEN = 2;
@@ -58,12 +59,10 @@ static int testRegExpFuzz(const uint8_t* buf, size_t size) {
   Rooted<JSAtom*> pattern(gCx,
                           AtomizeUTF8Chars(gCx, patternChars, patternLength));
   if (!pattern) {
-    ReportOutOfMemory(gCx);
     return 0;
   }
   Rooted<JSAtom*> input(gCx, AtomizeUTF8Chars(gCx, inputChars, inputLength));
   if (!input) {
-    ReportOutOfMemory(gCx);
     return 0;
   }
 
@@ -73,7 +72,7 @@ static int testRegExpFuzz(const uint8_t* buf, size_t size) {
   RegExpRunStatus iStatus = irregexp::ExecuteForFuzzing(
       gCx, pattern, input, flags, startIndex, &interpretedMatches,
       RegExpShared::CodeKind::Bytecode);
-  if (iStatus == RegExpRunStatus::Error) {
+  if (iStatus.isError()) {
     if (gCx->isThrowingOverRecursed()) {
       return 0;
     }
@@ -82,7 +81,7 @@ static int testRegExpFuzz(const uint8_t* buf, size_t size) {
   RegExpRunStatus cStatus = irregexp::ExecuteForFuzzing(
       gCx, pattern, input, flags, startIndex, &compiledMatches,
       RegExpShared::CodeKind::Jitcode);
-  if (cStatus == RegExpRunStatus::Error) {
+  if (cStatus.isError()) {
     if (gCx->isThrowingOverRecursed()) {
       return 0;
     }
@@ -90,8 +89,8 @@ static int testRegExpFuzz(const uint8_t* buf, size_t size) {
   }
 
   
-  MOZ_RELEASE_ASSERT(iStatus == cStatus);
-  if (iStatus == RegExpRunStatus::Success) {
+  MOZ_RELEASE_ASSERT(int32_t(iStatus) == int32_t(cStatus));
+  if (iStatus.isSuccess()) {
     MOZ_RELEASE_ASSERT(interpretedMatches.pairCount() ==
                        compiledMatches.pairCount());
     for (uint32_t i = 0; i < interpretedMatches.pairCount(); i++) {
