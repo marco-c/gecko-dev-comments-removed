@@ -479,11 +479,11 @@ void PageloadEventData::SendAsPageLoadEvent() {
 
   
   if (++sPageLoadEventCounter >= 10) {
-    NS_SUCCEEDED(NS_DispatchToMainThreadQueue(
+    (void)NS_DispatchToMainThreadQueue(
         NS_NewRunnableFunction(
             "PageLoadPingIdleTask",
             [] { mozilla::glean_pings::Pageload.Submit("threshold"_ns); }),
-        EventQueuePriority::Idle));
+        EventQueuePriority::Idle);
     sPageLoadEventCounter = 0;
   }
 }
@@ -564,13 +564,13 @@ void PageloadEventData::SendAsPageLoadDomainEvent() {
 
   
   
-  NS_SUCCEEDED(NS_DispatchToMainThreadQueue(
+  (void)NS_DispatchToMainThreadQueue(
       NS_NewRunnableFunction("PageloadBaseDomainPingIdleTask",
                              [] {
                                mozilla::glean_pings::PageloadBaseDomain.Submit(
                                    "pageload"_ns);
                              }),
-      EventQueuePriority::Idle));
+      EventQueuePriority::Idle);
 }
 
 }  
