@@ -937,8 +937,11 @@ class MenuItem {
     let targetPattern = this.targetUrlMatchPattern;
     if (targetPattern) {
       let targetURIs = [];
-      if (contextData.onImage || contextData.onAudio || contextData.onVideo) {
-        
+      
+      if (
+        (contextData.onImage || contextData.onAudio || contextData.onVideo) &&
+        contextData.srcUrl
+      ) {
         targetURIs.push(Services.io.newURI(contextData.srcUrl));
       }
       
