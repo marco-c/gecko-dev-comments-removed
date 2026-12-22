@@ -47,6 +47,71 @@ const XXLARGE_NODE_COUNT = 100000;
 
 const LOG_PREFIX = "perfMetrics";
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+function buildPerfMetadata({
+  name,
+  description,
+  totalTimeAlertThreshold,
+  alertMetrics = [],
+}) {
+  const totalTimeMetric = {
+    name: "A11Y_TotalTime",
+    unit: "ms",
+    shouldAlert: true,
+  };
+  if (totalTimeAlertThreshold !== undefined) {
+    totalTimeMetric.alertThreshold = totalTimeAlertThreshold;
+  }
+  return {
+    owner: "Accessibility Team",
+    name,
+    description,
+    options: {
+      default: {
+        extra_args: ["headless"],
+        manifest: "perftest.toml",
+        manifest_flavor: "browser-chrome",
+        perfherder: true,
+        perfherder_metrics: [
+          totalTimeMetric,
+          ...["parent", "content"].flatMap(process => [
+            ...ALL_A11Y_PERFSTATS_FEATURES.map(feature => {
+              const metricName = `${feature}_${process}`;
+              return {
+                name: metricName,
+                unit: "ms",
+                shouldAlert: alertMetrics.includes(metricName),
+              };
+            }),
+            ...ALL_A11Y_PERFSTATS_FEATURES.map(feature => {
+              const metricName = `${feature}_Count_${process}`;
+              return {
+                name: metricName,
+                unit: "iterations",
+                shouldAlert: alertMetrics.includes(metricName),
+              };
+            }),
+          ]),
+        ],
+        try_platform: ["linux", "mac", "win"],
+        verbose: true,
+      },
+    },
+  };
+}
+
 function logToPerfMetrics(stat) {
   info(`${LOG_PREFIX} | ${JSON.stringify(stat)}`);
 }
