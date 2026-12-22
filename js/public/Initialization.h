@@ -196,13 +196,11 @@ extern JS_PUBLIC_API void JS_ShutDown(void);
 
 extern JS_PUBLIC_API void JS_FrontendOnlyShutDown(void);
 
-#if defined(ENABLE_JIT_SIMD) && \
-    (defined(JS_CODEGEN_X64) || defined(JS_CODEGEN_X86))
 namespace JS {
 
 
-void SetAVXEnabled(bool enabled);
+
+JS_PUBLIC_API void SetAVXEnabled(bool enabled);
 }  
-#endif
 
 #endif 
