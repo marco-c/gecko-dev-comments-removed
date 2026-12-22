@@ -656,7 +656,7 @@ void ChunkCache::Record(void* aChunk, size_t aSize, ChunkType aType) {
   
   
   
-  UniqueBaseNode xnode(new (fallible) extent_node_t());
+  UniqueBaseNode xnode(new (fallible) RecycleNode());
   
   UniqueBaseNode xprev;
 
@@ -664,7 +664,7 @@ void ChunkCache::Record(void* aChunk, size_t aSize, ChunkType aType) {
   
   MutexAutoLock lock(mMutex);
   void* addr = (void*)((uintptr_t)aChunk + aSize);
-  extent_node_t* node = gChunksByAddress.SearchOrNext(addr);
+  RecycleNode* node = gChunksByAddress.SearchOrNext(addr);
   
   if (node && node->mAddr == addr) {
     
@@ -694,7 +694,7 @@ void ChunkCache::Record(void* aChunk, size_t aSize, ChunkType aType) {
   }
 
   
-  extent_node_t* prev = gChunksByAddress.Prev(node);
+  RecycleNode* prev = gChunksByAddress.Prev(node);
   if (prev && (void*)((uintptr_t)prev->mAddr + prev->mSize) == aChunk) {
     
     
@@ -726,7 +726,7 @@ void* ChunkCache::Recycle(size_t aSize, size_t aAlignment, size_t aCommitSize) {
 
   
   
-  UniqueBaseNode new_node(new (fallible) extent_node_t());
+  UniqueBaseNode new_node(new (fallible) RecycleNode());
 
   
   
@@ -736,7 +736,7 @@ void* ChunkCache::Recycle(size_t aSize, size_t aAlignment, size_t aCommitSize) {
   void* ret;
   {
     MutexAutoLock lock(mMutex);
-    extent_node_t* node = gChunksBySize.SearchOrNext(alloc_size);
+    RecycleNode* node = gChunksBySize.SearchOrNext(alloc_size);
     if (!node) {
       return nullptr;
     }

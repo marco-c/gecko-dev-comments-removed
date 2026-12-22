@@ -610,7 +610,7 @@ constinit static ArenaCollection gArenas;
 static Mutex huge_mtx;
 
 
-static RedBlackTree<extent_node_t, ExtentTreeTrait> huge
+static RedBlackTree<HugeNode, ExtentTreeTrait<HugeNode>> huge
     MOZ_GUARDED_BY(huge_mtx);
 
 
@@ -2558,7 +2558,7 @@ class AllocInfo {
 
     
     MutexAutoLock lock(huge_mtx);
-    extent_node_t* node = huge.Search(chunk);
+    HugeNode* node = huge.Search(chunk);
     if (Validate && !node) {
       return AllocInfo();
     }
@@ -2602,7 +2602,7 @@ class AllocInfo {
     MOZ_ASSERT(mSize <= gMaxLargeClass);
   }
 
-  explicit AllocInfo(size_t aSize, extent_node_t* aNode)
+  explicit AllocInfo(size_t aSize, HugeNode* aNode)
       : mSize(aSize), mNode(aNode) {
     MOZ_ASSERT(mSize > gMaxLargeClass);
   }
@@ -2633,7 +2633,7 @@ class AllocInfo {
     arena_chunk_t* mChunk;
 
     
-    extent_node_t* mNode;
+    HugeNode* mNode;
   };
 };
 
@@ -2660,13 +2660,11 @@ inline void MozJemalloc::jemalloc_ptr_info(const void* aPtr,
   
   
   
-  extent_node_t* node;
+  HugeNode* node;
   {
     MutexAutoLock lock(huge_mtx);
-    node =
-        reinterpret_cast<RedBlackTree<extent_node_t, ExtentTreeBoundsTrait>*>(
-            &huge)
-            ->Search(const_cast<void*>(aPtr));
+    node = reinterpret_cast<RedBlackTree<HugeNode, HugeNodeBoundsTrait>*>(&huge)
+               ->Search(const_cast<void*>(aPtr));
     if (node) {
       *aInfo = {TagLiveAlloc, node->mAddr, node->mSize, node->mArena->mId};
       return;
@@ -3295,7 +3293,7 @@ void* arena_t::PallocHuge(size_t aSize, size_t aAlignment, bool aZero) {
   void* ret;
   size_t csize;
   size_t psize;
-  extent_node_t* node;
+  HugeNode* node;
 
   
   
@@ -3307,7 +3305,7 @@ void* arena_t::PallocHuge(size_t aSize, size_t aAlignment, bool aZero) {
   }
 
   
-  node = new (fallible) extent_node_t();
+  node = new (fallible) HugeNode();
   if (!node) {
     return nullptr;
   }
@@ -3374,7 +3372,7 @@ void* arena_t::RallocHuge(void* aPtr, size_t aSize, size_t aOldSize) {
 
       
       MutexAutoLock lock(huge_mtx);
-      extent_node_t* node = huge.Search(aPtr);
+      HugeNode* node = huge.Search(aPtr);
       MOZ_ASSERT(node);
       MOZ_ASSERT(node->mSize == aOldSize);
       MOZ_RELEASE_ASSERT(node->mArena == this);
@@ -3392,7 +3390,7 @@ void* arena_t::RallocHuge(void* aPtr, size_t aSize, size_t aOldSize) {
       
       
       MutexAutoLock lock(huge_mtx);
-      extent_node_t* node = huge.Search(aPtr);
+      HugeNode* node = huge.Search(aPtr);
       MOZ_ASSERT(node);
       MOZ_ASSERT(node->mSize == aOldSize);
       MOZ_RELEASE_ASSERT(node->mArena == this);
@@ -3431,7 +3429,7 @@ void* arena_t::RallocHuge(void* aPtr, size_t aSize, size_t aOldSize) {
 }
 
 static void huge_dalloc(void* aPtr, arena_t* aArena) {
-  extent_node_t* node;
+  HugeNode* node;
   size_t mapped = 0;
   {
     MutexAutoLock lock(huge_mtx);

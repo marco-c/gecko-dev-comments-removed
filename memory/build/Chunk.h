@@ -245,9 +245,9 @@ class ChunkCache {
   
   
   
-  RedBlackTree<extent_node_t, ExtentTreeSzTrait> gChunksBySize
+  RedBlackTree<RecycleNode, RecycledNodeSizeTrait> gChunksBySize
       MOZ_GUARDED_BY(mMutex);
-  RedBlackTree<extent_node_t, ExtentTreeTrait> gChunksByAddress
+  RedBlackTree<RecycleNode, ExtentTreeTrait<RecycleNode>> gChunksByAddress
       MOZ_GUARDED_BY(mMutex);
 
   

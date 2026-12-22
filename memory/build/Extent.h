@@ -26,39 +26,41 @@ enum ChunkType {
 };
 
 
-struct extent_node_t : public BaseAllocClass {
-  union {
-    
-    RedBlackTreeNode<extent_node_t> mLinkBySize;
-    
-    
-    arena_id_t mArenaId;
-  };
-
+template <typename T>
+struct ExtentNodeBase : public BaseAllocClass {
   
-  RedBlackTreeNode<extent_node_t> mLinkByAddr;
+  RedBlackTreeNode<T> mLinkByAddr;
 
   
   void* mAddr;
 
   
   size_t mSize;
-
-  union {
-    
-    ChunkType mChunkType;
-
-    
-    arena_t* mArena;
-  };
 };
 
-struct ExtentTreeSzTrait {
-  static RedBlackTreeNode<extent_node_t>& GetTreeNode(extent_node_t* aThis) {
+struct RecycleNode : public ExtentNodeBase<RecycleNode> {
+  
+  RedBlackTreeNode<RecycleNode> mLinkBySize;
+
+  
+  ChunkType mChunkType;
+};
+
+struct HugeNode : public ExtentNodeBase<HugeNode> {
+  
+  
+  arena_id_t mArenaId;
+
+  
+  arena_t* mArena;
+};
+
+struct RecycledNodeSizeTrait {
+  static RedBlackTreeNode<RecycleNode>& GetTreeNode(RecycleNode* aThis) {
     return aThis->mLinkBySize;
   }
 
-  static inline Order Compare(extent_node_t* aNode, extent_node_t* aOther) {
+  static inline Order Compare(RecycleNode* aNode, RecycleNode* aOther) {
     Order ret = CompareInt(aNode->mSize, aOther->mSize);
     return (ret != Order::eEqual) ? ret
                                   : CompareAddr(aNode->mAddr, aOther->mAddr);
@@ -69,31 +71,32 @@ struct ExtentTreeSzTrait {
   
   
   
-  static inline Order Compare(SearchKey aKey, extent_node_t* aOther) {
+  static inline Order Compare(SearchKey aKey, RecycleNode* aOther) {
     Order ret = CompareInt(aKey, aOther->mSize);
     return (ret != Order::eEqual) ? ret : Order::eLess;
   }
 };
 
+template <typename T>
 struct ExtentTreeTrait {
-  static RedBlackTreeNode<extent_node_t>& GetTreeNode(extent_node_t* aThis) {
+  static RedBlackTreeNode<T>& GetTreeNode(T* aThis) {
     return aThis->mLinkByAddr;
   }
 
-  static inline Order Compare(extent_node_t* aNode, extent_node_t* aOther) {
+  static inline Order Compare(T* aNode, T* aOther) {
     return CompareAddr(aNode->mAddr, aOther->mAddr);
   }
 
   using SearchKey = void*;
 
-  static inline Order Compare(SearchKey aKey, extent_node_t* aOther) {
+  static inline Order Compare(SearchKey aKey, T* aOther) {
     
     return CompareAddr(aKey, aOther->mAddr);
   }
 };
 
-struct ExtentTreeBoundsTrait : public ExtentTreeTrait {
-  static inline Order CompareBounds(void* aKey, extent_node_t* aNode) {
+struct HugeNodeBoundsTrait : public ExtentTreeTrait<HugeNode> {
+  static inline Order CompareBounds(void* aKey, HugeNode* aNode) {
     uintptr_t key_addr = reinterpret_cast<uintptr_t>(aKey);
     uintptr_t node_addr = reinterpret_cast<uintptr_t>(aNode->mAddr);
     size_t node_size = aNode->mSize;
@@ -106,14 +109,14 @@ struct ExtentTreeBoundsTrait : public ExtentTreeTrait {
     return CompareAddr(aKey, aNode->mAddr);
   }
 
-  static inline Order Compare(extent_node_t* aKey, extent_node_t* aNode) {
+  static inline Order Compare(HugeNode* aKey, HugeNode* aNode) {
     return CompareBounds(aKey->mAddr, aNode);
   }
-  static inline Order Compare(SearchKey aKey, extent_node_t* aNode) {
+  static inline Order Compare(void* aKey, HugeNode* aNode) {
     return CompareBounds(aKey, aNode);
   }
 };
 
-using UniqueBaseNode = mozilla::UniquePtr<extent_node_t>;
+using UniqueBaseNode = mozilla::UniquePtr<RecycleNode>;
 
 #endif 
