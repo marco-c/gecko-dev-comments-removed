@@ -10,7 +10,7 @@ use crate::bloom::{BLOOM_HASH_MASK, BloomFilter};
 use crate::kleene_value::KleeneValue;
 use crate::parser::{
     AncestorHashes, Combinator, Component, LocalName, MatchesFeaturelessHost, NthSelectorData,
-    RelativeSelectorMatchHint,
+    RelativeSelectorMatchHint, ScopeMatchesFeaturelessHost,
 };
 use crate::parser::{
     NonTSPseudoClass, RelativeSelector, Selector, SelectorImpl, SelectorIter, SelectorList,
@@ -1130,12 +1130,13 @@ where
 
 pub(crate) fn compound_matches_featureless_host<Impl: SelectorImpl>(
     iter: &mut SelectorIter<Impl>,
-    scope_matches_featureless_host: bool,
+    scope_matches_featureless_host: ScopeMatchesFeaturelessHost,
 ) -> MatchesFeaturelessHost {
     let mut matches = MatchesFeaturelessHost::Only;
     for component in iter {
         match component {
-            Component::Scope | Component::ImplicitScope if scope_matches_featureless_host => {},
+            Component::Scope | Component::ImplicitScope
+                if scope_matches_featureless_host == ScopeMatchesFeaturelessHost::Yes => {},
             
             Component::Host(..) => {},
             
@@ -1200,7 +1201,7 @@ where
     if context.featureless()
         && compound_matches_featureless_host(
             &mut selector_iter.clone(),
-             true,
+            ScopeMatchesFeaturelessHost::Yes,
         ) == MatchesFeaturelessHost::Never
     {
         return KleeneValue::False;

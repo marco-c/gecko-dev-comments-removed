@@ -812,6 +812,19 @@ impl MatchesFeaturelessHost {
 }
 
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ScopeMatchesFeaturelessHost {
+    No,
+    Yes,
+}
+
+impl From<bool> for ScopeMatchesFeaturelessHost {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+
 
 
 
@@ -983,7 +996,7 @@ impl<Impl: SelectorImpl> Selector<Impl> {
     #[inline]
     pub fn matches_featureless_host(
         &self,
-        scope_matches_featureless_host: bool,
+        scope_matches_featureless_host: ScopeMatchesFeaturelessHost,
     ) -> MatchesFeaturelessHost {
         let flags = self.flags();
         if !flags.intersects(SelectorFlags::HAS_HOST | SelectorFlags::HAS_SCOPE) {
