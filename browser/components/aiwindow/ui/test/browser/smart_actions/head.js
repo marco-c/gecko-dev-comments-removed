@@ -9,6 +9,9 @@ Services.scriptloader.loadSubScript(
   this
 );
 
+const { MonitorPanel } = ChromeUtils.importESModule(
+  "moz-src:///browser/components/aiwindow/ui/modules/MonitorPanel.sys.mjs"
+);
 const TOOLBAR_PREF = "browser.smartwindow.actionsToolbar.enabled";
 const PROMPT_PREF = "browser.smartwindow.actionsToolbar.prompt";
 const AUTO_SUGGEST_PREF = "browser.smartwindow.actionsToolbar.autoSuggest";
@@ -196,6 +199,37 @@ const KIND_PAGE_URL =
     "chrome://mochitests/content",
     "https://example.com"
   ) + "smart_actions_page.sjs";
+const SUGGEST = ["smart-actions-suggest"];
+
+
+
+
+
+
+
+function useFeaturesWindow() {
+  useFilePrefs([
+    ["browser.smartwindow.aitab.enabled", true],
+    ["browser.smartwindow.agent.enabled", true],
+    ["browser.smartwindow.agent.toolbar.enabled", true],
+    [
+      "browser.smartwindow.agent.supportedRegions",
+      JSON.stringify([["US", ["en-*"]]]),
+    ],
+  ]);
+  const page = useToolbarWindow();
+  
+  useHomeRegion("US");
+  beforeEach(() => {
+    AIWindowToolbarButtons.updateMonitorRegistration();
+  });
+  add_setup(() => {
+    registerCleanupFunction(() => {
+      AIWindowToolbarButtons.updateMonitorRegistration();
+    });
+  });
+  return page;
+}
 
 
 
@@ -203,4 +237,65 @@ const KIND_PAGE_URL =
 
 function kindUrl(kind) {
   return `${KIND_PAGE_URL}?kind=${kind}`;
+}
+
+
+
+
+
+
+function toolbarIds(win) {
+  return [...win.document.querySelectorAll(`#${TOOLBAR_ID} moz-button`)].map(
+    button => {
+      const { id, args } = win.document.l10n.getAttributes(button);
+      return args ? [id, args] : id;
+    }
+  );
+}
+
+
+
+
+
+
+
+
+
+async function waitForLocalActions(win, ids) {
+  const expected = ids.map(id => JSON.stringify(id));
+  const shown = () => {
+    let next = 0;
+    for (const id of toolbarIds(win)) {
+      if (JSON.stringify(id) == expected[next]) {
+        next++;
+      }
+    }
+    return next == expected.length;
+  };
+  await waitForToolbar(win, shown, `Waiting for ${expected}`).catch(error => {
+    Assert.deepEqual(toolbarIds(win), ids, "The toolbar shows the actions");
+    throw error;
+  });
+}
+
+
+
+
+
+
+
+async function readMetadata(tab) {
+  await tab.linkedBrowser.browsingContext.currentWindowGlobal
+    .getActor("PageExtractor")
+    .getStructuredMetadata();
+}
+
+
+
+
+
+function clickAction(win, l10nId) {
+  win.document
+    .querySelector(`#${TOOLBAR_ID} moz-button[data-l10n-id="${l10nId}"]`)
+    .click();
 }
