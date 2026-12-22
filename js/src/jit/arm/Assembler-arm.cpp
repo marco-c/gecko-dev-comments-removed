@@ -2222,7 +2222,6 @@ void Assembler::WritePoolHeader(uint8_t* start, Pool* p, bool isNatural) {
 }
 
 
-
 uint32_t Assembler::PatchWrite_NearCallSize() { return sizeof(uint32_t); }
 
 void Assembler::PatchWrite_NearCall(CodeLocationLabel start,
