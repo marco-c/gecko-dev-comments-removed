@@ -75,12 +75,17 @@ version of those metrics and pings that was current at the time the artifacts we
 This isn't a problem unless:
 * You are changing a metric or ping that is used in instrumentation in the compiled code, or
 * You are using `testSubmission` or
-  `testBeforeNextSubmit` in JavaScript for a ping submitted in the Rust code.
+  `testBeforeNextSubmit` in JavaScript for a ping submitted in the Rust code, or
+* You are testing whether an `object` metric's value matches its schema.
+  JOG doesn't validate object schemas
+  (see [bug 2050219](https://bugzilla.mozilla.org/show_bug.cgi?id=2050219)),
+  so values that don't match can be stored without an `invalid_value` error.
+  You'll need a full build to test schema validation.
 
 When in doubt, simply test your new test in artifact mode
 (by e.g. passing `--enable-artifact-builds` to `mach try`)
 before submitting it.
-If it doesn't pass in artifact mode because of one of these two cases,
+If it doesn't pass in artifact mode because of one of these cases,
 you may need to skip your test whenever FOG's artifact build support is enabled:
 * xpcshell:
 ```js
@@ -232,6 +237,80 @@ add_task(function test_custom_ping() {
 Please follow
 [bug 1756637](https://bugzilla.mozilla.org/show_bug.cgi?id=1756637)
 for updates on a better design and implementation for ping tests. ))
+
+### Testing ping uploads, including OHTTP
+
+The submission APIs above test whether a ping was submitted, not how it was
+uploaded. To inspect an uploaded ping, import `PingServer` and
+`decodeRequestPayload` from `resource://testing-common/GleanTestUtils.sys.mjs`.
+This shared test module accepts both ordinary HTTP and [OHTTP](./ohttp.md) pings.
+
+Start the server, then set
+[`telemetry.fog.test.localhost_port`](../dev/preferences.md#test-only-preferences)
+to `PingServer.port` **before initializing FOG**. This directs ping uploads,
+OHTTP configuration requests, and OHTTP relay requests to the local server.
+If FOG is already initialized, set the preference and call
+`Services.fog.testResetFOG()` **before recording any test data** to reinitialize
+Glean with the new port. This clears recorded data; see the reset caveats in
+[General Things To Bear In Mind](#general-things-to-bear-in-mind), especially for
+browser-chrome tests.
+
+For example, an xpcshell test for an OHTTP-using `my-ping` can use:
+
+```js
+const { PingServer, decodeRequestPayload } = ChromeUtils.importESModule(
+  "resource://testing-common/GleanTestUtils.sys.mjs"
+);
+
+add_setup(function () {
+  do_get_profile();
+  PingServer.start();
+  registerCleanupFunction(() => PingServer.stop());
+  Services.prefs.setIntPref(
+    "telemetry.fog.test.localhost_port",
+    PingServer.port
+  );
+  Services.fog.initializeFOG();
+});
+
+add_task(async function test_ping_upload() {
+  PingServer.clearRequests();
+  // Exercise the instrumentation that records data and submits my-ping.
+  GleanPings.myPing.submit();
+
+  // Other pings, such as health pings, may arrive first.
+  while (true) {
+    const request = await PingServer.promiseNextRequest();
+    if (!request.path.includes("/my-ping/")) {
+      continue;
+    }
+    Assert.ok(
+      request.hasHeader("X-Test-Request-Was-OHTTP"),
+      "The ping was uploaded over OHTTP."
+    );
+    Assert.equal(request.getHeader("X-Test-Request-Was-OHTTP"), "1");
+    const ping = await decodeRequestPayload(request);
+    Assert.ok(!("client_info" in ping));
+    Assert.ok(!("ping_info" in ping));
+    // Assert the expected metrics in ping.metrics here.
+    break;
+  }
+});
+```
+
+`X-Test-Request-Was-OHTTP: 1` is a **test-only header added by `PingServer` after
+decapsulation**. It is not sent by Firefox or present in production uploads.
+Ordinary HTTP requests do not receive this marker. Both request types expose
+`path`, `hasHeader()`, `getHeader()`, and `bodyInputStream`;
+`decodeRequestPayload()` decodes their JSON payloads, including gzip compression.
+If you only need payloads, use `PingServer.promiseNextPing()` or
+`PingServer.promiseNextPings(count)` instead.
+
+See {searchfox}`toolkit/components/glean/tests/xpcshell/test_OHTTP.js` for a
+working test. Prefer xpcshell tests for OHTTP upload assertions: the uploader
+caches the OHTTP configuration for the process lifetime, and
+`Services.fog.testResetFOG()` does not clear it. Start the test server before the
+first OHTTP upload and keep it running until all such assertions are complete.
 
 ## mochitest
 
