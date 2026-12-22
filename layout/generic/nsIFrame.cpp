@@ -690,28 +690,35 @@ void nsIFrame::Init(nsIContent* aContent, nsContainerFrame* aParent,
     PresContext()->ConstructedFrame();
   }
 
-  if (GetParent()) {
-    if (MOZ_UNLIKELY(mContent == PresContext()->Document()->GetRootElement() &&
-                     mContent == GetParent()->GetContent())) {
-      
-      
-      
-      
-      mWritingMode = GetParent()->GetWritingMode();
+  if (auto* parent = GetParent()) {
+    const bool inheritWritingMode = [&] {
+      if (mContent && mContent->IsRootElement() &&
+          mContent == parent->GetContent()) [[unlikely]] {
+        
+        
+        
+        
+        return true;
+      }
+      if (Style()->GetPseudoType() == PseudoStyleType::MozColumnSpanWrapper) {
+        
+        
+        return true;
+      }
+      return false;
+    }();
+
+    if (inheritWritingMode) {
+      mWritingMode = parent->GetWritingMode();
     }
 
     
     
     
-
-    
-    AddStateBits(GetParent()->GetStateBits() &
-                 (NS_FRAME_GENERATED_CONTENT |
-                  NS_FRAME_IS_SVG_TEXT |
-                  NS_FRAME_IN_POPUP |
-                  NS_FRAME_IS_NONDISPLAY));
-    
-
+    constexpr auto kBitsToInherit = NS_FRAME_GENERATED_CONTENT |
+                                    NS_FRAME_IS_SVG_TEXT | NS_FRAME_IN_POPUP |
+                                    NS_FRAME_IS_NONDISPLAY;
+    AddStateBits(parent->GetStateBits() & kBitsToInherit);
     if (HasAnyStateBits(NS_FRAME_IN_POPUP) && TrackingVisibility()) {
       
       IncApproximateVisibleCount();

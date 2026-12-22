@@ -2222,21 +2222,6 @@ void ReflowInput::InitConstraints(
             return alignCBParent;
           }
         }
-        if (cb->Style()->GetPseudoType() ==
-            PseudoStyleType::MozColumnSpanWrapper) {
-          MOZ_ASSERT(mFrame->IsColumnSpan());
-          
-          
-          auto* p = cb->GetParent();
-          while (p) {
-            if (p->Style()->GetPseudoType() !=
-                PseudoStyleType::MozColumnSpanWrapper) {
-              return p;
-            }
-            p = p->GetParent();
-          }
-          MOZ_ASSERT_UNREACHABLE("No parent above :-moz-column-span-wrapper?");
-        }
         return cb;
       }();
 
