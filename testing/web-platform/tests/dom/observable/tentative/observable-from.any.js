@@ -1002,7 +1002,7 @@ promise_test(async t => {
 }, "from(): Aborting async iterable midway through iteration both stops iteration " +
    "and invokes `IteratorRecord#return()");
 
-test(() => {
+test(t => {
   const iterable = {
     [Symbol.iterator]() {
       return {
@@ -1016,6 +1016,11 @@ test(() => {
     },
   };
 
+  let reportedError = null;
+  const onError = e => reportedError = e.error;
+  self.addEventListener("error", onError);
+  t.add_cleanup(() => self.removeEventListener("error", onError));
+
   let thrownError = null;
   const ac = new AbortController();
   Observable.from(iterable).subscribe(v => {
@@ -1028,12 +1033,13 @@ test(() => {
     }
   }, {signal: ac.signal});
 
-  assert_not_equals(thrownError, null, "abort() threw an Error");
-  assert_true(thrownError instanceof TypeError);
-  assert_true(thrownError.message.includes('return()'));
-  assert_true(thrownError.message.includes('Object'));
-}, "from(): Sync iterable: `Iterator#return()` must return an Object, or an " +
-   "error is thrown");
+  assert_equals(thrownError, null, "abort() does not throw");
+  assert_not_equals(reportedError, null, "A TypeError was reported");
+  assert_true(reportedError instanceof TypeError);
+  assert_true(reportedError.message.includes('return()'));
+  assert_true(reportedError.message.includes('Object'));
+}, "from(): Sync iterable: `Iterator#return()` must return an Object, or a " +
+   "TypeError is reported");
 
 
 promise_test(async t => {
@@ -1328,8 +1334,13 @@ promise_test(async t => {
 }, "from(): Async generator finally block run when Observable errors");
 
 
-test(() => {
+
+
+
+
+test(t => {
   const results = [];
+  const thrownError = new Error('return() error');
   const iterable = {
     [Symbol.iterator]() {
       return {
@@ -1340,18 +1351,27 @@ test(() => {
         },
         return() {
           results.push('return() about to throw an error');
-          throw new Error('return() error');
+          throw thrownError;
         },
       };
     }
   };
 
+  const onError = e => {
+    assert_equals(e.error, thrownError, 'Reported error is the thrown object');
+    results.push(`Error reported: ${e.error.message}`);
+  };
+  self.addEventListener('error', onError);
+  t.add_cleanup(() => self.removeEventListener('error', onError));
+
   const ac = new AbortController();
+  ac.signal.addEventListener('abort', () => results.push('abort event fired'));
   const source = Observable.from(iterable);
   source.subscribe(v => {
     if (v === 3) {
       try {
         ac.abort();
+        results.push('No error thrown synchronously');
       } catch (e) {
         results.push(`AbortController#abort() threw an error: ${e.message}`);
       }
@@ -1364,10 +1384,12 @@ test(() => {
     'next() called',
     'next() called',
     'return() about to throw an error',
-    'AbortController#abort() threw an error: return() error',
+    'Error reported: return() error',
+    'abort event fired',
+    'No error thrown synchronously',
   ]);
-}, "from(): Sync iterable: error thrown from IteratorRecord#return() can be " +
-   "synchronously caught");
+}, "from(): Sync iterable: error thrown from IteratorRecord#return() is " +
+   "reported to the global, not thrown synchronously from abort()");
 promise_test(async t => {
   const results = [];
   const iterable = {
