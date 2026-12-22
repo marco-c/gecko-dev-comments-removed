@@ -88,6 +88,14 @@ class nsSliderFrame final : public nsContainerFrame {
                                 nsIFrame* aThumb,
                                 const nsDisplayListSet& aLists);
 
+  
+  bool ShouldDisplayMarks() const;
+
+  
+  
+  void PaintMarks(const nsPoint& aOffset,
+                  mozilla::wr::DisplayListBuilder* aBuilder, gfxContext* aCtx);
+
   void Init(nsIContent* aContent, nsContainerFrame* aParent,
             nsIFrame* aPrevInFlow) override;
 

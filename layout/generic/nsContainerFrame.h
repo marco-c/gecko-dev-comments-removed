@@ -42,6 +42,12 @@ class nsContainerFrame : public nsSplittableFrame {
   NS_DECL_QUERYFRAME
 
   
+
+
+  AutoTArray<mozilla::gfx::DeviceColor, 1> GetSelectionOverlayColors(
+      uint16_t aContentType);
+
+  
   nsContainerFrame* GetContentInsertionFrame() override { return this; }
 
   const nsFrameList& GetChildList(ChildListID aList) const override;

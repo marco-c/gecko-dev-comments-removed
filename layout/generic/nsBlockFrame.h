@@ -216,6 +216,14 @@ class nsBlockFrame : public nsContainerFrame {
 
   
   
+  mozilla::Maybe<nscolor> GetBackplateColorIfNeeded();
+
+  
+  
+  static nsRect GetLineBackplateArea(nsLineBox* aLine);
+
+  
+  
   
   void SetupLineCursorForQuery();
 

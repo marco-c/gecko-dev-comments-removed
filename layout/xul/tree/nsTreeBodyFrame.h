@@ -174,9 +174,12 @@ class nsTreeBodyFrame final : public mozilla::SimpleXULLeafFrame,
     RefPtr<mozilla::dom::Element> mVScrollbarContent;
   };
 
+  
+  bool ShouldDisplayTreeBody() const;
+
   ImgDrawResult PaintTreeBody(gfxContext& aRenderingContext,
                               const nsRect& aDirtyRect, nsPoint aPt,
-                              nsDisplayListBuilder* aBuilder);
+                              bool aHighQualityScaling);
 
   
   mozilla::dom::XULTreeElement* GetBaseElement();
@@ -203,7 +206,7 @@ class nsTreeBodyFrame final : public mozilla::SimpleXULLeafFrame,
                          nsPresContext* aPresContext,
                          gfxContext& aRenderingContext,
                          const nsRect& aDirtyRect, nsPoint aPt,
-                         nsDisplayListBuilder* aBuilder);
+                         bool aHighQualityScaling);
 
   
   ImgDrawResult PaintSeparator(int32_t aRowIndex, const nsRect& aSeparatorRect,
@@ -216,7 +219,7 @@ class nsTreeBodyFrame final : public mozilla::SimpleXULLeafFrame,
                           const nsRect& aCellRect, nsPresContext* aPresContext,
                           gfxContext& aRenderingContext,
                           const nsRect& aDirtyRect, nscoord& aCurrX,
-                          nsPoint aPt, nsDisplayListBuilder* aBuilder);
+                          nsPoint aPt, bool aHighQualityScaling);
 
   
   
@@ -233,7 +236,7 @@ class nsTreeBodyFrame final : public mozilla::SimpleXULLeafFrame,
                            nsPresContext* aPresContext,
                            gfxContext& aRenderingContext,
                            const nsRect& aDirtyRect, nscoord& aRemainingWidth,
-                           nscoord& aCurrX, nsDisplayListBuilder* aBuilder);
+                           nscoord& aCurrX, bool aHighQualityScaling);
 
   
   ImgDrawResult PaintText(int32_t aRowIndex, nsTreeColumn* aColumn,
@@ -316,9 +319,6 @@ class nsTreeBodyFrame final : public mozilla::SimpleXULLeafFrame,
 
   
   void CalcInnerBox();
-
-  
-  nscoord CalcHorzWidth(const ScrollParts& aParts);
 
   
   
@@ -418,12 +418,6 @@ class nsTreeBodyFrame final : public mozilla::SimpleXULLeafFrame,
 
   void PostScrollEvent();
   MOZ_CAN_RUN_SCRIPT void FireScrollEvent();
-
-  
-
-
-
-  void DetachImageListeners();
 
 #ifdef ACCESSIBILITY
   
