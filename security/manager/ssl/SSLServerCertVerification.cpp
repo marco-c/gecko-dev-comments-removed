@@ -348,45 +348,12 @@ static nsresult OverrideAllowedForHost(
 }
 
 
-
-
-
-
-
-
-
-
-
-
-static SECStatus BlockServerCertChangeForSpdy(
+static SECStatus BlockServerCertChangeOnRenegotiation(
     NSSSocketControl* socketControl, const nsTArray<uint8_t>& serverCertDER) {
   if (!socketControl->IsHandshakeCompleted()) {
     
     
     return SECSuccess;
-  }
-
-  
-  nsCOMPtr<nsITransportSecurityInfo> securityInfo;
-  nsresult rv = socketControl->GetSecurityInfo(getter_AddRefs(securityInfo));
-  MOZ_ASSERT(NS_SUCCEEDED(rv), "GetSecurityInfo() failed during renegotiation");
-  if (NS_FAILED(rv) || !securityInfo) {
-    PR_SetError(SEC_ERROR_LIBRARY_FAILURE, 0);
-    return SECFailure;
-  }
-  nsAutoCString negotiatedNPN;
-  rv = securityInfo->GetNegotiatedNPN(negotiatedNPN);
-  MOZ_ASSERT(NS_SUCCEEDED(rv),
-             "GetNegotiatedNPN() failed during renegotiation");
-
-  if (NS_SUCCEEDED(rv) && !StringBeginsWith(negotiatedNPN, "spdy/"_ns)) {
-    return SECSuccess;
-  }
-  
-  if (NS_FAILED(rv)) {
-    MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
-            ("BlockServerCertChangeForSpdy failed GetNegotiatedNPN() call."
-             " Assuming spdy."));
   }
 
   
@@ -406,7 +373,7 @@ static SECStatus BlockServerCertChangeForSpdy(
 
   
   MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
-          ("SPDY refused to allow new cert during renegotiation"));
+          ("refused to allow new cert during renegotiation"));
   PR_SetError(SSL_ERROR_RENEGOTIATION_NOT_ALLOWED, 0);
   return SECFailure;
 }
@@ -1098,7 +1065,7 @@ SECStatus AuthCertificateHook(void* arg, PRFileDesc* fd, PRBool checkSig,
   nsTArray<nsTArray<uint8_t>> peerCertsBytes =
       CreateCertBytesArray(peerCertChain);
 
-  if (BlockServerCertChangeForSpdy(socketInfo, peerCertsBytes[0]) !=
+  if (BlockServerCertChangeOnRenegotiation(socketInfo, peerCertsBytes[0]) !=
       SECSuccess) {
     return SECFailure;
   }
