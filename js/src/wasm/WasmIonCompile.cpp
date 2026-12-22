@@ -8124,8 +8124,7 @@ bool FunctionCompiler::emitI64AddSub128(bool isAdd) {
   MDefinition* storeSequence[4] = {xLo, xHi, yLo, yHi};
   for (int i = 0; i < 4; i++) {
     auto* store = MWasmStoreInstanceScratch2xI32::New(
-        alloc(),
-        i * 8, storeSequence[i], instancePointer_);
+        alloc(), storeSequence[i], instancePointer_, i * 8);
     if (!store) {
       return false;
     }
@@ -8138,15 +8137,15 @@ bool FunctionCompiler::emitI64AddSub128(bool isAdd) {
     return false;
   }
 
-  zLo = MWasmLoadInstanceScratch2xI32::New(alloc(), 0,
-                                           instancePointer_);
+  zLo = MWasmLoadInstanceScratch2xI32::New(alloc(), instancePointer_,
+                                           0);
   if (!zLo) {
     return false;
   }
   curBlock_->add(zLo);
 
-  zHi = MWasmLoadInstanceScratch2xI32::New(alloc(), 8,
-                                           instancePointer_);
+  zHi = MWasmLoadInstanceScratch2xI32::New(alloc(), instancePointer_,
+                                           8);
   if (!zHi) {
     return false;
   }
@@ -8202,17 +8201,15 @@ bool FunctionCompiler::emitI64MulWide(bool isSigned) {
   
   
   
-  auto* store = MWasmStoreInstanceScratch2xI32::New(alloc(),
-                                                    0, x,
-                                                    instancePointer_);
+  auto* store = MWasmStoreInstanceScratch2xI32::New(
+      alloc(), x, instancePointer_, 0);
   if (!store) {
     return false;
   }
   curBlock_->add(store);
 
-  store = MWasmStoreInstanceScratch2xI32::New(alloc(),
-                                              8, y,
-                                              instancePointer_);
+  store = MWasmStoreInstanceScratch2xI32::New(alloc(), y, instancePointer_,
+                                              8);
   if (!store) {
     return false;
   }
@@ -8224,15 +8221,15 @@ bool FunctionCompiler::emitI64MulWide(bool isSigned) {
     return false;
   }
 
-  zLo = MWasmLoadInstanceScratch2xI32::New(alloc(), 0,
-                                           instancePointer_);
+  zLo = MWasmLoadInstanceScratch2xI32::New(alloc(), instancePointer_,
+                                           0);
   if (!zLo) {
     return false;
   }
   curBlock_->add(zLo);
 
-  zHi = MWasmLoadInstanceScratch2xI32::New(alloc(), 8,
-                                           instancePointer_);
+  zHi = MWasmLoadInstanceScratch2xI32::New(alloc(), instancePointer_,
+                                           8);
   if (!zHi) {
     return false;
   }
