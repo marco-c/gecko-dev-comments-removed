@@ -2645,6 +2645,10 @@ pref("browser.smartwindow.llmTelemetry.rateLimitBackoffMs", 60000);
 pref("browser.smartwindow.llmTelemetry.rateLimitCooldownUntil", 0);
 
 
+
+pref("browser.smartwindow.conversationStarters.blockedUntil", 0);
+
+
 pref("browser.smartwindow.agentUI.logLevel", "Error");
 pref("browser.smartwindow.aiTabHistory.logLevel", "Error");
 pref("browser.smartwindow.aiTabStore.logLevel", "Error");
