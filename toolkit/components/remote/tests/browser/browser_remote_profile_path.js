@@ -22,20 +22,10 @@ async function createSymlinkToProfile() {
 
 
 
-
 async function assertIsOwnProfile(aPath) {
   let remoteService = Cc["@mozilla.org/remote;1"].getService(
     Ci.nsIRemoteService
   );
-  if (AppConstants.platform == "linux") {
-    Assert.throws(
-      () => remoteService.sendCommandLine(aPath, [], false),
-      e => e.result == Cr.NS_ERROR_INVALID_ARG,
-      `${aPath} should be identified as the current profile`
-    );
-    return;
-  }
-
   let newTabOpened = BrowserTestUtils.waitForNewTab(
     gBrowser,
     "https://example.org/",

@@ -2,7 +2,6 @@
 
 
 
-
 add_task(async function test() {
   let remoteService = Cc["@mozilla.org/remote;1"].getService(
     Ci.nsIRemoteService

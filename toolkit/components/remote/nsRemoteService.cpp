@@ -275,7 +275,7 @@ nsRemoteService::SendCommandLine(const nsACString& aProfile,
   nsAutoCString profileId(aProfile);
   CanonicalizeProfilePath(profileId);
 
-#ifdef MOZ_WIDGET_GTK
+#if defined(MOZ_WIDGET_GTK) && !defined(MOZ_ENABLE_DBUS)
   
   
   if (profileId.Equals(mProfileId)) {
