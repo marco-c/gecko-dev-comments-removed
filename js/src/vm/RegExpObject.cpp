@@ -758,10 +758,9 @@ bool RegExpShared::quickCheckRejects(const JS::Latin1Char* chars, size_t length,
 RegExpRunStatus RegExpShared::execute(JSContext* cx,
                                       MutableHandleRegExpShared re,
                                       Handle<JSLinearString*> input,
-                                      size_t start, VectorMatchPairs* matches) {
+                                      size_t start, bool useGlobalModeCache,
+                                      VectorMatchPairs* matches) {
   MOZ_ASSERT(matches);
-
-  
 
   
   if (!compileIfNecessary(cx, re, input, RegExpShared::CodeKind::Any)) {
@@ -776,6 +775,17 @@ RegExpRunStatus RegExpShared::execute(JSContext* cx,
     }
   }
 
+#ifdef NIGHTLY_BUILD
+  auto& cache = cx->regExpGlobalCacheData.ref();
+  MOZ_RELEASE_ASSERT(!useGlobalModeCache || cache.inUse);
+  bool cacheRequested = useGlobalModeCache && re->global();
+  bool useCache = cacheRequested && re->kind() != RegExpShared::Kind::Atom &&
+                  re->pairCount() * 2 <= size_t(GlobalModeCachePairCount);
+  MOZ_ASSERT_IF(cacheRequested, !re->unicode() && !re->unicodeSets());
+#else
+  constexpr bool useCache = false;
+#endif
+
   
 
 
@@ -785,7 +795,29 @@ RegExpRunStatus RegExpShared::execute(JSContext* cx,
     return RegExpRunStatus::Error();
   }
 
-  if (re->kind() == RegExpShared::Kind::Atom) {
+#ifdef NIGHTLY_BUILD
+  if (cacheRequested) {
+    if (cache.currentMatch < cache.successfulMatches) {
+      if (size_t(cache.pairsPerMatch) == re->pairCount()) {
+        PodCopy(matches->pairs_, &cache.matches[cache.currentMatch],
+                cache.pairsPerMatch);
+        cache.currentMatch += cache.pairsPerMatch;
+        return RegExpRunStatus::Success();
+      }
+      
+      
+      
+      
+      
+      cache.currentMatch = cache.successfulMatches;
+      cache.reachedEnd = 0;
+    } else if (cache.reachedEnd) {
+      return RegExpRunStatus::NotFound();
+    }
+  }
+#endif
+
+  if (re->kind() == RegExpShared::Kind::Atom && !useCache) {
     return RegExpShared::executeAtom(re, input, start, matches);
   }
 
@@ -794,8 +826,17 @@ RegExpRunStatus RegExpShared::execute(JSContext* cx,
 
   uint32_t interruptRetries = 0;
   const uint32_t maxInterruptRetries = 4;
+  MatchPairs* matchesArg = matches;
+#ifdef NIGHTLY_BUILD
+  MatchPairs cacheMatches(cache.matches, GlobalModeCachePairCount);
+  if (useCache) {
+    MOZ_ASSERT(re->pairCount() <= GlobalModeCachePairCount);
+    matchesArg = &cacheMatches;
+  }
+#endif
   do {
-    RegExpRunStatus result = irregexp::Execute(cx, re, input, start, matches);
+    RegExpRunStatus result =
+        irregexp::Execute(cx, re, input, start, matchesArg);
 #ifdef DEBUG
     
     if (js::irregexp::IsolateShouldSimulateInterrupt(cx->isolate)) {
@@ -856,6 +897,21 @@ RegExpRunStatus RegExpShared::execute(JSContext* cx,
 
     MOZ_ASSERT(result.isSuccess() || result.isNotFound());
 
+#ifdef NIGHTLY_BUILD
+    if (useCache && result.isSuccess()) {
+      cache.pairsPerMatch = static_cast<int32_t>(re->pairCount());
+      cache.successfulMatches = result.numMatches() * cache.pairsPerMatch;
+      MOZ_RELEASE_ASSERT(size_t(cache.successfulMatches) <=
+                         cacheMatches.pairCount());
+      cache.reachedEnd = cache.successfulMatches + cache.pairsPerMatch <=
+                         GlobalModeCachePairCount;
+
+      PodCopy(matches->pairs_, cache.matches, cache.pairsPerMatch);
+      cache.currentMatch = cache.pairsPerMatch;
+
+      return RegExpRunStatus::Success();
+    }
+#endif
     return result;
   } while (true);
 

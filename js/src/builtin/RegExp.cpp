@@ -346,14 +346,12 @@ static bool ShouldUpdateRegExpStatics(JSContext* cx,
 
 
 
-static RegExpRunStatus ExecuteRegExpImpl(JSContext* cx, RegExpStatics* res,
-                                         MutableHandleRegExpShared re,
-                                         Handle<JSLinearString*> input,
-                                         size_t searchIndex,
-                                         VectorMatchPairs* matches,
-                                         Handle<RegExpObject*> regexp) {
-  RegExpRunStatus status =
-      RegExpShared::execute(cx, re, input, searchIndex, matches);
+static RegExpRunStatus ExecuteRegExpImpl(
+    JSContext* cx, RegExpStatics* res, MutableHandleRegExpShared re,
+    Handle<JSLinearString*> input, size_t searchIndex, bool useGlobalModeCache,
+    VectorMatchPairs* matches, Handle<RegExpObject*> regexp) {
+  RegExpRunStatus status = RegExpShared::execute(cx, re, input, searchIndex,
+                                                 useGlobalModeCache, matches);
 
   
   if (status.isSuccess() && res) {
@@ -382,8 +380,8 @@ bool js::ExecuteRegExpLegacy(JSContext* cx, RegExpStatics* res,
 
   VectorMatchPairs matches;
 
-  RegExpRunStatus status =
-      ExecuteRegExpImpl(cx, res, &shared, input, *lastIndex, &matches, reobj);
+  RegExpRunStatus status = ExecuteRegExpImpl(
+      cx, res, &shared, input, *lastIndex, false, &matches, reobj);
   if (status.isError()) {
     return false;
   }
@@ -1570,7 +1568,8 @@ const JSFunctionSpec js::regexp_static_methods[] = {
 
 static RegExpRunStatus ExecuteRegExp(JSContext* cx, HandleObject regexp,
                                      HandleString string, int32_t lastIndex,
-                                     VectorMatchPairs* matches) {
+                                     VectorMatchPairs* matches,
+                                     bool useGlobalModeCache = false) {
   
 
 
@@ -1601,8 +1600,8 @@ static RegExpRunStatus ExecuteRegExp(JSContext* cx, HandleObject regexp,
   
 
   
-  RegExpRunStatus status =
-      ExecuteRegExpImpl(cx, res, &re, input, lastIndex, matches, reobj);
+  RegExpRunStatus status = ExecuteRegExpImpl(
+      cx, res, &re, input, lastIndex, useGlobalModeCache, matches, reobj);
 
   
   return status;
@@ -1687,7 +1686,7 @@ bool js::RegExpMatcherRaw(JSContext* cx, HandleObject regexp,
 
 static bool RegExpSearcherImpl(JSContext* cx, HandleObject regexp,
                                HandleString string, int32_t lastIndex,
-                               int32_t* result) {
+                               bool useGlobalModeCache, int32_t* result) {
   
   VectorMatchPairs matches;
 
@@ -1698,8 +1697,8 @@ static bool RegExpSearcherImpl(JSContext* cx, HandleObject regexp,
 #endif
 
   
-  RegExpRunStatus status =
-      ExecuteRegExp(cx, regexp, string, lastIndex, &matches);
+  RegExpRunStatus status = ExecuteRegExp(cx, regexp, string, lastIndex,
+                                         &matches, useGlobalModeCache);
   if (status.isError()) {
     return false;
   }
@@ -1734,7 +1733,7 @@ bool js::RegExpSearcher(JSContext* cx, unsigned argc, Value* vp) {
 
   
   int32_t result = 0;
-  if (!RegExpSearcherImpl(cx, regexp, string, lastIndex, &result)) {
+  if (!RegExpSearcherImpl(cx, regexp, string, lastIndex, false, &result)) {
     return false;
   }
 
@@ -1755,7 +1754,7 @@ bool js::RegExpSearcherRaw(JSContext* cx, HandleObject regexp,
 
   MOZ_ASSERT(lastIndex >= 0 && size_t(lastIndex) <= input->length());
 
-  return RegExpSearcherImpl(cx, regexp, input, lastIndex, result);
+  return RegExpSearcherImpl(cx, regexp, input, lastIndex, false, result);
 }
 
 bool js::RegExpSearcherLastLimit(JSContext* cx, unsigned argc, Value* vp) {
