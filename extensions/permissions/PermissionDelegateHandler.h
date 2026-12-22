@@ -95,6 +95,7 @@ class PermissionDelegateHandler final : public nsIPermissionDelegateHandler {
   enum PermissionDelegatePolicy {
     
 
+
     eDelegateUseTopOrigin,
 
     

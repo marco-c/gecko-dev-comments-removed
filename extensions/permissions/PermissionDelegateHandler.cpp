@@ -178,6 +178,15 @@ static bool IsCrossOriginContentToTop(Document* aDocument) {
   return !aDocument->NodePrincipal()->Subsumes(topLevelPrincipal);
 }
 
+
+
+
+static bool IsOpaqueOriginDeniedTopDelegation(const DelegateInfo* aInfo,
+                                              nsIPrincipal* aPrincipal) {
+  return aInfo->mPolicy == DelegatePolicy::eDelegateUseTopOrigin &&
+         aPrincipal->GetIsNullPrincipal();
+}
+
 bool PermissionDelegateHandler::HasPermissionsPolicyAllowed(
     const DelegateInfo* info) const {
   if (info->mPolicy != DelegatePolicy::eDelegateUsePermissionsPolicy ||
@@ -210,6 +219,10 @@ bool PermissionDelegateHandler::HasPermissionDelegated(
     return false;
   }
 
+  if (IsOpaqueOriginDeniedTopDelegation(info, mPrincipal)) {
+    return false;
+  }
+
   return true;
 }
 
@@ -239,6 +252,11 @@ nsresult PermissionDelegateHandler::GetPermission(const nsACString& aType,
   if (info->mPolicy == DelegatePolicy::ePersistDeniedCrossOrigin &&
       !mDocument->IsTopLevelContentDocument() &&
       IsCrossOriginContentToTop(mDocument)) {
+    *aPermission = nsIPermissionManager::DENY_ACTION;
+    return NS_OK;
+  }
+
+  if (IsOpaqueOriginDeniedTopDelegation(info, mPrincipal)) {
     *aPermission = nsIPermissionManager::DENY_ACTION;
     return NS_OK;
   }
