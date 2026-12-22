@@ -325,7 +325,7 @@ class HTMLMediaElement : public nsGenericHTMLElement,
   
   void PrincipalChanged(MediaStreamTrack* aTrack) override;
 
-  void UpdateSrcStreamVideoPrincipal(const PrincipalHandle& aPrincipalHandle);
+  void UpdateSrcStreamVideoPrincipal();
 
   
   

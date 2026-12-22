@@ -47,6 +47,9 @@ class VideoFrameContainer {
   PrincipalHandle GetLastPrincipalHandleLocked() MOZ_REQUIRES(mMutex);
   
   
+  PrincipalHandle GetSettledPrincipalHandle();
+  
+  
   struct PendingPrincipalHandle {
     PrincipalHandle mPrincipalHandle;
     ImageContainer::ProducerID mProducerID;

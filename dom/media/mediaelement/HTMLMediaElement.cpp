@@ -7379,30 +7379,27 @@ void HTMLMediaElement::PrincipalChanged(MediaStreamTrack* aTrack) {
        fmt::ptr(this), fmt::ptr(aTrack->GetPrincipal()),
        fmt::ptr(mSrcStreamVideoPrincipal.get())));
 
-  if (mVideoFrameContainer) {
-    UpdateSrcStreamVideoPrincipal(
-        mVideoFrameContainer->GetLastPrincipalHandle());
-  }
+  UpdateSrcStreamVideoPrincipal();
 }
 
-void HTMLMediaElement::UpdateSrcStreamVideoPrincipal(
-    const PrincipalHandle& aPrincipalHandle) {
-  nsTArray<RefPtr<VideoStreamTrack>> videoTracks;
-  mSrcStream->GetVideoTracks(videoTracks);
+void HTMLMediaElement::UpdateSrcStreamVideoPrincipal() {
+  if (!mSelectedVideoStreamTrack || !mVideoFrameContainer) {
+    return;
+  }
 
-  for (const RefPtr<VideoStreamTrack>& track : videoTracks) {
-    if (PrincipalHandleMatches(aPrincipalHandle, track->GetPrincipal()) &&
-        !track->Ended()) {
-      
-      
-      
-      LOG(LogLevel::Debug, ("HTMLMediaElement {} VideoFrameContainer's "
-                            "PrincipalHandle matches track {}. That's all we "
-                            "need.",
-                            fmt::ptr(this), fmt::ptr(track.get())));
-      mSrcStreamVideoPrincipal = track->GetPrincipal();
-      break;
-    }
+  
+  
+  
+  
+  
+  if (PrincipalHandleMatches(mVideoFrameContainer->GetSettledPrincipalHandle(),
+                             mSelectedVideoStreamTrack->GetPrincipal())) {
+    LOG(LogLevel::Debug,
+        ("HTMLMediaElement {} VideoFrameContainer's "
+         "PrincipalHandle matches the selected track {}. "
+         "That's all we need.",
+         fmt::ptr(this), fmt::ptr(mSelectedVideoStreamTrack.get())));
+    mSrcStreamVideoPrincipal = mSelectedVideoStreamTrack->GetPrincipal();
   }
 }
 
@@ -7419,7 +7416,7 @@ void HTMLMediaElement::PrincipalHandleChangedForVideoFrameContainer(
                         "VideoFrameContainer.",
                         fmt::ptr(this)));
 
-  UpdateSrcStreamVideoPrincipal(aNewPrincipalHandle);
+  UpdateSrcStreamVideoPrincipal();
 }
 
 already_AddRefed<nsMediaEventRunner> HTMLMediaElement::GetEventRunner(
