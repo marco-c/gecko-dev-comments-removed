@@ -722,11 +722,19 @@ ShadowRoot::SlotInsertionPoint ShadowRoot::SlotInsertionPointFor(
   
   
   if (SlotAssignment() == SlotAssignmentMode::Manual) {
-    const nsTArray<nsINode*>& manuallyAssignedNodes =
-        slot->ManuallyAssignedNodes();
-    auto index = manuallyAssignedNodes.IndexOf(&aContent);
-    if (index != manuallyAssignedNodes.NoIndex) {
-      return {slot, Some(index)};
+    
+    
+    
+    
+    size_t index = 0;
+    for (nsINode* node : slot->ManuallyAssignedNodes()) {
+      if (node == &aContent) {
+        return {slot, Some(index)};
+      }
+      MOZ_ASSERT(node->IsContent());
+      if (node->AsContent()->GetAssignedSlot() == slot) {
+        ++index;
+      }
     }
     return {slot, Nothing()};
   }
