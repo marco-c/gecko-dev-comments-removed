@@ -97,7 +97,7 @@ add_task(async function test_top_level_document_gets_first_party_flags() {
   BrowserTestUtils.removeTab(tab);
 });
 
-add_task(async function test_same_site_subresource_gets_first_party_flags() {
+add_task(async function test_same_site_subresource_is_not_classified() {
   let { client, records } = await setupTrackersEngine();
   await syncAndWaitForLists(client, records);
 
@@ -112,9 +112,10 @@ add_task(async function test_same_site_subresource_gets_first_party_flags() {
   ok(loaded, "Same-site image from a listed host loads");
 
   let classification = await classified;
-  ok(
-    classification.firstParty & Ci.nsIClassifiedChannel.CLASSIFIED_TRACKING,
-    "Same-site image channel carries the first-party tracking flag"
+  is(
+    classification.firstParty,
+    0,
+    "Same-site image channel carries no first-party flags"
   );
   is(
     classification.thirdParty,
