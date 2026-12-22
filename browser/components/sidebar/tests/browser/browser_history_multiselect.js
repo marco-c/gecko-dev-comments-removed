@@ -437,6 +437,11 @@ add_task(async function test_selection_cleared_on_history_remove() {
   const firstRow = firstList.rowEls[0];
   const { url } = firstRow;
 
+  
+  
+  const visited = PlacesTestUtils.waitForNotification("page-visited", events =>
+    events.some(event => event.url == url)
+  );
   info("Click the first row to select it.");
   await clickOnRow(firstRow);
   await BrowserTestUtils.waitForMutationCondition(
@@ -449,6 +454,7 @@ add_task(async function test_selection_cleared_on_history_remove() {
     1,
     "One item is selected before removal."
   );
+  await visited;
 
   info("Remove the selected page from history.");
   await PlacesUtils.history.remove(url);
@@ -458,7 +464,6 @@ add_task(async function test_selection_cleared_on_history_remove() {
     "Selection is cleared after the page is removed from history."
   );
 
-  
   
   
   await PlacesTestUtils.promiseAsyncUpdates();
@@ -505,7 +510,6 @@ add_task(async function test_open_all_in_tabs() {
     "All of today's visits were opened and loaded in new tabs."
   );
 
-  
   
   
   
