@@ -1828,12 +1828,6 @@ void TrackBuffersManager::OnAudioDemuxCompleted(
     const RefPtr<MediaTrackDemuxer::SamplesHolder>& aSamples) {
   mTaskQueueCapability->AssertOnCurrentThread();
   MSE_DEBUG("{} audio samples demuxed", aSamples->GetSamples().Length());
-  
-  
-  
-  for (const auto& sample : aSamples->GetSamples()) {
-    sample->mOriginalPresentationWindow = Nothing();
-  }
   mAudioTracks.mDemuxRequest.Complete();
   mAudioTracks.mQueuedSamples.AppendElements(aSamples->GetSamples());
   CompleteCodedFrameProcessing();
@@ -1966,15 +1960,24 @@ void TrackBuffersManager::CheckSequenceDiscontinuity(
   }
 }
 
+
+
+static TimeInterval CodedFrameInterval(const MediaRawData* aSample) {
+  TimeInterval interval(aSample->mTime, aSample->GetEndTime());
+  if (const auto& window = aSample->mOriginalPresentationWindow) {
+    interval.mStart = std::min(interval.mStart, window->mStart);
+    interval.mEnd = std::min(interval.mEnd, window->mEnd);
+  }
+  return interval;
+}
+
 TimeInterval TrackBuffersManager::PresentationInterval(
     const TrackBuffer& aSamples) const {
-  TimeInterval presentationInterval =
-      TimeInterval(aSamples[0]->mTime, aSamples[0]->GetEndTime());
+  TimeInterval presentationInterval = CodedFrameInterval(aSamples[0]);
 
   for (uint32_t i = 1; i < aSamples.Length(); i++) {
-    const auto& sample = aSamples[i];
-    presentationInterval = presentationInterval.Span(
-        TimeInterval(sample->mTime, sample->GetEndTime()));
+    presentationInterval =
+        presentationInterval.Span(CodedFrameInterval(aSamples[i]));
   }
   return presentationInterval;
 }
@@ -1993,7 +1996,7 @@ void TrackBuffersManager::ProcessFrames(TrackBuffer& aSamples,
   
   TimeUnit presentationTimestamp = mSourceBufferAttributes->mGenerateTimestamps
                                        ? TimeUnit::Zero()
-                                       : aSamples[0]->mTime;
+                                       : CodedFrameInterval(aSamples[0]).mStart;
 
   
   
@@ -2058,6 +2061,20 @@ void TrackBuffersManager::ProcessFrames(TrackBuffer& aSamples,
     if (sampleEndTime > aTrackData.mLastParsedEndTime) {
       aTrackData.mLastParsedEndTime = sampleEndTime;
     }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    const TimeInterval codedFrameInterval = CodedFrameInterval(sample);
+    const TimeUnit leadingTrim = sample->mTime - codedFrameInterval.mStart;
+    sample->mOriginalPresentationWindow.reset();
+    sample->mTime = codedFrameInterval.mStart;
+    sample->mDuration = codedFrameInterval.Length();
 
     
     
@@ -2227,14 +2244,20 @@ void TrackBuffersManager::ProcessFrames(TrackBuffer& aSamples,
     
     
     
-    if (!mAppendWindow.ContainsStrict(frameStartAndEnd)) {
+    if (leadingTrim.IsPositive() ||
+        !mAppendWindow.ContainsStrict(frameStartAndEnd)) {
       
       
       
       TimeInterval appendWindow(
           TimeUnit::FromSecondsWithBaseOf(mAppendWindow.mStart, sampleTime),
           TimeUnit::FromSecondsWithBaseOf(mAppendWindow.mEnd, sampleTime));
-      if (appendWindow.IntersectsStrict(sampleInterval)) {
+      if (leadingTrim.IsPositive()) {
+        appendWindow.mStart =
+            std::max(appendWindow.mStart, sampleInterval.mStart + leadingTrim);
+      }
+      if (appendWindow.mStart < appendWindow.mEnd &&
+          appendWindow.IntersectsStrict(sampleInterval)) {
         
         
         
