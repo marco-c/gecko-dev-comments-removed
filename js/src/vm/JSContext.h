@@ -39,6 +39,7 @@
 #include "util/StructuredSpewer.h"
 #include "vm/Activation.h"  
 #include "vm/MallocProvider.h"
+#include "vm/MatchPairs.h"
 #include "vm/Runtime.h"
 #include "wasm/WasmContext.h"
 
@@ -473,8 +474,8 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
 
  public:
   void zoneNeedsMarkingBarrierChanged(JS::Zone* zone);
-  const uint32_t* addressOfZoneNeedsMarkingBarrier() const {
-    return &zoneNeedsMarkingBarrier_.refNoCheck();
+  static size_t offsetOfZoneNeedsMarkingBarrier() {
+    return offsetof(JSContext, zoneNeedsMarkingBarrier_);
   }
 
   
@@ -539,6 +540,48 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
 
   
   js::ContextData<js::irregexp::Isolate*> isolate;
+
+#ifdef NIGHTLY_BUILD
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  struct RegExpGlobalCacheData {
+    bool inUse = false;
+    js::MatchPair matches[js::GlobalModeCachePairCount];
+    int32_t successfulMatches = 0;
+    int32_t currentMatch = 0;
+    int32_t pairsPerMatch = 0;
+    int32_t reachedEnd = 0;
+  };
+  js::ContextData<RegExpGlobalCacheData> regExpGlobalCacheData;
+
+#endif
 
   
 
@@ -1092,19 +1135,15 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
   void clearPendingInterrupt(js::InterruptReason reason);
 
  public:
-  void* addressOfInterruptBits() { return &interruptBits_; }
-  void* addressOfJitStackLimit() { return &jitStackLimit; }
-  void* addressOfJitStackLimitNoInterrupt() {
-    return &jitStackLimitNoInterrupt;
+  static size_t offsetOfInterruptBits() {
+    return offsetof(JSContext, interruptBits_);
   }
-
-#ifdef DEBUG
-  const void* addressOfZone() const { return &zone_; }
-#endif
-
-  const void* addressOfRealm() const { return &realm_; }
-
-  const void* addressOfJitActivation() const { return &jitActivation; }
+  static size_t offsetOfJitStackLimit() {
+    return offsetof(JSContext, jitStackLimit);
+  }
+  static size_t offsetOfJitStackLimitNoInterrupt() {
+    return offsetof(JSContext, jitStackLimitNoInterrupt);
+  }
 
   
   
