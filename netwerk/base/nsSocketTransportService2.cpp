@@ -783,7 +783,11 @@ static uint32_t GetThreadStackSize() {
   static_assert(kWindowsThreadStackSize > nsIThreadManager::DEFAULT_STACK_SIZE);
   return kWindowsThreadStackSize;
 #else
-  return nsIThreadManager::DEFAULT_STACK_SIZE;
+  
+  
+  
+  const uint32_t kThreadStackSize = 1024 * 1024;
+  return nsIThreadManager::DEFAULT_STACK_SIZE == 0 ? 0 : kThreadStackSize;
 #endif
 }
 
