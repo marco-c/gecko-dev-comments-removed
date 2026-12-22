@@ -6299,6 +6299,11 @@ void nsCocoaWindow::Show(bool aState) {
       
       
       NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
+      if (static_cast<nsCocoaWindow*>(GetTopLevelWidget())
+              ->FloatsOverFullscreenApplications() &&
+          !ShouldShowAsNSPopover()) {
+        mWindow.styleMask |= NSWindowStyleMaskNonactivatingPanel;
+      }
       mWindow.contentView.needsDisplay = YES;
       if (!nativeParentWindow || mPopupLevel != PopupLevel::Parent) {
         [mWindow orderFront:nil];
