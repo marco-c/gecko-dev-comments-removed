@@ -168,9 +168,7 @@ static bool SendCacheDomainRequestToAllContentProcesses(
 
 
 static bool MustBeGenericAccessible(nsIContent* aContent) {
-  if (aContent->IsInNativeAnonymousSubtree() || aContent->IsSVGElement()) {
-    
-    
+  if (aContent->IsInNativeAnonymousSubtree()) {
     
     
     
@@ -179,6 +177,12 @@ static bool MustBeGenericAccessible(nsIContent* aContent) {
   }
   nsIFrame* frame = aContent->GetPrimaryFrame();
   MOZ_ASSERT(frame);
+  if (aContent->IsSVGElement()) {
+    
+    
+    
+    return aContent->HasChildren() && frame->IsTransformed();
+  }
   
   
   
@@ -633,10 +637,14 @@ void nsAccessibilityService::NotifyOfComputedStyleChange(
     
     if (const nsIFrame* frame = aContent->GetPrimaryFrame()) {
       const auto& disp = *frame->StyleDisplay();
+      
+      
+      
       if (disp.HasTransform(frame) ||
-          disp.mPosition == StylePositionProperty::Fixed ||
-          disp.mPosition == StylePositionProperty::Sticky ||
-          disp.IsScrollableOverflow()) {
+          (!aContent->IsSVGElement() &&
+           (disp.mPosition == StylePositionProperty::Fixed ||
+            disp.mPosition == StylePositionProperty::Sticky ||
+            disp.IsScrollableOverflow()))) {
         document->ContentInserted(aContent, aContent->GetNextSibling());
       }
     }
