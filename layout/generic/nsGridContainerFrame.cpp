@@ -274,8 +274,8 @@ struct MeasuringReflowResult {
   
   
   struct Baselines {
-    nsGridContainerFrame::PerBaseline<Maybe<nscoord>> mBlock;
-    nsGridContainerFrame::PerBaseline<Maybe<nscoord>> mInline;
+    PerBaseline<Maybe<nscoord>> mBlock;
+    PerBaseline<Maybe<nscoord>> mInline;
   };
   Maybe<Baselines> mBaselines;
 };
