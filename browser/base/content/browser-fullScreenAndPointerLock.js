@@ -1202,9 +1202,8 @@ var FullScreen = {
     
     let focused = document.commandDispatcher.focusedElement;
     if (
-      focused &&
-      focused.ownerDocument == document &&
-      focused.localName == "input" &&
+      focused?.localName == "input" &&
+      gNavToolbox.contains(focused) &&
       !BrowserHandler.kiosk
     ) {
       

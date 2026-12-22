@@ -63,6 +63,29 @@ add_task(async function test_searchbar_focused() {
   await toggleFullscreen();
 });
 
+add_task(async function test_findbar_keeps_focus() {
+  let findbar = await gBrowser.getFindBar();
+  findbar.open();
+  findbar._findField.focus();
+  is(
+    document.commandDispatcher.focusedElement,
+    findbar._findField,
+    "findbar is focused"
+  );
+
+  await enterFullscreenAndWaitForHiddenToolbox();
+
+  ok(FullScreen.navToolboxHidden, "Nav toolbox is collapsed");
+  is(
+    document.commandDispatcher.focusedElement,
+    findbar._findField,
+    "findbar keeps focus"
+  );
+
+  await toggleFullscreen();
+  findbar.close(true);
+});
+
 add_task(async function test_urlbar_keeps_focus_without_autohide() {
   await SpecialPowers.pushPrefEnv({
     set: [["browser.fullscreen.autohide", false]],
