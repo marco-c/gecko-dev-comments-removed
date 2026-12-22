@@ -63,7 +63,7 @@ VideoFrameSurface<LIBAV_VER>::VideoFrameSurface(DMABufSurface* aSurface,
 VideoFrameSurface<LIBAV_VER>::~VideoFrameSurface() {
   DMABUF_LOG("~VideoFrameSurface: deleting dmabuf surface UID {}",
              mSurface->GetUID());
-  mSurface->GlobalRefCountDelete();
+  mSurface->GlobalRefCountDestroy();
   
   if (mHoldByFFmpeg) {
     ReleaseVAAPIData( false);
@@ -168,7 +168,7 @@ void VideoFramePool<LIBAV_VER>::UpdateRendererUsageLocked() {
   }
 
   AutoTArray<bool, 32> refSet;
-  DMABufSurface::GetGlobalRefsSet(refCountFds, refSet);
+  BufferSurface::GetGlobalRefsSet(refCountFds, refSet);
 
   for (size_t i = 0; i < mDMABufSurfaces.Length(); i++) {
     mDMABufSurfaces[i]->mUsedByRenderer = refSet[i];
@@ -394,59 +394,6 @@ VideoFramePool<LIBAV_VER>::GetVideoFrameSurface(
     videoSurface->LockVAAPIData(aAVCodecContext, aAVFrame, aLib);
   }
 
-  return videoSurface;
-}
-
-static gfx::SurfaceFormat GetSurfaceFormat(enum AVPixelFormat aPixFmt) {
-  switch (aPixFmt) {
-    case AV_PIX_FMT_YUV420P10LE:
-      return gfx::SurfaceFormat::YUV420P10;
-    case AV_PIX_FMT_YUV420P:
-      return gfx::SurfaceFormat::YUV420;
-    default:
-      return gfx::SurfaceFormat::UNKNOWN;
-  }
-}
-
-
-RefPtr<VideoFrameSurface<LIBAV_VER>>
-VideoFramePool<LIBAV_VER>::GetVideoFrameSurface(
-    const layers::PlanarYCbCrData& aData, AVCodecContext* aAVCodecContext) {
-  gfx::SurfaceFormat format = GetSurfaceFormat(aAVCodecContext->pix_fmt);
-  if (format == gfx::SurfaceFormat::UNKNOWN) {
-    DMABUF_LOG("Unsupported FFmpeg DMABuf format {:x}",
-               static_cast<int>(aAVCodecContext->pix_fmt));
-    return nullptr;
-  }
-
-  MutexAutoLock lock(mSurfaceLock);
-  UpdateRendererUsageLocked();
-
-  RefPtr<VideoFrameSurface<LIBAV_VER>> videoSurface =
-      GetTargetVideoFrameSurfaceLocked(sInvalidFFMPEGSurfaceID,
-                                        false);
-  RefPtr<DMABufSurfaceYUV> surface = videoSurface->GetDMABufSurface();
-
-  DMABUF_LOG("Using SW DMABufSurface UID {}", surface->GetUID());
-
-  if (!surface->UpdateYUVData(aData, format)) {
-    DMABUF_LOG("  failed to convert YUV data to DMABuf memory!");
-    return nullptr;
-  }
-
-  if (MOZ_UNLIKELY(!mTextureCreationWorks)) {
-    mTextureCreationWorks = Some(surface->VerifyTextureCreation());
-    if (!*mTextureCreationWorks) {
-      DMABUF_LOG("  failed to create texture over DMABuf memory!");
-      return nullptr;
-    }
-  }
-
-  
-  
-  
-  
-  videoSurface->DisableRecycle();
   return videoSurface;
 }
 

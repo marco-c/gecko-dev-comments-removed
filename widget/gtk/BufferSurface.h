@@ -9,11 +9,14 @@
 #include <stdint.h>
 
 #include "GLTypes.h"
+#include "mozilla/Mutex.h"
 #include "mozilla/RefPtr.h"
+#include "mozilla/Span.h"
 #include "mozilla/gfx/Point.h"
 #include "mozilla/gfx/Types.h"
 #include "nsISupportsImpl.h"
 #include "nsString.h"
+#include "nsTArray.h"
 
 typedef void* EGLImageKHR;
 struct wl_buffer;
@@ -194,8 +197,51 @@ class BufferSurface {
   bool HasValidYUVSize() const;
   bool SupportsDirectComposition();
 
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  void GlobalRefCountCreate();
+  void GlobalRefCountDestroy();
+
+  
+  
+  bool IsGlobalRefSet();
+
+  
+  
+  
+  int GetGlobalRefCountFd();
+
+  
+  
+  
+  static void GetGlobalRefsSet(mozilla::Span<const int> aRefCountFds,
+                               nsTArray<bool>& aRefSet);
+
+  
+  void GlobalRefAdd();
+  void GlobalRefAddLocked(const mozilla::MutexAutoLock& aProofOfLock);
+
+  void GlobalRefRelease();
+
+  
+  
+  void GlobalRefCountImport(int aFd);
+  
+  int GlobalRefCountExport();
+
  protected:
-  BufferSurface() = default;
+  BufferSurface();
   virtual ~BufferSurface();
 
   
@@ -265,6 +311,11 @@ class BufferSurface {
   
   
   bool mCanRecycle = true;
+
+  
+  
+  int mGlobalRefCountFd = 0;
+  mozilla::Mutex mGlobalRefCountLock MOZ_UNANNOTATED;
 };
 
 #endif

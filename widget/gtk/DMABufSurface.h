@@ -12,7 +12,6 @@
 #include "GLTypes.h"
 #include "ImageContainer.h"
 #include "mozilla/Mutex.h"
-#include "mozilla/Span.h"
 #include "mozilla/gfx/Types.h"
 #include "mozilla/webgpu/ffi/wgpu.h"
 #include "mozilla/widget/BufferSurface.h"
@@ -110,43 +109,6 @@ class DMABufSurface : public BufferSurface {
   void SetSemaphoreFd(int aDuppedRawFd, bool aIsSyncFd = false);
 
   
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  void GlobalRefCountCreate();
-  void GlobalRefCountDelete();
-
-  
-  
-  bool IsGlobalRefSet();
-
-  
-  
-  
-  int GetGlobalRefCountFd();
-
-  
-  
-  
-  static void GetGlobalRefsSet(mozilla::Span<const int> aRefCountFds,
-                               nsTArray<bool>& aRefSet);
-
-  
-  void GlobalRefAdd();
-  void GlobalRefAddLocked(const mozilla::MutexAutoLock& aProofOfLock);
-
-  void GlobalRefRelease();
-
-  
   virtual void ReleaseSurface() = 0;
 
 #ifdef MOZ_LOGGING
@@ -168,12 +130,6 @@ class DMABufSurface : public BufferSurface {
   static RefPtr<mozilla::gl::GLContext> ClaimSnapshotGLContext();
   static void ReturnSnapshotGLContext(
       RefPtr<mozilla::gl::GLContext> aGLContext);
-
-  
-  
-  void GlobalRefCountImport(int aFd);
-  
-  int GlobalRefCountExport();
 
   
   
@@ -206,13 +162,6 @@ class DMABufSurface : public BufferSurface {
   RefPtr<mozilla::gfx::FileHandleWrapper> mSyncFd;
   RefPtr<mozilla::gfx::FileHandleWrapper> mSemaphoreFd;
   bool mSemaphoreFdIsSyncFd = false;
-
-  
-  
-
-  
-  
-  int mGlobalRefCountFd = 0;
 
   mozilla::Mutex mSurfaceLock MOZ_UNANNOTATED;
 };
