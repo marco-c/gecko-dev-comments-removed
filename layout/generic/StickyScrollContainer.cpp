@@ -93,6 +93,22 @@ bool StickyScrollContainer::CanBeStickyPositioned(const nsIFrame* aFrame) {
   return !aFrame->HasAnyStateBits(NS_FRAME_IS_NONDISPLAY | NS_FRAME_SVG_LAYOUT);
 }
 
+bool StickyScrollContainer::UpdateShouldFlatten(bool aInViewTransitionCapture) {
+  const bool shouldFlatten =
+      aInViewTransitionCapture ||
+      !ScrollContainer()->IsMaybeAsynchronouslyScrolled();
+  
+  
+  
+  
+  
+  
+  if (!aInViewTransitionCapture) {
+    mShouldFlatten = shouldFlatten;
+  }
+  return shouldFlatten;
+}
+
 void StickyScrollContainer::AddFrame(nsIFrame* aFrame) {
   MOZ_ASSERT(aFrame->IsStickyPositioned() && CanBeStickyPositioned(aFrame),
              "Sticky positioning doesn't apply to this frame, so it shouldn't "

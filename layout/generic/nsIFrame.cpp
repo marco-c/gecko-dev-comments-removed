@@ -3453,20 +3453,8 @@ void nsIFrame::BuildDisplayListForStackingContext(
     StickyScrollContainer* stickyScrollContainer =
         StickyScrollContainer::GetOrCreateForFrame(this);
     if (stickyScrollContainer && aBuilder->IsPaintingToWindow()) {
-      if (!aBuilder->IsInViewTransitionCapture() &&
-          stickyScrollContainer->ScrollContainer()
-              ->IsMaybeAsynchronouslyScrolled()) {
-        shouldFlattenStickyItem = false;
-      }
-      
-      
-      
-      
-      
-      
-      if (!aBuilder->IsInViewTransitionCapture()) {
-        stickyScrollContainer->SetShouldFlatten(shouldFlattenStickyItem);
-      }
+      shouldFlattenStickyItem = stickyScrollContainer->UpdateShouldFlatten(
+          aBuilder->IsInViewTransitionCapture());
     }
 
     if (shouldFlattenStickyItem) {
