@@ -177,6 +177,10 @@ class FileSystemDataManager
   void RegisterSnapshot(const FileId& aFileId, RefPtr<SnapshotState> aState);
 
   
+  
+  
+  
+  
   void InvalidateSnapshots(const FileId& aFileId, nsresult aStatus);
 
   FileMode GetMode(bool aKeepData) const;
