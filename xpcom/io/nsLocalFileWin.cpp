@@ -1110,21 +1110,15 @@ NS_IMETHODIMP
 nsLocalFile::InitWithPath(const nsAString& aFilePath) {
   MakeDirty();
 
-  nsAString::const_iterator begin, end;
-  aFilePath.BeginReading(begin);
-  aFilePath.EndReading(end);
-
   
-  if (begin == end) {
-    return NS_ERROR_FAILURE;
+  
+  if (aFilePath.Length() < 2) {
+    return NS_ERROR_FILE_UNRECOGNIZED_PATH;
   }
 
-  char16_t firstChar = *begin;
-  char16_t secondChar = *(++begin);
-
   
   
-  if (FindCharInReadable(L'/', begin, end)) {
+  if (aFilePath.Contains(L'/')) {
     return NS_ERROR_FILE_UNRECOGNIZED_PATH;
   }
 
@@ -1132,17 +1126,16 @@ nsLocalFile::InitWithPath(const nsAString& aFilePath) {
     return NS_ERROR_FILE_ACCESS_DENIED;
   }
 
-  if (secondChar != L':' && (secondChar != L'\\' || firstChar != L'\\')) {
-    return NS_ERROR_FILE_UNRECOGNIZED_PATH;
-  }
-
-  if (secondChar == L':') {
+  
+  if (aFilePath.CharAt(1) == L':') {
     
     
     if (MozPathGetDriveNumber<wchar_t>(PromiseFlatString(aFilePath).getW()) ==
         -1) {
       return NS_ERROR_FILE_UNRECOGNIZED_PATH;
     }
+  } else if (!StringBeginsWith(aFilePath, u"\\\\"_ns)) {
+    return NS_ERROR_FILE_UNRECOGNIZED_PATH;
   }
 
   if (IsSpecialNTFSPath(aFilePath)) {
