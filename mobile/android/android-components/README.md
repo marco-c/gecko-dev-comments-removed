@@ -119,6 +119,8 @@ _Combined components to implement feature-specific use cases._
 
 * 🔵 [**Intent**](components/feature/intent/README.md) - A component that provides intent processing functionality by combining various other feature modules.
 
+* 🔴 [**Keyboard Shortcut**](components/feature/keyboardshortcut/README.md) - A component that performs keyboard shortcut.
+
 * ⚪ [**Progressive Web Apps (PWA)**](components/feature/pwa/README.md) - A component that provides functionality for supporting Progressive Web Apps (PWA).
 
 * 🔵 [**Reader View**](components/feature/readerview/README.md) - A component that provides Reader View functionality.
@@ -270,8 +272,8 @@ _Sample apps using various components._
 ## Command line ##
 
 ```
-$ hg clone https://hg.mozilla.org/mozilla-central/
-$ cd mozilla-central/mobile/android/android-components
+$ git clone https://github.com/mozilla-firefox/firefox.git
+$ cd firefox/mobile/android/android-components
 $ ./gradlew assemble
 ```
 
