@@ -2046,6 +2046,23 @@ NSGestureRecognizer* gLastDragGesture = nil;
   return [aView maybeRollupAt:screenPoint isWheel:NO rollupPoint:&screenPoint];
 }
 
+
+
+
+
+- (void)clearHoverForTouch:(NSTouch*)aTouch inView:(ChildView*)aView {
+  RefPtr<nsCocoaWindow> widget = static_cast<nsCocoaWindow*>([aView widget]);
+  if (!widget || !widget->AsyncPanZoomEnabled()) {
+    return;
+  }
+  WidgetMouseEvent exitEvent(true, eMouseExitFromWidget, widget,
+                             WidgetMouseEvent::eReal);
+  exitEvent.mRefPoint =
+      widget->CocoaPointsToDevPixels([aTouch locationInView:aView]);
+  exitEvent.mExitFrom = Some(WidgetMouseEvent::ePlatformTopLevel);
+  widget->DispatchEvent(&exitEvent);
+}
+
 - (void)emulateMouseForTouch:(NSTouch*)aTouch
                        phase:(NSTouchPhase)aPhase
                        event:(NSEvent*)aEvent
@@ -2133,6 +2150,12 @@ NSGestureRecognizer* gLastDragGesture = nil;
     if (!touchId) {
       if (aPhase != NSTouchPhaseBegan) {
         continue;
+      }
+      if (!mTouchIds.count && !mDroppedTouches.count) {
+        [self clearHoverForTouch:touch inView:view];
+        if (![view widget]) {
+          break;
+        }
       }
       if (mDroppedTouches.count || [self maybeRollupForTouch:touch
                                                       inView:view]) {
