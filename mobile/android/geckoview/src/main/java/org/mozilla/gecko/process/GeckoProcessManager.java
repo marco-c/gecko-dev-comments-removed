@@ -383,23 +383,8 @@ public final class GeckoProcessManager {
   private static final class GpuProcessConnection extends NonContentConnection {
     private CompositorSurfaceManager mCompositorSurfaceManager;
 
-    
-    
-    private final int mUniqueGpuProcessId;
-    
-    private static int sUniqueGpuProcessIdCounter = 0;
-
     public GpuProcessConnection(@NonNull final ServiceAllocator allocator, final int childId) {
       super(allocator, GeckoProcessType.GPU, childId);
-
-      
-      
-      
-      
-      if (sUniqueGpuProcessIdCounter == 0) {
-        sUniqueGpuProcessIdCounter++;
-      }
-      mUniqueGpuProcessId = sUniqueGpuProcessIdCounter++;
     }
 
     public CompositorSurfaceManager getCompositorSurfaceManager() {
@@ -416,7 +401,7 @@ public final class GeckoProcessManager {
     public ISurfaceAllocator getSurfaceAllocator(final IBinder client) {
       if (getChild() != null) {
         try {
-          return getChild().getSurfaceAllocator(mUniqueGpuProcessId, client);
+          return getChild().getSurfaceAllocator(getChildId(), client);
         } catch (final RemoteException ignored) {
         }
       }
@@ -791,9 +776,7 @@ public final class GeckoProcessManager {
                 .args(args)
                 .userSerialNumber(System.getenv("MOZ_ANDROID_USER_SERIAL_NUMBER"))
                 .extras(GeckoThread.getActiveExtras())
-                .flags(
-                    filterFlagsForChild(
-                        GeckoThread.getActiveFlags(), type != GeckoProcessType.PARENT))
+                .flags(filterFlagsForChild(GeckoThread.getActiveFlags(), type))
                 .fds(fds)
                 .build());
 
@@ -815,9 +798,17 @@ public final class GeckoProcessManager {
     return result;
   }
 
-  private static int filterFlagsForChild(final int flags, final boolean child) {
+  private static boolean shouldThrowJavaExceptionBeforeLoad(final GeckoProcessType type) {
+    return isContent(type)
+        && "1".equals(System.getenv("MOZ_TEST_CONTENT_JAVA_EXCEPTION_BEFORE_LOAD"));
+  }
+
+  private static int filterFlagsForChild(final int flags, final GeckoProcessType type) {
     return (flags & GeckoThread.FLAG_ENABLE_NATIVE_CRASHREPORTER)
-        | (child ? GeckoThread.FLAG_CHILD : 0);
+        | (type != GeckoProcessType.PARENT ? GeckoThread.FLAG_CHILD : 0)
+        | (shouldThrowJavaExceptionBeforeLoad(type)
+            ? GeckoThread.FLAG_THROW_JAVA_EXCEPTION_BEFORE_LOAD
+            : 0);
   }
 
   private static class StartInfo {
