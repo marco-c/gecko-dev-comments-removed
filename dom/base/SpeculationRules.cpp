@@ -258,6 +258,16 @@ void SpeculationRules::InnerConsiderLoads() {
   
   
   EnactCandidates(nullptr, Eagerness::Immediate);
+
+  if (mRetryHoverEnactment) {
+    mRetryHoverEnactment = false;
+    if (mHoverLink && !mHoverTimer && mHoverLink->IsInComposedDoc()) {
+      RefPtr<Element> link = mHoverLink;
+      if (nsCOMPtr<nsIURI> uri = link->GetHrefURI()) {
+        EnactCandidates(uri, mHoverTimerLevel);
+      }
+    }
+  }
 }
 
 bool SpeculationRules::IsFrameConstructionPending() const {
@@ -314,6 +324,16 @@ void SpeculationRules::EnactCandidates(nsIURI* aURL, Eagerness aTriggerLevel) {
   
   
   
+  
+  if (StaticPrefs::dom_speculation_rules_gate_on_visibility() &&
+      mDocument->Hidden()) {
+    LOG_SPECRULES(("EnactCandidates: deferring, document is hidden"));
+    return;
+  }
+
+  
+  
+  
   nsTHashMap<nsCString, const PrefetchCandidate*> leastEager;
   for (const PrefetchCandidate& candidate : mCandidateGroups) {
     if (candidate.eagerness < aTriggerLevel) {
@@ -364,6 +384,23 @@ void SpeculationRules::EnactCandidates(nsIURI* aURL, Eagerness aTriggerLevel) {
 
 bool SpeculationRules::HasRuleSets() const {
   return !mRuleSetsFromHeader.IsEmpty() || !mRuleSetsFromScript.IsEmpty();
+}
+
+void SpeculationRules::OnVisibilityChanged() {
+  if (!mDocument || mDocument->Hidden() || !HasRuleSets()) {
+    return;
+  }
+  
+  
+  
+  
+  
+  mRetryHoverEnactment = mHoverLink && !mHoverTimer;
+
+  
+  
+  
+  ConsiderLoads();
 }
 
 void SpeculationRules::AddLink(Element* aElement) {

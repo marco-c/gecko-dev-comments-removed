@@ -43,6 +43,8 @@ class SpeculationRules final {
                           UniquePtr<SpeculationRuleSet> aRuleSet);
   void Unregister(nsIScriptElement* aScriptElement);
 
+  void UpdateForBaseURLChange();
+
   void ConsiderLoads();
   void InnerConsiderLoads();
 
@@ -53,6 +55,13 @@ class SpeculationRules final {
 
   void HoverContentChanged(nsIContent* aContent);
   void PointerDown(Element* aContent);
+
+  
+  
+  
+  
+  
+  void OnVisibilityChanged();
 
   void ProcessSpeculationRulesHeader(const nsACString& aHeader);
 
@@ -122,6 +131,9 @@ class SpeculationRules final {
   
   
   Eagerness mHoverTimerLevel{Eagerness::Eager};
+  
+  
+  bool mRetryHoverEnactment{false};
 };
 
 }  
