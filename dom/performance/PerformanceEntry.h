@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef mozilla_dom_PerformanceEntry_h_
 #define mozilla_dom_PerformanceEntry_h_
 
@@ -16,6 +14,7 @@
 class nsISupports;
 
 namespace mozilla::dom {
+class PaintTimingInfo;
 class PerformanceResourceTiming;
 
 
@@ -65,6 +64,9 @@ class PerformanceEntry : public nsISupports, public nsWrapperCache {
   virtual const PerformanceResourceTiming* ToResourceTiming() const {
     return nullptr;
   }
+
+  
+  virtual PaintTimingInfo* GetPaintTimingInfo() const { return nullptr; }
 
   virtual bool ShouldAddEntryToObserverBuffer(
       PerformanceObserverInit& aOption) const;

@@ -10,6 +10,7 @@
 #include "Performance.h"
 #include "PerformanceInteractionMetrics.h"
 #include "PerformanceStorage.h"
+#include "mozilla/layers/LayersTypes.h"
 #include "nsRegion.h"
 #include "nsTextFrame.h"
 
@@ -79,7 +80,17 @@ class PerformanceMainThread final : public Performance,
                    const nsAString& aInitiatorType,
                    const nsAString& aEntryName);
   virtual void SetFCPTimingEntry(PerformancePaintTiming* aEntry) override;
-  bool HadFCPTimingEntry() const { return mFCPTiming; }
+  bool HadFCPTimingEntry() const { return mHadFCPTimingEntry; }
+
+  
+  
+  void QueuePaintTimedEntry(PerformanceEntry* aEntry);
+
+  
+  
+  
+  void NotifyPaintTimedEntriesPresented(layers::TransactionId aTransactionId,
+                                        const TimeStamp& aPresentationTime);
 
   void InsertEventTimingEntry(PerformanceEventTiming*) override;
   void BufferEventTimingEntryIfNeeded(PerformanceEventTiming*) override;
@@ -290,6 +301,31 @@ class PerformanceMainThread final : public Performance,
   InteractionTelemetry mInteractionTelemetry;
 
   ContainerTimingRecordMap mContainerTimingRecords;
+
+  
+  
+  struct PendingPaintTimedEntries {
+    
+    layers::TransactionId mTransactionId;
+    nsTArray<RefPtr<PerformanceEntry>> mEntries;
+    
+    
+    Maybe<TimeStamp> mFlushTime;
+  };
+
+  
+  
+  void FlushPaintTimedEntry(PerformanceEntry* aEntry);
+  void FlushReadyPaintTimedEntries();
+  void SchedulePaintTimedEntriesFlush();
+  static void PaintTimedEntriesFlushTimerCallback(nsITimer* aTimer,
+                                                  void* aClosure);
+
+  nsTArray<PendingPaintTimedEntries> mPendingPaintTimedEntries;
+  
+  
+  nsCOMPtr<nsITimer> mPaintTimedEntriesFlushTimer;
+  bool mHadFCPTimingEntry = false;
 };
 
 inline void ImplCycleCollectionTraverse(

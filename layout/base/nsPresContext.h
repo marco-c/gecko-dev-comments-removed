@@ -967,6 +967,14 @@ class nsPresContext : public nsISupports,
 
   
   
+  
+  
+  void NotifyPaintTimingPresentedForSubtree(
+      TransactionId aTransactionId,
+      const mozilla::TimeStamp& aPresentationTime);
+
+  
+  
   void SendReadyToReplaceRetainedPaint();
   void DeferReadyToReplaceRetainedPaint() {
     mReadyToReplaceRetainedPaintDeferred = true;

@@ -4,6 +4,7 @@
 
 #include "PerformanceMainThread.h"
 
+#include <cmath>
 #include <memory>
 
 #include "LargestContentfulPaint.h"
@@ -90,6 +91,11 @@ NS_IMPL_CYCLE_COLLECTION_UNLINK_BEGIN_INHERITED(PerformanceMainThread,
       mInteractionMetrics, mCurrentEventTimingEntry, mPendingLCPCandidate)
   tmp->mTextFrameUnions.Clear();
   tmp->mContainerTimingRecords.Clear();
+  tmp->mPendingPaintTimedEntries.Clear();
+  if (tmp->mPaintTimedEntriesFlushTimer) {
+    tmp->mPaintTimedEntriesFlushTimer->Cancel();
+    tmp->mPaintTimedEntriesFlushTimer = nullptr;
+  }
   tmp->mMozMemory = nullptr;
 NS_IMPL_CYCLE_COLLECTION_UNLINK_END
 
@@ -101,7 +107,10 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INHERITED(PerformanceMainThread,
       mPendingPointerDown, mPendingEventTimingEntries, mEventCounts,
       mTextFrameUnions, mContainerTimingRecords, mInteractionMetrics,
       mCurrentEventTimingEntry, mPendingLCPCandidate)
-
+  for (auto& group : tmp->mPendingPaintTimedEntries) {
+    ImplCycleCollectionTraverse(cb, group.mEntries, "mPendingPaintTimedEntries",
+                                0);
+  }
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 
 NS_IMPL_CYCLE_COLLECTION_TRACE_BEGIN_INHERITED(PerformanceMainThread,
@@ -156,6 +165,9 @@ PerformanceMainThread::PerformanceMainThread(nsPIDOMWindowInner* aWindow,
 }
 
 PerformanceMainThread::~PerformanceMainThread() {
+  if (mPaintTimedEntriesFlushTimer) {
+    mPaintTimedEntriesFlushTimer->Cancel();
+  }
   profiler_remove_state_change_callback(reinterpret_cast<uintptr_t>(this));
   mozilla::DropJSObjects(this);
 }
@@ -246,9 +258,143 @@ void PerformanceMainThread::AddRawEntry(UniquePtr<PerformanceTimingData> aData,
 
 void PerformanceMainThread::SetFCPTimingEntry(PerformancePaintTiming* aEntry) {
   MOZ_ASSERT(aEntry);
-  if (!mFCPTiming) {
-    mFCPTiming = aEntry;
+  if (!mHadFCPTimingEntry) {
+    mHadFCPTimingEntry = true;
+    QueuePaintTimedEntry(aEntry);
+  }
+}
+
+void PerformanceMainThread::QueuePaintTimedEntry(PerformanceEntry* aEntry) {
+  MOZ_ASSERT(aEntry->GetPaintTimingInfo());
+
+  
+  
+  
+  if (!StaticPrefs::dom_performance_presentation_time_enabled()) {
+    FlushPaintTimedEntry(aEntry);
+    return;
+  }
+
+  if (!GetPresShell()) {
+    FlushPaintTimedEntry(aEntry);
+    return;
+  }
+  
+  
+  const layers::TransactionId transactionId =
+      aEntry->GetPaintTimingInfo()->TransactionId();
+
+  
+  
+  
+  
+  
+  
+  if (mPendingPaintTimedEntries.IsEmpty() ||
+      mPendingPaintTimedEntries.LastElement().mTransactionId != transactionId ||
+      mPendingPaintTimedEntries.LastElement().mFlushTime) {
+    mPendingPaintTimedEntries.AppendElement(
+        PendingPaintTimedEntries{transactionId});
+  }
+  mPendingPaintTimedEntries.LastElement().mEntries.AppendElement(aEntry);
+}
+
+void PerformanceMainThread::NotifyPaintTimedEntriesPresented(
+    layers::TransactionId aTransactionId, const TimeStamp& aPresentationTime) {
+  if (mPendingPaintTimedEntries.IsEmpty()) {
+    return;
+  }
+
+  
+  
+  
+  
+  const TimeStamp now = TimeStamp::Now();
+  for (PendingPaintTimedEntries& group : mPendingPaintTimedEntries) {
+    if (group.mFlushTime ||
+        (aTransactionId.IsValid() && group.mTransactionId > aTransactionId)) {
+      continue;
+    }
+    group.mFlushTime = Some(now);
+  }
+
+  SchedulePaintTimedEntriesFlush();
+}
+
+void PerformanceMainThread::SchedulePaintTimedEntriesFlush() {
+  if (mPendingPaintTimedEntries.IsEmpty() ||
+      !mPendingPaintTimedEntries[0].mFlushTime) {
+    return;
+  }
+
+  
+  
+  
+  
+  
+  
+  const TimeDuration delay =
+      *mPendingPaintTimedEntries[0].mFlushTime - TimeStamp::Now();
+  const uint32_t delayMs =
+      delay > TimeDuration() ? uint32_t(std::ceil(delay.ToMilliseconds())) : 0;
+
+  nsIGlobalObject* global = GetRelevantGlobal();
+  if (!global) {
+    return;
+  }
+
+  if (mPaintTimedEntriesFlushTimer) {
+    mPaintTimedEntriesFlushTimer->Cancel();
+  }
+  NS_NewTimerWithFuncCallback(
+      getter_AddRefs(mPaintTimedEntriesFlushTimer),
+      PaintTimedEntriesFlushTimerCallback, this, delayMs,
+      nsITimer::TYPE_ONE_SHOT,
+      "PerformanceMainThread::FlushPaintTimedEntries"_ns,
+      global->SerialEventTarget());
+}
+
+
+void PerformanceMainThread::PaintTimedEntriesFlushTimerCallback(
+    nsITimer* aTimer, void* aClosure) {
+  RefPtr<PerformanceMainThread> self =
+      static_cast<PerformanceMainThread*>(aClosure);
+  self->FlushReadyPaintTimedEntries();
+}
+
+void PerformanceMainThread::FlushReadyPaintTimedEntries() {
+  const TimeStamp now = TimeStamp::Now();
+  while (!mPendingPaintTimedEntries.IsEmpty()) {
+    const Maybe<TimeStamp>& flushTime = mPendingPaintTimedEntries[0].mFlushTime;
+    if (!flushTime || *flushTime > now) {
+      break;
+    }
+    nsTArray<RefPtr<PerformanceEntry>> entries =
+        std::move(mPendingPaintTimedEntries[0].mEntries);
+    mPendingPaintTimedEntries.RemoveElementAt(0);
+    for (PerformanceEntry* entry : entries) {
+      FlushPaintTimedEntry(entry);
+    }
+  }
+  SchedulePaintTimedEntriesFlush();
+}
+
+void PerformanceMainThread::FlushPaintTimedEntry(PerformanceEntry* aEntry) {
+  
+  
+  
+  
+  const nsAtom* type = aEntry->GetEntryType();
+  if (type == nsGkAtoms::paint) {
+    MOZ_ASSERT(!mFCPTiming);
+    mFCPTiming = static_cast<PerformancePaintTiming*>(aEntry);
     QueueEntry(aEntry);
+  } else if (type == nsGkAtoms::largestContentfulPaint) {
+    static_cast<LargestContentfulPaint*>(aEntry)->QueueEntry();
+  } else if (type == nsGkAtoms::container) {
+    QueueContainerTimingEntry(static_cast<PerformanceContainerTiming*>(aEntry));
+  } else {
+    MOZ_ASSERT_UNREACHABLE("Unexpected paint-timed entry type");
   }
 }
 
@@ -414,7 +560,7 @@ void PerformanceMainThread::FinalizeContainerTimingEntries() {
             this, containerRoot, record.mIdentifier, intersectionRect,
             sizeInPixels, record.mFirstPaintTimingInfo, paintTimingInfo,
             record.mLastNewPaintedAreaElement);
-    QueueContainerTimingEntry(containerEntry);
+    QueuePaintTimedEntry(containerEntry);
 
     record.ClearPendingChanges();
   }
@@ -963,7 +1109,11 @@ void PerformanceMainThread::FinalizeLCPEntriesForText() {
 void PerformanceMainThread::QueuePendingLCPCandidate() {
   if (RefPtr<LargestContentfulPaint> candidate =
           std::move(mPendingLCPCandidate)) {
-    candidate->QueueEntry();
+    
+    
+    
+    candidate->ReportLCPToNavigationTimings();
+    QueuePaintTimedEntry(candidate);
   }
 }
 
