@@ -349,6 +349,10 @@ class SuspendingFunctionModuleFactory {
       return nullptr;
     }
 
+    
+    
+    Bytes bytecode;
+
     ModuleGenerator mg(*codeMeta, compilerEnv, compilerEnv.initialState(),
                        nullptr, nullptr, nullptr);
     if (!mg.initializeCompleteTier()) {
@@ -357,7 +361,6 @@ class SuspendingFunctionModuleFactory {
     }
 
     uint32_t funcBytecodeOffset = CallSite::FIRST_VALID_BYTECODE_OFFSET;
-    Bytes bytecode;
     if (!encodeExportedFunction(
             *codeMeta, paramsSize, resultsSize, paramsOffset,
             RefType::fromTypeDef(
@@ -1072,19 +1075,19 @@ class PromisingFunctionModuleFactory {
     }
 
     
-    if (!codeMeta->globals.append(
-            GlobalDesc(InitExpr(LitVal(ValType(RefType::extern_()))),
-                        true))) {
+    if (!codeMeta->globals.emplaceBack(
+            InitExpr(LitVal(ValType(RefType::extern_()))),
+             true)) {
       ReportOutOfMemory(cx);
       return nullptr;
     }
 
     
-    if (!codeMeta->globals.append(GlobalDesc(
+    if (!codeMeta->globals.emplaceBack(
             InitExpr(LitVal(ValType(RefType::fromTypeDef(
                 &codeMeta->types->type(baseTypeIndex_ + ParamsTypeIndex),
                 true)))),
-             true))) {
+             true)) {
       ReportOutOfMemory(cx);
       return nullptr;
     }
@@ -1093,6 +1096,12 @@ class PromisingFunctionModuleFactory {
       ReportOutOfMemory(cx);
       return nullptr;
     }
+
+    
+    
+    Bytes bytecode;
+    Bytes bytecode2;
+    Bytes bytecode3;
 
     ModuleGenerator mg(*codeMeta, compilerEnv, compilerEnv.initialState(),
                        nullptr, nullptr, nullptr);
@@ -1103,7 +1112,6 @@ class PromisingFunctionModuleFactory {
 
     uint32_t funcBytecodeOffset = CallSite::FIRST_VALID_BYTECODE_OFFSET;
 
-    Bytes bytecode;
     if (!encodeExportedFunction(*codeMeta, paramsSize, bytecode)) {
       ReportOutOfMemory(cx);
       return nullptr;
@@ -1116,7 +1124,6 @@ class PromisingFunctionModuleFactory {
     }
     funcBytecodeOffset += bytecode.length();
 
-    Bytes bytecode2;
     if (!encodeTrampolineFunction(*codeMeta, paramsSize, bytecode2)) {
       ReportOutOfMemory(cx);
       return nullptr;
@@ -1129,7 +1136,6 @@ class PromisingFunctionModuleFactory {
     }
     funcBytecodeOffset += bytecode2.length();
 
-    Bytes bytecode3;
     if (!encodeReactionFunction(*codeMeta, bytecode3)) {
       ReportOutOfMemory(cx);
       return nullptr;

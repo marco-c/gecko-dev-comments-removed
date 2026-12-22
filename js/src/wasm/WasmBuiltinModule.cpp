@@ -261,6 +261,14 @@ bool CompileBuiltinModule(JSContext* cx,
   }
 
   
+  
+  Vector<Bytes, 1, SystemAllocPolicy> bodies;
+  if (!bodies.reserve(ids.size())) {
+    ReportOutOfMemory(cx);
+    return false;
+  }
+
+  
   UniqueChars error;
   ModuleGenerator mg(*codeMeta, compilerEnv, compilerEnv.initialState(),
                      nullptr, &error, nullptr);
@@ -270,11 +278,6 @@ bool CompileBuiltinModule(JSContext* cx,
   }
 
   
-  Vector<Bytes, 1, SystemAllocPolicy> bodies;
-  if (!bodies.reserve(ids.size())) {
-    ReportOutOfMemory(cx);
-    return false;
-  }
   uint32_t funcBytecodeOffset = CallSite::FIRST_VALID_BYTECODE_OFFSET;
   for (uint32_t funcIndex = 0; funcIndex < ids.size(); funcIndex++) {
     BuiltinModuleFuncId id = ids[funcIndex];
@@ -480,6 +483,8 @@ bool wasm::InstantiateBuiltinModule(JSContext* cx, BuiltinModuleId module,
     ReportOutOfMemory(cx);
     return false;
   }
+  MOZ_RELEASE_ASSERT(importObj ||
+                     moduleObj->module().moduleMeta().imports.empty());
   Rooted<ImportValues> imports(cx);
   if (!wasm::GetImports(cx, moduleObj->module(), importObj,
                         imports.address())) {

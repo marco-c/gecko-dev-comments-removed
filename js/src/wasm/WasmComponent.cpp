@@ -1888,6 +1888,10 @@ bool ComponentInstance::readImports(JSContext* cx,
     return false;
   }
 
+  
+  
+  Bytes bytecode;
+
   ModuleGenerator mg(*codeMeta, compilerEnv, compilerEnv.initialState(),
                      nullptr, nullptr, nullptr);
   if (!mg.initializeCompleteTier()) {
@@ -1895,7 +1899,6 @@ bool ComponentInstance::readImports(JSContext* cx,
     return false;
   }
 
-  Bytes bytecode;
   Encoder encoder(bytecode, *codeMeta->types);
   if (!encoder.writeVarU32(0)) {  
     return false;
