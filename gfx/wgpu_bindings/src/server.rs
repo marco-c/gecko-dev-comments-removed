@@ -15,6 +15,8 @@ use crate::{
 use futures_util::StreamExt;
 use nsstring::{nsACString, nsCString};
 use scopeguard::{guard, ScopeGuard};
+use xpcom::interfaces::nsIEventTarget;
+use xpcom::RefPtr;
 
 use wgc::{
     error::EmptyErrorScopeStack,
@@ -40,7 +42,7 @@ use std::mem;
 use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
 use std::os::raw::{c_char, c_void};
 use std::ptr;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[allow(unused_imports)]
@@ -309,6 +311,224 @@ pub struct Global {
     
     
     swap_chain_configs: Mutex<HashMap<SwapChainId, TextureDescriptor<'static>>>,
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    poll_queue: RefPtr<nsIEventTarget>,
+}
+
+
+
+
+
+
+
+fn report_poll_error(context: &str, result: Result<wgt::PollStatus, wgc::device::WaitIdleError>) {
+    match result {
+        Ok(_) => {}
+        
+        
+        Err(err @ wgc::device::WaitIdleError::Device(_)) => {
+            log::warn!("{context}: {err}");
+        }
+        
+        Err(err @ wgc::device::WaitIdleError::Timeout) => {
+            log::warn!("{context}: {err}");
+        }
+        
+        
+        Err(err) => {
+            log::error!("{context}: {err}");
+            let msg = CString::new(format!("{context}: {err}")).unwrap();
+            unsafe { gfx_critical_note(msg.as_ptr()) };
+        }
+    }
+}
+
+impl Global {
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    fn poll_in_background(
+        &self,
+        name: &'static str,
+        device: Arc<wgc::device::Device>,
+        wait_for: wgc::SubmissionIndex,
+    ) {
+        moz_task::spawn_onto_blocking(name, &self.poll_queue, async move {
+            loop {
+                let poll_type = wgt::PollType::Wait {
+                    submission_index: Some(wait_for),
+                    timeout: Some(Duration::from_secs(60)),
+                };
+                match device.poll(poll_type) {
+                    
+                    
+                    
+                    Err(wgc::device::WaitIdleError::Timeout) => {
+                        log::warn!("{name}: still waiting for submission {wait_for}");
+                    }
+                    result => {
+                        report_poll_error(name, result);
+                        break;
+                    }
+                }
+            }
+        })
+        .detach();
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    fn poll_now(device: &wgc::device::Device) {
+        report_poll_error("wgpu non-blocking poll", device.poll(wgt::PollType::Poll));
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    fn poll_for_callback(
+        &self,
+        name: &'static str,
+        device: &Arc<wgc::device::Device>,
+        index: wgc::SubmissionIndex,
+    ) {
+        if index == 0 {
+            Self::poll_now(device);
+        } else {
+            
+            
+            
+            
+            
+            self.poll_in_background(name, device.clone(), index);
+        }
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    fn queue_submit_and_poll(
+        &self,
+        queue_id: id::QueueId,
+        command_buffer_ids: &[id::CommandBufferId],
+    ) -> Option<wgc::SubmissionIndex> {
+        use wgc::resource::ParentDevice as _;
+
+        let submission_index_opt = self.queue_submit(queue_id, command_buffer_ids);
+        if let Some(submission_index) = submission_index_opt {
+            let device = self.resolve_queue_id(queue_id).device().clone();
+            self.poll_in_background("wgpu poll for queue submission", device, submission_index);
+        }
+        submission_index_opt
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    fn map_buffer_and_poll(
+        &self,
+        buffer_id: id::BufferId,
+        mode: wgpu_core_remote_types::MapMode,
+        start: wgt::BufferAddress,
+        size: Option<wgt::BufferAddress>,
+        callback: Option<BufferMapCallback>,
+    ) -> Option<wgc::SubmissionIndex> {
+        use wgc::resource::ParentDevice as _;
+
+        let result = self.buffer_map_async(buffer_id, mode, start, size, callback);
+
+        
+        
+        
+        
+        if let Some(index) = result {
+            let device = self.resolve_buffer_id(buffer_id).device().clone();
+            self.poll_for_callback("wgpu poll for buffer mapping", &device, index);
+        }
+
+        result
+    }
 }
 
 impl std::ops::Deref for Global {
@@ -378,10 +598,21 @@ pub extern "C" fn wgpu_server_new(owner: WebGPUParentPtr) -> *mut Global {
         },
         Some(build_telemetry_struct()),
     );
+
+    
+    
+    let poll_queue = moz_task::create_background_task_queue(c"wgpu polling")
+        .expect("failed to create wgpu polling task queue");
+
+    
+    
+    let poll_queue: RefPtr<nsIEventTarget> = RefPtr::new(poll_queue.coerce());
+
     let global = Global {
         owner,
         global,
         swap_chain_configs: Mutex::new(HashMap::new()),
+        poll_queue,
     };
     Box::into_raw(Box::new(global))
 }
@@ -398,11 +629,6 @@ pub unsafe extern "C" fn wgpu_server_delete(global: *mut Global) {
 }
 
 #[no_mangle]
-pub extern "C" fn wgpu_server_poll_all_devices(global: &Global, force_wait: bool) {
-    global.poll_all_devices(force_wait).unwrap();
-}
-
-#[no_mangle]
 pub extern "C" fn wgpu_server_device_poll(
     global: &Global,
     device_id: id::DeviceId,
@@ -416,7 +642,10 @@ pub extern "C" fn wgpu_server_device_poll(
     } else {
         wgt::PollType::Poll
     };
-    global.device_poll(device_id, maintain).unwrap();
+    report_poll_error(
+        "wgpu_server_device_poll",
+        global.device_poll(device_id, maintain),
+    );
 }
 
 #[cfg(target_os = "macos")]
@@ -1053,13 +1282,15 @@ pub unsafe extern "C" fn wgpu_server_buffer_map(
     let callback: Option<BufferMapCallback> = Some(Box::new(move |result| {
         
         
-        map_result_sender.send(result).unwrap();
+        
+        
+        if map_result_sender.send(result).is_err() {
+            log::warn!("wgpu_server_buffer_map: receiving task is gone");
+        }
     }));
-    let _submission_idx_opt = global.buffer_map_async(buffer_id, mode, start, Some(size), callback);
+    let _submission_idx_opt =
+        global.map_buffer_and_poll(buffer_id, mode, start, Some(size), callback);
 }
-
-
-
 
 
 
@@ -1077,7 +1308,6 @@ pub unsafe extern "C" fn wgpu_server_buffer_map(
 #[no_mangle]
 pub extern "C" fn wgpu_server_buffer_map_blocking(
     global: &Global,
-    device_id: id::DeviceId,
     buffer_id: id::BufferId,
     offset: wgt::BufferAddress,
     size: wgt::BufferAddress,
@@ -1086,45 +1316,25 @@ pub extern "C" fn wgpu_server_buffer_map_blocking(
     
     
     
-    let status_passback = Arc::new(OnceLock::new());
+    
+    
+    
+    
+    let (map_result_sender, map_result_receiver) = std::sync::mpsc::channel();
+
+    
     let mode = map_mode.to_wgrt();
-    let callback: Option<BufferMapCallback> = Some(Box::new({
-        let status_passback = Arc::clone(&status_passback);
-        move |status| {
-            
-            
-            status_passback.set(status).unwrap();
-        }
+    let callback: Option<BufferMapCallback> = Some(Box::new(move |status| {
+        map_result_sender.send(status).unwrap();
     }));
 
     
-    let submission_index;
-    match global.buffer_map_async(buffer_id, mode, offset, Some(size), callback) {
-        Some(i) => {
-            submission_index = i;
-        }
-        None => {
-            return BufferMapAsyncStatus::Error;
-        }
-    }
+    
+    
+    let _ = global.map_buffer_and_poll(buffer_id, mode, offset, Some(size), callback);
 
     
-    let poll_type = wgt::PollType::Wait {
-        submission_index: Some(submission_index),
-        timeout: Some(Duration::from_secs(60)),
-    };
-    if let Err(err) = global.device_poll(device_id, poll_type) {
-        return BufferMapAsyncStatus::from(Err(err));
-    }
-
-    
-    
-
-    
-    let status_oncelock = Arc::into_inner(status_passback).unwrap();
-
-    
-    let status_result = status_oncelock.into_inner().unwrap();
+    let status_result = map_result_receiver.recv().unwrap();
 
     BufferMapAsyncStatus::from(status_result)
 }
@@ -2783,12 +2993,17 @@ fn process_buffer_map(global: &Global, msg: Message, response_byte_buf: &mut Byt
     .detach();
 
     let mode = mode.to_wgrt();
+    
+    
+    
+    
+    
     let callback: Option<BufferMapCallback> = Some(Box::new(move |result| {
-        
-        
-        map_result_sender.send(result).unwrap();
+        if map_result_sender.send(result).is_err() {
+            log::warn!("process_buffer_map: receiving task is gone");
+        }
     }));
-    global.buffer_map_async(buffer_id, mode, offset, Some(size), callback);
+    global.map_buffer_and_poll(buffer_id, mode, offset, Some(size), callback);
 }
 
 
@@ -2988,6 +3203,12 @@ unsafe fn process_message(
                     global.queue_write_texture(queue_id, &dst, data, &layout, &size);
                 }
             }
+
+            
+            
+            
+            
+            
         }
         msg @ Message::BufferMap { .. } => {
             process_buffer_map(global, msg, response_byte_buf);
@@ -3011,7 +3232,7 @@ unsafe fn process_message(
             external_texture_source_ids.len(),
         ),
         Message::QueueOnSubmittedWorkDone {
-            device_id: _,
+            device_id,
             queue_id,
         } => {
             let closure = wgpu_parent_build_submitted_work_done_closure(global.owner, queue_id);
@@ -3021,11 +3242,26 @@ unsafe fn process_message(
                 (closure.callback)(closure.user_data)
             })
             .detach();
-            global.queue_on_submitted_work_done(
+            let index = global.queue_on_submitted_work_done(
                 queue_id,
                 Box::new(move || {
-                    work_done_sender.send(()).unwrap();
+                    
+                    
+                    
+                    
+                    if work_done_sender.send(()).is_err() {
+                        log::warn!("onSubmittedWorkDone: receiving task is gone");
+                    }
                 }),
+            );
+
+            
+            
+            
+            global.poll_for_callback(
+                "wgpu poll for onSubmittedWorkDone",
+                &global.resolve_device_id(device_id),
+                index,
             );
         }
 
@@ -3148,7 +3384,11 @@ unsafe fn process_message(
         Message::DestroyExternalTextureSource(id) => {
             wgpu_parent_destroy_external_texture_source(global.owner, id);
         }
-        Message::DestroyDevice(id) => global.device_destroy(id),
+        Message::DestroyDevice(id) => {
+            global.device_destroy(id);
+            
+            Global::poll_now(&global.resolve_device_id(id));
+        }
 
         Message::DropAdapter(id) => {
             global.adapter_remove(id);
@@ -3275,7 +3515,7 @@ pub extern "C" fn wgpu_server_submit_copy_texture_to_buffer(
         &CommandBufferDescriptor { label: None },
         command_buffer_id,
     );
-    global.queue_submit(queue_id, &[command_buffer_id]);
+    global.queue_submit_and_poll(queue_id, &[command_buffer_id]);
 
     global.command_encoder_remove(command_encoder_id);
     global.command_buffer_remove(command_buffer_id);
@@ -3313,6 +3553,11 @@ pub unsafe extern "C" fn wgpu_server_queue_write_texture(
         let msg = CString::new(format!("write_texture() failed: {:?}", err)).unwrap();
         unsafe { gfx_critical_note(msg.as_ptr()) };
     }
+
+    
+    
+    
+    
 }
 
 
@@ -3388,7 +3633,7 @@ pub unsafe extern "C" fn wgpu_server_queue_submit(
     signal_semaphores: FfiSlice<'_, VkSemaphoreHandle>,
 ) -> u64 {
     let submission_index_opt =
-        global.queue_submit(queue_id, unsafe { command_buffer_ids.as_slice() });
+        global.queue_submit_and_poll(queue_id, unsafe { command_buffer_ids.as_slice() });
 
     #[cfg(target_os = "linux")]
     {

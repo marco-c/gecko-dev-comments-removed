@@ -7,7 +7,6 @@
 
 #include <unordered_map>
 
-#include "base/timer.h"
 #include "mozilla/WeakPtr.h"
 #include "mozilla/dom/ipc/IdType.h"
 #include "mozilla/webgpu/ExternalTexture.h"
@@ -168,7 +167,6 @@ class WebGPUParent final : public PWebGPUParent, public SupportsWeakPtr {
 
  private:
   virtual ~WebGPUParent();
-  void MaintainDevices();
 
   
 
@@ -182,7 +180,6 @@ class WebGPUParent final : public PWebGPUParent, public SupportsWeakPtr {
                                           uint64_t aStart, uint64_t aSize);
 
   UniquePtr<ffi::WGPUGlobal> mContext;
-  base::RepeatingTimer<WebGPUParent> mTimer;
 
   
   std::unordered_map<layers::RemoteTextureOwnerId, RefPtr<PresentationData>,
