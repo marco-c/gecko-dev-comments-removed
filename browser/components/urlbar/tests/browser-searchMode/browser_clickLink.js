@@ -29,16 +29,23 @@ add_task(async function clickLink() {
     [null, LINK_PAGE_URL],
     [null, "http://www.example.com/"],
   ]) {
-    await doClickLinkTest(...test);
+    for (let stickyEdit of [false, true]) {
+      await SpecialPowers.pushPrefEnv({
+        set: [["browser.urlbar.stickyEdit.featureGate", stickyEdit]],
+      });
+      await doClickLinkTest(...test, stickyEdit);
+      await SpecialPowers.popPrefEnv();
+    }
   }
 });
 
-async function doClickLinkTest(searchString, href) {
+async function doClickLinkTest(searchString, href, stickyEdit) {
   info(
     "doClickLinkTest with args: " +
       JSON.stringify({
         searchString,
         href,
+        stickyEdit,
       })
   );
 
@@ -78,6 +85,10 @@ async function doClickLinkTest(searchString, href) {
     });
 
     
+    
+    if (stickyEdit) {
+      gBrowser.selectedBrowser.focus();
+    }
     let loadPromise = BrowserTestUtils.browserLoaded(gBrowser.selectedBrowser);
     await SpecialPowers.spawn(gBrowser.selectedBrowser, [href], async cHref => {
       let link = this.content.document.createElement("a");

@@ -760,6 +760,11 @@ pref("browser.urlbar.showSearchTerms.enabled", true);
 
 
 
+
+pref("browser.urlbar.stickyEdit.featureGate", false);
+
+
+
 pref("browser.urlbar.shortcuts.bookmarks", true);
 pref("browser.urlbar.shortcuts.tabs", true);
 pref("browser.urlbar.shortcuts.history", true);
