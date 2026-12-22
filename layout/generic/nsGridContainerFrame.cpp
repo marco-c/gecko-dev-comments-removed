@@ -7144,7 +7144,8 @@ void nsGridContainerFrame::Tracks::ResolveIntrinsicSize(
     const TrackSize::StateBits state = StateBitsForRange(lineRange);
     
     
-    if (state & TrackSize::eFlexMaxSizing) {
+    
+    if ((state & TrackSize::eFlexMaxSizing) && !gridItem.IsSubgrid(mAxis)) {
       gridItem.mState[mAxis] |= ItemState::eIsFlexing;
     }
 
