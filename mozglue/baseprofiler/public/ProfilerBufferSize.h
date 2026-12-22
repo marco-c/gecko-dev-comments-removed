@@ -31,10 +31,7 @@ constexpr static uint32_t scMinimumNumberOfChunks = 4;
 
 
 
-
-
-
-constexpr static uint32_t scMaximumChunkSize = 1024 * 1024 - 32 * 1024;
+constexpr static uint32_t scMaximumChunkSize = 1024 * 1024;
 
 
 constexpr static uint32_t scMinimumBufferSize = 128u * 1024u * 1024u;
