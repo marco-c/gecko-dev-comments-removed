@@ -286,9 +286,8 @@ void GetBoxQuads(nsINode* aNode, const dom::BoxQuadOptions& aOptions,
     return;
   }
   AutoWeakFrame weakFrame(frame);
-  Document* ownerDoc = aNode->OwnerDoc();
   nsIFrame* relativeToFrame = GetFirstNonAnonymousFrameForNode(
-      relativeTo ? relativeTo : ownerDoc, aOptions);
+      relativeTo ? relativeTo : aNode->OwnerDoc(), aOptions);
   AutoWeakFrame weakRelativeToFrame(relativeToFrame);
   
   
@@ -320,8 +319,8 @@ void GetBoxQuads(nsINode* aNode, const dom::BoxQuadOptions& aOptions,
   
   nsPoint relativeToTopLeft =
       GetBoxRectForFrame(&relativeToFrame, CSSBoxType::Border).TopLeft();
-  AccumulateQuadCallback callback(ownerDoc, aResult, relativeToFrame,
-                                  relativeToTopLeft, aOptions);
+  AccumulateQuadCallback callback(frame->PresContext()->Document(), aResult,
+                                  relativeToFrame, relativeToTopLeft, aOptions);
 
   
   
