@@ -35,6 +35,8 @@ var typeInfo = {
     
     
     
+    
+    
     'SingleGCField': new Map(),
 
     
@@ -73,6 +75,7 @@ var subClasses = {};
 
 var gcTypes = {}; 
 var gcPointers = {}; 
+var gcPointerPointers = {}; 
 
 var rootedPointers = {};
 
@@ -453,6 +456,11 @@ function markGCTypeImpl(typeName, child, childType, ptrLevel, indent) {
         if (!(typeName in gcPointers))
             gcPointers[typeName] = new Set();
         gcPointers[typeName].add(childType);
+    } else if (ptrLevel == 2) {
+        if (!(typeName in gcPointerPointers)) {
+            gcPointerPointers[typeName] = new Set();
+        }
+        gcPointerPointers[typeName].add(childType);
     }
 
     if (ptrLevel < 2) {
@@ -496,13 +504,6 @@ function addGCPointer(typeName)
 }
 
 
-
-
-for (const [typeName, reason, _] of pendingGCTypes) {
-  typeInfo.SingleGCField[typeName] = reason;
-}
-
-
 for (const pending of pendingGCTypes) {
     markGCType(...pending);
 }
@@ -513,22 +514,27 @@ typeInfo.AllGCPointers = gcPointers;
 
 
 
-
-
-
-
-
-function getGCPointerFieldType(type) {
-    if (type.Kind == "Pointer") {
-        var target = type.Type;
-        if (target.Kind == "CSU" && target.Name in gcTypes) {
-            return target.Name;
-        }
-    } else if (type.Kind == "CSU") {
-        if (type.Name in gcPointers) {
-            return type.Name;
-        }
+function gcPtrLevels(type) {
+    if (type.Kind == "Array") {
+        return gcPtrLevels(type.Type);
     }
+    if (type.Kind == "Pointer") {
+        return gcPtrLevels(type.Type).map(level => level + 1).filter(level => level <= 2);
+    }
+    if (type.Kind != "CSU") {
+        return [];
+    }
+    const levels = [];
+    if (type.Name in gcTypes) {
+        levels.push(0);
+    }
+    if (type.Name in gcPointers) {
+        levels.push(1);
+    }
+    if (type.Name in gcPointerPointers) {
+        levels.push(2);
+    }
+    return levels;
 }
 
 
@@ -547,30 +553,46 @@ function getGCPointerFieldType(type) {
 
 
 
-function populateSinglePointerFieldTable(table, csu, decl) {
-    if (!(csu in gcPointers)) return;
 
-    let singleGCPointerField;
-    for (const field of (decl.DataField || [])) {
-        const pointerField = getGCPointerFieldType(field.Field.Type);
-        if (pointerField) {
-            if (singleGCPointerField) {
-                
-                if (decl.Kind == "Union") {
-                    
-                    break;
-                } else {
-                    
-                    return;
+
+
+
+
+
+function populateSingleGCFieldTable(table, csu, decl) {
+    const csuLevels = { 1: gcPointers, 2: gcPointerPointers };
+    const unsafe = isUnsafeStorage(csu);
+    const entry = {};
+    for (const level of [1, 2]) {
+        if (!(csu in csuLevels[level])) {
+            continue;
+        }
+        const fields = [];
+        let hasArray = false;
+        for (const field of (decl.DataField || [])) {
+            for (const fieldLevel of gcPtrLevels(field.Field.Type)) {
+                if (fieldLevel == level || (unsafe && fieldLevel == level + 1)) {
+                    fields.push([field.Field.Name[0], fieldLevel]);
+                    if (field.Field.Type.Kind == "Array") {
+                        hasArray = true;
+                    }
                 }
-            } else {
-                singleGCPointerField = pointerField;
             }
         }
+        
+        
+        
+        
+        
+        if (hasArray && decl.Kind != "Union") {
+            continue;
+        }
+        if (fields.length == 1 || (fields.length > 1 && decl.Kind == "Union")) {
+            entry[level] = fields;
+        }
     }
-
-    if (singleGCPointerField) {
-        table[csu] = singleGCPointerField;
+    if (Object.keys(entry).length > 0) {
+        table[csu] = entry;
     }
 }
 
@@ -599,7 +621,7 @@ for (var csuIndex = minStream; csuIndex <= maxStream; csuIndex++) {
     var data = xdb.read_entry(csuData);
     var decl = JSON.parse(data.readString())[0];
     const csu = csuData.readString();
-    populateSinglePointerFieldTable(typeInfo.SingleGCField, csu, decl);
+    populateSingleGCFieldTable(typeInfo.SingleGCField, csu, decl);
     xdb.free_string(csuData);
     xdb.free_string(data);
 }
