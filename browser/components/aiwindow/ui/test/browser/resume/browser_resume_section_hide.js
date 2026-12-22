@@ -92,7 +92,7 @@ describe("Hiding the resume section", () => {
       const { card } = await waitForResumeCard(await openOnlyAIWindowTab(win));
       
       
-      ResumeActivity.dismissMemory(card.journeyId);
+      await JourneyManager.dismiss({ memory: { id: card.journeyId } });
 
       const aiWindow = await openOnlyAIWindowTab(win);
 
@@ -110,7 +110,7 @@ describe("Hiding the resume section", () => {
       );
       Assert.equal(
         heading.dataset.l10nId,
-        "aiwindow-resume-section-empty-all-dismissed-heading",
+        "aiwindow-resume-section-empty-no-suggestions-heading",
         "The empty state should reappear after real cards clear the hidden state"
       );
     });

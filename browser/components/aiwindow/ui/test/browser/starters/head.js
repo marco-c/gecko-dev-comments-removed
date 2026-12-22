@@ -58,29 +58,3 @@ async function navigateTo(url, window) {
   BrowserTestUtils.startLoadingURIString(parentBrowser, url);
   await loaded;
 }
-
-
-
-
-
-
-
-
-
-function answerStarterRequests(engine, responseContent) {
-  const starters = {
-    requestCount: 0,
-    released: null,
-  };
-  (async () => {
-    for (;;) {
-      const { respond } = await engine.captureRequest({
-        purpose: "convo-starters-sidebar",
-      });
-      starters.requestCount++;
-      await starters.released;
-      respond(responseContent[0]);
-    }
-  })().catch(() => {});
-  return starters;
-}
