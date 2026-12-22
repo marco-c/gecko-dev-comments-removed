@@ -48,8 +48,8 @@ abstract class SyncWebcompatExtension extends DefaultTask {
 }
 
 def syncWebcompatExtension = tasks.register("syncWebcompatExtension", SyncWebcompatExtension) {
-    def extension = "${gradle.mozconfig.topsrcdir}/browser/extensions/webcompat".toString()
-    def generated = "${gradle.mozconfig.topobjdir}/mobile/android/webcompat_addon_generated_files".toString()
+    def extension = "${project.mozconfig.topsrcdir}/browser/extensions/webcompat".toString()
+    def generated = "${project.mozconfig.topobjdir}/mobile/android/webcompat_addon_generated_files".toString()
     extensionDir.set(extension)
     generatedFilesDir.set(generated)
     sources.from(extension, generated)
@@ -69,7 +69,7 @@ tasks.matching { it.name.startsWith("explodeAssetSource") }.configureEach { t ->
 dependencies {
     implementation project(':components:concept-engine')
 
-    implementation libs.androidx.core.ktx
+    implementation libs.androidx.core
     implementation libs.kotlinx.coroutines
 
     testImplementation project(':components:support-test')
