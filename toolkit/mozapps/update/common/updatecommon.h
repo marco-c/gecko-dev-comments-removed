@@ -6,6 +6,7 @@
 #define UPDATECOMMON_H
 
 #include "updatedefines.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <time.h>
 #include "mozilla/Attributes.h"
@@ -37,6 +38,22 @@ bool IsValidFullPath(NS_tchar* fullPath);
 bool IsProgramFilesPath(NS_tchar* fullPath);
 FILE* CreateAndOpenFile(NS_tchar* logFilePath, bool binary);
 void LogToOS(const NS_tchar* message);
+
+enum class WaitPidType { Wait, Stage, Replace };
+
+
+
+
+
+
+
+
+
+
+
+
+bool ParseWaitPidArg(const NS_tchar* aArg, WaitPidType* aType, int64_t* aPid);
+
 bool EnvHasValue(const char* name);
 
 #define LOG_WARN(args) UpdateLog::GetPrimaryLog().WarnPrintf args
