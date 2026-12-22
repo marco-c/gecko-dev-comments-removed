@@ -11,7 +11,9 @@ and they do not agree:
 
     A Markdown code span such as `` `forceForeground` `` renders as code,
     because `docs/jsdoc-plugins/convert-descriptions-to-rst.mjs` doubles its
-    backticks. `|name|` is a
+    backticks. The same plugin turns a code fence into a `code-block` and
+    indents the continuation lines of a list item, so both can be written as
+    Markdown. `|name|` is a
     substitution reference, and an undefined one fails the build rather than
     warning.
 -   **A `@param` description renders as one paragraph.** sphinx-js replaces every
@@ -106,6 +108,12 @@ is parsed, and can come out differently from what TypeScript reads:
         `docs/jsdoc-plugins/skip-anonymous-locals.mjs` covers it, but not a
         documented local function, an arrow function assigned to a `const`
         included, which still collides with a same-named one in the file.
+-   **A static method and an instance method with the same name fail the
+    build once both have JSDoc**, with `WARNING: duplicate function
+    description of <Class>.<name>`. Listing the name in `:exclude-members:`
+    hides both methods, so rename one of them instead, e.g. make the instance
+    method `#`-private, which `docs/jsdoc-plugins/skip-private-members.mjs`
+    keeps off the page.
 -   **A `@typedef` gets no entry of its own, and a record type renders as
     `Object`.** `js:autoclass` renders members only, so a typedef's name shows
     as plain text and its `@property` rows appear nowhere. Name the keys in the
