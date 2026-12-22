@@ -52,6 +52,21 @@ public class GeckoServiceChildProcess extends Service {
   }
 
   
+
+
+
+
+
+  public static boolean reportException(final String extras) {
+    try {
+      return sProcessManager.reportException(extras);
+    } catch (final RemoteException e) {
+      Log.e(LOGTAG, "Couldn't report exception to parent process", e);
+      return false;
+    }
+  }
+
+  
   @SuppressLint("LogConditional")
   @Override
   public void onCreate() {
@@ -131,7 +146,7 @@ public class GeckoServiceChildProcess extends Service {
                   
                   
                   GeckoAppShell.setCrashHandlerService(crashHandler);
-                  GeckoAppShell.ensureCrashHandling(crashHandler);
+                  GeckoAppShell.ensureCrashHandling();
                 } catch (final ClassNotFoundException | ClassCastException e) {
                   Log.w(LOGTAG, "Couldn't find crash handler service " + crashHandlerService, e);
                 }
