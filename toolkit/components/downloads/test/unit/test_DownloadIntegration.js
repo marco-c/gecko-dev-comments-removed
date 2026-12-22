@@ -73,11 +73,11 @@ function allowDirectoriesInTest() {
   return cleanup;
 }
 
-ChromeUtils.defineLazyGetter(this, "gStringBundle", function () {
-  return Services.strings.createBundle(
-    "chrome://mozapps/locale/downloads/downloads.properties"
-  );
-});
+ChromeUtils.defineLazyGetter(
+  this,
+  "gL10n",
+  () => new Localization(["toolkit/downloads/downloadUI.ftl"])
+);
 
 
 
@@ -105,7 +105,7 @@ add_task(async function test_getSystemDownloadsDirectory_exists_or_creates() {
   } else {
     let targetPath = PathUtils.join(
       tempDir.path,
-      gStringBundle.GetStringFromName("downloadsFolder")
+      await gL10n.formatValue("download-ui-downloads-folder-name")
     );
     try {
       await IOUtils.remove(targetPath);
