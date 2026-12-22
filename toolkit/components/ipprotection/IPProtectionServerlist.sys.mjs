@@ -13,7 +13,7 @@ const lazy = {};
 
 ChromeUtils.defineLazyGetter(lazy, "logConsole", () =>
   console.createInstance({
-    prefix: "IPP_Serverlist",
+    logModule: "IPP_Serverlist",
     maxLogLevel: Services.prefs.getBoolPref("browser.ipProtection.log", false)
       ? "Debug"
       : "Warn",
@@ -481,8 +481,11 @@ export class PrefServerList extends IPProtectionServerlistBase {
     );
   }
   static get prefValue() {
+    const value = Services.prefs.getStringPref(this.PREF_NAME, "");
+    if (!value) {
+      return null;
+    }
     try {
-      const value = Services.prefs.getStringPref(this.PREF_NAME);
       return JSON.parse(value);
     } catch (e) {
       lazy.logConsole.error(
