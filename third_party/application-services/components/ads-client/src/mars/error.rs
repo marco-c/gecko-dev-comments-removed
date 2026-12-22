@@ -3,6 +3,7 @@
 
 
 
+use sql_support::open_database;
 use viaduct::Response;
 
 #[derive(Debug, thiserror::Error)]
@@ -25,6 +26,9 @@ pub enum CallbackRequestError {
     #[error("JSON error: {0}")]
     Json(#[from] serde_json::Error),
 
+    #[error("OHTTP request has no user agent to send")]
+    MissingUserAgent,
+
     #[error("Error sending request: {0}")]
     Request(#[from] viaduct::ViaductError),
 }
@@ -43,11 +47,16 @@ pub enum FetchAdsError {
     #[error("OHTTP preflight failed: {0}")]
     Preflight(#[from] CallbackRequestError),
 
+    
+    #[cfg(feature = "stateful")]
+    #[error("Internal database error: database shut down or uninitialized")]
+    SqliteShutdown,
+
     #[error("Error sending request: {0}")]
     Request(#[from] viaduct::ViaductError),
 
     #[error("Internal database error: {0}")]
-    Sqlite(#[from] rusqlite::Error),
+    Sqlite(#[from] open_database::Error),
 
     #[error("URL parse error: {0}")]
     UrlParse(#[from] url::ParseError),
@@ -66,7 +75,7 @@ pub enum HTTPError {
 }
 
 impl HTTPError {
-    pub fn check(response: &Response) -> Result<(), Self> {
+    pub(crate) fn check(response: &Response) -> Result<(), Self> {
         let status = response.status;
 
         if status == 200 {
@@ -110,7 +119,7 @@ pub enum ReportAdError {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum TransportError {
+pub(crate) enum TransportError {
     #[error("HTTP error: {0}")]
     Http(#[from] HTTPError),
 

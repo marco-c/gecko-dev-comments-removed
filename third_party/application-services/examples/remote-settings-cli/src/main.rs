@@ -68,6 +68,12 @@ enum Commands {
         collection_name: String,
 
         
+        
+        
+        #[arg(long = "attachment")]
+        attachments: Vec<String>,
+
+        
         #[arg(short, long, default_value = ".")]
         path: PathBuf,
     },
@@ -81,7 +87,7 @@ fn main() -> Result<()> {
         DEFAULT_LOG_FILTER
     });
     nss_as::ensure_initialized();
-    viaduct_hyper::viaduct_init_backend_hyper();
+    viaduct_backend_rust::viaduct_init_backend_rust();
     let service = build_service(&cli)?;
     match cli.command {
         Commands::Sync { collections } => sync(service, collections),
@@ -99,10 +105,11 @@ fn main() -> Result<()> {
         Commands::DumpGet {
             bucket,
             collection_name,
+            attachments,
             path,
         } => {
             let downloader = CollectionDownloader::new(path);
-            downloader.download_single(&bucket, &collection_name)
+            downloader.download_single(&bucket, &collection_name, &attachments)
         }
     }
 }

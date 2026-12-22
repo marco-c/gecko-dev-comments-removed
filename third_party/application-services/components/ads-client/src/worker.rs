@@ -1,20 +1,20 @@
+
+
+
+
 use url::Url;
 
 use crate::{
     client::{
         error::{BackgroundWorkerError, ComponentError},
-        AdsClientInner,
+        AdsClientInner, AdsRequestOptionOverride,
     },
     mars::{ad_request::AdPlacementRequest, ReportReason},
     request::RequestQueue,
 };
-use std::{collections::HashSet, sync::Arc, thread::JoinHandle, time::Duration};
+use std::{collections::HashSet, sync::Arc, thread::JoinHandle};
 
 pub const ADS_CLIENT_WORKER_THREAD_NAME: &str = "ads-client.worker";
-
-
-
-pub const ADS_CLIENT_WORKER_SLEEP_LENGTH_DEFAULT: Duration = Duration::from_millis(100);
 
 pub struct BackgroundWorker {
     
@@ -26,22 +26,17 @@ pub struct BackgroundWorker {
 
 impl BackgroundWorker {
     
-    
-    pub fn new(
-        inner_client: Arc<AdsClientInner>,
-        worker_sleep: Option<Duration>,
-    ) -> BackgroundWorker {
-        let worker_sleep = worker_sleep.unwrap_or(ADS_CLIENT_WORKER_SLEEP_LENGTH_DEFAULT);
+    pub fn new(inner_client: Arc<AdsClientInner>) -> BackgroundWorker {
         let request_queue = RequestQueue::new();
         let worker_request_queue = request_queue.clone();
 
         
         
         let Some(worker_thread) = std::thread::Builder::new()
-            .name(ADS_CLIENT_WORKER_THREAD_NAME.to_string())
-            .spawn(move || crate::worker::worker(inner_client, worker_request_queue.clone(), worker_sleep)).inspect_err(|err| {
+            .name(ADS_CLIENT_WORKER_THREAD_NAME.to_owned())
+            .spawn(move || worker(&inner_client, &worker_request_queue)).inspect_err(|err| {
                 
-                error_support::error!("Failed to create ads-client worker thread `{ADS_CLIENT_WORKER_THREAD_NAME}` with: {err}")
+                error_support::error!("Failed to create ads-client worker thread `{ADS_CLIENT_WORKER_THREAD_NAME}` with: {err}");
             }).ok()
         else {
             return BackgroundWorker { thread_handle: None, request_queue }
@@ -61,30 +56,26 @@ impl BackgroundWorker {
     }
 
     
-    pub fn dispatch(&self, request: DispatchRequest) -> Result<(), ComponentError> {
+    pub fn dispatch(&self, request: DispatchRequest) -> Result<(), BackgroundWorkerError> {
         if self.thread_handle.is_some() {
             self.request_queue.push_request(request);
             Ok(())
         } else {
-            Err(BackgroundWorkerError::Closed.into())
+            Err(BackgroundWorkerError::Closed)
         }
     }
 }
 
 
-fn worker(
-    inner_client: Arc<AdsClientInner>,
-    request_queue: RequestQueue,
-    batch_duration: Duration,
-) {
+fn worker(inner_client: &Arc<AdsClientInner>, request_queue: &RequestQueue) {
     loop {
         let available = request_queue.wait_available(None);
         if available {
-            
-            std::thread::sleep(batch_duration);
             if let Some(request) = request_queue.next() {
                 
-                let _ = request.handle_request(inner_client.clone());
+                if let Err(e) = request.handle_request(Arc::clone(inner_client)) {
+                    error_support::warn!("ads-client background request failed: {e}");
+                }
             }
         }
     }
@@ -92,8 +83,17 @@ fn worker(
 
 
 
+
 #[derive(Clone, Debug, PartialEq)]
-pub enum DispatchRequest {
+pub struct DispatchRequest {
+    request_type: DispatchRequestType,
+    option_overrides: AdsRequestOptionOverride,
+}
+
+
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum DispatchRequestType {
     RecordClick {
         url: Url,
     },
@@ -110,15 +110,39 @@ pub enum DispatchRequest {
 }
 
 impl DispatchRequest {
+    pub fn new(
+        request_type: DispatchRequestType,
+        option_overrides: Option<AdsRequestOptionOverride>,
+    ) -> DispatchRequest {
+        DispatchRequest {
+            request_type,
+            option_overrides: option_overrides.unwrap_or_default(),
+        }
+    }
+
     
     
     pub fn handle_request(
         self,
-        _ads_client_inner: Arc<AdsClientInner>,
+        ads_client_inner: Arc<AdsClientInner>,
     ) -> Result<(), ComponentError> {
-        
-        error_support::error!("Running a request is currently not set up yet: {self:?}");
-
+        match self.request_type {
+            DispatchRequestType::RecordClick { url } => {
+                ads_client_inner.record_click(url, self.option_overrides.ohttp)?
+            }
+            DispatchRequestType::ReportAd { url, reason } => {
+                ads_client_inner.report_ad(url, reason, self.option_overrides.ohttp)?
+            }
+            DispatchRequestType::RecordImpression { url } => {
+                ads_client_inner.record_impression(url, self.option_overrides.ohttp)?
+            }
+            DispatchRequestType::RequestAds { ad_requests } => {
+                ads_client_inner.prefetch_ads_request(
+                    ad_requests.into_iter().collect(),
+                    self.option_overrides,
+                )?;
+            }
+        }
         Ok(())
     }
 }

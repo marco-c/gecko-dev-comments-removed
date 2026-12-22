@@ -41,14 +41,32 @@ macro_rules! packaged_collections {
     };
 }
 
+
+
+
+
+
+
+
+
 #[macro_export]
 macro_rules! packaged_attachments {
     () => {
         fn get_packaged_attachment(collection_name: &str, filename: &str) -> Option<(&'static [u8], &'static str)> {
             None
         }
+
+        #[cfg(test)]
+        const PACKAGED_ATTACHMENT_LISTS: &'static [(&'static str, &'static str, &'static [&'static str])] = &[];
     };
-    ($(($bucket:expr, $collection:expr) => [$($filename:expr),* $(,)?]),* $(,)?) => {
+    ($(($bucket:expr, $collection:expr) => $($mode:ident)? [$($filename:expr),* $(,)?]),* $(,)?) => {
+        /// (collection, mode keyword or "", filenames) for each entry, so
+        /// tests can check the packaged attachments against the dumps.
+        #[cfg(test)]
+        const PACKAGED_ATTACHMENT_LISTS: &'static [(&'static str, &'static str, &'static [&'static str])] = &[
+            $(($collection, stringify!($($mode)?), &[$($filename),*]),)*
+        ];
+
         fn get_packaged_attachment(collection_name: &str, filename: &str) -> Option<(&'static [u8], &'static str)> {
             match (collection_name, filename) {
                 $($(

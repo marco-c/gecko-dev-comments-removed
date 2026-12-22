@@ -20,9 +20,9 @@ pub mod telemetry;
 pub(crate) mod jexl_filter;
 mod macros;
 
-#[cfg(feature = "glean-sym")]
+#[cfg(feature = "telemetry-rust")]
 mod glean_metrics {
-    include!(concat!(env!("OUT_DIR"), "/glean_metrics.rs"));
+    pub use metrics_support::remote_settings;
 }
 
 pub use client::{Attachment, RemoteSettingsRecord, RsJsonObject};
@@ -105,9 +105,9 @@ impl RemoteSettingsService {
     
     
     pub fn set_telemetry(&self, telemetry: Arc<dyn RemoteSettingsTelemetry>) {
-        if cfg!(feature = "glean-sym") {
+        if cfg!(feature = "telemetry-rust") {
             
-            warn!("set_telemetry() ignored: metrics are recorded directly with glean-sym");
+            warn!("set_telemetry() ignored: metrics are recorded directly from Rust");
             return;
         }
         self.internal
@@ -199,7 +199,10 @@ impl RemoteSettingsClient {
 
     #[handle_error(Error)]
     pub fn sync(&self) -> ApiResult<()> {
-        self.internal.sync()
+        
+        
+        let _ = self.internal.sync()?;
+        Ok(())
     }
 
     #[handle_error(Error)]

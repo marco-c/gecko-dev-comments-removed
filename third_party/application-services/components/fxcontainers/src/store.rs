@@ -53,12 +53,17 @@ impl ContainersStore {
     
     
     
+    
+    
+    
+    
+    
     #[uniffi::constructor]
     #[handle_error(InitError)]
     pub fn new(
         bytes: Option<Vec<u8>>,
         default_identities: Option<Vec<DefaultIdentity>>,
-        callback: Box<dyn ContainersCallback>,
+        callback: Option<Box<dyn ContainersCallback>>,
     ) -> Result<Self, InitError> {
         let default_identities = default_identities.unwrap_or_else(defaults::shipped_defaults);
 
@@ -70,7 +75,7 @@ impl ContainersStore {
         let store = Self {
             data: Mutex::new(data),
             default_identities,
-            callback: RwLock::new(callback),
+            callback: RwLock::new(callback.unwrap_or_else(|| Box::new(NoopCallback))),
         };
 
         if migrated {

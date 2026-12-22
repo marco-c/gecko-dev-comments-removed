@@ -24,6 +24,8 @@ pub(crate) struct Cli {
     pub(crate) channel: Option<Channel>,
 
     
+    
+    
     #[arg(short, long, value_name = "DEVICE_ID")]
     pub(crate) device_id: Option<String>,
 
