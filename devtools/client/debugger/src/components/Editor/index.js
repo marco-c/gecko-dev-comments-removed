@@ -765,8 +765,12 @@ class Editor extends PureComponent {
       mode,
     });
     const isReadOnly =
+      
       !selectedSource.isStyleSheet ||
-      (selectedSource.isOriginal && !selectedSource.isPrettyPrinted);
+      
+      (selectedSource.isOriginal && !selectedSource.isPrettyPrinted) ||
+      
+      selectedSource.isSystem;
     await editor.setReadOnly(isReadOnly);
   }
 

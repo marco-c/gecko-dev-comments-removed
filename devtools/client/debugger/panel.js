@@ -65,7 +65,10 @@ class DebuggerPanel {
   async open() {
     
     const fluentL10n = new FluentL10n();
-    await fluentL10n.init(["devtools/shared/debugger-paused-reasons.ftl"]);
+    await fluentL10n.init([
+      "devtools/shared/debugger-paused-reasons.ftl",
+      "devtools/client/debugger.ftl",
+    ]);
 
     
     

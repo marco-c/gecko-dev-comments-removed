@@ -142,6 +142,18 @@ add_task(async function testInspectorDebuggerStyleEdits() {
 
 
 
+add_task(async function testNoEditOfUserAgentStylesheets() {
+  await pushPref("devtools.debugger.features.stylesheets-in-debugger", true);
+  const dbg = await initDebuggerWithAbsoluteURL("about:support", "forms.css");
+  await selectSource(dbg, "forms.css");
+
+  info("Check that the user agent stylesheet is read-only");
+  await assertFileIsReadOnly(dbg, true);
+});
+
+
+
+
 
 
 

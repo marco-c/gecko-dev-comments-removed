@@ -299,6 +299,8 @@ export function createStyleSheet(stylesheetResource) {
     }),
     
     isStyleSheet: true,
+    
+    isSystem: !!stylesheetResource.system,
     type: ResourceCommand.TYPES.STYLESHEET,
   };
 }
@@ -319,6 +321,7 @@ function createSourceObject({
   isOriginal = false,
   isHTML = false,
   isStyleSheet = false,
+  isSystem = false,
   generatedSource = null,
   type,
 }) {
@@ -382,6 +385,9 @@ function createSourceObject({
 
     
     isStyleSheet,
+
+    
+    isSystem,
 
     
     generatedSource,
@@ -474,6 +480,7 @@ export function createPrettyPrintOriginalStyleSheetSource(
       url,
       isOriginal: true,
       isPrettyPrinted: true,
+      isSystem: generatedSource.isSystem,
       generatedSource,
     }),
     isStyleSheet: generatedSource.isStyleSheet,

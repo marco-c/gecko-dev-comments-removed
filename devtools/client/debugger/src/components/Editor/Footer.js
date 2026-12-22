@@ -2,6 +2,11 @@
 
 
 
+const {
+  LocalizationProvider,
+  Localized,
+} = require("resource://devtools/client/shared/vendor/fluent-react.js");
+
 import React, { PureComponent } from "devtools/client/shared/vendor/react";
 import {
   div,
@@ -73,6 +78,7 @@ class SourceFooter extends PureComponent {
       selectedSource,
     } = this.props;
     if (
+      
       !selectedSource?.isStyleSheet ||
       
       
@@ -80,6 +86,35 @@ class SourceFooter extends PureComponent {
     ) {
       return null;
     }
+
+    
+    if (selectedSource.isSystem) {
+      
+      
+      
+      
+      return React.createElement(
+        LocalizationProvider,
+        { bundles: this.context.fluentBundles || [] },
+        React.createElement(
+          Localized,
+          {
+            id: "debugger-source-footer-readonly-icon",
+            attrs: { title: true },
+          },
+          span(
+            {
+              className: classnames("action", "readonly"),
+              key: "readonly",
+            },
+            React.createElement(DebuggerImage, {
+              name: "lock",
+            })
+          )
+        )
+      );
+    }
+
     return button(
       {
         onClick: () => {
@@ -106,7 +141,11 @@ class SourceFooter extends PureComponent {
       sourceLoaded,
     } = this.props;
 
-    if (!selectedSource) {
+    if (
+      !selectedSource ||
+      
+      (selectedSource.isStyleSheet && selectedSource.isSystem)
+    ) {
       return null;
     }
 
@@ -450,6 +489,7 @@ class SourceFooter extends PureComponent {
 }
 SourceFooter.contextTypes = {
   toolboxDoc: PropTypes.object,
+  fluentBundles: PropTypes.array,
 };
 
 const mapStateToProps = state => {

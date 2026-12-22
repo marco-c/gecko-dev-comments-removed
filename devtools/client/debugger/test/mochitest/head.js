@@ -415,6 +415,22 @@ function getCurrentPageStylePropertyValue(property) {
 
 
 
+async function assertFileIsReadOnly(dbg, expectedState) {
+  const isExpectedState = await waitFor(
+    async () => getCMEditor(dbg).isReadOnly() == expectedState
+  );
+  ok(
+    isExpectedState,
+    `The file should ${expectedState ? "be" : "not be"} readonly`
+  );
+}
+
+
+
+
+
+
+
 
 async function toggleStylesheetsVisibility(dbg) {
   const el = findElementWithSelector(
