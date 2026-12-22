@@ -2,6 +2,9 @@
 
 
 
+const { AppConstants } = ChromeUtils.importESModule(
+  "resource://gre/modules/AppConstants.sys.mjs"
+);
 const { IPPPermissionRules, IPPPrincipalRules } = ChromeUtils.importESModule(
   "moz-src:///toolkit/components/ipprotection/IPPSiteRuleManager.sys.mjs"
 );
@@ -96,7 +99,11 @@ function principalFromInput(value) {
 
 
 
-async function setWebsiteError(l10nId) {
+
+
+
+
+async function setWebsiteError(l10nId, { announce = false } = {}) {
   if (!l10nId && !gWebsiteError.hasAttribute("data-l10n-id")) {
     return;
   }
@@ -126,6 +133,13 @@ async function setWebsiteError(l10nId) {
   }
 
   await document.l10n.translateElements([gWebsiteError]);
+  if (
+    announce &&
+    l10nId &&
+    gWebsiteError.getAttribute("data-l10n-id") == l10nId
+  ) {
+    inputEl.ariaNotify(gWebsiteError.textContent, { priority: "high" });
+  }
   resizeForContent(before);
 }
 
@@ -184,10 +198,18 @@ window.addEventListener("DOMContentLoaded", async () => {
   });
 
   document.addEventListener("dialogaccept", event => {
+    
+    
+    
+    
+    
+    let announce =
+      AppConstants.platform == "linux" &&
+      document.activeElement == gWebsiteInput;
     let principal = principalFromInput(gWebsiteInput.value);
     if (!principal) {
       event.preventDefault();
-      setWebsiteError("ip-protection-site-rule-invalid-error");
+      setWebsiteError("ip-protection-site-rule-invalid-error", { announce });
       gWebsiteInput.focus();
       setSaveError(false);
       return;
@@ -198,7 +220,7 @@ window.addEventListener("DOMContentLoaded", async () => {
       IPPPermissionRules.getRule(principal) != IPPPrincipalRules.DEFAULT
     ) {
       event.preventDefault();
-      setWebsiteError("ip-protection-site-rule-duplicate-error");
+      setWebsiteError("ip-protection-site-rule-duplicate-error", { announce });
       gWebsiteInput.focus();
       return;
     }

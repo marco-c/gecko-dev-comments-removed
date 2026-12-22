@@ -646,6 +646,68 @@ add_task(async function test_set_rule_dialog_invalid_website() {
 
 
 
+
+add_task(async function test_set_rule_dialog_announces_error() {
+  const shouldAnnounce = AppConstants.platform == "linux";
+
+  await withSiteRulesList(async (list, browser) => {
+    setSiteRule("https://acme.com", Ci.nsIPermissionManager.ALLOW_ACTION);
+    await awaitRows(list, ["https://acme.com"]);
+
+    let dialog = await openSetRuleDialog(list, browser);
+    let { dialogWin, websiteInput, errorEl, acceptButton } = dialog;
+
+    let announcements = [];
+    websiteInput.inputEl.ariaNotify = (...args) => announcements.push(args);
+
+    let errorShown = () =>
+      TestUtils.waitForCondition(
+        () => errorEl.textContent,
+        "Error is translated"
+      );
+
+    for (let [website, l10nId] of [
+      ["not a website", "ip-protection-site-rule-invalid-error"],
+      ["acme.com", "ip-protection-site-rule-duplicate-error"],
+    ]) {
+      announcements = [];
+      typeWebsite(dialogWin, websiteInput, website);
+      websiteInput.focus();
+      EventUtils.synthesizeKey("KEY_Enter", {}, dialogWin);
+      await errorShown();
+
+      is(
+        errorEl.getAttribute("data-l10n-id"),
+        l10nId,
+        `Enter reports ${l10nId}`
+      );
+      Assert.deepEqual(
+        announcements,
+        shouldAnnounce ? [[errorEl.textContent, { priority: "high" }]] : [],
+        shouldAnnounce
+          ? `Enter announces ${l10nId} on Linux`
+          : `Enter doesn't announce ${l10nId} off Linux`
+      );
+    }
+
+    announcements = [];
+    typeWebsite(dialogWin, websiteInput, "not a website");
+    EventUtils.synthesizeMouseAtCenter(acceptButton, {}, dialogWin);
+    await errorShown();
+
+    is(
+      errorEl.getAttribute("data-l10n-id"),
+      "ip-protection-site-rule-invalid-error",
+      "Clicking Set reports the error"
+    );
+    Assert.deepEqual(announcements, [], "Clicking Set doesn't announce");
+
+    await closeRuleDialog(browser, dialog.cancelButton);
+  });
+});
+
+
+
 add_task(async function test_set_rule_dialog_save_error() {
   const { IPPPermissionRules } = ChromeUtils.importESModule(
     "moz-src:///toolkit/components/ipprotection/IPPSiteRuleManager.sys.mjs"
