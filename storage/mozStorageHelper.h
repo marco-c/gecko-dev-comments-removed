@@ -9,6 +9,7 @@
 #include "nsString.h"
 #include "mozilla/DebugOnly.h"
 #include "mozilla/ScopeExit.h"
+#include "mozilla/TimeStamp.h"
 
 #include "mozilla/storage/SQLiteMutex.h"
 #include "mozIStorageConnection.h"
@@ -17,6 +18,14 @@
 #include "mozilla/DebugOnly.h"
 #include "nsCOMPtr.h"
 #include "nsError.h"
+
+namespace mozilla::storage {
+
+
+
+constexpr uint32_t kDefaultAsyncBusyTimeoutMs = 100;
+
+}  
 
 
 
@@ -91,6 +100,7 @@ class mozStorageTransaction {
   
 
 
+
   nsresult Start() {
     
     
@@ -140,6 +150,13 @@ class mozStorageTransaction {
           MOZ_ASSERT(false, "Unknown transaction type");
       }
     } else {
+      
+      
+      
+      
+      if (!mConnection->TransactionInProgressLocked(lock)) {
+        return NS_ERROR_NOT_AVAILABLE;
+      }
       query.Assign("SAVEPOINT sp"_ns + IntToCString(mNestingLevel));
     }
 
@@ -152,6 +169,12 @@ class mozStorageTransaction {
   }
 
   
+
+
+
+
+
+
 
 
 
@@ -176,28 +199,62 @@ class mozStorageTransaction {
     nsresult rv;
 
     if (TopLevelTransaction(lock)) {
-      
-      
       if (mAsyncCommit) {
-        nsCOMPtr<mozIStoragePendingStatement> ps;
-        rv = mConnection->ExecuteSimpleSQLAsync("COMMIT"_ns, nullptr,
-                                                getter_AddRefs(ps));
+        
+        
+        
+        
+        
+        if (!mConnection->TransactionInProgressLocked(lock)) {
+          rv = NS_ERROR_FAILURE;
+        } else {
+          nsCOMPtr<mozIStoragePendingStatement> ps;
+          rv = mConnection->ExecuteSimpleSQLAsync("COMMIT"_ns, nullptr,
+                                                  getter_AddRefs(ps));
+        }
       } else {
+        
+        
+        
+        
+        
+        
+        const auto deadline = mozilla::TimeStamp::Now() +
+                              mozilla::TimeDuration::FromMilliseconds(
+                                  mozilla::storage::kDefaultAsyncBusyTimeoutMs);
         rv = mConnection->ExecuteSimpleSQL("COMMIT"_ns);
+        while (rv == NS_ERROR_STORAGE_BUSY &&
+               mConnection->TransactionInProgressLocked(lock) &&
+               mozilla::TimeStamp::Now() < deadline) {
+          (void)PR_Sleep(PR_MillisecondsToInterval(5));
+          rv = mConnection->ExecuteSimpleSQL("COMMIT"_ns);
+        }
       }
     } else {
       rv = mConnection->ExecuteSimpleSQL("RELEASE sp"_ns +
                                          IntToCString(mNestingLevel));
     }
 
-    NS_ENSURE_SUCCESS(rv, rv);
+    
+    
+    
+    
+    
+    
+    if (NS_FAILED(rv)) {
+      (void)ExecuteRollback(lock);
+    }
 
     TransactionFinished(lock);
 
-    return NS_OK;
+    return rv;
   }
 
   
+
+
+
+
 
 
 
@@ -219,30 +276,58 @@ class mozStorageTransaction {
 
     mCompleted = true;
 
-    nsresult rv;
+    nsresult rv = ExecuteRollback(lock);
 
-    if (TopLevelTransaction(lock)) {
+    
+    
+    
+    
+    TransactionFinished(lock);
+
+    return rv;
+  }
+
+ protected:
+  nsresult ExecuteRollback(const SQLiteMutexAutoLock& aProofOfLock) {
+    if (!mConnection->TransactionInProgressLocked(aProofOfLock)) {
       
       
-      do {
-        rv = mConnection->ExecuteSimpleSQL("ROLLBACK"_ns);
-        if (rv == NS_ERROR_STORAGE_BUSY) (void)PR_Sleep(PR_INTERVAL_NO_WAIT);
-      } while (rv == NS_ERROR_STORAGE_BUSY);
-    } else {
+      
+      return NS_ERROR_FAILURE;
+    }
+
+    nsresult rv;
+    if (!TopLevelTransaction(aProofOfLock)) {
       const auto nestingLevelCString = IntToCString(mNestingLevel);
       rv = mConnection->ExecuteSimpleSQL(
           "ROLLBACK TO sp"_ns + nestingLevelCString + "; RELEASE sp"_ns +
           nestingLevelCString);
+      if (NS_SUCCEEDED(rv) ||
+          !mConnection->TransactionInProgressLocked(aProofOfLock)) {
+        return rv;
+      }
+
+      
+      (void)RollbackWholeTransaction();
+
+      return rv;
     }
 
-    NS_ENSURE_SUCCESS(rv, rv);
-
-    TransactionFinished(lock);
-
-    return NS_OK;
+    return RollbackWholeTransaction();
   }
 
- protected:
+  nsresult RollbackWholeTransaction() {
+    
+    
+    nsresult rv;
+    do {
+      rv = mConnection->ExecuteSimpleSQL("ROLLBACK"_ns);
+      if (rv == NS_ERROR_STORAGE_BUSY) (void)PR_Sleep(PR_INTERVAL_NO_WAIT);
+    } while (rv == NS_ERROR_STORAGE_BUSY);
+
+    return rv;
+  }
+
   void TransactionStarted(const SQLiteMutexAutoLock& aProofOfLock) {
     MOZ_ASSERT(mConnection);
     MOZ_ASSERT(!mHasTransaction);

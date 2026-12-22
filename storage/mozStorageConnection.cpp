@@ -62,9 +62,6 @@
 
 #define MAX_CACHE_SIZE_KIBIBYTES 2048  // 2 MiB
 
-
-#define DEFAULT_ASYNC_BUSY_TIMEOUT_MS 100
-
 mozilla::LazyLogModule gStorageLog("mozStorage");
 
 
@@ -1414,7 +1411,7 @@ nsresult Connection::initializeInternal() {
   
   
   if (mSupportedOperations == ASYNCHRONOUS) {
-    (void)::sqlite3_busy_timeout(mDBConn, DEFAULT_ASYNC_BUSY_TIMEOUT_MS);
+    (void)::sqlite3_busy_timeout(mDBConn, kDefaultAsyncBusyTimeoutMs);
   }
 
   
@@ -3296,6 +3293,11 @@ Connection::GetQuotaObjects(QuotaObject** aDatabaseQuotaObject,
 }
 
 SQLiteMutex& Connection::GetSharedDBMutex() { return sharedDBMutex; }
+
+bool Connection::TransactionInProgressLocked(
+    const mozilla::storage::SQLiteMutexAutoLock& aProofOfLock) {
+  return transactionInProgress(aProofOfLock);
+}
 
 uint32_t Connection::GetTransactionNestingLevel(
     const mozilla::storage::SQLiteMutexAutoLock& ) {
