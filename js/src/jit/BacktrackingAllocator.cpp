@@ -1728,6 +1728,18 @@ bool BacktrackingAllocator::init() {
 
 
 
+
+static bool CallClobbers(LInstruction* ins, AnyRegister reg) {
+  for (size_t i = 0; i < ins->numDefs(); i++) {
+    if (ins->getDef(i)->isFixed() &&
+        ins->getDef(i)->output()->aliases(LAllocation(reg))) {
+      return false;
+    }
+  }
+  return !ins->isCallPreserved(reg);
+}
+
+
 bool BacktrackingAllocator::addInitialFixedRange(AnyRegister reg,
                                                  CodePosition from,
                                                  CodePosition to) {
@@ -1846,18 +1858,7 @@ bool BacktrackingAllocator::buildLivenessInfo() {
       if (ins->isCall()) {
         for (AnyRegisterIterator iter(allRegisters_.asLiveSet()); iter.more();
              ++iter) {
-          bool found = false;
-          for (size_t i = 0; i < ins->numDefs(); i++) {
-            if (ins->getDef(i)->isFixed() &&
-                ins->getDef(i)->output()->aliases(LAllocation(*iter))) {
-              found = true;
-              break;
-            }
-          }
-          
-          
-          
-          if (!found && !ins->isCallPreserved(*iter)) {
+          if (CallClobbers(*ins, *iter)) {
             if (!addInitialFixedRange(*iter, outputOf(*ins),
                                       outputOf(*ins).next())) {
               return false;
