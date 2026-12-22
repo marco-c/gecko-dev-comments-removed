@@ -361,7 +361,14 @@ def gather_hazard_data(command_context, **kwargs):
         ".",
     ]
 
-    return command_context.run_process(args=args, cwd=work_dir, pass_thru=True)
+    
+    
+    return command_context.run_process(
+        args=args,
+        cwd=work_dir,
+        pass_thru=True,
+        append_env={"MOZ_OBJDIR": objdir},
+    )
 
 
 @inherit_command_args("build")
@@ -480,7 +487,7 @@ def analyze(
         args.extend(["--first", from_stage])
 
     if jobs is not None:
-        args.extend(["-j", jobs])
+        args.extend(["-j", str(jobs)])
 
     if verbose:
         args.append("-v")
