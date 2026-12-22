@@ -167,6 +167,10 @@ var gDocInfo = null;
 var gImageElement = null;
 
 
+
+var gMediaPreviewProgressListeners = new Set();
+
+
 const COL_IMAGE_ADDRESS = 0;
 const COL_IMAGE_TYPE = 1;
 const COL_IMAGE_SIZE = 2;
@@ -534,6 +538,7 @@ function resetPageInfo(args) {
   }
   gImageView.clear();
   gImageHash = {};
+  gMediaPreviewProgressListeners.clear();
 
   
   loadTab(args);
@@ -1124,6 +1129,7 @@ function makePreview(row) {
             mediaBrowser.webProgress?.removeProgressListener(
               webProgressListener
             );
+            gMediaPreviewProgressListeners.delete(webProgressListener);
             resolve();
           }
         },
@@ -1134,6 +1140,7 @@ function makePreview(row) {
           "nsISupportsWeakReference",
         ]),
       };
+      gMediaPreviewProgressListeners.add(webProgressListener);
       mediaBrowser.addProgressListener(
         webProgressListener,
         Ci.nsIWebProgress.NOTIFY_STATE_WINDOW
