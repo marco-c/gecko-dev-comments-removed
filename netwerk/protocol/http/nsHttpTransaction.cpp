@@ -297,6 +297,18 @@ nsresult nsHttpTransaction::Init(
                              NS_ASSIGNMENT_DEPEND);
   if (NS_FAILED(rv)) return rv;
 
+  
+  
+  if (requestBody && !mRequestBodyIsStreaming) {
+    nsAutoCString declaredLength;
+    int64_t parsedLength;
+    if (NS_SUCCEEDED(
+            requestHead->GetHeader(nsHttp::Content_Length, declaredLength)) &&
+        nsHttp::ParseInt64(declaredLength.get(), &parsedLength)) {
+      requestContentLength = parsedLength;
+    }
+  }
+
   mHasRequestBody = !!requestBody;
   
   
