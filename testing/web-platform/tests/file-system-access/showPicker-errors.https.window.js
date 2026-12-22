@@ -25,8 +25,6 @@ for (const method of ['showOpenFilePicker', 'showSaveFilePicker',
   }, `${method}: Detached window without user activation rejects with SecurityError.`);
 }
 
-
-
 define_starting_directory_error_tests('showOpenFilePicker');
 define_starting_directory_error_tests('showSaveFilePicker');
 define_starting_directory_error_tests('showDirectoryPicker');
