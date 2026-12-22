@@ -5,6 +5,7 @@
 import argparse
 import sys
 from operator import itemgetter
+from typing import Any
 
 from mozshellutil import split as shell_split
 
@@ -192,7 +193,7 @@ class CommandAction(argparse.Action):
         
         
 
-        parser_args = {
+        parser_args: dict[str, Any] = {
             "add_help": False,
             "usage": usage,
         }
@@ -352,7 +353,7 @@ class CommandAction(argparse.Action):
         
         
         
-        parser_args = {
+        parser_args: dict[str, Any] = {
             "formatter_class": CommandFormatter,
             "add_help": False,
         }

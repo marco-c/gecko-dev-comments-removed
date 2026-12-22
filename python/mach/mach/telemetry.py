@@ -338,14 +338,11 @@ def prompt_telemetry_message_contributor():
             return choice == "y"
 
 
-def initialize_telemetry_setting(settings, topsrcdir: str):
+def initialize_telemetry_setting(settings, topsrcdir: Path):
     """Enables telemetry for employees or prompts the user."""
     
     
     
-
-    if topsrcdir is not None:
-        topsrcdir = Path(topsrcdir)
 
     if os.environ.get("DISABLE_TELEMETRY") == "1":
         return
