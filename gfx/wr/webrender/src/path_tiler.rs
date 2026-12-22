@@ -357,7 +357,10 @@ pub struct PathPrimitive {
     
     pub transform: Transform3D<f32, LayoutPixel, DevicePixel>,
     
-    pub scissor: DeviceIntRect,
+    
+    
+    
+    pub scissor: DeviceRect,
     pub color: PremultipliedColorF,
     pub blend_mode: BlendMode,
 }

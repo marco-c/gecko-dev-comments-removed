@@ -263,7 +263,12 @@ pub enum QuadRenderStrategy {
         clip_index: usize,
         
         
-        scissor: DeviceIntRect,
+        
+        
+        
+        
+        
+        scissor: DeviceRect,
     },
     
     BorderSegments {
@@ -1914,7 +1919,7 @@ fn get_path_render_strategy(
     }
 
     let clip_index = path_clip?;
-    let scissor = scissor.round().to_i32();
+    let scissor = scissor.round();
     if scissor.is_empty() {
         return None;
     }
@@ -1932,7 +1937,7 @@ fn is_pixel_aligned(rect: &DeviceRect) -> bool {
 fn prepare_path(
     pattern: &Pattern,
     clip: &QuadClip,
-    scissor: DeviceIntRect,
+    scissor: DeviceRect,
     transform: &QuadTransformState,
     spatial_tree: &SpatialTree,
     targets: &[CommandBufferIndex],
@@ -1964,7 +1969,7 @@ fn prepare_path(
     });
 
     frame_state.push_prim(
-        &PrimitiveCommand::path(path_index, scissor.to_f32()),
+        &PrimitiveCommand::path(path_index, scissor),
         transform.prim_spatial_node_index(),
         targets,
     );
