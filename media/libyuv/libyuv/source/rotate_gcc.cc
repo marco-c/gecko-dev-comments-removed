@@ -11,6 +11,9 @@
 #include "libyuv/rotate_row.h"
 #include "libyuv/row.h"
 
+#include <stddef.h>
+#include <string.h>
+
 #ifdef __cplusplus
 namespace libyuv {
 extern "C" {
@@ -24,149 +27,239 @@ extern "C" {
 
 
 
-#if !defined(LIBYUV_DISABLE_X86) && defined(__x86_64__) && \
-    !defined(LIBYUV_ENABLE_ROWWIN)
+#if !defined(LIBYUV_DISABLE_X86) &&               \
+    (defined(__x86_64__) || defined(__i386__)) && \
+    !defined(LIBYUV_ENABLE_ROWWIN) &&             \
+    (!defined(_MSC_VER) || defined(__clang__))
 
-#if defined(HAS_TRANSPOSEWX8_SSSE3)
+#if defined(HAS_TRANSPOSEWX8_SSE2) || defined(HAS_TRANSPOSEUVWX8_SSE2)
 
-void TransposeWx8_SSSE3(const uint8_t* src,
-                        int src_stride,
-                        uint8_t* dst,
-                        int dst_stride,
-                        int width) {
+
+static void TransposeWx8_Byte_SSE2(const uint8_t* src,
+                                   int src_stride,
+                                   uint8_t* dst_a,
+                                   int dst_stride_a,
+                                   uint8_t* dst_b,
+                                   int dst_stride_b,
+                                   int byte_width) {
+  const ptrdiff_t d_a = dst_stride_a;
+  const ptrdiff_t d_b = dst_stride_b;
+  uintptr_t temp;
   asm volatile(
-      
-      
-      LABELALIGN
+      "1:                                          \n"
+      "movq         (%[src]),%%xmm0                \n"
+      "movq         (%[src],%[src_stride]),%%xmm1  \n"
+      "lea          (%[src],%[src_stride],2),%[temp] \n"
+      "lea          0x8(%[src]),%[src]             \n"
+      "movq         (%[temp]),%%xmm2               \n"
+      "movq         (%[temp],%[src_stride]),%%xmm3 \n"
+      "lea          (%[temp],%[src_stride],2),%[temp] \n"
+
+      "punpcklbw    %%xmm1,%%xmm0                  \n"
+      "punpcklbw    %%xmm3,%%xmm2                  \n"
+      "movdqa       %%xmm0,%%xmm1                  \n"
+      "punpcklwd    %%xmm2,%%xmm0                  \n"
+      "punpckhwd    %%xmm2,%%xmm1                  \n"
+
+      "movq         (%[temp]),%%xmm2               \n"
+      "movq         (%[temp],%[src_stride]),%%xmm3 \n"
+      "lea          (%[temp],%[src_stride],2),%[temp] \n"
+      "movq         (%[temp]),%%xmm4               \n"
+      "movq         (%[temp],%[src_stride]),%%xmm5 \n"
+
+      "punpcklbw    %%xmm3,%%xmm2                  \n"
+      "punpcklbw    %%xmm5,%%xmm4                  \n"
+      "movdqa       %%xmm2,%%xmm3                  \n"
+      "punpcklwd    %%xmm4,%%xmm2                  \n"
+      "punpckhwd    %%xmm4,%%xmm3                  \n"
+
+      "movdqa       %%xmm0,%%xmm4                  \n"
+      "punpckldq    %%xmm2,%%xmm0                  \n"
+      "punpckhdq    %%xmm2,%%xmm4                  \n"
+      "movdqa       %%xmm1,%%xmm5                  \n"
+      "punpckldq    %%xmm3,%%xmm1                  \n"
+      "punpckhdq    %%xmm3,%%xmm5                  \n"
+
+      "movq         %%xmm0,(%[dst_a])              \n"
+      "movhpd       %%xmm0,(%[dst_b])              \n"
+      "add          %[dst_stride_a],%[dst_a]       \n"
+      "add          %[dst_stride_b],%[dst_b]       \n"
+      "movq         %%xmm4,(%[dst_a])              \n"
+      "movhpd       %%xmm4,(%[dst_b])              \n"
+      "add          %[dst_stride_a],%[dst_a]       \n"
+      "add          %[dst_stride_b],%[dst_b]       \n"
+      "movq         %%xmm1,(%[dst_a])              \n"
+      "movhpd       %%xmm1,(%[dst_b])              \n"
+      "add          %[dst_stride_a],%[dst_a]       \n"
+      "add          %[dst_stride_b],%[dst_b]       \n"
+      "movq         %%xmm5,(%[dst_a])              \n"
+      "movhpd       %%xmm5,(%[dst_b])              \n"
+      "add          %[dst_stride_a],%[dst_a]       \n"
+      "add          %[dst_stride_b],%[dst_b]       \n"
+      "subl         $0x8,%[width]                  \n"
+      "jg           1b                             \n"
+      : [src] "+r"(src), [dst_a] "+r"(dst_a), [dst_b] "+r"(dst_b),
+#if defined(__i386__)
+        [width] "+m"(byte_width),
+#else
+        [width] "+rm"(byte_width),
+#endif
+        [temp] "=&r"(temp)
+      : [src_stride] "r"((ptrdiff_t)src_stride),
+#if defined(__i386__)
+        [dst_stride_a] "m"(d_a), [dst_stride_b] "m"(d_b)
+#else
+        [dst_stride_a] "rm"(d_a), [dst_stride_b] "rm"(d_b)
+#endif
+      : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5");
+}
+#endif  
+
+#if defined(HAS_TRANSPOSEWX8_SSE2)
+void TransposeWx8_SSE2(const uint8_t* src,
+                       int src_stride,
+                       uint8_t* dst,
+                       int dst_stride,
+                       int width) {
+  TransposeWx8_Byte_SSE2(src, src_stride, dst, dst_stride * 2, dst + dst_stride,
+                         dst_stride * 2, width);
+}
+#endif  
+
+#if defined(HAS_TRANSPOSEUVWX8_SSE2)
+void TransposeUVWx8_SSE2(const uint8_t* src,
+                         int src_stride,
+                         uint8_t* dst_a,
+                         int dst_stride_a,
+                         uint8_t* dst_b,
+                         int dst_stride_b,
+                         int width) {
+  TransposeWx8_Byte_SSE2(src, src_stride, dst_a, dst_stride_a, dst_b,
+                         dst_stride_b, width * 2);
+}
+#endif  
+
+#if defined(HAS_TRANSPOSEWX8_AVX2) || defined(HAS_TRANSPOSEUVWX8_AVX2)
+
+
+
+
+
+static void TransposeWx8_Byte_AVX2(const uint8_t* src,
+                                   int src_stride,
+                                   uint8_t* dst_a,
+                                   int dst_stride_a,
+                                   uint8_t* dst_b,
+                                   int dst_stride_b,
+                                   int byte_width) {
+  const ptrdiff_t d_a = dst_stride_a;
+  const ptrdiff_t d_b = dst_stride_b;
+  uintptr_t temp;
+  asm volatile(
       "1:          \n"
-      "movdqu      (%0),%%xmm0                   \n"
-      "movdqu      (%0,%3),%%xmm1                \n"
-      "lea         (%0,%3,2),%0                  \n"
-      "movdqa      %%xmm0,%%xmm8                 \n"
-      "punpcklbw   %%xmm1,%%xmm0                 \n"
-      "punpckhbw   %%xmm1,%%xmm8                 \n"
-      "movdqu      (%0),%%xmm2                   \n"
-      "movdqa      %%xmm0,%%xmm1                 \n"
-      "movdqa      %%xmm8,%%xmm9                 \n"
-      "palignr     $0x8,%%xmm1,%%xmm1            \n"
-      "palignr     $0x8,%%xmm9,%%xmm9            \n"
-      "movdqu      (%0,%3),%%xmm3                \n"
-      "lea         (%0,%3,2),%0                  \n"
-      "movdqa      %%xmm2,%%xmm10                \n"
-      "punpcklbw   %%xmm3,%%xmm2                 \n"
-      "punpckhbw   %%xmm3,%%xmm10                \n"
-      "movdqa      %%xmm2,%%xmm3                 \n"
-      "movdqa      %%xmm10,%%xmm11               \n"
-      "movdqu      (%0),%%xmm4                   \n"
-      "palignr     $0x8,%%xmm3,%%xmm3            \n"
-      "palignr     $0x8,%%xmm11,%%xmm11          \n"
-      "movdqu      (%0,%3),%%xmm5                \n"
-      "lea         (%0,%3,2),%0                  \n"
-      "movdqa      %%xmm4,%%xmm12                \n"
-      "punpcklbw   %%xmm5,%%xmm4                 \n"
-      "punpckhbw   %%xmm5,%%xmm12                \n"
-      "movdqa      %%xmm4,%%xmm5                 \n"
-      "movdqa      %%xmm12,%%xmm13               \n"
-      "movdqu      (%0),%%xmm6                   \n"
-      "palignr     $0x8,%%xmm5,%%xmm5            \n"
-      "palignr     $0x8,%%xmm13,%%xmm13          \n"
-      "movdqu      (%0,%3),%%xmm7                \n"
-      "lea         (%0,%3,2),%0                  \n"
-      "movdqa      %%xmm6,%%xmm14                \n"
-      "punpcklbw   %%xmm7,%%xmm6                 \n"
-      "punpckhbw   %%xmm7,%%xmm14                \n"
-      "neg         %3                            \n"
-      "movdqa      %%xmm6,%%xmm7                 \n"
-      "movdqa      %%xmm14,%%xmm15               \n"
-      "lea         0x10(%0,%3,8),%0              \n"
-      "palignr     $0x8,%%xmm7,%%xmm7            \n"
-      "palignr     $0x8,%%xmm15,%%xmm15          \n"
-      "neg         %3                            \n"
-      
-      "punpcklwd   %%xmm2,%%xmm0                 \n"
-      "punpcklwd   %%xmm3,%%xmm1                 \n"
-      "movdqa      %%xmm0,%%xmm2                 \n"
-      "movdqa      %%xmm1,%%xmm3                 \n"
-      "palignr     $0x8,%%xmm2,%%xmm2            \n"
-      "palignr     $0x8,%%xmm3,%%xmm3            \n"
-      "punpcklwd   %%xmm6,%%xmm4                 \n"
-      "punpcklwd   %%xmm7,%%xmm5                 \n"
-      "movdqa      %%xmm4,%%xmm6                 \n"
-      "movdqa      %%xmm5,%%xmm7                 \n"
-      "palignr     $0x8,%%xmm6,%%xmm6            \n"
-      "palignr     $0x8,%%xmm7,%%xmm7            \n"
-      "punpcklwd   %%xmm10,%%xmm8                \n"
-      "punpcklwd   %%xmm11,%%xmm9                \n"
-      "movdqa      %%xmm8,%%xmm10                \n"
-      "movdqa      %%xmm9,%%xmm11                \n"
-      "palignr     $0x8,%%xmm10,%%xmm10          \n"
-      "palignr     $0x8,%%xmm11,%%xmm11          \n"
-      "punpcklwd   %%xmm14,%%xmm12               \n"
-      "punpcklwd   %%xmm15,%%xmm13               \n"
-      "movdqa      %%xmm12,%%xmm14               \n"
-      "movdqa      %%xmm13,%%xmm15               \n"
-      "palignr     $0x8,%%xmm14,%%xmm14          \n"
-      "palignr     $0x8,%%xmm15,%%xmm15          \n"
-      
-      
-      "punpckldq   %%xmm4,%%xmm0                 \n"
-      "movq        %%xmm0,(%1)                   \n"
-      "movdqa      %%xmm0,%%xmm4                 \n"
-      "palignr     $0x8,%%xmm4,%%xmm4            \n"
-      "movq        %%xmm4,(%1,%4)                \n"
-      "lea         (%1,%4,2),%1                  \n"
-      "punpckldq   %%xmm6,%%xmm2                 \n"
-      "movdqa      %%xmm2,%%xmm6                 \n"
-      "movq        %%xmm2,(%1)                   \n"
-      "palignr     $0x8,%%xmm6,%%xmm6            \n"
-      "punpckldq   %%xmm5,%%xmm1                 \n"
-      "movq        %%xmm6,(%1,%4)                \n"
-      "lea         (%1,%4,2),%1                  \n"
-      "movdqa      %%xmm1,%%xmm5                 \n"
-      "movq        %%xmm1,(%1)                   \n"
-      "palignr     $0x8,%%xmm5,%%xmm5            \n"
-      "movq        %%xmm5,(%1,%4)                \n"
-      "lea         (%1,%4,2),%1                  \n"
-      "punpckldq   %%xmm7,%%xmm3                 \n"
-      "movq        %%xmm3,(%1)                   \n"
-      "movdqa      %%xmm3,%%xmm7                 \n"
-      "palignr     $0x8,%%xmm7,%%xmm7            \n"
-      "movq        %%xmm7,(%1,%4)                \n"
-      "lea         (%1,%4,2),%1                  \n"
-      "punpckldq   %%xmm12,%%xmm8                \n"
-      "movq        %%xmm8,(%1)                   \n"
-      "movdqa      %%xmm8,%%xmm12                \n"
-      "palignr     $0x8,%%xmm12,%%xmm12          \n"
-      "movq        %%xmm12,(%1,%4)               \n"
-      "lea         (%1,%4,2),%1                  \n"
-      "punpckldq   %%xmm14,%%xmm10               \n"
-      "movdqa      %%xmm10,%%xmm14               \n"
-      "movq        %%xmm10,(%1)                  \n"
-      "palignr     $0x8,%%xmm14,%%xmm14          \n"
-      "punpckldq   %%xmm13,%%xmm9                \n"
-      "movq        %%xmm14,(%1,%4)               \n"
-      "lea         (%1,%4,2),%1                  \n"
-      "movdqa      %%xmm9,%%xmm13                \n"
-      "movq        %%xmm9,(%1)                   \n"
-      "palignr     $0x8,%%xmm13,%%xmm13          \n"
-      "movq        %%xmm13,(%1,%4)               \n"
-      "lea         (%1,%4,2),%1                  \n"
-      "punpckldq   %%xmm15,%%xmm11               \n"
-      "movq        %%xmm11,(%1)                  \n"
-      "movdqa      %%xmm11,%%xmm15               \n"
-      "palignr     $0x8,%%xmm15,%%xmm15          \n"
-      "sub         $0x10,%2                      \n"
-      "movq        %%xmm15,(%1,%4)               \n"
-      "lea         (%1,%4,2),%1                  \n"
+      "vmovdqu     (%[src]),%%xmm0               \n"
+      "vmovdqu     (%[src],%[src_stride]),%%xmm1 \n"
+      "lea         (%[src],%[src_stride],2),%[temp] \n"
+      "lea         0x10(%[src]),%[src]           \n"
+      "vmovdqu     (%[temp]),%%xmm2              \n"
+      "vmovdqu     (%[temp],%[src_stride]),%%xmm3 \n"
+      "lea         (%[temp],%[src_stride],2),%[temp] \n"
+      "vinserti128 $1,(%[temp]),%%ymm0,%%ymm0    \n"
+      "vinserti128 $1,(%[temp],%[src_stride]),%%ymm1,%%ymm1 \n"
+      "lea         (%[temp],%[src_stride],2),%[temp] \n"
+      "vinserti128 $1,(%[temp]),%%ymm2,%%ymm2    \n"
+      "vinserti128 $1,(%[temp],%[src_stride]),%%ymm3,%%ymm3 \n"
+
+      "vpunpcklbw  %%ymm1,%%ymm0,%%ymm4          \n"
+      "vpunpckhbw  %%ymm1,%%ymm0,%%ymm5          \n"
+      "vpunpcklbw  %%ymm3,%%ymm2,%%ymm6          \n"
+      "vpunpckhbw  %%ymm3,%%ymm2,%%ymm7          \n"
+
+      "vpunpcklwd  %%ymm6,%%ymm4,%%ymm0          \n"
+      "vpunpckhwd  %%ymm6,%%ymm4,%%ymm1          \n"
+      "vpunpcklwd  %%ymm7,%%ymm5,%%ymm2          \n"
+      "vpunpckhwd  %%ymm7,%%ymm5,%%ymm3          \n"
+
+      "vperm2i128  $0x20,%%ymm1,%%ymm0,%%ymm4    \n"
+      "vperm2i128  $0x31,%%ymm1,%%ymm0,%%ymm5    \n"
+      "vperm2i128  $0x20,%%ymm3,%%ymm2,%%ymm6    \n"
+      "vperm2i128  $0x31,%%ymm3,%%ymm2,%%ymm7    \n"
+
+      "vpunpckldq  %%ymm5,%%ymm4,%%ymm0          \n"
+      "vpunpckhdq  %%ymm5,%%ymm4,%%ymm1          \n"
+      "vpunpckldq  %%ymm7,%%ymm6,%%ymm2          \n"
+      "vpunpckhdq  %%ymm7,%%ymm6,%%ymm3          \n"
+
+      "vmovq       %%xmm0,(%[dst_a])             \n"
+      "vmovhpd     %%xmm0,(%[dst_b])             \n"
+      "add         %[dst_stride_a],%[dst_a]      \n"
+      "add         %[dst_stride_b],%[dst_b]      \n"
+      "vmovq       %%xmm1,(%[dst_a])             \n"
+      "vmovhpd     %%xmm1,(%[dst_b])             \n"
+      "add         %[dst_stride_a],%[dst_a]      \n"
+      "add         %[dst_stride_b],%[dst_b]      \n"
+      "vextracti128 $1,%%ymm0,%%xmm4             \n"
+      "vextracti128 $1,%%ymm1,%%xmm5             \n"
+      "vmovq       %%xmm4,(%[dst_a])             \n"
+      "vmovhpd     %%xmm4,(%[dst_b])             \n"
+      "add         %[dst_stride_a],%[dst_a]      \n"
+      "add         %[dst_stride_b],%[dst_b]      \n"
+      "vmovq       %%xmm5,(%[dst_a])             \n"
+      "vmovhpd     %%xmm5,(%[dst_b])             \n"
+      "add         %[dst_stride_a],%[dst_a]      \n"
+      "add         %[dst_stride_b],%[dst_b]      \n"
+      "vmovq       %%xmm2,(%[dst_a])             \n"
+      "vmovhpd     %%xmm2,(%[dst_b])             \n"
+      "add         %[dst_stride_a],%[dst_a]      \n"
+      "add         %[dst_stride_b],%[dst_b]      \n"
+      "vmovq       %%xmm3,(%[dst_a])             \n"
+      "vmovhpd     %%xmm3,(%[dst_b])             \n"
+      "add         %[dst_stride_a],%[dst_a]      \n"
+      "add         %[dst_stride_b],%[dst_b]      \n"
+      "vextracti128 $1,%%ymm2,%%xmm6             \n"
+      "vextracti128 $1,%%ymm3,%%xmm7             \n"
+      "vmovq       %%xmm6,(%[dst_a])             \n"
+      "vmovhpd     %%xmm6,(%[dst_b])             \n"
+      "add         %[dst_stride_a],%[dst_a]      \n"
+      "add         %[dst_stride_b],%[dst_b]      \n"
+      "vmovq       %%xmm7,(%[dst_a])             \n"
+      "vmovhpd     %%xmm7,(%[dst_b])             \n"
+      "add         %[dst_stride_a],%[dst_a]      \n"
+      "add         %[dst_stride_b],%[dst_b]      \n"
+      "subl        $0x10,%[width]                \n"
       "jg          1b                            \n"
-      : "+r"(src),                     // %0
-        "+r"(dst),                     // %1
-        "+r"(width)                    // %2
-      : "r"((ptrdiff_t)(src_stride)),  // %3
-        "r"((ptrdiff_t)(dst_stride))   // %4
+      "vzeroupper  \n"
+      : [src] "+r"(src), [dst_a] "+r"(dst_a), [dst_b] "+r"(dst_b),
+        [width] "+rm"(byte_width), [temp] "=&r"(temp)
+      : [src_stride] "r"((ptrdiff_t)src_stride),
+        [dst_stride_a] "rm"(d_a),
+        [dst_stride_b] "rm"(d_b)
       : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6",
-        "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13", "xmm14",
-        "xmm15");
+        "xmm7");
+}
+#endif  
+
+#if defined(HAS_TRANSPOSEWX8_AVX2)
+void TransposeWx8_AVX2(const uint8_t* src,
+                       int src_stride,
+                       uint8_t* dst,
+                       int dst_stride,
+                       int width) {
+  TransposeWx8_Byte_AVX2(src, src_stride, dst, dst_stride * 2, dst + dst_stride,
+                         dst_stride * 2, width);
+}
+#endif  
+
+#if defined(HAS_TRANSPOSEUVWX8_AVX2)
+void TransposeUVWx8_AVX2(const uint8_t* src,
+                         int src_stride,
+                         uint8_t* dst_a,
+                         int dst_stride_a,
+                         uint8_t* dst_b,
+                         int dst_stride_b,
+                         int width) {
+  TransposeWx8_Byte_AVX2(src, src_stride, dst_a, dst_stride_a, dst_b,
+                         dst_stride_b, width * 2);
 }
 #endif  
 
@@ -204,6 +297,7 @@ static const uint32_t kPermdTranspose_AVX512BW[32] = {
 
 
 
+LIBYUV_TARGET_AVX512BW
 static void TransposeWx16_Byte_AVX512BW(const uint8_t* src,
                                         int src_stride,
                                         uint8_t* dst_a,
@@ -383,8 +477,8 @@ static void TransposeWx16_Byte_AVX512BW(const uint8_t* src,
         "xmm6", "xmm7");
 }
 #undef TRANSPOSE16X16_AVX512BW
-#endif
-
+#endif  
+        
 
 #if defined(HAS_TRANSPOSEWX16_AVX512BW)
 void TransposeWx16_AVX512BW(const uint8_t* src,
@@ -411,6 +505,242 @@ void TransposeUVWx16_AVX512BW(const uint8_t* src,
 }
 #endif  
 
+#if defined(HAS_TRANSPOSEWXH_ACEV1) || defined(HAS_TRANSPOSEUVWXH_ACEV1) || \
+    defined(HAS_TRANSPOSEWXH_16_ACEV1) || defined(HAS_TRANSPOSEWXH_32_ACEV1)
+
+alignas(64) static const uint8_t kTileCfgPalette2[64] = {2};
+#endif
+
+#if defined(HAS_TRANSPOSEWXH_ACEV1)
+LIBYUV_TARGET_ACEV1
+void TransposeWxH_ACEV1(const uint8_t* src,
+                        int src_stride,
+                        uint8_t* dst,
+                        int dst_stride,
+                        int width,
+                        int height) {
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+  const uint8_t* tilecfg = kTileCfgPalette2;
+  const uint8_t* src2;
+  const uint8_t* src3;
+  uint8_t* dst2;
+  int w;
+  int cnt;
+  asm volatile(
+      "ldtilecfg (%[tilecfg])                           \n"
+
+      
+      "1:                                               \n"
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[height]                        \n"
+      "cmovlel   %k[height], %k[cnt]                    \n"
+      "movl      $-1, %%eax                             \n"
+      "bzhil     %k[cnt], %%eax, %%eax                  \n"
+      "kmovw     %%eax, %%k2                            \n"
+      "movq      %[src], %[src2]                        \n"
+      "movq      %[dst], %[dst2]                        \n"
+      "movl      %[width], %k[w]                        \n"
+
+      
+      "2:                                               \n"
+      "movl      $16, %%eax                             \n"
+      "cmpl      $16, %k[w]                             \n"
+      "cmovlel   %k[w], %%eax                           \n"
+      "movl      $-1, %k[cnt]                           \n"
+      "bzhil     %%eax, %k[cnt], %k[cnt]                \n"
+      "kmovw     %k[cnt], %%k1                          \n"
+      "movq      %[src2], %[src3]                       \n"
+
+      
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[height]                        \n"
+      "cmovlel   %k[height], %k[cnt]                    \n"
+      "xorl      %%eax, %%eax                           \n"
+      "3:                                               \n"
+      "vpmovzxbd (%[src3]), %%zmm0%{%%k1%}%{z%}         \n"
+      
+      ".byte     0x62, 0xf2, 0xfd, 0x48, 0x4b, 0xc0     \n"
+      "addq      %[src_stride], %[src3]                 \n"
+      "incl      %%eax                                  \n"
+      "cmpl      %k[cnt], %%eax                         \n"
+      "jne       3b                                     \n"
+
+      
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[w]                             \n"
+      "cmovlel   %k[w], %k[cnt]                         \n"
+      "xorl      %%eax, %%eax                           \n"
+      "4:                                               \n"
+      
+      ".byte     0x62, 0xf2, 0x7d, 0x48, 0x4a, 0xc0     \n"
+      "vpmovdb   %%zmm0, (%[dst2])%{%%k2%}              \n"
+      "addq      %[dst_stride], %[dst2]                 \n"
+      "incl      %%eax                                  \n"
+      "cmpl      %k[cnt], %%eax                         \n"
+      "jne       4b                                     \n"
+
+      "addq      $16, %[src2]                           \n"
+      "subl      $16, %k[w]                             \n"
+      "jg        2b                                     \n"
+
+      "movq      %[src_stride], %%rax                   \n"
+      "salq      $4, %%rax                              \n"
+      "addq      %%rax, %[src]                          \n"
+      "addq      $16, %[dst]                            \n"
+      "subl      $16, %k[height]                        \n"
+      "jg        1b                                     \n"
+
+      "tilerelease                                      \n"
+      "vzeroupper                                       \n"
+      : [src] "+r"(src),                          
+        [dst] "+r"(dst),                          
+        [height] "+r"(height),                    
+        [tilecfg] "+&a"(tilecfg),                 
+        [src2] "=&r"(src2),                       
+        [src3] "=&r"(src3),                       
+        [dst2] "=&r"(dst2),                       
+        [w] "=&r"(w),                             
+        [cnt] "=&r"(cnt)                          
+      : [src_stride] "r"((ptrdiff_t)src_stride),  
+        [dst_stride] "r"((ptrdiff_t)dst_stride),  
+        [width] "rm"(width)                       
+      : "memory", "cc", "k1", "k2", "xmm0"
+#if defined(__clang__)
+        ,
+        "tmm0"
+#endif
+  );
+}
+#endif  
+
+#if defined(HAS_TRANSPOSEUVWXH_ACEV1)
+LIBYUV_TARGET_ACEV1
+void TransposeUVWxH_ACEV1(const uint8_t* src,
+                          int src_stride,
+                          uint8_t* dst_a,
+                          int dst_stride_a,
+                          uint8_t* dst_b,
+                          int dst_stride_b,
+                          int width,
+                          int height) {
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+  
+  
+  struct TransposeUVArgs {
+    const uint8_t* src;
+    uint8_t* dst_a;
+    uint8_t* dst_b;
+    int width;
+    int height;
+  } args = {src, dst_a, dst_b, width, height};
+  static_assert(offsetof(TransposeUVArgs, src) == 0, "src offset");
+  static_assert(offsetof(TransposeUVArgs, dst_a) == 8, "dst_a offset");
+  static_assert(offsetof(TransposeUVArgs, dst_b) == 16, "dst_b offset");
+  static_assert(offsetof(TransposeUVArgs, width) == 24, "width offset");
+  static_assert(offsetof(TransposeUVArgs, height) == 28, "height offset");
+  const uint8_t* tilecfg = kTileCfgPalette2;
+  const uint8_t* src2;
+  const uint8_t* src3;
+  uint8_t* dst2_a;
+  uint8_t* dst2_b;
+  int w;
+  int cnt;
+  asm volatile(
+      "ldtilecfg (%[tilecfg])                           \n"
+
+      
+      "1:                                               \n"
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, 28(%[args])                       \n"
+      "cmovlel   28(%[args]), %k[cnt]                   \n"
+      "movl      $-1, %%eax                             \n"
+      "bzhil     %k[cnt], %%eax, %%eax                  \n"
+      "kmovw     %%eax, %%k2                            \n"
+      "movq      0(%[args]), %[src2]                    \n"
+      "movq      8(%[args]), %[dst2_a]                  \n"
+      "movq      16(%[args]), %[dst2_b]                 \n"
+      "movl      24(%[args]), %k[w]                     \n"
+
+      
+      "2:                                               \n"
+      "movl      $16, %%eax                             \n"
+      "cmpl      $16, %k[w]                             \n"
+      "cmovlel   %k[w], %%eax                           \n"
+      "movl      $-1, %k[cnt]                           \n"
+      "bzhil     %%eax, %k[cnt], %k[cnt]                \n"
+      "kmovw     %k[cnt], %%k1                          \n"
+      "movq      %[src2], %[src3]                       \n"
+
+      
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, 28(%[args])                       \n"
+      "cmovlel   28(%[args]), %k[cnt]                   \n"
+      "xorl      %%eax, %%eax                           \n"
+      "3:                                               \n"
+      "vpmovzxwd (%[src3]), %%zmm0%{%%k1%}%{z%}         \n"
+      
+      ".byte     0x62, 0xf2, 0xfd, 0x48, 0x4b, 0xc0     \n"
+      "addq      %[src_stride], %[src3]                 \n"
+      "incl      %%eax                                  \n"
+      "cmpl      %k[cnt], %%eax                         \n"
+      "jne       3b                                     \n"
+
+      
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[w]                             \n"
+      "cmovlel   %k[w], %k[cnt]                         \n"
+      "xorl      %%eax, %%eax                           \n"
+      "4:                                               \n"
+      
+      ".byte     0x62, 0xf2, 0x7d, 0x48, 0x4a, 0xc0     \n"
+      "vpmovdb   %%zmm0, (%[dst2_a])%{%%k2%}            \n"
+      "vpsrld    $8, %%zmm0, %%zmm0                     \n"
+      "vpmovdb   %%zmm0, (%[dst2_b])%{%%k2%}            \n"
+      "addq      %[dst_stride_a], %[dst2_a]             \n"
+      "addq      %[dst_stride_b], %[dst2_b]             \n"
+      "incl      %%eax                                  \n"
+      "cmpl      %k[cnt], %%eax                         \n"
+      "jne       4b                                     \n"
+
+      "addq      $32, %[src2]                           \n"
+      "subl      $16, %k[w]                             \n"
+      "jg        2b                                     \n"
+
+      "movq      %[src_stride], %%rax                   \n"
+      "salq      $4, %%rax                              \n"
+      "addq      %%rax, 0(%[args])                      \n"
+      "addq      $16, 8(%[args])                        \n"
+      "addq      $16, 16(%[args])                       \n"
+      "subl      $16, 28(%[args])                       \n"
+      "jg        1b                                     \n"
+
+      "tilerelease                                      \n"
+      "vzeroupper                                       \n"
+      : [tilecfg] "+&a"(tilecfg),                     
+        [src2] "=&r"(src2),                           
+        [src3] "=&r"(src3),                           
+        [dst2_a] "=&r"(dst2_a),                       
+        [dst2_b] "=&r"(dst2_b),                       
+        [w] "=&r"(w),                                 
+        [cnt] "=&r"(cnt)                              
+      : [src_stride] "r"((ptrdiff_t)src_stride),      
+        [dst_stride_a] "r"((ptrdiff_t)dst_stride_a),  
+        [dst_stride_b] "r"((ptrdiff_t)dst_stride_b),  
+        [args] "r"(&args)                             
+      : "memory", "cc", "k1", "k2", "xmm0"
+#if defined(__clang__)
+        ,
+        "tmm0"
+#endif
+  );
+}
+#endif  
+
+#if defined(__x86_64__)
 #if defined(HAS_TRANSPOSEWX16_AVX2) || defined(HAS_TRANSPOSEUVWX16_AVX2)
 
 
@@ -549,122 +879,37 @@ void TransposeUVWx16_AVX2(const uint8_t* src,
                           dst_stride_b, width * 2);
 }
 #endif  
-
-
-#if defined(HAS_TRANSPOSEUVWX8_SSE2)
-void TransposeUVWx8_SSE2(const uint8_t* src,
-                         int src_stride,
-                         uint8_t* dst_a,
-                         int dst_stride_a,
-                         uint8_t* dst_b,
-                         int dst_stride_b,
-                         int width) {
-  asm volatile(
-      
-      
-      LABELALIGN
-      "1:          \n"
-      "movdqu      (%0),%%xmm0                   \n"
-      "movdqu      (%0,%4),%%xmm1                \n"
-      "lea         (%0,%4,2),%0                  \n"
-      "movdqa      %%xmm0,%%xmm8                 \n"
-      "punpcklbw   %%xmm1,%%xmm0                 \n"
-      "punpckhbw   %%xmm1,%%xmm8                 \n"
-      "movdqa      %%xmm8,%%xmm1                 \n"
-      "movdqu      (%0),%%xmm2                   \n"
-      "movdqu      (%0,%4),%%xmm3                \n"
-      "lea         (%0,%4,2),%0                  \n"
-      "movdqa      %%xmm2,%%xmm8                 \n"
-      "punpcklbw   %%xmm3,%%xmm2                 \n"
-      "punpckhbw   %%xmm3,%%xmm8                 \n"
-      "movdqa      %%xmm8,%%xmm3                 \n"
-      "movdqu      (%0),%%xmm4                   \n"
-      "movdqu      (%0,%4),%%xmm5                \n"
-      "lea         (%0,%4,2),%0                  \n"
-      "movdqa      %%xmm4,%%xmm8                 \n"
-      "punpcklbw   %%xmm5,%%xmm4                 \n"
-      "punpckhbw   %%xmm5,%%xmm8                 \n"
-      "movdqa      %%xmm8,%%xmm5                 \n"
-      "movdqu      (%0),%%xmm6                   \n"
-      "movdqu      (%0,%4),%%xmm7                \n"
-      "lea         (%0,%4,2),%0                  \n"
-      "movdqa      %%xmm6,%%xmm8                 \n"
-      "punpcklbw   %%xmm7,%%xmm6                 \n"
-      "neg         %4                            \n"
-      "lea         0x10(%0,%4,8),%0              \n"
-      "punpckhbw   %%xmm7,%%xmm8                 \n"
-      "movdqa      %%xmm8,%%xmm7                 \n"
-      "neg         %4                            \n"
-      
-      "movdqa      %%xmm0,%%xmm8                 \n"
-      "movdqa      %%xmm1,%%xmm9                 \n"
-      "punpckhwd   %%xmm2,%%xmm8                 \n"
-      "punpckhwd   %%xmm3,%%xmm9                 \n"
-      "punpcklwd   %%xmm2,%%xmm0                 \n"
-      "punpcklwd   %%xmm3,%%xmm1                 \n"
-      "movdqa      %%xmm8,%%xmm2                 \n"
-      "movdqa      %%xmm9,%%xmm3                 \n"
-      "movdqa      %%xmm4,%%xmm8                 \n"
-      "movdqa      %%xmm5,%%xmm9                 \n"
-      "punpckhwd   %%xmm6,%%xmm8                 \n"
-      "punpckhwd   %%xmm7,%%xmm9                 \n"
-      "punpcklwd   %%xmm6,%%xmm4                 \n"
-      "punpcklwd   %%xmm7,%%xmm5                 \n"
-      "movdqa      %%xmm8,%%xmm6                 \n"
-      "movdqa      %%xmm9,%%xmm7                 \n"
-      
-      
-      "movdqa      %%xmm0,%%xmm8                 \n"
-      "punpckldq   %%xmm4,%%xmm0                 \n"
-      "movlpd      %%xmm0,(%1)                   \n"  
-      "movhpd      %%xmm0,(%2)                   \n"  
-      "punpckhdq   %%xmm4,%%xmm8                 \n"
-      "movlpd      %%xmm8,(%1,%5)                \n"
-      "lea         (%1,%5,2),%1                  \n"
-      "movhpd      %%xmm8,(%2,%6)                \n"
-      "lea         (%2,%6,2),%2                  \n"
-      "movdqa      %%xmm2,%%xmm8                 \n"
-      "punpckldq   %%xmm6,%%xmm2                 \n"
-      "movlpd      %%xmm2,(%1)                   \n"
-      "movhpd      %%xmm2,(%2)                   \n"
-      "punpckhdq   %%xmm6,%%xmm8                 \n"
-      "movlpd      %%xmm8,(%1,%5)                \n"
-      "lea         (%1,%5,2),%1                  \n"
-      "movhpd      %%xmm8,(%2,%6)                \n"
-      "lea         (%2,%6,2),%2                  \n"
-      "movdqa      %%xmm1,%%xmm8                 \n"
-      "punpckldq   %%xmm5,%%xmm1                 \n"
-      "movlpd      %%xmm1,(%1)                   \n"
-      "movhpd      %%xmm1,(%2)                   \n"
-      "punpckhdq   %%xmm5,%%xmm8                 \n"
-      "movlpd      %%xmm8,(%1,%5)                \n"
-      "lea         (%1,%5,2),%1                  \n"
-      "movhpd      %%xmm8,(%2,%6)                \n"
-      "lea         (%2,%6,2),%2                  \n"
-      "movdqa      %%xmm3,%%xmm8                 \n"
-      "punpckldq   %%xmm7,%%xmm3                 \n"
-      "movlpd      %%xmm3,(%1)                   \n"
-      "movhpd      %%xmm3,(%2)                   \n"
-      "punpckhdq   %%xmm7,%%xmm8                 \n"
-      "sub         $0x8,%3                       \n"
-      "movlpd      %%xmm8,(%1,%5)                \n"
-      "lea         (%1,%5,2),%1                  \n"
-      "movhpd      %%xmm8,(%2,%6)                \n"
-      "lea         (%2,%6,2),%2                  \n"
-      "jg          1b                            \n"
-      : "+r"(src),                       // %0
-        "+r"(dst_a),                     // %1
-        "+r"(dst_b),                     // %2
-        "+r"(width)                      // %3
-      : "r"((ptrdiff_t)(src_stride)),    // %4
-        "r"((ptrdiff_t)(dst_stride_a)),  // %5
-        "r"((ptrdiff_t)(dst_stride_b))   // %6
-      : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6",
-        "xmm7", "xmm8", "xmm9");
+#else   
+#if defined(HAS_TRANSPOSEWX16_AVX2)
+void TransposeWx16_AVX2(const uint8_t* src,
+                        int src_stride,
+                        uint8_t* dst,
+                        int dst_stride,
+                        int width) {
+  TransposeWx8_AVX2(src, src_stride, dst, dst_stride, width);
+  TransposeWx8_AVX2(src + 8 * (ptrdiff_t)src_stride, src_stride, dst + 8,
+                    dst_stride, width);
 }
 #endif  
 
+#if defined(HAS_TRANSPOSEUVWX16_AVX2)
+void TransposeUVWx16_AVX2(const uint8_t* src,
+                          int src_stride,
+                          uint8_t* dst_a,
+                          int dst_stride_a,
+                          uint8_t* dst_b,
+                          int dst_stride_b,
+                          int width) {
+  TransposeUVWx8_AVX2(src, src_stride, dst_a, dst_stride_a, dst_b, dst_stride_b,
+                      width);
+  TransposeUVWx8_AVX2(src + 8 * (ptrdiff_t)src_stride, src_stride, dst_a + 8,
+                      dst_stride_a, dst_b + 8, dst_stride_b, width);
+}
+#endif  
+#endif  
+
 #if defined(HAS_TRANSPOSEWX16_16_AVX2)
+#if defined(__x86_64__)
 void TransposeWx16_16_AVX2(const uint16_t* src,
                            int src_stride,
                            uint16_t* dst,
@@ -758,11 +1003,164 @@ void TransposeWx16_16_AVX2(const uint16_t* src,
         "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13", "xmm14",
         "xmm15");
 }
+#endif  
+#endif  
+
+#if defined(HAS_TRANSPOSEWX8_16_SSE2)
+
+
+void TransposeWx8_16_SSE2(const uint16_t* src,
+                          int src_stride,
+                          uint16_t* dst,
+                          int dst_stride,
+                          int width) {
+  const ptrdiff_t s = (ptrdiff_t)src_stride * 2;
+  const ptrdiff_t d = (ptrdiff_t)dst_stride * 2;
+  const uint8_t* src_b = (const uint8_t*)src;
+  uint8_t* dst_b = (uint8_t*)dst;
+  const uint8_t* temp;
+  asm volatile(
+      "1:                                          \n"
+      "movq         (%[src]),%%xmm0                \n"
+      "movq         (%[src],%[s]),%%xmm1           \n"
+      "lea          (%[src],%[s],2),%[temp]        \n"
+      "add          $0x8,%[src]                    \n"
+      "movq         (%[temp]),%%xmm2               \n"
+      "movq         (%[temp],%[s]),%%xmm3          \n"
+      "lea          (%[temp],%[s],2),%[temp]       \n"
+
+      "punpcklwd    %%xmm1,%%xmm0                  \n"
+      "punpcklwd    %%xmm3,%%xmm2                  \n"
+      "movdqa       %%xmm0,%%xmm1                  \n"
+      "punpckldq    %%xmm2,%%xmm0                  \n"
+      "punpckhdq    %%xmm2,%%xmm1                  \n"
+
+      "movq         (%[temp]),%%xmm2               \n"
+      "movq         (%[temp],%[s]),%%xmm3          \n"
+      "lea          (%[temp],%[s],2),%[temp]       \n"
+      "movq         (%[temp]),%%xmm4               \n"
+      "movq         (%[temp],%[s]),%%xmm5          \n"
+
+      "punpcklwd    %%xmm3,%%xmm2                  \n"
+      "punpcklwd    %%xmm5,%%xmm4                  \n"
+      "movdqa       %%xmm2,%%xmm3                  \n"
+      "punpckldq    %%xmm4,%%xmm2                  \n"
+      "punpckhdq    %%xmm4,%%xmm3                  \n"
+
+      "movdqa       %%xmm0,%%xmm4                  \n"
+      "punpcklqdq   %%xmm2,%%xmm0                  \n"
+      "punpckhqdq   %%xmm2,%%xmm4                  \n"
+      "movdqa       %%xmm1,%%xmm5                  \n"
+      "punpcklqdq   %%xmm3,%%xmm1                  \n"
+      "punpckhqdq   %%xmm3,%%xmm5                  \n"
+
+      "movdqu       %%xmm0,(%[dst])                \n"
+      "movdqu       %%xmm4,(%[dst],%[d])           \n"
+      "lea          (%[dst],%[d],2),%[dst]         \n"
+      "movdqu       %%xmm1,(%[dst])                \n"
+      "movdqu       %%xmm5,(%[dst],%[d])           \n"
+      "lea          (%[dst],%[d],2),%[dst]         \n"
+      "subl         $0x4,%[w]                      \n"
+      "jg           1b                             \n"
+      : [src] "+r"(src_b), [dst] "+r"(dst_b),
+#if defined(__i386__)
+        [w] "+m"(width),
+#else
+        [w] "+rm"(width),
 #endif
+        [temp] "=&r"(temp)
+      : [s] "r"(s), [d] "r"(d)
+      : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5");
+}
+#endif  
+
+#if defined(HAS_TRANSPOSEWX8_16_AVX2)
+void TransposeWx8_16_AVX2(const uint16_t* src,
+                          int src_stride,
+                          uint16_t* dst,
+                          int dst_stride,
+                          int width) {
+  const ptrdiff_t s = (ptrdiff_t)src_stride * 2;
+  const ptrdiff_t d = (ptrdiff_t)dst_stride * 2;
+  const uint8_t* src_b = (const uint8_t*)src;
+  uint8_t* dst_b = (uint8_t*)dst;
+  const uint8_t* temp;
+  asm volatile(
+      "1:                                          \n"
+      "vmovdqu      (%[src]),%%xmm0                \n"
+      "vmovdqu      (%[src],%[s]),%%xmm1           \n"
+      "lea          (%[src],%[s],2),%[temp]        \n"
+      "vmovdqu      (%[temp]),%%xmm2               \n"
+      "vmovdqu      (%[temp],%[s]),%%xmm3          \n"
+      "lea          (%[temp],%[s],2),%[temp]       \n"
+      "vinserti128  $1,(%[temp]),%%ymm0,%%ymm0     \n"
+      "vinserti128  $1,(%[temp],%[s]),%%ymm1,%%ymm1 \n"
+      "lea          (%[temp],%[s],2),%[temp]       \n"
+      "vinserti128  $1,(%[temp]),%%ymm2,%%ymm2     \n"
+      "vinserti128  $1,(%[temp],%[s]),%%ymm3,%%ymm3 \n"
+      "add          $0x10,%[src]                   \n"
+
+      "vpunpcklwd   %%ymm1,%%ymm0,%%ymm4           \n"
+      "vpunpckhwd   %%ymm1,%%ymm0,%%ymm5           \n"
+      "vpunpcklwd   %%ymm3,%%ymm2,%%ymm6           \n"
+      "vpunpckhwd   %%ymm3,%%ymm2,%%ymm7           \n"
+
+      "vpunpckldq   %%ymm6,%%ymm4,%%ymm0           \n"
+      "vpunpckhdq   %%ymm6,%%ymm4,%%ymm1           \n"
+      "vpunpckldq   %%ymm7,%%ymm5,%%ymm2           \n"
+      "vpunpckhdq   %%ymm7,%%ymm5,%%ymm3           \n"
+
+      "vpermq       $0xd8,%%ymm0,%%ymm0            \n"
+      "vpermq       $0xd8,%%ymm1,%%ymm1            \n"
+      "vpermq       $0xd8,%%ymm2,%%ymm2            \n"
+      "vpermq       $0xd8,%%ymm3,%%ymm3            \n"
+
+      "vmovdqu      %%xmm0,(%[dst])                \n"
+      "vextracti128 $1,%%ymm0,(%[dst],%[d])        \n"
+      "lea          (%[dst],%[d],2),%[dst]         \n"
+      "vmovdqu      %%xmm1,(%[dst])                \n"
+      "vextracti128 $1,%%ymm1,(%[dst],%[d])        \n"
+      "lea          (%[dst],%[d],2),%[dst]         \n"
+      "vmovdqu      %%xmm2,(%[dst])                \n"
+      "vextracti128 $1,%%ymm2,(%[dst],%[d])        \n"
+      "lea          (%[dst],%[d],2),%[dst]         \n"
+      "vmovdqu      %%xmm3,(%[dst])                \n"
+      "vextracti128 $1,%%ymm3,(%[dst],%[d])        \n"
+      "lea          (%[dst],%[d],2),%[dst]         \n"
+      "subl         $0x8,%[w]                      \n"
+      "jg           1b                             \n"
+      "vzeroupper                                  \n"
+      : [src] "+r"(src_b),
+        [dst] "+r"(dst_b),
+#if defined(__i386__)
+        [w] "+m"(width),
+#else
+        [w] "+rm"(width),
+#endif
+        [temp] "=&r"(temp)
+      : [s] "r"(s),
+        [d] "r"(d)
+      : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6",
+        "xmm7");
+}
+#endif  
+
+#if defined(HAS_TRANSPOSEWX16_16_AVX2) && !defined(__x86_64__)
+void TransposeWx16_16_AVX2(const uint16_t* src,
+                           int src_stride,
+                           uint16_t* dst,
+                           int dst_stride,
+                           int width) {
+  TransposeWx8_16_AVX2(src, src_stride, dst, dst_stride, width);
+  TransposeWx8_16_AVX2(src + 8 * (ptrdiff_t)src_stride, src_stride, dst + 8,
+                       dst_stride, width);
+}
+#endif  
 
 #if defined(HAS_TRANSPOSEWX32_16_AVX512BW)
 
 
+LIBYUV_TARGET_AVX512BW
 void TransposeWx32_16_AVX512BW(const uint16_t* src,
                                int src_stride,
                                uint16_t* dst,
@@ -874,6 +1272,7 @@ void TransposeWx32_16_AVX512BW(const uint16_t* src,
         "lea          (%[dst],%[d],2),%[dst]         \n"
         "sub          $0x8,%[cnt]                    \n"
         "jg           1b                             \n"
+        "vzeroupper                                  \n"
         : [src] "+r"(src_b),  
           [dst] "+r"(dst_b),  
           [cnt] "+r"(cnt),    
@@ -1018,6 +1417,7 @@ void TransposeWx32_16_AVX512BW(const uint16_t* src,
         "lea          (%[dst],%[d],2),%[dst]             \n"
         "vmovdqu16    %%zmm14,(%[dst])                   \n"
         "2:                                              \n"
+        "vzeroupper                                      \n"
         : [dst] "+r"(dst_b),         
           [temp] "=&r"(temp)         
         : [src] "r"(src_b),          
@@ -1029,28 +1429,114 @@ void TransposeWx32_16_AVX512BW(const uint16_t* src,
           "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13",
           "xmm14", "xmm15", "xmm16");
   }
-  asm volatile("vzeroupper \n");
+}
+#endif  
+
+#if defined(HAS_TRANSPOSEWXH_16_ACEV1)
+LIBYUV_TARGET_ACEV1
+void TransposeWxH_16_ACEV1(const uint16_t* src,
+                           int src_stride,
+                           uint16_t* dst,
+                           int dst_stride,
+                           int width,
+                           int height) {
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+  const uint8_t* tilecfg = kTileCfgPalette2;
+  const uint16_t* src2;
+  const uint16_t* src3;
+  uint16_t* dst2;
+  int w;
+  int cnt;
+  asm volatile(
+      "ldtilecfg (%[tilecfg])                           \n"
+
+      
+      "1:                                               \n"
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[height]                        \n"
+      "cmovlel   %k[height], %k[cnt]                    \n"
+      "movl      $-1, %%eax                             \n"
+      "bzhil     %k[cnt], %%eax, %%eax                  \n"
+      "kmovw     %%eax, %%k2                            \n"
+      "movq      %[src], %[src2]                        \n"
+      "movq      %[dst], %[dst2]                        \n"
+      "movl      %[width], %k[w]                        \n"
+
+      
+      "2:                                               \n"
+      "movl      $16, %%eax                             \n"
+      "cmpl      $16, %k[w]                             \n"
+      "cmovlel   %k[w], %%eax                           \n"
+      "movl      $-1, %k[cnt]                           \n"
+      "bzhil     %%eax, %k[cnt], %k[cnt]                \n"
+      "kmovw     %k[cnt], %%k1                          \n"
+      "movq      %[src2], %[src3]                       \n"
+
+      
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[height]                        \n"
+      "cmovlel   %k[height], %k[cnt]                    \n"
+      "xorl      %%eax, %%eax                           \n"
+      "3:                                               \n"
+      "vpmovzxwd (%[src3]), %%zmm0%{%%k1%}%{z%}         \n"
+      
+      ".byte     0x62, 0xf2, 0xfd, 0x48, 0x4b, 0xc0     \n"
+      "addq      %[src_stride], %[src3]                 \n"
+      "incl      %%eax                                  \n"
+      "cmpl      %k[cnt], %%eax                         \n"
+      "jne       3b                                     \n"
+
+      
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[w]                             \n"
+      "cmovlel   %k[w], %k[cnt]                         \n"
+      "xorl      %%eax, %%eax                           \n"
+      "4:                                               \n"
+      
+      ".byte     0x62, 0xf2, 0x7d, 0x48, 0x4a, 0xc0     \n"
+      "vpmovdw   %%zmm0, (%[dst2])%{%%k2%}              \n"
+      "addq      %[dst_stride], %[dst2]                 \n"
+      "incl      %%eax                                  \n"
+      "cmpl      %k[cnt], %%eax                         \n"
+      "jne       4b                                     \n"
+
+      "addq      $32, %[src2]                           \n"
+      "subl      $16, %k[w]                             \n"
+      "jg        2b                                     \n"
+
+      "movq      %[src_stride], %%rax                   \n"
+      "salq      $4, %%rax                              \n"
+      "addq      %%rax, %[src]                          \n"
+      "addq      $32, %[dst]                            \n"
+      "subl      $16, %k[height]                        \n"
+      "jg        1b                                     \n"
+
+      "tilerelease                                      \n"
+      "vzeroupper                                       \n"
+      : [src] "+r"(src),                              
+        [dst] "+r"(dst),                              
+        [height] "+r"(height),                        
+        [tilecfg] "+&a"(tilecfg),                     
+        [src2] "=&r"(src2),                           
+        [src3] "=&r"(src3),                           
+        [dst2] "=&r"(dst2),                           
+        [w] "=&r"(w),                                 
+        [cnt] "=&r"(cnt)                              
+      : [src_stride] "r"((ptrdiff_t)src_stride * 2),  
+        [dst_stride] "r"((ptrdiff_t)dst_stride * 2),  
+        [width] "rm"(width)                           
+      : "memory", "cc", "k1", "k2", "xmm0"
+#if defined(__clang__)
+        ,
+        "tmm0"
+#endif
+  );
 }
 #endif  
 
 #if defined(HAS_TRANSPOSEWX4_32_SSE2)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 void TransposeWx4_32_SSE2(const uint8_t* src,
@@ -1058,49 +1544,135 @@ void TransposeWx4_32_SSE2(const uint8_t* src,
                           uint8_t* dst,
                           int dst_stride,
                           int width) {
+  const ptrdiff_t s = src_stride;
+  const ptrdiff_t d = dst_stride;
+  uintptr_t temp;
   asm volatile(
-      
-      "1:          \n"
-      "movdqu      (%0),%%xmm0                   \n"  
-      "movdqu      (%0,%3),%%xmm1                \n"  
-      "lea         (%0,%3,2),%0                  \n"  
-      "movdqu      (%0),%%xmm2                   \n"  
-      "movdqu      (%0,%3),%%xmm3                \n"  
-      "lea         (%0,%3,2),%0                  \n"  
+      "1:                                          \n"
+      "movdqu       (%[src]),%%xmm0                \n"
+      "movdqu       (%[src],%[s]),%%xmm1           \n"
+      "lea          (%[src],%[s],2),%[temp]        \n"
+      "movdqu       (%[temp]),%%xmm2               \n"
+      "movdqu       (%[temp],%[s]),%%xmm3          \n"
+      "lea          (%[temp],%[s],2),%[src]        \n"
+
+      "movdqa       %%xmm0,%%xmm4                  \n"
+      "punpckldq    %%xmm1,%%xmm0                  \n"
+      "punpckhdq    %%xmm1,%%xmm4                  \n"
+      "movdqa       %%xmm2,%%xmm5                  \n"
+      "punpckldq    %%xmm3,%%xmm2                  \n"
+      "punpckhdq    %%xmm3,%%xmm5                  \n"
+
+      "movdqa       %%xmm0,%%xmm1                  \n"
+      "punpcklqdq   %%xmm2,%%xmm0                  \n"
+      "punpckhqdq   %%xmm2,%%xmm1                  \n"
+      "movdqa       %%xmm4,%%xmm3                  \n"
+      "punpcklqdq   %%xmm5,%%xmm4                  \n"
+      "punpckhqdq   %%xmm5,%%xmm3                  \n"
+
+      "movdqu       %%xmm0,(%[dst])                \n"
+      "movdqu       %%xmm1,(%[dst],%[d])           \n"
+      "lea          (%[dst],%[d],2),%[temp]        \n"
+      "movdqu       %%xmm4,(%[temp])               \n"
+      "movdqu       %%xmm3,(%[temp],%[d])          \n"
+      "add          $0x10,%[dst]                   \n"
+      "subl         $0x4,%[width]                  \n"
+      "jg           1b                             \n"
+      : [src] "+r"(src), [dst] "+r"(dst),
+#if defined(__i386__)
+        [width] "+m"(width),
+#else
+        [width] "+rm"(width),
+#endif
+        [temp] "=&r"(temp)
+      : [s] "r"(s), [d] "r"(d)
+      : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5");
+}
+#endif  
+
+#if defined(HAS_TRANSPOSEWX4_32_AVX2)
+
+
+void TransposeWx4_32_AVX2(const uint8_t* src,
+                          int src_stride,
+                          uint8_t* dst,
+                          int dst_stride,
+                          int width) {
+  const ptrdiff_t s = src_stride;
+  const ptrdiff_t d = dst_stride;
+  uintptr_t temp;
+  asm volatile(
+      "subl         $0x8,%[width]                  \n"
+      "jl           2f                             \n"
 
       
-      "movdqa      %%xmm0,%%xmm4                 \n"
-      "movdqa      %%xmm2,%%xmm5                 \n"
-      "movdqa      %%xmm0,%%xmm6                 \n"
-      "movdqa      %%xmm2,%%xmm7                 \n"
-      "punpckldq   %%xmm1,%%xmm4                 \n"  
-      "punpckldq   %%xmm3,%%xmm5                 \n"  
-      "punpckhdq   %%xmm1,%%xmm6                 \n"  
-      "punpckhdq   %%xmm3,%%xmm7                 \n"  
+      "1:                                          \n"
+      "vmovdqu      (%[src]),%%xmm0                \n"
+      "vmovdqu      (%[src],%[s]),%%xmm1           \n"
+      "lea          (%[src],%[s],2),%[temp]        \n"
+      "vmovdqu      (%[temp]),%%xmm2               \n"
+      "vmovdqu      (%[temp],%[s]),%%xmm3          \n"
+      "lea          (%[temp],%[s],2),%[temp]       \n"
+      "vinserti128  $1,(%[temp]),%%ymm0,%%ymm0     \n"
+      "vinserti128  $1,(%[temp],%[s]),%%ymm1,%%ymm1 \n"
+      "lea          (%[temp],%[s],2),%[temp]       \n"
+      "vinserti128  $1,(%[temp]),%%ymm2,%%ymm2     \n"
+      "vinserti128  $1,(%[temp],%[s]),%%ymm3,%%ymm3 \n"
+      "lea          (%[temp],%[s],2),%[src]        \n"
+
+      "vpunpckldq   %%ymm1,%%ymm0,%%ymm4           \n"
+      "vpunpckldq   %%ymm3,%%ymm2,%%ymm5           \n"
+      "vpunpckhdq   %%ymm1,%%ymm0,%%ymm6           \n"
+      "vpunpckhdq   %%ymm3,%%ymm2,%%ymm7           \n"
+
+      "vpunpcklqdq  %%ymm5,%%ymm4,%%ymm0           \n"
+      "vpunpckhqdq  %%ymm5,%%ymm4,%%ymm1           \n"
+      "vpunpcklqdq  %%ymm7,%%ymm6,%%ymm2           \n"
+      "vpunpckhqdq  %%ymm7,%%ymm6,%%ymm3           \n"
+
+      "vmovdqu      %%ymm0,(%[dst])                \n"
+      "vmovdqu      %%ymm1,(%[dst],%[d])           \n"
+      "lea          (%[dst],%[d],2),%[temp]        \n"
+      "vmovdqu      %%ymm2,(%[temp])               \n"
+      "vmovdqu      %%ymm3,(%[temp],%[d])          \n"
+      "add          $0x20,%[dst]                   \n"
+      "subl         $0x8,%[width]                  \n"
+      "jge          1b                             \n"
 
       
-      "movdqa      %%xmm4,%%xmm0                 \n"
-      "movdqa      %%xmm4,%%xmm1                 \n"
-      "movdqa      %%xmm6,%%xmm2                 \n"
-      "movdqa      %%xmm6,%%xmm3                 \n"
-      "punpcklqdq  %%xmm5,%%xmm0                 \n"  
-      "punpckhqdq  %%xmm5,%%xmm1                 \n"  
-      "punpcklqdq  %%xmm7,%%xmm2                 \n"  
-      "punpckhqdq  %%xmm7,%%xmm3                 \n"  
+      "2:                                          \n"
+      "addl         $0x8,%[width]                  \n"
+      "je           99f                            \n"
+      "vmovdqu      (%[src]),%%xmm0                \n"
+      "vmovdqu      (%[src],%[s]),%%xmm1           \n"
+      "lea          (%[src],%[s],2),%[temp]        \n"
+      "vmovdqu      (%[temp]),%%xmm2               \n"
+      "vmovdqu      (%[temp],%[s]),%%xmm3          \n"
 
-      "movdqu      %%xmm0,(%1)                   \n"
-      "lea         16(%1,%4),%1                  \n"  
-      "movdqu      %%xmm1,-16(%1)                \n"
-      "movdqu      %%xmm2,-16(%1,%4)             \n"
-      "movdqu      %%xmm3,-16(%1,%4,2)           \n"
-      "sub         %4,%1                         \n"
-      "sub         $0x4,%2                       \n"
-      "jg          1b                            \n"
-      : "+r"(src),                     // %0
-        "+r"(dst),                     // %1
-        "+rm"(width)                   // %2
-      : "r"((ptrdiff_t)(src_stride)),  // %3
-        "r"((ptrdiff_t)(dst_stride))   // %4
+      "vpunpckldq   %%xmm1,%%xmm0,%%xmm4           \n"
+      "vpunpckldq   %%xmm3,%%xmm2,%%xmm5           \n"
+      "vpunpckhdq   %%xmm1,%%xmm0,%%xmm6           \n"
+      "vpunpckhdq   %%xmm3,%%xmm2,%%xmm7           \n"
+
+      "vpunpcklqdq  %%xmm5,%%xmm4,%%xmm0           \n"
+      "vpunpckhqdq  %%xmm5,%%xmm4,%%xmm1           \n"
+      "vpunpcklqdq  %%xmm7,%%xmm6,%%xmm2           \n"
+      "vpunpckhqdq  %%xmm7,%%xmm6,%%xmm3           \n"
+
+      "vmovdqu      %%xmm0,(%[dst])                \n"
+      "vmovdqu      %%xmm1,(%[dst],%[d])           \n"
+      "lea          (%[dst],%[d],2),%[temp]        \n"
+      "vmovdqu      %%xmm2,(%[temp])               \n"
+      "vmovdqu      %%xmm3,(%[temp],%[d])          \n"
+
+      "99:                                         \n"
+      "vzeroupper                                  \n"
+      : [src] "+r"(src),       
+        [dst] "+r"(dst),       
+        [width] "+rm"(width),  
+        [temp] "=&r"(temp)     
+      : [s] "r"(s),            
+        [d] "r"(d)             
       : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6",
         "xmm7");
 }
@@ -1152,23 +1724,408 @@ void TransposeWx8_32_AVX2(const uint8_t* src,
       "vmovdqu      %%ymm2,(%[dst])                \n"
       "vmovdqu      %%ymm3,(%[dst],%[d])           \n"
       "lea          (%[dst],%[d],2),%[dst]         \n"
-      "sub          $0x4,%[width]                  \n"
+      "subl         $0x4,%[width]                  \n"
       "jg           1b                             \n"
       "vzeroupper                                  \n"
-      : [src] "+r"(src),      
-        [dst] "+r"(dst),      
-        [width] "+r"(width),  
-        [temp] "=&r"(temp)    
-      : [s] "r"(s),           
-        [d] "r"(d)            
+      : [src] "+r"(src),       
+        [dst] "+r"(dst),       
+        [width] "+rm"(width),  
+        [temp] "=&r"(temp)     
+      : [s] "r"(s),            
+        [d] "r"(d)             
       : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6",
         "xmm7");
 }
-#endif
+#endif  
+
+#if defined(HAS_TRANSPOSEWXH_32_AVX2)
+
+static void TransposeRemWx8_32_AVX2(const uint8_t* src,
+                                    ptrdiff_t s,
+                                    uint8_t* dst,
+                                    ptrdiff_t d,
+                                    int rem_w) {
+  const uint8_t* temp;
+  asm volatile(
+      "cmpl         $2,%[rem_w]                    \n"
+      "jl           1f                             \n"
+      "je           2f                             \n"
+
+      
+      "vmovq        (%[src]),%%xmm0                \n"
+      "vpinsrd      $2,8(%[src]),%%xmm0,%%xmm0     \n"
+      "vmovq        (%[src],%[s]),%%xmm1           \n"
+      "vpinsrd      $2,8(%[src],%[s]),%%xmm1,%%xmm1 \n"
+      "lea          (%[src],%[s],2),%[temp]        \n"
+      "vmovq        (%[temp]),%%xmm2               \n"
+      "vpinsrd      $2,8(%[temp]),%%xmm2,%%xmm2    \n"
+      "vmovq        (%[temp],%[s]),%%xmm3          \n"
+      "vpinsrd      $2,8(%[temp],%[s]),%%xmm3,%%xmm3 \n"
+      "lea          (%[temp],%[s],2),%[temp]       \n"
+      "vmovq        (%[temp]),%%xmm4               \n"
+      "vpinsrd      $2,8(%[temp]),%%xmm4,%%xmm4    \n"
+      "vinserti128  $1,%%xmm4,%%ymm0,%%ymm0        \n"
+      "vmovq        (%[temp],%[s]),%%xmm5          \n"
+      "vpinsrd      $2,8(%[temp],%[s]),%%xmm5,%%xmm5 \n"
+      "vinserti128  $1,%%xmm5,%%ymm1,%%ymm1        \n"
+      "lea          (%[temp],%[s],2),%[temp]       \n"
+      "vmovq        (%[temp]),%%xmm4               \n"
+      "vpinsrd      $2,8(%[temp]),%%xmm4,%%xmm4    \n"
+      "vinserti128  $1,%%xmm4,%%ymm2,%%ymm2        \n"
+      "vmovq        (%[temp],%[s]),%%xmm5          \n"
+      "vpinsrd      $2,8(%[temp],%[s]),%%xmm5,%%xmm5 \n"
+      "vinserti128  $1,%%xmm5,%%ymm3,%%ymm3        \n"
+      "jmp          3f                             \n"
+
+      
+      "2:                                          \n"
+      "vmovq        (%[src]),%%xmm0                \n"
+      "vmovq        (%[src],%[s]),%%xmm1           \n"
+      "lea          (%[src],%[s],2),%[temp]        \n"
+      "vmovq        (%[temp]),%%xmm2               \n"
+      "vmovq        (%[temp],%[s]),%%xmm3          \n"
+      "lea          (%[temp],%[s],2),%[temp]       \n"
+      "vmovq        (%[temp]),%%xmm4               \n"
+      "vinserti128  $1,%%xmm4,%%ymm0,%%ymm0        \n"
+      "vmovq        (%[temp],%[s]),%%xmm5          \n"
+      "vinserti128  $1,%%xmm5,%%ymm1,%%ymm1        \n"
+      "lea          (%[temp],%[s],2),%[temp]       \n"
+      "vmovq        (%[temp]),%%xmm4               \n"
+      "vinserti128  $1,%%xmm4,%%ymm2,%%ymm2        \n"
+      "vmovq        (%[temp],%[s]),%%xmm5          \n"
+      "vinserti128  $1,%%xmm5,%%ymm3,%%ymm3        \n"
+      "jmp          3f                             \n"
+
+      
+      "1:                                          \n"
+      "vmovd        (%[src]),%%xmm0                \n"
+      "vmovd        (%[src],%[s]),%%xmm1           \n"
+      "lea          (%[src],%[s],2),%[temp]        \n"
+      "vmovd        (%[temp]),%%xmm2               \n"
+      "vmovd        (%[temp],%[s]),%%xmm3          \n"
+      "lea          (%[temp],%[s],2),%[temp]       \n"
+      "vmovd        (%[temp]),%%xmm4               \n"
+      "vinserti128  $1,%%xmm4,%%ymm0,%%ymm0        \n"
+      "vmovd        (%[temp],%[s]),%%xmm5          \n"
+      "vinserti128  $1,%%xmm5,%%ymm1,%%ymm1        \n"
+      "lea          (%[temp],%[s],2),%[temp]       \n"
+      "vmovd        (%[temp]),%%xmm4               \n"
+      "vinserti128  $1,%%xmm4,%%ymm2,%%ymm2        \n"
+      "vmovd        (%[temp],%[s]),%%xmm5          \n"
+      "vinserti128  $1,%%xmm5,%%ymm3,%%ymm3        \n"
+
+      "3:                                          \n"
+      "vpunpckldq   %%ymm1,%%ymm0,%%ymm4           \n"
+      "vpunpckldq   %%ymm3,%%ymm2,%%ymm5           \n"
+      "vpunpcklqdq  %%ymm5,%%ymm4,%%ymm6           \n"
+      "vmovdqu      %%ymm6,(%[dst])                \n"
+      "cmpl         $1,%[rem_w]                    \n"
+      "jle          4f                             \n"
+      "vpunpckhqdq  %%ymm5,%%ymm4,%%ymm7           \n"
+      "vmovdqu      %%ymm7,(%[dst],%[d])           \n"
+      "cmpl         $2,%[rem_w]                    \n"
+      "jle          4f                             \n"
+      "vpunpckhdq   %%ymm1,%%ymm0,%%ymm4           \n"
+      "vpunpckhdq   %%ymm3,%%ymm2,%%ymm5           \n"
+      "vpunpcklqdq  %%ymm5,%%ymm4,%%ymm6           \n"
+      "vmovdqu      %%ymm6,(%[dst],%[d],2)         \n"
+      "4:                                          \n"
+      "vzeroupper                                  \n"
+      : [temp] "=&r"(temp)
+      : [src] "r"(src),
+        [s] "r"(s),
+        [dst] "r"(dst),
+        [d] "r"(d),
+        [rem_w] "rm"(rem_w)
+      : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6",
+        "xmm7");
+}
+
+
+static void TransposeRemWx4_32_AVX2(const uint8_t* src,
+                                    ptrdiff_t s,
+                                    uint8_t* dst,
+                                    ptrdiff_t d,
+                                    int rem_w) {
+  const uint8_t* temp;
+  asm volatile(
+      "cmpl         $2,%[rem_w]                    \n"
+      "jl           1f                             \n"
+      "je           2f                             \n"
+
+      
+      "vmovq        (%[src]),%%xmm0                \n"
+      "vpinsrd      $2,8(%[src]),%%xmm0,%%xmm0     \n"
+      "vmovq        (%[src],%[s]),%%xmm1           \n"
+      "vpinsrd      $2,8(%[src],%[s]),%%xmm1,%%xmm1 \n"
+      "lea          (%[src],%[s],2),%[temp]        \n"
+      "vmovq        (%[temp]),%%xmm2               \n"
+      "vpinsrd      $2,8(%[temp]),%%xmm2,%%xmm2    \n"
+      "vmovq        (%[temp],%[s]),%%xmm3          \n"
+      "vpinsrd      $2,8(%[temp],%[s]),%%xmm3,%%xmm3 \n"
+      "jmp          3f                             \n"
+
+      
+      "2:                                          \n"
+      "vmovq        (%[src]),%%xmm0                \n"
+      "vmovq        (%[src],%[s]),%%xmm1           \n"
+      "lea          (%[src],%[s],2),%[temp]        \n"
+      "vmovq        (%[temp]),%%xmm2               \n"
+      "vmovq        (%[temp],%[s]),%%xmm3          \n"
+      "jmp          3f                             \n"
+
+      
+      "1:                                          \n"
+      "vmovd        (%[src]),%%xmm0                \n"
+      "vmovd        (%[src],%[s]),%%xmm1           \n"
+      "lea          (%[src],%[s],2),%[temp]        \n"
+      "vmovd        (%[temp]),%%xmm2               \n"
+      "vmovd        (%[temp],%[s]),%%xmm3          \n"
+
+      "3:                                          \n"
+      "vpunpckldq   %%xmm1,%%xmm0,%%xmm4           \n"
+      "vpunpckldq   %%xmm3,%%xmm2,%%xmm5           \n"
+      "vpunpcklqdq  %%xmm5,%%xmm4,%%xmm6           \n"
+      "vmovdqu      %%xmm6,(%[dst])                \n"
+      "cmpl         $1,%[rem_w]                    \n"
+      "jle          4f                             \n"
+      "vpunpckhqdq  %%xmm5,%%xmm4,%%xmm7           \n"
+      "vmovdqu      %%xmm7,(%[dst],%[d])           \n"
+      "cmpl         $2,%[rem_w]                    \n"
+      "jle          4f                             \n"
+      "vpunpckhdq   %%xmm1,%%xmm0,%%xmm4           \n"
+      "vpunpckhdq   %%xmm3,%%xmm2,%%xmm5           \n"
+      "vpunpcklqdq  %%xmm5,%%xmm4,%%xmm6           \n"
+      "vmovdqu      %%xmm6,(%[dst],%[d],2)         \n"
+      "4:                                          \n"
+      : [temp] "=&r"(temp)
+      : [src] "r"(src),
+        [s] "r"(s),
+        [dst] "r"(dst),
+        [d] "r"(d),
+        [rem_w] "rm"(rem_w)
+      : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6",
+        "xmm7");
+}
+
+
+
+void TransposeWxH_32_AVX2(const uint8_t* src,
+                          int src_stride,
+                          uint8_t* dst,
+                          int dst_stride,
+                          int width,
+                          int height) {
+  const ptrdiff_t s = src_stride;
+  const ptrdiff_t d = dst_stride;
+  const int w4 = width & ~3;
+  const int rem_w = width & 3;
+
+  
+  while (height >= 8) {
+    if (w4 > 0) {
+      TransposeWx8_32_AVX2(src, src_stride, dst, dst_stride, w4);
+    }
+    if (rem_w > 0) {
+      TransposeRemWx8_32_AVX2(src + (ptrdiff_t)w4 * 4, s,
+                              dst + (ptrdiff_t)w4 * d, d, rem_w);
+    }
+    src += 8 * s;
+    dst += 32;
+    height -= 8;
+  }
+
+  
+  if (height >= 4) {
+    const int w8 = width & ~7;
+    if (w8 > 0) {
+      const uint8_t* src_p = src;
+      uint8_t* dst_p = dst;
+      int cnt = w8;
+      const uint8_t* temp;
+      asm volatile(
+          "1:                                          \n"
+          "vmovdqu      (%[src]),%%ymm0                \n"
+          "vmovdqu      (%[src],%[s]),%%ymm1           \n"
+          "lea          (%[src],%[s],2),%[temp]        \n"
+          "vmovdqu      (%[temp]),%%ymm2               \n"
+          "vmovdqu      (%[temp],%[s]),%%ymm3          \n"
+          "add          $0x20,%[src]                   \n"
+
+          "vpunpckldq   %%ymm1,%%ymm0,%%ymm4           \n"
+          "vpunpckldq   %%ymm3,%%ymm2,%%ymm5           \n"
+          "vpunpckhdq   %%ymm1,%%ymm0,%%ymm6           \n"
+          "vpunpckhdq   %%ymm3,%%ymm2,%%ymm7           \n"
+
+          "vpunpcklqdq  %%ymm5,%%ymm4,%%ymm0           \n"
+          "vpunpckhqdq  %%ymm5,%%ymm4,%%ymm1           \n"
+          "vpunpcklqdq  %%ymm7,%%ymm6,%%ymm2           \n"
+          "vpunpckhqdq  %%ymm7,%%ymm6,%%ymm3           \n"
+
+          "vmovdqu      %%xmm0,(%[dst])                \n"
+          "vmovdqu      %%xmm1,(%[dst],%[d])           \n"
+          "lea          (%[dst],%[d],2),%[dst]         \n"
+          "vmovdqu      %%xmm2,(%[dst])                \n"
+          "vmovdqu      %%xmm3,(%[dst],%[d])           \n"
+          "lea          (%[dst],%[d],2),%[dst]         \n"
+          "vextracti128 $1,%%ymm0,(%[dst])             \n"
+          "vextracti128 $1,%%ymm1,(%[dst],%[d])        \n"
+          "lea          (%[dst],%[d],2),%[dst]         \n"
+          "vextracti128 $1,%%ymm2,(%[dst])             \n"
+          "vextracti128 $1,%%ymm3,(%[dst],%[d])        \n"
+          "lea          (%[dst],%[d],2),%[dst]         \n"
+          "subl         $0x8,%[cnt]                    \n"
+          "jg           1b                             \n"
+          "vzeroupper                                  \n"
+          : [src] "+r"(src_p),
+            [dst] "+r"(dst_p),
+            [cnt] "+rm"(cnt),
+            [temp] "=&r"(temp)
+          : [s] "r"(s),
+            [d] "r"(d)
+          : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5",
+            "xmm6", "xmm7");
+    }
+    if (width & 4) {
+      const uint8_t* src_p = src + (ptrdiff_t)w8 * 4;
+      uint8_t* dst_p = dst + (ptrdiff_t)w8 * d;
+      uintptr_t temp;
+      asm volatile(
+          "vmovdqu      (%[src]),%%xmm0                \n"
+          "vmovdqu      (%[src],%[s]),%%xmm1           \n"
+          "lea          (%[src],%[s],2),%[temp]        \n"
+          "vmovdqu      (%[temp]),%%xmm2               \n"
+          "vmovdqu      (%[temp],%[s]),%%xmm3          \n"
+
+          "vpunpckldq   %%xmm1,%%xmm0,%%xmm4           \n"
+          "vpunpckldq   %%xmm3,%%xmm2,%%xmm5           \n"
+          "vpunpckhdq   %%xmm1,%%xmm0,%%xmm6           \n"
+          "vpunpckhdq   %%xmm3,%%xmm2,%%xmm7           \n"
+
+          "vpunpcklqdq  %%xmm5,%%xmm4,%%xmm0           \n"
+          "vpunpckhqdq  %%xmm5,%%xmm4,%%xmm1           \n"
+          "vpunpcklqdq  %%xmm7,%%xmm6,%%xmm2           \n"
+          "vpunpckhqdq  %%xmm7,%%xmm6,%%xmm3           \n"
+
+          "vmovdqu      %%xmm0,(%[dst])                \n"
+          "vmovdqu      %%xmm1,(%[dst],%[d])           \n"
+          "lea          (%[dst],%[d],2),%[temp]        \n"
+          "vmovdqu      %%xmm2,(%[temp])               \n"
+          "vmovdqu      %%xmm3,(%[temp],%[d])          \n"
+          : [temp] "=&r"(temp)
+          : [src] "r"(src_p),
+            [dst] "r"(dst_p),
+            [s] "r"(s),
+            [d] "r"(d)
+          : "memory", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6",
+            "xmm7");
+    }
+    if (rem_w > 0) {
+      TransposeRemWx4_32_AVX2(src + (ptrdiff_t)w4 * 4, s,
+                              dst + (ptrdiff_t)w4 * d, d, rem_w);
+    }
+    src += 4 * s;
+    dst += 16;
+    height -= 4;
+  }
+
+  
+  if (height > 0) {
+    if (w4 > 0) {
+      const uint8_t* src_p = src;
+      uint8_t* dst_p = dst;
+      int cnt = w4;
+      if (height == 1) {
+        asm volatile(
+            "1:                                          \n"
+            "vmovdqu      (%[src]),%%xmm0                \n"
+            "add          $0x10,%[src]                   \n"
+            "vmovd        %%xmm0,(%[dst])                \n"
+            "vpextrd      $1,%%xmm0,(%[dst],%[d])        \n"
+            "lea          (%[dst],%[d],2),%[dst]         \n"
+            "vpextrd      $2,%%xmm0,(%[dst])             \n"
+            "vpextrd      $3,%%xmm0,(%[dst],%[d])        \n"
+            "lea          (%[dst],%[d],2),%[dst]         \n"
+            "sub          $0x4,%[cnt]                    \n"
+            "jg           1b                             \n"
+            : [src] "+r"(src_p),
+              [dst] "+r"(dst_p),
+              [cnt] "+r"(cnt)
+            : [d] "r"(d)
+            : "memory", "cc", "xmm0");
+      } else if (height == 2) {
+        asm volatile(
+            "1:                                          \n"
+            "vmovdqu      (%[src]),%%xmm0                \n"
+            "vmovdqu      (%[src],%[s]),%%xmm1           \n"
+            "add          $0x10,%[src]                   \n"
+            "vpunpckldq   %%xmm1,%%xmm0,%%xmm2           \n"
+            "vpunpckhdq   %%xmm1,%%xmm0,%%xmm3           \n"
+            "vmovq        %%xmm2,(%[dst])                \n"
+            "vmovhpd      %%xmm2,(%[dst],%[d])           \n"
+            "lea          (%[dst],%[d],2),%[dst]         \n"
+            "vmovq        %%xmm3,(%[dst])                \n"
+            "vmovhpd      %%xmm3,(%[dst],%[d])           \n"
+            "lea          (%[dst],%[d],2),%[dst]         \n"
+            "sub          $0x4,%[cnt]                    \n"
+            "jg           1b                             \n"
+            : [src] "+r"(src_p),
+              [dst] "+r"(dst_p),
+              [cnt] "+r"(cnt)
+            : [s] "r"(s),
+              [d] "r"(d)
+            : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3");
+      } else {
+        asm volatile(
+            "vpxor        %%xmm3,%%xmm3,%%xmm3           \n"
+            "1:                                          \n"
+            "vmovdqu      (%[src]),%%xmm0                \n"
+            "vmovdqu      (%[src],%[s]),%%xmm1           \n"
+            "vmovdqu      (%[src],%[s],2),%%xmm2         \n"
+            "add          $0x10,%[src]                   \n"
+            "vpunpckldq   %%xmm1,%%xmm0,%%xmm4           \n"
+            "vpunpckldq   %%xmm3,%%xmm2,%%xmm5           \n"
+            "vpunpckhdq   %%xmm1,%%xmm0,%%xmm6           \n"
+            "vpunpckhdq   %%xmm3,%%xmm2,%%xmm7           \n"
+            "vpunpcklqdq  %%xmm5,%%xmm4,%%xmm0           \n"
+            "vpunpckhqdq  %%xmm5,%%xmm4,%%xmm1           \n"
+            "vpunpcklqdq  %%xmm7,%%xmm6,%%xmm2           \n"
+            "vmovq        %%xmm0,(%[dst])                \n"
+            "vpextrd      $2,%%xmm0,8(%[dst])            \n"
+            "vmovq        %%xmm1,(%[dst],%[d])           \n"
+            "vpextrd      $2,%%xmm1,8(%[dst],%[d])       \n"
+            "lea          (%[dst],%[d],2),%[dst]         \n"
+            "vmovq        %%xmm2,(%[dst])                \n"
+            "vpextrd      $2,%%xmm2,8(%[dst])            \n"
+            "vpunpckhqdq  %%xmm7,%%xmm6,%%xmm4           \n"
+            "vmovq        %%xmm4,(%[dst],%[d])           \n"
+            "vpextrd      $2,%%xmm4,8(%[dst],%[d])       \n"
+            "lea          (%[dst],%[d],2),%[dst]         \n"
+            "sub          $0x4,%[cnt]                    \n"
+            "jg           1b                             \n"
+            : [src] "+r"(src_p),
+              [dst] "+r"(dst_p),
+              [cnt] "+r"(cnt)
+            : [s] "r"(s),
+              [d] "r"(d)
+            : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5",
+              "xmm6", "xmm7");
+      }
+    }
+    for (int x = w4; x < width; ++x) {
+      uint8_t* dst_row = dst + (ptrdiff_t)x * d;
+      for (int y = 0; y < height; ++y) {
+        memcpy(dst_row + y * 4, src + (ptrdiff_t)y * s + x * 4, 4);
+      }
+    }
+  }
+}
+#endif  
 
 #if defined(HAS_TRANSPOSEWX16_32_AVX512BW)
 
 
+LIBYUV_TARGET_AVX512BW
 void TransposeWx16_32_AVX512BW(const uint8_t* src,
                                int src_stride,
                                uint8_t* dst,
@@ -1211,16 +2168,16 @@ void TransposeWx16_32_AVX512BW(const uint8_t* src,
         "add          $0x10,%[src]                    \n"
 
         
-        "vpunpckldq   %%zmm1,%%zmm0,%%zmm4             \n"
-        "vpunpckldq   %%zmm3,%%zmm2,%%zmm5             \n"
-        "vpunpckhdq   %%zmm1,%%zmm0,%%zmm6             \n"
-        "vpunpckhdq   %%zmm3,%%zmm2,%%zmm7             \n"
+        "vpunpckldq   %%zmm1,%%zmm0,%%zmm16            \n"
+        "vpunpckldq   %%zmm3,%%zmm2,%%zmm17            \n"
+        "vpunpckhdq   %%zmm1,%%zmm0,%%zmm18            \n"
+        "vpunpckhdq   %%zmm3,%%zmm2,%%zmm19            \n"
 
         
-        "vpunpcklqdq  %%zmm5,%%zmm4,%%zmm0             \n"
-        "vpunpckhqdq  %%zmm5,%%zmm4,%%zmm1             \n"
-        "vpunpcklqdq  %%zmm7,%%zmm6,%%zmm2             \n"
-        "vpunpckhqdq  %%zmm7,%%zmm6,%%zmm3             \n"
+        "vpunpcklqdq  %%zmm17,%%zmm16,%%zmm0           \n"
+        "vpunpckhqdq  %%zmm17,%%zmm16,%%zmm1           \n"
+        "vpunpcklqdq  %%zmm19,%%zmm18,%%zmm2           \n"
+        "vpunpckhqdq  %%zmm19,%%zmm18,%%zmm3           \n"
 
         
         "vmovdqu32    %%zmm0,(%[dst])                 \n"
@@ -1231,14 +2188,15 @@ void TransposeWx16_32_AVX512BW(const uint8_t* src,
         "lea          (%[dst],%[d],2),%[dst]          \n"
         "sub          $0x4,%[cnt]                     \n"
         "jg           1b                              \n"
+        "vzeroupper                                   \n"
         : [src] "+r"(src),    
           [dst] "+r"(dst),    
           [cnt] "+r"(cnt),    
           [temp] "=&r"(temp)  
         : [s] "r"(s),         
           [d] "r"(d)          
-        : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5",
-          "xmm6", "xmm7");
+        : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm16", "xmm17",
+          "xmm18", "xmm19");
     width -= n;
   }
   if (width > 0) {
@@ -1253,47 +2211,47 @@ void TransposeWx16_32_AVX512BW(const uint8_t* src,
         "vmovdqu32    (%[temp],%[s]),%%xmm3%{%%k1%}%{z%} \n"
         "lea          (%[temp],%[s],2),%[temp]           \n"
 
-        "vmovdqu32    (%[temp]),%%xmm8%{%%k1%}%{z%}      \n"
-        "vinserti32x4 $1,%%xmm8,%%zmm0,%%zmm0            \n"
-        "vmovdqu32    (%[temp],%[s]),%%xmm8%{%%k1%}%{z%} \n"
-        "vinserti32x4 $1,%%xmm8,%%zmm1,%%zmm1            \n"
+        "vmovdqu32    (%[temp]),%%xmm20%{%%k1%}%{z%}     \n"
+        "vinserti32x4 $1,%%xmm20,%%zmm0,%%zmm0           \n"
+        "vmovdqu32    (%[temp],%[s]),%%xmm20%{%%k1%}%{z%} \n"
+        "vinserti32x4 $1,%%xmm20,%%zmm1,%%zmm1           \n"
         "lea          (%[temp],%[s],2),%[temp]           \n"
-        "vmovdqu32    (%[temp]),%%xmm8%{%%k1%}%{z%}      \n"
-        "vinserti32x4 $1,%%xmm8,%%zmm2,%%zmm2            \n"
-        "vmovdqu32    (%[temp],%[s]),%%xmm8%{%%k1%}%{z%} \n"
-        "vinserti32x4 $1,%%xmm8,%%zmm3,%%zmm3            \n"
-        "lea          (%[temp],%[s],2),%[temp]           \n"
-
-        "vmovdqu32    (%[temp]),%%xmm8%{%%k1%}%{z%}      \n"
-        "vinserti32x4 $2,%%xmm8,%%zmm0,%%zmm0            \n"
-        "vmovdqu32    (%[temp],%[s]),%%xmm8%{%%k1%}%{z%} \n"
-        "vinserti32x4 $2,%%xmm8,%%zmm1,%%zmm1            \n"
-        "lea          (%[temp],%[s],2),%[temp]           \n"
-        "vmovdqu32    (%[temp]),%%xmm8%{%%k1%}%{z%}      \n"
-        "vinserti32x4 $2,%%xmm8,%%zmm2,%%zmm2            \n"
-        "vmovdqu32    (%[temp],%[s]),%%xmm8%{%%k1%}%{z%} \n"
-        "vinserti32x4 $2,%%xmm8,%%zmm3,%%zmm3            \n"
+        "vmovdqu32    (%[temp]),%%xmm20%{%%k1%}%{z%}     \n"
+        "vinserti32x4 $1,%%xmm20,%%zmm2,%%zmm2           \n"
+        "vmovdqu32    (%[temp],%[s]),%%xmm20%{%%k1%}%{z%} \n"
+        "vinserti32x4 $1,%%xmm20,%%zmm3,%%zmm3           \n"
         "lea          (%[temp],%[s],2),%[temp]           \n"
 
-        "vmovdqu32    (%[temp]),%%xmm8%{%%k1%}%{z%}      \n"
-        "vinserti32x4 $3,%%xmm8,%%zmm0,%%zmm0            \n"
-        "vmovdqu32    (%[temp],%[s]),%%xmm8%{%%k1%}%{z%} \n"
-        "vinserti32x4 $3,%%xmm8,%%zmm1,%%zmm1            \n"
+        "vmovdqu32    (%[temp]),%%xmm20%{%%k1%}%{z%}     \n"
+        "vinserti32x4 $2,%%xmm20,%%zmm0,%%zmm0           \n"
+        "vmovdqu32    (%[temp],%[s]),%%xmm20%{%%k1%}%{z%} \n"
+        "vinserti32x4 $2,%%xmm20,%%zmm1,%%zmm1           \n"
         "lea          (%[temp],%[s],2),%[temp]           \n"
-        "vmovdqu32    (%[temp]),%%xmm8%{%%k1%}%{z%}      \n"
-        "vinserti32x4 $3,%%xmm8,%%zmm2,%%zmm2            \n"
-        "vmovdqu32    (%[temp],%[s]),%%xmm8%{%%k1%}%{z%} \n"
-        "vinserti32x4 $3,%%xmm8,%%zmm3,%%zmm3            \n"
+        "vmovdqu32    (%[temp]),%%xmm20%{%%k1%}%{z%}     \n"
+        "vinserti32x4 $2,%%xmm20,%%zmm2,%%zmm2           \n"
+        "vmovdqu32    (%[temp],%[s]),%%xmm20%{%%k1%}%{z%} \n"
+        "vinserti32x4 $2,%%xmm20,%%zmm3,%%zmm3           \n"
+        "lea          (%[temp],%[s],2),%[temp]           \n"
 
-        "vpunpckldq   %%zmm1,%%zmm0,%%zmm4               \n"
-        "vpunpckldq   %%zmm3,%%zmm2,%%zmm5               \n"
-        "vpunpckhdq   %%zmm1,%%zmm0,%%zmm6               \n"
-        "vpunpckhdq   %%zmm3,%%zmm2,%%zmm7               \n"
+        "vmovdqu32    (%[temp]),%%xmm20%{%%k1%}%{z%}     \n"
+        "vinserti32x4 $3,%%xmm20,%%zmm0,%%zmm0           \n"
+        "vmovdqu32    (%[temp],%[s]),%%xmm20%{%%k1%}%{z%} \n"
+        "vinserti32x4 $3,%%xmm20,%%zmm1,%%zmm1           \n"
+        "lea          (%[temp],%[s],2),%[temp]           \n"
+        "vmovdqu32    (%[temp]),%%xmm20%{%%k1%}%{z%}     \n"
+        "vinserti32x4 $3,%%xmm20,%%zmm2,%%zmm2           \n"
+        "vmovdqu32    (%[temp],%[s]),%%xmm20%{%%k1%}%{z%} \n"
+        "vinserti32x4 $3,%%xmm20,%%zmm3,%%zmm3           \n"
 
-        "vpunpcklqdq  %%zmm5,%%zmm4,%%zmm0               \n"
-        "vpunpckhqdq  %%zmm5,%%zmm4,%%zmm1               \n"
-        "vpunpcklqdq  %%zmm7,%%zmm6,%%zmm2               \n"
-        "vpunpckhqdq  %%zmm7,%%zmm6,%%zmm3               \n"
+        "vpunpckldq   %%zmm1,%%zmm0,%%zmm16              \n"
+        "vpunpckldq   %%zmm3,%%zmm2,%%zmm17              \n"
+        "vpunpckhdq   %%zmm1,%%zmm0,%%zmm18              \n"
+        "vpunpckhdq   %%zmm3,%%zmm2,%%zmm19              \n"
+
+        "vpunpcklqdq  %%zmm17,%%zmm16,%%zmm0             \n"
+        "vpunpckhqdq  %%zmm17,%%zmm16,%%zmm1             \n"
+        "vpunpcklqdq  %%zmm19,%%zmm18,%%zmm2             \n"
+        "vpunpckhqdq  %%zmm19,%%zmm18,%%zmm3             \n"
 
         "vmovdqu32    %%zmm0,(%[dst])                    \n"
         "cmp          $1,%[width]                        \n"
@@ -1304,6 +2262,7 @@ void TransposeWx16_32_AVX512BW(const uint8_t* src,
         "lea          (%[dst],%[d],2),%[dst]             \n"
         "vmovdqu32    %%zmm2,(%[dst])                    \n"
         "2:                                              \n"
+        "vzeroupper                                      \n"
         : [dst] "+r"(dst),           
           [temp] "=&r"(temp)         
         : [src] "r"(src),            
@@ -1311,15 +2270,803 @@ void TransposeWx16_32_AVX512BW(const uint8_t* src,
           [d] "r"(d),                
           [col_mask] "r"(col_mask),  
           [width] "r"(width)         
-        : "memory", "cc", "k1", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5",
-          "xmm6", "xmm7", "xmm8");
+        : "memory", "cc", "k1", "xmm0", "xmm1", "xmm2", "xmm3", "xmm16",
+          "xmm17", "xmm18", "xmm19", "xmm20");
   }
-  asm volatile("vzeroupper \n");
 }
 #endif  
 
+#if defined(HAS_TRANSPOSEWXH_32_ACEV1)
+LIBYUV_TARGET_ACEV1
+void TransposeWxH_32_ACEV1(const uint8_t* src,
+                           int src_stride,
+                           uint8_t* dst,
+                           int dst_stride,
+                           int width,
+                           int height) {
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+  const uint8_t* tilecfg = kTileCfgPalette2;
+  const uint8_t* src2;
+  const uint8_t* src3;
+  uint8_t* dst2;
+  int w;
+  int cnt;
+  asm volatile(
+      "ldtilecfg (%[tilecfg])                           \n"
+
+      
+      "1:                                               \n"
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[height]                        \n"
+      "cmovlel   %k[height], %k[cnt]                    \n"
+      "movl      $-1, %%eax                             \n"
+      "bzhil     %k[cnt], %%eax, %%eax                  \n"
+      "kmovw     %%eax, %%k2                            \n"
+      "movq      %[src], %[src2]                        \n"
+      "movq      %[dst], %[dst2]                        \n"
+      "movl      %[width], %k[w]                        \n"
+
+      
+      "2:                                               \n"
+      "movl      $16, %%eax                             \n"
+      "cmpl      $16, %k[w]                             \n"
+      "cmovlel   %k[w], %%eax                           \n"
+      "movl      $-1, %k[cnt]                           \n"
+      "bzhil     %%eax, %k[cnt], %k[cnt]                \n"
+      "kmovw     %k[cnt], %%k1                          \n"
+      "movq      %[src2], %[src3]                       \n"
+
+      
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[height]                        \n"
+      "cmovlel   %k[height], %k[cnt]                    \n"
+      "xorl      %%eax, %%eax                           \n"
+      "3:                                               \n"
+      "vmovdqu32 (%[src3]), %%zmm0%{%%k1%}%{z%}         \n"
+      
+      ".byte     0x62, 0xf2, 0xfd, 0x48, 0x4b, 0xc0     \n"
+      "addq      %[src_stride], %[src3]                 \n"
+      "incl      %%eax                                  \n"
+      "cmpl      %k[cnt], %%eax                         \n"
+      "jne       3b                                     \n"
+
+      
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[w]                             \n"
+      "cmovlel   %k[w], %k[cnt]                         \n"
+      "xorl      %%eax, %%eax                           \n"
+      "4:                                               \n"
+      
+      ".byte     0x62, 0xf2, 0x7d, 0x48, 0x4a, 0xc0     \n"
+      "vmovdqu32 %%zmm0, (%[dst2])%{%%k2%}              \n"
+      "addq      %[dst_stride], %[dst2]                 \n"
+      "incl      %%eax                                  \n"
+      "cmpl      %k[cnt], %%eax                         \n"
+      "jne       4b                                     \n"
+
+      "addq      $64, %[src2]                           \n"
+      "subl      $16, %k[w]                             \n"
+      "jg        2b                                     \n"
+
+      "movq      %[src_stride], %%rax                   \n"
+      "salq      $4, %%rax                              \n"
+      "addq      %%rax, %[src]                          \n"
+      "addq      $64, %[dst]                            \n"
+      "subl      $16, %k[height]                        \n"
+      "jg        1b                                     \n"
+
+      "tilerelease                                      \n"
+      "vzeroupper                                       \n"
+      : [src] "+r"(src),                          
+        [dst] "+r"(dst),                          
+        [height] "+r"(height),                    
+        [tilecfg] "+&a"(tilecfg),                 
+        [src2] "=&r"(src2),                       
+        [src3] "=&r"(src3),                       
+        [dst2] "=&r"(dst2),                       
+        [w] "=&r"(w),                             
+        [cnt] "=&r"(cnt)                          
+      : [src_stride] "r"((ptrdiff_t)src_stride),  
+        [dst_stride] "r"((ptrdiff_t)dst_stride),  
+        [width] "rm"(width)                       
+      : "memory", "cc", "k1", "k2", "xmm0"
+#if defined(__clang__)
+        ,
+        "tmm0"
+#endif
+  );
+}
+#endif  
+
+#if defined(HAS_TRANSPOSERGBWX4_SSSE3) || defined(HAS_TRANSPOSERGBWX8_AVX2)
+
+
+alignas(32) static const uint8_t kShufRGBExpand4[32] = {
+    0, 1, 2, 0x80, 3, 4, 5, 0x80, 6, 7, 8, 0x80, 9, 10, 11, 0x80,
+    0, 1, 2, 0x80, 3, 4, 5, 0x80, 6, 7, 8, 0x80, 9, 10, 11, 0x80,
+};
+alignas(32) static const uint8_t kShufRGBPack4[32] = {
+    0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 0x80, 0x80, 0x80, 0x80,
+    0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 0x80, 0x80, 0x80, 0x80,
+};
 #endif
 
+#if defined(HAS_TRANSPOSERGBWX4_SSSE3)
+
+
+
+void TransposeRGBWx4_SSSE3(const uint8_t* src,
+                           int src_stride,
+                           uint8_t* dst,
+                           int dst_stride,
+                           int width) {
+  const ptrdiff_t s = src_stride;
+  const ptrdiff_t d = dst_stride;
+  const uint8_t* temp;
+  asm volatile(
+      "movdqa       %[shuf_exp],%%xmm6                 \n"
+      "movdqa       %[shuf_pack],%%xmm7                \n"
+      "1:                                              \n"
+      "movdqu       (%[src]),%%xmm0                    \n"
+      "movdqu       (%[src],%[s]),%%xmm1               \n"
+      "lea          (%[src],%[s],2),%[temp]            \n"
+      "movdqu       (%[temp]),%%xmm2                   \n"
+      "movdqu       (%[temp],%[s]),%%xmm3              \n"
+      "add          $0xc,%[src]                        \n"
+
+      "pshufb       %%xmm6,%%xmm0                      \n"
+      "pshufb       %%xmm6,%%xmm1                      \n"
+      "pshufb       %%xmm6,%%xmm2                      \n"
+      "pshufb       %%xmm6,%%xmm3                      \n"
+
+      "movdqa       %%xmm0,%%xmm4                      \n"
+      "punpckldq    %%xmm1,%%xmm0                      \n"
+      "punpckhdq    %%xmm1,%%xmm4                      \n"
+      "movdqa       %%xmm2,%%xmm5                      \n"
+      "punpckldq    %%xmm3,%%xmm2                      \n"
+      "punpckhdq    %%xmm3,%%xmm5                      \n"
+
+      "movdqa       %%xmm0,%%xmm1                      \n"
+      "punpcklqdq   %%xmm2,%%xmm0                      \n"
+      "punpckhqdq   %%xmm2,%%xmm1                      \n"
+      "movdqa       %%xmm4,%%xmm3                      \n"
+      "punpcklqdq   %%xmm5,%%xmm4                      \n"
+      "punpckhqdq   %%xmm5,%%xmm3                      \n"
+
+      "pshufb       %%xmm7,%%xmm0                      \n"
+      "pshufb       %%xmm7,%%xmm1                      \n"
+      "pshufb       %%xmm7,%%xmm4                      \n"
+      "pshufb       %%xmm7,%%xmm3                      \n"
+
+      "movq         %%xmm0,(%[dst])                    \n"
+      "psrldq       $8,%%xmm0                          \n"
+      "movd         %%xmm0,0x8(%[dst])                 \n"
+      "add          %[d],%[dst]                        \n"
+
+      "movq         %%xmm1,(%[dst])                    \n"
+      "psrldq       $8,%%xmm1                          \n"
+      "movd         %%xmm1,0x8(%[dst])                 \n"
+      "add          %[d],%[dst]                        \n"
+
+      "movq         %%xmm4,(%[dst])                    \n"
+      "psrldq       $8,%%xmm4                          \n"
+      "movd         %%xmm4,0x8(%[dst])                 \n"
+      "add          %[d],%[dst]                        \n"
+
+      "movq         %%xmm3,(%[dst])                    \n"
+      "psrldq       $8,%%xmm3                          \n"
+      "movd         %%xmm3,0x8(%[dst])                 \n"
+      "add          %[d],%[dst]                        \n"
+
+      "subl         $0x4,%[width]                      \n"
+      "jg           1b                                 \n"
+      : [src] "+r"(src),  
+        [dst] "+r"(dst),  
+#if defined(__i386__)
+        [width] "+m"(width),  
+#else
+        [width] "+r"(width),  
+#endif
+        [temp] "=&r"(temp)  
+      : [s] "r"(s),         
+#if defined(__i386__)
+        [d] "m"(d),  
+#else
+        [d] "r"(d),  
+#endif
+        [shuf_exp] "m"(kShufRGBExpand4),  
+        [shuf_pack] "m"(kShufRGBPack4)    
+      : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6",
+        "xmm7");
+}
+#endif  
+
+#if defined(HAS_TRANSPOSERGBWX8_AVX2)
+
+
+
+void TransposeRGBWx8_AVX2(const uint8_t* src,
+                          int src_stride,
+                          uint8_t* dst,
+                          int dst_stride,
+                          int width) {
+  const ptrdiff_t s = src_stride;
+  const ptrdiff_t d = dst_stride;
+  const uint8_t* temp;
+  asm volatile(
+      "1:                                              \n"
+      "vmovdqu      (%[src]),%%xmm0                    \n"
+      "vmovdqu      (%[src],%[s]),%%xmm1               \n"
+      "lea          (%[src],%[s],2),%[temp]            \n"
+      "vmovdqu      (%[temp]),%%xmm2                   \n"
+      "vmovdqu      (%[temp],%[s]),%%xmm3              \n"
+      "lea          (%[temp],%[s],2),%[temp]           \n"
+      "vinserti128  $1,(%[temp]),%%ymm0,%%ymm0         \n"
+      "vinserti128  $1,(%[temp],%[s]),%%ymm1,%%ymm1    \n"
+      "lea          (%[temp],%[s],2),%[temp]           \n"
+      "vinserti128  $1,(%[temp]),%%ymm2,%%ymm2         \n"
+      "vinserti128  $1,(%[temp],%[s]),%%ymm3,%%ymm3    \n"
+      "add          $0xc,%[src]                        \n"
+
+      "vmovdqa      %[shuf_exp],%%ymm4                 \n"
+      "vpshufb      %%ymm4,%%ymm0,%%ymm0               \n"
+      "vpshufb      %%ymm4,%%ymm1,%%ymm1               \n"
+      "vpshufb      %%ymm4,%%ymm2,%%ymm2               \n"
+      "vpshufb      %%ymm4,%%ymm3,%%ymm3               \n"
+
+      "vpunpckldq   %%ymm1,%%ymm0,%%ymm4               \n"
+      "vpunpckldq   %%ymm3,%%ymm2,%%ymm5               \n"
+      "vpunpckhdq   %%ymm1,%%ymm0,%%ymm6               \n"
+      "vpunpckhdq   %%ymm3,%%ymm2,%%ymm7               \n"
+
+      "vpunpcklqdq  %%ymm5,%%ymm4,%%ymm0               \n"
+      "vpunpckhqdq  %%ymm5,%%ymm4,%%ymm1               \n"
+      "vpunpcklqdq  %%ymm7,%%ymm6,%%ymm2               \n"
+      "vpunpckhqdq  %%ymm7,%%ymm6,%%ymm3               \n"
+
+      "vmovdqa      %[shuf_pack],%%ymm4                \n"
+      "vpshufb      %%ymm4,%%ymm0,%%ymm0               \n"
+      "vpshufb      %%ymm4,%%ymm1,%%ymm1               \n"
+      "vpshufb      %%ymm4,%%ymm2,%%ymm2               \n"
+      "vpshufb      %%ymm4,%%ymm3,%%ymm3               \n"
+
+      
+      "vextracti128 $1,%%ymm0,%%xmm4                   \n"
+      "vpslldq      $12,%%xmm4,%%xmm5                  \n"
+      "vpor         %%xmm5,%%xmm0,%%xmm0               \n"
+      "vpsrldq      $4,%%xmm4,%%xmm4                   \n"
+      "vmovdqu      %%xmm0,(%[dst])                    \n"
+      "vmovq        %%xmm4,0x10(%[dst])                \n"
+      "add          %[d],%[dst]                        \n"
+
+      "vextracti128 $1,%%ymm1,%%xmm4                   \n"
+      "vpslldq      $12,%%xmm4,%%xmm5                  \n"
+      "vpor         %%xmm5,%%xmm1,%%xmm1               \n"
+      "vpsrldq      $4,%%xmm4,%%xmm4                   \n"
+      "vmovdqu      %%xmm1,(%[dst])                    \n"
+      "vmovq        %%xmm4,0x10(%[dst])                \n"
+      "add          %[d],%[dst]                        \n"
+
+      "vextracti128 $1,%%ymm2,%%xmm4                   \n"
+      "vpslldq      $12,%%xmm4,%%xmm5                  \n"
+      "vpor         %%xmm5,%%xmm2,%%xmm2               \n"
+      "vpsrldq      $4,%%xmm4,%%xmm4                   \n"
+      "vmovdqu      %%xmm2,(%[dst])                    \n"
+      "vmovq        %%xmm4,0x10(%[dst])                \n"
+      "add          %[d],%[dst]                        \n"
+
+      "vextracti128 $1,%%ymm3,%%xmm4                   \n"
+      "vpslldq      $12,%%xmm4,%%xmm5                  \n"
+      "vpor         %%xmm5,%%xmm3,%%xmm3               \n"
+      "vpsrldq      $4,%%xmm4,%%xmm4                   \n"
+      "vmovdqu      %%xmm3,(%[dst])                    \n"
+      "vmovq        %%xmm4,0x10(%[dst])                \n"
+      "add          %[d],%[dst]                        \n"
+
+      "subl         $0x4,%[width]                      \n"
+      "jg           1b                                 \n"
+      "vzeroupper                                      \n"
+      : [src] "+r"(src),  
+        [dst] "+r"(dst),  
+#if defined(__i386__)
+        [width] "+m"(width),  
+#else
+        [width] "+r"(width),  
+#endif
+        [temp] "=&r"(temp)  
+      : [s] "r"(s),         
+#if defined(__i386__)
+        [d] "m"(d),  
+#else
+        [d] "r"(d),  
+#endif
+        [shuf_exp] "m"(kShufRGBExpand4),  
+        [shuf_pack] "m"(kShufRGBPack4)    
+      : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6",
+        "xmm7");
+}
+#endif  
+
+#if defined(HAS_TRANSPOSERGBWX16_AVX512VBMI)
+
+
+
+alignas(64) static const uint8_t kPermRGBS1Lo[64] = {
+    0,  1,  2,  0, 64, 65, 66, 64, 3,  4,  5,  0, 67, 68, 69, 64,
+    6,  7,  8,  0, 70, 71, 72, 64, 9,  10, 11, 0, 73, 74, 75, 64,
+    12, 13, 14, 0, 76, 77, 78, 64, 15, 16, 17, 0, 79, 80, 81, 64,
+    18, 19, 20, 0, 82, 83, 84, 64, 21, 22, 23, 0, 85, 86, 87, 64,
+};
+alignas(64) static const uint8_t kPermRGBS1Hi[64] = {
+    24, 25, 26, 0, 88,  89,  90,  64, 27, 28, 29, 0, 91,  92,  93,  64,
+    30, 31, 32, 0, 94,  95,  96,  64, 33, 34, 35, 0, 97,  98,  99,  64,
+    36, 37, 38, 0, 100, 101, 102, 64, 39, 40, 41, 0, 103, 104, 105, 64,
+    42, 43, 44, 0, 106, 107, 108, 64, 45, 46, 47, 0, 109, 110, 111, 64,
+};
+
+
+
+alignas(64) static const uint8_t kPermRGBS4Even[64] = {
+    0,  1,  2,  4,  5,  6,  8,  9,   10,  12,  13,  14,  32,  33,  34,  36,
+    37, 38, 40, 41, 42, 44, 45, 46,  64,  65,  66,  68,  69,  70,  72,  73,
+    74, 76, 77, 78, 96, 97, 98, 100, 101, 102, 104, 105, 106, 108, 109, 110,
+    0,  0,  0,  0,  0,  0,  0,  0,   0,   0,   0,   0,   0,   0,   0,   0,
+};
+alignas(64) static const uint8_t kPermRGBS4Odd[64] = {
+    16, 17, 18, 20, 21,  22,  24,  25,  26,  28,  29,  30,  48,  49,  50,  52,
+    53, 54, 56, 57, 58,  60,  61,  62,  80,  81,  82,  84,  85,  86,  88,  89,
+    90, 92, 93, 94, 112, 113, 114, 116, 117, 118, 120, 121, 122, 124, 125, 126,
+    0,  0,  0,  0,  0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+};
+
+
+
+LIBYUV_TARGET_AVX512VBMI
+void TransposeRGBWx16_AVX512VBMI(const uint8_t* src,
+                                 int src_stride,
+                                 uint8_t* dst,
+                                 int dst_stride,
+                                 int width) {
+  const uint8_t* temp;
+  uint8_t* dp;
+  asm volatile(
+      "vmovdqa64    %[s1_lo],%%zmm28                \n"
+      "vmovdqa64    %[s1_hi],%%zmm29                \n"
+      "vmovdqa64    %[s4_e],%%zmm30                 \n"
+      "vmovdqa64    %[s4_o],%%zmm31                 \n"
+      "1:                                           \n"
+      "movq         %[src],%[temp]                  \n"
+      
+      "vmovdqu32    (%[temp]),%%ymm16               \n"
+      "vinserti32x4 $2,0x20(%[temp]),%%zmm16,%%zmm16\n"
+      "vmovdqu32    (%[temp],%[s]),%%ymm17          \n"
+      "vinserti32x4 $2,0x20(%[temp],%[s]),%%zmm17,%%zmm17 \n"
+      "lea          (%[temp],%[s],2),%[temp]        \n"
+      "vmovdqa64    %%zmm16,%%zmm0                  \n"
+      "vmovdqa64    %%zmm16,%%zmm8                  \n"
+      "vpermt2b     %%zmm17,%%zmm28,%%zmm0          \n"
+      "vpermt2b     %%zmm17,%%zmm29,%%zmm8          \n"
+
+      "vmovdqu32    (%[temp]),%%ymm16               \n"
+      "vinserti32x4 $2,0x20(%[temp]),%%zmm16,%%zmm16\n"
+      "vmovdqu32    (%[temp],%[s]),%%ymm17          \n"
+      "vinserti32x4 $2,0x20(%[temp],%[s]),%%zmm17,%%zmm17 \n"
+      "lea          (%[temp],%[s],2),%[temp]        \n"
+      "vmovdqa64    %%zmm16,%%zmm1                  \n"
+      "vmovdqa64    %%zmm16,%%zmm9                  \n"
+      "vpermt2b     %%zmm17,%%zmm28,%%zmm1          \n"
+      "vpermt2b     %%zmm17,%%zmm29,%%zmm9          \n"
+
+      "vmovdqu32    (%[temp]),%%ymm16               \n"
+      "vinserti32x4 $2,0x20(%[temp]),%%zmm16,%%zmm16\n"
+      "vmovdqu32    (%[temp],%[s]),%%ymm17          \n"
+      "vinserti32x4 $2,0x20(%[temp],%[s]),%%zmm17,%%zmm17 \n"
+      "lea          (%[temp],%[s],2),%[temp]        \n"
+      "vmovdqa64    %%zmm16,%%zmm2                  \n"
+      "vmovdqa64    %%zmm16,%%zmm10                 \n"
+      "vpermt2b     %%zmm17,%%zmm28,%%zmm2          \n"
+      "vpermt2b     %%zmm17,%%zmm29,%%zmm10         \n"
+
+      "vmovdqu32    (%[temp]),%%ymm16               \n"
+      "vinserti32x4 $2,0x20(%[temp]),%%zmm16,%%zmm16\n"
+      "vmovdqu32    (%[temp],%[s]),%%ymm17          \n"
+      "vinserti32x4 $2,0x20(%[temp],%[s]),%%zmm17,%%zmm17 \n"
+      "lea          (%[temp],%[s],2),%[temp]        \n"
+      "vmovdqa64    %%zmm16,%%zmm3                  \n"
+      "vmovdqa64    %%zmm16,%%zmm11                 \n"
+      "vpermt2b     %%zmm17,%%zmm28,%%zmm3          \n"
+      "vpermt2b     %%zmm17,%%zmm29,%%zmm11         \n"
+
+      "vmovdqu32    (%[temp]),%%ymm16               \n"
+      "vinserti32x4 $2,0x20(%[temp]),%%zmm16,%%zmm16\n"
+      "vmovdqu32    (%[temp],%[s]),%%ymm17          \n"
+      "vinserti32x4 $2,0x20(%[temp],%[s]),%%zmm17,%%zmm17 \n"
+      "lea          (%[temp],%[s],2),%[temp]        \n"
+      "vmovdqa64    %%zmm16,%%zmm4                  \n"
+      "vmovdqa64    %%zmm16,%%zmm12                 \n"
+      "vpermt2b     %%zmm17,%%zmm28,%%zmm4          \n"
+      "vpermt2b     %%zmm17,%%zmm29,%%zmm12         \n"
+
+      "vmovdqu32    (%[temp]),%%ymm16               \n"
+      "vinserti32x4 $2,0x20(%[temp]),%%zmm16,%%zmm16\n"
+      "vmovdqu32    (%[temp],%[s]),%%ymm17          \n"
+      "vinserti32x4 $2,0x20(%[temp],%[s]),%%zmm17,%%zmm17 \n"
+      "lea          (%[temp],%[s],2),%[temp]        \n"
+      "vmovdqa64    %%zmm16,%%zmm5                  \n"
+      "vmovdqa64    %%zmm16,%%zmm13                 \n"
+      "vpermt2b     %%zmm17,%%zmm28,%%zmm5          \n"
+      "vpermt2b     %%zmm17,%%zmm29,%%zmm13         \n"
+
+      "vmovdqu32    (%[temp]),%%ymm16               \n"
+      "vinserti32x4 $2,0x20(%[temp]),%%zmm16,%%zmm16\n"
+      "vmovdqu32    (%[temp],%[s]),%%ymm17          \n"
+      "vinserti32x4 $2,0x20(%[temp],%[s]),%%zmm17,%%zmm17 \n"
+      "lea          (%[temp],%[s],2),%[temp]        \n"
+      "vmovdqa64    %%zmm16,%%zmm6                  \n"
+      "vmovdqa64    %%zmm16,%%zmm14                 \n"
+      "vpermt2b     %%zmm17,%%zmm28,%%zmm6          \n"
+      "vpermt2b     %%zmm17,%%zmm29,%%zmm14         \n"
+
+      "vmovdqu32    (%[temp]),%%ymm16               \n"
+      "vinserti32x4 $2,0x20(%[temp]),%%zmm16,%%zmm16\n"
+      "vmovdqu32    (%[temp],%[s]),%%ymm17          \n"
+      "vinserti32x4 $2,0x20(%[temp],%[s]),%%zmm17,%%zmm17 \n"
+      "addq         $0x30,%[src]                    \n"
+      "vmovdqa64    %%zmm16,%%zmm7                  \n"
+      "vmovdqa64    %%zmm16,%%zmm15                 \n"
+      "vpermt2b     %%zmm17,%%zmm28,%%zmm7          \n"
+      "vpermt2b     %%zmm17,%%zmm29,%%zmm15         \n"
+
+      
+      "vpunpcklqdq  %%zmm1,%%zmm0,%%zmm16           \n"
+      "vpunpckhqdq  %%zmm1,%%zmm0,%%zmm20           \n"
+      "vpunpcklqdq  %%zmm3,%%zmm2,%%zmm17           \n"
+      "vpunpckhqdq  %%zmm3,%%zmm2,%%zmm21           \n"
+      "vpunpcklqdq  %%zmm5,%%zmm4,%%zmm18           \n"
+      "vpunpckhqdq  %%zmm5,%%zmm4,%%zmm22           \n"
+      "vpunpcklqdq  %%zmm7,%%zmm6,%%zmm19           \n"
+      "vpunpckhqdq  %%zmm7,%%zmm6,%%zmm23           \n"
+
+      "vshufi32x4   $0x44,%%zmm17,%%zmm16,%%zmm0    \n"
+      "vshufi32x4   $0x44,%%zmm19,%%zmm18,%%zmm1    \n"
+      "vshufi32x4   $0xee,%%zmm17,%%zmm16,%%zmm2    \n"
+      "vshufi32x4   $0xee,%%zmm19,%%zmm18,%%zmm3    \n"
+      "vshufi32x4   $0x44,%%zmm21,%%zmm20,%%zmm4    \n"
+      "vshufi32x4   $0x44,%%zmm23,%%zmm22,%%zmm5    \n"
+      "vshufi32x4   $0xee,%%zmm21,%%zmm20,%%zmm6    \n"
+      "vshufi32x4   $0xee,%%zmm23,%%zmm22,%%zmm7    \n"
+
+      "vmovdqa64    %%zmm0,%%zmm16                  \n"
+      "vmovdqa64    %%zmm4,%%zmm17                  \n"
+      "vmovdqa64    %%zmm2,%%zmm18                  \n"
+      "vmovdqa64    %%zmm6,%%zmm19                  \n"
+      "vpermt2b     %%zmm1,%%zmm30,%%zmm16          \n"  
+      "vpermt2b     %%zmm5,%%zmm30,%%zmm17          \n"  
+      "vpermt2b     %%zmm1,%%zmm31,%%zmm0           \n"  
+      "vpermt2b     %%zmm5,%%zmm31,%%zmm4           \n"  
+      "vpermt2b     %%zmm3,%%zmm30,%%zmm18          \n"  
+      "vpermt2b     %%zmm7,%%zmm30,%%zmm19          \n"  
+      "vpermt2b     %%zmm3,%%zmm31,%%zmm2           \n"  
+      "vpermt2b     %%zmm7,%%zmm31,%%zmm6           \n"  
+
+      "movq         %[dst],%[dp]                    \n"
+      "vmovdqu32    %%ymm16,(%[dp])                 \n"
+      "vextracti32x4 $2,%%zmm16,0x20(%[dp])         \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm17,(%[dp])                 \n"
+      "vextracti32x4 $2,%%zmm17,0x20(%[dp])         \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm0,(%[dp])                  \n"
+      "vextracti32x4 $2,%%zmm0,0x20(%[dp])          \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm4,(%[dp])                  \n"
+      "vextracti32x4 $2,%%zmm4,0x20(%[dp])          \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm18,(%[dp])                 \n"
+      "vextracti32x4 $2,%%zmm18,0x20(%[dp])         \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm19,(%[dp])                 \n"
+      "vextracti32x4 $2,%%zmm19,0x20(%[dp])         \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm2,(%[dp])                  \n"
+      "vextracti32x4 $2,%%zmm2,0x20(%[dp])          \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm6,(%[dp])                  \n"
+      "vextracti32x4 $2,%%zmm6,0x20(%[dp])          \n"
+      "addq         %[d],%[dp]                      \n"
+
+      
+      "vpunpcklqdq  %%zmm9,%%zmm8,%%zmm16           \n"
+      "vpunpckhqdq  %%zmm9,%%zmm8,%%zmm20           \n"
+      "vpunpcklqdq  %%zmm11,%%zmm10,%%zmm17         \n"
+      "vpunpckhqdq  %%zmm11,%%zmm10,%%zmm21         \n"
+      "vpunpcklqdq  %%zmm13,%%zmm12,%%zmm18         \n"
+      "vpunpckhqdq  %%zmm13,%%zmm12,%%zmm22         \n"
+      "vpunpcklqdq  %%zmm15,%%zmm14,%%zmm19         \n"
+      "vpunpckhqdq  %%zmm15,%%zmm14,%%zmm23         \n"
+
+      "vshufi32x4   $0x44,%%zmm17,%%zmm16,%%zmm0    \n"
+      "vshufi32x4   $0x44,%%zmm19,%%zmm18,%%zmm1    \n"
+      "vshufi32x4   $0xee,%%zmm17,%%zmm16,%%zmm2    \n"
+      "vshufi32x4   $0xee,%%zmm19,%%zmm18,%%zmm3    \n"
+      "vshufi32x4   $0x44,%%zmm21,%%zmm20,%%zmm4    \n"
+      "vshufi32x4   $0x44,%%zmm23,%%zmm22,%%zmm5    \n"
+      "vshufi32x4   $0xee,%%zmm21,%%zmm20,%%zmm6    \n"
+      "vshufi32x4   $0xee,%%zmm23,%%zmm22,%%zmm7    \n"
+
+      "vmovdqa64    %%zmm0,%%zmm16                  \n"
+      "vmovdqa64    %%zmm4,%%zmm17                  \n"
+      "vmovdqa64    %%zmm2,%%zmm18                  \n"
+      "vmovdqa64    %%zmm6,%%zmm19                  \n"
+      "vpermt2b     %%zmm1,%%zmm30,%%zmm16          \n"  
+      "vpermt2b     %%zmm5,%%zmm30,%%zmm17          \n"  
+      "vpermt2b     %%zmm1,%%zmm31,%%zmm0           \n"  
+      "vpermt2b     %%zmm5,%%zmm31,%%zmm4           \n"  
+      "vpermt2b     %%zmm3,%%zmm30,%%zmm18          \n"  
+      "vpermt2b     %%zmm7,%%zmm30,%%zmm19          \n"  
+      "vpermt2b     %%zmm3,%%zmm31,%%zmm2           \n"  
+      "vpermt2b     %%zmm7,%%zmm31,%%zmm6           \n"  
+
+      "vmovdqu32    %%ymm16,(%[dp])                 \n"
+      "vextracti32x4 $2,%%zmm16,0x20(%[dp])         \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm17,(%[dp])                 \n"
+      "vextracti32x4 $2,%%zmm17,0x20(%[dp])         \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm0,(%[dp])                  \n"
+      "vextracti32x4 $2,%%zmm0,0x20(%[dp])          \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm4,(%[dp])                  \n"
+      "vextracti32x4 $2,%%zmm4,0x20(%[dp])          \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm18,(%[dp])                 \n"
+      "vextracti32x4 $2,%%zmm18,0x20(%[dp])         \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm19,(%[dp])                 \n"
+      "vextracti32x4 $2,%%zmm19,0x20(%[dp])         \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm2,(%[dp])                  \n"
+      "vextracti32x4 $2,%%zmm2,0x20(%[dp])          \n"
+      "addq         %[d],%[dp]                      \n"
+      "vmovdqu32    %%ymm6,(%[dp])                  \n"
+      "vextracti32x4 $2,%%zmm6,0x20(%[dp])          \n"
+      "addq         %[d],%[dp]                      \n"
+      "movq         %[dp],%[dst]                    \n"
+
+      "subl         $16,%[width]                    \n"
+      "jg           1b                              \n"
+      "vzeroupper                                   \n"
+      : [src] "+r"(src),                 
+        [dst] "+r"(dst),                 
+        [width] "+r"(width),             
+        [temp] "=&r"(temp),              
+        [dp] "=&r"(dp)                   
+      : [s] "r"((ptrdiff_t)src_stride),  
+        [d] "r"((ptrdiff_t)dst_stride),  
+        [s1_lo] "m"(kPermRGBS1Lo),       
+        [s1_hi] "m"(kPermRGBS1Hi),       
+        [s4_e] "m"(kPermRGBS4Even),      
+        [s4_o] "m"(kPermRGBS4Odd)        
+      : "memory", "cc", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6",
+        "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13", "xmm14",
+        "xmm15", "xmm16", "xmm17", "xmm18", "xmm19", "xmm20", "xmm21", "xmm22",
+        "xmm23", "xmm28", "xmm29", "xmm30", "xmm31");
+}
+#endif  
+
+#if defined(HAS_TRANSPOSERGBWXH_ACEV1)
+
+
+
+
+
+
+
+
+alignas(64) static const uint8_t kRGBTileCfgAndPerm[5][64] = {
+    
+    {2},
+    
+    {
+        0,  1,  2,  4,  5,  6,  8,  9,  10, 12, 13, 14, 16, 17, 18, 20,
+        21, 22, 24, 25, 26, 28, 29, 30, 32, 33, 34, 36, 37, 38, 40, 41,
+        42, 44, 45, 46, 48, 49, 50, 52, 53, 54, 56, 57, 58, 60, 61, 62,
+        0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+    },
+    
+    {
+        3,  64,  65,  7,   68,  69,  11,  72,  73,  15,  76, 77,  19,
+        80, 81,  23,  84,  85,  27,  88,  89,  31,  92,  93, 35,  96,
+        97, 39,  100, 101, 43,  104, 105, 47,  108, 109, 51, 112, 113,
+        55, 116, 117, 59,  120, 121, 63,  124, 125, 0,   0,  0,   0,
+        0,  0,   0,   0,   0,   0,   0,   0,   0,   0,   0,  0,
+    },
+    
+    {
+        2,   3,  64, 6,   7,  68, 10,  11, 72, 14,  15, 76, 18,  19,  80, 22,
+        23,  84, 26, 27,  88, 30, 31,  92, 34, 35,  96, 38, 39,  100, 42, 43,
+        104, 46, 47, 108, 50, 51, 112, 54, 55, 116, 58, 59, 120, 62,  63, 124,
+        0,   0,  0,  0,   0,  0,  0,   0,  0,  0,   0,  0,  0,   0,   0,  0,
+    },
+    
+    {
+        1,  2,  3,  5,  6,  7,  9,  10, 11, 13, 14, 15, 17, 18, 19, 21,
+        22, 23, 25, 26, 27, 29, 30, 31, 33, 34, 35, 37, 38, 39, 41, 42,
+        43, 45, 46, 47, 49, 50, 51, 53, 54, 55, 57, 58, 59, 61, 62, 63,
+        0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+    },
+};
+
+LIBYUV_TARGET_ACEV1
+void TransposeRGBWxH_ACEV1(const uint8_t* src,
+                           int src_stride,
+                           uint8_t* dst,
+                           int dst_stride,
+                           int width,
+                           int height) {
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+  const uint8_t* tables = kRGBTileCfgAndPerm[0];
+  const uint8_t* src2;
+  const uint8_t* src3;
+  uint8_t* dst2;
+  int w;
+  int cnt;
+  asm volatile(
+      "ldtilecfg 0(%[tables])                           \n"
+      "vmovdqa64 64(%[tables]), %%zmm4                  \n"
+      "vmovdqa64 128(%[tables]), %%zmm5                 \n"
+      "vmovdqa64 192(%[tables]), %%zmm6                 \n"
+      "vmovdqa64 256(%[tables]), %%zmm7                 \n"
+
+      
+      "1:                                               \n"
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[height]                        \n"
+      "cmovlel   %k[height], %k[cnt]                    \n"
+      "leal      (%q[cnt],%q[cnt],2), %k[cnt]           \n"  
+      "movq      $-1, %%rax                             \n"
+      "bzhiq     %q[cnt], %%rax, %%rax                  \n"
+      "kmovq     %%rax, %%k2                            \n"
+      "movq      %[src], %[src2]                        \n"
+      "movq      %[dst], %[dst2]                        \n"
+      "movl      %[width], %k[w]                        \n"
+
+      
+      "2:                                               \n"
+      "movl      $16, %%eax                             \n"
+      "cmpl      $16, %k[w]                             \n"
+      "cmovlel   %k[w], %%eax                           \n"
+      "leal      (%%rax,%%rax,2), %%eax                 \n"  
+      "movq      $-1, %q[cnt]                           \n"
+      "bzhiq     %%rax, %q[cnt], %q[cnt]                \n"
+      "kmovq     %q[cnt], %%k1                          \n"
+      "movq      %[src2], %[src3]                       \n"
+
+      
+      
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[height]                        \n"
+      "cmovlel   %k[height], %k[cnt]                    \n"
+      "xorl      %%eax, %%eax                           \n"
+      "3:                                               \n"
+      "vmovdqu8  (%[src3]), %%zmm0%{%%k1%}%{z%}         \n"
+      
+      ".byte     0x62, 0xf2, 0xfd, 0x48, 0x4b, 0xc0     \n"
+      "addq      %[src_stride], %[src3]                 \n"
+      "incl      %%eax                                  \n"
+      "cmpl      %k[cnt], %%eax                         \n"
+      "jne       3b                                     \n"
+
+      
+      "movl      $16, %k[cnt]                           \n"
+      "cmpl      $16, %k[w]                             \n"
+      "cmovlel   %k[w], %k[cnt]                         \n"
+      "xorl      %%eax, %%eax                           \n"
+      "cmpl      $4, %k[cnt]                            \n"
+      "jl        5f                                     \n"
+
+      
+      "4:                                               \n"
+      
+      ".byte     0x62, 0xf2, 0x7d, 0x48, 0x4a, 0xc0     \n"
+      "incl      %%eax                                  \n"
+      
+      ".byte     0x62, 0xf2, 0x7d, 0x48, 0x4a, 0xc8     \n"
+      "incl      %%eax                                  \n"
+      
+      ".byte     0x62, 0xf2, 0x7d, 0x48, 0x4a, 0xd0     \n"
+      "incl      %%eax                                  \n"
+
+      "vpermb    %%zmm0, %%zmm4, %%zmm3                 \n"
+      "vmovdqu8  %%zmm3, (%[dst2])%{%%k2%}              \n"
+      "addq      %[dst_stride], %[dst2]                 \n"
+
+      "vpermt2b  %%zmm1, %%zmm5, %%zmm0                 \n"
+      "vmovdqu8  %%zmm0, (%[dst2])%{%%k2%}              \n"
+      "addq      %[dst_stride], %[dst2]                 \n"
+
+      "vpermt2b  %%zmm2, %%zmm6, %%zmm1                 \n"
+      "vmovdqu8  %%zmm1, (%[dst2])%{%%k2%}              \n"
+      "addq      %[dst_stride], %[dst2]                 \n"
+
+      "vpermb    %%zmm2, %%zmm7, %%zmm2                 \n"
+      "vmovdqu8  %%zmm2, (%[dst2])%{%%k2%}              \n"
+      "addq      %[dst_stride], %[dst2]                 \n"
+
+      "subl      $4, %k[cnt]                            \n"
+      "cmpl      $4, %k[cnt]                            \n"
+      "jge       4b                                     \n"
+
+      
+      "5:                                               \n"
+      "testl     %k[cnt], %k[cnt]                       \n"
+      "jz        6f                                     \n"
+      
+      ".byte     0x62, 0xf2, 0x7d, 0x48, 0x4a, 0xc0     \n"
+      "vpermb    %%zmm0, %%zmm4, %%zmm3                 \n"
+      "vmovdqu8  %%zmm3, (%[dst2])%{%%k2%}              \n"
+      "addq      %[dst_stride], %[dst2]                 \n"
+      "decl      %k[cnt]                                \n"
+      "jz        6f                                     \n"
+
+      "incl      %%eax                                  \n"
+      
+      ".byte     0x62, 0xf2, 0x7d, 0x48, 0x4a, 0xc8     \n"
+      "vpermt2b  %%zmm1, %%zmm5, %%zmm0                 \n"
+      "vmovdqu8  %%zmm0, (%[dst2])%{%%k2%}              \n"
+      "addq      %[dst_stride], %[dst2]                 \n"
+      "decl      %k[cnt]                                \n"
+      "jz        6f                                     \n"
+
+      "incl      %%eax                                  \n"
+      
+      ".byte     0x62, 0xf2, 0x7d, 0x48, 0x4a, 0xd0     \n"
+      "vpermt2b  %%zmm2, %%zmm6, %%zmm1                 \n"
+      "vmovdqu8  %%zmm1, (%[dst2])%{%%k2%}              \n"
+      "addq      %[dst_stride], %[dst2]                 \n"
+
+      "6:                                               \n"
+      "addq      $48, %[src2]                           \n"
+      "subl      $16, %k[w]                             \n"
+      "jg        2b                                     \n"
+
+      "movq      %[src_stride], %%rax                   \n"
+      "salq      $4, %%rax                              \n"
+      "addq      %%rax, %[src]                          \n"
+      "addq      $48, %[dst]                            \n"
+      "subl      $16, %k[height]                        \n"
+      "jg        1b                                     \n"
+
+      "tilerelease                                      \n"
+      "vzeroupper                                       \n"
+      : [src] "+r"(src),                          
+        [dst] "+r"(dst),                          
+        [height] "+r"(height),                    
+        [tables] "+&a"(tables),                   
+        [src2] "=&r"(src2),                       
+        [src3] "=&r"(src3),                       
+        [dst2] "=&r"(dst2),                       
+        [w] "=&r"(w),                             
+        [cnt] "=&r"(cnt)                          
+      : [src_stride] "r"((ptrdiff_t)src_stride),  
+        [dst_stride] "r"((ptrdiff_t)dst_stride),  
+        [width] "rm"(width)                       
+      : "memory", "cc", "k1", "k2", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4",
+        "xmm5", "xmm6", "xmm7"
+#if defined(__clang__)
+        ,
+        "tmm0"
+#endif
+  );
+}
+#endif  
+
+#endif  
+        
 
 #ifdef __cplusplus
 }  

@@ -589,6 +589,11 @@ int ARGBMirror(const uint8_t* src_argb,
                int height);
 
 
+
+#define AR30Mirror ARGBMirror
+#define AB30Mirror ARGBMirror
+
+
 #define RGB24ToRGB24Mirror RGB24Mirror
 
 
@@ -858,6 +863,18 @@ int ARGBBlend(const uint8_t* src_argb0,
 
 
 LIBYUV_API
+int ARGBAlphaBlend(const uint8_t* src_argb0,
+                   int src_stride_argb0,
+                   const uint8_t* src_argb1,
+                   int src_stride_argb1,
+                   uint8_t* dst_argb,
+                   int dst_stride_argb,
+                   int width,
+                   int height);
+
+
+
+LIBYUV_API
 int BlendPlane(const uint8_t* src_y0,
                int src_stride_y0,
                const uint8_t* src_y1,
@@ -928,6 +945,17 @@ int ARGBSubtract(const uint8_t* src_argb0,
                  int dst_stride_argb,
                  int width,
                  int height);
+
+
+
+LIBYUV_API
+int ARGBOr(const uint8_t* src_argb,
+           int src_stride_argb,
+           uint8_t* dst_argb,
+           int dst_stride_argb,
+           int width,
+           int height,
+           uint32_t value);
 
 
 LIBYUV_API

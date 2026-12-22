@@ -168,8 +168,6 @@ class LIBYUV_API MJpegDecoder {
   void SetScanlinePointers(uint8_t** data);
   bool DecodeImcuRow();
 
-  int GetComponentScanlinePadding(int component);
-
   
   Buffer buf_;
   BufferVector buf_vec_;
