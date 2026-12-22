@@ -5,52 +5,92 @@
 
 
 
-var gGfxUtils = {
-  _isRecording: false,
-  _isTransactionLogging: false,
-  _isCapturingFrames: false,
+class GfxUtils {
+  #window;
+  #isRecording = false;
+  #isCapturingFrames = false;
+
+  
+
+
+  constructor(window) {
+    this.#window = window;
+  }
 
   init() {
     if (Services.prefs.getBoolPref("gfx.webrender.debug.enable-capture")) {
-      document.getElementById("wrCaptureCmd").removeAttribute("disabled");
-      document
-        .getElementById("wrToggleCaptureSequenceCmd")
-        .removeAttribute("disabled");
+      this.registerCaptureShortcuts();
     }
-  },
+  }
+
+  
+
+
+
+
+
+
+  registerCaptureShortcuts() {
+    let { document } = this.#window;
+    
+    
+    let keyset = document.createXULElement("keyset");
+    keyset.id = "gfxDebugKeyset";
+
+    for (let [command, macKey, key] of [
+      ["wrCaptureCmd", "3", "#"],
+      ["wrToggleCaptureSequenceCmd", "6", "^"],
+    ]) {
+      let keyElement = document.createXULElement("key");
+      keyElement.id = `key_${command}`;
+      keyElement.setAttribute("command", command);
+      if (AppConstants.platform == "macosx") {
+        keyElement.setAttribute("key", macKey);
+        keyElement.setAttribute("modifiers", "control,shift");
+      } else {
+        keyElement.setAttribute("key", key);
+        keyElement.setAttribute("modifiers", "control");
+      }
+      keyset.appendChild(keyElement);
+    }
+
+    document.documentElement.appendChild(keyset);
+  }
 
   
 
 
   toggleWindowRecording() {
-    window.windowUtils.setCompositionRecording(!this._isRecording);
-    this._isRecording = !this._isRecording;
-  },
+    this.#window.windowUtils.setCompositionRecording(!this.#isRecording);
+    this.#isRecording = !this.#isRecording;
+  }
   
 
 
   webrenderCapture() {
-    window.windowUtils.wrCapture();
-  },
+    this.#window.windowUtils.wrCapture();
+  }
 
-  captureSequencePath: "wr-capture-sequence",
-  captureSequenceFlags:
-    window.windowUtils.WR_CAPTURE_SCENE |
-    window.windowUtils.WR_CAPTURE_EXTERNALS,
+  captureSequencePath = "wr-capture-sequence";
+  captureSequenceFlags =
+    Ci.nsIDOMWindowUtils.WR_CAPTURE_SCENE |
+    Ci.nsIDOMWindowUtils.WR_CAPTURE_EXTERNAL_RESOURCES;
 
   
 
 
 
   toggleWebrenderCaptureSequence() {
-    this._isCapturingFrames = !this._isCapturingFrames;
-    if (this._isCapturingFrames) {
-      window.windowUtils.wrStartCaptureSequence(
+    this.#isCapturingFrames = !this.#isCapturingFrames;
+    if (this.#isCapturingFrames) {
+      this.#window.windowUtils.wrStartCaptureSequence(
         this.captureSequencePath,
         this.captureSequenceFlags
       );
     } else {
-      window.windowUtils.wrStopCaptureSequence();
+      this.#window.windowUtils.wrStopCaptureSequence();
     }
-  },
-};
+  }
+}
+
+var gGfxUtils = new GfxUtils(window);
