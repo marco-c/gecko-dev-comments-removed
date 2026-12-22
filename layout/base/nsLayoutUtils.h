@@ -2389,6 +2389,8 @@ class nsLayoutUtils {
     SFE_ORIENTATION_FROM_IMAGE = 1 << 7,
     
     SFE_ALLOW_UNCROPPED_UNSCALED = 1 << 8,
+    
+    SFE_TO_SRGB_COLORSPACE = 1 << 9,
   };
 
   
