@@ -133,28 +133,6 @@ int32_t js::temporal::ISODaysInMonth(int32_t year, int32_t month) {
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-static int32_t WeekDay(int32_t day) {
-  int32_t result = (day + 4) % 7;
-  if (result < 0) {
-    result += 7;
-  }
-  return result;
-}
-
-
-
-
 static int32_t ISODayOfWeek(const ISODate& isoDate) {
   MOZ_ASSERT(IsValidISODate(isoDate));
 
@@ -162,10 +140,23 @@ static int32_t ISODayOfWeek(const ISODate& isoDate) {
   int32_t day = MakeDay(isoDate);
 
   
-  int32_t dayOfWeek = WeekDay(day);
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  constexpr uint64_t M = ((uint64_t(1) << 40) / 7 + 1) << 24;
+  constexpr uint64_t Z = uint64_t(0x9000) << 48;
+  int32_t dayOfWeek = (uint64_t(day) * M + Z) >> 61;
 
   
-  return dayOfWeek != 0 ? dayOfWeek : 7;
+  return dayOfWeek;
 }
 
 static constexpr auto FirstDayOfMonth(int32_t year) {

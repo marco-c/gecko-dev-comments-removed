@@ -487,12 +487,22 @@ static int32_t DateFromTime(int64_t t) {
 
 static int32_t WeekDay(int64_t t) {
   MOZ_ASSERT(IsLocalTimeValue(t));
+  int32_t day = Day(t);
 
-  int32_t result = (Day(t) + 4) % 7;
-  if (result < 0) {
-    result += 7;
-  }
-  return result;
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  constexpr uint64_t M = ((uint64_t(1) << 40) / 7 + 1) << 24;
+  constexpr uint64_t Z = uint64_t(0x9400) << 48;
+  return (uint64_t(day) * M + Z) >> 61;
 }
 
 
