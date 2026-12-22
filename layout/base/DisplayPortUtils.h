@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <iosfwd>
 
+#include "AnchorPositioningUtils.h"
 #include "Units.h"
 #include "nsDisplayList.h"
 #include "nsRect.h"
@@ -417,9 +418,10 @@ class DisplayPortUtils {
 
 
 
-  static bool ShouldAsyncScrollWithAnchor(nsIFrame* aFrame, nsIFrame* aAnchor,
-                                          nsDisplayListBuilder* aBuilder,
-                                          PhysicalAxes aAxes);
+  static bool ShouldAsyncScrollWithAnchor(
+      nsIFrame* aFrame, nsIFrame* aAnchor,
+      AnchorPositioningUtils::AsyncScrollsWithAnchorCache& aCache,
+      PhysicalAxes aAxes);
 };
 
 }  

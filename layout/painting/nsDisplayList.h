@@ -1468,6 +1468,15 @@ class nsDisplayListBuilder {
                                              const nsRect& aDirtyRect,
                                              nsRect* aOutDirtyRect);
 
+    
+    
+    
+    
+    static nsRect ComputeVisibleRectForFrame(
+        nsIFrame* aFrame, const nsRect& aVisibleRect, const nsRect& aDirtyRect,
+        bool aCanUseFixedPosDisplayPort, nsRect* aOutDirtyRect,
+        layers::WebRenderLayerManager* aTestDataManager);
+
     nsRect GetVisibleRectForFrame(nsDisplayListBuilder* aBuilder,
                                   nsIFrame* aFrame, nsRect* aDirtyRect) {
       return ComputeVisibleRectForFrame(aBuilder, aFrame, mVisibleRect,

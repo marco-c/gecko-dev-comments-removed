@@ -8,6 +8,7 @@
 #include "mozilla/Maybe.h"
 #include "mozilla/WritingModes.h"
 #include "nsRect.h"
+#include "nsTHashMap.h"
 
 class nsAtom;
 class nsIFrame;
@@ -464,6 +465,14 @@ struct AnchorPositioningUtils {
   static nsIFrame* GetAnchorThatFrameScrollsWith(nsIFrame* aFrame,
                                                  nsDisplayListBuilder* aBuilder,
                                                  bool aSkipAsserts = false);
+
+  using AsyncScrollsWithAnchorCache =
+      nsTHashMap<nsPtrHashKey<const nsIFrame>, bool>;
+
+  
+  
+  static nsIFrame* GetAnchorThatFrameScrollsWith(
+      nsIFrame* aFrame, AsyncScrollsWithAnchorCache& aCache);
 
   
   

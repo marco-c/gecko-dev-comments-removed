@@ -1369,11 +1369,10 @@ static bool CheckForStickyAndAxes(nsIFrame* aFrame, PhysicalAxes aAxes,
   return CheckAxes(ssc->ScrollContainer(), aAxes);
 }
 
-static bool ShouldAsyncScrollWithAnchorNotCached(nsIFrame* aFrame,
-                                                 nsIFrame* aAnchor,
-                                                 nsDisplayListBuilder* aBuilder,
-                                                 PhysicalAxes aAxes,
-                                                 bool* aReportToDoc) {
+static bool ShouldAsyncScrollWithAnchorNotCached(
+    nsIFrame* aFrame, nsIFrame* aAnchor,
+    AnchorPositioningUtils::AsyncScrollsWithAnchorCache& aCache,
+    PhysicalAxes aAxes, bool* aReportToDoc) {
   
   
   if (aFrame->IsMenuPopupFrame()) {
@@ -1416,7 +1415,7 @@ static bool ShouldAsyncScrollWithAnchorNotCached(nsIFrame* aFrame,
 
     nsIFrame* anchor = nullptr;
     while ((anchor = AnchorPositioningUtils::GetAnchorThatFrameScrollsWith(
-                frame, aBuilder))) {
+                frame, aCache))) {
       MOZ_ASSERT(nsLayoutUtils::IsProperAncestorFrameConsideringContinuations(
           limitAncestor, anchor));
       frame = anchor;
@@ -1440,7 +1439,8 @@ static bool ShouldAsyncScrollWithAnchorNotCached(nsIFrame* aFrame,
 }
 
 bool DisplayPortUtils::ShouldAsyncScrollWithAnchor(
-    nsIFrame* aFrame, nsIFrame* aAnchor, nsDisplayListBuilder* aBuilder,
+    nsIFrame* aFrame, nsIFrame* aAnchor,
+    AnchorPositioningUtils::AsyncScrollsWithAnchorCache& aCache,
     PhysicalAxes aAxes) {
   
   
@@ -1448,7 +1448,6 @@ bool DisplayPortUtils::ShouldAsyncScrollWithAnchor(
              AnchorPositioningUtils::GetAnchorThatFrameScrollsWith(
                  aFrame,  nullptr,  true));
   MOZ_ASSERT(aFrame->IsAbsolutelyPositioned());
-  MOZ_ASSERT(aBuilder->IsPaintingToWindow());
   MOZ_ASSERT(!aAxes.isEmpty());
 
   
@@ -1456,15 +1455,14 @@ bool DisplayPortUtils::ShouldAsyncScrollWithAnchor(
   
   
   
-  if (auto entry = aBuilder->AsyncScrollsWithAnchorHashmap().Lookup(aFrame)) {
+  if (auto entry = aCache.Lookup(aFrame)) {
     return *entry;
   }
   bool reportToDoc = false;
   bool shouldAsyncScrollWithAnchor = ShouldAsyncScrollWithAnchorNotCached(
-      aFrame, aAnchor, aBuilder, aAxes, &reportToDoc);
+      aFrame, aAnchor, aCache, aAxes, &reportToDoc);
   {
-    bool& entry =
-        aBuilder->AsyncScrollsWithAnchorHashmap().LookupOrInsert(aFrame);
+    bool& entry = aCache.LookupOrInsert(aFrame);
     entry = shouldAsyncScrollWithAnchor;
   }
   if (reportToDoc) {

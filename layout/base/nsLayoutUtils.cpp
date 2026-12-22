@@ -1213,6 +1213,18 @@ bool nsLayoutUtils::IsProperAncestorFrameConsideringContinuations(
 }
 
 
+bool nsLayoutUtils::IsAccessibleCaretFrame(const nsIFrame* aFrame) {
+  nsIContent* content = aFrame->GetContent();
+  if (!content || !content->IsInNativeAnonymousSubtree() ||
+      !content->IsElement()) {
+    return false;
+  }
+  const nsAttrValue* classes = content->AsElement()->GetClasses();
+  return classes &&
+         classes->Contains(nsGkAtoms::mozAccessiblecaret, eCaseMatters);
+}
+
+
 const nsIFrame* nsLayoutUtils::FillAncestors(
     const nsIFrame* aFrame, const nsIFrame* aStopAtAncestor,
     nsTArray<const nsIFrame*>* aAncestors) {

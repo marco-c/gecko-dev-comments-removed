@@ -1132,6 +1132,11 @@ nsIFrame* AnchorPositioningUtils::GetAnchorThatFrameScrollsWith(
   }
 #endif
 
+  if (aBuilder) {
+    return GetAnchorThatFrameScrollsWith(
+        aFrame, aBuilder->AsyncScrollsWithAnchorHashmap());
+  }
+
   if (!StaticPrefs::apz_async_scroll_css_anchor_pos_AtStartup()) {
     return nullptr;
   }
@@ -1158,8 +1163,15 @@ nsIFrame* AnchorPositioningUtils::GetAnchorThatFrameScrollsWith(
                     aFrame->GetParent(), anchor)) {
     return nullptr;
   }
-  if (!aBuilder) {
-    return anchor;
+  return anchor;
+}
+
+nsIFrame* AnchorPositioningUtils::GetAnchorThatFrameScrollsWith(
+    nsIFrame* aFrame, AsyncScrollsWithAnchorCache& aCache) {
+  nsIFrame* anchor = GetAnchorThatFrameScrollsWith(aFrame, nullptr,
+                                                    true);
+  if (!anchor) {
+    return nullptr;
   }
   
   
@@ -1167,8 +1179,9 @@ nsIFrame* AnchorPositioningUtils::GetAnchorThatFrameScrollsWith(
   
   
   
-  return DisplayPortUtils::ShouldAsyncScrollWithAnchor(aFrame, anchor, aBuilder,
-                                                       axes)
+  return DisplayPortUtils::ShouldAsyncScrollWithAnchor(
+             aFrame, anchor, aCache,
+             aFrame->GetAnchorPosCompensatingForScroll())
              ? anchor
              : nullptr;
 }
