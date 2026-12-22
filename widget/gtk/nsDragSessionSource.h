@@ -98,6 +98,8 @@ class nsDragSessionSource : public nsDragSession {
   
   
   bool mActive = false;
+  
+  nsCString mXdsFileName;
 
   nsCOMArray<nsIFile> mTemporaryFiles;
   guint mTempFileTimerID;

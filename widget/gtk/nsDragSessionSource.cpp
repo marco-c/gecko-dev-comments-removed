@@ -29,6 +29,7 @@
 #include "nsICookieJarSettings.h"
 #include "nsIFileURL.h"
 #include "nsIIOService.h"
+#include "nsIMIMEService.h"
 #include "nsISupportsPrimitives.h"
 #include "nsImageToPixbuf.h"
 #include "nsNetUtil.h"
@@ -1027,6 +1028,16 @@ bool nsDragSessionSource::SourceDataGetXDND(nsITransferable* aItem,
     return false;
   }
 
+  
+  
+  nsAutoCString returnedLeafName;
+  file->GetNativeLeafName(returnedLeafName);
+  if (mXdsFileName.IsEmpty() || !returnedLeafName.Equals(mXdsFileName)) {
+    LOGDRAGSERVICE("  file name '%s' is not the offered '%s'",
+                   returnedLeafName.get(), mXdsFileName.get());
+    return false;
+  }
+
   nsCOMPtr<nsIFile> directory;
   file->GetParent(getter_AddRefs(directory));
 
@@ -1229,13 +1240,37 @@ void nsDragSessionSource::SourceBeginDrag(GdkDragContext* aContext) {
       nsAutoString fileNameStr;
       fileName->GetData(fileNameStr);
 
-      nsCString fileNameCStr;
-      CopyUTF16toUTF8(fileNameStr, fileNameCStr);
+      
+      
+      
+      
+      
+      
+      
+      
+      GUniquePtr<gchar> baseName(
+          g_path_get_basename(NS_ConvertUTF16toUTF8(fileNameStr).get()));
+      CopyUTF8toUTF16(MakeStringSpan(baseName.get()), fileNameStr);
+      nsCOMPtr<nsIMIMEService> mimeService =
+          do_GetService("@mozilla.org/mime;1");
+      if (!mimeService) {
+        LOGDRAGSERVICE("  failed to get MIME service");
+        return;
+      }
+      mimeService->ValidateFileNameForSaving(
+          fileNameStr, EmptyCString(), nsIMIMEService::VALIDATE_SANITIZE_ONLY,
+          fileNameStr);
+      if (fileNameStr.IsEmpty()) {
+        LOGDRAGSERVICE("  file name is empty after sanitizing");
+        return;
+      }
+
+      CopyUTF16toUTF8(fileNameStr, mXdsFileName);
 
       gdk_property_change(
           gdk_drag_context_get_source_window(aContext), sXdndDirectSaveTypeAtom,
           sTextMimeAtom, 8, GDK_PROP_MODE_REPLACE,
-          (const guchar*)fileNameCStr.get(), fileNameCStr.Length());
+          (const guchar*)mXdsFileName.get(), mXdsFileName.Length());
       break;
     }
   }
