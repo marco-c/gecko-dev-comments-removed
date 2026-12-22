@@ -483,6 +483,17 @@ void LogHeaders(const char* lineStart);
 
 
 
+const nsACString& SanitizeHeaderValueForLog(const nsACString& aName,
+                                            const nsACString& aValue);
+
+
+
+const nsACString& SanitizeHeaderLineForLog(const nsACString& aLine,
+                                           nsACString& aBuffer);
+
+
+
+
 nsresult HttpProxyResponseToErrorCode(uint32_t aStatusCode);
 
 
