@@ -763,10 +763,14 @@ void PDMFactory::CreateRddPDMs() {
     const bool preferSystemForVulkan =
         gfx::gfxVars::CanUseVulkanHardwareVideoDecoding() &&
         FFmpegRuntimeLinker::PreferSystemFFmpegForVulkan();
-    PDM_INIT_LOG("Insert system FFmpeg before ffvpx: {}",
-                 preferSystemForVulkan);
+    
+    
+    const bool preferFFmpeg = StaticPrefs::media_prefer_ffmpeg();
+    PDM_INIT_LOG("Insert system FFmpeg before ffvpx: {} (Vulkan {}, pref {})",
+                 preferSystemForVulkan || preferFFmpeg, preferSystemForVulkan,
+                 preferFFmpeg);
     if (!StartupPDM(FFmpegRuntimeLinker::CreateDecoder(),
-                    preferSystemForVulkan)) {
+                    preferSystemForVulkan || preferFFmpeg)) {
       mFailureFlags += GetFailureFlagBasedOnFFmpegStatus(
           FFmpegRuntimeLinker::LinkStatusCode());
     }
