@@ -247,7 +247,7 @@ DefaultJitOptions::DefaultJitOptions() {
 
   
   
-  SET_DEFAULT(regexpWarmUpThreshold, 10);
+  SET_DEFAULT(regexpWarmUpThreshold, 0);
 
   
   
