@@ -10,7 +10,7 @@
   class MozArrowScrollbox extends MozElements.BaseControl {
     static #startEndVertical = ["top", "bottom"];
     static #startEndHorizontal = ["left", "right"];
-    #scrollButtonUpdatePending = false;
+    #scrollButtonUpdatePending = null;
 
     static get inheritedAttributes() {
       return {
@@ -323,9 +323,7 @@
         return;
       }
 
-      if (this._ensureElementIsVisibleAnimationFrame) {
-        window.cancelAnimationFrame(this._ensureElementIsVisibleAnimationFrame);
-      }
+      this.cancelEnsureElementIsVisible();
       this._ensureElementIsVisibleAnimationFrame = window.requestAnimationFrame(
         () => {
           element.scrollIntoView({
@@ -335,6 +333,16 @@
           this._ensureElementIsVisibleAnimationFrame = 0;
         }
       );
+    }
+
+    
+
+
+    cancelEnsureElementIsVisible() {
+      if (this._ensureElementIsVisibleAnimationFrame) {
+        window.cancelAnimationFrame(this._ensureElementIsVisibleAnimationFrame);
+        this._ensureElementIsVisibleAnimationFrame = 0;
+      }
     }
 
     scrollByIndex(index, aInstant) {
@@ -580,31 +588,42 @@
       if (!this.overflowing) {
         this.toggleAttribute("scrolledtoend", true);
         this.toggleAttribute("scrolledtostart", true);
-        this.#scrollButtonUpdatePending = false;
+        this.#scrollButtonUpdatePending = null;
         return;
       }
 
-      if (aRafCount) {
-        if (this.#scrollButtonUpdatePending) {
+      if (this.#scrollButtonUpdatePending) {
+        return;
+      }
+
+      let pending = {};
+      this.#scrollButtonUpdatePending = pending;
+      let update = ([scrolledToStart, scrolledToEnd]) => {
+        if (this.#scrollButtonUpdatePending != pending) {
           return;
         }
-
-        this.#scrollButtonUpdatePending = true;
-        let oneIter = () => {
-          if (aRafCount--) {
-            if (this.#scrollButtonUpdatePending && this.isConnected) {
-              window.requestAnimationFrame(oneIter);
-            }
-          } else {
-            this.#updateScrollButtonsDisabledState(0);
+        this.#scrollButtonUpdatePending = null;
+        this.toggleAttribute("scrolledtoend", scrolledToEnd);
+        this.toggleAttribute("scrolledtostart", scrolledToStart);
+      };
+      let oneIter = () => {
+        if (aRafCount--) {
+          if (this.#scrollButtonUpdatePending == pending && this.isConnected) {
+            window.requestAnimationFrame(oneIter);
           }
-        };
-        oneIter();
-        return;
-      }
+        } else if (window.promiseDocumentFlushed) {
+          
+          window
+            .promiseDocumentFlushed(() => this.#getScrolledToStartAndEnd())
+            .then(update);
+        } else {
+          update(this.#getScrolledToStartAndEnd());
+        }
+      };
+      oneIter();
+    }
 
-      this.#scrollButtonUpdatePending = false;
-
+    #getScrolledToStartAndEnd() {
       let scrolledToStart = false;
       let scrolledToEnd = false;
 
@@ -641,8 +660,7 @@
         }
       }
 
-      this.toggleAttribute("scrolledtoend", scrolledToEnd);
-      this.toggleAttribute("scrolledtostart", scrolledToStart);
+      return [scrolledToStart, scrolledToEnd];
     }
 
     disconnectedCallback() {
