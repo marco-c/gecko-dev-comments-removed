@@ -2060,6 +2060,9 @@ void nsGenericHTMLFormElement::AfterSetAttr(
       } else if (aValue && aValue->GetAtomValue()->IsEmpty()) {
         
         ClearForm(true, false);
+      } else if (aOldValue && !aValue) {
+        
+        UpdateFormOwner(false, nullptr);
       }
     } else if (HTMLFormElement* form = GetFormIfRegistered()) {
       
