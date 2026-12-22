@@ -437,12 +437,14 @@ class Subcell : public Cell {
 template <typename T>
 struct RefPtr {
   bool empty = false;
-  ~RefPtr() {
-    if (!empty) GC();
-  }
+  ~RefPtr() { reset(); }
   bool forget() {
     empty = true;
     return true;
+  }
+  void reset() {
+    if (!empty) GC();
+    empty = true;
   }
   bool use() { return true; }
   void assign_with_AddRef(T* aRawPtr) { asm(""); }
@@ -551,6 +553,40 @@ Cell* refptr_test10() {
     v10.forget();
   }
   return ref_unsafe10;
+}
+
+
+
+
+struct RefAndCell {
+  RefPtr<float> ref;
+  Cell* cell;
+  RefAndCell(RefAndCell&& other) : cell(other.cell) {}
+  RefAndCell& operator=(RefAndCell&& other) {
+    ref.reset();  
+    cell = other.cell;
+    return *this;
+  }
+};
+
+struct CellOnly {
+  Cell* cell;
+  CellOnly(CellOnly&& other) : cell(other.cell) {}
+  CellOnly& operator=(CellOnly&& other) {
+    GC();
+    cell = other.cell;
+    return *this;
+  }
+};
+
+void swap_refcounted(RefAndCell& a, RefAndCell& b) { std::swap(a, b); }
+void swap_unrefcounted(CellOnly& a, CellOnly& b) { std::swap(a, b); }
+
+
+void move_assign_refcounted(RefAndCell& a, RefAndCell& b) {
+  Cell* unsafe_refmove = a.cell;
+  a = std::move(b);
+  usecell(unsafe_refmove);
 }
 
 std::pair<bool, AutoCheckCannotGC> pair_returning_function() {
@@ -755,3 +791,28 @@ void closure() {
     if (lambda_unsafe2()) break;
   }
 }
+void do_bad_stuff(Cell**) { GC(); }
+
+void unsafe_address1() {
+  static Cell cell;
+  Cell* addr_unsafe1 = &cell;
+  do_bad_stuff(&addr_unsafe1);
+  use(addr_unsafe1);
+}
+
+void unsafe_address2() {
+  static Cell cell;
+  Cell* addr_unsafe2 = &cell;
+  Cell** addr_unsafe3 = &addr_unsafe2;
+  do_bad_stuff(addr_unsafe3);
+}
+
+ANNOTATE("Expect Hazards") void expected() {
+  Cell* cell = makecell();
+  GC();
+  usecell(cell);
+}
+
+ANNOTATE("Expect Hazards") void missing() { GC(); }
+
+ANNOTATE("Expect Hazards") void missing2() { GC(); }

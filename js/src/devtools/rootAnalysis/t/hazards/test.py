@@ -116,6 +116,12 @@ assert "Cell* refptr_test9()" not in haz_functions
 assert "Cell* refptr_test10()" in haz_functions
 
 
+swap_haz = [f for f in haz_functions if "std::swap" in f]
+assert not any("RefAndCell" in f for f in swap_haz)
+assert any("CellOnly" in f for f in swap_haz)
+assert "unsafe_refmove" in hazmap
+
+
 
 assert "void aggr_init_safe()" not in haz_functions
 assert "void aggr_init_unsafe()" in haz_functions
@@ -177,3 +183,14 @@ assert (scope + "AAv") in single
 haz_vars = byfunc["void closure()"]
 assert "lambda_safe1" not in haz_vars
 assert "lambda_unsafe2" in haz_vars
+
+
+
+info = test.load_json_file("rootingHazards.json")
+refs = [r for r in info if r["record"] == "address"]
+reffed_vars = {r["variable"]: r for r in refs}
+assert "addr_unsafe1" in reffed_vars
+assert "unsafe_address1()" in reffed_vars["addr_unsafe1"]["functionName"]
+assert "addr_unsafe2" in reffed_vars
+assert "unsafe_address2()" in reffed_vars["addr_unsafe2"]["functionName"]
+assert len(refs) == 2
