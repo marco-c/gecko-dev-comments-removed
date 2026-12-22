@@ -114,6 +114,36 @@ void CheckAndroid(VideoInfo& aVideoInfo, MDD::PropertyName aProperty) {
 }
 #endif
 
+
+
+
+
+
+
+template <typename... Args>
+static Result<RefPtr<MDD>, MediaResult> CreateDecoderInProcess(
+    const TrackInfo& aInfo, Args&&... aArgs) {
+  ScopedPrefSetter decoderPrefs({
+      {"media.gpu-process-decoder", false},
+      {"media.rdd-process.enabled", false},
+      {"media.utility-process.enabled", false},
+      {"media.prefer-non-ffvpx", false},
+  });
+  RefPtr<PDMFactory> factory = MakeRefPtr<PDMFactory>();
+  RefPtr<TaskQueue> taskQueue =
+      TaskQueue::Create(GetMediaThreadPool(MediaThreadType::SUPERVISOR),
+                        "CreateDecoderInProcess");
+  auto shutdownTaskQueue = MakeScopeExit([&] {
+    taskQueue->BeginShutdown();
+    taskQueue->AwaitShutdownAndIdle();
+  });
+  CreateDecoderParams params{
+      aInfo, std::forward<Args>(aArgs)...,
+      CreateDecoderParams::WrapperSet({})};
+  return WaitFor(InvokeAsync(taskQueue, __func__,
+                             [&] { return factory->CreateDecoder(params); }));
+}
+
 static RefPtr<VideoData> DecodeFirstAV1FrameViaFFVPX(
     const char* aFileName, gfx::ColorSpace2 aConfigPrimaries,
     gfx::TransferFunction aConfigTransfer) {
@@ -151,21 +181,11 @@ static RefPtr<VideoData> DecodeFirstAV1FrameViaFFVPX(
     return nullptr;
   }
 
-  ScopedPrefSetter decoderPrefs({
-      {"media.gpu-process-decoder", false},
-      {"media.rdd-process.enabled", false},
-      {"media.utility-process.enabled", false},
-      {"media.prefer-non-ffvpx", false},
-  });
-  RefPtr<PDMFactory> factory = MakeRefPtr<PDMFactory>();
-
   RefPtr<layers::ImageContainer> imageContainer =
       MakeRefPtr<layers::ImageContainer>(
           layers::ImageUsageType::VideoFrameContainer,
           layers::ImageContainer::ASYNCHRONOUS);
-  auto created = WaitFor(factory->CreateDecoder(CreateDecoderParams{
-      *videoInfo, imageContainer.get(),
-      CreateDecoderParams::WrapperSet({})}));
+  auto created = CreateDecoderInProcess(*videoInfo, imageContainer.get());
   if (created.isErr()) {
     ADD_FAILURE() << "Failed to create ffvpx AV1 decoder";
     return nullptr;
@@ -225,36 +245,6 @@ TEST(MediaDataDecoder, FFmpegFrameColorMetadataFallsBackToConfig)
   ASSERT_TRUE(data);
   EXPECT_EQ(data->mColorPrimaries, kConfigColorPrimaries);
   EXPECT_EQ(data->mTransferFunction, kConfigTransferFunction);
-}
-
-
-
-
-
-
-
-template <typename... Args>
-static Result<RefPtr<MDD>, MediaResult> CreateDecoderInProcess(
-    const TrackInfo& aInfo, Args&&... aArgs) {
-  ScopedPrefSetter decoderPrefs({
-      {"media.gpu-process-decoder", false},
-      {"media.rdd-process.enabled", false},
-      {"media.utility-process.enabled", false},
-      {"media.prefer-non-ffvpx", false},
-  });
-  RefPtr<PDMFactory> factory = MakeRefPtr<PDMFactory>();
-  RefPtr<TaskQueue> taskQueue =
-      TaskQueue::Create(GetMediaThreadPool(MediaThreadType::SUPERVISOR),
-                        "CreateDecoderInProcess");
-  auto shutdownTaskQueue = MakeScopeExit([&] {
-    taskQueue->BeginShutdown();
-    taskQueue->AwaitShutdownAndIdle();
-  });
-  CreateDecoderParams params{
-      aInfo, std::forward<Args>(aArgs)...,
-      CreateDecoderParams::WrapperSet({})};
-  return WaitFor(InvokeAsync(taskQueue, __func__,
-                             [&] { return factory->CreateDecoder(params); }));
 }
 
 constexpr media::MediaCodec kAudioCodecs[] = {
