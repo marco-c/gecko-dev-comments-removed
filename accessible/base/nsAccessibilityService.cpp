@@ -602,7 +602,19 @@ void nsAccessibilityService::NotifyOfPossibleBoundsChange(
     return;
   }
   if (IPCAccessibilityActive()) {
-    document->QueueCacheUpdate(accessible, CacheDomain::Bounds);
+    uint64_t domains = CacheDomain::Bounds;
+    if (aContent->IsSVGElement()) {
+      if (nsIFrame* frame = accessible->GetFrame();
+          frame && frame->IsTransformed()) {
+        
+        
+        
+        
+        
+        domains |= CacheDomain::TransformMatrix;
+      }
+    }
+    document->QueueCacheUpdate(accessible, domains);
   }
   MOZ_ASSERT(!aContent->IsText() || accessible->IsTextLeaf(),
              "A DOM Text node should only ever have a TextLeafAccessible");

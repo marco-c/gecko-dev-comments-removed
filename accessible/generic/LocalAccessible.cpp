@@ -623,21 +623,49 @@ nsIFrame* LocalAccessible::FindNearestAccessibleAncestorFrame() const {
                : nullptr;
 }
 
+
+
+
+
+static Maybe<nsRect> GetSVGRectRelativeToSelf(const nsIFrame* aFrame) {
+  if (!aFrame->HasAnyStateBits(NS_FRAME_SVG_LAYOUT) ||
+      (aFrame->IsInSVGTextSubtree() && !aFrame->IsSVGTextFrame())) {
+    return Nothing();
+  }
+  nsRect rect = aFrame->GetRectRelativeToSelf();
+  if (rect.IsEmpty()) {
+    
+    
+    rect = aFrame->ScrollableOverflowRectRelativeToSelf();
+  }
+  return Some(rect);
+}
+
 nsRect LocalAccessible::ParentRelativeBounds() {
   nsIFrame* frame = GetFrame();
   if (frame && mContent) {
     nsIFrame* boundingFrame = FindNearestAccessibleAncestorFrame();
-    nsRect result = nsLayoutUtils::GetAllInFlowRectsUnion(frame, boundingFrame);
-
-    if (result.IsEmpty()) {
-      
-      
-      
-      
-      
-      
-      result = frame->InkOverflowRectRelativeToSelf();
-      result.MoveBy(frame->GetOffsetTo(boundingFrame));
+    nsRect result;
+    
+    
+    
+    
+    
+    
+    if (Maybe<nsRect> svgRect = GetSVGRectRelativeToSelf(frame)) {
+      result = *svgRect + frame->GetOffsetTo(boundingFrame);
+    } else {
+      result = nsLayoutUtils::GetAllInFlowRectsUnion(frame, boundingFrame);
+      if (result.IsEmpty()) {
+        
+        
+        
+        
+        
+        
+        result = frame->InkOverflowRectRelativeToSelf();
+        result.MoveBy(frame->GetOffsetTo(boundingFrame));
+      }
     }
 
     if (boundingFrame->GetRect().IsEmpty() ||
@@ -656,7 +684,10 @@ nsRect LocalAccessible::ParentRelativeBounds() {
       
       
       nsRect boundingUnion =
-          nsLayoutUtils::GetAllInFlowRectsUnion(boundingFrame, boundingFrame);
+          GetSVGRectRelativeToSelf(boundingFrame).valueOrFrom([&] {
+            return nsLayoutUtils::GetAllInFlowRectsUnion(boundingFrame,
+                                                         boundingFrame);
+          });
       if (!boundingUnion.IsEmpty()) {
         
         
@@ -4130,6 +4161,23 @@ already_AddRefed<AccAttributes> LocalAccessible::BundleFieldsForCache(
       gfx::Matrix4x4 mtx = nsDisplayTransform::GetResultingTransformMatrix(
           frame, nsPoint(0, 0), AppUnitsPerCSSPixel(),
           nsDisplayTransform::INCLUDE_PERSPECTIVE);
+      if (Maybe<nsRect> svgRect = GetSVGRectRelativeToSelf(frame)) {
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        const CSSPoint origin = CSSPoint::FromAppUnits(svgRect->TopLeft());
+        if (origin != CSSPoint()) {
+          mtx.PreTranslate(origin.x, origin.y, 0);
+          mtx.PostTranslate(-origin.x, -origin.y, 0);
+        }
+      }
       
       
       
