@@ -743,40 +743,109 @@ TEST(Jemalloc, LeadingGuard)
   RESTORE_GDB_SLEEP_LOCAL();
 }
 
+static void CheckStats(jemalloc_stats_lite_t& baseline,
+                       jemalloc_stats_lite_t& stats, size_t num_ops,
+                       ptrdiff_t bytes_diff) {
+  EXPECT_EQ(baseline.allocated_bytes + bytes_diff, stats.allocated_bytes);
+  EXPECT_EQ(baseline.num_operations + num_ops, stats.num_operations);
+}
+
 TEST(Jemalloc, DisposeArena)
 {
   jemalloc_stats_t stats;
   jemalloc_stats(&stats);
 
+  size_t data[] = {42, stats.page_size * 2, stats.chunksize * 2};
+
   
   SAVE_GDB_SLEEP_LOCAL();
 
+  for (size_t d : data) {
+    SCOPED_TRACE(testing::Message() << "size = " << d);
+
+    arena_id_t arena = moz_create_arena();
+    void* ptr = moz_arena_malloc(arena, d);
+
+    
+    moz_dispose_arena(arena);
+
+    
+    jemalloc_stats(&stats);
+
+    
+    
+    jemalloc_ptr_info_t info;
+    jemalloc_ptr_info(ptr, &info);
+    ASSERT_TRUE(InfoEq(info, TagLiveAlloc, ptr, malloc_good_size(d), arena));
+
+    jemalloc_stats_lite_t stats_lite1;
+    jemalloc_stats_lite(&stats_lite1);
+
+    free(ptr);
+
+    
+    jemalloc_stats_lite_t stats_lite2;
+    jemalloc_stats_lite(&stats_lite2);
+    CheckStats(stats_lite1, stats_lite2, 1, -1 * malloc_good_size(d));
+
+    
+    jemalloc_stats_t stats2;
+    jemalloc_stats(&stats2);
+    EXPECT_EQ(stats.narenas, stats2.narenas + 1);
+
+#ifdef MOZ_DEBUG  
+    
+    ASSERT_DEATH_WRAP(moz_arena_malloc(arena, 42), "");
+#endif
+  }
+
+  
+  
+  size_t size = 42;
   arena_id_t arena = moz_create_arena();
-  void* ptr = moz_arena_malloc(arena, 42);
+  void* ptr = moz_arena_malloc(arena, size);
+
   
-  ASSERT_DEATH_WRAP(moz_dispose_arena(arena), "");
-  moz_arena_free(arena, ptr);
   moz_dispose_arena(arena);
 
-  arena = moz_create_arena();
-  ptr = moz_arena_malloc(arena, stats.page_size * 2);
   
-  ASSERT_DEATH_WRAP(moz_dispose_arena(arena), "");
-  moz_arena_free(arena, ptr);
-  moz_dispose_arena(arena);
-
-  arena = moz_create_arena();
-  ptr = moz_arena_malloc(arena, stats.chunksize * 2);
+  jemalloc_stats(&stats);
 
   
   
+  jemalloc_ptr_info_t info;
+  jemalloc_ptr_info(ptr, &info);
+  ASSERT_TRUE(InfoEq(info, TagLiveAlloc, ptr, malloc_good_size(size), arena));
+
+#ifdef MOZ_DEBUG  
   
-  moz_dispose_arena(arena);
-  ptr = realloc(ptr, stats.chunksize * 3);
+  ASSERT_DEATH_WRAP(moz_arena_realloc(arena, ptr, size * 3), "");
+#endif
+
+  size_t realloc_sizes[] = {size * 2, size + stats.page_size * 2,
+                            size + stats.chunksize * 2};
+
+  for (size_t new_size : realloc_sizes) {
+    jemalloc_stats_lite_t stats_lite1;
+    jemalloc_stats_lite_t stats_lite2;
+
+    jemalloc_stats_lite(&stats_lite1);
+    
+    ASSERT_TRUE(ptr = realloc(ptr, new_size));
+    jemalloc_stats_lite(&stats_lite2);
+
+    jemalloc_ptr_info(ptr, &info);
+    ASSERT_TRUE(
+        InfoEq(info, TagLiveAlloc, ptr, malloc_good_size(new_size), arena));
+
+    
+    CheckStats(stats_lite1, stats_lite2, 2,
+               malloc_good_size(new_size) - malloc_good_size(size));
+
+    size = new_size;
+  }
+
   free(ptr);
-
-  
-  ASSERT_DEATH_WRAP(moz_arena_malloc(arena, 42), "");
 
   RESTORE_GDB_SLEEP_LOCAL();
 }
@@ -1041,27 +1110,6 @@ static void CheckPtr(void* ptr, size_t size) {
   EXPECT_EQ(info.size, malloc_good_size(size));
 }
 
-static void CheckStats(const char* operation, unsigned iteration,
-                       jemalloc_stats_lite_t& baseline,
-                       jemalloc_stats_lite_t& stats, size_t num_ops,
-                       ptrdiff_t bytes_diff) {
-  if ((baseline.allocated_bytes + bytes_diff != stats.allocated_bytes
-
-       || baseline.num_operations + num_ops != stats.num_operations)) {
-    
-    
-    
-    
-    
-    
-    fprintf(stderr, "Check stats failed after iteration %u operation %s\n",
-            iteration, operation);
-
-    EXPECT_EQ(baseline.allocated_bytes + bytes_diff, stats.allocated_bytes);
-    EXPECT_EQ(baseline.num_operations + num_ops, stats.num_operations);
-  }
-}
-
 struct DisposeWhilePurgingClosure {
   arena_id_t mArena;
   void** mPins;
@@ -1180,7 +1228,6 @@ TEST(Jemalloc, StatsLite)
 
   arena_id_t my_arena = moz_create_arena();
 
-  unsigned i = 0;
   for (auto data : TestData) {
     
     jemalloc_stats_lite_t baseline;
@@ -1192,8 +1239,7 @@ TEST(Jemalloc, StatsLite)
 
     jemalloc_stats_lite_t stats1;
     jemalloc_stats_lite(&stats1);
-    CheckStats("malloc()", i, baseline, stats1, 1,
-               malloc_good_size(data.initial));
+    CheckStats(baseline, stats1, 1, malloc_good_size(data.initial));
 
     
     ptr = moz_arena_realloc(my_arena, ptr, data.next);
@@ -1201,7 +1247,7 @@ TEST(Jemalloc, StatsLite)
 
     jemalloc_stats_lite_t stats2;
     jemalloc_stats_lite(&stats2);
-    CheckStats("realloc() 1", i, stats1, stats2, data.next_ops,
+    CheckStats(stats1, stats2, data.next_ops,
                malloc_good_size(data.next) - malloc_good_size(data.initial));
 
     
@@ -1210,15 +1256,13 @@ TEST(Jemalloc, StatsLite)
 
     jemalloc_stats_lite_t stats3;
     jemalloc_stats_lite(&stats3);
-    CheckStats("realloc() 2", i, stats2, stats3, data.last_ops,
+    CheckStats(stats2, stats3, data.last_ops,
                malloc_good_size(data.last) - malloc_good_size(data.next));
 
     moz_arena_free(my_arena, ptr);
     jemalloc_stats_lite_t stats4;
     jemalloc_stats_lite(&stats4);
-    CheckStats("free()", i, stats3, stats4, 1, -malloc_good_size(data.last));
-
-    i++;
+    CheckStats(stats3, stats4, 1, -malloc_good_size(data.last));
   }
 
   moz_dispose_arena(my_arena);

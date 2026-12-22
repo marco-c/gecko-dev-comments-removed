@@ -325,30 +325,44 @@ class ArenaCollection {
 
   
   
+  
+  
   void RemoveArena(RefPtr<arena_t>& aArena) MOZ_EXCLUDES(mLock) {
-    
-    RemoveFromOutstandingPurges(aArena);
+    MutexAutoLock lock(mLock);
 
-    {
-      MutexAutoLock lock(mLock);
-
-      MOZ_RELEASE_ASSERT(mPrivateArenas.Search(aArena->mId),
-                         "Arena not in tree");
-      mPrivateArenas.Remove(aArena);
-      mNumOperationsRemovedArenas += aArena->Operations();
-    }
+    MOZ_RELEASE_ASSERT(mPrivateArenas.Search(aArena->mId), "Arena not in tree");
+    mPrivateArenas.Remove(aArena);
     {
       MutexAutoLock lock(aArena->mLock);
       aArena->mIsDying = true;
+      if (!aArena->IsEmpty()) {
+        
+        
+        aArena.get()->AddRef();
+      }
+      mDyingArenas.Insert(aArena);
     }
   }
 
+  
+  
+  void RemoveArenaPhase2(arena_t* aArena) MOZ_EXCLUDES(mLock) {
+    MutexAutoLock lock(mLock);
+
+    mNumOperationsRemovedArenas += aArena->Operations();
+    mDyingArenas.Remove(aArena);
+  }
+
   void SetDefaultMaxDirtyPageModifier(int32_t aModifier) {
+    
+    
+    ArenaRefVector arenas;
     {
       MutexAutoLock lock(mLock);
       bool decreased = aModifier < mDefaultMaxDirtyPageModifier;
       mDefaultMaxDirtyPageModifier = aModifier;
-      for (RefPtr<arena_t>& arena : iter()) {
+      arenas = iter();
+      for (RefPtr<arena_t>& arena : arenas) {
         
         
         if (!arena->IsMainThreadOnly() || IsOnMainThreadWeak()) {
@@ -368,12 +382,13 @@ class ArenaCollection {
 
   int32_t DefaultMaxDirtyPageModifier() { return mDefaultMaxDirtyPageModifier; }
 
-  using Tree = RedBlackTree<RefPtr<arena_t>, ArenaTreeTrait>;
+  using RefTree = RedBlackTree<RefPtr<arena_t>, ArenaTreeTrait>;
+  using Tree = RedBlackTree<arena_t, ArenaTreeTrait>;
 
   using ArenaRefVector = Vector<RefPtr<arena_t>, 8, BaseAllocPolicy>;
 
  private:
-  static bool CopyFromTree(Tree& tree, ArenaRefVector& vector) {
+  static bool CopyFromTree(RefTree& tree, ArenaRefVector& vector) {
     for (RefPtr<arena_t> arena : tree.iter()) {
       
       if (!vector.append(std::move(arena))) {
@@ -385,6 +400,18 @@ class ArenaCollection {
   }
 
  public:
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   ArenaRefVector iter() MOZ_REQUIRES(mLock) {
     
     
@@ -398,6 +425,22 @@ class ArenaCollection {
     }
     if (!CopyFromTree(mPrivateArenas, vector)) {
       return vector;
+    }
+
+    for (arena_t* weak_arena : mDyingArenas.iter()) {
+      
+      
+      
+      
+      
+      
+      
+      RefPtr<arena_t> safe_arena = weak_arena->WeakPtrToRefPtr();
+      if (safe_arena) {
+        if (!vector.append(safe_arena.forget())) {
+          return vector;
+        }
+      }
     }
 
     return vector;
@@ -455,6 +498,10 @@ class ArenaCollection {
 
     
     
+    
+    
+    
+    ArenaRefVector arenas;
     {
       MutexAutoLock lock(mLock);
       if (mIsDeferredPurgeEnabled == aEnable) {
@@ -463,7 +510,9 @@ class ArenaCollection {
       }
 
       mIsDeferredPurgeEnabled = aEnable;
-      for (RefPtr<arena_t>& arena : iter()) {
+      arenas = iter();
+
+      for (RefPtr<arena_t>& arena : arenas) {
         MaybeMutexAutoLock lock(arena->mLock);
         arena->mIsDeferredPurgeEnabled = aEnable;
       }
@@ -525,13 +574,27 @@ class ArenaCollection {
   RefPtr<arena_t> mDefaultArena;
 
   
-  Tree mArenas MOZ_GUARDED_BY(mLock);
-  Tree mPrivateArenas MOZ_GUARDED_BY(mLock);
+  RefTree mArenas MOZ_GUARDED_BY(mLock);
+  RefTree mPrivateArenas MOZ_GUARDED_BY(mLock);
 
   
   
   arena_id_t mArenaIdKey = 0;
   int8_t mArenaIdRotation = 0;
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  Tree mDyingArenas MOZ_GUARDED_BY(mLock);
 
   
   
@@ -2826,6 +2889,7 @@ static inline void arena_dalloc(void* aPtr, size_t aOffset, arena_t* aArena) {
 
   purge_action_t purge_action;
   arena_chunk_t* chunk_to_dealloc;
+  bool is_dying_and_empty;
   {
     MOZ_DIAGNOSTIC_ASSERT(arena->mLock.SafeOnThisThread());
     MaybeMutexAutoLock lock(arena->mLock);
@@ -2847,6 +2911,7 @@ static inline void arena_dalloc(void* aPtr, size_t aOffset, arena_t* aArena) {
     
     chunk_to_dealloc = arena->GetExcessSpareChunk();
     purge_action = arena->ShouldStartPurge();
+    is_dying_and_empty = arena->mIsDying && arena->IsEmpty();
 
   }  
 
@@ -2855,6 +2920,12 @@ static inline void arena_dalloc(void* aPtr, size_t aOffset, arena_t* aArena) {
                         kChunkSize);
   }
   arena->MayDoOrQueuePurge(purge_action, "arena_dalloc");
+
+  if (is_dying_and_empty) {
+    
+    
+    arena->Release();
+  }
 }
 
 static inline void idalloc(void* ptr, arena_t* aArena) {
@@ -3166,10 +3237,13 @@ arena_t::~arena_t() {
   size_t i;
   MaybeMutexAutoLock lock(mLock);
 
+  MOZ_RELEASE_ASSERT(IsEmpty(), "Arena is not empty");
+  MOZ_RELEASE_ASSERT(mIsDying, "Arena is not dying");
+
+  gArenas.RemoveArenaPhase2(this);
+
   MOZ_RELEASE_ASSERT(!mLink.Left() && !mLink.Right(),
                      "Arena is still registered");
-  MOZ_RELEASE_ASSERT(!mStats.allocated_small && !mStats.allocated_large,
-                     "Arena is not empty");
   while (!mSpares.isEmpty()) {
     MOZ_ASSERT(mNumSpares != 0);
     arena_chunk_t* spare = mSpares.popFront();
@@ -3986,13 +4060,18 @@ inline void MozJemalloc::jemalloc_stats_internal(
   non_arena_mapped += base_stats.mMapped;
   aStats->bookkeeping += base_stats.mCommitted;
 
-  gArenas.mLock.Lock();
+  ArenaCollection::ArenaRefVector arenas;
+  {
+    MutexAutoLock lock(gArenas.mLock);
+
+    
+    MOZ_ASSERT(gArenas.IsOnMainThreadWeak());
+
+    arenas = gArenas.iter();
+  }
 
   
-  MOZ_ASSERT(gArenas.IsOnMainThreadWeak());
-
-  
-  for (auto arena : gArenas.iter()) {
+  for (RefPtr<arena_t>& arena : arenas) {
     
     
     MOZ_ASSERT(arena->mLock.SafeOnThisThread());
@@ -4074,7 +4153,6 @@ inline void MozJemalloc::jemalloc_stats_internal(
     aStats->bookkeeping += arena_headers;
     aStats->narenas++;
   }
-  gArenas.mLock.Unlock();
 
   
   chunk_header_size =
@@ -4113,18 +4191,21 @@ inline void MozJemalloc::jemalloc_stats_lite(jemalloc_stats_lite_t* aStats) {
     MOZ_ASSERT(huge_mapped >= huge_allocated);
   }
 
+  ArenaCollection::ArenaRefVector arenas;
   {
     MutexAutoLock lock(gArenas.mLock);
-    for (auto arena : gArenas.iter()) {
-      
-      aStats->allocated_bytes += arena->AllocatedBytes();
-      aStats->num_operations += arena->Operations();
-    }
+    arenas = gArenas.iter();
     aStats->num_operations += gArenas.OperationsRemovedArenas();
   }
 
   
   
+
+  for (auto arena : arenas) {
+    
+    aStats->allocated_bytes += arena->AllocatedBytes();
+    aStats->num_operations += arena->Operations();
+  }
 }
 
 inline size_t MozJemalloc::jemalloc_stats_num_bins() {
@@ -4189,9 +4270,15 @@ void arena_t::HardPurge() {
 
 inline void MozJemalloc::jemalloc_purge_freed_pages() {
   if (malloc_initialized) {
-    MutexAutoLock lock(gArenas.mLock);
-    MOZ_ASSERT(gArenas.IsOnMainThreadWeak());
-    for (auto arena : gArenas.iter()) {
+    ArenaCollection::ArenaRefVector arenas;
+
+    {
+      MutexAutoLock lock(gArenas.mLock);
+      MOZ_ASSERT(gArenas.IsOnMainThreadWeak());
+      arenas = gArenas.iter();
+    }
+
+    for (auto arena : arenas) {
       arena->HardPurge();
     }
   }
@@ -4236,11 +4323,20 @@ inline arena_t* ArenaCollection::GetArenaInternal(arena_id_t aArenaId) {
 #ifdef MOZ_DEBUG
   
   
-  MutexAutoLock lock(mLock);
-  if (result->mIsPrivate) {
-    MOZ_ASSERT(mPrivateArenas.Search(aArenaId));
-  } else {
-    MOZ_ASSERT(mArenas.Search(aArenaId));
+  {
+    MutexAutoLock lock(mLock);
+    if (result->mIsPrivate) {
+      MOZ_ASSERT(mPrivateArenas.Search(aArenaId));
+    } else {
+      MOZ_ASSERT(mArenas.Search(aArenaId));
+    }
+  }
+  {
+    
+    
+    
+    MutexAutoLock lock(result->mLock);
+    MOZ_RELEASE_ASSERT(!result->mIsDying);
   }
 #endif
 
@@ -4319,8 +4415,13 @@ inline void MozJemalloc::jemalloc_reset_small_alloc_randomization(
     opt_randomize_small = aRandomizeSmall;
   }
 
-  MutexAutoLock lock(gArenas.mLock);
-  for (RefPtr<arena_t>& arena : gArenas.iter()) {
+  ArenaCollection::ArenaRefVector arenas;
+  {
+    MutexAutoLock lock(gArenas.mLock);
+    arenas = gArenas.iter();
+  }
+
+  for (RefPtr<arena_t>& arena : arenas) {
     
     
     if (!arena->IsMainThreadOnly() || gArenas.IsOnMainThreadWeak()) {
@@ -4437,14 +4538,30 @@ may_purge_now_result_t ArenaCollection::MayPurgeSteps(
 }
 
 void ArenaCollection::MayPurgeAll(PurgeCondition aCond, const char* aCaller) {
-  MutexAutoLock lock(mLock);
-  for (RefPtr<arena_t>& arena : iter()) {
-    
-    
-    if (!arena->IsMainThreadOnly() || IsOnMainThreadWeak()) {
-      RemoveFromOutstandingPurges(arena);
-      arena->PurgeLoop(aCond, aCaller);
+  ArenaRefVector vector;
+  {
+    MutexAutoLock lock(mLock);
+    for (RefPtr<arena_t>& arena : iter()) {
+      
+      
+      
+      
+      
+      
+      if (!arena->IsMainThreadOnly() || IsOnMainThreadWeak()) {
+        
+        
+        if (!vector.append(arena)) {
+          
+          break;
+        }
+      }
     }
+  }
+
+  for (RefPtr<arena_t>& arena : vector) {
+    RemoveFromOutstandingPurges(arena);
+    arena->PurgeLoop(aCond, aCaller);
   }
 }
 
@@ -4478,6 +4595,20 @@ static pthread_t gForkingThread;
 static pid_t gForkingProcess;
 #  endif
 
+struct DeleteArenaRefVector {
+  void operator()(ArenaCollection::ArenaRefVector* vector) const {
+    vector->~Vector();
+    sBaseAlloc.free(vector);
+  }
+};
+
+
+
+
+constinit static UniquePtr<ArenaCollection::ArenaRefVector,
+                           DeleteArenaRefVector>
+    gForkingArenas;
+
 FORK_HOOK
 void _malloc_prefork(void) MOZ_NO_THREAD_SAFETY_ANALYSIS {
   
@@ -4487,7 +4618,17 @@ void _malloc_prefork(void) MOZ_NO_THREAD_SAFETY_ANALYSIS {
   gForkingProcess = getpid();
 #  endif
 
-  for (auto arena : gArenas.iter()) {
+  
+  
+  
+  
+  MOZ_ASSERT(!gForkingArenas);
+  gForkingArenas.reset(
+      new (sBaseAlloc.alloc(sizeof(ArenaCollection::ArenaRefVector)))
+          ArenaCollection::ArenaRefVector());
+  *gForkingArenas = gArenas.iter();
+
+  for (RefPtr<arena_t>& arena : *gForkingArenas) {
     if (arena->mLock.LockIsEnabled()) {
       arena->mLock.Lock();
     }
@@ -4509,11 +4650,13 @@ void _malloc_postfork_parent(void) MOZ_NO_THREAD_SAFETY_ANALYSIS {
 
   gArenas.mPurgeListLock.Unlock();
 
-  for (auto arena : gArenas.iter()) {
+  for (auto arena : *gForkingArenas) {
     if (arena->mLock.LockIsEnabled()) {
       arena->mLock.Unlock();
     }
   }
+
+  gForkingArenas.reset();
 
   gArenas.mLock.Unlock();
 }
@@ -4531,10 +4674,12 @@ void _malloc_postfork_child(void) {
   gArenas.mPurgeListLock.Init();
 
   MOZ_PUSH_IGNORE_THREAD_SAFETY
-  for (auto arena : gArenas.iter()) {
+  for (RefPtr<arena_t>& arena : *gForkingArenas) {
     arena->mLock.Reinit(gForkingThread);
   }
   MOZ_POP_THREAD_SAFETY
+
+  gForkingArenas.reset();
 
   gArenas.mLock.Init();
 }

@@ -277,6 +277,8 @@ struct arena_t : public BaseAllocClass, public MallocRefCounted<arena_t> {
     return mStats.allocated_small + mStats.allocated_large;
   }
 
+  bool IsEmpty() const { return AllocatedBytes() == 0; }
+
   
   uint64_t Operations() const MOZ_NO_THREAD_SAFETY_ANALYSIS {
     return mStats.operations;

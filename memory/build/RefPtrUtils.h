@@ -33,6 +33,40 @@ class MallocRefCounted {
       delete static_cast<const T*>(this);
     }
   }
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  already_AddRefed<T> WeakPtrToRefPtr() {
+    uint32_t count;
+    do {
+      count = mRefCount;
+      if (count == 0) {
+        return nullptr;
+      }
+    } while (!mRefCount.compareExchange(count, count + 1));
+    return already_AddRefed<T>(reinterpret_cast<T*>(this));
+  }
 };
 
 #endif 
