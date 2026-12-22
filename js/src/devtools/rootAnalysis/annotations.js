@@ -439,7 +439,7 @@ function isRootedGCPointerTypeName(name)
 function isUnsafeStorage(typeName)
 {
     typeName = stripUCSAndNamespace(typeName);
-    return typeName.startsWith('UniquePtr<');
+    return typeName.startsWith('UniquePtr<') || typeName.startsWith('std::unique_ptr<');
 }
 
 

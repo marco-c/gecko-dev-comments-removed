@@ -2,6 +2,7 @@
 
 
 
+#include <memory>
 #include <utility>
 
 #define ANNOTATE(property) __attribute__((annotate(property)))
@@ -271,6 +272,7 @@ class UniquePtr {
 }  
 
 extern void consume(mozilla::UniquePtr<Cell> uptr);
+extern void consume_std(std::unique_ptr<CellContainer> uptr);
 
 void safevals() {
   Cell cell;
@@ -378,6 +380,56 @@ void safevals() {
     GC();
     use(unsafe13.get());
     JS_HAZ_VARIABLE_IS_GC_SAFE(unsafe13);
+  }
+
+  
+  {
+    std::unique_ptr<CellContainer> unsafe_std1(new CellContainer());
+    unsafe_std1->cell = &cell;
+    GC();
+    use(unsafe_std1->cell);
+  }
+
+  
+  
+  {
+    std::unique_ptr<CellContainer> safe_std2(new CellContainer());
+    safe_std2->cell = &cell;
+    safe_std2.reset();
+    GC();
+  }
+
+  
+  
+  
+  {
+    std::unique_ptr<CellContainer> safe_std3;
+    GC();
+  }
+
+  
+  {
+    std::unique_ptr<CellContainer> safe_std4(new CellContainer());
+    safe_std4->cell = &cell;
+    consume_std(std::move(safe_std4));
+    GC();
+  }
+
+  
+  
+  {
+    std::unique_ptr<CellContainer> unsafe_std5(new CellContainer());
+    unsafe_std5->cell = &cell;
+    GC();
+    consume_std(std::move(unsafe_std5));
+  }
+
+  
+  {
+    std::unique_ptr<CellContainer> safe_std6(new CellContainer());
+    safe_std6->cell = &cell;
+    JS_HAZ_VARIABLE_IS_GC_SAFE(safe_std6);
+    GC();
   }
 
   
