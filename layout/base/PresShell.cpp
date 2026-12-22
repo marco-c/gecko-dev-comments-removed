@@ -4222,6 +4222,16 @@ bool PresShell::ScrollFrameIntoView(
       
       rect += oldPosition - newPosition;
 
+      
+      
+      
+      
+      
+      if (Maybe<nsRect> clipped =
+              rect.EdgeInclusiveIntersection(sf->GetScrollPortRect())) {
+        rect = *clipped;
+      }
+
       if (oldPosition != newPosition) {
         didScroll = true;
       }
