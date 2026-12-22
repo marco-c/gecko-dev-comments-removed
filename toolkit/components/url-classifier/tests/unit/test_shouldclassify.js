@@ -24,6 +24,8 @@ var trackingOrigin;
 
 
 
+
+
 const PARAM_CONTENT_POLICY_TYPE_DOCUMENT = 1 << 1;
 const PARAM_TRIGGERING_PRINCIPAL_SYSTEM = 1 << 2;
 const PARAM_CAP_BE_CONSERVATIVE = 1 << 3;
@@ -101,7 +103,7 @@ function setupChannel(params) {
     });
   } else {
     let principal = Services.scriptSecurityManager.createContentPrincipal(
-      NetUtil.newURI(trackingOrigin),
+      defaultTopWindowURI,
       {}
     );
     channel = NetUtil.newChannel({

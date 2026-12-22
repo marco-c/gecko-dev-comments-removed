@@ -1125,18 +1125,34 @@ nsresult AntiTrackingChannelClassifierUtils::CheckChannelHelper(
 }
 
 
+
+
+
+static bool ShouldAnnotateChannel(nsIChannel* aChannel) {
+  nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
+  if (loadInfo->GetIsThirdPartyContextToTopWindow()) {
+    return true;
+  }
+  ExtContentPolicyType type = loadInfo->GetExternalContentPolicyType();
+  return type == ExtContentPolicy::TYPE_DOCUMENT ||
+         type == ExtContentPolicy::TYPE_SUBDOCUMENT;
+}
+
+
 nsresult AntiTrackingChannelClassifierUtils::CheckChannelBeforeBeginConnect(
     nsIChannel* aChannel, std::function<void()>&& aCallback) {
-  if (StaticPrefs::privacy_trackingprotection_defer_annotation_enabled()) {
-    return CheckChannelHelper(aChannel, std::move(aCallback), false, true);
-  }
-  return CheckChannelHelper(aChannel, std::move(aCallback), true, true);
+  bool performAnnotations =
+      !StaticPrefs::privacy_trackingprotection_defer_annotation_enabled() &&
+      ShouldAnnotateChannel(aChannel);
+  return CheckChannelHelper(aChannel, std::move(aCallback), performAnnotations,
+                            true);
 }
 
 
 nsresult AntiTrackingChannelClassifierUtils::CheckChannelBeforeProcessResponse(
     nsIChannel* aChannel, std::function<void()>&& aCallback) {
-  if (StaticPrefs::privacy_trackingprotection_defer_annotation_enabled()) {
+  if (StaticPrefs::privacy_trackingprotection_defer_annotation_enabled() &&
+      ShouldAnnotateChannel(aChannel)) {
     return CheckChannelHelper(aChannel, std::move(aCallback), true, false);
   }
 
