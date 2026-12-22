@@ -1775,7 +1775,7 @@ function OpenBrowserWindow(options) {
 
 
 function updateEditUIVisibility() {
-  if (AppConstants.platform == "macosx") {
+  if (Services.appinfo.nativeMenubar) {
     return;
   }
 

@@ -45,6 +45,10 @@ class NativeMenu {
 
   
   
+  static void DidFirePopupShowing(dom::Element& aPopup);
+
+  
+  
   
   virtual void ShowMenuAnchored(nsIFrame* aClickedFrame,
                                 const nsMenuPopupFrame* aPopupFrame) = 0;
