@@ -139,10 +139,6 @@ class HttpConnectionUDP final : public HttpConnectionBase,
   
   bool IsConnectedAndUnusable();
 
-  
-  
-  bool IsInTunnel() const { return mIsInTunnel; }
-
  private:
   nsresult InitCommon(nsIUDPSocket* aSocket, const NetAddr& aPeerAddr,
                       nsIInterfaceRequestor* callbacks, uint32_t caps,
