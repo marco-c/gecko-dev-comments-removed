@@ -87,6 +87,10 @@ struct SurfaceFromElementResult {
   bool mHasSize;
   
   bool mCORSUsed;
+  
+
+  bool mUsedFallbackWidth = false;
+  bool mUsedFallbackHeight = false;
 
   gfxAlphaType mAlphaType;
 

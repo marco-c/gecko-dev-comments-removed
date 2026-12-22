@@ -108,6 +108,7 @@
 #include "nsIFrame.h"
 #include "nsIInterfaceRequestorUtils.h"
 #include "nsIMemoryReporter.h"
+#include "nsImageRenderer.h"
 #include "nsLayoutUtils.h"
 #include "nsMathUtils.h"
 #include "nsPIDOMWindow.h"
@@ -6102,6 +6103,49 @@ bool CanvasRenderingContext2D::MaybeAccelerateForDrawImage(
   return true;
 }
 
+
+
+
+
+static CSSIntSize ComputeConcreteObjectSizeForImage(
+    imgIContainer* aImage, const image::Resolution& aResolution,
+    const CSSIntSize& aDefaultObjectSize) {
+  CSSIntSize imageSize;
+  AspectRatio imageRatio;
+  bool gotWidth, gotHeight;
+  nsLayoutUtils::ComputeSizeForDrawing(aImage, aResolution, imageSize,
+                                       imageRatio, gotWidth, gotHeight);
+  if (gotWidth && gotHeight) {
+    return imageSize;
+  }
+
+  
+  
+  CSSSizeOrRatio intrinsicSize;
+  intrinsicSize.mRatio = imageRatio;
+  if (gotWidth) {
+    intrinsicSize.SetWidth(CSSPixel::ToAppUnits(imageSize.width));
+  }
+  if (gotHeight) {
+    intrinsicSize.SetHeight(CSSPixel::ToAppUnits(imageSize.height));
+  }
+
+  CSSIntSize concreteSize =
+      CSSPixel::FromAppUnitsRounded(nsImageRenderer::ComputeConcreteSize(
+          CSSSizeOrRatio(), intrinsicSize,
+          CSSPixel::ToAppUnits(aDefaultObjectSize)));
+  
+  
+  
+  if (gotWidth) {
+    concreteSize.width = imageSize.width;
+  }
+  if (gotHeight) {
+    concreteSize.height = imageSize.height;
+  }
+  return concreteSize;
+}
+
 void CanvasRenderingContext2D::DrawImage(const CanvasImageSource& aImage,
                                          double aSx, double aSy, double aSw,
                                          double aSh, double aDx, double aDy,
@@ -6297,6 +6341,28 @@ void CanvasRenderingContext2D::DrawImage(const CanvasImageSource& aImage,
       }
     } else {
       drawInfo = res.mDrawInfo;
+      if (drawInfo.mImgContainer &&
+          drawInfo.mImgContainer->GetType() == imgIContainer::TYPE_VECTOR &&
+          (res.mUsedFallbackWidth || res.mUsedFallbackHeight)) {
+        
+        
+        
+        
+        
+        
+        gfx::IntSize concreteSize =
+            ComputeConcreteObjectSizeForImage(
+                drawInfo.mImgContainer, drawInfo.mImgContainer->GetResolution(),
+                CSSIntSize(mWidth, mHeight))
+                .ToUnknownSize();
+        MOZ_ASSERT(
+            res.mUsedFallbackWidth || concreteSize.width == res.mSize.width,
+            "concrete width should match the image's natural width");
+        MOZ_ASSERT(
+            res.mUsedFallbackHeight || concreteSize.height == res.mSize.height,
+            "concrete height should match the image's natural height");
+        imgSize = intrinsicImgSize = concreteSize;
+      }
     }
   }
 

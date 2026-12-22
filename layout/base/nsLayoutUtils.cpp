@@ -7411,6 +7411,7 @@ SurfaceFromElementResult nsLayoutUtils::SurfaceFromElement(
       
       
       imgWidth = kFallbackIntrinsicWidthInPixels;
+      result.mUsedFallbackWidth = true;
     }
     rv = imgContainer->GetHeight(&imgHeight);
     if (NS_SUCCEEDED(rv)) {
@@ -7423,6 +7424,7 @@ SurfaceFromElementResult nsLayoutUtils::SurfaceFromElement(
       
       
       imgHeight = kFallbackIntrinsicHeightInPixels;
+      result.mUsedFallbackHeight = true;
     }
   }
   result.mIntrinsicSize = IntSize(imgWidth, imgHeight);
