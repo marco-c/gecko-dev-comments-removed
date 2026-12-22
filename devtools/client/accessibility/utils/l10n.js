@@ -4,8 +4,58 @@
 
 "use strict";
 
-const { LocalizationHelper } = require("resource://devtools/shared/l10n.js");
+let localization;
+function getLocalization() {
+  if (!localization) {
+    localization = new Localization(
+      ["devtools/client/accessibility.ftl"],
+      true
+    );
+  }
+  return localization;
+}
 
-const A11Y_STRINGS_URI = "devtools/client/locales/accessibility.properties";
+exports.L10N = {
+  
 
-exports.L10N = new LocalizationHelper(A11Y_STRINGS_URI);
+
+
+
+
+
+
+
+  getStr(id, args) {
+    return getLocalization().formatValueSync(id, args);
+  },
+
+  
+
+
+
+
+
+
+
+
+  getMessage(id) {
+    const [message] = getLocalization().formatMessagesSync([{ id }]);
+    const attributes = {};
+    for (const { name, value } of message?.attributes || []) {
+      attributes[name] = value;
+    }
+    return { value: message?.value ?? null, attributes };
+  },
+
+  
+
+
+
+
+
+
+
+  getAttributes(id) {
+    return this.getMessage(id).attributes;
+  },
+};
