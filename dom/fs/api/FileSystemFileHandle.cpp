@@ -13,6 +13,8 @@
 #include "mozilla/dom/FileSystemManager.h"
 #include "mozilla/dom/PFileSystemManager.h"
 #include "mozilla/dom/Promise.h"
+#include "nsIGlobalObject.h"
+#include "nsIPrincipal.h"
 
 namespace mozilla::dom {
 
@@ -46,23 +48,37 @@ FileSystemHandleKind FileSystemFileHandle::Kind() const {
 }
 
 already_AddRefed<Promise> FileSystemFileHandle::GetFile(ErrorResult& aError) {
+  return GetFile( false, aError);
+}
+
+already_AddRefed<Promise> FileSystemFileHandle::GetLiveFile(
+    ErrorResult& aError) {
+  
+  
+  nsIGlobalObject* global = GetParentObject();
+  nsIPrincipal* principal = global ? global->PrincipalOrNull() : nullptr;
+  if (!principal || !principal->IsSystemPrincipal()) {
+    aError.ThrowSecurityError(
+        "getLiveFile() is only available for internal use");
+    return nullptr;
+  }
+
+  return GetFile( true, aError);
+}
+
+already_AddRefed<Promise> FileSystemFileHandle::GetFile(bool aLive,
+                                                        ErrorResult& aError) {
   RefPtr<Promise> promise = Promise::Create(GetParentObject(), aError);
   if (aError.Failed()) {
     return nullptr;
   }
 
-  mRequestHandler->GetFile(mManager, mMetadata, promise, aError);
+  mRequestHandler->GetFile(mManager, mMetadata, aLive, promise, aError);
   if (aError.Failed()) {
     return nullptr;
   }
 
   return promise.forget();
-}
-
-already_AddRefed<Promise> FileSystemFileHandle::GetLiveFile(
-    ErrorResult& aError) {
-  aError.ThrowNotSupportedError("getLiveFile() is not implemented yet");
-  return nullptr;
 }
 
 already_AddRefed<Promise> FileSystemFileHandle::CreateWritable(
