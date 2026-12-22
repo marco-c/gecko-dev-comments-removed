@@ -48,8 +48,8 @@ BOOL DoesFallbackKeyExist();
 
 
 
-
 enum UpdaterArgVersion {
+  
   
   
   
@@ -280,8 +280,10 @@ static BOOL IsStatusApplying(LPCWSTR patchDirPath, BOOL& isApplying) {
 
 
 static bool IsUpdateBeingStaged(const UpdaterArgs& args) {
-  
-  return args.waitPid && wcscmp(args.waitPid.value(), L"-1") == 0;
+  WaitPidType type;
+  int64_t pid;
+  return args.waitPid && ParseWaitPidArg(args.waitPid.value(), &type, &pid) &&
+         type == WaitPidType::Stage;
 }
 
 
@@ -291,7 +293,10 @@ static bool IsUpdateBeingStaged(const UpdaterArgs& args) {
 
 
 static bool IsUpdateAReplaceRequest(const UpdaterArgs& args) {
-  return args.waitPid && wcsstr(args.waitPid.value(), L"/replace");
+  WaitPidType type;
+  int64_t pid;
+  return args.waitPid && ParseWaitPidArg(args.waitPid.value(), &type, &pid) &&
+         type == WaitPidType::Replace;
 }
 
 
@@ -302,33 +307,15 @@ static bool IsUpdateAReplaceRequest(const UpdaterArgs& args) {
 
 static BOOL GetInstallationDir(const UpdaterArgs& args,
                                WCHAR aResultDir[MAX_PATH + 1]) {
-  if (args.installDirPath) {
-    wcsncpy(aResultDir, args.installDirPath.value(), MAX_PATH);
-  } else if (args.applyToDirPath) {
-    if (args.version != UpdaterArgVersion::Version1) {
-      
-      
-      
-      
-      
-      
-      return FALSE;
-    }
-    wcsncpy(aResultDir, args.applyToDirPath.value(), MAX_PATH);
-  } else {
+  if (!args.installDirPath) {
     return FALSE;
   }
+  wcsncpy(aResultDir, args.installDirPath.value(), MAX_PATH);
 
   WCHAR* backSlash = wcsrchr(aResultDir, L'\\');
   
   if (backSlash && (backSlash[1] == L'\0')) {
     *backSlash = L'\0';
-  }
-
-  
-  if (!args.installDirPath &&
-      (IsUpdateBeingStaged(args) || IsUpdateAReplaceRequest(args))) {
-    return PathRemoveFileSpecW(aResultDir);
   }
   return TRUE;
 }
@@ -437,6 +424,27 @@ BOOL StartUpdateProcess(const UpdaterArgs& args, LPCWSTR installDir,
   putenv(const_cast<char*>("MOZ_USING_SERVICE="));
 
   return updateWasSuccessful;
+}
+
+
+
+
+
+
+
+
+
+
+
+static bool DoesArgVersionMatchUpdater(const UpdaterArgs& args,
+                                       LPWSTR updater) {
+  DWORD major, minor, patch, build;
+  if (!GetVersionNumberFromPath(updater, major, minor, patch, build)) {
+    return false;
+  }
+  bool readsVersion3 = major >= 138 || (major == 128 && minor >= 10) ||
+                       (major == 115 && minor >= 23);
+  return readsVersion3 == (args.version == UpdaterArgVersion::Version3);
 }
 
 
@@ -795,99 +803,102 @@ BOOL ExecuteServiceCommand(int argc, LPWSTR* argv) {
       return FALSE;
     }
 
+    
+    
+    WaitPidType waitPidType;
+    int64_t waitPid;
+    if (args.waitPid &&
+        !ParseWaitPidArg(args.waitPid.value(), &waitPidType, &waitPid)) {
+      LOG_WARN(("The wait-pid argument is not valid."));
+      if (!WriteStatusFailure(args.patchDirPath,
+                              SERVICE_INVALID_WAIT_PID_ERROR)) {
+        LOG_WARN(("Could not write update.status for previous failure."));
+      }
+      return FALSE;
+    }
+
     if (args.version == UpdaterArgVersion::Version1) {
-      
-      
-      if (!args.applyToDirPath || !IsValidFullPath(args.applyToDirPath.value())
-      
-      
-      
+      LOG_WARN(("The version 1 argument format is no longer supported."));
+      if (!WriteStatusFailure(args.patchDirPath,
+                              SERVICE_INVALID_ARG_VERSION_ERROR)) {
+        LOG_WARN(("Could not write update.status for previous failure."));
+      }
+      return FALSE;
+    }
+
+    
+    
+    if (!args.installDirPath || !IsValidFullPath(args.installDirPath.value())
+    
+    
+    
 #ifndef DISABLE_UPDATER_AUTHENTICODE_CHECK
-          || !IsProgramFilesPath(args.applyToDirPath.value())
+        || !IsProgramFilesPath(args.installDirPath.value())
 #endif
-      ) {
+    ) {
+      LOG_WARN(
+          ("The install directory path is not valid for this application."));
+      if (!WriteStatusFailure(args.patchDirPath,
+                              SERVICE_INVALID_INSTALL_DIR_PATH_ERROR)) {
+        LOG_WARN(("Could not write update.status for previous failure."));
+      }
+      return FALSE;
+    }
+
+    
+    
+    if (!args.applyToDirPath || !IsValidFullPath(args.applyToDirPath.value())) {
+      LOG_WARN(
+          ("The working directory path is not valid for this application."));
+      if (!WriteStatusFailure(args.patchDirPath,
+                              SERVICE_INVALID_WORKING_DIR_PATH_ERROR)) {
+        LOG_WARN(("Could not write update.status for previous failure."));
+      }
+      return FALSE;
+    }
+
+    
+    
+    if (!IsUpdateBeingStaged(args) && !IsUpdateAReplaceRequest(args)) {
+      if (_wcsnicmp(args.applyToDirPath.value(), args.installDirPath.value(),
+                    MAX_PATH) != 0) {
         LOG_WARN(
-            ("The apply-to directory path is not valid for this application."));
+            ("Installation directory and working directory must be the "
+             "same for non-staged updates. Exiting."));
         if (!WriteStatusFailure(args.patchDirPath,
-                                SERVICE_INVALID_INSTALL_DIR_PATH_ERROR)) {
+                                SERVICE_INVALID_APPLYTO_DIR_ERROR)) {
           LOG_WARN(("Could not write update.status for previous failure."));
         }
         return FALSE;
       }
     } else {
-      
-      
-      if (!args.installDirPath || !IsValidFullPath(args.installDirPath.value())
-      
-      
-      
-#ifndef DISABLE_UPDATER_AUTHENTICODE_CHECK
-          || !IsProgramFilesPath(args.installDirPath.value())
-#endif
-      ) {
+      NS_tchar workingDirParent[MAX_PATH];
+      NS_tsnprintf(workingDirParent,
+                   sizeof(workingDirParent) / sizeof(workingDirParent[0]),
+                   NS_T("%s"), args.applyToDirPath.value().get());
+      if (!PathRemoveFileSpecW(workingDirParent)) {
         LOG_WARN(
-            ("The install directory path is not valid for this application."));
-        if (!WriteStatusFailure(args.patchDirPath,
-                                SERVICE_INVALID_INSTALL_DIR_PATH_ERROR)) {
+            ("Couldn't remove file spec when attempting to verify the "
+             "working directory path. (%lu)",
+             GetLastError()));
+        if (!WriteStatusFailure(args.patchDirPath, REMOVE_FILE_SPEC_ERROR)) {
           LOG_WARN(("Could not write update.status for previous failure."));
         }
         return FALSE;
       }
 
-      
-      
-      if (!args.applyToDirPath ||
-          !IsValidFullPath(args.applyToDirPath.value())) {
+      if (_wcsnicmp(workingDirParent, args.installDirPath.value(), MAX_PATH) !=
+              0 ||
+          _wcsicmp(PathFindFileNameW(args.applyToDirPath.value()),
+                   L"updated") != 0) {
         LOG_WARN(
-            ("The working directory path is not valid for this application."));
+            ("The apply-to directory must be the updated directory in the "
+             "installation directory for staged updates! Exiting."));
         if (!WriteStatusFailure(args.patchDirPath,
-                                SERVICE_INVALID_WORKING_DIR_PATH_ERROR)) {
+                                SERVICE_INVALID_APPLYTO_DIR_STAGED_ERROR)) {
           LOG_WARN(("Could not write update.status for previous failure."));
         }
         return FALSE;
-      }
-
-      
-      
-      if (_wcsnicmp(args.applyToDirPath.value(), args.installDirPath.value(),
-                    MAX_PATH) != 0) {
-        if (!IsUpdateBeingStaged(args) && !IsUpdateAReplaceRequest(args)) {
-          LOG_WARN(
-              ("Installation directory and working directory must be the "
-               "same for non-staged updates. Exiting."));
-          if (!WriteStatusFailure(args.patchDirPath,
-                                  SERVICE_INVALID_APPLYTO_DIR_ERROR)) {
-            LOG_WARN(("Could not write update.status for previous failure."));
-          }
-          return FALSE;
-        }
-
-        NS_tchar workingDirParent[MAX_PATH];
-        NS_tsnprintf(workingDirParent,
-                     sizeof(workingDirParent) / sizeof(workingDirParent[0]),
-                     NS_T("%s"), args.applyToDirPath.value().get());
-        if (!PathRemoveFileSpecW(workingDirParent)) {
-          LOG_WARN(
-              ("Couldn't remove file spec when attempting to verify the "
-               "working directory path.  (%lu)",
-               GetLastError()));
-          if (!WriteStatusFailure(args.patchDirPath, REMOVE_FILE_SPEC_ERROR)) {
-            LOG_WARN(("Could not write update.status for previous failure."));
-          }
-          return FALSE;
-        }
-
-        if (_wcsnicmp(workingDirParent, args.installDirPath.value(),
-                      MAX_PATH) != 0) {
-          LOG_WARN(
-              ("The apply-to directory must be the same as or "
-               "the direct child of the installation directory! Exiting."));
-          if (!WriteStatusFailure(args.patchDirPath,
-                                  SERVICE_INVALID_APPLYTO_DIR_STAGED_ERROR)) {
-            LOG_WARN(("Could not write update.status for previous failure."));
-          }
-          return FALSE;
-        }
       }
     }
 
@@ -970,6 +981,18 @@ BOOL ExecuteServiceCommand(int argc, LPWSTR* argv) {
       
       
       args.updaterBin = WrapNotNull(secureUpdaterPath);
+
+      if (!DoesArgVersionMatchUpdater(args, secureUpdaterPath)) {
+        LOG_WARN(
+            ("The argument format does not match the updater version. "
+             "Exiting."));
+        if (!WriteStatusFailure(args.patchDirPath,
+                                SERVICE_INVALID_ARG_VERSION_ERROR)) {
+          LOG_WARN(("Could not write update.status for previous failure."));
+        }
+        DeleteSecureUpdater(secureUpdaterPath);
+        return FALSE;
+      }
 
       WCHAR installDirUpdaterINIPath[MAX_PATH + 1] = {L'\0'};
       WCHAR secureUpdaterINIPath[MAX_PATH + 1] = {L'\0'};

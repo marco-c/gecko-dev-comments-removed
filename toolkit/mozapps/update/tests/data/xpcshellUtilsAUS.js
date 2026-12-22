@@ -2303,6 +2303,10 @@ function readServiceLogFile() {
 
 
 
+
+
+
+
 function runUpdate(
   aExpectedStatus,
   aSwitchApp,
@@ -2311,13 +2315,15 @@ function runUpdate(
   aPatchDirPath,
   aInstallDirPath,
   aApplyToDirPath,
-  aCallbackPath
+  aCallbackPath,
+  aWaitPid
 ) {
   let isInvalidArgTest =
     !!aPatchDirPath ||
     !!aInstallDirPath ||
     !!aApplyToDirPath ||
-    !!aCallbackPath;
+    !!aCallbackPath ||
+    aWaitPid !== undefined;
 
   let svcOriginalLog;
   if (gIsServiceTest) {
@@ -2365,7 +2371,7 @@ function runUpdate(
     installDirPath,
     aSwitchApp ? stageDirPath : applyToDirPath,
     "first",
-    aSwitchApp ? pid + "/replace" : pid,
+    aWaitPid ?? (aSwitchApp ? pid + "/replace" : pid),
   ];
 
   let launchBin = gIsServiceTest && isInvalidArgTest ? callbackApp : gUpdateBin;
