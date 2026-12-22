@@ -96,7 +96,9 @@ class PictureInPictureVideoWrapper {
   }
 
   shouldHideToggle(video) {
-    return !!video.closest(".ytd-video-preview");
+    
+    
+    return !!video.closest("#inline-preview-player, .ytd-video-preview");
   }
 
   isUrlbarToggleEligible(video) {
