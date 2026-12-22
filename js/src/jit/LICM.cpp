@@ -32,7 +32,7 @@ static constexpr size_t LargestAllowedLoop = 100;
 static constexpr size_t LargestAllowedTableSwitch = 25;
 
 
-static bool LoopContainsPossibleCall(MIRGraph& graph, MBasicBlock* header,
+static bool LoopContainsProbableCall(MIRGraph& graph, MBasicBlock* header,
                                      MBasicBlock* backedge) {
   for (auto i(graph.rpoBegin(header));; ++i) {
     MOZ_ASSERT(i != graph.rpoEnd(),
@@ -43,9 +43,9 @@ static bool LoopContainsPossibleCall(MIRGraph& graph, MBasicBlock* header,
     }
 
     for (auto ins : *block) {
-      if (ins->possiblyCalls()) {
+      if (ins->probablyCalls()) {
 #ifdef JS_JITSPEW
-        JitSpew(JitSpew_LICM, "    Possible call found at %s%u", ins->opName(),
+        JitSpew(JitSpew_LICM, "    Probable call found at %s%u", ins->opName(),
                 ins->id());
 #endif
         return true;
@@ -256,7 +256,7 @@ static void VisitLoop(MIRGraph& graph, MBasicBlock* header) {
   
   
   
-  bool hasCalls = LoopContainsPossibleCall(graph, header, backedge);
+  bool hasCalls = LoopContainsProbableCall(graph, header, backedge);
 
   for (auto i(graph.rpoBegin(header));; ++i) {
     MOZ_ASSERT(i != graph.rpoEnd(),
