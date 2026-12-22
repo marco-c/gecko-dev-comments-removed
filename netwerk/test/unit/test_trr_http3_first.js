@@ -206,17 +206,29 @@ add_task(async function test_doh_http3_blackholed_after_connect() {
   }
 
   
+  
+  for (let ip of ["127.0.0.1", "::1"]) {
+    mockNetwork.blockTCPConnect(
+      mockNetwork.createScriptableNetAddr(ip, proxyPort)
+    );
+  }
   Services.prefs.setCharPref(
     "network.http.http3.alt-svc-mapping-for-testing",
     `${host};h3=:${proxyPort}`
   );
-  let chan = makeChan(`https://${host}:${proxyPort}/port?${h3Backend.port()}`);
-  let [req] = await channelOpenPromise(chan, CL_ALLOW_UNKNOWN_CL);
-  Assert.equal(req.QueryInterface(Ci.nsIHttpChannel).protocolVersion, "h3");
-  Services.prefs.setCharPref(
-    "network.http.http3.alt-svc-mapping-for-testing",
-    ""
-  );
+  try {
+    let chan = makeChan(
+      `https://${host}:${proxyPort}/port?${h3Backend.port()}`
+    );
+    let [req] = await channelOpenPromise(chan, CL_ALLOW_UNKNOWN_CL);
+    Assert.equal(req.QueryInterface(Ci.nsIHttpChannel).protocolVersion, "h3");
+  } finally {
+    mockNetwork.clearBlockedTCPConnect();
+    Services.prefs.setCharPref(
+      "network.http.http3.alt-svc-mapping-for-testing",
+      ""
+    );
+  }
 
   for (let name of names) {
     await h2Server.registerDoHAnswers(name, "A", {
