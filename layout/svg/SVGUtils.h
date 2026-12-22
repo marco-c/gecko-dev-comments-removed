@@ -62,6 +62,19 @@ namespace mozilla {
 enum class SVGHitTestFlag { Fill, Stroke };
 using SVGHitTestFlags = EnumSet<SVGHitTestFlag>;
 
+struct SVGAnimatedLengthRect {
+  SVGAnimatedLengthRect(const SVGAnimatedLength* aX,
+                        const SVGAnimatedLength* aY,
+                        const SVGAnimatedLength* aWidth,
+                        const SVGAnimatedLength* aHeight)
+      : mX(aX), mY(aY), mWidth(aWidth), mHeight(aHeight) {}
+
+  const SVGAnimatedLength* mX;
+  const SVGAnimatedLength* mY;
+  const SVGAnimatedLength* mWidth;
+  const SVGAnimatedLength* mHeight;
+};
+
 
 
 
@@ -357,11 +370,11 @@ class SVGUtils final {
 
 
   static gfxRect GetRelativeRect(uint16_t aUnits,
-                                 const SVGAnimatedLength* aXYWH,
+                                 const SVGAnimatedLengthRect& aRect,
                                  const gfxRect& aBBox, nsIFrame* aFrame);
 
   static gfxRect GetRelativeRect(uint16_t aUnits,
-                                 const SVGAnimatedLength* aXYWH,
+                                 const SVGAnimatedLengthRect& aRect,
                                  const gfxRect& aBBox,
                                  const SVGElement* aElement,
                                  const dom::UserSpaceMetrics& aMetrics);
