@@ -2044,8 +2044,16 @@ bool ScriptLoader::ProcessInlineScript(nsIScriptElement* aElement,
     
     nsAutoString source;
     aElement->GetScriptText(source);
+    nsTArray<nsString> warnings;
     auto speculationRuleSetResult = SpeculationRuleSet::Parse(
-        NS_ConvertUTF16toUTF8(source), request->BaseURL(), request->BaseURL());
+        NS_ConvertUTF16toUTF8(source), request->BaseURL(), request->BaseURL(),
+        &warnings);
+    SpeculationRuleSet::ReportWarnings(
+        mDocument,
+        SourceLocation(mDocument->GetDocumentURI(),
+                       aElement->GetScriptLineNumber(),
+                       aElement->GetScriptColumnNumber().oneOriginValue()),
+        warnings);
 
     
     

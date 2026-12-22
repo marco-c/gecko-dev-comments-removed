@@ -131,6 +131,51 @@ void SpeculationRules::Unregister(nsIScriptElement* aScriptElement) {
   ConsiderLoads();
 }
 
+void SpeculationRules::UpdateForBaseURLChange() {
+  
+  
+  
+  
+  
+  
+  
+  for (auto iter = mRuleSetsFromScript.Iter(); !iter.Done(); iter.Next()) {
+    nsIScriptElement* element = iter.Key();
+    nsAutoString source;
+    element->GetScriptText(source);
+
+    auto ruleSetResult = SpeculationRuleSet::Parse(
+        NS_ConvertUTF16toUTF8(source), mDocument->GetBaseURI(),
+        mDocument->GetBaseURI());
+
+    
+    
+    
+    
+    
+    
+    if (ruleSetResult.isErr()) {
+      iter.Remove();
+
+      if (nsCOMPtr<nsIGlobalObject> global = mDocument->GetScopeObject()) {
+        mDocument->Dispatch(NS_NewRunnableFunction(
+            "SpeculationRules::UpdateForBaseURLChange",
+            [global = std::move(global),
+             parseError = ruleSetResult.unwrapErr()]() {
+              SpeculationRuleSet::ReportParseError(global, parseError);
+            }));
+      }
+    } else {
+      iter.Data() = ruleSetResult.unwrap();
+    }
+  }
+
+  if (HasRuleSets()) {
+    
+    ConsiderLoads();
+  }
+}
+
 namespace {
 
 class ConsiderSpeculativeLoadsMicrotask final
@@ -281,10 +326,12 @@ void SpeculationRules::EnactCandidates(nsIURI* aURL, Eagerness aTriggerLevel) {
     }
 
     nsIURI* documentUri = mDocument->GetDocumentURI();
-    if (bool equals = false;
+    if (bool equalsExceptRef = false, equals = true;
         documentUri &&
-        NS_SUCCEEDED(documentUri->EqualsExceptRef(candidateUri, &equals)) &&
-        equals) {
+        NS_SUCCEEDED(
+            documentUri->EqualsExceptRef(candidateUri, &equalsExceptRef)) &&
+        equalsExceptRef &&
+        NS_SUCCEEDED(documentUri->Equals(candidateUri, &equals)) && !equals) {
       continue;
     }
 
@@ -563,8 +610,11 @@ NS_IMETHODIMP SpeculationRulesFetcher::OnStreamComplete(
   if (NS_FAILED(NS_GetFinalChannelURI(channel, getter_AddRefs(responseUri)))) {
     return NS_OK;
   }
+  nsTArray<nsString> warnings;
   auto result = SpeculationRuleSet::Parse(source, mDocument->GetDocBaseURI(),
-                                          responseUri);
+                                          responseUri, &warnings);
+  SpeculationRuleSet::ReportWarnings(
+      mDocument, SourceLocation(do_AddRef(responseUri)), warnings);
   if (result.isErr()) {
     return NS_OK;
   }
