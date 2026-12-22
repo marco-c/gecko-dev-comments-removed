@@ -2,8 +2,9 @@
 
 
 
-#include "mozilla/Maybe.h"  
-#include "mozilla/Utf8.h"  
+#include "mozilla/Maybe.h"     
+#include "mozilla/Utf8.h"      
+#include "mozilla/Utf8Iter.h"  
 
 #include <stdint.h>  
 
@@ -13,7 +14,7 @@
 #include "vm/JSAtomUtils.h"     
 #include "vm/StringType.h"      
 
-using mozilla::DecodeOneUtf8CodePoint;
+using mozilla::DecodeOneUtf8Scalar;
 using mozilla::IsAscii;
 using mozilla::IsTrailingUnit;
 using mozilla::Maybe;
@@ -170,7 +171,7 @@ bool shouldBeSingleNonLatin1(uint16_t first, uint16_t second,
   const char bytes[] = {static_cast<char>(first), static_cast<char>(second)};
   const char* iter = &bytes[1];
   Maybe<char32_t> cp =
-      DecodeOneUtf8CodePoint(Utf8Unit(bytes[0]), &iter, bytes + 2);
+      DecodeOneUtf8Scalar(Utf8Unit(bytes[0]), &iter, bytes + 2);
   CHECK(cp.isSome());
 
   char32_t v = cp.value();
@@ -188,7 +189,7 @@ bool shouldBeSingleLatin1(uint16_t first, uint16_t second,
   const char bytes[] = {static_cast<char>(first), static_cast<char>(second)};
   const char* iter = &bytes[1];
   Maybe<char32_t> cp =
-      DecodeOneUtf8CodePoint(Utf8Unit(bytes[0]), &iter, bytes + 2);
+      DecodeOneUtf8Scalar(Utf8Unit(bytes[0]), &iter, bytes + 2);
   CHECK(cp.isSome());
 
   char32_t v = cp.value();

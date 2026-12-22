@@ -16,11 +16,11 @@
 #include "mozilla/Span.h"       
 #include "mozilla/TextUtils.h"  
                                 
-#include "mozilla/Types.h"      
+#include <limits.h>             
+#include <stddef.h>             
+#include <stdint.h>             
 
-#include <limits.h>  
-#include <stddef.h>  
-#include <stdint.h>  
+#include "mozilla/Types.h"  
 
 #if MOZ_HAS_JSRUST()
 #  include <limits>  
@@ -400,217 +400,23 @@ inline bool IsTrailingUnit(Utf8Unit aUnit) {
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-template <typename Iter, typename EndIter, class OnBadLeadUnit,
-          class OnNotEnoughUnits, class OnBadTrailingUnit, class OnBadCodePoint,
-          class OnNotShortestForm>
-MOZ_ALWAYS_INLINE Maybe<char32_t> DecodeOneUtf8CodePointInline(
-    const Utf8Unit aLeadUnit, Iter* aIter, const EndIter& aEnd,
-    OnBadLeadUnit aOnBadLeadUnit, OnNotEnoughUnits aOnNotEnoughUnits,
-    OnBadTrailingUnit aOnBadTrailingUnit, OnBadCodePoint aOnBadCodePoint,
-    OnNotShortestForm aOnNotShortestForm) {
-  MOZ_ASSERT(Utf8Unit((*aIter)[-1]) == aLeadUnit);
-
-  char32_t n = aLeadUnit.toUint8();
-  MOZ_ASSERT(!IsAscii(n));
-
-  
-  
-  uint8_t remaining;
-  uint32_t min;
-  if ((n & 0b1110'0000) == 0b1100'0000) {
-    remaining = 1;
-    min = 0x80;
-    n &= 0b0001'1111;
-  } else if ((n & 0b1111'0000) == 0b1110'0000) {
-    remaining = 2;
-    min = 0x800;
-    n &= 0b0000'1111;
-  } else if ((n & 0b1111'1000) == 0b1111'0000) {
-    remaining = 3;
-    min = 0x10000;
-    n &= 0b0000'0111;
-  } else {
-    *aIter -= 1;
-    aOnBadLeadUnit();
-    return Nothing();
-  }
-
-  
-  
-  auto actual = aEnd - *aIter;
-  if (MOZ_UNLIKELY(actual < remaining)) {
-    *aIter -= 1;
-    aOnNotEnoughUnits(AssertedCast<uint8_t>(actual + 1), remaining + 1);
-    return Nothing();
-  }
-
-  for (uint8_t i = 0; i < remaining; i++) {
-    const Utf8Unit unit(*(*aIter)++);
-
-    
-    
-    if (MOZ_UNLIKELY(!IsTrailingUnit(unit))) {
-      uint8_t unitsObserved = i + 1 + 1;
-      *aIter -= unitsObserved;
-      aOnBadTrailingUnit(unitsObserved);
-      return Nothing();
+inline size_t Utf16LengthOfValidUtf8(mozilla::Span<const char> aString) {
+  MOZ_ASSERT(IsUtf8(aString));
+  size_t length = 0;
+  for (char c : aString) {
+    Utf8Unit unit(c);
+    if (IsAscii(unit)) {
+      length++;
+      continue;
     }
-
+    if (IsTrailingUnit(unit)) {
+      continue;
+    }
     
     
-    n = (n << 6) | (unit.toUint8() & 0b0011'1111);
+    length += unit.toUint8() < 0xF0 ? 1 : 2;
   }
-
-  
-  if (MOZ_UNLIKELY(n > 0x10FFFF || (0xD800 <= n && n <= 0xDFFF))) {
-    uint8_t unitsObserved = remaining + 1;
-    *aIter -= unitsObserved;
-    aOnBadCodePoint(n, unitsObserved);
-    return Nothing();
-  }
-
-  
-  if (MOZ_UNLIKELY(n < min)) {
-    uint8_t unitsObserved = remaining + 1;
-    *aIter -= unitsObserved;
-    aOnNotShortestForm(n, unitsObserved);
-    return Nothing();
-  }
-
-  return Some(n);
-}
-
-
-
-
-
-template <typename Iter, typename EndIter, class OnBadLeadUnit,
-          class OnNotEnoughUnits, class OnBadTrailingUnit, class OnBadCodePoint,
-          class OnNotShortestForm>
-inline Maybe<char32_t> DecodeOneUtf8CodePoint(
-    const Utf8Unit aLeadUnit, Iter* aIter, const EndIter& aEnd,
-    OnBadLeadUnit aOnBadLeadUnit, OnNotEnoughUnits aOnNotEnoughUnits,
-    OnBadTrailingUnit aOnBadTrailingUnit, OnBadCodePoint aOnBadCodePoint,
-    OnNotShortestForm aOnNotShortestForm) {
-  return DecodeOneUtf8CodePointInline(aLeadUnit, aIter, aEnd, aOnBadLeadUnit,
-                                      aOnNotEnoughUnits, aOnBadTrailingUnit,
-                                      aOnBadCodePoint, aOnNotShortestForm);
-}
-
-
-
-
-
-
-
-
-template <typename Iter, typename EndIter>
-MOZ_ALWAYS_INLINE Maybe<char32_t> DecodeOneUtf8CodePointInline(
-    const Utf8Unit aLeadUnit, Iter* aIter, const EndIter& aEnd) {
-  
-  
-  
-  auto onBadLeadUnit = []() {};
-
-  
-  
-  
-  
-  
-  
-  
-  
-  auto onNotEnoughUnits = [](uint8_t aUnitsAvailable, uint8_t aUnitsNeeded) {};
-
-  
-  
-  
-  
-  
-  
-  auto onBadTrailingUnit = [](uint8_t aUnitsObserved) {};
-
-  
-  
-  
-  
-  
-  auto onBadCodePoint = [](char32_t aBadCodePoint, uint8_t aUnitsObserved) {};
-
-  
-  
-  
-  
-  
-  auto onNotShortestForm = [](char32_t aBadCodePoint, uint8_t aUnitsObserved) {
-  };
-
-  return DecodeOneUtf8CodePointInline(aLeadUnit, aIter, aEnd, onBadLeadUnit,
-                                      onNotEnoughUnits, onBadTrailingUnit,
-                                      onBadCodePoint, onNotShortestForm);
-}
-
-
-
-
-
-template <typename Iter, typename EndIter>
-inline Maybe<char32_t> DecodeOneUtf8CodePoint(const Utf8Unit aLeadUnit,
-                                              Iter* aIter,
-                                              const EndIter& aEnd) {
-  return DecodeOneUtf8CodePointInline(aLeadUnit, aIter, aEnd);
-}
-
-
-
-
-
-template <typename Iter, typename EndIter>
-inline char32_t LossyDecodeOneUtf8CodePoint(const Utf8Unit aLeadUnit,
-                                            Iter* aIter, const EndIter& aEnd) {
-  return DecodeOneUtf8CodePointInline(
-             aLeadUnit, aIter, aEnd, [&] { (*aIter)++; },
-             [&](uint8_t aUnitsAvailable, uint8_t) {
-               
-               
-               
-               uint8_t n = 1;
-               while (n < aUnitsAvailable &&
-                      IsTrailingUnit(Utf8Unit((*aIter)[n]))) {
-                 ++n;
-               }
-               (*aIter) += n;
-             },
-             [&](uint8_t aUnitsObserved) { (*aIter) += aUnitsObserved - 1; },
-             [&](char32_t, uint8_t) { (*aIter)++; },
-             [&](char32_t, uint8_t) { (*aIter)++; })
-      .valueOr(0xfffdu);
+  return length;
 }
 
 }  

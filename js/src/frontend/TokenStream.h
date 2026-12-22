@@ -1110,30 +1110,8 @@ inline PeekedCodePoint<char16_t> PeekCodePoint(const char16_t* const ptr,
   return PeekedCodePoint<char16_t>(c, len);
 }
 
-inline PeekedCodePoint<mozilla::Utf8Unit> PeekCodePoint(
-    const mozilla::Utf8Unit* const ptr, const mozilla::Utf8Unit* const end) {
-  if (MOZ_UNLIKELY(ptr >= end)) {
-    return PeekedCodePoint<mozilla::Utf8Unit>::none();
-  }
-
-  const mozilla::Utf8Unit lead = ptr[0];
-  if (mozilla::IsAscii(lead)) {
-    return PeekedCodePoint<mozilla::Utf8Unit>(lead.toUint8(), 1);
-  }
-
-  const mozilla::Utf8Unit* afterLead = ptr + 1;
-  mozilla::Maybe<char32_t> codePoint =
-      mozilla::DecodeOneUtf8CodePoint(lead, &afterLead, end);
-  if (codePoint.isNothing()) {
-    return PeekedCodePoint<mozilla::Utf8Unit>::none();
-  }
-
-  auto len =
-      mozilla::AssertedCast<uint8_t>(mozilla::PointerRangeSize(ptr, afterLead));
-  MOZ_ASSERT(len <= 4);
-
-  return PeekedCodePoint<mozilla::Utf8Unit>(codePoint.value(), len);
-}
+PeekedCodePoint<mozilla::Utf8Unit> PeekCodePoint(
+    const mozilla::Utf8Unit* const ptr, const mozilla::Utf8Unit* const end);
 
 inline bool IsSingleUnitLineTerminator(mozilla::Utf8Unit unit) {
   
@@ -1756,100 +1734,12 @@ class SpecializedTokenStreamCharsBase<mozilla::Utf8Unit>
 
   using typename CharsBase::SourceUnits;
 
-  
-
-
-
-
-
-  class SourceUnitsIterator {
-    SourceUnits& sourceUnits_;
-#ifdef DEBUG
-    
-    
-    
-    mutable mozilla::Maybe<const mozilla::Utf8Unit*>
-        currentBeforePostIncrement_;
-#endif
-
-   public:
-    explicit SourceUnitsIterator(SourceUnits& sourceUnits)
-        : sourceUnits_(sourceUnits) {}
-
-    mozilla::Utf8Unit operator*() const {
-      
-      
-      
-      
-      
-      
-      
-      MOZ_ASSERT(currentBeforePostIncrement_.value() + 1 ==
-                 sourceUnits_.current());
-#ifdef DEBUG
-      currentBeforePostIncrement_.reset();
-#endif
-      return sourceUnits_.previousCodeUnit();
-    }
-
-    SourceUnitsIterator operator++(int) {
-      MOZ_ASSERT(currentBeforePostIncrement_.isNothing(),
-                 "the only valid operation on a post-incremented "
-                 "iterator is dereferencing a single time");
-
-      SourceUnitsIterator copy = *this;
-#ifdef DEBUG
-      copy.currentBeforePostIncrement_.emplace(sourceUnits_.current());
-#endif
-
-      sourceUnits_.getCodeUnit();
-      return copy;
-    }
-
-    void operator-=(size_t n) {
-      MOZ_ASSERT(currentBeforePostIncrement_.isNothing(),
-                 "the only valid operation on a post-incremented "
-                 "iterator is dereferencing a single time");
-      sourceUnits_.unskipCodeUnits(n);
-    }
-
-    mozilla::Utf8Unit operator[](ptrdiff_t index) {
-      MOZ_ASSERT(currentBeforePostIncrement_.isNothing(),
-                 "the only valid operation on a post-incremented "
-                 "iterator is dereferencing a single time");
-      MOZ_ASSERT(index == -1,
-                 "must only be called to verify the value of the "
-                 "previous code unit");
-      return sourceUnits_.previousCodeUnit();
-    }
-
-    size_t remaining() const {
-      MOZ_ASSERT(currentBeforePostIncrement_.isNothing(),
-                 "the only valid operation on a post-incremented "
-                 "iterator is dereferencing a single time");
-      return sourceUnits_.remaining();
-    }
-  };
-
-  
-  class SourceUnitsEnd {};
-
-  friend inline size_t operator-(const SourceUnitsEnd& aEnd,
-                                 const SourceUnitsIterator& aIter);
-
  protected:
   
   
 
   using CharsBase::CharsBase;
 };
-
-inline size_t operator-(const SpecializedTokenStreamCharsBase<
-                            mozilla::Utf8Unit>::SourceUnitsEnd& aEnd,
-                        const SpecializedTokenStreamCharsBase<
-                            mozilla::Utf8Unit>::SourceUnitsIterator& aIter) {
-  return aIter.remaining();
-}
 
 
 class TokenStart {
@@ -2208,9 +2098,6 @@ class TokenStreamChars<mozilla::Utf8Unit, AnyCharsAccess>
       GeneralTokenStreamChars<mozilla::Utf8Unit, AnyCharsAccess>;
   using Self = TokenStreamChars<mozilla::Utf8Unit, AnyCharsAccess>;
 
-  using typename SpecializedCharsBase::SourceUnitsEnd;
-  using typename SpecializedCharsBase::SourceUnitsIterator;
-
  protected:
   using GeneralCharsBase::anyCharsAccess;
   using GeneralCharsBase::computeLineAndColumn;
@@ -2221,104 +2108,11 @@ class TokenStreamChars<mozilla::Utf8Unit, AnyCharsAccess>
   using GeneralCharsBase::updateLineInfoForEOL;
 
  private:
-  static char toHexChar(uint8_t nibble) {
-    MOZ_ASSERT(nibble < 16);
-    return "0123456789ABCDEF"[nibble];
-  }
-
-  static void byteToString(uint8_t n, char* str) {
-    str[0] = '0';
-    str[1] = 'x';
-    str[2] = toHexChar(n >> 4);
-    str[3] = toHexChar(n & 0xF);
-  }
-
-  static void byteToTerminatedString(uint8_t n, char* str) {
-    byteToString(n, str);
-    str[4] = '\0';
-  }
-
   
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  MOZ_COLD void internalEncodingError(uint8_t relevantUnits,
-                                      unsigned errorNumber, ...);
-
-  
-  
-  
-  
-
-  
-  MOZ_COLD void badLeadUnit(mozilla::Utf8Unit lead);
-
-  
-
-
-
-
-
-  MOZ_COLD void notEnoughUnits(mozilla::Utf8Unit lead, uint8_t remaining,
-                               uint8_t required);
-
-  
-
-
-
-
-  MOZ_COLD void badTrailingUnit(uint8_t unitsObserved);
-
-  
-  
-  
-  
-  MOZ_COLD void badStructurallyValidCodePoint(char32_t codePoint,
-                                              uint8_t codePointLength,
-                                              const char* reason);
-
-  
-
-
-
-  MOZ_COLD void badCodePoint(char32_t codePoint, uint8_t codePointLength) {
-    MOZ_ASSERT(unicode::IsSurrogate(codePoint) ||
-               codePoint > unicode::NonBMPMax);
-
-    badStructurallyValidCodePoint(codePoint, codePointLength,
-                                  unicode::IsSurrogate(codePoint)
-                                      ? "it's a UTF-16 surrogate"
-                                      : "the maximum code point is U+10FFFF");
-  }
-
-  
-
-
-
-  MOZ_COLD void notShortestForm(char32_t codePoint, uint8_t codePointLength) {
-    MOZ_ASSERT(!unicode::IsSurrogate(codePoint));
-    MOZ_ASSERT(codePoint <= unicode::NonBMPMax);
-
-    badStructurallyValidCodePoint(
-        codePoint, codePointLength,
-        "it wasn't encoded in shortest possible form");
-  }
+  MOZ_COLD void notWellFormedUtf8();
 
  protected:
   using GeneralCharsBase::GeneralCharsBase;
