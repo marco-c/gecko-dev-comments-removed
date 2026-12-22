@@ -12,9 +12,11 @@
 #include "include/core/SkScalar.h"
 #include "include/core/SkTypes.h"
 #include "include/pathops/SkPathOps.h"
-#include "include/private/base/SkDebug.h"
-#include "include/private/base/SkMath.h"
-#include "src/base/SkArenaAlloc.h"
+#include "include/private/SkDebug.h"
+#include "include/private/SkMath.h"
+#include "src/core/SkArenaAlloc.h"
+#include "src/partition_alloc/raw_ptr.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 #include "src/pathops/SkOpAngle.h"
 #include "src/pathops/SkOpSpan.h"
 #include "src/pathops/SkPathOpsBounds.h"
@@ -439,10 +441,13 @@ public:
 private:
     SkOpSpan fHead;  
     SkOpSpanBase fTail;  
-    SkOpContour* fContour;
-    SkOpSegment* fNext;  
-    const SkOpSegment* fPrev;
-    SkPoint* fPts;  
+    raw_ptr<SkOpContour> fContour;
+    
+    raw_ptr<SkOpSegment> fNext;
+    raw_ptr<const SkOpSegment> fPrev;
+    
+    
+    RAW_PTR_EXCLUSION SkPoint* fPts;
     SkPathOpsBounds fBounds;  
     SkScalar fWeight;
     int fCount;  

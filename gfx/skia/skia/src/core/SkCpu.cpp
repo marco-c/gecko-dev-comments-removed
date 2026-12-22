@@ -21,8 +21,11 @@
 
 #include "src/core/SkCpu.h"
 
-#include "include/private/base/SkFeatures.h"
-#include "include/private/base/SkOnce.h"
+#include "include/core/SkSpan.h"
+#include "include/private/SkFeatures.h"
+#include "include/private/SkOnce.h"
+
+#include <array>
 
 #if defined(SK_CPU_X86)
     #if defined(_MSC_VER)
@@ -47,9 +50,15 @@ namespace {
     #if defined(_MSC_VER)
         
         
-        void cpu_vendor(uint32_t abcd[4]) { __cpuid((int*)abcd, kVendorLeaf); }
-        void cpu_features(uint32_t abcd[4]) { __cpuid((int*)abcd, kFMSFLeaf); }
-        void cpu_flags(uint32_t abcd[4]) { __cpuidex((int*)abcd, kFlagsLeaf, kFlagsSubleaf); }
+        void cpu_vendor(SkSpan<uint32_t, 4> abcd) {
+            __cpuid(reinterpret_cast<int*>(abcd.data()), kVendorLeaf);
+        }
+        void cpu_features(SkSpan<uint32_t, 4> abcd) {
+            __cpuid(reinterpret_cast<int*>(abcd.data()), kFMSFLeaf);
+        }
+        void cpu_flags(SkSpan<uint32_t, 4> abcd) {
+            __cpuidex(reinterpret_cast<int*>(abcd.data()), kFlagsLeaf, kFlagsSubleaf);
+        }
 
         uint64_t xgetbv() {
             
@@ -63,13 +72,13 @@ namespace {
         #endif
         
         
-        void cpu_vendor(uint32_t abcd[4]) {
+        void cpu_vendor(SkSpan<uint32_t, 4> abcd) {
             __cpuid(kVendorLeaf, abcd[0], abcd[1], abcd[2], abcd[3]);
         }
-        void cpu_features(uint32_t abcd[4]) {
+        void cpu_features(SkSpan<uint32_t, 4> abcd) {
             __cpuid(kFMSFLeaf, abcd[0], abcd[1], abcd[2], abcd[3]);
         }
-        void cpu_flags(uint32_t abcd[4]) {
+        void cpu_flags(SkSpan<uint32_t, 4> abcd) {
             
             
             __cpuid_count(kFlagsLeaf, kFlagsSubleaf, abcd[0], abcd[1], abcd[2], abcd[3]);
@@ -131,7 +140,7 @@ namespace {
 
     uint32_t read_cpu_features() {
         uint32_t features = 0;
-        uint32_t abcd[4] = {0,0,0,0};
+        std::array<uint32_t, 4> abcd = {};
 
         #define EAX abcd[0]
         #define EBX abcd[1]

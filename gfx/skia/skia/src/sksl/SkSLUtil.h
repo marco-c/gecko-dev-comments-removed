@@ -117,6 +117,23 @@ struct ShaderCaps {
     bool fNoPerspectiveInterpolationSupport = false;
     bool fSampleMaskSupport = false;
     bool fExternalTextureSupport = false;
+    
+
+
+
+
+    bool fSubgroupSupport = false;
+    
+
+
+
+
+
+
+
+
+
+    bool fSubgroupMaximalReconvergence = false;
 
     
     bool fInfinitySupport = false;
@@ -146,17 +163,7 @@ struct ShaderCaps {
     bool fMustGuardDivisionEvenAfterExplicitZeroCheck = false;
     
     bool fCanUseFragCoord = true;
-    
-    bool fAddAndTrueToLoopCondition = false;
-    
-
-
-
-    bool fUnfoldShortCircuitAsTernary = false;
-    bool fEmulateAbsIntFunction = false;
-    bool fRewriteDoWhileLoops = false;
     bool fRewriteSwitchStatements = false;
-    bool fRemovePowWithConstantExponent = false;
     
 
 

@@ -52,10 +52,7 @@ public:
 
     static void WriteToBuffer(const SkRRect& rr, SkWBuffer* buffer);
 
-    
-    static bool ContainsPoint(const SkRRect& rr, const SkPoint& p) {
-        return rr.getBounds().contains(p.fX, p.fY) && rr.checkCornerContainment(p.fX, p.fY);
-    }
+    static bool AreRectAndRadiiValid(const SkRect& rect, const SkVector radii[4]);
 
     
     

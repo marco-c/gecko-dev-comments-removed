@@ -10,10 +10,13 @@
 
 #include "include/gpu/graphite/Context.h"
 #include "include/ports/SkCFObject.h"
-#include "include/private/base/SkAPI.h"
+#include "include/private/SkAPI.h"
 
 #import <CoreFoundation/CoreFoundation.h>
 #include <memory>
+
+class SkContext;
+struct SkContextOptions;
 
 namespace skgpu::graphite {
 
@@ -30,5 +33,14 @@ SK_API std::unique_ptr<Context> MakeMetal(const MtlBackendContext&, const Contex
 } 
 
 } 
+
+namespace SkContexts {
+
+
+std::unique_ptr<SkContext> MakeGraphite(const skgpu::graphite::MtlBackendContext& mtlContext,
+                                        const SkContextOptions& contextOptions,
+                                        const skgpu::graphite::ContextOptions& graphiteOptions);
+
+}  
 
 #endif 

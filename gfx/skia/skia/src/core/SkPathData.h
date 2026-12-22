@@ -120,7 +120,7 @@ public:
     uint8_t segmentMask() const { return fSegmentMask; }
 
     
-    uint32_t uniqueID() const { return fUniqueID; }
+    uint64_t uniqueID() const { return fUniqueID; }
 
     SkPathRaw raw(SkPathFillType, SkResolveConvexity) const;
 
@@ -191,7 +191,7 @@ private:
     SkSpan<SkPathVerb> fVerbs;
     SkRect             fBounds;
 
-    uint32_t           fUniqueID;   
+    uint64_t           fUniqueID;   
 
     
 

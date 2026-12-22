@@ -9,12 +9,13 @@
 #define SkImageChromium_DEFINED
 
 #include "include/core/SkRefCnt.h"
-#include "include/private/base/SkAPI.h"
+#include "include/core/SkSpan.h"
+#include "include/private/SkAPI.h"
 
 class GrBackendFormat;
 class GrContextThreadSafeProxy;
-class GrPromiseImageTexture;
 class GrDirectContext;
+class GrPromiseImageTexture;
 class GrYUVABackendTextureInfo;
 class SkColorSpace;
 class SkImage;
@@ -88,6 +89,23 @@ SK_API sk_sp<SkImage> PromiseTextureFrom(sk_sp<GrContextThreadSafeProxy> gpuCont
 
 
 
+
+
+
+
+
+
+
+
+
+
+SK_API sk_sp<SkImage> PromiseTextureFromYUVA(
+        sk_sp<GrContextThreadSafeProxy> gpuContextProxy,
+        const GrYUVABackendTextureInfo& backendTextureInfo,
+        sk_sp<SkColorSpace> imageColorSpace,
+        PromiseImageTextureFulfillProc textureFulfillProc,
+        PromiseImageTextureReleaseProc textureReleaseProc,
+        SkSpan<const PromiseImageTextureContext> textureContexts);
 
 
 

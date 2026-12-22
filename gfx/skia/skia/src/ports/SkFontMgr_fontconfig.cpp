@@ -5,6 +5,7 @@
 
 
 #include "include/ports/SkFontMgr_fontconfig.h"
+#include "src/ports/SkFontMgr_fontconfig_priv.h"
 
 #include "include/core/SkDataTable.h"
 #include "include/core/SkFontArguments.h"
@@ -18,27 +19,29 @@
 #include "include/core/SkString.h"
 #include "include/core/SkTypeface.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkDebug.h"
-#include "include/private/base/SkMutex.h"
-#include "include/private/base/SkTArray.h"
-#include "include/private/base/SkTDArray.h"
-#include "include/private/base/SkTemplates.h"
-#include "include/private/base/SkThreadAnnotations.h"
-#include "src/base/SkTSort.h"
+#include "include/private/SkDebug.h"
+#include "include/private/SkMutex.h"
+#include "include/private/SkTArray.h"
+#include "include/private/SkTDArray.h"
+#include "include/private/SkTemplates.h"
+#include "include/private/SkThreadAnnotations.h"
 #include "src/core/SkAdvancedTypefaceMetrics.h"
 #include "src/core/SkFontDescriptor.h"
+#include "src/core/SkLRUCache.h"
 #include "src/core/SkOSFile.h"
 #include "src/core/SkScalerContext.h"
+#include "src/core/SkTHash.h"
+#include "src/core/SkTSort.h"
 #include "src/core/SkTypefaceCache.h"
+#include "src/partition_alloc/raw_ptr.h"
 #include "src/ports/SkTypeface_proxy.h"
 
-#include <fontconfig/fontconfig.h>
-
-#include <string.h>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <fontconfig/fontconfig.h>
 #include <memory>
+#include <string.h>
 #include <utility>
 
 class SkData;
@@ -165,108 +168,28 @@ static const FcMatrix* get_matrix(FcPattern* pattern, const char object[]) {
     return matrix;
 }
 
-enum SkWeakReturn {
-    kIsWeak_WeakReturn,
-    kIsStrong_WeakReturn,
-    kNoId_WeakReturn
-};
 
 
 
 
-
-
-
-
-
-
-static SkWeakReturn is_weak(FcPattern* pattern, const char object[], int id) {
+void SkFontMgr_fontconfig_priv::remove_weak(FcPattern* pattern, const char object[]) {
     FCLocker::AssertHeld();
-
-    FcResult result;
-
-    
-    
-    SkAutoFcObjectSet requestedObjectOnly(FcObjectSetBuild(object, nullptr));
-    SkAutoFcPattern minimal(FcPatternFilter(pattern, requestedObjectOnly));
-    FcBool hasId = true;
-    for (int i = 0; hasId && i < id; ++i) {
-        hasId = FcPatternRemove(minimal, object, 0);
-    }
-    if (!hasId) {
-        return kNoId_WeakReturn;
-    }
-    FcValue value;
-    result = FcPatternGet(minimal, object, 0, &value);
-    if (result != FcResultMatch) {
-        return kNoId_WeakReturn;
-    }
-    while (hasId) {
-        hasId = FcPatternRemove(minimal, object, 1);
-    }
-
-    
-    
-    
-    SkAutoFcFontSet fontSet;
-
-    SkAutoFcLangSet strongLangSet;
-    FcLangSetAdd(strongLangSet, (const FcChar8*)"nomatchlang");
-    SkAutoFcPattern strong(FcPatternDuplicate(minimal));
-    FcPatternAddLangSet(strong, FC_LANG, strongLangSet);
-
-    SkAutoFcLangSet weakLangSet;
-    FcLangSetAdd(weakLangSet, (const FcChar8*)"matchlang");
-    SkAutoFcPattern weak;
-    FcPatternAddString(weak, object, (const FcChar8*)"nomatchstring");
-    FcPatternAddLangSet(weak, FC_LANG, weakLangSet);
-
-    FcFontSetAdd(fontSet, strong.release());
-    FcFontSetAdd(fontSet, weak.release());
-
-    
-    FcPatternAddLangSet(minimal, FC_LANG, weakLangSet);
-
-    
-    
-    
-
-    
-    
-    SkAutoFcConfig config;
-    FcFontSet* fontSets[1] = { fontSet };
-    SkAutoFcPattern match(FcFontSetMatch(config, fontSets, std::size(fontSets),
-                                         minimal, &result));
-
-    FcLangSet* matchLangSet;
-    FcPatternGetLangSet(match, FC_LANG, 0, &matchLangSet);
-    return FcLangEqual == FcLangSetHasLang(matchLangSet, (const FcChar8*)"matchlang")
-                        ? kIsWeak_WeakReturn : kIsStrong_WeakReturn;
-}
-
-
-
-
-
-static void remove_weak(FcPattern* pattern, const char object[]) {
-    FCLocker::AssertHeld();
-
-    SkAutoFcObjectSet requestedObjectOnly(FcObjectSetBuild(object, nullptr));
-    SkAutoFcPattern minimal(FcPatternFilter(pattern, requestedObjectOnly));
 
     int lastStrongId = -1;
     int numIds;
-    SkWeakReturn result;
-    for (int id = 0; ; ++id) {
-        result = is_weak(minimal, object, 0);
-        if (kNoId_WeakReturn == result) {
+    for (int id = 0;; ++id) {
+        FcValue value;
+        FcValueBinding binding;
+        FcResult result = FcPatternGetWithBinding(
+                pattern, object, id, &value, &binding);
+        if (result != FcResultMatch) {
             numIds = id;
             break;
         }
-        if (kIsStrong_WeakReturn == result) {
+
+        if (binding != FcValueBindingWeak) {
             lastStrongId = id;
         }
-        SkAssertResult(FcPatternRemove(minimal, object, 0));
     }
 
     
@@ -553,10 +476,10 @@ class SkFontMgr_fontconfig : public SkFontMgr {
 
     class StyleSet : public SkFontStyleSet {
     public:
-        StyleSet(sk_sp<SkFontMgr_fontconfig> parent, SkAutoFcFontSet fontSet)
-            : fFontMgr(std::move(parent))
-            , fFontSet(std::move(fontSet))
-        { }
+        StyleSet(sk_sp<SkFontMgr_fontconfig> parent, SkAutoFcFontSet fontSet, SkString familyName)
+                : fFontMgr(std::move(parent))
+                , fFontSet(std::move(fontSet))
+                , fFamilyName(std::move(familyName)) {}
 
         ~StyleSet() override {
             
@@ -596,7 +519,10 @@ class SkFontMgr_fontconfig : public SkFontMgr {
             SkAutoFcPattern match([this, &style]() {
                 FCLocker lock;
 
+                
+                
                 SkAutoFcPattern pattern;
+                FcPatternAddString(pattern, FC_FAMILY, (const FcChar8*)fFamilyName.c_str());
                 fcpattern_from_skfontstyle(style, pattern);
                 FcConfigSubstitute(fFontMgr->fFC, pattern, FcMatchPattern);
                 FcDefaultSubstitute(pattern);
@@ -614,6 +540,8 @@ class SkFontMgr_fontconfig : public SkFontMgr {
     private:
         sk_sp<SkFontMgr_fontconfig> fFontMgr;
         SkAutoFcFontSet fFontSet;
+        
+        const SkString fFamilyName;
     };
 
     static bool FindName(const SkTDArray<const char*>& list, const char* str) {
@@ -632,7 +560,7 @@ class SkFontMgr_fontconfig : public SkFontMgr {
         SkTDArray<const char*> names;
         SkTDArray<size_t> sizes;
 
-        static const FcSetName fcNameSet[] = { FcSetSystem, FcSetApplication };
+        static constexpr auto fcNameSet = std::to_array<FcSetName>({FcSetSystem, FcSetApplication});
         for (int setIndex = 0; setIndex < (int)std::size(fcNameSet); ++setIndex) {
             
             FcFontSet* allFonts(FcConfigGetFonts(fcconfig, fcNameSet[setIndex]));
@@ -675,7 +603,8 @@ class SkFontMgr_fontconfig : public SkFontMgr {
     
 
 
-    sk_sp<SkTypeface> createTypefaceFromFcPattern(SkAutoFcPattern pattern) const {
+    sk_sp<SkTypeface> createTypefaceFromFcPattern(SkAutoFcPattern pattern,
+                                                  bool checkAccessible = false) const {
         if (!pattern) {
             return nullptr;
         }
@@ -685,12 +614,13 @@ class SkFontMgr_fontconfig : public SkFontMgr {
         sk_sp<SkTypeface> face = [&]() {
             FCLocker lock;
             sk_sp<SkTypeface> face = fTFCache.findByProcAndRef(FindByFcPattern, pattern);
-            if (face) {
+            
+            if (face || (checkAccessible && !FontAccessible(pattern))) {
                 pattern.reset();
             }
             return face;
         }();
-        if (!face) {
+        if (!face && pattern) {
             
             face = SkTypeface_fontconfig::Make(std::move(pattern), fSysroot, fScanner.get());
             if (face) {
@@ -701,17 +631,65 @@ class SkFontMgr_fontconfig : public SkFontMgr {
         return face;
     }
 
+    
+
+
+
+
+
+
+
+    struct FallbackSet {
+        SkAutoFcPattern fPattern;  
+        
+        
+        raw_ptr<FcPattern> fBestRanked;
+        THashMap<int, sk_sp<SkTypeface>> fTypefaces;  
+
+        ~FallbackSet() {
+            
+            fTypefaces.reset();
+            FCLocker lock;
+            fPattern.reset();
+        }
+    };
+    
+
+
+
+    struct Coverage {
+        TArray<FcPattern*> fFonts;  
+        struct CharSet {
+            int fFont;
+            raw_ptr<FcCharSet> fCharSet;
+        };
+        TArray<CharSet> fCharSets;  
+        THashMap<uint32_t, std::array<int, 256>> fPageClasses;  
+        THashSet<uint32_t> fEmptyPages;  
+        THashMap<SkString, int> fClassIds;  
+        TArray<TArray<FcPattern*>> fClasses;  
+        
+        THashMap<SkString, FcPattern*> fBestRanked;
+    };
+    mutable SkMutex fFallbackMutex;
+    mutable SkLRUCache<SkString, std::unique_ptr<FallbackSet>> fFallbackSets
+            SK_GUARDED_BY(fFallbackMutex);
+    mutable Coverage fCoverage SK_GUARDED_BY(fFallbackMutex);
+
 public:
     
     SkFontMgr_fontconfig(FcConfig* config, std::unique_ptr<SkFontScanner> scanner)
-        : fFC(config ? config : FcInitLoadConfigAndFonts())
-        , fSysroot(reinterpret_cast<const char*>(FcConfigGetSysRoot(fFC)))
-        , fFamilyNames(GetFamilyNames(fFC))
-        , fScanner(std::move(scanner)) {
-            SkASSERT(fScanner);
-        }
+            : fFC(config ? config : FcInitLoadConfigAndFonts())
+            , fSysroot(reinterpret_cast<const char*>(FcConfigGetSysRoot(fFC)))
+            , fFamilyNames(GetFamilyNames(fFC))
+            , fScanner(std::move(scanner))
+            , fFallbackSets(64) {
+        SkASSERT(fScanner);
+    }
 
     ~SkFontMgr_fontconfig() override {
+        fFallbackSets.reset();
+        fCoverage = {};
         
         FCLocker lock;
         fFC.reset();
@@ -844,7 +822,7 @@ protected:
         SkAutoFcPattern strongPattern(nullptr);
         if (familyName) {
             strongPattern.reset(FcPatternDuplicate(pattern));
-            remove_weak(strongPattern, FC_FAMILY);
+            SkFontMgr_fontconfig_priv::remove_weak(strongPattern, FC_FAMILY);
             matchPattern = strongPattern;
         } else {
             matchPattern = pattern;
@@ -854,7 +832,7 @@ protected:
         
         
         
-        static const FcSetName fcNameSet[] = { FcSetSystem, FcSetApplication };
+        static constexpr auto fcNameSet = std::to_array<FcSetName>({FcSetSystem, FcSetApplication});
         for (int setIndex = 0; setIndex < (int)std::size(fcNameSet); ++setIndex) {
             
             FcFontSet* allFonts(FcConfigGetFonts(fFC, fcNameSet[setIndex]));
@@ -870,7 +848,8 @@ protected:
             }
         }
 
-        return sk_sp<SkFontStyleSet>(new StyleSet(sk_ref_sp(this), std::move(matches)));
+        return sk_sp<SkFontStyleSet>(
+                new StyleSet(sk_ref_sp(this), std::move(matches), SkString(familyName)));
     }
 
     sk_sp<SkTypeface> onMatchFamilyStyle(const char familyName[],
@@ -897,7 +876,7 @@ protected:
             SkAutoFcPattern strongPattern(nullptr);
             if (familyName) {
                 strongPattern.reset(FcPatternDuplicate(pattern));
-                remove_weak(strongPattern, FC_FAMILY);
+                SkFontMgr_fontconfig_priv::remove_weak(strongPattern, FC_FAMILY);
                 matchPattern = strongPattern;
             } else {
                 matchPattern = pattern;
@@ -919,42 +898,195 @@ protected:
                                                   int bcp47Count,
                                                   SkUnichar character) const override
     {
-        SkAutoFcPattern font([&](){
+        
+        SkString key = SkStringPrintf("%d,%d,%d,%d,",
+                                      style.weight(),
+                                      style.width(),
+                                      static_cast<int>(style.slant()),
+                                      familyName ? 1 : 0);
+        if (familyName) {
+            key.append(familyName, strlen(familyName) + 1);
+        }
+        for (int i = 0; i < bcp47Count; ++i) {
+            key.append(bcp47[i], strlen(bcp47[i]) + 1);
+        }
+
+        SkAutoMutexExclusive ama(fFallbackMutex);
+        std::unique_ptr<FallbackSet>* set = fFallbackSets.find(key);
+        if (!set) {
+            set = fFallbackSets.insert(key,
+                                       this->makeFallbackSet(familyName, style, bcp47, bcp47Count));
+        }
+
+        SkAutoFcPattern font(nullptr);
+        int classId;
+        {
             FCLocker lock;
-
-            SkAutoFcPattern pattern;
-            if (familyName) {
-                FcValue familyNameValue;
-                familyNameValue.type = FcTypeString;
-                familyNameValue.u.s = reinterpret_cast<const FcChar8*>(familyName);
-                FcPatternAddWeak(pattern, FC_FAMILY, familyNameValue, FcFalse);
+            classId = this->coverageClass(character);
+            if (classId == 0) {
+                return nullptr;
             }
-            fcpattern_from_skfontstyle(style, pattern);
-
+            if (sk_sp<SkTypeface>* typeface = (*set)->fTypefaces.find(classId)) {
+                return *typeface;
+            }
+            
+            
+            TArray<FcPattern*>& fonts = fCoverage.fClasses[classId];
+            FcFontSet classSet = {fonts.size(), fonts.size(), fonts.data()};
+            FcPattern* bestRanked = (*set)->fBestRanked;
+            FcFontSet bestSet = {1, 1, &bestRanked};
+            FcFontSet* sets[] = {&classSet, &bestSet};
+            SkAutoFcPattern pattern(FcPatternDuplicate((*set)->fPattern));
             SkAutoFcCharSet charSet;
             FcCharSetAddChar(charSet, character);
             FcPatternAddCharSet(pattern, FC_CHARSET, charSet);
-
-            if (bcp47Count > 0) {
-                SkASSERT(bcp47);
-                SkAutoFcLangSet langSet;
-                for (int i = bcp47Count; i --> 0;) {
-                    FcLangSetAdd(langSet, (const FcChar8*)bcp47[i]);
-                }
-                FcPatternAddLangSet(pattern, FC_LANG, langSet);
-            }
-
-            FcConfigSubstitute(fFC, pattern, FcMatchPattern);
-            FcDefaultSubstitute(pattern);
-
             FcResult result;
-            SkAutoFcPattern font(FcFontMatch(fFC, pattern, &result));
-            if (!font || !FontContainsCharacter(font, character) || !FontAccessible(font)) {
+            font.reset(FcFontSetMatch(fFC, sets, (*set)->fBestRanked ? 2 : 1, pattern, &result));
+            if (!font || !FontContainsCharacter(font, character)) {
                 font.reset();
             }
-            return font;
-        }());
-        return this->createTypefaceFromFcPattern(std::move(font));
+        }
+        sk_sp<SkTypeface> typeface = this->createTypefaceFromFcPattern(std::move(font), true);
+        (*set)->fTypefaces.set(classId, typeface);
+        return typeface;
+    }
+
+    
+    int coverageClass(SkUnichar character) const SK_REQUIRES(fFallbackMutex) {
+        FCLocker::AssertHeld();
+        if (fCoverage.fClasses.empty()) {
+            fCoverage.fClasses.push_back();
+            for (FcSetName setName : {FcSetSystem, FcSetApplication}) {
+                FcFontSet* fonts = FcConfigGetFonts(fFC, setName);
+                for (int i = 0; fonts && i < fonts->nfont; ++i) {
+                    FcCharSet* charSet;
+                    for (int id = 0; FcPatternGetCharSet(fonts->fonts[i], FC_CHARSET, id,
+                                                         &charSet) == FcResultMatch; ++id) {
+                        fCoverage.fCharSets.push_back({fCoverage.fFonts.size(), charSet});
+                    }
+                    fCoverage.fFonts.push_back(fonts->fonts[i]);
+                }
+            }
+        }
+
+        uint32_t page = static_cast<uint32_t>(character) >> 8;
+        
+        
+        if (page > 0x10FF) {
+            return 0;
+        }
+        if (std::array<int, 256>* classes = fCoverage.fPageClasses.find(page)) {
+            return (*classes)[character & 0xFF];
+        }
+        if (fCoverage.fEmptyPages.contains(page)) {
+            return 0;
+        }
+        
+        TArray<std::array<FcChar32, FC_CHARSET_MAP_SIZE>> maps;
+        maps.push_back_n(fCoverage.fFonts.size(), std::array<FcChar32, FC_CHARSET_MAP_SIZE>{});
+        bool found = false;
+        for (const Coverage::CharSet& charSet : fCoverage.fCharSets) {
+            FcChar32 map[FC_CHARSET_MAP_SIZE];
+            
+            FcChar32 next = page << 8;
+            if (FcCharSetNextPage(charSet.fCharSet, map, &next) == page << 8) {
+                found = true;
+                for (int i = 0; i < FC_CHARSET_MAP_SIZE; ++i) {
+                    maps[charSet.fFont][i] |= map[i];
+                }
+            }
+        }
+        if (!found) {
+            fCoverage.fEmptyPages.add(page);
+            return 0;
+        }
+        
+        std::array<FcChar32, FC_CHARSET_MAP_SIZE> changes = {};
+        for (const std::array<FcChar32, FC_CHARSET_MAP_SIZE>& map : maps) {
+            for (int i = 0; i < FC_CHARSET_MAP_SIZE; ++i) {
+                changes[i] |= map[i] ^ (map[i] << 1 | (i > 0 ? map[i - 1] >> 31 : 0));
+            }
+        }
+        std::array<int, 256> classes;
+        TArray<FcPattern*> fonts;
+        for (int i = 0; i < 256; ++i) {
+            if (i > 0 && !(changes[i / 32] & (1u << (i % 32)))) {
+                classes[i] = classes[i - 1];
+                continue;
+            }
+            fonts.clear();
+            for (int font = 0; font < maps.size(); ++font) {
+                if (maps[font][i / 32] & (1u << (i % 32))) {
+                    fonts.push_back(fCoverage.fFonts[font]);
+                }
+            }
+            SkString fontsKey(reinterpret_cast<const char*>(fonts.data()),
+                              fonts.size() * sizeof(FcPattern*));
+            int* id = fCoverage.fClassIds.find(fontsKey);
+            if (!id) {
+                int newId = fonts.empty() ? 0 : fCoverage.fClasses.size();
+                id = fCoverage.fClassIds.set(fontsKey, newId);
+                if (*id) {
+                    fCoverage.fClasses.push_back(fonts);
+                }
+            }
+            classes[i] = *id;
+        }
+        return (*fCoverage.fPageClasses.set(page, classes))[character & 0xFF];
+    }
+
+    std::unique_ptr<FallbackSet> makeFallbackSet(const char familyName[],
+                                                 const SkFontStyle& style,
+                                                 const char* bcp47[],
+                                                 int bcp47Count) const
+            SK_REQUIRES(fFallbackMutex) {
+        FCLocker lock;
+        auto set = std::make_unique<FallbackSet>();
+
+        FcPattern* pattern = set->fPattern;
+        if (familyName) {
+            FcValue familyNameValue;
+            familyNameValue.type = FcTypeString;
+            familyNameValue.u.s = reinterpret_cast<const FcChar8*>(familyName);
+            FcPatternAddWeak(pattern, FC_FAMILY, familyNameValue, FcFalse);
+        }
+        fcpattern_from_skfontstyle(style, pattern);
+
+        if (bcp47Count > 0) {
+            SkASSERT(bcp47);
+            SkAutoFcLangSet langSet;
+            for (int i = bcp47Count; i --> 0;) {
+                FcLangSetAdd(langSet, (const FcChar8*)bcp47[i]);
+            }
+            FcPatternAddLangSet(pattern, FC_LANG, langSet);
+        }
+
+        FcConfigSubstitute(fFC, pattern, FcMatchPattern);
+        FcDefaultSubstitute(pattern);
+
+        
+        SkAutoFcObjectSet ranked;
+        for (const char* object : {"hash", "file", "fontwrapper", "fontformat", "variable",
+                                   "namedinstance", "scalable", "color", "foundry"}) {
+            FcObjectSetAdd(ranked, object);
+        }
+        SkAutoFcPattern rankedPattern(FcPatternFilter(pattern, ranked));
+        FcChar8* name = FcNameUnparse(rankedPattern);
+        SkString rankedKey(name ? reinterpret_cast<const char*>(name) : "");
+        FcStrFree(name);
+        
+        FcPattern** best = fCoverage.fBestRanked.find(rankedKey);
+        if (!best) {
+            FcFontSet* sets[] = {FcConfigGetFonts(fFC, FcSetSystem),
+                                 FcConfigGetFonts(fFC, FcSetApplication)};
+            FcResult result;
+            SkAutoFcFontSet sorted(FcFontSetSort(fFC, sets, std::size(sets), rankedPattern,
+                                                 FcFalse, nullptr, &result));
+            best = fCoverage.fBestRanked.set(
+                    rankedKey, sorted && sorted->nfont > 0 ? sorted->fonts[0] : nullptr);
+        }
+        set->fBestRanked = *best;
+        return set;
     }
 
     sk_sp<SkTypeface> onMakeFromStreamIndex(std::unique_ptr<SkStreamAsset> stream,

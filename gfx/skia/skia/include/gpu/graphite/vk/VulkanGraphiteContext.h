@@ -10,7 +10,10 @@
 
 #include <memory>
 
-#include "include/private/base/SkAPI.h"
+#include "include/private/SkAPI.h"
+
+class SkContext;
+struct SkContextOptions;
 
 
 
@@ -27,5 +30,14 @@ SK_API std::unique_ptr<Context> MakeVulkan(const VulkanBackendContext&, const Co
 } 
 
 } 
+
+namespace SkContexts {
+
+
+std::unique_ptr<SkContext> MakeGraphite(const skgpu::VulkanBackendContext& vkContext,
+                                        const SkContextOptions& contextOptions,
+                                        const skgpu::graphite::ContextOptions& graphiteOptions);
+
+}  
 
 #endif 

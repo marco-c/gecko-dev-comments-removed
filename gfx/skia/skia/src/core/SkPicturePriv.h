@@ -12,17 +12,29 @@
 #include "include/core/SkPicture.h"
 #include "include/core/SkRefCnt.h"
 
+#include "include/private/SkNoncopyable.h"
+#include "include/private/SkTemplates.h"
+
 #include <atomic>
 #include <cstdint>
 
-class SkBigPicture;
+class SkBBoxHierarchy;
 class SkReadBuffer;
+class SkRecord;
 class SkStream;
 class SkWriteBuffer;
 struct SkPictInfo;
 
 class SkPicturePriv {
 public:
+    static sk_sp<SkPicture> MakePicture(const SkRect& cull,
+                                        sk_sp<const SkRecord> record,
+                                        std::unique_ptr<const SkSnapshotArray> drawablePicts,
+                                        sk_sp<const SkBBoxHierarchy> bbh,
+                                        size_t approxBytesUsedBySubPictures);
+
+    static sk_sp<SkPicture> MakeEmptyPicture();
+
     
 
 
@@ -31,6 +43,8 @@ public:
 
 
 
+
+    static constexpr int kDefaultRecursionLimit = 100;
     static sk_sp<SkPicture> MakeFromBuffer(SkReadBuffer& buffer);
 
     
@@ -38,10 +52,11 @@ public:
 
     static void Flatten(const sk_sp<const SkPicture> , SkWriteBuffer& buffer);
 
-    
-    static const SkBigPicture* AsSkBigPicture(const sk_sp<const SkPicture>& picture) {
-        return picture->asSkBigPicture();
+    static const SkRecord* GetRecord(const SkPicture* pic) {
+        return pic ? pic->fRecord.get() : nullptr;
     }
+
+    static int ApproximateOpCount(const SkPicture* pic, int depth = 0, bool nested = false);
 
     static uint64_t MakeSharedID(uint32_t pictureID) {
         uint64_t sharedID = SkSetFourByteTag('p', 'i', 'c', 't');
@@ -49,9 +64,12 @@ public:
     }
 
     static void AddedToCache(const SkPicture* pic) {
-        pic->fAddedToCache.store(true);
+        if (pic) {
+            pic->fAddedToCache.store(true);
+        }
     }
 
+    
     
     
     
@@ -156,6 +174,7 @@ public:
         kCombineColorShaders                = 107,
         kSerializeStableKeys                = 108,
         kWorkingColorSpaceOutput            = 109,
+        kRuntimeImageFilterRestrictedOutput = 110,
 
         
         
@@ -180,10 +199,32 @@ public:
         
         
         kMin_Version     = kPictureShaderFilterParam_Version,
-        kCurrent_Version = kWorkingColorSpaceOutput
+        kCurrent_Version = kRuntimeImageFilterRestrictedOutput
     };
 };
 
 bool SkPicture_StreamIsSKP(SkStream*, SkPictInfo*);
 
+class SkSnapshotArray : ::SkNoncopyable {
+public:
+    SkSnapshotArray(const SkPicture* pics[], int count) : fPics(pics), fCount(count) {
+        for (int i = 0; i < fCount; i++) SkASSERT(pics[i]);
+    }
+    ~SkSnapshotArray() {
+        for (int i = 0; i < fCount; i++) {
+            fPics[i]->unref();
+        }
+    }
+
+    const SkPicture* const* begin() const { return fPics; }
+    const SkPicture* at(int i) const {
+        SkASSERT(0 <= i && i < fCount);
+        return fPics[i];
+    }
+    int count() const { return fCount; }
+
+private:
+    skia_private::AutoTMalloc<const SkPicture*> fPics;
+    int fCount;
+};
 #endif

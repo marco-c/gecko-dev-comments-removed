@@ -86,6 +86,7 @@ protected:
     ~PrecompileShader() override;
 
     virtual bool isConstant(int ) const { return false; }
+    virtual bool isOpaque(int ) const = 0;
 
     virtual bool isALocalMatrixShader() const { return false; }
 };

@@ -20,10 +20,9 @@
 #include "include/core/SkPicture.h"  
 #include "include/core/SkShader.h"
 #include "include/effects/SkRuntimeEffect.h"
-#include "include/private/base/SkDebug.h"
-#include "include/private/base/SkFloatingPoint.h"
-#include "src/base/SkMathPriv.h"
-#include "src/base/SkVx.h"
+#include "include/private/SkDebug.h"
+#include "include/private/SkFloatingPoint.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "src/core/SkBitmapDevice.h"
 #include "src/core/SkBlenderBase.h"
 #include "src/core/SkBlurEngine.h"
@@ -33,9 +32,11 @@
 #include "src/core/SkImageFilterCache.h"
 #include "src/core/SkImageFilter_Base.h"
 #include "src/core/SkKnownRuntimeEffects.h"
+#include "src/core/SkMathPriv.h"
 #include "src/core/SkMatrixPriv.h"
 #include "src/core/SkRectPriv.h"
 #include "src/core/SkTraceEvent.h"
+#include "src/core/SkVx.h"
 #include "src/effects/colorfilters/SkColorFilterBase.h"
 
 #include <algorithm>
@@ -52,6 +53,26 @@ namespace {
 
 
 static constexpr float kRoundEpsilon = 1e-3f;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+bool is_within_safe_float_range(const SkRect& r) {
+    static constexpr float kMaxSafeCoord = 4194304.f; 
+    return all(abs(skvx::float4::Load(&r.fLeft)) < kMaxSafeCoord);
+}
 
 std::pair<bool, bool> are_axes_nearly_integer_aligned(const LayerSpace<SkMatrix>& m,
                                                       LayerSpace<SkIPoint>* out=nullptr) {
@@ -527,6 +548,8 @@ bool LayerSpace<SkMatrix>::inverseMapRect(const LayerSpace<SkIRect>& rect,
 
 class FilterResult::AutoSurface {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     AutoSurface(const Context& ctx,
                 const LayerSpace<SkIRect>& dstBounds,
                 PixelBoundary boundary,
@@ -622,7 +645,7 @@ public:
     }
 
 private:
-    int padding() const { return fBoundary == PixelBoundary::kUnknown ? 0 : 1; }
+    int padding() const { return fBoundary == PixelBoundary::kUnknown ? 0 : kLayerPadding; }
 
     std::optional<SkCanvas> fCanvas;
     LayerSpace<SkIRect> fDstBounds; 
@@ -654,7 +677,7 @@ FilterResult FilterResult::insetForSaveLayer() const {
 
     
     
-    FilterResult inset = this->insetByPixel();
+    FilterResult inset = this->insetByPixels(kLayerPadding);
     
     
     
@@ -664,11 +687,11 @@ FilterResult FilterResult::insetForSaveLayer() const {
     return inset;
 }
 
-FilterResult FilterResult::insetByPixel() const {
+FilterResult FilterResult::insetByPixels(int n) const {
     
     
     auto insetBounds = fLayerBounds;
-    insetBounds.inset(LayerSpace<SkISize>({1, 1}));
+    insetBounds.inset(LayerSpace<SkISize>({n, n}));
      
     SkASSERT(!insetBounds.isEmpty());
     return this->subset(fLayerBounds.topLeft(), insetBounds);
@@ -751,6 +774,15 @@ SkEnumBitMask<FilterResult::BoundsAnalysis> FilterResult::analyzeBounds(
     }
     bool hasPixelPadding = fBoundary != PixelBoundary::kUnknown;
 
+    float scaleFactors[2];
+    std::optional<bool> hasScaleFactors;
+    auto getScaleFactors = [&]() {
+        if (!hasScaleFactors.has_value()) {
+            hasScaleFactors = SkMatrix(netTransform).getMinMaxScales(scaleFactors);
+        }
+        return *hasScaleFactors;
+    };
+
     if (!SkRectPriv::QuadContainsRect(netM44,
                                       decalLeaks ? safeImageBounds : imageBounds,
                                       pixelCenterBounds,
@@ -763,8 +795,7 @@ SkEnumBitMask<FilterResult::BoundsAnalysis> FilterResult::analyzeBounds(
             
             
             
-            float scaleFactors[2];
-            if (!(SkMatrix(netTransform).getMinMaxScales(scaleFactors) &&
+            if (!(getScaleFactors() &&
                     SkScalarNearlyEqual(scaleFactors[0], 1.f, 0.2f) &&
                     SkScalarNearlyEqual(scaleFactors[1], 1.f, 0.2f))) {
                 analysis |= BoundsAnalysis::kRequiresDecalInLayerSpace;
@@ -783,9 +814,30 @@ SkEnumBitMask<FilterResult::BoundsAnalysis> FilterResult::analyzeBounds(
                !(analysis & BoundsAnalysis::kHasLayerFillingEffect)) {
         
         
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        const bool canUseTransparentPadding = hasPixelPadding &&
+                                              this->canClampToTransparentBoundary(analysis) &&
+                                              fSamplingOptions == kDefaultSampling;
         const bool nnOrBilerp = fSamplingOptions == kDefaultSampling ||
                                 fSamplingOptions == kNearestNeighbor;
-        if (nnOrBilerp && (hasPixelPadding || isPixelAligned)) {
+        if ((nnOrBilerp && isPixelAligned) || canUseTransparentPadding) {
+            return analysis;
+        }
+        if (hasPixelPadding && nnOrBilerp &&
+            getScaleFactors() &&
+            scaleFactors[0] >= 1.f &&
+            fImage->width() * scaleFactors[0] >= 1.f &&
+            fImage->height() * scaleFactors[0] >= 1.f) {
             return analysis;
         }
     }
@@ -793,18 +845,44 @@ SkEnumBitMask<FilterResult::BoundsAnalysis> FilterResult::analyzeBounds(
     
 
     
-    
     if (hasPixelPadding) {
-        safeImageBounds.outset(1.f, 1.f);
+        safeImageBounds.outset(kLayerPadding, kLayerPadding);
     }
-    pixelCenterBounds.inset(kHalfPixel, kHalfPixel);
 
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    if (!is_within_safe_float_range(pixelCenterBounds) ||
+        !is_within_safe_float_range(SkMatrix(netTransform).mapRect(safeImageBounds))) {
+        analysis |= BoundsAnalysis::kRequiresShaderTiling;
+        return analysis;
+    }
+
+    
+    
+    
+    
+    
     
     
     skvx::int4 edgeMask = SkRectPriv::QuadContainsRectMask(netM44,
                                                            safeImageBounds,
                                                            pixelCenterBounds,
-                                                           kRoundEpsilon);
+                                                           kHalfPixel + kRoundEpsilon);
     if (!all(edgeMask)) {
         
         
@@ -972,7 +1050,7 @@ FilterResult FilterResult::applyColorFilter(const Context& ctx,
             
             
             
-            newLayerBounds.outset(LayerSpace<SkISize>({1, 1}));
+            newLayerBounds.outset(LayerSpace<SkISize>::Padding());
             SkAssertResult(newLayerBounds.intersect(ctx.desiredOutput()));
             FilterResult filtered = this->resolve(ctx, newLayerBounds, true);
             filtered.fColorFilter = std::move(colorFilter);
@@ -1192,7 +1270,7 @@ FilterResult FilterResult::subset(const LayerSpace<SkIPoint>& knownOrigin,
         
         SkIRect safeSubset = fImage->subset();
         if (fBoundary == PixelBoundary::kUnknown) {
-            safeSubset.inset(1, 1);
+            safeSubset.inset(kLayerPadding, kLayerPadding);
         }
         if (safeSubset.contains(result.fImage->subset())) {
             result.fBoundary = PixelBoundary::kInitialized;
@@ -1305,9 +1383,17 @@ void FilterResult::draw(const Context& ctx,
                 paint.setBlendMode(SkBlendMode::kSrc);
 #endif
             }
+
+            
+            
+            
+            
             netTransform.preTranslate(-1.f, -1.f);
+            SkCanvas::SrcRectConstraint constraint = kLayerPadding > 1 || pixelAligned
+                    ? SkCanvas::kFast_SrcRectConstraint
+                    : SkCanvas::kStrict_SrcRectConstraint; 
             device->drawSpecial(fImage->makePixelOutset().get(), netTransform, sampling, paint,
-                                SkCanvas::kFast_SrcRectConstraint);
+                                constraint);
         } else {
             paint.setAntiAlias(true);
             SkCanvas::SrcRectConstraint constraint = SkCanvas::kFast_SrcRectConstraint;
@@ -1416,12 +1502,14 @@ sk_sp<SkShader> FilterResult::getAnalyzedShaderView(
     const bool strict = SkToBool(analysis & BoundsAnalysis::kRequiresShaderTiling);
 
     sk_sp<SkShader> imageShader;
-    if (strict && decalClampToTransparent) {
+    if ((kLayerPadding > 1 || strict) && decalClampToTransparent) {
         
         
-        preDecal.preTranslate(-1.f, -1.f);
-        imageShader = fImage->makePixelOutset()->asShader(SkTileMode::kClamp, finalSampling,
-                                                          preDecal, strict);
+        
+        const int outset = strict ? kLayerPadding : 1;
+        preDecal.preTranslate(-outset, -outset);
+        imageShader = fImage->makePixelOutset(outset)->asShader(SkTileMode::kClamp, finalSampling,
+                                                                preDecal, strict);
         effectiveTileMode = SkTileMode::kClamp;
     } else {
         if (!(analysis & BoundsAnalysis::kDstBoundsNotCovered) ||
@@ -1516,17 +1604,17 @@ void draw_color_filtered_border(SkCanvas* canvas,
     cfOnly.setBlendMode(SkBlendMode::kSrc);
 #endif
 
-    canvas->drawIRect({border.left(),      border.top(),
-                       border.right(),     border.top() + 1},
+    canvas->drawIRect({border.left(),                  border.top(),
+                       border.right(),                 border.top() +    kLayerPadding},
                        cfOnly); 
-    canvas->drawIRect({border.left(),      border.bottom() - 1,
-                       border.right(),     border.bottom()},
+    canvas->drawIRect({border.left(),                  border.bottom() - kLayerPadding,
+                       border.right(),                 border.bottom()},
                        cfOnly); 
-    canvas->drawIRect({border.left(),      border.top() + 1,
-                       border.left() + 1,  border.bottom() - 1},
+    canvas->drawIRect({border.left(),                  border.top()    + kLayerPadding,
+                       border.left() + kLayerPadding,  border.bottom() - kLayerPadding},
                        cfOnly); 
-    canvas->drawIRect({border.right() - 1, border.top() + 1,
-                       border.right(),     border.bottom() - 1},
+    canvas->drawIRect({border.right() - kLayerPadding, border.top()    + kLayerPadding,
+                       border.right(),                 border.bottom() - kLayerPadding},
                        cfOnly); 
 }
 
@@ -1541,6 +1629,21 @@ void draw_tiled_border(SkCanvas* canvas,
     
     
     
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    static const float kEpsilon = kLayerPadding == 1 ? 0.5f : 1 / 256.f;
+
+    
+    
+    
     auto drawEdge = [&](const SkRect& src, const SkRect& dst) {
         canvas->save();
         canvas->concat(SkMatrix::RectToRectOrIdentity(src, dst));
@@ -1548,14 +1651,17 @@ void draw_tiled_border(SkCanvas* canvas,
         canvas->restore();
     };
     auto drawCorner = [&](const SkPoint& src, const SkPoint& dst) {
-        drawEdge(SkRect::MakeXYWH(src.fX, src.fY, 1.f, 1.f),
-                 SkRect::MakeXYWH(dst.fX, dst.fY, 1.f, 1.f));
+        drawEdge(SkRect::MakeXYWH(src.fX + 0.5f - kEpsilon,
+                                  src.fY + 0.5f - kEpsilon,
+                                  2.f * kEpsilon,
+                                  2.f * kEpsilon),
+                 SkRect::MakeXYWH(dst.fX, dst.fY, kLayerPadding, kLayerPadding));
     };
 
     
     
     PixelSpace<SkRect> dstSampleBounds{dstBorder};
-    dstSampleBounds.inset(PixelSpace<SkSize>({1.f, 1.f}));
+    dstSampleBounds.inset(PixelSpace<SkSize>(PixelSpace<SkISize>::Padding()));
 
     
     PixelSpace<SkRect> srcSampleBounds;
@@ -1575,41 +1681,43 @@ void draw_tiled_border(SkCanvas* canvas,
     
     
     if (tileMode == SkTileMode::kRepeat) {
-        dstBorder = PixelSpace<SkRect>({dstBorder.right() - 1.f, dstBorder.bottom() - 1.f,
-                                        dstBorder.left()  + 1.f, dstBorder.top()    + 1.f});
+        dstBorder = PixelSpace<SkRect>({dstBorder.right()  - kLayerPadding,
+                                        dstBorder.bottom() - kLayerPadding,
+                                        dstBorder.left()   + kLayerPadding,
+                                        dstBorder.top()    + kLayerPadding});
     }
 
     
-    drawEdge({srcBorder.left(),        srcSampleBounds.top(),
-              srcBorder.left() + 1.f,  srcSampleBounds.bottom()},
-             {dstBorder.left(),        dstSampleBounds.top(),
-              dstBorder.left() + 1.f,  dstSampleBounds.bottom()}); 
+    drawEdge({srcBorder.left() + 0.5f - kEpsilon,  srcSampleBounds.top(),
+              srcBorder.left() + 0.5f + kEpsilon,  srcSampleBounds.bottom()},
+             {dstBorder.left(),                    dstSampleBounds.top(),
+              dstBorder.left() + kLayerPadding,    dstSampleBounds.bottom()}); 
 
-    drawEdge({srcBorder.right() - 1.f, srcSampleBounds.top(),
-              srcBorder.right(),       srcSampleBounds.bottom()},
-             {dstBorder.right() - 1.f, dstSampleBounds.top(),
-              dstBorder.right(),       dstSampleBounds.bottom()}); 
+    drawEdge({srcBorder.right() - 0.5f - kEpsilon, srcSampleBounds.top(),
+              srcBorder.right() - 0.5f + kEpsilon, srcSampleBounds.bottom()},
+             {dstBorder.right() - kLayerPadding,   dstSampleBounds.top(),
+              dstBorder.right(),                   dstSampleBounds.bottom()}); 
 
-    drawEdge({srcSampleBounds.left(),  srcBorder.top(),
-              srcSampleBounds.right(), srcBorder.top() + 1.f},
+    drawEdge({srcSampleBounds.left(),  srcBorder.top() + 0.5f - kEpsilon,
+              srcSampleBounds.right(), srcBorder.top() + 0.5f + kEpsilon},
              {dstSampleBounds.left(),  dstBorder.top(),
-              dstSampleBounds.right(), dstBorder.top() + 1.f});    
+              dstSampleBounds.right(), dstBorder.top() + kLayerPadding});      
 
-    drawEdge({srcSampleBounds.left(),  srcBorder.bottom() - 1.f,
-              srcSampleBounds.right(), srcBorder.bottom()},
-             {dstSampleBounds.left(),  dstBorder.bottom() - 1.f,
-              dstSampleBounds.right(), dstBorder.bottom()});       
+    drawEdge({srcSampleBounds.left(),  srcBorder.bottom() - 0.5f - kEpsilon,
+              srcSampleBounds.right(), srcBorder.bottom() - 0.5f + kEpsilon},
+             {dstSampleBounds.left(),  dstBorder.bottom() - kLayerPadding,
+              dstSampleBounds.right(), dstBorder.bottom()});                  
 
     
     
-    drawCorner({srcBorder.left(),        srcBorder.top()},
-               {dstBorder.left(),        dstBorder.top()});          
-    drawCorner({srcBorder.right() - 1.f, srcBorder.top()},
-               {dstBorder.right() - 1.f, dstBorder.top()});          
-    drawCorner({srcBorder.right() - 1.f, srcBorder.bottom() - 1.f},
-               {dstBorder.right() - 1.f, dstBorder.bottom() - 1.f}); 
-    drawCorner({srcBorder.left(),        srcBorder.bottom() - 1.f},
-               {dstBorder.left(),        dstBorder.bottom() - 1.f}); 
+    drawCorner({srcBorder.left(),                  srcBorder.top()},
+               {dstBorder.left(),                  dstBorder.top()});                    
+    drawCorner({srcBorder.right() - 1.f,           srcBorder.top()},
+               {dstBorder.right() - kLayerPadding, dstBorder.top()});                    
+    drawCorner({srcBorder.right() - 1.f,           srcBorder.bottom() - 1.f},
+               {dstBorder.right() - kLayerPadding, dstBorder.bottom() - kLayerPadding}); 
+    drawCorner({srcBorder.left(),                  srcBorder.bottom() - 1.f},
+               {dstBorder.left(),                  dstBorder.bottom() - kLayerPadding}); 
 }
 
 } 
@@ -1807,7 +1915,7 @@ FilterResult FilterResult::rescale(const Context& ctx,
         } else {
             
             
-            dstPixelBounds.outset(LayerSpace<SkISize>({1,1}));
+            dstPixelBounds.outset(LayerSpace<SkISize>::Padding());
         }
 
         AutoSurface surface{ctx, dstPixelBounds, boundary, false};
@@ -1876,7 +1984,7 @@ FilterResult FilterResult::rescale(const Context& ctx,
     if (deferPeriodicTiling) {
         
         
-        image = image.insetByPixel();
+        image = image.insetByPixels(kLayerPadding);
     } else {
         SkASSERT(tileMode == SkTileMode::kDecal || tileMode == SkTileMode::kClamp);
         
@@ -1969,17 +2077,24 @@ FilterResult FilterResult::MakeFromImage(const Context& ctx,
     
     
     
-    SkIRect srcSubset = RoundOut(srcRect);
-    if (SkRect::Make(srcSubset) == srcRect) {
+    SkIRect srcRectInt = RoundOut(srcRect);
+    if (SkRect::Make(srcRectInt) == srcRect) {
+
         
-        sk_sp<SkSpecialImage> specialImage = ctx.backend()->makeImage(srcSubset, std::move(image));
+        
+        
+        if (!srcRectInt.intersect(image->bounds())) {
+            return {};
+        }
+
+        sk_sp<SkSpecialImage> specialImage = ctx.backend()->makeImage(srcRectInt, std::move(image));
 
         
         
         
         
         skif::FilterResult subset{std::move(specialImage),
-                                  skif::LayerSpace<SkIPoint>(srcSubset.topLeft())};
+                                  skif::LayerSpace<SkIPoint>(srcRectInt.topLeft())};
         SkM44 transform = ctx.mapping().layerMatrix() * SkM44::RectToRect(srcRect, SkRect(dstRect));
         return subset.applyTransform(ctx, skif::LayerSpace<SkMatrix>(transform.asM33()), sampling);
     }
@@ -2193,7 +2308,7 @@ FilterResult FilterResult::Builder::blur(const LayerSpace<SkSize>& sigma) {
 
         
         
-        srcRelativeOutput.outset(PixelSpace<SkISize>({1, 1}));
+        srcRelativeOutput.outset(PixelSpace<SkISize>::Padding());
     }
 
     sk_sp<SkSpecialImage> lowResBlur = lowResImage.refImage();
@@ -2202,11 +2317,11 @@ FilterResult FilterResult::Builder::blur(const LayerSpace<SkSize>& sigma) {
     if (!algorithm->supportsOnlyDecalTiling() &&
         lowResImage.canClampToTransparentBoundary(BoundsAnalysis::kSimple)) {
         
-        lowResBlur = lowResBlur->makePixelOutset();
+        lowResBlur = lowResBlur->makePixelOutset(kLayerPadding);
         
         
         
-        blurOutputBounds.offset(1, 1);
+        blurOutputBounds.offset(kLayerPadding, kLayerPadding);
         tileMode = SkTileMode::kClamp;
     }
 
@@ -2226,7 +2341,7 @@ FilterResult FilterResult::Builder::blur(const LayerSpace<SkSize>& sigma) {
     if (lowResImage.tileMode() == SkTileMode::kClamp ||
         lowResImage.tileMode() == SkTileMode::kDecal) {
         
-        result = result.insetByPixel();
+        result = result.insetByPixels(kLayerPadding);
     }
 
     result.fTransform.postConcat(lowResImage.fTransform);

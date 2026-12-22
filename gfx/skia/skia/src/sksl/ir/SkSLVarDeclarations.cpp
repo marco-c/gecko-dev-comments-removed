@@ -8,8 +8,8 @@
 #include "src/sksl/ir/SkSLVarDeclarations.h"
 
 #include "include/core/SkSpan.h"
-#include "include/private/base/SkTo.h"
-#include "src/base/SkEnumBitMask.h"
+#include "include/private/SkEnumBitMask.h"
+#include "include/private/SkTo.h"
 #include "src/sksl/SkSLAnalysis.h"
 #include "src/sksl/SkSLBuiltinTypes.h"
 #include "src/sksl/SkSLCompiler.h"
@@ -235,10 +235,16 @@ void VarDeclaration::ErrorCheck(const Context& context,
     LayoutFlags permittedLayoutFlags = LayoutFlag::kAll;
 
     
+    
+    
+    
     if (baseType->isStorageTexture()) {
         if (!(layout.fFlags & LayoutFlag::kAllPixelFormats)) {
             context.fErrors->error(pos, "storage textures must declare a pixel format");
         }
+    } else if (baseType->isReadOnlyTexture()) {
+        
+        
     } else {
         permittedLayoutFlags &= ~LayoutFlag::kAllPixelFormats;
     }
@@ -297,7 +303,8 @@ bool VarDeclaration::ErrorCheckAndCoerce(const Context& context,
                                          const Type* baseType,
                                          std::unique_ptr<Expression>& value) {
     if (baseType->matches(*context.fTypes.fInvalid)) {
-        context.fErrors->error(var.fPosition, "invalid type");
+        
+        
         return false;
     }
     if (baseType->isVoid()) {

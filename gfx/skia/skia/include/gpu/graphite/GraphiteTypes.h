@@ -61,15 +61,47 @@ public:
         kOutOfOrderRecording,
     };
 
-    InsertStatus() : fValue(kSuccess) {}
+    InsertStatus() = default;
      InsertStatus(V v) : fValue(v) {}
     InsertStatus(V v, std::string message) : fValue(v), fMessage(std::move(message)) {}
+    InsertStatus(V v,
+                 int numPendingCommands,
+                 int numPendingPasses)
+            : fValue(v)
+            , fNumPendingCommands(numPendingCommands)
+            , fNumPendingPasses(numPendingPasses) {}
 
     operator InsertStatus::V() const {
         return fValue;
     }
 
     const std::string& message() const { return fMessage; }
+
+    
+
+
+
+
+
+
+
+
+
+
+
+
+    int numPendingCommands() const { return fNumPendingCommands; }
+
+    
+
+
+
+
+
+
+
+
+    int numPendingPasses() const { return fNumPendingPasses; }
 
     
     
@@ -81,8 +113,10 @@ public:
     }
 
 private:
-    V fValue;
+    V fValue = kSuccess;
     std::string fMessage;
+    int fNumPendingCommands = 0;
+    int fNumPendingPasses = 0;
 };
 
 
@@ -267,7 +301,6 @@ enum DrawTypeFlags : uint16_t {
     
     
     
-    
     kDrawVertices     = 1 << 5,
 
     
@@ -307,7 +340,11 @@ enum DrawTypeFlags : uint16_t {
     
     kAnalyticClip     = 1 << 12,
 
-    kLast = kAnalyticClip,
+    kDrawMesh         = 1 << 13,
+
+    kSparseStrips     = 1 << 14,
+
+    kLast             = kSparseStrips,
 };
 
 } 

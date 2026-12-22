@@ -21,7 +21,7 @@
 #include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
 #include "include/effects/SkRuntimeEffect.h"
-#include "include/private/base/SkFloatingPoint.h"
+#include "include/private/SkFloatingPoint.h"
 #include "src/core/SkImageFilterTypes.h"
 #include "src/core/SkImageFilter_Base.h"
 #include "src/core/SkKnownRuntimeEffects.h"
@@ -254,10 +254,21 @@ skif::FilterResult SkMagnifierImageFilter::onFilterImage(const skif::Context& co
                           .applyCrop(context, lensBounds.roundOut());
     }
 
+    
+    
+    
+    
+    
+    
     using ShaderFlags = skif::FilterResult::ShaderFlags;
     skif::FilterResult::Builder builder{context};
-    builder.add(this->getChildOutput(0, context.withNewDesiredOutput(visibleLensBounds.roundOut())),
-                {}, ShaderFlags::kNonTrivialSampling, fSampling);
+    auto actualOutput =
+            this->getChildOutput(0, context.withNewDesiredOutput(expectedChildOutput.roundOut()));
+
+    
+    
+    
+    builder.add(actualOutput, {}, ShaderFlags::kNonTrivialSampling, fSampling);
     return builder.eval([&](SkSpan<sk_sp<SkShader>> inputs) {
             
             return inputs[0] ? make_magnifier_shader(inputs[0], lensBounds, zoomXform, inset)

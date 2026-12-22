@@ -8,9 +8,12 @@
 #include "include/core/SkRect.h"
 
 #include "include/core/SkM44.h"
-#include "include/private/base/SkDebug.h"
-#include "include/private/base/SkTPin.h"
+#include "include/private/SkDebug.h"
+#include "include/private/SkFloatingPoint.h"
+#include "include/private/SkTPin.h"
 #include "src/core/SkRectPriv.h"
+
+#include <cmath>
 
 class SkMatrix;
 
@@ -321,13 +324,16 @@ skvx::int4 SkRectPriv::QuadContainsRectMask(const SkM44& m,
     }
     
     
+    
+    
+    
+    if (!b.isFinite()) {
+        return skvx::int4(0); 
+    }
 
     
     auto ax = skvx::float4{a.fLeft, a.fRight, a.fRight, a.fLeft};
     auto ay = skvx::float4{a.fTop, a.fTop, a.fBottom, a.fBottom};
-
-    auto max = m.rc(0,0)*ax + m.rc(0,1)*ay + m.rc(0,3);
-    auto may = m.rc(1,0)*ax + m.rc(1,1)*ay + m.rc(1,3);
     auto maw = m.rc(3,0)*ax + m.rc(3,1)*ay + m.rc(3,3);
 
     if (all(maw < 0.f)) {
@@ -335,6 +341,38 @@ skvx::int4 SkRectPriv::QuadContainsRectMask(const SkM44& m,
         
         return skvx::int4(0); 
     }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    float cx = b.centerX();
+    float cy = b.centerY();
+    if (all(maw > 0.f)) {
+        auto px = (m.rc(0,0)*ax + m.rc(0,1)*ay + m.rc(0,3)) / maw;
+        auto py = (m.rc(1,0)*ax + m.rc(1,1)*ay + m.rc(1,3)) / maw;
+        if (skvx::isfinite(px)) {
+            cx = SkTPin(cx, min(px), max(px));
+        }
+        if (skvx::isfinite(py)) {
+            cy = SkTPin(cy, min(py), max(py));
+        }
+    }
+    const float ox = std::round(cx);
+    const float oy = std::round(cy);
+
+    auto max = (m.rc(0,0) - ox*m.rc(3,0))*ax + (m.rc(0,1) - ox*m.rc(3,1))*ay +
+               (m.rc(0,3) - ox*m.rc(3,3));
+    auto may = (m.rc(1,0) - oy*m.rc(3,0))*ax + (m.rc(1,1) - oy*m.rc(3,1))*ay +
+               (m.rc(1,3) - oy*m.rc(3,3));
 
     
     auto lA = may*skvx::shuffle<1,2,3,0>(maw) - maw*skvx::shuffle<1,2,3,0>(may);
@@ -347,7 +385,7 @@ skvx::int4 SkRectPriv::QuadContainsRectMask(const SkM44& m,
 
     
     
-    SkRect bInset = b.makeInset(tol, tol);
+    SkRect bInset = b.makeOffset(-ox, -oy).makeInset(tol, tol);
     auto d0 = sign * (lA*bInset.fLeft  + lB*bInset.fTop    + lC);
     auto d1 = sign * (lA*bInset.fRight + lB*bInset.fTop    + lC);
     auto d2 = sign * (lA*bInset.fRight + lB*bInset.fBottom + lC);

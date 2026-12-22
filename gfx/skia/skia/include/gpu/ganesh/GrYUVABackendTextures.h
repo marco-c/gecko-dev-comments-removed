@@ -8,6 +8,7 @@
 #ifndef GrYUVABackendTextures_DEFINED
 #define GrYUVABackendTextures_DEFINED
 
+#include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
 #include "include/core/SkYUVAInfo.h"
 #include "include/gpu/GpuTypes.h"
@@ -95,7 +96,19 @@ public:
     GrYUVABackendTextures& operator=(GrYUVABackendTextures&&) = default;
 
     GrYUVABackendTextures(const SkYUVAInfo&,
-                          const GrBackendTexture[SkYUVAInfo::kMaxPlanes],
+                          SkSpan<const GrBackendTexture, SkYUVAInfo::kMaxPlanes> textures,
+                          GrSurfaceOrigin textureOrigin);
+
+    
+
+
+
+
+
+
+    
+    GrYUVABackendTextures(const SkYUVAInfo&,
+                          const GrBackendTexture textures[SkYUVAInfo::kMaxPlanes],
                           GrSurfaceOrigin textureOrigin);
 
     const std::array<GrBackendTexture, SkYUVAInfo::kMaxPlanes>& textures() const {

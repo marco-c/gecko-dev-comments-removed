@@ -5,7 +5,7 @@
 
 
 
-#include "include/private/base/SkFeatures.h"
+#include "include/private/SkFeatures.h"
 #include "src/core/SkBitmapProcState.h"
 #include "src/core/SkCpu.h"
 #include "src/core/SkOptsTargets.h"

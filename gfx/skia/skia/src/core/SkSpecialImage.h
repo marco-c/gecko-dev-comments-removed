@@ -66,6 +66,17 @@ public:
 
     bool isExactFit() const { return fSubset == SkIRect::MakeSize(this->backingStoreDimensions()); }
 
+    
+
+
+
+
+
+
+
+
+    SkSamplingOptions ganeshSafeSampling(const SkSamplingOptions& sampling) const;
+
     const SkColorInfo& colorInfo() const { return fColorInfo; }
     SkAlphaType alphaType() const { return fColorInfo.alphaType(); }
     SkColorType colorType() const { return fColorInfo.colorType(); }
@@ -88,6 +99,8 @@ public:
 
 
 
+
+
     sk_sp<SkSpecialImage> makeSubset(const SkIRect& subset) const {
         SkIRect absolute = subset.makeOffset(this->subset().topLeft());
         return this->onMakeBackingStoreSubset(absolute);
@@ -97,8 +110,8 @@ public:
 
 
 
-    sk_sp<SkSpecialImage> makePixelOutset() const {
-        return this->onMakeBackingStoreSubset(this->subset().makeOutset(1, 1));
+    sk_sp<SkSpecialImage> makePixelOutset(int n=1) const {
+        return this->onMakeBackingStoreSubset(this->subset().makeOutset(n, n));
     }
 
     

@@ -7,7 +7,7 @@
 
 
 
-#include "include/private/base/SkFeatures.h"
+#include "include/private/SkFeatures.h"
 
 #if SK_OPTS_TARGET == SK_OPTS_TARGET_DEFAULT
     

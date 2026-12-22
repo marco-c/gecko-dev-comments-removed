@@ -17,7 +17,10 @@
 #include "include/core/SkShader.h"
 #include "include/core/SkSurfaceProps.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkNoncopyable.h"
+#include "include/private/SkNoncopyable.h"
+#include "include/private/SkOnlyStackAllocatable.h"
+#include "src/partition_alloc/raw_ptr.h"
+#include "src/partition_alloc/raw_ref.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -241,16 +244,17 @@ public:
 
 
     struct GradientInfo {
-        int         fColorCount    = 0;        
-                                               
-                                               
-                                               
-        SkColor4f*  fColors        = nullptr;  
-        SkScalar*   fColorOffsets  = nullptr;  
-        SkPoint     fPoint[2];                 
-        SkScalar    fRadius[2];                
-        SkTileMode  fTileMode;
-        bool        fPremulInterp;
+        int                                    fColorCount = 0;  
+                                                                 
+                                                                 
+                                                                 
+                                                                 
+        raw_ptr<SkColor4f, AllowPtrArithmetic> fColors;          
+        raw_ptr<SkScalar, AllowPtrArithmetic>  fColorOffsets;    
+        SkPoint                                fPoint[2];        
+        SkScalar                               fRadius[2];       
+        SkTileMode                             fTileMode;
+        bool                                   fPremulInterp;
     };
 
     virtual GradientType asGradient(GradientInfo* info    = nullptr,
@@ -267,6 +271,8 @@ public:
 
 
     struct ContextRec {
+        SK_ONLY_STACK_ALLOCATABLE;
+
         ContextRec(SkAlpha paintAlpha,
                    const SkShaders::MatrixRec& matrixRec,
                    SkColorType dstColorType,
@@ -319,7 +325,7 @@ public:
 
     protected:
         
-        const SkShaderBase& fShader;
+        const raw_ref<const SkShaderBase, DanglingUntriaged> fShader;
 
         uint8_t getPaintAlpha() const { return fPaintAlpha; }
 
@@ -356,7 +362,8 @@ public:
 
 
 
-    virtual bool appendStages(const SkStageRec&, const SkShaders::MatrixRec&) const = 0;
+    [[nodiscard]] virtual bool appendStages(const SkStageRec&,
+                                            const SkShaders::MatrixRec&) const = 0;
 
     virtual SkImage* onIsAImage(SkMatrix*, SkTileMode[2]) const {
         return nullptr;

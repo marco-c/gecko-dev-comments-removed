@@ -12,21 +12,28 @@
 #include "include/core/SkSize.h"
 #include "include/core/SkSpan.h"
 #include "include/gpu/graphite/GraphiteTypes.h"
-#include "include/private/base/SkAPI.h"
-#include "include/private/base/SkMath.h"
+#include "include/private/SkAPI.h"
+#include "include/private/SkMath.h"
 
 #include <optional>
 #include <string>
 
-class SkData;
+#if defined(SK_GRAPHITE_USE_CALLBACK_EXECUTOR)
+template <typename WorkT> class SkExecutorBase;
+struct SkExecutorCallbackWork;
+using SkCallbackExecutor = SkExecutorBase<SkExecutorCallbackWork>;
+#else
 class SkExecutor;
+#endif
+
+class SkData;
 class SkRuntimeEffect;
 namespace skgpu { class ShaderErrorHandler; }
 
 namespace skgpu::graphite {
 
-struct ContextOptionsPriv;
 class PersistentPipelineStorage;
+struct ContextOptionsPriv;
 
 struct SK_API ContextOptions {
     ContextOptions() {}
@@ -139,6 +146,12 @@ struct SK_API ContextOptions {
 
 
 
+    bool fUseDrawListLayer = false;
+
+    
+
+
+
     using PipelineCallbackContext = void*;
 
     PipelineCallbackContext fPipelineCallbackContext = nullptr;
@@ -205,7 +218,11 @@ struct SK_API ContextOptions {
 
 
 
+#if defined(SK_GRAPHITE_USE_CALLBACK_EXECUTOR)
+    SkCallbackExecutor* fExecutor = nullptr;
+#else
     SkExecutor* fExecutor = nullptr;
+#endif
 
     
 
@@ -221,6 +238,12 @@ struct SK_API ContextOptions {
 
 
      bool fEnableCapture = false;
+
+     
+
+
+
+     bool fAvoidDepthMode = false;
 
     
 

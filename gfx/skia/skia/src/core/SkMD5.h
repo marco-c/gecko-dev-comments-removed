@@ -8,10 +8,12 @@
 #ifndef SkMD5_DEFINED
 #define SkMD5_DEFINED
 
+#include "include/core/SkSpan.h"
 #include "include/core/SkStream.h"
 #include "include/core/SkString.h"
-#include "include/private/base/SkTo.h"
+#include "include/private/SkTo.h"
 
+#include <array>
 #include <cstdint>
 #include <cstring>
 
@@ -22,6 +24,13 @@ public:
 
     
 
+    bool write(SkSpan<const uint8_t> input);
+
+    
+
+
+
+
     bool write(const void* buffer, size_t size) final;
 
     size_t bytesWritten() const final { return SkToSizeT(this->byteCount); }
@@ -30,13 +39,13 @@ public:
         SkString toHexString() const;
         SkString toLowercaseHexString() const;
         bool operator==(Digest const& other) const {
-            return 0 == memcmp(data, other.data, sizeof(data));
+            return data == other.data;
         }
         bool operator!=(Digest const& other) const {
             return !(*this == other);
         }
 
-        uint8_t data[16];
+        std::array<uint8_t, 16> data;
     };
 
     
@@ -44,8 +53,8 @@ public:
 
 private:
     uint64_t byteCount;  
-    uint32_t state[4];   
-    uint8_t buffer[64];  
+    std::array<uint32_t, 4> state;   
+    std::array<uint8_t, 64> buffer;  
 };
 
 #endif

@@ -141,8 +141,12 @@ enum SkColorType : int {
     
     
     kR8_unorm_SkColorType,
+    
+    
+    
+    kBGR_888x_SkColorType,
 
-    kLastEnum_SkColorType     = kR8_unorm_SkColorType, 
+    kLastEnum_SkColorType     = kBGR_888x_SkColorType, 
 
 #if SK_PMCOLOR_BYTE_ORDER(B,G,R,A)
     kN32_SkColorType          = kBGRA_8888_SkColorType,

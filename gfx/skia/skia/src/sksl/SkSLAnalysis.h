@@ -8,8 +8,9 @@
 #ifndef SkSLAnalysis_DEFINED
 #define SkSLAnalysis_DEFINED
 
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkSLSampleUsage.h"
-#include "include/private/base/SkTArray.h"
+#include "include/private/SkTArray.h"
 
 #include <cstdint>
 #include <memory>
@@ -85,6 +86,12 @@ bool ContainsRTAdjust(const Expression& expr);
 bool ContainsVariable(const Expression& expr, const Variable& var);
 
 
+
+
+
+const Variable* GetRootVariable(const Expression& expr);
+
+
 bool HasSideEffects(const Expression& expr);
 
 
@@ -140,6 +147,8 @@ LoopControlFlowInfo GetLoopControlFlowInfo(const Statement& stmt);
 
 
 struct AssignmentInfo {
+    SK_ONLY_STACK_ALLOCATABLE;
+
     VariableReference* fAssignedVar = nullptr;
 };
 bool IsAssignable(Expression& expr, AssignmentInfo* info = nullptr,
@@ -260,6 +269,8 @@ skia_private::TArray<const SkSL::Variable*> GetComputeShaderMainParams(const Con
 
 class SymbolTableStackBuilder {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     
     SymbolTableStackBuilder(const Statement* stmt, std::vector<SymbolTable*>* stack);
 

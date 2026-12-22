@@ -9,6 +9,7 @@
 #define GrContextOptions_DEFINED
 
 #include "include/core/SkData.h"
+#include "include/core/SkExecutor.h"
 #include "include/core/SkString.h"
 #include "include/core/SkTypes.h"
 #include "include/gpu/ShaderErrorHandler.h"
@@ -18,8 +19,6 @@
 
 #include <optional>
 #include <vector>
-
-class SkExecutor;
 
 struct SK_API GrContextOptions {
     enum class Enable {
@@ -90,7 +89,7 @@ struct SK_API GrContextOptions {
 
 
 
-    SkExecutor* fExecutor = nullptr;
+    SkFunctionalExecutor* fExecutor = nullptr;
 
     
 
@@ -294,6 +293,14 @@ struct SK_API GrContextOptions {
 
 
     bool fAllowMSAAOnNewIntel = false;
+
+    
+    bool fAllowMSAAOnImagination = false;
+
+    
+    
+    
+    bool fAllowDiscardableMSAAOnImagination = false;
 
     
 

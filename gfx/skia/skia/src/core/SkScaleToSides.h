@@ -11,6 +11,7 @@
 #include "include/core/SkScalar.h"
 #include "include/core/SkTypes.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -20,11 +21,26 @@ public:
     
     
     
-    static void AdjustRadii(double limit, double scale, SkScalar* a, SkScalar* b) {
-        SkASSERTF(scale < 1.0 && scale > 0.0, "scale: %g", scale);
+    static void AdjustRadii(
+            double scale, SkScalar* a, SkScalar* b, SkScalar minCoord, SkScalar maxCoord) {
+        SkASSERTF(scale <= 1.0 && scale > 0.0, "scale: %g", scale);
+        const double limit =
+                std::min((double)maxCoord - (double)minCoord, (double)(maxCoord - minCoord));
 
-        *a = (float)((double)*a * scale);
-        *b = (float)((double)*b * scale);
+        if (scale < 1.0) {
+            *a = (float)((double)*a * scale);
+            *b = (float)((double)*b * scale);
+        }
+
+        
+        
+        
+        if (maxCoord - *b < minCoord) {
+            *b = nextafterf(maxCoord - minCoord, 0.0f);
+        }
+        if (minCoord + *a > maxCoord) {
+            *a = nextafterf(maxCoord - minCoord, 0.0f);
+        }
 
         if (*a + *b > limit) {
             float* minRadius = a;
@@ -47,7 +63,7 @@ public:
             
             
             
-            while (newMaxRadius + newMinRadius > limit) {
+            while (newMaxRadius + newMinRadius > limit && newMaxRadius > 0.0f) {
                 newMaxRadius = nextafterf(newMaxRadius, 0.0f);
             }
             *maxRadius = newMaxRadius;
@@ -58,7 +74,11 @@ public:
 
         SkASSERTF(*a + *b <= limit,
                   "\nlimit: %.17f, sum: %.17f, a: %.10f, b: %.10f, scale: %.20f",
-                  limit, *a + *b, *a, *b, scale);
+                  limit,
+                  *a + *b,
+                  *a,
+                  *b,
+                  scale);
     }
 };
 #endif 

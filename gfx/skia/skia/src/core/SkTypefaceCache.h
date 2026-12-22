@@ -12,7 +12,11 @@
 
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkTypeface.h"
-#include "include/private/base/SkTArray.h"
+#include "include/private/SkTArray.h"
+
+#include <atomic>
+#include <cstdint>
+#include <optional>
 
 class SkTypefaceCache {
 public:
@@ -51,6 +55,13 @@ public:
 
 
     static SkTypefaceID NewTypefaceID();
+
+    
+
+
+
+
+    static std::optional<SkTypefaceID> NextTypefaceID(std::atomic<uint64_t>* counter);
 
     
 

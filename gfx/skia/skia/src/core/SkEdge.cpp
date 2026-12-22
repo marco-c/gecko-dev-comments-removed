@@ -8,11 +8,11 @@
 #include "src/core/SkEdge.h"
 
 #include "include/core/SkRect.h"
-#include "include/private/base/SkDebug.h"
-#include "include/private/base/SkSafe32.h"
-#include "include/private/base/SkTo.h"
-#include "src/base/SkMathPriv.h"
+#include "include/private/SkDebug.h"
+#include "include/private/SkSafe32.h"
+#include "include/private/SkTo.h"
 #include "src/core/SkFDot6.h"
+#include "src/core/SkMathPriv.h"
 
 #include <algorithm>
 #include <utility>
@@ -28,6 +28,27 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+using SkFDot6Scaled = int32_t;
+using SkFixedScaled = int32_t;
 
 static inline SkFixed SkFDot6ToFixedDiv2(SkFDot6 value) {
     
@@ -74,7 +95,7 @@ void SkQuadraticEdge::dump() const {
 void SkCubicEdge::dump() const {
     SkDebugf("cube edge; %u segment(s) left: firstY:%d lastY:%d x:%g dx/dy:%g\n"
              "qx:%g qy:%g dcx:%g dcy:%g ddcx:%g ddcy:%g dddcx:%g dddcy:%g cLastX:%g cLastY:%g\n"
-             "\twinding:%d curveShift:%u dShift:%u\n",
+             "\twinding:%d curveShift:%u toFixedShift:%u\n",
              fSegmentCount,
              fFirstY,
              fLastY,
@@ -92,7 +113,7 @@ void SkCubicEdge::dump() const {
              SkFixedToFloat(fCLastY),
              static_cast<int8_t>(fWinding),
              fCurveShift,
-             fCubicDShift);
+             fToFixedShift);
 }
 #endif
 
@@ -231,7 +252,7 @@ static inline SkFDot6 cheap_distance(SkFDot6 dx, SkFDot6 dy) {
     return dy + (dx / 2);
 }
 
-static inline int diff_to_shift(SkFDot6 dx, SkFDot6 dy, int accuracy) {
+static inline int diff_to_steps(SkFDot6 dx, SkFDot6 dy, int accuracy) {
     
     SkFDot6 dist = cheap_distance(dx, dy);
 
@@ -299,7 +320,7 @@ bool SkQuadraticEdge::setQuadratic(const SkPoint pts[3]) {
     SkFDot6 deltaY = (2*y1 - y0 - y2) >> 2;
     
     
-    int shift = diff_to_shift(deltaX, deltaY, 0);
+    int shift = diff_to_steps(deltaX, deltaY, 0);
     SkASSERT(shift >= 0);
 
     
@@ -404,7 +425,7 @@ bool SkQuadraticEdge::nextSegment() {
 
 
 
-static inline int SkFDot6UpShift(SkFDot6 x, int upShift) {
+static inline SkFDot6Scaled SkFDot6UpShift(SkFDot6 x, int upShift) {
     SkASSERT((SkLeftShift(x, upShift) >> upShift) == x);
     return SkLeftShift(x, upShift);
 }
@@ -473,45 +494,58 @@ bool SkCubicEdge::setCubic(const SkPoint pts[4]) {
     SkFDot6 dx = cubic_delta_from_line(x0, x1, x2, x3);
     SkFDot6 dy = cubic_delta_from_line(y0, y1, y2, y3);
     
-    int shift = diff_to_shift(dx, dy, 2) + 1;
+    int stepExponent = diff_to_steps(dx, dy, 2) + 1;
     
-    SkASSERT(shift > 0);
-    if (shift > MAX_COEFF_SHIFT) {
-        shift = MAX_COEFF_SHIFT;
+    SkASSERT(stepExponent > 0);
+    if (stepExponent > MAX_COEFF_SHIFT) {
+        stepExponent = MAX_COEFF_SHIFT;
     }
 
     
-
-
-
-    int upShift = 6;    
-    int downShift = shift + upShift - 10;
-    if (downShift < 0) {
-        downShift = 0;
-        upShift = 10 - shift;
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    int precisionUpScale = 6;    
+    int toFixedShift = stepExponent + precisionUpScale - 10;
+    if (toFixedShift < 0) {
+        toFixedShift = 0;
+        precisionUpScale = 10 - stepExponent;
     }
 
     fWinding = winding;
     fEdgeType = Type::kCubic;
-    fSegmentCount = SkToU8(SkLeftShift(1, shift));
-    fCurveShift = SkToU8(shift);
-    fCubicDShift = SkToU8(downShift);
+    fSegmentCount = SkToU8(SkLeftShift(1, stepExponent));
+    fCurveShift = SkToU8(stepExponent);
+    fToFixedShift = SkToU8(toFixedShift);
 
     
-
-
-
-
-
-
-
-
-
     
-
-    SkFixed A = SkFDot6UpShift(x3 + 3 * (x1 - x2) - x0, upShift);
-    SkFixed B = SkFDot6UpShift(3 * (x0 - 2*x1 + x2), upShift);
-    SkFixed C = SkFDot6UpShift(3 * (x1 - x0), upShift);
 
     
     
@@ -519,22 +553,44 @@ bool SkCubicEdge::setCubic(const SkPoint pts[4]) {
     
     
     
-    
-    
-    fCDxDt = (A >> 2*shift) + (B >> shift) + C;
-    fCD2xDt2 = (3*A >> (shift - 1)) + 2*B;
+    SkFDot6Scaled A_scaled = SkFDot6UpShift(x3 + 3 * (x1 - x2) - x0, precisionUpScale);
+    SkFDot6Scaled B_scaled = SkFDot6UpShift(3 * (x0 - 2*x1 + x2), precisionUpScale);
+    SkFDot6Scaled C_scaled = SkFDot6UpShift(3 * (x1 - x0), precisionUpScale);
+
 
     
     
-    fCD3xDt3 = 3*A >> (shift - 1);
+    
+    
+    
 
-    A = SkFDot6UpShift(y3 + 3 * (y1 - y2) - y0, upShift);
-    B = SkFDot6UpShift(3 * (y0 - 2*y1 + y2), upShift);
-    C = SkFDot6UpShift(3 * (y1 - y0), upShift);
+    
+    
+    
 
-    fCDyDt = (A >> 2*shift) + (B >> shift) + C;
-    fCD2yDt2 = (3*A >> (shift - 1)) + 2*B;
-    fCD3yDt3 = 3*A >> (shift - 1);
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    fCDxDt   = (A_scaled >> 2*stepExponent) + (B_scaled >> stepExponent) + C_scaled;
+    fCD2xDt2 = (3*A_scaled >> (stepExponent - 1)) + 2*B_scaled;
+    fCD3xDt3 = 3*A_scaled >> (stepExponent - 1);
+
+    A_scaled = SkFDot6UpShift(y3 + 3 * (y1 - y2) - y0, precisionUpScale);
+    B_scaled = SkFDot6UpShift(3 * (y0 - 2*y1 + y2), precisionUpScale);
+    C_scaled = SkFDot6UpShift(3 * (y1 - y0), precisionUpScale);
+
+    fCDyDt   = (A_scaled >> 2*stepExponent) + (B_scaled >> stepExponent) + C_scaled;
+    fCD2yDt2 = (3*A_scaled >> (stepExponent - 1)) + 2*B_scaled;
+    fCD3yDt3 = 3*A_scaled >> (stepExponent - 1);
 
     fCx = SkFDot6ToFixed(x0);
     fCy = SkFDot6ToFixed(y0);
@@ -550,23 +606,40 @@ bool SkCubicEdge::nextSegment() {
     SkFixed oldx = fCx;
     SkFixed oldy = fCy;
     SkFixed newx, newy;
-    const int ddshift = fCurveShift;
-    const int dshift = fCubicDShift;
+    const int stepExponent = fCurveShift; 
+    const int toFixedShift = fToFixedShift;
 
     SkASSERT(count > 0);
 
     do {
         if (--count > 0)
         {
-            newx = oldx + (fCDxDt >> dshift);
-            fCDxDt += fCD2xDt2 >> ddshift;
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            newx = oldx + (fCDxDt >> toFixedShift);
+
+            
+            
+            
+            
+            fCDxDt += fCD2xDt2 >> stepExponent;
+
+            
+            
             fCD2xDt2 += fCD3xDt3;
 
-            newy = oldy + (fCDyDt >> dshift);
-            fCDyDt += fCD2yDt2 >> ddshift;
+            newy = oldy + (fCDyDt >> toFixedShift);
+            fCDyDt += fCD2yDt2 >> stepExponent;
             fCD2yDt2 += fCD3yDt3;
         }
-        else    
+        else 
         {
             newx = fCLastX;
             newy = fCLastY;

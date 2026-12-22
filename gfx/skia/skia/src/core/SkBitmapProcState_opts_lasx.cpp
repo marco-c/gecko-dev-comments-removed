@@ -5,7 +5,7 @@
 
 
 
-#include "include/private/base/SkFeatures.h" 
+#include "include/private/SkFeatures.h" 
 #include "src/core/SkOptsTargets.h" 
 
 #if defined(SK_CPU_LOONGARCH) && !defined(SK_ENABLE_OPTIMIZE_SIZE)

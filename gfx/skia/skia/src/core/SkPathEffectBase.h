@@ -13,6 +13,7 @@
 #include "include/core/SkPoint.h"
 #include "include/core/SkRect.h"
 #include "include/core/SkSpan.h"
+#include "include/private/SkTemplates.h"
 
 #include <optional>
 
@@ -30,17 +31,12 @@ public:
 
     class PointData {
     public:
-        PointData()
-            : fFlags(0)
-            , fPoints(nullptr)
-            , fNumPoints(0) {
+        PointData() {
             fSize.set(SK_Scalar1, SK_Scalar1);
             
             
         }
-        ~PointData() {
-            delete [] fPoints;
-        }
+        ~PointData() = default;
 
         
         
@@ -53,17 +49,17 @@ public:
             kUseClip_PointFlag            = 0x04,   
         };
 
-        uint32_t           fFlags;      
-        SkPoint*           fPoints;     
-        int                fNumPoints;  
-        SkVector           fSize;       
-        SkRect             fClipRect;   
-        SkPath             fPath;       
+        skia_private::AutoTMalloc<SkPoint> fPoints;  
+        uint32_t fFlags = 0;  
+        int fNumPoints = 0;  
+        SkVector fSize;  
+        SkRect fClipRect;  
+        SkPath fPath;  
 
-        SkPath             fFirst;      
-        SkPath             fLast;       
+        SkPath fFirst;  
+        SkPath fLast;  
 
-        SkSpan<SkPoint> points() { return {fPoints, (size_t)fNumPoints}; }
+        SkSpan<SkPoint> points() { return {fPoints.get(), (size_t)fNumPoints}; }
     };
 
     

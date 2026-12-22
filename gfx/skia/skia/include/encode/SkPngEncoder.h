@@ -10,8 +10,7 @@
 
 #include "include/core/SkDataTable.h"
 #include "include/core/SkRefCnt.h"
-#include "include/private/SkHdrMetadata.h"
-#include "include/private/base/SkAPI.h"
+#include "include/private/SkAPI.h"
 
 
 #include "include/encode/SkEncoder.h"  
@@ -23,8 +22,12 @@ class SkData;
 class SkImage;
 class SkPixmap;
 class SkWStream;
-struct skcms_ICCProfile;
 struct SkGainmapInfo;
+struct skcms_ICCProfile;
+
+namespace skhdr {
+class Metadata;
+}
 
 namespace SkPngEncoder {
 
@@ -76,7 +79,7 @@ struct Options {
     
 
 
-    skhdr::Metadata fHdrMetadata;
+    const skhdr::Metadata* fHdrMetadata = nullptr;
 
     
 

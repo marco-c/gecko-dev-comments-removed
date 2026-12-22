@@ -18,13 +18,15 @@
 #include "include/core/SkScalar.h"
 #include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
+#include "include/private/SkDebug.h"
 #include "include/private/SkIDChangeListener.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkPathRef.h"
-#include "include/private/base/SkDebug.h"
 #include "src/core/SkPathData.h"
 #include "src/core/SkPathEnums.h"
 #include "src/core/SkPathRaw.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -82,9 +84,9 @@ public:
 
 
     static SkPathFirstDirection OppositeFirstDirection(SkPathFirstDirection dir) {
-        static const SkPathFirstDirection gOppositeDir[] = {
+        static constexpr auto gOppositeDir = std::to_array<SkPathFirstDirection>({
             SkPathFirstDirection::kCCW, SkPathFirstDirection::kCW, SkPathFirstDirection::kUnknown,
-        };
+        });
         return gOppositeDir[(unsigned)dir];
     }
 
@@ -183,6 +185,8 @@ public:
 
     struct Iterate {
     public:
+        SK_ONLY_STACK_ALLOCATABLE;
+
         Iterate(SkPath&&) = delete;
         Iterate(const SkPath& path)
             : Iterate(path.verbs(), path.points().data(), path.conicWeights().data())
@@ -245,7 +249,7 @@ public:
 
     
     static int PtsInIter(unsigned verb) {
-        static const uint8_t gPtsInVerb[] = {
+        static constexpr auto gPtsInVerb = std::to_array<uint8_t>({
             1,  
             2,  
             3,  
@@ -253,7 +257,7 @@ public:
             4,  
             0,  
             0   
-        };
+        });
 
         SkASSERT(verb < std::size(gPtsInVerb));
         return gPtsInVerb[verb];
@@ -264,7 +268,7 @@ public:
     
     
     static int PtsInVerb(unsigned verb) {
-        static const uint8_t gPtsInVerb[] = {
+        static constexpr auto gPtsInVerb = std::to_array<uint8_t>({
             1,  
             1,  
             2,  
@@ -272,7 +276,7 @@ public:
             3,  
             0,  
             0   
-        };
+        });
 
         SkASSERT(verb < std::size(gPtsInVerb));
         return gPtsInVerb[verb];
@@ -438,6 +442,8 @@ public:
 
 
 class SkPathEdgeIter {
+    SK_ONLY_STACK_ALLOCATABLE;
+
     const SkPathVerb* fVerbs;
     const SkPathVerb* fVerbsStop;
     const SkPoint*  fPts;
@@ -471,6 +477,8 @@ public:
 
     
     struct Result {
+        SK_ONLY_STACK_ALLOCATABLE;
+
         const SkPoint*  fPts;   
         Edge            fEdge;
         bool            fIsNewContour;

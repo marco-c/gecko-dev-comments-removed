@@ -27,6 +27,17 @@ using ValidateSPIRVProc = bool (*)(ErrorReporter&, SkSpan<const uint32_t>);
 
 
 
+
+
+
+
+
+inline constexpr uint32_t kSPIRVVersion = 0x00010300;  
+
+
+
+
+
 bool ToSPIRV(Program& program, const ShaderCaps* caps, OutputStream& out, ValidateSPIRVProc = nullptr);
 bool ToSPIRV(Program& program,
              const ShaderCaps* caps,

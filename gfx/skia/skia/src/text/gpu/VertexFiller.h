@@ -13,9 +13,9 @@
 #include "include/core/SkScalar.h"
 #include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkTLogic.h"
-#include "src/base/SkVx.h"
+#include "include/private/SkTLogic.h"
 #include "src/core/SkColorData.h"
+#include "src/core/SkVx.h"
 
 #include <cstddef>
 #include <optional>
@@ -29,6 +29,7 @@ enum class MaskFormat : int;
 }
 
 namespace sktext::gpu {
+class AtlasSubRun;
 class SubRunAllocator;
 
 enum FillerType {
@@ -61,15 +62,11 @@ public:
                              SubRunAllocator *alloc,
                              FillerType fillerType);
 
-    static std::optional<VertexFiller> MakeFromBuffer(SkReadBuffer &buffer,
-                                                      SubRunAllocator *alloc);
-
     int unflattenSize() const { return fLeftTop.size_bytes(); }
 
-    void flatten(SkWriteBuffer &buffer) const;
-
     std::tuple<SkRect, SkMatrix> boundsAndDeviceMatrix(const SkMatrix& localToDevice,
-                                                       SkPoint drawOrigin) const;
+                                                       SkPoint drawOrigin,
+                                                       bool supportBilerpAtlas = true) const;
 
     
     
@@ -86,16 +83,32 @@ public:
 
     bool canDrawDirect() const { return fCanDrawDirect; }
 
+    const SkMatrix& creationMatrix() const { return fCreationMatrix; }
+
     std::tuple<bool, SkVector> canUseDirect(const SkMatrix& positionMatrix) const {
         return CanUseDirect(fCreationMatrix, positionMatrix);
     }
-
     SkMatrix viewDifference(const SkMatrix& positionMatrix) const;
 
-private:
+    
+    
+    
+    static constexpr SkScalar kMaxDirectCoord = 1 << 21;  
+
+    
+    
+    
+    static bool ValidDirectPosition(SkPoint pt);
+
+    
+    
+    
+    
+    
     static std::tuple<bool, SkVector> CanUseDirect(const SkMatrix& creationMatrix,
                                                    const SkMatrix& positionMatrix);
 
+private:
     const skgpu::MaskFormat fMaskFormat;
     const bool fCanDrawDirect;
     const SkMatrix fCreationMatrix;

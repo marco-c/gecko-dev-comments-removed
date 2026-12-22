@@ -8,15 +8,17 @@
 #ifndef SKSL_CONTEXT
 #define SKSL_CONTEXT
 
-#include "include/private/base/SkAssert.h"
+#include "include/private/SkAssert.h"
+#include "src/partition_alloc/raw_ptr.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 
 namespace SkSL {
 
 class BuiltinTypes;
 class ErrorReporter;
+class SymbolTable;
 struct Module;
 struct ProgramConfig;
-class SymbolTable;
 
 
 
@@ -27,13 +29,15 @@ public:
     ~Context();
 
     
-    const BuiltinTypes& fTypes;
+    
+    RAW_PTR_EXCLUSION const BuiltinTypes& fTypes;
 
     
-    ProgramConfig* fConfig = nullptr;
+    raw_ptr<ProgramConfig, DanglingUntriaged> fConfig = nullptr;
 
     
-    ErrorReporter* fErrors;
+    
+    RAW_PTR_EXCLUSION ErrorReporter* fErrors;
 
     void setErrorReporter(ErrorReporter* e) {
         SkASSERT(e);
@@ -41,11 +45,11 @@ public:
     }
 
     
-    const Module* fModule = nullptr;
+    raw_ptr<const Module> fModule = nullptr;
 
     
     
-    SymbolTable* fSymbolTable = nullptr;
+    raw_ptr<SymbolTable> fSymbolTable = nullptr;
 };
 
 }  

@@ -16,6 +16,10 @@
 #include "include/core/SkScalar.h"
 #include "include/core/SkSurface.h"
 #include "include/core/SkTypes.h"
+#include "include/private/SkPixelStorage.h"
+#include "src/capture/SkCaptureManager.h"
+#include "src/image/SkImage_Base.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <cstdint>
 #include <memory>
@@ -23,11 +27,11 @@
 class GrBackendSemaphore;
 class GrBackendTexture;
 class GrRecordingContext;
+class GrSurfaceCharacterization;
 class SkCapabilities;
 class SkColorSpace;
 class SkPaint;
 class SkPixmap;
-class GrSurfaceCharacterization;
 class SkSurfaceProps;
 enum GrSurfaceOrigin : int;
 enum SkYUVColorSpace : int;
@@ -38,8 +42,8 @@ struct SkImageInfo;
 
 class SkSurface_Base : public SkSurface {
 public:
-    SkSurface_Base(int width, int height, const SkSurfaceProps*);
-    SkSurface_Base(const SkImageInfo&, const SkSurfaceProps*);
+    SkSurface_Base(int width, int height, const SkSurfaceProps*, sk_sp<SkPixelStorage>);
+    SkSurface_Base(const SkImageInfo&, const SkSurfaceProps*, sk_sp<SkPixelStorage>);
     ~SkSurface_Base() override;
 
     
@@ -58,10 +62,7 @@ public:
         kRaster,
     };
 
-    
-    
-    
-    virtual Type type() const { return Type::kNull; }
+    virtual Type type() const = 0;
 
     
     bool isRasterBacked() const { return this->type() == Type::kRaster; }
@@ -166,9 +167,9 @@ public:
     virtual bool onCharacterize(GrSurfaceCharacterization*) const { return false; }
     virtual bool onIsCompatible(const GrSurfaceCharacterization&) const { return false; }
 
-    
-    
-    virtual sk_sp<const SkCapabilities> onCapabilities();
+    virtual sk_sp<const SkCapabilities> onCapabilities() = 0;
+
+    sk_sp<SkPixelStorage> getPixelStorage() const { return fPixelStorage; }
 
     
 
@@ -187,11 +188,12 @@ public:
 private:
     
     
-    SkCanvas* fCachedCanvas = nullptr;
+    raw_ptr<SkCanvas>         fCachedCanvas;
     
     
     std::unique_ptr<SkCanvas> fOwnedBaseCanvas = nullptr;
     sk_sp<SkImage>            fCachedImage  = nullptr;
+
 
     
     [[nodiscard]] bool aboutToDraw(ContentChangeMode mode);
@@ -202,6 +204,9 @@ private:
 
     friend class SkCanvas;
     friend class SkSurface;
+
+protected:
+    sk_sp<SkPixelStorage>     fPixelStorage = nullptr;
 };
 
 SkCanvas* SkSurface_Base::getCachedCanvas() {
@@ -229,7 +234,7 @@ sk_sp<SkImage> SkSurface_Base::refCachedImage() {
 
     fCachedImage = this->onNewImageSnapshot();
 
-    SkASSERT(!fCachedCanvas || fCachedCanvas->getSurfaceBase() == this);
+    SkASSERT(!fOwnedBaseCanvas || fOwnedBaseCanvas->getSurface() == this);
     return fCachedImage;
 }
 

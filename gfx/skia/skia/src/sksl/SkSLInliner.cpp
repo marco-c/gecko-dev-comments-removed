@@ -11,8 +11,10 @@
 
 #include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkTArray.h"
-#include "src/base/SkEnumBitMask.h"
+#include "include/private/SkEnumBitMask.h"
+#include "include/private/SkOnlyStackAllocatable.h"
+#include "include/private/SkTArray.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 #include "src/sksl/SkSLAnalysis.h"
 #include "src/sksl/SkSLDefines.h"
 #include "src/sksl/SkSLErrorReporter.h"
@@ -353,6 +355,7 @@ std::unique_ptr<Expression> Inliner::inlineExpression(Position pos,
 std::unique_ptr<Statement> Inliner::inlineStatement(Position pos,
                                                     VariableRewriteMap* varMap,
                                                     SymbolTable* symbolTableForStatement,
+                                                    SymbolTable* topLevelSymbolTable,
                                                     std::unique_ptr<Expression>* resultExpr,
                                                     Analysis::ReturnComplexity returnComplexity,
                                                     const Statement& statement,
@@ -360,8 +363,8 @@ std::unique_ptr<Statement> Inliner::inlineStatement(Position pos,
                                                     bool isBuiltinCode) {
     auto stmt = [&](const std::unique_ptr<Statement>& s) -> std::unique_ptr<Statement> {
         if (s) {
-            return this->inlineStatement(pos, varMap, symbolTableForStatement, resultExpr,
-                                         returnComplexity, *s, usage, isBuiltinCode);
+            return this->inlineStatement(pos, varMap, symbolTableForStatement, topLevelSymbolTable,
+                                         resultExpr, returnComplexity, *s, usage, isBuiltinCode);
         }
         return nullptr;
     };
@@ -375,7 +378,11 @@ std::unique_ptr<Statement> Inliner::inlineStatement(Position pos,
                                  const Expression* initialValue) -> ModifierFlags {
         return Transform::AddConstToVarModifiers(variable, initialValue, &usage);
     };
-    auto makeWithChildSymbolTable = [&](auto callback) -> std::unique_ptr<Statement> {
+    auto makeWithChildSymbolTable = [&](bool needsChildSymbolTable,
+                                        auto callback) -> std::unique_ptr<Statement> {
+        if (!needsChildSymbolTable) {
+            return callback(nullptr);
+        }
         SymbolTable* origSymbolTable = symbolTableForStatement;
         auto childSymbols = std::make_unique<SymbolTable>(origSymbolTable, isBuiltinCode);
         symbolTableForStatement = childSymbols.get();
@@ -389,19 +396,22 @@ std::unique_ptr<Statement> Inliner::inlineStatement(Position pos,
     ++fInlinedStatementCounter;
 
     switch (statement.kind()) {
-        case Statement::Kind::kBlock:
-            return makeWithChildSymbolTable([&](std::unique_ptr<SymbolTable> symbolTable) {
-                const Block& block = statement.as<Block>();
-                StatementArray statements;
-                statements.reserve_exact(block.children().size());
-                for (const std::unique_ptr<Statement>& child : block.children()) {
-                    statements.push_back(stmt(child));
-                }
-                return Block::Make(pos,
-                                   std::move(statements),
-                                   block.blockKind(),
-                                   std::move(symbolTable));
-            });
+        case Statement::Kind::kBlock: {
+            const Block& block = statement.as<Block>();
+            return makeWithChildSymbolTable(
+                    block.isScope() && block.symbolTable() != nullptr,
+                    [&](std::unique_ptr<SymbolTable> symbolTable) {
+                        StatementArray statements;
+                        statements.reserve_exact(block.children().size());
+                        for (const std::unique_ptr<Statement>& child : block.children()) {
+                            statements.push_back(stmt(child));
+                        }
+                        return Block::Make(pos,
+                                           std::move(statements),
+                                           block.blockKind(),
+                                           std::move(symbolTable));
+                    });
+        }
 
         case Statement::Kind::kBreak:
             return BreakStatement::Make(pos);
@@ -420,33 +430,37 @@ std::unique_ptr<Statement> Inliner::inlineStatement(Position pos,
             const ExpressionStatement& e = statement.as<ExpressionStatement>();
             return ExpressionStatement::Make(*fContext, expr(e.expression()));
         }
-        case Statement::Kind::kFor:
-            return makeWithChildSymbolTable([&](std::unique_ptr<SymbolTable> symbolTable) {
-                const ForStatement& f = statement.as<ForStatement>();
-                
-                
-                std::unique_ptr<Statement> initializerStmt = stmt(f.initializer());
-                std::unique_ptr<Expression> testExpr = expr(f.test());
-                std::unique_ptr<Expression> nextExpr = expr(f.next());
-                std::unique_ptr<Statement> bodyStmt = stmt(f.statement());
+        case Statement::Kind::kFor: {
+            const ForStatement& f = statement.as<ForStatement>();
+            return makeWithChildSymbolTable(
+                    f.symbols() != nullptr,
+                    [&](std::unique_ptr<SymbolTable> symbolTable) {
+                        
+                        
+                        std::unique_ptr<Statement> initializerStmt = stmt(f.initializer());
+                        std::unique_ptr<Expression> testExpr = expr(f.test());
+                        std::unique_ptr<Expression> nextExpr = expr(f.next());
+                        std::unique_ptr<Statement> bodyStmt = stmt(f.statement());
 
-                std::unique_ptr<LoopUnrollInfo> unrollInfo;
-                if (f.unrollInfo()) {
-                    
-                    
-                    
-                    unrollInfo = std::make_unique<LoopUnrollInfo>(*f.unrollInfo());
-                    unrollInfo->fIndex = RemapVariable(unrollInfo->fIndex, varMap);
-                }
+                        std::unique_ptr<LoopUnrollInfo> unrollInfo;
+                        if (f.unrollInfo()) {
+                            
+                            
+                            
+                            
+                            unrollInfo = std::make_unique<LoopUnrollInfo>(*f.unrollInfo());
+                            unrollInfo->fIndex = RemapVariable(unrollInfo->fIndex, varMap);
+                        }
 
-                return ForStatement::Make(*fContext, pos, ForLoopPositions{},
-                                          std::move(initializerStmt),
-                                          std::move(testExpr),
-                                          std::move(nextExpr),
-                                          std::move(bodyStmt),
-                                          std::move(unrollInfo),
-                                          std::move(symbolTable));
-            });
+                        return ForStatement::Make(*fContext, pos, ForLoopPositions{},
+                                                  std::move(initializerStmt),
+                                                  std::move(testExpr),
+                                                  std::move(nextExpr),
+                                                  std::move(bodyStmt),
+                                                  std::move(unrollInfo),
+                                                  std::move(symbolTable));
+                    });
+        }
 
         case Statement::Kind::kIf: {
             const IfStatement& i = statement.as<IfStatement>();
@@ -469,7 +483,8 @@ std::unique_ptr<Statement> Inliner::inlineStatement(Position pos,
             
             SkASSERT(resultExpr);
             if (returnComplexity <= Analysis::ReturnComplexity::kSingleSafeReturn) {
-                *resultExpr = expr(r.expression());
+                *resultExpr = this->inlineExpression(pos, varMap, topLevelSymbolTable,
+                                                     *r.expression());
                 return Nop::Make();
             }
 
@@ -615,7 +630,7 @@ Inliner::InlinedCall Inliner::inlineCall(const FunctionCall& call,
     }
 
     for (const std::unique_ptr<Statement>& stmt : body.children()) {
-        inlineStatements.push_back(this->inlineStatement(pos, &varMap, symbolTable,
+        inlineStatements.push_back(this->inlineStatement(pos, &varMap, symbolTable, symbolTable,
                                                          &resultExpr, returnComplexity, *stmt,
                                                          usage, caller->isBuiltin()));
     }
@@ -695,12 +710,16 @@ bool Inliner::isSafeToInline(const FunctionDefinition* functionDef, const Progra
 }
 
 
+
+
+
+
 struct InlineCandidate {
-    SymbolTable* fSymbols;                        
-    std::unique_ptr<Statement>* fParentStmt;      
-    std::unique_ptr<Statement>* fEnclosingStmt;   
-    std::unique_ptr<Expression>* fCandidateExpr;  
-    FunctionDefinition* fEnclosingFunction;       
+    RAW_PTR_EXCLUSION SymbolTable* fSymbols;                    
+    RAW_PTR_EXCLUSION std::unique_ptr<Statement>* fParentStmt;  
+    RAW_PTR_EXCLUSION std::unique_ptr<Statement>* fEnclosingStmt;   
+    RAW_PTR_EXCLUSION std::unique_ptr<Expression>* fCandidateExpr;  
+    RAW_PTR_EXCLUSION FunctionDefinition* fEnclosingFunction;       
 };
 
 struct InlineCandidateList {
@@ -709,6 +728,8 @@ struct InlineCandidateList {
 
 class InlineCandidateAnalyzer {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     
     InlineCandidateList* fCandidateList;
 
@@ -793,7 +814,7 @@ public:
             case Statement::Kind::kBlock: {
                 Block& block = (*stmt)->as<Block>();
                 for (std::unique_ptr<Statement>& blockStmt : block.children()) {
-                    this->visitStatement(&blockStmt);
+                    this->visitStatement(&blockStmt, isViableAsEnclosingStatement);
                 }
                 break;
             }
@@ -820,8 +841,16 @@ public:
             case Statement::Kind::kFor: {
                 ForStatement& forStmt = (*stmt)->as<ForStatement>();
                 
+                
+                
+                if (scopedStackBuilder.foundSymbolTable()) {
+                    fSymbolTableStack.pop_back();
+                }
                 this->visitStatement(&forStmt.initializer(),
                                      false);
+                if (scopedStackBuilder.foundSymbolTable()) {
+                    fSymbolTableStack.push_back(forStmt.symbols());
+                }
                 this->visitStatement(&forStmt.statement());
 
                 

@@ -17,12 +17,13 @@
 #include "include/core/SkScalar.h"
 #include "include/core/SkString.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkDebug.h"
-#include "include/private/base/SkFixed.h"
-#include "include/private/base/SkTo.h"
-#include "src/base/SkVx.h"
+#include "include/private/SkDebug.h"
+#include "include/private/SkFixed.h"
+#include "include/private/SkTo.h"
 #include "src/core/SkChecksum.h"
 #include "src/core/SkMask.h"
+#include "src/core/SkVx.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <algorithm>
 #include <cmath>
@@ -103,19 +104,19 @@ struct SkPackedGlyphID {
         return this->fID < that.fID;
     }
 
-    SkGlyphID glyphID() const {
+    constexpr SkGlyphID glyphID() const {
         return (fID >> kGlyphID) & kGlyphIDMask;
     }
 
-    uint32_t value() const {
+    constexpr uint32_t value() const {
         return fID;
     }
 
-    SkFixed getSubXFixed() const {
+    constexpr SkFixed getSubXFixed() const {
         return this->subToFixed(kSubPixelX);
     }
 
-    SkFixed getSubYFixed() const {
+    constexpr SkFixed getSubYFixed() const {
         return this->subToFixed(kSubPixelY);
     }
 
@@ -578,32 +579,32 @@ private:
     
     
     struct Intercept {
-        Intercept* fNext;
-        SkScalar   fBounds[2];    
-        SkScalar   fInterval[2];  
+        raw_ptr<Intercept> fNext;
+        SkScalar           fBounds[2];    
+        SkScalar           fInterval[2];  
     };
 
     struct PathData {
-        Intercept* fIntercept{nullptr};
-        SkPath     fPath;
-        bool       fHasPath{false};
+        raw_ptr<Intercept> fIntercept{nullptr};
+        SkPath             fPath;
+        bool               fHasPath{false};
         
         
         
         
-        bool       fHairline{false};
+        bool               fHairline{false};
         
         
         
         
         
-        bool       fModified{false};
+        bool               fModified{false};
     };
 
     struct DrawableData {
-        Intercept* fIntercept{nullptr};
-        sk_sp<SkDrawable> fDrawable;
-        bool fHasDrawable{false};
+        raw_ptr<Intercept> fIntercept{nullptr};
+        sk_sp<SkDrawable>  fDrawable;
+        bool               fHasDrawable{false};
     };
 
     size_t allocImage(SkArenaAlloc* alloc);
@@ -628,13 +629,13 @@ private:
               fLeft = 0;
 
     
-    void*     fImage    = nullptr;
+    raw_ptr<void, DanglingUntriaged> fImage = nullptr;
 
     
     
     
-    PathData* fPathData = nullptr;
-    DrawableData* fDrawableData = nullptr;
+    raw_ptr<PathData, DanglingUntriaged>     fPathData = nullptr;
+    raw_ptr<DrawableData, DanglingUntriaged> fDrawableData = nullptr;
 
     
     float     fAdvanceX = 0,

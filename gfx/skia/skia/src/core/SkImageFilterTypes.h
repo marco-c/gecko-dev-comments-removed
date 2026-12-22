@@ -22,11 +22,12 @@
 #include "include/core/SkSurfaceProps.h"
 #include "include/core/SkTileMode.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkFloatingPoint.h"
-#include "include/private/base/SkTArray.h"
-#include "include/private/base/SkTPin.h"
-#include "include/private/base/SkTo.h"
-#include "src/base/SkEnumBitMask.h"
+#include "include/private/SkEnumBitMask.h"
+#include "include/private/SkFloatingPoint.h"
+#include "include/private/SkOnlyStackAllocatable.h"
+#include "include/private/SkTArray.h"
+#include "include/private/SkTPin.h"
+#include "include/private/SkTo.h"
 #include "src/core/SkSpecialImage.h"
 
 #include <cstdint>
@@ -55,6 +56,12 @@ namespace skif {
 
 SkIRect RoundOut(SkRect);
 SkIRect RoundIn(SkRect);
+
+
+
+
+
+static constexpr int kLayerPadding = 1;
 
 
 
@@ -335,6 +342,10 @@ public:
     explicit LayerSpace(SkISize&& geometry) : fData(std::move(geometry)) {}
     explicit operator const SkISize&() const { return fData; }
 
+    static LayerSpace<SkISize> Padding() {
+        return LayerSpace(SkISize{kLayerPadding, kLayerPadding});
+    }
+
     int32_t width() const { return fData.width(); }
     int32_t height() const { return fData.height(); }
 
@@ -351,6 +362,7 @@ public:
     LayerSpace() = default;
     explicit LayerSpace(const SkSize& geometry) : fData(geometry) {}
     explicit LayerSpace(SkSize&& geometry) : fData(std::move(geometry)) {}
+    explicit LayerSpace(LayerSpace<SkISize> geometry) : fData(SkSize::Make(SkISize(geometry))) {}
     explicit operator const SkSize&() const { return fData; }
 
     SkScalar width() const { return fData.width(); }
@@ -868,7 +880,7 @@ private:
                         const LayerSpace<SkIRect>& subsetBounds,
                         bool clampSrcIfDisjoint=false) const;
     
-    FilterResult insetByPixel() const;
+    FilterResult insetByPixels(int n) const;
 
     enum class BoundsAnalysis : int {
         
@@ -1009,6 +1021,8 @@ SK_MAKE_BITMASK_OPS(FilterResult::BoundsAnalysis)
 
 class FilterResult::Builder {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     Builder(const Context& context);
     ~Builder();
 
@@ -1138,6 +1152,8 @@ sk_sp<Backend> MakeRasterBackend(const SkSurfaceProps& surfaceProps, SkColorType
 
 
 struct Stats {
+    SK_ONLY_STACK_ALLOCATABLE;
+
     int fNumVisitedImageFilters = 0; 
     int fNumCacheHits = 0; 
     int fNumOffscreenSurfaces = 0; 
@@ -1155,6 +1171,8 @@ struct Stats {
 
 class Context {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     Context(sk_sp<Backend> backend,
             const Mapping& mapping,
             const LayerSpace<SkIRect>& desiredOutput,

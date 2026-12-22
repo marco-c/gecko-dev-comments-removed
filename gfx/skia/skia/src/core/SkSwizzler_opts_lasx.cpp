@@ -6,7 +6,7 @@
 
 
 
-#include "include/private/base/SkFeatures.h" 
+#include "include/private/SkFeatures.h" 
 #include "src/core/SkOptsTargets.h" 
 #include "src/core/SkSwizzlePriv.h" 
 

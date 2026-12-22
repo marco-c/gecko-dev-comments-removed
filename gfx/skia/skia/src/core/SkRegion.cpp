@@ -7,21 +7,39 @@
 
 #include "include/core/SkRegion.h"
 
-#include "include/private/base/SkMacros.h"
-#include "include/private/base/SkMalloc.h"
-#include "include/private/base/SkMath.h"
-#include "include/private/base/SkTemplates.h"
-#include "include/private/base/SkTo.h"
-#include "src/base/SkBuffer.h"
-#include "src/base/SkSafeMath.h"
+#include "include/private/SkMacros.h"
+#include "include/private/SkMalloc.h"
+#include "include/private/SkMath.h"
+#include "include/private/SkOnlyStackAllocatable.h"
+#include "include/private/SkTemplates.h"
+#include "include/private/SkTo.h"
+#include "src/core/SkBuffer.h"
 #include "src/core/SkRegionPriv.h"
+#include "src/core/SkSafeMath.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstring>
 #include <functional>
 
 using namespace skia_private;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -49,6 +67,8 @@ constexpr int kRunArrayStackCount = 256;
 
 class RunArray {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     RunArray() { fPtr = fStack; }
     #ifdef SK_DEBUG
     int count() const { return fCount; }
@@ -72,6 +92,7 @@ public:
             fCount = count;
         }
     }
+
 private:
     SkRegionPriv::RunType fStack[kRunArrayStackCount];
     AutoTMalloc<SkRegionPriv::RunType> fMalloc;
@@ -96,6 +117,10 @@ static SkRegionPriv::RunType* skip_intervals(const SkRegionPriv::RunType runs[])
 #endif
     runs += intervals * 2 + 1;
     return const_cast<SkRegionPriv::RunType*>(runs);
+}
+
+static inline void assert_sentinel(int32_t value, bool isSentinel) {
+    SkASSERT(SkRegionValueIsSentinel(value) == isSentinel);
 }
 
 bool SkRegion::RunsAreARect(const SkRegion::RunType runs[], int count,
@@ -656,16 +681,19 @@ void SkRegion::translate(int dx, int dy, SkRegion* dst) const {
 
 
 
-bool SkRegion::setRects(const SkIRect rects[], int count) {
-    if (0 == count) {
-        this->setEmpty();
-    } else {
-        this->setRect(rects[0]);
-        for (int i = 1; i < count; i++) {
-            this->op(rects[i], kUnion_Op);
-        }
+bool SkRegion::setRects(SkSpan<const SkIRect> rects) {
+    if (rects.empty()) {
+        return this->setEmpty();
     }
-    return !this->isEmpty();
+    if (rects.size() == 1) {
+        return this->setRect(rects[0]);
+    }
+    
+    int mid = rects.size() / 2;
+    SkRegion left, right;
+    left.setRects(rects.first(mid));
+    right.setRects(rects.subspan(mid));
+    return this->op(left, right, kUnion_Op);
 }
 
 
@@ -685,6 +713,8 @@ static void assert_valid_pair(int left, int rite)
 #endif
 
 struct spanRec {
+    SK_ONLY_STACK_ALLOCATABLE;
+
     const SkRegionPriv::RunType*    fA_runs;
     const SkRegionPriv::RunType*    fB_runs;
     int                         fA_left, fA_rite, fB_left, fB_rite;
@@ -775,10 +805,20 @@ struct spanRec {
     }
 };
 
+
+
+
+
+
+
+
+
+
+
 static int distance_to_sentinel(const SkRegionPriv::RunType* runs) {
-    const SkRegionPriv::RunType* ptr = runs;
-    while (*ptr != SkRegion_kRunTypeSentinel) { ptr += 2; }
-    return ptr - runs;
+    int intervals = runs[-1];
+    SkASSERT_RELEASE(runs[intervals * 2] == SkRegion_kRunTypeSentinel);
+    return intervals * 2;
 }
 
 static int operate_on_span(const SkRegionPriv::RunType a_runs[],
@@ -823,15 +863,16 @@ static int operate_on_span(const SkRegionPriv::RunType a_runs[],
 #pragma warning ( pop )
 #endif
 
-static const struct {
+struct OpMinMax {
     uint8_t fMin;
     uint8_t fMax;
-} gOpMinMax[] = {
-    { 1, 1 },   
-    { 3, 3 },   
-    { 1, 3 },   
-    { 1, 2 }    
 };
+static constexpr auto gOpMinMax = std::to_array<OpMinMax>({
+    OpMinMax{ 1, 1 },   
+    OpMinMax{ 3, 3 },   
+    OpMinMax{ 1, 3 },   
+    OpMinMax{ 1, 2 }    
+});
 
 static_assert(0 == SkRegion::kDifference_Op, "");
 static_assert(1 == SkRegion::kIntersect_Op,  "");
@@ -840,6 +881,8 @@ static_assert(3 == SkRegion::kXOR_Op,        "");
 
 class RgnOper {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     RgnOper(int top, RunArray* array, SkRegion::Op op)
         : fMin(gOpMinMax[op].fMin)
         , fMax(gOpMinMax[op].fMax)
@@ -1050,20 +1093,18 @@ bool SkRegion::Oper(const SkRegion& rgnaOrig, const SkRegion& rgnbOrig, Op op,
     
     const SkRegion* rgna = &rgnaOrig;
     const SkRegion* rgnb = &rgnbOrig;
-    
 
     
     if (kReverseDifference_Op == op) {
-        using std::swap;
-        swap(rgna, rgnb);
+        std::swap(rgna, rgnb);
         op = kDifference_Op;
     }
 
     SkIRect bounds;
-    bool    a_empty = rgna->isEmpty();
-    bool    b_empty = rgnb->isEmpty();
-    bool    a_rect = rgna->isRect();
-    bool    b_rect = rgnb->isRect();
+    bool a_empty = rgna->isEmpty();
+    bool b_empty = rgnb->isEmpty();
+    bool a_rect = rgna->isRect();
+    bool b_rect = rgnb->isRect();
 
     switch (op) {
     case kDifference_Op:
@@ -1188,9 +1229,11 @@ static bool validate_run_count(int ySpanCount, int intervalCount, int runCount) 
     }
     SkSafeMath safeMath;
     int sum = 2;
+    
     sum = safeMath.addInt(sum, ySpanCount);
     sum = safeMath.addInt(sum, ySpanCount);
     sum = safeMath.addInt(sum, ySpanCount);
+    
     sum = safeMath.addInt(sum, intervalCount);
     sum = safeMath.addInt(sum, intervalCount);
     return safeMath && sum == runCount;
@@ -1218,6 +1261,7 @@ static bool validate_run(const int32_t* runs,
     const int32_t* const end = runs + runCount;
     SkIRect bounds = {0, 0, 0 ,0};  
     SkIRect rect = {0, 0, 0, 0};    
+    bool prevWasEmpty = true;       
     rect.fTop = *runs++;
     if (rect.fTop == SkRegion_kRunTypeSentinel) {
         return false;  
@@ -1245,6 +1289,15 @@ static bool validate_run(const int32_t* runs,
         SkASSERT(runs < end);
         if (xIntervals < 0 || xIntervals > intervalCount || runs + 1 + 2 * xIntervals > end) {
             return false;
+        }
+        if (xIntervals == 0) {
+            if (prevWasEmpty) {
+                
+                return false;
+            }
+            prevWasEmpty = true;
+        } else {
+            prevWasEmpty = false;
         }
         intervalCount -= xIntervals;
         bool firstInterval = true;

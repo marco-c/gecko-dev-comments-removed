@@ -13,7 +13,7 @@
 #include "include/core/SkMatrix.h"
 #include "include/core/SkPoint.h"
 #include "include/core/SkShader.h"
-#include "include/private/base/SkAssert.h"
+#include "include/private/SkAssert.h"
 #include "src/core/SkNextID.h"
 #include "src/image/SkImage_Base.h"
 #include "src/shaders/SkImageShader.h"
@@ -39,12 +39,27 @@ void SkSpecialImage::draw(SkCanvas* canvas,
                                                   : SkCanvas::kFast_SrcRectConstraint);
 }
 
+SkSamplingOptions SkSpecialImage::ganeshSafeSampling(const SkSamplingOptions& sampling) const {
+    if (this->isExactFit()) {
+        return sampling;
+    }
+    if (sampling.isAniso() || sampling.useCubic || sampling.mipmap != SkMipmapMode::kNone) {
+        
+        return SkSamplingOptions(SkFilterMode::kLinear);
+    }
+    return sampling;
+}
+
 
 
 sk_sp<SkShader> SkSpecialImage::asShader(SkTileMode tileMode,
                                          const SkSamplingOptions& sampling,
                                          const SkMatrix& lm,
                                          bool strict) const {
+    const SkSamplingOptions safeSampling = this->isGaneshBacked()
+            ? this->ganeshSafeSampling(sampling)
+            : sampling;
+
     
     
     SkMatrix subsetOrigin = SkMatrix::Translate(-this->subset().topLeft());
@@ -58,10 +73,10 @@ sk_sp<SkShader> SkSpecialImage::asShader(SkTileMode tileMode,
         
         
         return SkImageShader::MakeSubset(
-                this->asImage(), subset, tileMode, tileMode, sampling, &subsetOrigin);
+                this->asImage(), subset, tileMode, tileMode, safeSampling, &subsetOrigin);
     } else {
         
-        return this->asImage()->makeShader(tileMode, tileMode, sampling, subsetOrigin);
+        return this->asImage()->makeShader(tileMode, tileMode, safeSampling, subsetOrigin);
     }
 }
 

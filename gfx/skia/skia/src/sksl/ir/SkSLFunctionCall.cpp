@@ -9,11 +9,11 @@
 
 #include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkFloatingPoint.h"
-#include "include/private/base/SkTArray.h"
-#include "include/private/base/SkTo.h"
-#include "src/base/SkEnumBitMask.h"
-#include "src/base/SkHalf.h"
+#include "include/private/SkEnumBitMask.h"
+#include "include/private/SkFloatingPoint.h"
+#include "include/private/SkTArray.h"
+#include "include/private/SkTo.h"
+#include "src/core/SkHalf.h"
 #include "src/core/SkMatrixInvert.h"
 #include "src/sksl/SkSLAnalysis.h"
 #include "src/sksl/SkSLBuiltinTypes.h"
@@ -27,8 +27,10 @@
 #include "src/sksl/ir/SkSLChildCall.h"
 #include "src/sksl/ir/SkSLConstructor.h"
 #include "src/sksl/ir/SkSLConstructorCompound.h"
+#include "src/sksl/ir/SkSLFieldAccess.h"
 #include "src/sksl/ir/SkSLFunctionDeclaration.h"
 #include "src/sksl/ir/SkSLFunctionReference.h"
+#include "src/sksl/ir/SkSLIndexExpression.h"
 #include "src/sksl/ir/SkSLLayout.h"
 #include "src/sksl/ir/SkSLLiteral.h"
 #include "src/sksl/ir/SkSLMethodReference.h"
@@ -1022,21 +1024,19 @@ static bool argument_and_parameter_flags_match(const Expression& argument,
                                                const Variable& parameter) {
     
     
-    LayoutFlags paramPixelFormat = parameter.layout().fFlags & LayoutFlag::kAllPixelFormats;
-    if (paramPixelFormat != LayoutFlag::kNone) {
+    if (parameter.type().isStorageTexture() || parameter.type().isReadOnlyTexture()) {
         
-        if (parameter.type().isStorageTexture()) {
-            
-            
-            if (!argument.is<VariableReference>()) {
-                return false;
-            }
+        
+        
+        const Variable* var = Analysis::GetRootVariable(argument);
+        if (!var) {
+            return false;
+        }
 
-            
-            const Variable& var = *argument.as<VariableReference>().variable();
-            if ((var.layout().fFlags & LayoutFlag::kAllPixelFormats) != paramPixelFormat) {
-                return false;
-            }
+        LayoutFlags argPixelFormat = var->layout().fFlags & LayoutFlag::kAllPixelFormats;
+        LayoutFlags paramPixelFormat = parameter.layout().fFlags & LayoutFlag::kAllPixelFormats;
+        if (argPixelFormat != paramPixelFormat) {
+            return false;
         }
     }
 
@@ -1230,6 +1230,60 @@ std::unique_ptr<Expression> FunctionCall::Convert(const Context& context,
         return nullptr;
     }
 
+    if (function.intrinsicKind() == k_workgroupUniformLoad_IntrinsicKind) {
+        SkASSERT(arguments.size() == 1);
+        const Expression* expr = arguments[0].get();
+        const Variable* rootVar = nullptr;
+        while (expr) {
+            if (expr->is<VariableReference>()) {
+                rootVar = expr->as<VariableReference>().variable();
+                break;
+            }
+            if (expr->is<FieldAccess>()) {
+                expr = expr->as<FieldAccess>().base().get();
+                continue;
+            }
+            if (expr->is<IndexExpression>()) {
+                const IndexExpression& indexExpr = expr->as<IndexExpression>();
+                if (indexExpr.base()->type().isVector()) {
+                    break;
+                }
+                expr = indexExpr.base().get();
+                continue;
+            }
+            break;
+        }
+        if (!rootVar || !rootVar->modifierFlags().isWorkgroup()) {
+            context.fErrors->error(pos,
+                                   "workgroupUniformLoad must be called with a variable expression "
+                                   "in workgroup address space");
+            return nullptr;
+        }
+    }
+
+    if (function.intrinsicKind() == k_subgroupBroadcast_IntrinsicKind ||
+        function.intrinsicKind() == k_subgroupShuffle_IntrinsicKind) {
+        
+        
+        
+        
+        
+        SkASSERT(arguments.size() == 2);
+        const bool isBroadcast = function.intrinsicKind() == k_subgroupBroadcast_IntrinsicKind;
+        SKSL_INT id;
+        if (!ConstantFolder::GetConstantInt(*arguments[1], &id)) {
+            if (isBroadcast) {
+                context.fErrors->error(arguments[1]->position(),
+                                       "subgroupBroadcast id must be a constant expression");
+                return nullptr;
+            }
+        } else if (id < 0 || id >= 128) {
+            context.fErrors->error(arguments[1]->position(),
+                                   std::string(function.name()) + " id must be less than 128");
+            return nullptr;
+        }
+    }
+
     if (function.intrinsicKind() == k_eval_IntrinsicKind) {
         
         
@@ -1261,8 +1315,7 @@ std::unique_ptr<Expression> FunctionCall::Make(const Context& context,
         }
     }
 
-    return std::make_unique<FunctionCall>(pos, returnType, &function, std::move(arguments),
-                                          nullptr);
+    return std::make_unique<FunctionCall>(pos, returnType, &function, std::move(arguments));
 }
 
 }  

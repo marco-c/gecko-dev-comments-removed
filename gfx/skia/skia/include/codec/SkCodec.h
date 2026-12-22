@@ -19,7 +19,7 @@
 #include "include/core/SkYUVAPixmaps.h"
 #include "include/private/SkEncodedInfo.h"
 #include "include/private/SkHdrMetadata.h"
-#include "include/private/base/SkNoncopyable.h"
+#include "include/private/SkNoncopyable.h"
 #include "modules/skcms/skcms.h"
 
 #include <cstddef>
@@ -320,6 +320,8 @@ public:
 
 
 
+
+
         kYes_ZeroInitialized,
         
 
@@ -369,6 +371,8 @@ public:
         int fFrameIndex;
 
         
+
+
 
 
 
@@ -496,6 +500,8 @@ public:
     }
 
     
+
+
 
 
 
@@ -1106,6 +1112,7 @@ private:
 
 
 
+
     void fillIncompleteImage(const SkImageInfo& dstInfo, void* dst, size_t rowBytes,
             ZeroInitialized zeroInit, int linesRequested, int linesDecoded);
 
@@ -1129,7 +1136,8 @@ private:
     friend class PNGCodecGM;    
     friend class SkSampledCodec;
     friend class SkIcoCodec;
-    friend class SkPngCodec;     
+    friend class SkIcoRustCodec;  
+    friend class SkPngCodecBase;  
     friend class SkAndroidCodec;  
     friend class SkCodecPriv;     
 };

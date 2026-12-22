@@ -10,6 +10,7 @@
 
 #include "include/core/SkImageInfo.h"
 #include "include/core/SkPixmap.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 
 #include <cstddef>
 
@@ -17,6 +18,8 @@
 
 
 struct SkWritePixelsRec {
+    SK_ONLY_STACK_ALLOCATABLE;
+
     
 
 

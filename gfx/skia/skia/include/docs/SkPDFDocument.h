@@ -4,14 +4,15 @@
 #define SkPDFDocument_DEFINED
 
 #include "include/core/SkDocument.h"
+#include "include/core/SkExecutor.h"
 #include "include/core/SkMilestone.h"
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkScalar.h"
 #include "include/core/SkSpan.h"
 #include "include/core/SkString.h"
-#include "include/private/base/SkAPI.h"
-#include "include/private/base/SkMacros.h"
-#include "include/private/base/SkNoncopyable.h"
+#include "include/private/SkAPI.h"
+#include "include/private/SkMacros.h"
+#include "include/private/SkNoncopyable.h"
 
 #include <cstdint>
 #include <memory>
@@ -20,7 +21,6 @@
 class SkCanvas;
 class SkCodec;
 class SkData;
-class SkExecutor;
 class SkPDFArray;
 class SkPDFStructTree;
 class SkPixmap;
@@ -167,6 +167,12 @@ struct Metadata {
 
 
 
+    bool fRasterizeAlphaGradientsForPrinting = false;
+
+    
+
+
+
     StructureElementNode* fStructureElementTreeRoot = nullptr;
 
     enum class Outline : int {
@@ -185,7 +191,7 @@ struct Metadata {
 
 
 
-    SkExecutor* fExecutor = nullptr;
+    SkFunctionalExecutor* fExecutor = nullptr;
 
     
 

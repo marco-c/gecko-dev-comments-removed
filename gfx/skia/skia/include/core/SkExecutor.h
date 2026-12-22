@@ -8,52 +8,57 @@
 #ifndef SkExecutor_DEFINED
 #define SkExecutor_DEFINED
 
-#include <functional>
-#include <memory>
 #include "include/core/SkTypes.h"
 
-class SK_API SkExecutor {
+#include <functional>
+#include <utility>
+
+template <typename WorkT>
+class SkExecutorBase {
 public:
-    virtual ~SkExecutor();
+    using WorkType = WorkT;
+
+    virtual ~SkExecutorBase() = default;
 
     
-    static std::unique_ptr<SkExecutor> MakeFIFOThreadPool(int threads = 0,
-                                                          bool allowBorrowing = true);
-    static std::unique_ptr<SkExecutor> MakeLIFOThreadPool(int threads = 0,
-                                                          bool allowBorrowing = true);
+    virtual void add(WorkT work, int ) { this->add(std::move(work)); }
 
     
-    
-    
-    
-    
-    static std::unique_ptr<SkExecutor> MakeMultiListFIFOThreadPool(int numWorkLists,
-                                                                   int threads = 0,
-                                                                   bool allowBorrowing = true);
-    static std::unique_ptr<SkExecutor> MakeMultiListLIFOThreadPool(int numWorkLists,
-                                                                   int threads = 0,
-                                                                   bool allowBorrowing = true);
-
-    
-    static SkExecutor& GetDefault();
-    static void SetDefault(SkExecutor*);  
-
-    
-    virtual void add(std::function<void(void)> fn, int ) { this->add(std::move(fn)); }
-
-    
-    virtual void add(std::function<void(void)>) = 0;
-
-    
-    virtual int discardAllPendingWork() { return 0; }
+    virtual void add(WorkT work) = 0;
 
     
     virtual void borrow() {}
 
 protected:
-    SkExecutor() = default;
-    SkExecutor(const SkExecutor&) = delete;
-    SkExecutor& operator=(const SkExecutor&) = delete;
+    SkExecutorBase() = default;
+    SkExecutorBase(const SkExecutorBase&) = delete;
+    SkExecutorBase& operator=(const SkExecutorBase&) = delete;
 };
 
-#endif
+
+extern template class SkExecutorBase<std::function<void()>>;
+
+
+class SK_API SkExecutor : public SkExecutorBase<std::function<void()>> {
+public:
+    
+    
+    static void SetDefault(SkExecutor*);
+};
+
+using SkFunctionalExecutor = SkExecutor;
+
+
+using SkExecutorCallbackContext = void*;
+using SkExecutorCallbackFunction = void(*)(SkExecutorCallbackContext);
+
+struct SkExecutorCallbackWork {
+    SkExecutorCallbackFunction fCallback = nullptr;
+    SkExecutorCallbackContext  fContext  = nullptr;
+};
+
+extern template class SkExecutorBase<SkExecutorCallbackWork>;
+
+using SkCallbackExecutor = SkExecutorBase<SkExecutorCallbackWork>;
+
+#endif 

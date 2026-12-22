@@ -17,13 +17,13 @@
 
 #include "include/gpu/ganesh/GrTypes.h"
 
-struct ID3D12Resource;
 class GrD3DResourceState;
+struct ID3D12Resource;
 typedef int GrD3DResourceStateEnum;
+struct GrD3DFenceInfo;
 struct GrD3DSurfaceInfo;
 struct GrD3DTextureResourceInfo;
 struct GrD3DTextureResourceSpec;
-struct GrD3DFenceInfo;
 
 
 

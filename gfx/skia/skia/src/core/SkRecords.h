@@ -30,7 +30,7 @@
 #include "include/core/SkString.h"
 #include "include/core/SkTextBlob.h"
 #include "include/core/SkVertices.h"
-#include "include/private/base/SkTemplates.h"
+#include "include/private/SkTemplates.h"
 #include "include/private/chromium/Slug.h"
 #include "src/core/SkDrawShadowInfo.h"
 
@@ -144,14 +144,6 @@ private:
 
 
 
-
-struct PreCachedPath : public SkPath {
-    PreCachedPath() {}
-    PreCachedPath(const SkPath& path);
-};
-
-
-
 struct TypedMatrix : public SkMatrix {
     TypedMatrix() {}
     TypedMatrix(const SkMatrix& matrix);
@@ -230,7 +222,7 @@ private:
 static_assert(sizeof(ClipOpAndAA) == 4, "ClipOpAndAASize");
 
 RECORD(ClipPath, 0,
-        PreCachedPath path;
+        SkPath path;
         ClipOpAndAA opAA)
 RECORD(ClipRRect, 0,
         SkRRect rrect;
@@ -296,7 +288,7 @@ RECORD(DrawBehind, kDraw_Tag|kHasPaint_Tag,
        SkPaint paint)
 RECORD(DrawPath, kDraw_Tag|kHasPaint_Tag,
         SkPaint paint;
-        PreCachedPath path)
+        SkPath path)
 RECORD(DrawPicture, kDraw_Tag|kHasPaint_Tag,
         Optional<SkPaint> paint;
         sk_sp<const SkPicture> picture;
@@ -348,7 +340,7 @@ RECORD(DrawMesh, kDraw_Tag|kHasPaint_Tag|kMultiDraw_Tag,
        SkMesh mesh;
        sk_sp<SkBlender> blender)
 RECORD(DrawShadowRec, kDraw_Tag,
-       PreCachedPath path;
+       SkPath path;
        SkDrawShadowRec rec)
 RECORD(DrawAnnotation, 0,  
        SkRect rect;

@@ -10,7 +10,7 @@
 
 #include "include/core/SkRect.h"
 #include "include/core/SkString.h"
-#include "src/base/SkBitmaskEnum.h"  
+#include "src/core/SkBitmaskEnum.h"  
 
 #include <cstdint>
 #include <type_traits>

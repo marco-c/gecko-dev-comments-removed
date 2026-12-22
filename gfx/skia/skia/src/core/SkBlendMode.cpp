@@ -9,13 +9,14 @@
 
 #include "include/core/SkColor.h"
 #include "include/core/SkPaint.h"
-#include "src/base/SkVx.h"
 #include "src/core/SkBlendModePriv.h"
 #include "src/core/SkColorData.h"
 #include "src/core/SkRasterPipeline.h"
 #include "src/core/SkRasterPipelineOpContexts.h"
 #include "src/core/SkRasterPipelineOpList.h"
+#include "src/core/SkVx.h"
 
+#include <array>
 #include <optional>
 
 bool SkBlendMode_ShouldPreScaleCoverage(SkBlendMode mode, bool rgb_coverage) {
@@ -60,27 +61,27 @@ bool SkBlendMode_AsCoeff(SkBlendMode mode, SkBlendModeCoeff* src, SkBlendModeCoe
         SkBlendModeCoeff    fDst;
     };
 
-    static constexpr CoeffRec kCoeffs[] = {
+    static constexpr auto kCoeffs = std::to_array<CoeffRec>({
         
         
         
-        { SkBlendModeCoeff::kZero,    SkBlendModeCoeff::kZero }, 
-        { SkBlendModeCoeff::kOne,     SkBlendModeCoeff::kZero }, 
-        { SkBlendModeCoeff::kZero,    SkBlendModeCoeff::kOne  }, 
-        { SkBlendModeCoeff::kOne,     SkBlendModeCoeff::kISA  }, 
-        { SkBlendModeCoeff::kIDA,     SkBlendModeCoeff::kOne  }, 
-        { SkBlendModeCoeff::kDA,      SkBlendModeCoeff::kZero }, 
-        { SkBlendModeCoeff::kZero,    SkBlendModeCoeff::kSA   }, 
-        { SkBlendModeCoeff::kIDA,     SkBlendModeCoeff::kZero }, 
-        { SkBlendModeCoeff::kZero,    SkBlendModeCoeff::kISA  }, 
-        { SkBlendModeCoeff::kDA,      SkBlendModeCoeff::kISA  }, 
-        { SkBlendModeCoeff::kIDA,     SkBlendModeCoeff::kSA   }, 
-        { SkBlendModeCoeff::kIDA,     SkBlendModeCoeff::kISA  }, 
+        CoeffRec{ SkBlendModeCoeff::kZero,    SkBlendModeCoeff::kZero }, 
+        CoeffRec{ SkBlendModeCoeff::kOne,     SkBlendModeCoeff::kZero }, 
+        CoeffRec{ SkBlendModeCoeff::kZero,    SkBlendModeCoeff::kOne  }, 
+        CoeffRec{ SkBlendModeCoeff::kOne,     SkBlendModeCoeff::kISA  }, 
+        CoeffRec{ SkBlendModeCoeff::kIDA,     SkBlendModeCoeff::kOne  }, 
+        CoeffRec{ SkBlendModeCoeff::kDA,      SkBlendModeCoeff::kZero }, 
+        CoeffRec{ SkBlendModeCoeff::kZero,    SkBlendModeCoeff::kSA   }, 
+        CoeffRec{ SkBlendModeCoeff::kIDA,     SkBlendModeCoeff::kZero }, 
+        CoeffRec{ SkBlendModeCoeff::kZero,    SkBlendModeCoeff::kISA  }, 
+        CoeffRec{ SkBlendModeCoeff::kDA,      SkBlendModeCoeff::kISA  }, 
+        CoeffRec{ SkBlendModeCoeff::kIDA,     SkBlendModeCoeff::kSA   }, 
+        CoeffRec{ SkBlendModeCoeff::kIDA,     SkBlendModeCoeff::kISA  }, 
 
-        { SkBlendModeCoeff::kOne,     SkBlendModeCoeff::kOne  }, 
-        { SkBlendModeCoeff::kZero,    SkBlendModeCoeff::kSC   }, 
-        { SkBlendModeCoeff::kOne,     SkBlendModeCoeff::kISC  }, 
-    };
+        CoeffRec{ SkBlendModeCoeff::kOne,     SkBlendModeCoeff::kOne  }, 
+        CoeffRec{ SkBlendModeCoeff::kZero,    SkBlendModeCoeff::kSC   }, 
+        CoeffRec{ SkBlendModeCoeff::kOne,     SkBlendModeCoeff::kISC  }, 
+    });
 
     if (mode > SkBlendMode::kScreen) {
         return false;

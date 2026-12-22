@@ -17,9 +17,9 @@
 #include "include/core/SkScalar.h"
 #include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkDebug.h"
-#include "include/private/base/SkTo.h"
-#include "include/private/base/SkTypeTraits.h"
+#include "include/private/SkDebug.h"
+#include "include/private/SkTo.h"
+#include "include/private/SkTypeTraits.h"
 
 #include <atomic>
 #include <cstddef>
@@ -32,15 +32,14 @@ class SkRRect;
 class SkWStream;
 enum class SkPathConvexity;
 enum class SkResolveConvexity;
-struct SkPathRaw;
 struct SkPathOvalInfo;
 struct SkPathRRectInfo;
+struct SkPathRaw;
 
 
 #define SK_LEGACY_PATH_ACCESSORS
 
 class SkPathData;
-
 
 
 
@@ -509,19 +508,6 @@ public:
 
 
     const SkRect& getBounds() const;
-
-    
-
-
-
-
-
-
-
-    void updateBoundsCache() const {
-        
-        this->getBounds();
-    }
 
     
 
@@ -1102,11 +1088,7 @@ public:
 
 
 
-
-
-
-
-    uint32_t getGenerationID() const;
+    uint64_t getGenerationID() const;
 
     
 

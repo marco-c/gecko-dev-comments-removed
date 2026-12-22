@@ -9,8 +9,9 @@
 
 #include "include/core/SkPoint.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkDebug.h"
-#include "include/private/base/SkMath.h"
+#include "include/private/SkDebug.h"
+#include "include/private/SkMath.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 #include "src/pathops/SkPathOpsTypes.h"
 
 class SkOpAngle;
@@ -166,8 +167,9 @@ public:
     double fT;
     SkPoint fPt;   
 protected:
-    SkOpSpanBase* fSpan;  
-    SkOpPtT* fNext;  
+    
+    RAW_PTR_EXCLUSION SkOpSpanBase* fSpan;  
+    RAW_PTR_EXCLUSION SkOpPtT* fNext;  
     bool fDeleted;  
     bool fDuplicatePt;  
     
@@ -403,10 +405,13 @@ private:
 
 protected:  
     SkOpPtT fPtT;  
-    SkOpSegment* fSegment;  
-    SkOpSpanBase* fCoinEnd;  
-    SkOpAngle* fFromAngle;  
-    SkOpSpan* fPrev;  
+    
+    
+    RAW_PTR_EXCLUSION SkOpSegment* fSegment;   
+    RAW_PTR_EXCLUSION SkOpSpanBase* fCoinEnd;  
+                                               
+    RAW_PTR_EXCLUSION SkOpAngle* fFromAngle;   
+    RAW_PTR_EXCLUSION SkOpSpan* fPrev;         
     int fSpanAdds;  
     bool fAligned;
     bool fChased;  
@@ -563,9 +568,11 @@ public:
     }
 
 private:  
-    SkOpSpan* fCoincident;  
-    SkOpAngle* fToAngle;  
-    SkOpSpanBase* fNext;  
+    
+    RAW_PTR_EXCLUSION SkOpSpan* fCoincident;  
+                                              
+    RAW_PTR_EXCLUSION SkOpAngle* fToAngle;    
+    RAW_PTR_EXCLUSION SkOpSpanBase* fNext;    
     int fWindSum;  
     int fOppSum;  
     int fWindValue;  

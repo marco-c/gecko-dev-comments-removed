@@ -8,6 +8,7 @@
 #ifndef SkJpegGainmapEncoder_DEFINED
 #define SkJpegGainmapEncoder_DEFINED
 
+#include "include/core/SkSpan.h"
 #include "include/encode/SkJpegEncoder.h"
 
 class SkPixmap;
@@ -42,6 +43,15 @@ public:
     
 
 
+    static bool MakeMPF(SkWStream* dst, SkSpan<const SkData* const> images);
+
+    
+
+
+
+
+
+    
     static bool MakeMPF(SkWStream* dst, const SkData** images, size_t imageCount);
 };
 

@@ -17,8 +17,8 @@
 #include "include/core/SkSpan.h"
 #include "include/core/SkString.h"
 #include "include/core/SkTypes.h"
+#include "include/private/SkOnce.h"
 #include "include/private/SkWeakRefCnt.h"
-#include "include/private/base/SkOnce.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -26,8 +26,8 @@
 
 class SkData;
 class SkDescriptor;
-class SkFontMgr;
 class SkFontDescriptor;
+class SkFontMgr;
 class SkScalerContext;
 class SkStream;
 class SkStreamAsset;
@@ -148,7 +148,13 @@ public:
 
 
 
-    static sk_sp<SkTypeface> MakeDeserialize(SkStream*, sk_sp<SkFontMgr> lastResortMgr);
+
+
+    using SkTypefaceStreamSanitizerProc = sk_sp<SkData> (*)(sk_sp<const SkData>);
+
+    static sk_sp<SkTypeface> MakeDeserialize(SkStream*,
+                                             sk_sp<SkFontMgr> lastResortMgr,
+                                             SkTypefaceStreamSanitizerProc = nullptr);
 
     
 

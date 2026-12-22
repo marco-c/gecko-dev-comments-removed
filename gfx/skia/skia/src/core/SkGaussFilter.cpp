@@ -7,8 +7,10 @@
 
 #include "src/core/SkGaussFilter.h"
 
-#include "include/private/base/SkAssert.h"
+#include "include/core/SkSpan.h"
+#include "include/private/SkAssert.h"
 
+#include <array>
 #include <cmath>
 
 
@@ -17,30 +19,32 @@ static constexpr double kGoodEnough = 1.0 / 100.0;
 
 
 
-static void normalize(int n, double* gauss) {
+static void normalize(SkSpan<double> gauss) {
+    SkASSERT(!gauss.empty());
+
     
     double sum = 0;
-    for (int i = n-1; i >= 1; i--) {
+    for (size_t i = gauss.size() - 1; i >= 1; i--) {
         sum += 2 * gauss[i];
     }
     sum += gauss[0];
 
     
-    for (int i = 0; i < n; i++) {
-        gauss[i] /= sum;
+    for (double& g : gauss) {
+        g /= sum;
     }
 
     
     
     sum = 0;
-    for (int i = n - 1; i >= 1; i--) {
+    for (size_t i = gauss.size() - 1; i >= 1; i--) {
         sum += 2 * gauss[i];
     }
 
     gauss[0] = 1 - sum;
 }
 
-static int calculate_bessel_factors(double sigma, double *gauss) {
+static int calculate_bessel_factors(double sigma, SkSpan<double> gauss) {
     auto var = sigma * sigma;
 
     
@@ -80,7 +84,7 @@ static int calculate_bessel_factors(double sigma, double *gauss) {
     
     
     auto d = std::exp(var);
-    double b[SkGaussFilter::kGaussArrayMax] = {besselI_0(var), besselI_1(var)};
+    std::array<double, SkGaussFilter::kGaussArrayMax> b = {besselI_0(var), besselI_1(var)};
     gauss[0] = b[0]/d;
     gauss[1] = b[1]/d;
 
@@ -97,7 +101,7 @@ static int calculate_bessel_factors(double sigma, double *gauss) {
         n += 1;
     }
 
-    normalize(n, gauss);
+    normalize(gauss.first(n));
 
     return n;
 }

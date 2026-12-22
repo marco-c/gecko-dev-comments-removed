@@ -10,7 +10,7 @@
 
 #include "include/core/SkFourByteTag.h"
 #include "include/core/SkTypes.h"
-#include "src/base/SkEndian.h"
+#include "src/core/SkEndian.h"
 
 
 typedef uint8_t SK_OT_BYTE;

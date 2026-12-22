@@ -11,6 +11,7 @@
 #include "include/core/SkColor.h"
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkTypes.h"
+#include "include/private/SkTemplates.h"
 
 
 
@@ -39,11 +40,11 @@ public:
     }
 
     
-    const SkPMColor* readColors() const { return fColors; }
+    const SkPMColor* readColors() const { return fColors.get(); }
 
 private:
-    SkPMColor*  fColors;
-    int         fCount;
+    skia_private::AutoTMalloc<SkPMColor> fColors;
+    int                                  fCount;
 
     using INHERITED = SkRefCnt;
 };

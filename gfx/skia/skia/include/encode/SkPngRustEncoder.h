@@ -12,7 +12,7 @@
 
 #include "include/core/SkDataTable.h"
 #include "include/core/SkRefCnt.h"
-#include "include/private/base/SkAPI.h"
+#include "include/private/SkAPI.h"
 
 class GrDirectContext;
 class SkData;
@@ -20,6 +20,12 @@ class SkEncoder;
 class SkImage;
 class SkPixmap;
 class SkWStream;
+
+struct SkGainmapInfo;
+
+namespace skhdr {
+class Metadata;
+}
 
 namespace SkPngRustEncoder {
 
@@ -63,6 +69,24 @@ struct Options {
 
 
     sk_sp<SkDataTable> fComments;
+
+    
+
+
+    const skhdr::Metadata* fHdrMetadata = nullptr;
+
+    
+
+
+
+
+
+
+
+
+
+    const SkPixmap* fGainmap = nullptr;
+    const SkGainmapInfo* fGainmapInfo = nullptr;
 };
 
 

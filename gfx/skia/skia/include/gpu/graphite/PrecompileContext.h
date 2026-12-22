@@ -9,8 +9,8 @@
 #define skgpu_graphite_PrecompileContext_DEFINED
 
 #include "include/core/SkRefCnt.h"
-#include "include/private/base/SingleOwner.h"
-#include "include/private/base/SkAPI.h"
+#include "include/private/SingleOwner.h"
+#include "include/private/SkAPI.h"
 
 #include <chrono>
 #include <memory>
@@ -20,9 +20,17 @@ class SkData;
 
 namespace skgpu::graphite {
 
-class SharedContext;
 class PrecompileContextPriv;
 class ResourceProvider;
+class SharedContext;
+
+
+
+
+
+
+
+
 
 class SK_API PrecompileContext {
 public:
@@ -75,6 +83,20 @@ public:
     std::string getPipelineLabel(sk_sp<SkData> serializedPipelineKey,
                                  uint32_t* uniqueHash = nullptr);
 
+    enum class ExternalFormatResult {
+        kInvalid,               
+        kNoExternalFormat,
+        kHasExternalFormat
+    };
+
+    
+
+
+
+
+
+    ExternalFormatResult containsExternalFormat(sk_sp<SkData> serializedPipelineKey) const;
+
     
     PrecompileContextPriv priv();
     const PrecompileContextPriv priv() const;  
@@ -85,9 +107,9 @@ private:
 
     explicit PrecompileContext(sk_sp<SharedContext>);
 
+    
     mutable SingleOwner fSingleOwner;
     sk_sp<SharedContext> fSharedContext;
-    std::unique_ptr<ResourceProvider> fResourceProvider;
 };
 
 }  

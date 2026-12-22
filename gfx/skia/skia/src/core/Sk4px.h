@@ -9,8 +9,8 @@
 #define Sk4px_DEFINED
 
 #include "include/core/SkColor.h"
-#include "src/base/SkVx.h"
 #include "src/core/SkColorData.h"
+#include "src/core/SkVx.h"
 
 
 class Sk4px {

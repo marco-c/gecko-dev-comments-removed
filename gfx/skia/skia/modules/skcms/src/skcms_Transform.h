@@ -118,6 +118,12 @@ enum class Op : int {
 
 
 
+
+
+
+
+static constexpr int SKCMS_MAX_PROGRAM_OPS = 64;
+
 #if defined(__clang__) || defined(__GNUC__)
     static constexpr float INFINITY_ = __builtin_inff();
 #else

@@ -10,7 +10,7 @@
 
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkSpan.h"
-#include "include/private/base/SkAPI.h"
+#include "include/private/SkAPI.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -69,6 +69,14 @@ public:
 
     void* writable_data() {
         return fSpan.data();
+    }
+
+    
+
+
+
+    SkSpan<uint8_t> writableByteSpan() {
+        return {reinterpret_cast<uint8_t*>(this->writable_data()), this->size()};
     }
 
     

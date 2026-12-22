@@ -7,6 +7,7 @@
 #ifndef SkTriColorShader_DEFINED
 #define SkTriColorShader_DEFINED
 
+#include <array>
 #include "include/core/SkMatrix.h"
 #include "include/core/SkTypes.h"
 #include "src/core/SkColorData.h"
@@ -39,7 +40,7 @@ private:
     const char* getTypeName() const override { return nullptr; }
 
     struct Matrix43 {
-        float fMat[12];  
+        std::array<float, 12> fMat;  
 
         
         void setConcat(const Matrix43 a, const SkMatrix& b) {

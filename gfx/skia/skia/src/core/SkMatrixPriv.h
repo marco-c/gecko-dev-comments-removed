@@ -14,7 +14,7 @@
 #include "include/core/SkRect.h"
 #include "include/core/SkScalar.h"
 #include "include/core/SkTypes.h"
-#include "src/base/SkVx.h"
+#include "src/core/SkVx.h"
 
 #include <cstdint>
 #include <cstring>
@@ -26,6 +26,11 @@ public:
         
         kMaxFlattenSize = 9 * sizeof(SkScalar) + sizeof(uint32_t),
     };
+
+    
+    
+    
+    static constexpr float kMaxHalfIntPrecisionFloat = 1 << 22;
 
     static size_t WriteToMemory(const SkMatrix& matrix, void* buffer) {
         return matrix.writeToMemory(buffer);
@@ -216,6 +221,24 @@ public:
                              SkScalar tolerance = SK_ScalarNearlyZero);
 
     static SkScalar ComputeResScaleForStroking(const SkMatrix& matrix);
+
+    
+    
+    static bool TranslationHasHalfIntPrecision(const SkMatrix& m) {
+        return SkScalarAbs(m.getTranslateX()) <= kMaxHalfIntPrecisionFloat &&
+               SkScalarAbs(m.getTranslateY()) <= kMaxHalfIntPrecisionFloat;
+    }
+
+    static bool TranslationHasHalfIntPrecision(const SkM44& m) {
+        return SkScalarAbs(m.rc(0, 3)) <= kMaxHalfIntPrecisionFloat &&
+               SkScalarAbs(m.rc(1, 3)) <= kMaxHalfIntPrecisionFloat;
+    }
+
+    
+    static bool IsPrecisePixelAlignedTranslation(const SkMatrix& m) {
+        return m.isTranslate() && TranslationHasHalfIntPrecision(m) &&
+               SkScalarIsInt(m.getTranslateX()) && SkScalarIsInt(m.getTranslateY());
+    }
 };
 
 #endif

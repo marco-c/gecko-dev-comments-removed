@@ -8,6 +8,7 @@
 #ifndef SkGaussFilter_DEFINED
 #define SkGaussFilter_DEFINED
 
+#include <array>
 #include <cstddef>
 
 
@@ -27,7 +28,7 @@ public:
     const double* end()   const { return &fBasis[fN]; }
 
 private:
-    double fBasis[kGaussArrayMax];
+    std::array<double, kGaussArrayMax> fBasis;
     int    fN;
 };
 

@@ -11,14 +11,18 @@
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkSpan.h" 
 #include "include/encode/SkEncoder.h"
-#include "include/private/base/SkAPI.h"
+#include "include/private/SkAPI.h"
 
+class GrDirectContext;
+class SkData;
+class SkImage;
 class SkPixmap;
 class SkWStream;
-class SkData;
-class GrDirectContext;
-class SkImage;
 struct skcms_ICCProfile;
+
+namespace skhdr {
+class Metadata;
+}
 
 namespace SkWebpEncoder {
 
@@ -42,6 +46,18 @@ struct SK_API Options {
 
     Compression fCompression = Compression::kLossy;
     float fQuality = 100.0f;
+
+    
+
+
+    const skhdr::Metadata* fHdrMetadata = nullptr;
+
+    
+
+
+
+
+    int fMethod = -1;
 };
 
 

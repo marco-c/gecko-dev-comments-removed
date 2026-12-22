@@ -9,6 +9,7 @@
 #define SkTMultiMap_DEFINED
 
 #include "src/core/SkTDynamicHash.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 
 
@@ -22,8 +23,8 @@ class SkTMultiMap {
 
         static const Key& GetKey(const ValueList& e) { return HashTraits::GetKey(*e.fValue); }
         static uint32_t Hash(const Key& key) { return HashTraits::Hash(key); }
-        T* fValue;
-        ValueList* fNext;
+        raw_ptr<T, DanglingUntriaged> fValue;
+        raw_ptr<ValueList> fNext;
 
         
         

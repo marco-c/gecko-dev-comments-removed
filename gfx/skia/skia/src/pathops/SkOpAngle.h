@@ -9,7 +9,8 @@
 
 #include "include/core/SkPath.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkDebug.h"
+#include "include/private/SkDebug.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 #include "src/pathops/SkLineParameters.h"
 #include "src/pathops/SkPathOpsCurve.h"
 #include "src/pathops/SkPathOpsTypes.h"
@@ -133,11 +134,13 @@ private:
     SkDCurveSweep fPart;  
     double fSide;
     SkLineParameters fTangentHalf;  
-    SkOpAngle* fNext;
-    SkOpSpanBase* fLastMarked;
-    SkOpSpanBase* fStart;
-    SkOpSpanBase* fEnd;
-    SkOpSpanBase* fComputedEnd;
+    
+    
+    RAW_PTR_EXCLUSION SkOpAngle* fNext;
+    RAW_PTR_EXCLUSION SkOpSpanBase* fLastMarked;
+    RAW_PTR_EXCLUSION SkOpSpanBase* fStart;
+    RAW_PTR_EXCLUSION SkOpSpanBase* fEnd;
+    RAW_PTR_EXCLUSION SkOpSpanBase* fComputedEnd;
     int fSectorMask;
     int8_t fSectorStart;  
     int8_t fSectorEnd;

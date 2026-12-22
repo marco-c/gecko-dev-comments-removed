@@ -8,14 +8,15 @@
 #ifndef SKSL_MODULELOADER
 #define SKSL_MODULELOADER
 
+#include "src/partition_alloc/raw_ref.h"
 #include "src/sksl/SkSLBuiltinTypes.h"
 #include <memory>
 
 namespace SkSL {
 
 class Compiler;
-struct Module;
 class Type;
+struct Module;
 
 using BuiltinTypePtr = const std::unique_ptr<Type> BuiltinTypes::*;
 
@@ -26,9 +27,11 @@ using BuiltinTypePtr = const std::unique_ptr<Type> BuiltinTypes::*;
 class ModuleLoader {
 private:
     struct Impl;
-    Impl& fModuleLoader;
+    std::unique_ptr<Impl> fLocalImpl;
+    const raw_ref<Impl> fModuleLoader;
 
 public:
+    ModuleLoader();
     ModuleLoader(ModuleLoader::Impl&);
     ~ModuleLoader();
 
@@ -37,8 +40,6 @@ public:
     static ModuleLoader Get();
 
     
-    
-    const BuiltinTypes& builtinTypes();
     const Module* rootModule();
 
     
@@ -57,9 +58,6 @@ public:
     
     
     void addPublicTypeAliases(const SkSL::Module* module);
-
-    
-    void unloadModules();
 };
 
 }  

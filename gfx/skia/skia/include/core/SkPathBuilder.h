@@ -18,8 +18,9 @@
 #include "include/core/SkScalar.h"
 #include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
+#include "include/private/SkAttributes.h"
 #include "include/private/SkPathRef.h"
-#include "include/private/base/SkTArray.h"
+#include "include/private/SkTArray.h"
 
 #include <cstdint>
 #include <optional>
@@ -27,8 +28,8 @@
 
 class SkPathData;
 class SkRRect;
-struct SkPathRaw;
 class SkString;
+struct SkPathRaw;
 
 
 #ifndef SK_SUPPORT_LEGACY_PATHBUILDER_SETLASTPT
@@ -36,9 +37,9 @@ class SkString;
 #endif
 
 class SK_API SkPathBuilder {
-    using PointsArray = skia_private::STArray<4, SkPoint>;
-    using VerbsArray = skia_private::STArray<4, SkPathVerb>;
-    using ConicWeightsArray = skia_private::STArray<2, float>;
+    using PointsArray       = skia_private::STArray<32, SkPoint>;
+    using VerbsArray        = skia_private::STArray<32, SkPathVerb>;
+    using ConicWeightsArray = skia_private::STArray<16, float>;
 public:
     
 
@@ -244,9 +245,17 @@ public:
 
 
 
-    SkPathBuilder& quadTo(const SkPoint pts[2]) { return this->quadTo(pts[0], pts[1]); }
+    SkPathBuilder& quadTo(SkSpan<const SkPoint, 2> pts) { return this->quadTo(pts[0], pts[1]); }
 
     
+    
+    SkPathBuilder& quadTo(const SkPoint pts[2]) {
+        return this->quadTo(SK_UNSAFE_TODO(SkSpan<const SkPoint, 2>(pts, 2)));
+    }
+
+    
+
+
 
 
 
@@ -314,8 +323,14 @@ public:
 
 
 
-    SkPathBuilder& conicTo(const SkPoint pts[2], SkScalar w) {
+    SkPathBuilder& conicTo(SkSpan<const SkPoint, 2> pts, SkScalar w) {
         return this->conicTo(pts[0], pts[1], w);
+    }
+
+    
+    
+    SkPathBuilder& conicTo(const SkPoint pts[2], SkScalar w) {
+        return this->conicTo(SK_UNSAFE_TODO(SkSpan<const SkPoint, 2>(pts, 2)), w);
     }
 
     
@@ -364,8 +379,14 @@ public:
 
 
 
-    SkPathBuilder& cubicTo(const SkPoint pts[3]) {
+    SkPathBuilder& cubicTo(SkSpan<const SkPoint, 3> pts) {
         return this->cubicTo(pts[0], pts[1], pts[2]);
+    }
+
+    
+    
+    SkPathBuilder& cubicTo(const SkPoint pts[3]) {
+        return this->cubicTo(SK_UNSAFE_TODO(SkSpan<const SkPoint, 3>(pts, 3)));
     }
 
     

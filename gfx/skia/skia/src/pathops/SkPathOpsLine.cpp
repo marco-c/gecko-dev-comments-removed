@@ -33,9 +33,31 @@ double SkDLine::exactPoint(const SkDPoint& xy) const {
     return -1;
 }
 
+
+
+
+
+
+static double interpolated_largest(const SkDPoint& p0, const SkDPoint& p1, double t) {
+    constexpr double kSegmentExtentFloorScale = 0.001;
+    double largest0 = std::max(std::abs(p0.fX), std::abs(p0.fY));
+    double largest1 = std::max(std::abs(p1.fX), std::abs(p1.fY));
+    double segExtent = std::max(std::abs(p1.fX - p0.fX), std::abs(p1.fY - p0.fY));
+    double minFloor = segExtent * kSegmentExtentFloorScale;
+    return std::max((1 - t) * largest0 + t * largest1, minFloor);
+}
+
 double SkDLine::nearPoint(const SkDPoint& xy, bool* unequal) const {
-    if (!AlmostBetweenUlps(fPts[0].fX, xy.fX, fPts[1].fX)
-            || !AlmostBetweenUlps(fPts[0].fY, xy.fY, fPts[1].fY)) {
+    
+    
+    
+    
+    
+    
+    if (fPts[0].fX == fPts[1].fX && !AlmostBequalUlps(xy.fX, fPts[0].fX)) {
+        return -1;
+    }
+    if (fPts[0].fY == fPts[1].fY && !AlmostBequalUlps(xy.fY, fPts[0].fY)) {
         return -1;
     }
     
@@ -46,16 +68,10 @@ double SkDLine::nearPoint(const SkDPoint& xy, bool* unequal) const {
     if (!between(0, numer, denom)) {
         return -1;
     }
-    if (!denom) {
-        return 0;
-    }
-    double t = numer / denom;
+    double t = denom ? numer / denom : 0;
     SkDPoint realPt = ptAtT(t);
     double dist = realPt.distance(xy);   
-    
-    double tiniest = std::min(std::min(std::min(fPts[0].fX, fPts[0].fY), fPts[1].fX), fPts[1].fY);
-    double largest = std::max(std::max(std::max(fPts[0].fX, fPts[0].fY), fPts[1].fX), fPts[1].fY);
-    largest = std::max(largest, -tiniest);
+    double largest = interpolated_largest(fPts[0], fPts[1], t);
     if (!AlmostEqualUlps_Pin(largest, largest + dist)) { 
         return -1;
     }
@@ -109,10 +125,8 @@ double SkDLine::NearPointH(const SkDPoint& xy, double left, double right, double
     SkDVector distU = {xy.fY - y, xy.fX - realPtX};
     double distSq = distU.fX * distU.fX + distU.fY * distU.fY;
     double dist = sqrt(distSq); 
-    double tiniest = std::min(std::min(y, left), right);
-    double largest = std::max(std::max(y, left), right);
-    largest = std::max(largest, -tiniest);
-    if (!AlmostEqualUlps(largest, largest + dist)) { 
+    double largest = interpolated_largest({left, y}, {right, y}, t);
+    if (!AlmostEqualUlps_Pin(largest, largest + dist)) { 
         return -1;
     }
     return t;
@@ -144,10 +158,8 @@ double SkDLine::NearPointV(const SkDPoint& xy, double top, double bottom, double
     SkDVector distU = {xy.fX - x, xy.fY - realPtY};
     double distSq = distU.fX * distU.fX + distU.fY * distU.fY;
     double dist = sqrt(distSq); 
-    double tiniest = std::min(std::min(x, top), bottom);
-    double largest = std::max(std::max(x, top), bottom);
-    largest = std::max(largest, -tiniest);
-    if (!AlmostEqualUlps(largest, largest + dist)) { 
+    double largest = interpolated_largest({x, top}, {x, bottom}, t);
+    if (!AlmostEqualUlps_Pin(largest, largest + dist)) { 
         return -1;
     }
     return t;

@@ -10,6 +10,7 @@
 
 #include "include/core/SkSize.h"
 #include "include/core/SkTypes.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 #include "src/sksl/SkSLContext.h"  
 #include "src/sksl/SkSLErrorReporter.h"
 #include "src/sksl/SkSLPosition.h"
@@ -41,19 +42,33 @@ constexpr int SK_LOCALINVOCATIONID_BUILTIN =      27;
 constexpr int SK_GLOBALINVOCATIONID_BUILTIN =     28;
 constexpr int SK_LOCALINVOCATIONINDEX_BUILTIN =   29;
 
+
+
+constexpr int SK_SUBGROUPSIZE_BUILTIN = 36;
+constexpr int SK_SUBGROUPID_BUILTIN = 40;
+constexpr int SK_SUBGROUPINVOCATIONID_BUILTIN = 41;
+
 namespace SkSL {
 
 class Inliner;
+class ModuleLoader;
 struct Module;
 enum class ModuleType : int8_t;
 class Pool;
-struct ProgramConfig;
 class ProgramUsage;
+struct ProgramConfig;
 enum class ProgramKind : int8_t;
-struct Program;
 class ProgramElement;
-struct ProgramSettings;
 class SymbolTable;
+struct Program;
+struct ProgramSettings;
+
+
+
+constexpr bool IsSubgroupBuiltin(int builtin) {
+    return builtin == SK_SUBGROUPSIZE_BUILTIN || builtin == SK_SUBGROUPID_BUILTIN ||
+           builtin == SK_SUBGROUPINVOCATIONID_BUILTIN;
+}
 
 
 
@@ -158,6 +173,7 @@ public:
     bool optimizeModuleBeforeMinifying(ProgramKind kind, Module& module, bool shrinkSymbols);
 
     const Module* moduleForProgramKind(ProgramKind kind);
+    const Module* moduleForProgramKind(ProgramKind kind, ModuleLoader& moduleLoader);
 
     
     void runInliner(Program& program);
@@ -172,7 +188,8 @@ private:
         }
 
     private:
-        Compiler& fCompiler;
+        
+        RAW_PTR_EXCLUSION Compiler& fCompiler;
     };
 
     

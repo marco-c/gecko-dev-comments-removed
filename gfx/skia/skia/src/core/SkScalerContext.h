@@ -13,6 +13,7 @@
 #include "include/core/SkMatrix.h"
 #include "include/core/SkPaint.h"
 #include "include/core/SkPath.h"
+#include "include/core/SkPoint.h"
 #include "include/core/SkRect.h"
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkScalar.h"
@@ -20,13 +21,13 @@
 #include "include/core/SkSurfaceProps.h"
 #include "include/core/SkTypeface.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkMacros.h"
-#include "include/private/base/SkPoint_impl.h"
-#include "include/private/base/SkTemplates.h"
-#include "include/private/base/SkTo.h"
+#include "include/private/SkMacros.h"
+#include "include/private/SkTemplates.h"
+#include "include/private/SkTo.h"
 #include "src/core/SkGlyph.h"
 #include "src/core/SkMask.h"
 #include "src/core/SkMaskGamma.h"
+#include "src/partition_alloc/raw_ref.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -242,6 +243,8 @@ SK_END_REQUIRE_DENSE
 
 
 struct SkScalerContextEffects {
+    SK_ONLY_STACK_ALLOCATABLE;
+
     SkScalerContextEffects() : fPathEffect(nullptr), fMaskFilter(nullptr) {}
     SkScalerContextEffects(SkPathEffect* pe, SkMaskFilter* mf)
             : fPathEffect(pe), fMaskFilter(mf) {}
@@ -291,7 +294,7 @@ public:
     SkScalerContext(SkTypeface&, const SkScalerContextEffects&, const SkDescriptor*);
     virtual ~SkScalerContext();
 
-    SkTypeface* getTypeface() const { return &fTypeface; }
+    SkTypeface* getTypeface() const { return &fTypeface.get(); }
 
     SkMask::Format getMaskFormat() const {
         return fRec.fMaskFormat;
@@ -460,8 +463,7 @@ private:
 
     
     
-    
-    SkTypeface& fTypeface;
+    const raw_ref<SkTypeface> fTypeface;
 
     
     sk_sp<SkPathEffect> fPathEffect;

@@ -61,10 +61,24 @@ public:
         kYUVA,     
         kUYVA,     
 
+#if defined(SK_ENABLE_YUVA_PACKED_422)
+        
+
+
+
+
+
+
+        kYUYV,
+
+        kLast = kYUYV
+#else
         kLast = kUYVA
+#endif
     };
 
     
+
 
 
 
@@ -268,6 +282,9 @@ constexpr int SkYUVAInfo::NumPlanes(PlaneConfig planeConfig) {
         case PlaneConfig::kY_VU_A:  return 3;
         case PlaneConfig::kYUVA:    return 1;
         case PlaneConfig::kUYVA:    return 1;
+#if defined(SK_ENABLE_YUVA_PACKED_422)
+        case PlaneConfig::kYUYV:    return 1;
+#endif
     }
     SkUNREACHABLE;
 }
@@ -304,6 +321,12 @@ constexpr int SkYUVAInfo::NumChannelsInPlane(PlaneConfig config, int i) {
         case SkYUVAInfo::PlaneConfig::kYUVA:
         case SkYUVAInfo::PlaneConfig::kUYVA:
             return i == 0 ? 4 : 0;
+#if defined(SK_ENABLE_YUVA_PACKED_422)
+        case SkYUVAInfo::PlaneConfig::kYUYV:
+            
+            
+            return i == 0 ? 4 : 0;
+#endif
     }
     return 0;
 }

@@ -9,25 +9,28 @@
 #include "include/core/SkMatrix.h"
 #include "include/core/SkPath.h"
 #include "include/core/SkPathBuilder.h"
+#include "include/core/SkPoint.h"
 #include "include/core/SkRect.h"
 #include "include/core/SkRegion.h"
 #include "include/core/SkScalar.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkDebug.h"
-#include "include/private/base/SkMalloc.h"
-#include "include/private/base/SkMath.h"
-#include "include/private/base/SkPoint_impl.h"
-#include "include/private/base/SkTDArray.h"
-#include "include/private/base/SkTFitsIn.h"
-#include "include/private/base/SkTo.h"
-#include "src/base/SkSafeMath.h"
-#include "src/base/SkTSort.h"
+#include "include/private/SkDebug.h"
+#include "include/private/SkMalloc.h"
+#include "include/private/SkMath.h"
+#include "include/private/SkOnlyStackAllocatable.h"
+#include "include/private/SkTDArray.h"
+#include "include/private/SkTFitsIn.h"
+#include "include/private/SkTo.h"
 #include "src/core/SkBlitter.h"
+#include "src/core/SkGeometry.h"
 #include "src/core/SkPathPriv.h"
 #include "src/core/SkRegionPriv.h"
+#include "src/core/SkSafeMath.h"
 #include "src/core/SkScan.h"
+#include "src/core/SkTSort.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
@@ -45,6 +48,8 @@ static bool sk_memeq32(const int32_t* SK_RESTRICT a, const int32_t* SK_RESTRICT 
 
 class SkRgnBuilder : public SkBlitter {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     SkRgnBuilder();
     ~SkRgnBuilder() override;
 
@@ -143,7 +148,7 @@ bool SkRgnBuilder::init(int maxHeight, int maxTransitions, bool pathIsInverse) {
         return false;
     }
 
-    SkSafeMath  safe;
+    SkSafeMath safe;
 
     if (pathIsInverse) {
         
@@ -262,28 +267,35 @@ void SkRgnBuilder::copyToRgn(SkRegion::RunType runs[]) const {
 }
 
 static unsigned verb_to_initial_last_index(SkPathVerb verb) {
-    static const uint8_t gPathVerbToInitialLastIndex[] = {
+    static constexpr auto gPathVerbToInitialLastIndex = std::to_array<uint8_t>({
         0,  
         1,  
         2,  
         2,  
         3,  
         0,  
-    };
+    });
     const unsigned index = static_cast<unsigned>(verb);
     SkASSERT(index < std::size(gPathVerbToInitialLastIndex));
     return gPathVerbToInitialLastIndex[index];
 }
 
 static unsigned verb_to_max_edges(SkPathVerb verb) {
-    static const uint8_t gPathVerbToMaxEdges[] = {
+    static constexpr auto gPathVerbToMaxEdges = std::to_array<uint8_t>({
         0,  
         1,  
         2,  
-        2,  
+        
+        
+        
+        
+        
+        
+        
+        2 << SkConic::kMaxConicToQuadPOW2,  
         3,  
         0,  
-    };
+    });
     const unsigned index = static_cast<unsigned>(verb);
     SkASSERT(index < std::size(gPathVerbToMaxEdges));
     return gPathVerbToMaxEdges[index];
@@ -291,6 +303,7 @@ static unsigned verb_to_max_edges(SkPathVerb verb) {
 
 
 static int count_path_runtype_values(const SkPath& path, int* itop, int* ibot) {
+    SkSafeMath safe;
     int maxEdges = 0;
     SkScalar    top = SkIntToScalar(SK_MaxS16);
     SkScalar    bot = SkIntToScalar(SK_MinS16);
@@ -300,7 +313,7 @@ static int count_path_runtype_values(const SkPath& path, int* itop, int* ibot) {
         const SkPathVerb verb = rec->fVerb;
         const SkSpan<const SkPoint> pts = rec->fPoints;
 
-        maxEdges += verb_to_max_edges(verb);
+        maxEdges = safe.addInt(maxEdges, verb_to_max_edges(verb));
 
         int lastIndex = verb_to_initial_last_index(verb);
         if (lastIndex > 0) {
@@ -318,6 +331,9 @@ static int count_path_runtype_values(const SkPath& path, int* itop, int* ibot) {
                 bot = pts[0].fY;
             }
         }
+    }
+    if (!safe) {
+        return -1;
     }
     if (0 == maxEdges) {
         return 0;   
@@ -364,22 +380,40 @@ bool SkRegion::setPath(const SkPath& path, const SkRegion& clip) {
     
     if (SkScan::PathRequiresTiling(clipBounds)) {
         static constexpr int kTileSize = 32767 >> 1; 
+        static constexpr int kTileLimit = 1000;      
         const SkIRect pathBounds = path.getBounds().roundOut();
 
         this->setEmpty();
 
+        SkIRect intersection;
+        if (!intersection.intersect(pathBounds, clipBounds)) {
+            return false;
+        }
+
+        SkSafeMath safe;
+        int width = safe.subInt(intersection.fRight, intersection.fLeft);
+        int height = safe.subInt(intersection.fBottom, intersection.fTop);
+
+        int tilesX = safe.divInt(safe.addInt(width, kTileSize - 1), kTileSize);
+        int tilesY = safe.divInt(safe.addInt(height, kTileSize - 1), kTileSize);
+
+        int totalTiles = safe.mulInt(tilesX, tilesY);
+
+        
+        if (!safe || totalTiles > kTileLimit) {
+            return false;
+        }
+
         
         
         
-        for (int64_t top = clipBounds.fTop; top < clipBounds.fBottom; top += kTileSize) {
-            int64_t bot = std::min(top + kTileSize, (int64_t)clipBounds.fBottom);
-            for (int64_t left = clipBounds.fLeft; left < clipBounds.fRight; left += kTileSize) {
-                int64_t right = std::min(left + kTileSize, (int64_t)clipBounds.fRight);
+        for (int64_t top = intersection.fTop; top < intersection.fBottom; top += kTileSize) {
+            int64_t bot = std::min(top + kTileSize, (int64_t)intersection.fBottom);
+            for (int64_t left = intersection.fLeft; left < intersection.fRight; left += kTileSize) {
+                int64_t right = std::min(left + kTileSize, (int64_t)intersection.fRight);
 
                 SkIRect tileClipBounds = {(int)left, (int)top, (int)right, (int)bot};
-                if (!SkIRect::Intersects(pathBounds, tileClipBounds)) {
-                    continue;
-                }
+                SkASSERT(SkIRect::Intersects(pathBounds, tileClipBounds));
 
                 
                 
@@ -403,6 +437,9 @@ bool SkRegion::setPath(const SkPath& path, const SkRegion& clip) {
     
     int pathTop, pathBot;
     int pathTransitions = count_path_runtype_values(path, &pathTop, &pathBot);
+    if (pathTransitions < 0) {
+        return this->setEmpty();
+    }
     if (0 == pathTransitions) {
         return check_inverse_on_empty_return(this, path, clip);
     }

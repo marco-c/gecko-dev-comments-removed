@@ -11,6 +11,7 @@
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkSurfaceProps.h"
 #include "include/core/SkTypes.h"
+#include "include/gpu/ganesh/GrDirectContext.h"
 
 #include <memory>
 
@@ -23,8 +24,8 @@ namespace skgpu::ganesh {
 class Device;
 }
 class SkCanvas;
-struct SkImageInfo;
 class SkSurfaceProps;
+struct SkImageInfo;
 
 
 
@@ -72,7 +73,7 @@ public:
 
     
     
-    void flush();
+    GrDirectContext::FlushResult flush();
 
     
 

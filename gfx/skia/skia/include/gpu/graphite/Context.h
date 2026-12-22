@@ -15,11 +15,12 @@
 #include "include/core/SkTypes.h"
 #include "include/gpu/graphite/GraphiteTypes.h"
 #include "include/gpu/graphite/Recorder.h"  
-#include "include/private/base/SingleOwner.h"
-#include "include/private/base/SkThreadAnnotations.h"
+#include "include/private/SingleOwner.h"
+#include "include/private/SkGPUContext.h"
+#include "include/private/SkThreadAnnotations.h"
 
 #if defined(GPU_TEST_UTILS)
-#include "include/private/base/SkMutex.h"
+#include "include/private/SkMutex.h"
 #endif
 
 #include <chrono>
@@ -29,24 +30,21 @@
 #include <memory>
 #include <vector>
 
-class SkColorInfo;
-class SkSurface;
 class SkCapture;
+class SkColorInfo;
+class SkContextCtorAccessor;
+class SkSurface;
 enum SkYUVColorSpace : int;
 class SkColorSpace;
 class SkTraceMemoryDump;
 struct SkIRect;
 struct SkImageInfo;
 
-namespace skcpu {
-class ContextImpl;
-class Recorder;
-}  
-
 namespace skgpu {
 enum class BackendApi : unsigned int;
 enum class GpuStatsFlags : uint32_t;
-}
+class MutableTextureState;
+}  
 
 namespace skgpu::graphite {
 
@@ -54,28 +52,28 @@ class BackendTexture;
 class Buffer;
 class ClientMappedBufferManager;
 class ContextPriv;
-struct ContextOptions;
 class PersistentPipelineStorage;
 class PrecompileContext;
 class QueueManager;
 class ResourceProvider;
 class SharedContext;
+class TextureFormatXferFn;
 class TextureProxy;
 class TextureProxyView;
+struct ContextOptions;
 
-class SK_API Context final {
+class SK_API Context final : private SkGPUContext {
 public:
     Context(const Context&) = delete;
     Context(Context&&) = delete;
     Context& operator=(const Context&) = delete;
     Context& operator=(Context&&) = delete;
 
-    ~Context();
+    ~Context() override;
 
     BackendApi backend() const;
 
     std::unique_ptr<Recorder> makeRecorder(const RecorderOptions& = {});
-    std::unique_ptr<skcpu::Recorder> makeCPURecorder();
 
     
 
@@ -83,7 +81,8 @@ public:
     std::unique_ptr<PrecompileContext> makePrecompileContext();
 
     InsertStatus insertRecording(const InsertRecordingInfo&);
-    bool submit(SubmitInfo submitInfo = {});
+    bool submit() override { return this->submit(SubmitInfo{}); }
+    bool submit(SubmitInfo submitInfo);
 
     
     bool hasUnfinishedGpuWork() const;
@@ -206,7 +205,7 @@ public:
     
 
 
-    void checkAsyncWorkCompletion();
+    void checkAsyncWorkCompletion() override;
 
     
 
@@ -225,7 +224,7 @@ public:
 
 
 
-    void freeGpuResources();
+    void freeGpuResources() override;
 
     
 
@@ -235,51 +234,60 @@ public:
 
     void performDeferredCleanup(
             std::chrono::milliseconds msNotUsed,
-            std::optional<std::chrono::microseconds> microsMaxPurgingDur = std::nullopt);
+            std::optional<std::chrono::microseconds> microsMaxPurgingDur = std::nullopt) override;
 
     
 
 
 
-    size_t currentBudgetedBytes() const;
+    size_t currentBudgetedBytes() const override;
 
     
 
 
-    size_t currentPurgeableBytes() const;
+    size_t currentPurgeableBytes() const override;
 
     
 
 
-    size_t maxBudgetedBytes() const;
-
-    
-
-
-
-    void setMaxBudgetedBytes(size_t bytes);
+    size_t maxBudgetedBytes() const override;
 
     
 
 
 
-    void dumpMemoryStatistics(SkTraceMemoryDump* traceMemoryDump) const;
+    void setMaxBudgetedBytes(size_t bytes) override;
 
     
 
 
 
-    bool isDeviceLost() const;
+    void dumpMemoryStatistics(SkTraceMemoryDump* traceMemoryDump) const override;
 
     
 
 
-    int maxTextureSize() const;
+
+    bool isDeviceLost() const override;
 
     
 
 
-    bool supportsProtectedContent() const;
+
+
+
+
+    bool oomed();
+
+    
+
+
+    int maxTextureSize() const override;
+
+    
+
+
+    bool supportsProtectedContent() const override;
 
     
 
@@ -310,6 +318,12 @@ public:
     sk_sp<SkCapture> endCapture();
 
     
+
+
+
+    bool setMutableState(const BackendTexture& texture, const skgpu::MutableTextureState& state);
+
+    
     ContextPriv priv();
     const ContextPriv priv() const;  
 
@@ -338,6 +352,7 @@ protected:
 private:
     friend class ContextPriv;
     friend class ContextCtorAccessor;
+    friend class ::SkContextCtorAccessor;
 
     struct PixelTransferResult {
         PixelTransferResult();
@@ -370,6 +385,10 @@ private:
 
     std::unique_ptr<Recorder> makeInternalRecorder() const;
 
+    std::unique_ptr<SkRecorder> makeRecorder(const RecorderOptions* graphiteOptions) override {
+        return this->makeRecorder(graphiteOptions ? *graphiteOptions : RecorderOptions{});
+    }
+
     template <typename SrcPixels> struct AsyncParams;
 
     template <typename ReadFn, typename... ExtraArgs>
@@ -390,16 +409,16 @@ private:
     
     void asyncReadTexture(std::unique_ptr<Recorder>,
                           const AsyncParams<TextureProxyView>&,
-                          const SkColorInfo& srcColorInfo);
+                          TextureFormatXferFn xferFn);
 
     
     
     
     PixelTransferResult transferPixels(Recorder*,
                                        const TextureProxyView& srcView,
-                                       const SkColorInfo& srcColorInfo,
                                        const SkColorInfo& dstColorInfo,
-                                       const SkIRect& srcRect);
+                                       const SkIRect& srcRect,
+                                       const TextureFormatXferFn& cpuXferFn);
 
     
     
@@ -412,7 +431,6 @@ private:
     std::unique_ptr<ResourceProvider> fResourceProvider;
     std::unique_ptr<ClientMappedBufferManager> fMappedBufferManager;
     std::unique_ptr<QueueManager> fQueueManager;
-    std::unique_ptr<const skcpu::ContextImpl> fCPUContext;
 
     PersistentPipelineStorage* fPersistentPipelineStorage;
 
@@ -435,6 +453,6 @@ private:
     const ContextID fContextID;
 };
 
-} 
+}  
 
-#endif 
+#endif  

@@ -8,10 +8,10 @@
 #ifndef SkAnalyticEdge_DEFINED
 #define SkAnalyticEdge_DEFINED
 
-#include "include/private/base/SkAssert.h"
-#include "include/private/base/SkDebug.h"
-#include "include/private/base/SkFixed.h"
-#include "include/private/base/SkSafe32.h"
+#include "include/private/SkAssert.h"
+#include "include/private/SkDebug.h"
+#include "include/private/SkFixed.h"
+#include "include/private/SkSafe32.h"
 
 #include <cstdint>
 
@@ -44,7 +44,11 @@ struct SkAnalyticEdge {
     Type fEdgeType;          
 
     int8_t  fCurveCount;    
-    uint8_t fCurveShift;    
+    
+    
+    
+    
+    uint8_t fCurveShift;
     Winding fWinding;
 
     static constexpr int kDefaultAccuracy = 2;  
@@ -134,7 +138,7 @@ struct SkAnalyticCubicEdge : public SkAnalyticEdge {
 
     SkFixed fSnappedY; 
 
-    uint8_t fCubicDShift;   
+    uint8_t fToFixedShift;        
 
     bool setCubicWithoutUpdate(const SkPoint pts[4], int shiftUp);
     bool setCubic(const SkPoint pts[4]);

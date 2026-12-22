@@ -11,12 +11,15 @@
 #include "include/core/SkPath.h"
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkTypes.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "src/core/SkGlyph.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 
 #include <memory>
 #include <optional>
 #include <variant>
 
+class SkAutoDescriptor;
 class SkDescriptor;
 class SkDrawable;
 class SkReadBuffer;
@@ -57,13 +60,21 @@ public:
     SkStrike* strike();
 
     
+    
     void resetStrike();
 
     
     const SkDescriptor& descriptor() const;
 
 private:
-    std::variant<sk_sp<SkStrike>, std::unique_ptr<SkStrikeSpec>> fStrikeOrSpec;
+    
+    
+    
+    
+    
+    std::variant<sk_sp<SkStrike>,
+                 std::unique_ptr<SkStrikeSpec>,
+                 std::unique_ptr<SkAutoDescriptor>> fStrikeInfo;
 };
 
 
@@ -94,24 +105,30 @@ public:
 };
 
 
-union IDOrPath {
-    IDOrPath() {}
-    IDOrPath(SkGlyphID glyphID) : fGlyphID{glyphID} {}
 
-    
-    ~IDOrPath() {}
-    SkGlyphID fGlyphID;
+struct IDOrPath {
+    IDOrPath() = default;
+    IDOrPath(SkGlyphID glyphID) : fGlyphID{glyphID} {}
+    ~IDOrPath() = default;
+
     SkPath fPath;
+    SkGlyphID fGlyphID{0};
 };
 
 
-union IDOrDrawable {
-    SkGlyphID fGlyphID;
-    SkDrawable* fDrawable;
+
+struct IDOrDrawable {
+    IDOrDrawable() = default;
+    IDOrDrawable(SkGlyphID glyphID) : fGlyphID{glyphID} {}
+
+    RAW_PTR_EXCLUSION SkDrawable* fDrawable{nullptr};
+    SkGlyphID fGlyphID{0};
 };
 
 
 class StrikeMutationMonitor {
+    SK_ONLY_STACK_ALLOCATABLE;
+
 public:
     StrikeMutationMonitor(StrikeForGPU* strike);
     ~StrikeMutationMonitor();

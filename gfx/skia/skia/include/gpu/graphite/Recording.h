@@ -9,14 +9,16 @@
 #define skgpu_graphite_Recording_DEFINED
 
 #include "include/core/SkRefCnt.h"
-#include "include/private/base/SkAPI.h"
-#include "include/private/base/SkTArray.h"
+#include "include/private/SkAPI.h"
+#include "include/private/SkTArray.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <unordered_set>
 #include <vector>
 
+class SkCaptureAsset;
+class SkPicture;
 struct SkISize;
 
 namespace skgpu {
@@ -78,12 +80,14 @@ private:
     uint32_t fRecorderID;
 
     
-    std::unique_ptr<TaskList> fRootTaskList;
-    
     
     
     
     std::vector<sk_sp<Resource>> fExtraResourceRefs;
+
+    
+    
+    std::unique_ptr<TaskList> fRootTaskList;
 
     std::unordered_set<sk_sp<TextureProxy>, ProxyHash> fNonVolatileLazyProxies;
     std::unordered_set<sk_sp<TextureProxy>, ProxyHash> fVolatileLazyProxies;
@@ -91,6 +95,8 @@ private:
     std::unique_ptr<LazyProxyData> fTargetProxyData;
 
     skia_private::TArray<sk_sp<RefCntedCallback>> fFinishedProcs;
+
+    skia_private::TArray<sk_sp<SkCaptureAsset>> fCapturedPictures;
 };
 
 } 

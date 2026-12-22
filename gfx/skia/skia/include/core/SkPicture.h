@@ -16,10 +16,14 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
+class SkBBoxHierarchy;
 class SkCanvas;
 class SkData;
 class SkMatrix;
+class SkRecord;
+class SkSnapshotArray;
 class SkStream;
 class SkWStream;
 enum class SkFilterMode;
@@ -84,7 +88,8 @@ public:
 
 
 
-    static sk_sp<SkPicture> MakeFromData(const void* data, size_t size,
+    static sk_sp<SkPicture> MakeFromData(const void* data,
+                                         size_t size,
                                          const SkDeserialProcs* procs = nullptr);
 
     
@@ -133,7 +138,7 @@ public:
 
 
 
-    virtual void playback(SkCanvas* canvas, AbortCallback* callback = nullptr) const = 0;
+    void playback(SkCanvas* canvas, AbortCallback* callback = nullptr) const;
 
     
 
@@ -146,7 +151,7 @@ public:
 
 
 
-    virtual SkRect cullRect() const = 0;
+    SkRect cullRect() const { return fCullRect; }
 
     
 
@@ -216,7 +221,8 @@ public:
 
 
 
-    virtual int approximateOpCount(bool nested = false) const = 0;
+
+    int approximateOpCount(bool nested = false) const;
 
     
 
@@ -225,7 +231,7 @@ public:
 
 
 
-    virtual size_t approximateBytesUsed() const = 0;
+    size_t approximateBytesUsed() const;
 
     
 
@@ -240,18 +246,23 @@ public:
 
 
 
-    sk_sp<SkShader> makeShader(SkTileMode tmx, SkTileMode tmy, SkFilterMode mode,
-                               const SkMatrix* localMatrix, const SkRect* tileRect) const;
+    sk_sp<SkShader> makeShader(SkTileMode tmx,
+                               SkTileMode tmy,
+                               SkFilterMode mode,
+                               const SkMatrix* localMatrix,
+                               const SkRect* tileRect) const;
 
     sk_sp<SkShader> makeShader(SkTileMode tmx, SkTileMode tmy, SkFilterMode mode) const {
         return this->makeShader(tmx, tmy, mode, nullptr, nullptr);
     }
 
 private:
-    
-    SkPicture();
-    friend class SkBigPicture;
-    friend class SkEmptyPicture;
+    SkPicture(const SkRect& cull,
+              sk_sp<const SkRecord> record,
+              std::unique_ptr<const SkSnapshotArray> drawablePicts,
+              sk_sp<const SkBBoxHierarchy> bbh,
+              size_t approxBytesUsedBySubPictures);
+
     friend class SkPicturePriv;
 
     void serialize(SkWStream*, const SkSerialProcs*, class SkRefCntSet* typefaces,
@@ -273,9 +284,6 @@ private:
     static bool BufferIsSKP(class SkReadBuffer*, struct SkPictInfo*);
     friend bool SkPicture_StreamIsSKP(SkStream*, struct SkPictInfo*);
 
-    
-    virtual const class SkBigPicture* asSkBigPicture() const { return nullptr; }
-
     static bool IsValidPictInfo(const struct SkPictInfo& info);
     static sk_sp<SkPicture> Forwardport(const struct SkPictInfo&,
                                         const class SkPictureData*,
@@ -284,7 +292,17 @@ private:
     struct SkPictInfo createHeader() const;
     class SkPictureData* backport() const;
 
-    uint32_t fUniqueID;
+    
+    
+    bool isPlaceholder() const { return !fRecord; }
+
+    const uint32_t fUniqueID;
+    const SkRect fCullRect;
+    const size_t fApproxBytesUsedBySubPictures;
+    const sk_sp<const SkRecord> fRecord;
+    const std::unique_ptr<const SkSnapshotArray> fDrawablePicts;
+    const sk_sp<const SkBBoxHierarchy> fBBH;
+
     mutable std::atomic<bool> fAddedToCache{false};
 };
 

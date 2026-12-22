@@ -5,7 +5,7 @@
 
 
 
-#include "src/base/SkStringView.h"
+#include "src/core/SkStringView.h"
 #include "src/sksl/SkSLContext.h"
 #include "src/sksl/SkSLModule.h"
 #include "src/sksl/SkSLProgramSettings.h"

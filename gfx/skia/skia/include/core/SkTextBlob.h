@@ -17,8 +17,8 @@
 #include "include/core/SkScalar.h"
 #include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkDebug.h"
-#include "include/private/base/SkTemplates.h"
+#include "include/private/SkDebug.h"
+#include "include/private/SkTemplates.h"
 
 #include <atomic>
 #include <cstdint>
@@ -73,7 +73,19 @@ public:
 
 
 
-    int getIntercepts(const SkScalar bounds[2], SkScalar intervals[],
+    int getIntercepts(SkSpan<const SkScalar, 2> bounds,
+                      SkScalar intervals[],
+                      const SkPaint* paint = nullptr) const;
+
+    
+
+
+
+
+
+
+    int getIntercepts(const SkScalar bounds[2],
+                      SkScalar intervals[],
                       const SkPaint* paint = nullptr) const;
 
     

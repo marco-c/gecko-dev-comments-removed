@@ -72,9 +72,7 @@ bool SkGenerateDistanceFieldFromBWImage(unsigned char* distanceField,
 
 
 
-inline size_t SkComputeDistanceFieldSize(int w, int h) {
-    return (w + 2*SK_DistanceFieldPad) * (h + 2*SK_DistanceFieldPad) * sizeof(unsigned char);
-}
+size_t SkComputeDistanceFieldSize(int w, int h);
 
 #endif 
 

@@ -10,27 +10,25 @@
 
 #include "include/core/SkExecutor.h"
 #include "include/core/SkTypes.h"
-#include "include/private/base/SkNoncopyable.h"
+#include "include/private/SkNoncopyable.h"
+#include "src/core/SkExecutors.h"
+#include "src/partition_alloc/raw_ref.h"
 
 #include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
 
+
+
 class SkTaskGroup : SkNoncopyable {
 public:
     
-    explicit SkTaskGroup(SkExecutor& executor = SkExecutor::GetDefault());
+    explicit SkTaskGroup(SkFunctionalExecutor& executor = SkFunctionalExecutors::GetDefault());
     ~SkTaskGroup() { this->wait(); }
 
     
-    void add(std::function<void(void)> fn);
-    void add(std::function<void(void)> fn, int workList);
-
-    void discardAllPendingWork();
-
-    
-    void batch(int N, std::function<void(int)> fn);
+    void add(std::function<void()> work, int workList = 0);
 
     
     
@@ -39,16 +37,9 @@ public:
     
     void wait();
 
-    
-    
-    struct Enabler {
-        explicit Enabler(int threads = -1);  
-        std::unique_ptr<SkExecutor> fThreadPool;
-    };
-
 private:
-    std::atomic<int32_t> fPending;
-    SkExecutor&          fExecutor;
+    std::atomic<int32_t>   fPending;
+    const raw_ref<SkFunctionalExecutor> fExecutor;
 };
 
 #endif

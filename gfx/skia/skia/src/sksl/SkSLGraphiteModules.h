@@ -18,7 +18,7 @@ struct GraphiteModules {
 
 
 
-GraphiteModules GetGraphiteModules();
+void LoadGraphiteModules();
 void SetGraphiteModuleData(const GraphiteModules&);
 
 }  

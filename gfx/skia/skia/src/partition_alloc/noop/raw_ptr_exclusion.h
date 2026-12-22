@@ -1,0 +1,23 @@
+
+
+
+
+
+
+
+#ifndef SRC_PARTITION_ALLOC_NOOP_RAW_PTR_EXCLUSION_H_
+#define SRC_PARTITION_ALLOC_NOOP_RAW_PTR_EXCLUSION_H_
+
+
+
+
+
+
+
+
+
+
+
+#define RAW_PTR_EXCLUSION
+
+#endif  

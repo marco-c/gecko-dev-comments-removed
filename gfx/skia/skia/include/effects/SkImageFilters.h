@@ -17,6 +17,7 @@
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkScalar.h"
 #include "include/core/SkShader.h"
+#include "include/core/SkSpan.h"
 #include "include/core/SkTileMode.h"
 #include "include/core/SkTypes.h"
 
@@ -416,10 +417,19 @@ public:
 
 
 
+
+
+
+
+
+
+
+
     static sk_sp<SkImageFilter> RuntimeShader(const SkRuntimeEffectBuilder& builder,
                                               SkScalar sampleRadius,
                                               std::string_view childShaderName,
-                                              sk_sp<SkImageFilter> input);
+                                              sk_sp<SkImageFilter> input,
+                                              bool restrictOutputToInputBounds = false);
 
     
 
@@ -438,6 +448,18 @@ public:
 
 
 
+
+    static sk_sp<SkImageFilter> RuntimeShader(const SkRuntimeEffectBuilder& builder,
+                                              SkSpan<const std::string_view> childShaderNames,
+                                              SkSpan<const sk_sp<SkImageFilter>> inputs) {
+        return RuntimeShader(builder, 0.f, childShaderNames, inputs);
+    }
+
+    
+    
+    
+    
+    
     static sk_sp<SkImageFilter> RuntimeShader(const SkRuntimeEffectBuilder& builder,
                                               std::string_view childShaderNames[],
                                               const sk_sp<SkImageFilter> inputs[],
@@ -455,11 +477,35 @@ public:
 
 
 
+
+
+
+    static sk_sp<SkImageFilter> RuntimeShader(const SkRuntimeEffectBuilder& builder,
+                                              SkScalar maxSampleRadius,
+                                              SkSpan<const std::string_view> childShaderNames,
+                                              SkSpan<const sk_sp<SkImageFilter>> inputs,
+                                              bool restrictOutputToInputBounds = false);
+
+    
+    
+    static sk_sp<SkImageFilter> RuntimeShader(const SkRuntimeEffectBuilder&,
+                                              SkScalar,
+                                              SkSpan<const std::string_view>,
+                                              SkSpan<const sk_sp<SkImageFilter>>,
+                                              int inputCount,
+                                              bool restrictOutputToInputBounds = false) = delete;
+
+    
+    
+    
+    
+    
     static sk_sp<SkImageFilter> RuntimeShader(const SkRuntimeEffectBuilder& builder,
                                               SkScalar maxSampleRadius,
                                               std::string_view childShaderNames[],
                                               const sk_sp<SkImageFilter> inputs[],
-                                              int inputCount);
+                                              int inputCount,
+                                              bool restrictOutputToInputBounds = false);
 
     enum class Dither : bool {
         kNo = false,

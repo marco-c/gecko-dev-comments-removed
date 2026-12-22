@@ -18,11 +18,23 @@
 #include "src/text/gpu/SubRunAllocator.h"
 #include "src/text/gpu/SubRunContainer.h"
 
+#include <cmath>
 #include <optional>
 
 using MaskFormat = skgpu::MaskFormat;
 
 namespace sktext::gpu {
+
+bool VertexFiller::ValidDirectPosition(SkPoint pt) {
+    
+    
+    
+    
+    
+    return pt.isFinite() &&
+           std::abs(pt.x()) <= kMaxDirectCoord && std::abs(pt.y()) <= kMaxDirectCoord &&
+           SkScalarIsInt(pt.x()) && SkScalarIsInt(pt.y());
+}
 
 VertexFiller::VertexFiller(MaskFormat maskFormat,
                            const SkMatrix& creationMatrix,
@@ -42,39 +54,15 @@ VertexFiller VertexFiller::Make(MaskFormat maskType,
                                 SubRunAllocator *alloc,
                                 FillerType fillerType) {
     SkSpan<SkPoint> leftTop = alloc->makePODSpan<SkPoint>(positions);
+#if defined(SK_DEBUG)
+    if (fillerType == kIsDirect) {
+        for (const SkPoint& pt : leftTop) {
+            SkASSERT(ValidDirectPosition(pt));
+        }
+    }
+#endif
     return VertexFiller{
             maskType, creationMatrix, creationBounds, leftTop, fillerType == kIsDirect};
-}
-
-std::optional<VertexFiller> VertexFiller::MakeFromBuffer(SkReadBuffer &buffer,
-                                                         SubRunAllocator *alloc) {
-    int checkingMaskType = buffer.readInt();
-    if (!buffer.validate(
-            0 <= checkingMaskType && checkingMaskType < skgpu::kMaskFormatCount)) {
-        return std::nullopt;
-    }
-    MaskFormat maskType = (MaskFormat) checkingMaskType;
-
-    const bool canDrawDirect = buffer.readBool();
-
-    SkMatrix creationMatrix;
-    buffer.readMatrix(&creationMatrix);
-
-    SkRect creationBounds = buffer.readRect();
-
-    SkSpan<SkPoint> leftTop = MakePointsFromBuffer(buffer, alloc);
-    if (leftTop.empty()) { return std::nullopt; }
-
-    SkASSERT(buffer.isValid());
-    return VertexFiller{maskType, creationMatrix, creationBounds, leftTop, canDrawDirect};
-}
-
-void VertexFiller::flatten(SkWriteBuffer &buffer) const {
-    buffer.writeInt(static_cast<int>(fMaskFormat));
-    buffer.writeBool(fCanDrawDirect);
-    buffer.writeMatrix(fCreationMatrix);
-    buffer.writeRect(fCreationBounds);
-    buffer.writePointArray(fLeftTop);
 }
 
 SkMatrix VertexFiller::viewDifference(const SkMatrix &positionMatrix) const {
@@ -92,16 +80,28 @@ std::tuple<bool, SkVector> VertexFiller::CanUseDirect(
     
     
     
+    if (!creationMatrix.isFinite() || !positionMatrix.isFinite() ||
+        creationMatrix.hasPerspective() || positionMatrix.hasPerspective() ||
+        creationMatrix.getScaleX() != positionMatrix.getScaleX() ||
+        creationMatrix.getScaleY() != positionMatrix.getScaleY() ||
+        creationMatrix.getSkewX()  != positionMatrix.getSkewX()  ||
+        creationMatrix.getSkewY()  != positionMatrix.getSkewY()) {
+        return {false, {0, 0}};
+    }
+
     
     
-    SkVector translation = positionMatrix.mapOrigin() - creationMatrix.mapOrigin();
-    return {creationMatrix.getScaleX() == positionMatrix.getScaleX() &&
-            creationMatrix.getScaleY() == positionMatrix.getScaleY() &&
-            creationMatrix.getSkewX()  == positionMatrix.getSkewX()  &&
-            creationMatrix.getSkewY()  == positionMatrix.getSkewY()  &&
-            !positionMatrix.hasPerspective() && !creationMatrix.hasPerspective() &&
-            SkScalarIsInt(translation.x()) && SkScalarIsInt(translation.y()),
-            translation};
+    
+    
+    
+    
+    const double dx = (double)positionMatrix.getTranslateX() - creationMatrix.getTranslateX();
+    const double dy = (double)positionMatrix.getTranslateY() - creationMatrix.getTranslateY();
+    const SkVector offset = {(float)dx, (float)dy};
+    if ((double)offset.x() != dx || (double)offset.y() != dy || !ValidDirectPosition(offset)) {
+        return {false, {0, 0}};
+    }
+    return {true, offset};
 }
 
 bool VertexFiller::isLCD() const { return fMaskFormat == MaskFormat::kA565; }
@@ -129,37 +129,38 @@ std::tuple<bool, SkRect> VertexFiller::deviceRectAndCheckTransform(
 }
 
 std::tuple<SkRect, SkMatrix> VertexFiller::boundsAndDeviceMatrix(const SkMatrix& localToDevice,
-                                                                 SkPoint drawOrigin) const {
+                                                                 SkPoint drawOrigin,
+                                                                 bool supportBilerpAtlas) const {
     
     
-    
-    
-    const bool compatibleMatrix = localToDevice.rc(0, 0) == fCreationMatrix.rc(0, 0) &&
-                                  localToDevice.rc(0, 1) == fCreationMatrix.rc(0, 1) &&
-                                  localToDevice.rc(1, 0) == fCreationMatrix.rc(1, 0) &&
-                                  localToDevice.rc(1, 1) == fCreationMatrix.rc(1, 1) &&
-                                  !localToDevice.hasPerspective() &&
-                                  !fCreationMatrix.hasPerspective();
-
-    if (compatibleMatrix) {
-        SkPoint mappedOrigin = localToDevice.mapPoint(drawOrigin);
-        auto offset = mappedOrigin -
-                      SkPoint{fCreationMatrix.getTranslateX(), fCreationMatrix.getTranslateY()};
-        if (SkScalarIsInt(offset.fX) && SkScalarIsInt(offset.fY)) {
-            
-            
-            return {fCreationBounds, SkMatrix::Translate(offset)};
-        }
-    }
-
     
     
     
     
     SkMatrix positionMatrix = localToDevice;
     positionMatrix.preTranslate(drawOrigin.x(), drawOrigin.y());
-    const SkMatrix viewDifference = this->viewDifference(positionMatrix);
-    return {fCreationBounds, viewDifference};
+
+    if (auto [directDrawCompatible, offset] = CanUseDirect(fCreationMatrix, positionMatrix);
+        directDrawCompatible) {
+        
+        
+        return {fCreationBounds, SkMatrix::Translate(offset)};
+    }
+
+    if (fCanDrawDirect && !supportBilerpAtlas) {
+        
+        
+        
+        return {SkRect::MakeEmpty(), SkMatrix::I()};
+    }
+
+    
+    
+    const std::optional<SkMatrix> inverse = fCreationMatrix.invert();
+    if (!inverse) {
+        return {SkRect::MakeEmpty(), SkMatrix::I()};
+    }
+    return {fCreationBounds, SkMatrix::Concat(positionMatrix, *inverse)};
 }
 
 }  
