@@ -5,6 +5,7 @@
 
 
 
+
 "use strict";
 
 const SUGGEST_KEYWORD = "wikipedia";
@@ -51,7 +52,7 @@ add_telemetry_task(async function abandonedSession(browser) {
   assertDisableTelemetry([
     { sap: "newtab_searchbar", feature: "suggest", selected_result: "none" },
   ]);
-});
+}, SKIP_PRIVATE_NEWTAB);
 
 add_telemetry_task(async function engagedSession(browser) {
   await doSearch(browser, SUGGEST_KEYWORD);
@@ -69,7 +70,7 @@ add_telemetry_task(async function engagedSession(browser) {
       selected_result: "search_engine",
     },
   ]);
-});
+}, SKIP_PRIVATE_NEWTAB);
 
 
 
