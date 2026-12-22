@@ -69,3 +69,21 @@ add_task(async function test_wrapped_js_enumerator() {
     }
   }
 });
+
+add_task(async function test_wrapped_js_iterator_survives_gc() {
+  let array = [1, 2, 3];
+
+  for (let wrapEnumerator of [wrapEnumerator1, wrapEnumerator2]) {
+    let result = [];
+    for (let value of wrapEnumerator(array.values())) {
+      result.push(value);
+      
+      
+      Cu.forceGC();
+      Cu.forceCC();
+      Cu.forceGC();
+    }
+
+    deepEqual(result, array, "Got correct result");
+  }
+});

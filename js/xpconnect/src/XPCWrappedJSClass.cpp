@@ -310,16 +310,20 @@ nsresult nsXPCWrappedJS::DelegatedQueryInterface(REFNSIID aIID,
     return NS_OK;
   }
 
+  auto hasNoQueryInterface = [&]() {
+    bool found;
+    XPCJSContext* xpccx = ccx.GetContext();
+    return JS_HasPropertyById(aes.cx(), obj,
+                              xpccx->GetStringID(xpccx->IDX_QUERY_INTERFACE),
+                              &found) &&
+           !found;
+  };
+
   
   
   
   if (aIID.Equals(NS_GET_IID(nsISimpleEnumerator))) {
-    bool found;
-    XPCJSContext* xpccx = ccx.GetContext();
-    if (JS_HasPropertyById(aes.cx(), obj,
-                           xpccx->GetStringID(xpccx->IDX_QUERY_INTERFACE),
-                           &found) &&
-        !found) {
+    if (hasNoQueryInterface()) {
       nsresult rv;
       nsCOMPtr<nsIJSEnumerator> jsEnum;
       if (!XPCConvert::JSObject2NativeInterface(
@@ -347,8 +351,14 @@ nsresult nsXPCWrappedJS::DelegatedQueryInterface(REFNSIID aIID,
   
   
   
+  
+  
+  
+  
+  
   const nsXPTInterfaceInfo* info = nsXPTInterfaceInfo::ByIID(aIID);
-  if (info && info->IsFunction()) {
+  if ((info && info->IsFunction()) ||
+      (aIID.Equals(NS_GET_IID(nsIJSEnumerator)) && hasNoQueryInterface())) {
     RefPtr<nsXPCWrappedJS> wrapper;
     nsresult rv =
         nsXPCWrappedJS::GetNewOrUsed(ccx, obj, aIID, getter_AddRefs(wrapper));
