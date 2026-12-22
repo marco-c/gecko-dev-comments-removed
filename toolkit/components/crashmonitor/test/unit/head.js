@@ -9,6 +9,25 @@ var { XPCOMUtils } = ChromeUtils.importESModule(
 var sessionCheckpointsPath;
 var CrashMonitor;
 
+const { TestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/TestUtils.sys.mjs"
+);
+
+
+
+
+
+
+function waitForCheckpoints(condition) {
+  return TestUtils.waitForCondition(async () => {
+    if (!(await IOUtils.exists(sessionCheckpointsPath))) {
+      return false;
+    }
+    let checkpoints = await IOUtils.readJSON(sessionCheckpointsPath);
+    return condition(checkpoints) && checkpoints;
+  });
+}
+
 
 
 
