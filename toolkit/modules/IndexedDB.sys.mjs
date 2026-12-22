@@ -1,5 +1,3 @@
-/* -*- Mode: indent-tabs-mode: nil; js-indent-level: 2 -*- */
-/* vim: set sts=2 sw=2 et tw=80: */
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -121,6 +119,11 @@ export class Cursor {
     this.cursorRequest = cursorRequest;
     this.source = source;
     this.cursor = null;
+
+    /** @type {() => Promise<undefined>} */
+    this.delete;
+    /** @type {(value: any) => Promise<IDBValidKey>} */
+    this.update;
   }
 
   get done() {
@@ -173,6 +176,17 @@ forwardGetters(CursorWithValue, "cursor", ["value"]);
 class Cursed {
   constructor(cursed) {
     this.cursed = cursed;
+
+    /** @type {(query?: IDBValidKey | IDBKeyRange) => Promise<number>} */
+    this.count;
+    /** @type {(query: IDBValidKey | IDBKeyRange) => Promise<any>} */
+    this.get;
+    /** @type {(query?: IDBValidKey | IDBKeyRange, count?: number) => Promise<any[]>} */
+    this.getAll;
+    /** @type {(query?: IDBValidKey | IDBKeyRange, count?: number) => Promise<IDBValidKey[]>} */
+    this.getAllKeys;
+    /** @type {(query: IDBValidKey | IDBKeyRange) => Promise<IDBValidKey | undefined>} */
+    this.getKey;
   }
 
   openCursor(...args) {
@@ -217,6 +231,15 @@ export class ObjectStore extends Cursed {
     super(store);
 
     this.store = store;
+
+    /** @type {(value: any, key?: IDBValidKey) => Promise<IDBValidKey>} */
+    this.add;
+    /** @type {() => Promise<undefined>} */
+    this.clear;
+    /** @type {(query: IDBValidKey | IDBKeyRange) => Promise<undefined>} */
+    this.delete;
+    /** @type {(value: any, key?: IDBValidKey) => Promise<IDBValidKey>} */
+    this.put;
   }
 
   createIndex(...args) {
