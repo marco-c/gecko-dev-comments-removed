@@ -539,11 +539,8 @@ already_AddRefed<Promise> MediaDevices::GetDisplayMedia(
     p->MaybeRejectWithTypeError("video is required");
     return p.forget();
   }
-  MediaStreamConstraints c;
-  auto& vc = c.mVideo.SetAsMediaTrackConstraints();
-
   if (aConstraints.mVideo.IsMediaTrackConstraints()) {
-    vc = aConstraints.mVideo.GetAsMediaTrackConstraints();
+    const auto& vc = aConstraints.mVideo.GetAsMediaTrackConstraints();
     
 
     if (vc.mAdvanced.WasPassed()) {
@@ -616,20 +613,9 @@ already_AddRefed<Promise> MediaDevices::GetDisplayMedia(
   if (aCallerType != CallerType::System) {
     wc->ConsumeTransientUserGestureActivation();
   }
-  
-  
-  
-  
-  
-  
-  
-  vc.mMediaSource.Reset();
-  vc.mMediaSource.Construct().AssignASCII(
-      dom::GetEnumString(MediaSourceEnum::Screen));
-
   RefPtr<MediaDevices> self(this);
   MediaManager::Get()
-      ->GetUserMedia(owner, c, aCallerType)
+      ->GetDisplayMedia(owner, aConstraints, aCallerType)
       ->Then(
           GetCurrentSerialEventTarget(), __func__,
           [this, self, p, aCallerType](RefPtr<DOMMediaStream>&& aStream) {
