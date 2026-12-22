@@ -368,6 +368,11 @@ class LIRGeneratorShared {
   
   void assignWasmSafepoint(LInstruction* ins);
 
+  
+  
+  
+  void assignSafepointForLiveRegs(LInstruction* ins);
+
   inline void lowerConstantDouble(double d, MInstruction* mir);
   inline void lowerConstantFloat32(float f, MInstruction* mir);
 

@@ -198,14 +198,16 @@ LSnapshot* LIRGeneratorShared::buildSnapshot(MResumePoint* rp,
     
     
     
-    MOZ_ASSERT_IF(!ins->isConstant(), !ins->isEmittedAtUses());
+    MOZ_ASSERT_IF(!ins->isConstant() && !ins->isNurseryObject(),
+                  !ins->isEmittedAtUses());
 
     
     
     
     
     
-    if (ins->isConstant() || ins->isUnused()) {
+    
+    if (ins->isConstant() || ins->isNurseryObject() || ins->isUnused()) {
       *type = LAllocation();
       *payload = LAllocation();
     } else if (ins->type() == MIRType::Int64) {
@@ -259,11 +261,12 @@ LSnapshot* LIRGeneratorShared::buildSnapshot(MResumePoint* rp,
     
     
     
-    MOZ_ASSERT_IF(!def->isConstant(), !def->isEmittedAtUses());
+    MOZ_ASSERT_IF(!def->isConstant() && !def->isNurseryObject(),
+                  !def->isEmittedAtUses());
 
     LAllocation* a = snapshot->getEntry(index++);
 
-    if (def->isUnused()) {
+    if (def->isNurseryObject() || def->isUnused()) {
       *a = LAllocation();
       continue;
     }
@@ -306,13 +309,21 @@ void LIRGeneratorShared::assignSafepoint(LInstruction* ins, MInstruction* mir,
   }
 
   osiPoint_ = new (alloc()) LOsiPoint(ins->safepoint(), postSnapshot);
+#ifdef DEBUG
+  ins->safepoint()->setHasOsiPoint();
+#endif
   lirGraph_.noteNeedsSafepoint(ins);
 }
 
 void LIRGeneratorShared::assignWasmSafepoint(LInstruction* ins) {
+  assignSafepointForLiveRegs(ins);
+}
+
+void LIRGeneratorShared::assignSafepointForLiveRegs(LInstruction* ins) {
   MOZ_ASSERT(!osiPoint_);
   MOZ_ASSERT(!ins->safepoint());
 
   ins->initSafepoint(alloc());
   lirGraph_.noteNeedsSafepoint(ins);
+  lirGraph_.noteSafepointWithoutOsiPoint();
 }

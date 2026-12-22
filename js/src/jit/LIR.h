@@ -1720,6 +1720,11 @@ class LSafepoint : public TempObject {
   
   
   bool recordedInSafepointIndices_ = false;
+
+  
+  
+  
+  bool hasOsiPoint_ = false;
 #endif
 
   
@@ -1778,6 +1783,8 @@ class LSafepoint : public TempObject {
   }
   
   void setRecordedInSafepointIndices() { recordedInSafepointIndices_ = true; }
+  bool hasOsiPoint() const { return hasOsiPoint_; }
+  void setHasOsiPoint() { hasOsiPoint_ = true; }
 #endif
 #ifdef CHECK_OSIPOINT_REGISTERS
   void addClobberedRegister(AnyRegister reg) {
@@ -2207,6 +2214,8 @@ class LIRGraph {
   uint32_t numSafepoints_ = 0;
   
   uint32_t numNonCallSafepoints_ = 0;
+  
+  uint32_t numSafepointsWithoutOsiPoint_ = 0;
 
   
   uint32_t numCallInstructions_ = 0;
@@ -2271,8 +2280,13 @@ class LIRGraph {
     }
   }
 
+  void noteSafepointWithoutOsiPoint() { numSafepointsWithoutOsiPoint_++; }
+
   size_t numNonCallSafepoints() const { return numNonCallSafepoints_; }
   size_t numSafepoints() const { return numSafepoints_; }
+  size_t numOsiPoints() const {
+    return numSafepoints_ - numSafepointsWithoutOsiPoint_;
+  }
 
 #ifdef JS_JITSPEW
   void dump(GenericPrinter& out);
