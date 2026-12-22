@@ -202,10 +202,14 @@ nsFlowAreaRect nsFloatManager::GetFlowArea(
       
       const nscoord bandBlockEnd =
           aBandInfoType == BandInfoType::BandFromPoint ? blockStart : blockEnd;
+      
+      
       if (floatStyle == UsedFloat::Left) {
         
         nscoord lineRightEdge =
-            fi.LineRight(aShapeType, blockStart, bandBlockEnd);
+            fi.LineRight() > lineLeft
+                ? fi.LineRight(aShapeType, blockStart, bandBlockEnd)
+                : fi.LineRight();
         if (lineRightEdge > lineLeft) {
           lineLeft = lineRightEdge;
           
@@ -221,7 +225,9 @@ nsFlowAreaRect nsFloatManager::GetFlowArea(
       } else {
         
         nscoord lineLeftEdge =
-            fi.LineLeft(aShapeType, blockStart, bandBlockEnd);
+            fi.LineLeft() < lineRight
+                ? fi.LineLeft(aShapeType, blockStart, bandBlockEnd)
+                : fi.LineLeft();
         if (lineLeftEdge < lineRight) {
           lineRight = lineLeftEdge;
           
@@ -1620,6 +1626,12 @@ nscoord nsFloatManager::PolygonShapeInfo::ComputeLineIntercept(
     const nscoord aLineInterceptInitialValue) const {
   MOZ_ASSERT(aBStart <= aBEnd,
              "The band's block start is greater than its block end?");
+
+  
+  
+  if (mBStart != mBEnd && (aBEnd <= mBStart || aBStart >= mBEnd)) {
+    return aLineInterceptInitialValue;
+  }
 
   const size_t len = mVertices.Length();
   nscoord lineIntercept = aLineInterceptInitialValue;
