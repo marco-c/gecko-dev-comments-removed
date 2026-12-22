@@ -74,6 +74,15 @@ extern JS_PUBLIC_API bool ContainsSharedArrayBuffer(JSContext* cx);
 
 extern JS_PUBLIC_API bool IsArrayBufferViewShared(JSObject* obj);
 
+
+
+
+
+
+
+extern JS_PUBLIC_API void MemcpySafeWhenRacy(void* dest, const void* src,
+                                             size_t nbytes);
+
 }  
 
 #endif 
