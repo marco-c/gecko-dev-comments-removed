@@ -1,6 +1,10 @@
 
 
 
+const { SearchBrowsingHistoryTool } = ChromeUtils.importESModule(
+  "moz-src:///browser/components/aiwindow/models/tools/SearchBrowsingHistoryTool.sys.mjs"
+);
+
 describe("smartwindow history thumbnails", () => {
   const page = useSharedAIWindow({ engine: true });
   const sandbox = useSandbox();
@@ -12,7 +16,7 @@ describe("smartwindow history thumbnails", () => {
     fakeHistoryResults = getFakeHistoryResults();
 
     sandbox
-      .stub(toolFns, "searchBrowsingHistory")
+      .stub(SearchBrowsingHistoryTool, "execute")
       .callsFake(getSearchBrowsingHistoryFake(fakeHistoryResults));
   });
 
