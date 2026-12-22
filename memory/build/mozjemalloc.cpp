@@ -609,6 +609,37 @@ constinit static ArenaCollection gArenas;
 
 static Mutex huge_mtx;
 
+struct HugeNode : public ExtentNodeBase<HugeNode> {
+  
+  
+  arena_id_t mArenaId;
+
+  
+  arena_t* mArena;
+};
+
+struct HugeNodeBoundsTrait : public ExtentTreeTrait<HugeNode> {
+  static inline Order CompareBounds(void* aKey, HugeNode* aNode) {
+    uintptr_t key_addr = reinterpret_cast<uintptr_t>(aKey);
+    uintptr_t node_addr = reinterpret_cast<uintptr_t>(aNode->mAddr);
+    size_t node_size = aNode->mSize;
+
+    
+    if (node_addr <= key_addr && key_addr < node_addr + node_size) {
+      return Order::eEqual;
+    }
+
+    return CompareAddr(aKey, aNode->mAddr);
+  }
+
+  static inline Order Compare(HugeNode* aKey, HugeNode* aNode) {
+    return CompareBounds(aKey->mAddr, aNode);
+  }
+  static inline Order Compare(void* aKey, HugeNode* aNode) {
+    return CompareBounds(aKey, aNode);
+  }
+};
+
 
 static RedBlackTree<HugeNode, ExtentTreeTrait<HugeNode>> huge
     MOZ_GUARDED_BY(huge_mtx);
