@@ -604,8 +604,13 @@ void nsAccessibilityService::NotifyOfPossibleBoundsChange(
   if (IPCAccessibilityActive()) {
     uint64_t domains = CacheDomain::Bounds;
     if (aContent->IsSVGElement()) {
-      if (nsIFrame* frame = accessible->GetFrame();
-          frame && frame->IsTransformed()) {
+      
+      
+      
+      if (nsIFrame* frame = aContent->GetPrimaryFrame();
+          frame && (frame->IsTransformed() || frame->IsSVGOuterSVGFrame())) {
+        
+        
         
         
         
