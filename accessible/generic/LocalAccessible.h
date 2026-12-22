@@ -758,7 +758,7 @@ class LocalAccessible : public nsISupports, public Accessible {
   void SendCache(uint64_t aCacheDomain, CacheUpdateType aUpdate,
                  bool aAppendEventData = false);
 
-  void MaybeQueueCacheUpdateForStyleChanges();
+  virtual void ComputedStyleChanged();
 
   virtual nsAtom* TagName() const override;
 

@@ -1593,7 +1593,7 @@ bool DocAccessible::PruneOrInsertSubtree(nsIContent* aRoot,
 
     nsIFrame* frame = acc->GetFrame();
     if (frame) {
-      acc->MaybeQueueCacheUpdateForStyleChanges();
+      acc->ComputedStyleChanged();
       
       
       if (frame->IsFocusable()) {
