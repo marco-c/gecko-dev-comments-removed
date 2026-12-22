@@ -46,6 +46,11 @@ class DMABufFormats;
 
 
 
+constexpr double kWaylandChromaticityScale = 1000000.0;
+constexpr double kWaylandTFPowerScale = 10000.0;
+
+
+
 
 class nsWaylandDisplay {
  public:
@@ -214,6 +219,8 @@ class nsWaylandDisplay {
   bool IsSetLuminancesSupported();
   bool IsPrimariesSupported(uint32_t aPrimaries);
   bool IsParametricSupported();
+  bool IsSetPrimariesSupported();
+  bool IsSetTFPowerSupported();
 
   ~nsWaylandDisplay();
 
