@@ -9,12 +9,13 @@ import sys
 import tempfile
 import unittest
 
+from unittest import mock
 from urllib.parse import quote
 
 import mozinfo
 
 from marionette_driver import By
-from marionette_driver.errors import NoSuchWindowException
+from marionette_driver.errors import InvalidArgumentException, NoSuchWindowException
 from marionette_harness import (
     MarionetteTestCase,
     skip,
@@ -49,7 +50,7 @@ svg = inline(
 
 class ScreenCaptureTestCase(MarionetteTestCase):
     def setUp(self):
-        super(ScreenCaptureTestCase, self).setUp()
+        super().setUp()
 
         self.maxDiff = None
 
@@ -145,12 +146,12 @@ class ScreenCaptureTestCase(MarionetteTestCase):
 
 class TestScreenCaptureContent(WindowManagerMixin, ScreenCaptureTestCase):
     def setUp(self):
-        super(TestScreenCaptureContent, self).setUp()
+        super().setUp()
         self.marionette.set_context("content")
 
     def tearDown(self):
         self.close_all_tabs()
-        super(TestScreenCaptureContent, self).tearDown()
+        super().tearDown()
 
     @property
     def scroll_dimensions(self):
@@ -261,6 +262,25 @@ class TestScreenCaptureContent(WindowManagerMixin, ScreenCaptureTestCase):
         self.assertAlmostEqual(height, expected_height, delta=2)
 
     @unittest.skipIf(sys.platform.startswith("darwin"), "Not supported on MacOS")
+    def test_readback_viewport_via_argument(self):
+        
+        
+        self.marionette.navigate(short)
+        screenshot = self.marionette.screenshot(full=False, readback=True)
+        self.assert_readback_viewport(screenshot)
+
+    @unittest.skipIf(sys.platform.startswith("darwin"), "Not supported on MacOS")
+    def test_readback_reflects_preceding_dom_change(self):
+        
+        
+        self.marionette.navigate(inline("<body style='background: lime'>"))
+        expected = self.marionette.screenshot(full=False, readback=True)
+        self.marionette.navigate(inline("<body style='background: red'>"))
+        self.marionette.execute_script("document.body.style.background = 'lime';")
+        screenshot = self.marionette.screenshot(full=False, readback=True)
+        self.assertEqual(expected, screenshot)
+
+    @unittest.skipIf(sys.platform.startswith("darwin"), "Not supported on MacOS")
     def test_readback_viewport(self):
         self.marionette.navigate(short)
         with self.marionette.using_prefs({"remote.screenshot.use_readback": True}):
@@ -284,6 +304,41 @@ class TestScreenCaptureContent(WindowManagerMixin, ScreenCaptureTestCase):
             screenshot = self.marionette.screenshot(element=el)
         self.assert_readback_viewport(screenshot)
 
+    def test_readback_argument_ignored_for_full_document(self):
+        
+        
+        
+        self.marionette.navigate(long)
+        screenshot = self.marionette.screenshot(full=True, readback=True)
+        self.assert_png(screenshot)
+        self.assertEqual(
+            self.scale(self.scroll_dimensions), self.get_image_dimensions(screenshot)
+        )
+
+    def test_readback_argument_ignored_for_element(self):
+        
+        
+        self.marionette.navigate(box)
+        el = self.marionette.find_element(By.TAG_NAME, "div")
+        screenshot = self.marionette.screenshot(element=el, readback=True)
+        self.assert_png(screenshot)
+        self.assertEqual(
+            self.scale(self.get_element_dimensions(el)),
+            self.get_image_dimensions(screenshot),
+        )
+
+    def test_readback_argument_invalid_type(self):
+        
+        
+        
+        self.marionette.navigate(short)
+        with self.assertRaises(InvalidArgumentException):
+            self.marionette._send_message(
+                "WebDriver:TakeScreenshot",
+                {"full": False, "readback": "false"},
+                key="value",
+            )
+
     def test_formats(self):
         self.marionette.navigate(box)
 
@@ -303,6 +358,26 @@ class TestScreenCaptureContent(WindowManagerMixin, ScreenCaptureTestCase):
             fh.seek(0)
             content = fh.read()
             self.assertEqual(expected, content)
+
+    @unittest.skipIf(sys.platform.startswith("darwin"), "Not supported on MacOS")
+    def test_save_screenshot_forwards_readback(self):
+        
+        
+        
+        self.marionette.navigate(short)
+        sent = []
+        send_message = self.marionette._send_message
+
+        def record(name, params=None, *args, **kwargs):
+            sent.append((name, params))
+            return send_message(name, params, *args, **kwargs)
+
+        with mock.patch.object(self.marionette, "_send_message", side_effect=record):
+            with tempfile.TemporaryFile("w+b") as fh:
+                self.marionette.save_screenshot(fh, full=False, readback=True)
+        bodies = [params for name, params in sent if name == "WebDriver:TakeScreenshot"]
+        self.assertEqual(len(bodies), 1)
+        self.assertIs(bodies[0]["readback"], True)
 
     def test_scroll_default(self):
         self.marionette.navigate(long)

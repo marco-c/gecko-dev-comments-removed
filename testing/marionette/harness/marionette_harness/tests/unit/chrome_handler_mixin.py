@@ -6,7 +6,7 @@ here = os.path.abspath(os.path.dirname(__file__))
 
 class ChromeHandlerMixin(object):
     def setUp(self):
-        super(ChromeHandlerMixin, self).setUp()
+        super().setUp()
 
         entries = [["content", "marionette-chrome", "chrome/"]]
 
@@ -22,7 +22,7 @@ class ChromeHandlerMixin(object):
                 
                 pass
 
-        super(ChromeHandlerMixin, self).tearDown()
+        super().tearDown()
 
     @property
     def chrome_base_url(self):
