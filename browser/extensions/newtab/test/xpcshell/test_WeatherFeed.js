@@ -1551,3 +1551,180 @@ add_task(async function test_merino_result_weather_location_detect() {
     sandbox.restore();
   }
 });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function checkMerinoRequests(flow, expected) {
+  let toCanonical = params => {
+    params.sort();
+    return params.toString();
+  };
+  let actual = MerinoTestUtils.server.requests.map(request => {
+    let params = new URLSearchParams(request.queryString);
+    if (params.has("seq")) {
+      Assert.stringMatches(
+        params.get("sid"),
+        /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i,
+        `${flow}: a request with seq has a UUID sid`
+      );
+      params.delete("sid");
+    }
+    if (params.get("providers") === "geolocation") {
+      params.delete("seq");
+    }
+    return toCanonical(params);
+  });
+  Assert.deepEqual(
+    actual.sort(),
+    expected.map(params => toCanonical(new URLSearchParams(params))).sort(),
+    `${flow}: the Merino requests New Tab depends on`
+  );
+}
+
+
+
+
+
+
+
+
+function setTestHomeRegion() {
+  let previousRegion = Region.home;
+  Region._setHomeRegion("GB", false);
+  return () => {
+    if (previousRegion) {
+      Region._setHomeRegion(previousRegion, false);
+    }
+  };
+}
+
+add_task(async function test_merino_request_params_picked_location() {
+  MerinoTestUtils.server.reset();
+  respondByRequestType();
+  let sandbox = sinon.createSandbox();
+  let restoreRegion = setTestHomeRegion();
+  try {
+    let feed = makeMerinoFeed(sandbox, {
+      ...FORECAST_PREFS,
+      "weather.query": "55488",
+    });
+
+    await feed._fetchHelper(0);
+
+    checkMerinoRequests("Weather for a picked location", [
+      {
+        q: "55488",
+        providers: "accuweather",
+        request_type: "weather",
+        source: "newtab",
+        seq: "0",
+      },
+      {
+        q: "55488",
+        source: "newtab",
+        city: "Toronto",
+        region: "ON",
+        country: "CA",
+      },
+    ]);
+  } finally {
+    sandbox.restore();
+    restoreRegion();
+    MerinoTestUtils.server.reset();
+  }
+});
+
+add_task(async function test_merino_request_params_automatic_location() {
+  MerinoTestUtils.server.reset();
+  respondByRequestType();
+  let sandbox = sinon.createSandbox();
+  let restoreRegion = setTestHomeRegion();
+  try {
+    let feed = makeMerinoFeed(sandbox, FORECAST_PREFS);
+
+    await feed._fetchHelper(0);
+
+    checkMerinoRequests("Weather for the automatic location", [
+      { q: "", providers: "geolocation" },
+      {
+        q: "",
+        providers: "accuweather",
+        request_type: "weather",
+        source: "newtab",
+        city: "Yokohama",
+        region: "Kanagawa",
+        country: "JP",
+        seq: "0",
+      },
+      { source: "newtab", city: "Yokohama", region: "Kanagawa", country: "JP" },
+    ]);
+  } finally {
+    sandbox.restore();
+    restoreRegion();
+    MerinoTestUtils.server.reset();
+  }
+});
+
+add_task(async function test_merino_request_params_location_search() {
+  MerinoTestUtils.server.reset();
+  respondByRequestType();
+  let sandbox = sinon.createSandbox();
+  let restoreRegion = setTestHomeRegion();
+  try {
+    let feed = makeMerinoFeed(sandbox);
+
+    await feed.fetchLocationAutocomplete();
+
+    checkMerinoRequests("Location search", [
+      {
+        q: "Tor",
+        providers: "accuweather",
+        request_type: "location",
+        source: "newtab",
+        seq: "0",
+      },
+    ]);
+  } finally {
+    sandbox.restore();
+    restoreRegion();
+    MerinoTestUtils.server.reset();
+  }
+});
+
+add_task(async function test_merino_request_params_detect_location() {
+  MerinoTestUtils.server.reset();
+  respondByRequestType();
+  let sandbox = sinon.createSandbox();
+  let restoreRegion = setTestHomeRegion();
+  try {
+    let feed = makeMerinoFeed(sandbox);
+
+    await feed._fetchNormalizedLocation();
+
+    checkMerinoRequests("Detect my location", [
+      { q: "", providers: "geolocation" },
+      {
+        q: "Yokohama",
+        providers: "accuweather",
+        request_type: "location",
+        source: "newtab",
+        seq: "0",
+      },
+    ]);
+  } finally {
+    sandbox.restore();
+    restoreRegion();
+    MerinoTestUtils.server.reset();
+  }
+});
