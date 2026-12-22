@@ -542,7 +542,7 @@ class ArenaCollection {
 
   
   
-  uint64_t mNumOperationsRemovedArenas = 0;
+  uint64_t mNumOperationsRemovedArenas MOZ_GUARDED_BY(mLock) = 0;
 
   
   
