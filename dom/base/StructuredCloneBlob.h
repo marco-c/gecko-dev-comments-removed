@@ -5,6 +5,7 @@
 #ifndef mozilla_dom_StructuredCloneBlob_h
 #define mozilla_dom_StructuredCloneBlob_h
 
+#include "MainThreadUtils.h"
 #include "js/TypeDecls.h"
 #include "mozilla/AlreadyAddRefed.h"
 #include "mozilla/Maybe.h"
@@ -86,7 +87,10 @@ class StructuredCloneBlob final : public nsIMemoryReporter,
 
   static already_AddRefed<StructuredCloneBlob> Create() {
     RefPtr<StructuredCloneBlob> holder = new StructuredCloneBlob();
-    RegisterWeakMemoryReporter(holder);
+    
+    if (NS_IsMainThread()) {
+      RegisterWeakMemoryReporter(holder);
+    }
     return holder.forget();
   }
 };
