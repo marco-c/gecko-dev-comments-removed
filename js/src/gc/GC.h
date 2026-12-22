@@ -152,7 +152,11 @@ class MOZ_RAII AutoPrepareForTracing : private AutoFinishGC,
 extern void TraceRuntime(JSTracer* trc);
 
 
-extern void TraceRuntimeWithoutEviction(JSTracer* trc);
+extern void TraceRuntimeWithoutEviction(JSTracer* trc,
+                                        bool traceGrayRoots = true);
+
+
+extern void TraceRuntimeGrayRoots(JSTracer* trc);
 
 extern void ReleaseAllJITCode(JS::GCContext* gcx);
 
