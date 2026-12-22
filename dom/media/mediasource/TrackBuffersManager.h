@@ -351,6 +351,10 @@ class TrackBuffersManager final
     MozPromiseRequestHolder<MediaTrackDemuxer::SamplesPromise> mDemuxRequest;
     
     media::TimeUnit mLastParsedEndTime;
+    
+    
+    
+    RefPtr<MediaRawData> mPrerollSample;
 
     
     
@@ -425,6 +429,7 @@ class TrackBuffersManager final
 
     void Reset() {
       ResetAppendState();
+      mPrerollSample = nullptr;
       mEvictionIndex.Reset();
       for (auto& buffer : mBuffers) {
         buffer.Clear();

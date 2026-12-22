@@ -503,6 +503,7 @@ void TrackBuffersManager::CompleteResetParserState() {
     
     
     track->mQueuedSamples.Clear();
+    track->mPrerollSample = nullptr;
   }
 
   
@@ -2055,7 +2056,10 @@ void TrackBuffersManager::ProcessFrames(TrackBuffer& aSamples,
   
   
   
-  RefPtr<MediaRawData> previouslyDroppedSample;
+  RefPtr<MediaRawData> videoPrerollSample;
+  RefPtr<MediaRawData>& previouslyDroppedSample =
+      &aTrackData == &mAudioTracks ? aTrackData.mPrerollSample
+                                   : videoPrerollSample;
   for (auto& sample : aSamples) {
     const TimeUnit sampleEndTime = sample->GetEndTime();
     if (sampleEndTime > aTrackData.mLastParsedEndTime) {
@@ -2292,6 +2296,7 @@ void TrackBuffersManager::ProcessFrames(TrackBuffer& aSamples,
       } else {
         sample->mOriginalPresentationWindow = Some(sampleInterval);
         sample->mTimecode = decodeTimestamp;
+        sample->mTrackInfo = trackBuffer.mLastInfo;
         previouslyDroppedSample = sample;
         MSE_DEBUGV(
             "frame [{}{},{}{}] outside appendWindow [{}.6{},{}.6{}] "
@@ -2332,6 +2337,15 @@ void TrackBuffersManager::ProcessFrames(TrackBuffer& aSamples,
         }
         continue;
       }
+    }
+    if (previouslyDroppedSample &&
+        (previouslyDroppedSample->mTrackInfo->GetID() !=
+             trackBuffer.mLastInfo->GetID() ||
+         previouslyDroppedSample->mOriginalPresentationWindow->mEnd !=
+             sample->mOriginalPresentationWindow.valueOr(sampleInterval)
+                 .mStart)) {
+      MSE_DEBUGV("Discarding a preroll frame not adjacent to the next frame");
+      previouslyDroppedSample = nullptr;
     }
     if (previouslyDroppedSample) {
       MSE_DEBUGV("Adding silent frame");
