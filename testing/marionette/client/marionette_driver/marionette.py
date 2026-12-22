@@ -574,6 +574,7 @@ class Marionette:
         baseurl=None,
         socket_timeout=None,
         startup_timeout=None,
+        profile_path=None,
         **instance_args,
     ):
         """Construct a holder for the Marionette connection.
@@ -584,12 +585,16 @@ class Marionette:
         :param host: Host where the Marionette server listens.
             Defaults to 127.0.0.1.
         :param port: Port where the Marionette server listens.
-            Defaults to port 2828.
+            Defaults to port 2828. If set to 0 the server uses a system
+            allocated port, which is read from the ``MarionetteActivePort``
+            file in the profile once the server is ready.
         :param baseurl: Where to look for files served from Marionette's
             www directory.
         :param socket_timeout: Timeout for Marionette socket operations.
         :param startup_timeout: Seconds to wait for a connection with
             binary.
+        :param profile_path: Path to the profile of the running instance.
+            Required for port 0 if Marionette doesn't manage the instance.
         :param bin: Path to browser binary.  If any truthy value is given
             this will attempt to start a Gecko instance with the specified
             `app`.
@@ -598,9 +603,8 @@ class Marionette:
         :param instance_args: Arguments to pass to ``instance_class``.
         """
         self.host = "127.0.0.1"  
-        if int(port) == 0:
-            port = Marionette.check_port_available(port)
-        self.port = self.local_port = int(port)
+        self.requested_port = self.port = int(port)
+        self._profile_path = profile_path
         self.bin = bin
         self.client = None
         self.instance = None
@@ -632,8 +636,13 @@ class Marionette:
 
         if self.bin:
             self.instance = GeckoInstance.create(
-                app, host=self.host, port=self.port, bin=self.bin, **instance_args
+                app,
+                host=self.host,
+                port=self.requested_port,
+                bin=self.bin,
+                **instance_args,
             )
+            self.requested_port = self.port = self.instance.marionette_port
             self.start_binary(self.startup_timeout)
 
     @property
@@ -645,16 +654,25 @@ class Marionette:
         return Timeouts(self)
 
     @property
+    def port_file(self):
+        return self.instance.port_file if self.instance else None
+
+    @property
     def profile_path(self):
-        if self.instance and self.instance.profile:
-            return self.instance.profile.profile
+        if self.instance:
+            if self.instance.profile:
+                return self.instance.profile.profile
+            return None
+
+        return self._profile_path
 
     def start_binary(self, timeout):
         try:
-            self.check_port_available(self.port, host=self.host)
+            if self.requested_port != 0:
+                self.check_port_available(self.requested_port, host=self.host)
         except OSError:
             _, value, tb = sys.exc_info()
-            msg = f"Port {self.host}:{self.port} is unavailable ({value})"
+            msg = f"Port {self.host}:{self.requested_port} is unavailable ({value})"
             raise OSError(msg).with_traceback(tb)
 
         try:
@@ -711,6 +729,32 @@ class Marionette:
             s.close()
             return port
 
+    @staticmethod
+    def read_active_port(profile_path, port_file=None):
+        """Read the system allocated port written by the server.
+
+        The server writes to ``port_file`` if it was told to via the
+        environment, which is also valid after a restart into a different
+        profile. Otherwise the ``MarionetteActivePort`` file of the profile is
+        used.
+
+        Return None if no file exists yet or has no valid content.
+        """
+        paths = []
+        if port_file:
+            paths.append(port_file)
+        if profile_path:
+            paths.append(os.path.join(profile_path, "MarionetteActivePort"))
+
+        for path in paths:
+            try:
+                with open(path) as f:
+                    return int(f.readline())
+            except (OSError, ValueError):
+                continue
+
+        return None
+
     def raise_for_port(self, timeout=None, check_process_status=True):
         """Raise socket.timeout if no connection can be established.
 
@@ -722,6 +766,12 @@ class Marionette:
         if timeout is None:
             timeout = self.startup_timeout
 
+        if self.requested_port == 0 and not (self.profile_path or self.port_file):
+            raise ValueError(
+                "A profile path is required to read the system allocated port "
+                "if Marionette doesn't manage the instance"
+            )
+
         runner = None
         if self.instance is not None:
             runner = self.instance.runner
@@ -730,21 +780,26 @@ class Marionette:
         starttime = datetime.datetime.now()
         timeout_time = starttime + datetime.timedelta(seconds=timeout)
 
-        client = transport.TcpTransport(self.host, self.port, 0.5)
-
         connected = False
         while datetime.datetime.now() < timeout_time:
             
             if check_process_status and runner is not None and not runner.is_running():
                 break
 
-            try:
-                client.connect()
-                return True
-            except OSError:
-                pass
-            finally:
-                client.close()
+            port = self.requested_port or self.read_active_port(
+                self.profile_path, self.port_file
+            )
+
+            if port:
+                client = transport.TcpTransport(self.host, port, 0.5)
+                try:
+                    client.connect()
+                    self.port = port
+                    return True
+                except OSError:
+                    pass
+                finally:
+                    client.close()
 
             time.sleep(poll_interval)
 
@@ -754,7 +809,8 @@ class Marionette:
                 raise OSError(f"Process crashed (Exit code: {runner.wait(0)})")
 
             raise socket.timeout(
-                f"Timed out waiting for connection on {self.host}:{self.port}!"
+                "Timed out waiting for connection on "
+                f"{self.host}:{self.requested_port or self.port}!"
             )
 
     @do_process_check
@@ -2124,7 +2180,7 @@ class Marionette:
         """
         return self._send_message("WebDriver:GetCookies")
 
-    def save_screenshot(self, fh, element=None, full=True, scroll=True):
+    def save_screenshot(self, fh, element=None, full=True, scroll=True, readback=False):
         """Takes a screenhot of a web element or the current frame and
         saves it in the filehandle.
 
@@ -2133,10 +2189,12 @@ class Marionette:
 
         The rest of the parameters are defined like in screenshot()
         """
-        data = self.screenshot(element, "binary", full, scroll)
+        data = self.screenshot(element, "binary", full, scroll, readback)
         fh.write(data)
 
-    def screenshot(self, element=None, format="base64", full=True, scroll=True):
+    def screenshot(
+        self, element=None, format="base64", full=True, scroll=True, readback=False
+    ):
         """Takes a screenshot of a web element or the current frame.
 
         The screen capture is returned as a lossless PNG image encoded
@@ -2160,12 +2218,27 @@ class Marionette:
         :param scroll: When `element` is provided, scroll to it before
             taking the screenshot (default).  Otherwise, avoid scrolling
             `element` into view.
+
+        :param readback: If True, capture the composited framebuffer via
+            drawWindow instead of re-rendering the document with drawSnapshot.
+            This matches what is actually rendered on screen (for example an
+            in-progress view transition), but only returns what is currently
+            composited (the foreground tab of the content area), so it is
+            ignored for element, full-document, and chrome-scope captures and
+            returns stale pixels for a background tab or an occluded window.
+            Defaults to False.
         """
 
         if element:
             element = element.id
 
-        body = {"id": element, "full": full, "hash": False, "scroll": scroll}
+        body = {
+            "id": element,
+            "full": full,
+            "hash": False,
+            "scroll": scroll,
+            "readback": readback,
+        }
         if format == "hash":
             body["hash"] = True
 
