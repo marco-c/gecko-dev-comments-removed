@@ -202,6 +202,13 @@ class nsHttpConnectionMgr final : public HttpConnectionMgrShell,
       bool removeWhenFound, ConnectionEntry* aEnt, nsAHttpTransaction* aTrans);
 
   
+  already_AddRefed<HttpConnectionBase> GetOuterConnection(
+      nsHttpConnectionInfo* aCi);
+  
+  
+  void StartInnerConnectionSpeculatively(ConnectionEntry* aEnt,
+                                         SpeculativeTransaction* aTrans);
+  
   
   
   [[nodiscard]] nsresult TryStartInnerConnection(
