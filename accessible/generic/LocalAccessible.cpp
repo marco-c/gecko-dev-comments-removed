@@ -1683,6 +1683,29 @@ void LocalAccessible::ARIAGroupPosition(int32_t* aLevel, int32_t* aSetSize,
   }
 }
 
+uint32_t LocalAccessible::PreprocessSubtreeCreation(uint32_t aSubtreeFlags) {
+  return aSubtreeFlags;
+}
+
+uint32_t LocalAccessible::PostprocessSubtreeCreation(uint32_t aSubtreeFlags) {
+  if ((aSubtreeFlags &
+       (eSubtreeInSelectPicker | eSubtreeInvalidSelectPickerContent)) ==
+          eSubtreeInSelectPicker &&
+      !IsPlainContent()) {
+    
+    
+    
+    role accRole = Role();
+    if (accRole != roles::OPTION && accRole != roles::COMBOBOX_OPTION) {
+      
+      
+      return aSubtreeFlags | eSubtreeInvalidSelectPickerContent;
+    }
+  }
+
+  return aSubtreeFlags;
+}
+
 uint64_t LocalAccessible::ExplicitState() const {
   if (IsDefunct()) return states::DEFUNCT;
 

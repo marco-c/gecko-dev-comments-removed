@@ -3120,13 +3120,20 @@ bool DocAccessible::MoveChild(LocalAccessible* aChild,
 }
 
 void DocAccessible::CacheChildrenInSubtree(LocalAccessible* aRoot,
-                                           LocalAccessible** aFocusedAcc) {
+                                           LocalAccessible** aFocusedAcc,
+                                           uint32_t* aSubtreeflags) {
   
   
   if (aFocusedAcc && !*aFocusedAcc &&
       FocusMgr()->HasDOMFocus(aRoot->GetContent())) {
     *aFocusedAcc = aRoot;
   }
+
+  uint32_t subtreeFlags = aRoot->PreprocessSubtreeCreation(
+      aSubtreeflags ? *aSubtreeflags : eSubtreeNothing);
+  uint32_t appliedPreprocessFlags =
+      aSubtreeflags ? (*aSubtreeflags ^ subtreeFlags) & subtreeFlags
+                    : subtreeFlags;
 
   if (aRoot->KidsFromDOM()) {
     TreeMutation mt(aRoot, TreeMutation::kNoEvents);
@@ -3140,9 +3147,19 @@ void DocAccessible::CacheChildrenInSubtree(LocalAccessible* aRoot,
       aRoot->AppendChild(child);
       mt.AfterInsertion(child);
 
-      CacheChildrenInSubtree(child, aFocusedAcc);
+      CacheChildrenInSubtree(child, aFocusedAcc, &subtreeFlags);
     }
     mt.Done();
+  }
+
+  
+  
+  
+  subtreeFlags &= ~appliedPreprocessFlags;
+  subtreeFlags = aRoot->PostprocessSubtreeCreation(subtreeFlags);
+
+  if (aSubtreeflags) {
+    *aSubtreeflags = subtreeFlags;
   }
 
   

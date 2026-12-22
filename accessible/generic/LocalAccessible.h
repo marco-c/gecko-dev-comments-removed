@@ -973,6 +973,34 @@ class LocalAccessible : public nsISupports, public Accessible {
 
 
 
+  enum SubtreeFlags : int32_t {
+    eSubtreeNothing = 0,
+    eSubtreeInSelectPicker = 1,
+    eSubtreeInvalidSelectPickerContent = 1 << 2
+  };
+
+  
+
+
+
+
+
+  virtual uint32_t PreprocessSubtreeCreation(uint32_t aSubtreeFlags);
+
+  
+
+
+
+
+
+
+
+  virtual uint32_t PostprocessSubtreeCreation(uint32_t aSubtreeFlags);
+
+  
+
+
+
 
   nsIFrame* FindNearestAccessibleAncestorFrame() const;
 

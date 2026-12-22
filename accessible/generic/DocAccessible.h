@@ -687,7 +687,8 @@ class DocAccessible : public HyperTextAccessible,
 
 
   void CacheChildrenInSubtree(LocalAccessible* aRoot,
-                              LocalAccessible** aFocusedAcc = nullptr);
+                              LocalAccessible** aFocusedAcc = nullptr,
+                              uint32_t* aSubtreeflags = nullptr);
   void CreateSubtree(LocalAccessible* aRoot);
 
   
