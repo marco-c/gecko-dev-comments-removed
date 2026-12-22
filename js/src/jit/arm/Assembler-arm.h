@@ -1482,9 +1482,6 @@ class Assembler : public AssemblerShared {
   BufferOffset as_dtr(LoadStore ls, int size, Index mode, Register rt,
                       DTRAddr addr, Condition c = Always);
 
-  static void as_dtr_patch(LoadStore ls, int size, Index mode, Register rt,
-                           DTRAddr addr, Condition c, uint32_t* dest);
-
   
   
   BufferOffset as_extdtr(LoadStore ls, int size, bool IsSigned, Index mode,
@@ -1492,10 +1489,6 @@ class Assembler : public AssemblerShared {
 
   BufferOffset as_dtm(LoadStore ls, Register rn, uint32_t mask, DTMMode mode,
                       DTMWriteBack wb, Condition c = Always);
-
-  
-  BufferOffset as_Imm32Pool(Register dest, uint32_t value,
-                            Condition c = Always);
 
   
   BufferOffset as_FImm64Pool(VFPRegister dest, double value,
