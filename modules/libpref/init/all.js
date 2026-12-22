@@ -1031,12 +1031,6 @@ pref("browser.fixup.dns_first_for_single_words", false);
 
 
 
-
-pref("network.tickle-wifi.enabled", false);
-pref("network.tickle-wifi.duration", 400);
-pref("network.tickle-wifi.delay", 16);
-
-
 pref("network.protocol-handler.external-default", true);      
 pref("network.protocol-handler.warn-external-default", true); 
 

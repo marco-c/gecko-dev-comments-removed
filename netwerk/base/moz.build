@@ -59,6 +59,7 @@ XPIDL_SOURCES += [
     "nsINetworkConnectivityService.idl",
     "nsINetworkInfoService.idl",
     "nsINetworkInterceptController.idl",
+    "nsINetworkInterface.idl",
     "nsINetworkLinkService.idl",
     "nsINullChannel.idl",
     "nsIParentChannel.idl",
@@ -253,10 +254,13 @@ UNIFIED_SOURCES += [
     "SSLTokensCache.cpp",
     "SuspendableChannelWrapper.cpp",
     "ThrottleQueue.cpp",
-    "Tickler.cpp",
     "TLSServerSocket.cpp",
     "TRRLoadInfo.cpp",
 ]
+
+if CONFIG["MOZ_ENTERPRISE"]:
+    EXPORTS += ["nsNetworkInterface.h"]
+    UNIFIED_SOURCES += ["nsNetworkInterface.cpp"]
 
 if CONFIG["FUZZING"]:
     SOURCES += [
@@ -391,7 +395,6 @@ SOURCE_HEADERS += [
     "ProxyConfig.h",
     "SimpleBuffer.h",
     "SuspendableChannelWrapper.h",
-    "Tickler.h",
     "TLSServerSocket.h",
     "TRRLoadInfo.h",
 ]
