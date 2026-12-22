@@ -6396,7 +6396,12 @@ bool nsCocoaWindow::ShouldUseOffMainThreadCompositing() {
   
   
   
-  if (mWindowType == WindowType::Popup) {
+  
+  
+  
+  if (mWindowType == WindowType::Popup &&
+      (mPopupType == PopupType::Tooltip ||
+       !LookAndFeel::GetInt(LookAndFeel::IntID::TouchDeviceSupportPresent))) {
     
     return false;
   }
