@@ -91,7 +91,7 @@ class CreditCardEditorReducerTest {
 
     @Test
     fun `GIVEN a state with name error, WHEN the name changes, then an error is cleared on the name field`() {
-        val state = createState(nameOnCard = "", showNameOnCardError = true)
+        val state = createState(nameOnCard = "", errors = setOf(CreditCardEditorError.NameOnCard))
 
         val result =
             creditCardEditorReducer(
@@ -101,13 +101,13 @@ class CreditCardEditorReducerTest {
 
         assertFalse(
             "Expected name on card error to be cleared",
-            result.showNameOnCardError,
+            CreditCardEditorError.NameOnCard in result.errors,
         )
     }
 
     @Test
     fun `GIVEN a state with card number error, WHEN the card number changes, then an error is cleared on the name field`() {
-        val state = createState(cardNumber = "5555", showCardNumberError = true)
+        val state = createState(cardNumber = "5555", errors = setOf(CreditCardEditorError.CardNumber))
 
         val result =
             creditCardEditorReducer(
@@ -117,7 +117,7 @@ class CreditCardEditorReducerTest {
 
         assertFalse(
             "Expected name on card error to be cleared",
-            result.showCardNumberError,
+            CreditCardEditorError.CardNumber in result.errors,
         )
     }
 
@@ -181,13 +181,13 @@ class CreditCardEditorReducerTest {
 
         assertTrue(
             "Expected card number error to be shown",
-            result.showCardNumberError,
+            CreditCardEditorError.CardNumber in result.errors,
         )
     }
 
     @Test
     fun `GIVEN state with card number error, WHEN card number field is changed, then the error is cleared`() {
-        val state = createState(showCardNumberError = true)
+        val state = createState(errors = setOf(CreditCardEditorError.CardNumber))
 
         val result =
             creditCardEditorReducer(
@@ -197,7 +197,7 @@ class CreditCardEditorReducerTest {
 
         assertFalse(
             "Expected card number error to no longer be shown",
-            result.showCardNumberError,
+            CreditCardEditorError.CardNumber in result.errors,
         )
     }
 
@@ -213,13 +213,13 @@ class CreditCardEditorReducerTest {
 
         assertTrue(
             "Expected name on card error to be shown",
-            result.showNameOnCardError,
+            CreditCardEditorError.NameOnCard in result.errors,
         )
     }
 
     @Test
     fun `GIVEN a state with name on card error, WHEN the name field changes, then the error is cleared`() {
-        val state = createState(showNameOnCardError = true)
+        val state = createState(errors = setOf(CreditCardEditorError.NameOnCard))
 
         val result =
             creditCardEditorReducer(
@@ -229,7 +229,7 @@ class CreditCardEditorReducerTest {
 
         assertFalse(
             "Expected name on card error to no longer be shown",
-            result.showNameOnCardError,
+            CreditCardEditorError.NameOnCard in result.errors,
         )
     }
 
@@ -254,5 +254,102 @@ class CreditCardEditorReducerTest {
             newState,
             result,
         )
+    }
+
+    @Test
+    fun `WHEN a SecurityCodeChanged action is received THEN the security code is updated and the error is cleared`() {
+        val state = createState(errors = setOf(CreditCardEditorError.SecurityCode))
+
+        val result = creditCardEditorReducer(state, FieldChanged.SecurityCodeChanged("123"))
+
+        assertEquals("123", result.securityCode)
+        assertTrue(result.isSecurityCodeChanged)
+        assertFalse(CreditCardEditorError.SecurityCode in result.errors)
+    }
+
+    @Test
+    fun `WHEN a SecurityCodeChanged action has non-digits or more than 4 digits THEN only the first 4 digits are kept`() {
+        val result = creditCardEditorReducer(createState(), FieldChanged.SecurityCodeChanged("1a2-3 456"))
+
+        assertEquals("1234", result.securityCode)
+    }
+
+    @Test
+    fun `WHEN a SecurityCodeCleared action is received THEN the security code is emptied and the error is cleared`() {
+        val state = createState(securityCode = "12", errors = setOf(CreditCardEditorError.SecurityCode))
+
+        val result = creditCardEditorReducer(state, FieldChanged.SecurityCodeCleared)
+
+        assertEquals("", result.securityCode)
+        assertTrue(result.isSecurityCodeChanged)
+        assertFalse(CreditCardEditorError.SecurityCode in result.errors)
+    }
+
+    @Test
+    fun `GIVEN a non American Express card WHEN saving THEN only an empty or 3 digit security code is valid`() {
+        assertFalse(CreditCardEditorError.SecurityCode in saveWithSecurityCode(MASTERCARD_NUMBER, "").errors)
+        assertFalse(CreditCardEditorError.SecurityCode in saveWithSecurityCode(MASTERCARD_NUMBER, "123").errors)
+        assertTrue(CreditCardEditorError.SecurityCode in saveWithSecurityCode(MASTERCARD_NUMBER, "12").errors)
+        assertTrue(CreditCardEditorError.SecurityCode in saveWithSecurityCode(MASTERCARD_NUMBER, "1234").errors)
+    }
+
+    @Test
+    fun `GIVEN an American Express card WHEN saving THEN only an empty or 4 digit security code is valid`() {
+        assertFalse(CreditCardEditorError.SecurityCode in saveWithSecurityCode(AMEX_NUMBER, "").errors)
+        assertFalse(CreditCardEditorError.SecurityCode in saveWithSecurityCode(AMEX_NUMBER, "1234").errors)
+        assertTrue(CreditCardEditorError.SecurityCode in saveWithSecurityCode(AMEX_NUMBER, "123").errors)
+    }
+
+    @Test
+    fun `GIVEN the security code field is hidden WHEN saving THEN the security code is not validated`() {
+        val state =
+            createState(
+                cardNumber = MASTERCARD_NUMBER,
+                showSecurityCodeField = false,
+                securityCode = "12",
+                isSecurityCodeChanged = true,
+            )
+
+        val result = creditCardEditorReducer(state, CreditCardEditorAction.Save)
+
+        assertFalse(CreditCardEditorError.SecurityCode in result.errors)
+    }
+
+    @Test
+    fun `GIVEN an unchanged stored security code of the wrong length WHEN saving THEN the security code is not validated`() {
+        val mastercardWith4Digits =
+            createState(cardNumber = MASTERCARD_NUMBER, showSecurityCodeField = true, securityCode = "1234")
+        val amexWith3Digits = createState(cardNumber = AMEX_NUMBER, showSecurityCodeField = true, securityCode = "123")
+
+        assertFalse(
+            CreditCardEditorError.SecurityCode in
+                creditCardEditorReducer(mastercardWith4Digits, CreditCardEditorAction.Save).errors
+        )
+        assertFalse(
+            CreditCardEditorError.SecurityCode in
+                creditCardEditorReducer(amexWith3Digits, CreditCardEditorAction.Save).errors
+        )
+    }
+
+    @Test
+    fun `Only American Express card numbers are American Express cards`() {
+        assertTrue(createState(cardNumber = AMEX_NUMBER).isAmexCard())
+        assertFalse(createState(cardNumber = MASTERCARD_NUMBER).isAmexCard())
+    }
+
+    private fun saveWithSecurityCode(cardNumber: String, securityCode: String) =
+        creditCardEditorReducer(
+            createState(
+                cardNumber = cardNumber,
+                showSecurityCodeField = true,
+                securityCode = securityCode,
+                isSecurityCodeChanged = true,
+            ),
+            CreditCardEditorAction.Save,
+        )
+
+    private companion object {
+        const val MASTERCARD_NUMBER = "5555444433331111"
+        const val AMEX_NUMBER = "378282246310005"
     }
 }
