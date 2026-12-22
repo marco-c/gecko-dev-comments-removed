@@ -3784,6 +3784,9 @@ pref("devtools.popup.disable_autohide", false);
 pref("devtools.settings.redesign-enabled", false);
 
 
+pref("devtools.allow-about-toolbox-url", false);
+
+
 pref("first-startup.timeout", 30000);
 pref("first-startup.category-tasks-enabled", true);
 

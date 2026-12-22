@@ -62,7 +62,7 @@ async function showErrorPage(doc, errorMessage) {
   
   document.title = L10N.getStr("toolbox.debugTargetInfo.tabTitleError");
 
-  const mountEl = doc.querySelector("#toolbox-error-mount");
+  const mountEl = doc.querySelector("#toolbox-init-mount");
   const element = DebugTargetErrorPage({
     errorMessage,
     L10N,
@@ -79,7 +79,69 @@ async function showErrorPage(doc, errorMessage) {
   );
 }
 
-async function initToolbox(url, host) {
+
+
+
+
+
+
+
+async function showOnboardingPage(doc) {
+  const win = doc.defaultView;
+  const { BrowserLoader } = ChromeUtils.importESModule(
+    "resource://devtools/shared/loader/browser-loader.sys.mjs"
+  );
+  const browserRequire = BrowserLoader({
+    window: win,
+    useOnlyShared: true,
+  }).require;
+
+  const React = browserRequire("devtools/client/shared/vendor/react");
+  const ReactDOM = browserRequire("devtools/client/shared/vendor/react-dom");
+  const OnboardingPage = React.createFactory(
+    require("resource://devtools/client/framework/components/OnboardingPage.js")
+  );
+
+  
+  await onLoad;
+
+  doc.l10n.addResourceIds(["devtools/client/toolbox.ftl"]);
+
+  const mountEl = doc.querySelector("#toolbox-init-mount");
+  const element = OnboardingPage({
+    onAcceptButtonClick() {
+      
+      ReactDOM.unmountComponentAtNode(mountEl);
+      
+      initToolbox(url, host, true);
+    },
+  });
+  ReactDOM.render(element, mountEl);
+
+  
+  win.addEventListener(
+    "unload",
+    () => {
+      ReactDOM.unmountComponentAtNode(mountEl);
+    },
+    { once: true }
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+async function initToolbox(url, host, bypassPrefCheck = false) {
   const {
     gDevTools,
   } = require("resource://devtools/client/framework/devtools.js");
@@ -93,6 +155,8 @@ async function initToolbox(url, host) {
 
   
   const tool = url.searchParams.get("tool");
+  const type = url.searchParams.get("type");
+  const remoteId = url.searchParams.get("remoteId");
 
   try {
     
@@ -100,14 +164,60 @@ async function initToolbox(url, host) {
     
     
     if (
-      url.searchParams.get("type") === "process" &&
-      !url.searchParams.get("remoteId") &&
+      type === "process" &&
+      !remoteId &&
       !Services.prefs.getBoolPref("devtools.chrome.enabled")
     ) {
       showErrorPage(
         host.contentDocument,
         `Can't open multiprocess browser toolbox without chrome.devtools.enabled pref set to true.`
       );
+      return;
+    }
+
+    if (!type) {
+      showErrorPage(host.contentDocument, `Missing a type argument`);
+      return;
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    if (
+      type != "worker" &&
+      !remoteId &&
+      !Services.prefs.getBoolPref("devtools.allow-about-toolbox-url", false) &&
+      !(
+        type == "tab" &&
+        Services.prefs.getBoolPref(
+          "devtools.aboutdebugging.local-tab-debugging",
+          false
+        )
+      ) &&
+      !(
+        type == "process" &&
+        Services.prefs.getBoolPref(
+          "devtools.aboutdebugging.process-debugging",
+          false
+        )
+      ) &&
+      !bypassPrefCheck
+    ) {
+      showOnboardingPage(host.contentDocument);
       return;
     }
 

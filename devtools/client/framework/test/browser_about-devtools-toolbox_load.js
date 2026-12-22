@@ -9,6 +9,9 @@
 
 add_task(async function () {
   
+  await pushPref("devtools.aboutdebugging.local-tab-debugging", true);
+
+  
   let { document, tab } = await openAboutToolbox({ invalid: "invalid" });
   await assertErrorIsShown(document);
   await removeTab(tab);
