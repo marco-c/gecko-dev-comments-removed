@@ -1143,7 +1143,7 @@ where
 
 
 
-pub(crate) fn compound_matches_featureless_host<Impl: SelectorImpl>(
+pub fn compound_matches_featureless_host<Impl: SelectorImpl>(
     iter: &mut SelectorIter<Impl>,
     scope_matches_featureless_host: ScopeMatchesFeaturelessHost,
     relative_selector_anchor_matches_featureless_host: RelativeSelectorAnchorMatchesFeaturelessHost,
@@ -1153,7 +1153,13 @@ pub(crate) fn compound_matches_featureless_host<Impl: SelectorImpl>(
     for component in iter {
         match component {
             Component::Scope | Component::ImplicitScope
-                if scope_matches_featureless_host == ScopeMatchesFeaturelessHost::Yes => {},
+                if scope_matches_featureless_host != ScopeMatchesFeaturelessHost::No =>
+            {
+                if scope_matches_featureless_host == ScopeMatchesFeaturelessHost::Maybe {
+                    
+                    matches = MatchesFeaturelessHost::Yes;
+                }
+            },
             
             Component::Host(..) => {},
             
