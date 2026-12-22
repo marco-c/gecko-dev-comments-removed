@@ -1723,6 +1723,15 @@ static aom_codec_err_t encoder_set_config(aom_codec_alg_priv_t *ctx,
   
   
   
+  
+  
+  if (ctx->cfg.kf_max_dist == 0 && cfg->kf_max_dist != 0)
+    ERROR("Cannot change kf_max_dist from 0");
+
+  
+  
+  
+  
   if (cfg->g_lag_in_frames > ctx->cfg.g_lag_in_frames)
     ERROR("Cannot increase lag_in_frames");
   

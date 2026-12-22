@@ -792,6 +792,11 @@ typedef struct aom_codec_enc_cfg {
 
 
 
+
+
+
+
+
   unsigned int kf_max_dist;
 
   
