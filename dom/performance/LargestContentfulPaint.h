@@ -2,13 +2,12 @@
 
 
 
-
-
 #ifndef mozilla_dom_LargestContentfulPaint_h_
 #define mozilla_dom_LargestContentfulPaint_h_
 
 #include "imgRequestProxy.h"
 #include "mozilla/dom/Element.h"
+#include "mozilla/dom/PaintTimingInfo.h"
 #include "mozilla/dom/PerformanceEntry.h"
 #include "mozilla/dom/PerformanceLargestContentfulPaintBinding.h"
 #include "nsCycleCollectionParticipant.h"
@@ -57,7 +56,7 @@ class LCPHelpers final {
                                        const nsRect& aTargetRectRelativeToSelf);
 
   static void FinalizeLCPEntryForText(PerformanceMainThread* aPerformance,
-                                      const TimeStamp& aRenderTime,
+                                      PaintTimingInfo* aPaintTimingInfo,
                                       Element* aContainingBlock,
                                       const nsRect& aTargetRectRelativeToSelf,
                                       const nsPresContext* aPresContext);
@@ -78,7 +77,7 @@ class LargestContentfulPaint final : public PerformanceEntry {
                                            PerformanceEntry)
 
   LargestContentfulPaint(PerformanceMainThread* aPerformance,
-                         const TimeStamp& aRenderTime,
+                         PaintTimingInfo* aPaintTimingInfo,
                          const Maybe<TimeStamp>& aLoadTime,
                          const unsigned long aSize, nsIURI* aURI,
                          Element* aElement, bool aShouldExposeRenderTime);
@@ -89,8 +88,10 @@ class LargestContentfulPaint final : public PerformanceEntry {
   DOMHighResTimeStamp RenderTime() const;
   DOMHighResTimeStamp LoadTime() const;
   DOMHighResTimeStamp StartTime() const override;
-  DOMHighResTimeStamp PaintTime() const { return RenderTime(); }
-  Nullable<DOMHighResTimeStamp> GetPresentationTime() const { return nullptr; }
+  DOMHighResTimeStamp PaintTime() const;
+  Nullable<DOMHighResTimeStamp> GetPresentationTime() const;
+
+  PaintTimingInfo* GetPaintTimingInfo() const { return mPaintTimingInfo; }
 
   unsigned long Size() const { return mSize; }
   void GetId(nsAString& aId) const {
@@ -124,7 +125,7 @@ class LargestContentfulPaint final : public PerformanceEntry {
 
   
   
-  const TimeStamp mRenderTime;
+  const RefPtr<PaintTimingInfo> mPaintTimingInfo;
   const Maybe<TimeStamp> mLoadTime;
   
   
