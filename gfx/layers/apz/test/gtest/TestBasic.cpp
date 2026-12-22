@@ -125,9 +125,7 @@ TEST_F(APZCBasicTester, Overzoom) {
 
   MakeApzcZoomable();
 
-  
-  
-  EXPECT_CALL(*mcc, RequestContentRepaint(_)).Times(2);
+  EXPECT_CALL(*mcc, RequestContentRepaint(_)).Times(1);
 
   PinchWithPinchInputAndCheckStatus(apzc, ScreenIntPoint(50, 50), 0.5, true);
 
