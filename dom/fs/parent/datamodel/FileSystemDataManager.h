@@ -37,8 +37,6 @@ class FileSystemManagerParent;
 namespace fs {
 struct FileId;
 class FileSystemChildMetadata;
-class SnapshotGroup;
-class SnapshotState;
 }  
 
 namespace quota {
@@ -165,24 +163,6 @@ class FileSystemDataManager
   bool IsLockedWithDeprecatedSharedLock(const EntryId& aEntryId,
                                         const FileId& aFileId) const;
 
-  
-
-
-
-
-
-
-  RefPtr<SnapshotGroup> GetOrCreateSnapshotGroup(const FileId& aFileId);
-
-  void RegisterSnapshot(const FileId& aFileId, RefPtr<SnapshotState> aState);
-
-  
-  
-  
-  
-  
-  void InvalidateSnapshots(const FileId& aFileId, nsresult aStatus);
-
   FileMode GetMode(bool aKeepData) const;
 
  protected:
@@ -213,8 +193,6 @@ class FileSystemDataManager
   nsTHashSet<EntryId> mExclusiveLocks;
   nsTHashMap<EntryId, uint32_t> mSharedLocks;
   nsTHashMap<EntryId, nsTArray<FileId>> mDeprecatedLocks;
-  
-  nsTHashMap<nsCString, RefPtr<SnapshotGroup>> mSnapshots;
   NS_DECL_OWNINGEVENTTARGET
   const RefPtr<quota::QuotaManager> mQuotaManager;
   const NotNull<nsCOMPtr<nsISerialEventTarget>> mBackgroundTarget;
