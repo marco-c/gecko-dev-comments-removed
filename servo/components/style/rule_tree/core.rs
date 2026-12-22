@@ -43,7 +43,7 @@ pub struct RuleTree {
 
 impl Drop for RuleTree {
     fn drop(&mut self) {
-        unsafe { self.swap_free_list_and_gc(ptr::null_mut()) }
+        unsafe { self.root.swap_free_list_and_gc(ptr::null_mut()) }
     }
 }
 
@@ -88,119 +88,6 @@ impl RuleTree {
     
     pub fn root(&self) -> &StrongRuleNode {
         &self.root
-    }
-
-    
-    pub fn gc(&self) {
-        unsafe { self.swap_free_list_and_gc(RuleNode::DANGLING_PTR) }
-    }
-
-    
-    pub fn maybe_gc(&self) {
-        #[cfg(debug_assertions)]
-        self.maybe_dump_stats();
-
-        if self.root.p.approximate_free_count.load(Ordering::Relaxed) > RULE_TREE_GC_INTERVAL {
-            self.gc();
-        }
-    }
-
-    #[cfg(debug_assertions)]
-    fn maybe_dump_stats(&self) {
-        use itertools::Itertools;
-        use std::cell::Cell;
-        use std::time::{Duration, Instant};
-
-        if !log_enabled!(log::Level::Trace) {
-            return;
-        }
-
-        const RULE_TREE_STATS_INTERVAL: Duration = Duration::from_secs(2);
-
-        thread_local! {
-            pub static LAST_STATS: Cell<Instant> = Cell::new(Instant::now());
-        };
-
-        let should_dump = LAST_STATS.with(|s| {
-            let now = Instant::now();
-            if now.duration_since(s.get()) < RULE_TREE_STATS_INTERVAL {
-                return false;
-            }
-            s.set(now);
-            true
-        });
-
-        if !should_dump {
-            return;
-        }
-
-        let mut children_count = crate::FxHashMap::default();
-
-        let mut stack = SmallVec::<[_; 32]>::new();
-        stack.push(self.root.clone());
-        while let Some(node) = stack.pop() {
-            let children = node.p.children.read();
-            *children_count.entry(children.len()).or_insert(0) += 1;
-            for c in &*children {
-                stack.push(unsafe { c.upgrade() });
-            }
-        }
-
-        trace!("Rule tree stats:");
-        let counts = children_count.keys().sorted();
-        for count in counts {
-            trace!(" {} - {}", count, children_count[count]);
-        }
-    }
-
-    
-    unsafe fn swap_free_list_and_gc(&self, ptr: *mut RuleNode) {
-        let root = &self.root.p;
-
-        debug_assert!(!root.next_free.load(Ordering::Relaxed).is_null());
-
-        
-        
-        root.approximate_free_count.store(0, Ordering::Relaxed);
-
-        
-        
-        
-        
-        let mut head = root.next_free.swap(ptr, Ordering::Acquire);
-
-        while head != RuleNode::DANGLING_PTR {
-            debug_assert!(!head.is_null());
-
-            let mut node = unsafe { UnsafeBox::from_raw(head) };
-
-            
-            debug_assert!(node.root.is_some());
-
-            
-            debug_assert!(node.refcount.load(Ordering::Relaxed) > 0);
-
-            
-            
-            
-            
-            head = node.next_free.swap(ptr::null_mut(), Ordering::Relaxed);
-
-            
-            
-            
-            
-            if node.refcount.fetch_sub(1, Ordering::Release) == 1 {
-                unsafe {
-                    
-                    
-                    
-                    RuleNode::pretend_to_be_on_free_list(&node);
-                    
-                    RuleNode::drop_without_free_list(&mut node);
-                }
-            }
-        }
     }
 }
 
@@ -561,6 +448,142 @@ impl StrongRuleNode {
     
     pub fn parent(&self) -> Option<&StrongRuleNode> {
         self.p.parent.as_ref()
+    }
+
+    
+    pub fn is_root(&self) -> bool {
+        self.p.root.is_none()
+    }
+
+    
+    pub fn root(&self) -> StrongRuleNode {
+        match self.p.root {
+            
+            Some(ref r) => unsafe { r.upgrade() },
+            None => self.clone(),
+        }
+    }
+
+    
+    pub unsafe fn gc(&self) {
+        assert!(self.is_root(), "Should only GC from the root");
+        if self.p.next_free.load(Ordering::Relaxed).is_null() {
+            
+            return;
+        }
+        unsafe { self.swap_free_list_and_gc(RuleNode::DANGLING_PTR) }
+    }
+
+    
+    pub unsafe fn maybe_gc(&self) {
+        assert!(self.is_root(), "Should only GC from the root");
+        #[cfg(debug_assertions)]
+        self.maybe_dump_stats();
+
+        if self.p.approximate_free_count.load(Ordering::Relaxed) > RULE_TREE_GC_INTERVAL {
+            unsafe {
+                self.gc();
+            }
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    fn maybe_dump_stats(&self) {
+        use itertools::Itertools;
+        use std::cell::Cell;
+        use std::time::{Duration, Instant};
+
+        if !log_enabled!(log::Level::Trace) {
+            return;
+        }
+
+        const RULE_TREE_STATS_INTERVAL: Duration = Duration::from_secs(2);
+
+        thread_local! {
+            pub static LAST_STATS: Cell<Instant> = Cell::new(Instant::now());
+        };
+
+        let should_dump = LAST_STATS.with(|s| {
+            let now = Instant::now();
+            if now.duration_since(s.get()) < RULE_TREE_STATS_INTERVAL {
+                return false;
+            }
+            s.set(now);
+            true
+        });
+
+        if !should_dump {
+            return;
+        }
+
+        let mut children_count = crate::FxHashMap::default();
+
+        let mut stack = SmallVec::<[_; 32]>::new();
+        stack.push(self.clone());
+        while let Some(node) = stack.pop() {
+            let children = node.p.children.read();
+            *children_count.entry(children.len()).or_insert(0) += 1;
+            for c in &*children {
+                stack.push(unsafe { c.upgrade() });
+            }
+        }
+
+        trace!("Rule tree stats:");
+        let counts = children_count.keys().sorted();
+        for count in counts {
+            trace!(" {} - {}", count, children_count[count]);
+        }
+    }
+
+    
+    unsafe fn swap_free_list_and_gc(&self, ptr: *mut RuleNode) {
+        debug_assert!(self.is_root());
+        let root = &self.p;
+
+        debug_assert!(!root.next_free.load(Ordering::Relaxed).is_null());
+
+        
+        
+        root.approximate_free_count.store(0, Ordering::Relaxed);
+
+        
+        
+        
+        
+        let mut head = root.next_free.swap(ptr, Ordering::Acquire);
+
+        while head != RuleNode::DANGLING_PTR {
+            debug_assert!(!head.is_null());
+
+            let mut node = unsafe { UnsafeBox::from_raw(head) };
+
+            
+            debug_assert!(node.root.is_some());
+
+            
+            debug_assert!(node.refcount.load(Ordering::Relaxed) > 0);
+
+            
+            
+            
+            
+            head = node.next_free.swap(ptr::null_mut(), Ordering::Relaxed);
+
+            
+            
+            
+            
+            if node.refcount.fetch_sub(1, Ordering::Release) == 1 {
+                unsafe {
+                    
+                    
+                    
+                    RuleNode::pretend_to_be_on_free_list(&node);
+                    
+                    RuleNode::drop_without_free_list(&mut node);
+                }
+            }
+        }
     }
 
     fn root_matches(&self, root: &StrongRuleNode) -> bool {
