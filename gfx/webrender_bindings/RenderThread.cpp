@@ -704,7 +704,7 @@ void RenderThread::HandleFrameOneDocInner(wr::WindowId aWindowId,
     frame = frameInfo;
   } else {
     
-    frame = {TimeStamp::Now(), VsyncId()};
+    frame.mStartTime = TimeStamp::Now();
   }
 
   
@@ -722,7 +722,7 @@ void RenderThread::HandleFrameOneDocInner(wr::WindowId aWindowId,
 
   RendererStats stats = {0};
 
-  UpdateAndRender(aWindowId, frame.mStartId, frame.mStartTime, aParams,
+  UpdateAndRender(aWindowId, frame, aParams,
                    Nothing(),
                    Nothing(),
                    Nothing(), &stats);
@@ -827,7 +827,7 @@ static void NotifyDidRender(layers::CompositorBridgeParent* aBridge,
                             VsyncId aCompositeStartId,
                             TimeStamp aCompositeStart, TimeStamp aRenderStart,
                             TimeStamp aEnd, bool aRender,
-                            RendererStats aStats) {
+                            TimeStamp aPresentationTime, RendererStats aStats) {
   if (aRender && aBridge->GetWrBridge()) {
     
     
@@ -838,10 +838,13 @@ static void NotifyDidRender(layers::CompositorBridgeParent* aBridge,
   aBridge->NotifyDidRender(aCompositeStartId, aCompositeStart, aRenderStart,
                            aEnd, &aStats);
 
+  
+  
+  
   for (const auto& epoch : aInfo->Raw().epochs) {
-    aBridge->NotifyPipelineRendered(epoch.pipeline_id, epoch.epoch,
-                                    aCompositeStartId, aCompositeStart,
-                                    aRenderStart, aEnd, &aStats);
+    aBridge->NotifyPipelineRendered(
+        epoch.pipeline_id, epoch.epoch, aCompositeStartId, aCompositeStart,
+        aRenderStart, aEnd, aPresentationTime, &aStats);
   }
 
   if (aBridge->GetWrBridge()) {
@@ -870,8 +873,8 @@ void RenderThread::SetFramePublishId(wr::WindowId aWindowId,
 }
 
 void RenderThread::UpdateAndRender(
-    wr::WindowId aWindowId, const VsyncId& aStartId,
-    const TimeStamp& aStartTime, const wr::FrameReadyParams& aParams,
+    wr::WindowId aWindowId, const PendingFrameInfo& aFrame,
+    const wr::FrameReadyParams& aParams,
     const Maybe<gfx::IntSize>& aReadbackSize,
     const Maybe<wr::ImageFormat>& aReadbackFormat,
     const Maybe<Range<uint8_t>>& aReadbackBuffer, RendererStats* aStats,
@@ -922,10 +925,28 @@ void RenderThread::UpdateAndRender(
   TimeStamp end = TimeStamp::Now();
   RefPtr<const WebRenderPipelineInfo> info = renderer->GetLastPipelineInfo();
 
-  layers::CompositorThread()->Dispatch(
-      NewRunnableFunction("NotifyDidRenderRunnable", &NotifyDidRender,
-                          renderer->GetCompositorBridge(), info, aStartId,
-                          aStartTime, start, end, render, *aStats));
+  TimeStamp presentationTime;
+  if (latestFrameId.IsValid()) {
+    presentationTime = end;
+    if (!aFrame.mOutputTime.IsNull()) {
+      const TimeDuration interval = aFrame.mVsyncInterval;
+      if (end <= aFrame.mOutputTime) {
+        presentationTime = aFrame.mOutputTime;
+      } else if (interval > TimeDuration() &&
+                 interval != TimeDuration::Forever()) {
+        
+        const TimeDuration late = (end - aFrame.mOutputTime) % interval;
+        if (!late.IsZero()) {
+          presentationTime = end + (interval - late);
+        }
+      }
+    }
+  }
+
+  layers::CompositorThread()->Dispatch(NewRunnableFunction(
+      "NotifyDidRenderRunnable", &NotifyDidRender,
+      renderer->GetCompositorBridge(), info, aFrame.mStartId, aFrame.mStartTime,
+      start, end, render, presentationTime, *aStats));
 
   RefPtr<layers::Fence> readFence;
 
@@ -1057,8 +1078,7 @@ void RenderThread::SetDestroyed(wr::WindowId aWindowId) {
 }
 
 void RenderThread::IncPendingFrameCount(wr::WindowId aWindowId,
-                                        const VsyncId& aStartId,
-                                        const TimeStamp& aStartTime) {
+                                        const PendingFrameInfo& aFrame) {
   auto windows = mWindowInfos.Lock();
   auto it = windows->find(AsUint64(aWindowId));
   if (it == windows->end()) {
@@ -1066,7 +1086,7 @@ void RenderThread::IncPendingFrameCount(wr::WindowId aWindowId,
     return;
   }
   it->second->mPendingFrameBuild++;
-  it->second->mPendingFrames.push(PendingFrameInfo{aStartTime, aStartId});
+  it->second->mPendingFrames.push(aFrame);
 }
 
 void RenderThread::DecPendingFrameBuildCount(wr::WindowId aWindowId) {

@@ -106,6 +106,9 @@ typedef BaseTransactionId<TransactionIdType> TransactionId;
 struct CompositeTimings {
   TimeStamp mCompositeStart;
   TimeStamp mCompositeEnd;
+  
+  
+  TimeStamp mPresentationTime;
 };
 
 
