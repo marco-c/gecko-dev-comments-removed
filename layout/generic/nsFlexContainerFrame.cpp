@@ -87,13 +87,13 @@ static StyleAlignFlags ConvertLegacyStyleToAlignItems(
     case StyleBoxAlign::Stretch:
       return StyleAlignFlags::STRETCH;
     case StyleBoxAlign::Start:
-      return StyleAlignFlags::FLEX_START;
+      return StyleAlignFlags::FLOW_START;
     case StyleBoxAlign::Center:
       return StyleAlignFlags::CENTER;
     case StyleBoxAlign::Baseline:
       return StyleAlignFlags::BASELINE;
     case StyleBoxAlign::End:
-      return StyleAlignFlags::FLEX_END;
+      return StyleAlignFlags::FLOW_END;
   }
 
   MOZ_ASSERT_UNREACHABLE("Unrecognized mBoxAlign enum value");
@@ -108,18 +108,18 @@ static StyleContentDistribution ConvertLegacyStyleToJustifyContent(
   
   switch (aStyleXUL->mBoxPack) {
     case StyleBoxPack::Start:
-      return {StyleAlignFlags::FLEX_START};
+      return {StyleAlignFlags::FLOW_START};
     case StyleBoxPack::Center:
       return {StyleAlignFlags::CENTER};
     case StyleBoxPack::End:
-      return {StyleAlignFlags::FLEX_END};
+      return {StyleAlignFlags::FLOW_END};
     case StyleBoxPack::Justify:
       return {StyleAlignFlags::SPACE_BETWEEN};
   }
 
   MOZ_ASSERT_UNREACHABLE("Unrecognized mBoxPack enum value");
   
-  return {StyleAlignFlags::FLEX_START};
+  return {StyleAlignFlags::FLOW_START};
 }
 
 
@@ -1259,7 +1259,7 @@ static mozilla::StyleAlignFlags SimplifyAlignOrJustifyContentForOneItem(
     
     
     
-    return StyleAlignFlags::FLEX_START;
+    return StyleAlignFlags::FLOW_START;
   }
 
   
@@ -1269,7 +1269,7 @@ static mozilla::StyleAlignFlags SimplifyAlignOrJustifyContentForOneItem(
   
   
   if (specified == StyleAlignFlags::SPACE_BETWEEN) {
-    return StyleAlignFlags::FLEX_START;
+    return StyleAlignFlags::FLOW_START;
   }
   if (specified == StyleAlignFlags::SPACE_AROUND ||
       specified == StyleAlignFlags::SPACE_EVENLY) {
@@ -1353,13 +1353,13 @@ StyleAlignFlags nsFlexContainerFrame::CSSAlignmentForAbsPosChild(
 
   if (alignment == StyleAlignFlags::STRETCH) {
     
-    alignment = StyleAlignFlags::FLEX_START;
+    alignment = StyleAlignFlags::FLOW_START;
   }
 
   
-  if (alignment == StyleAlignFlags::FLEX_START) {
+  if (alignment == StyleAlignFlags::FLOW_START) {
     alignment = isAxisReversed ? StyleAlignFlags::END : StyleAlignFlags::START;
-  } else if (alignment == StyleAlignFlags::FLEX_END) {
+  } else if (alignment == StyleAlignFlags::FLOW_END) {
     alignment = isAxisReversed ? StyleAlignFlags::START : StyleAlignFlags::END;
   } else if (alignment == StyleAlignFlags::LEFT ||
              alignment == StyleAlignFlags::RIGHT) {
@@ -1373,8 +1373,8 @@ StyleAlignFlags nsFlexContainerFrame::CSSAlignmentForAbsPosChild(
 
   MOZ_ASSERT(alignment != StyleAlignFlags::STRETCH,
              "We should've converted 'stretch' to the fallback alignment!");
-  MOZ_ASSERT(alignment != StyleAlignFlags::FLEX_START &&
-                 alignment != StyleAlignFlags::FLEX_END,
+  MOZ_ASSERT(alignment != StyleAlignFlags::FLOW_START &&
+                 alignment != StyleAlignFlags::FLOW_END,
              "AbsoluteContainingBlock doesn't know how to handle "
              "flex-relative axis for flex containers!");
 
@@ -2367,7 +2367,7 @@ FlexItem::FlexItem(nsIFrame* aChildFrame, nscoord aCrossSize,
       
       mIsFrozen(true),
       mIsStrut(true),  
-      mAlignSelf(StyleAlignFlags::FLEX_START) {
+      mAlignSelf(StyleAlignFlags::FLOW_START) {
   MOZ_ASSERT(mFrame, "expecting a non-null child frame");
   MOZ_ASSERT(mFrame->StyleVisibility()->IsCollapse(),
              "Should only make struts for children with 'visibility:collapse'");
@@ -3574,7 +3574,7 @@ MainAxisPositionTracker::MainAxisPositionTracker(
   
   if (mJustifyContent.primary == StyleAlignFlags::NORMAL ||
       mJustifyContent.primary == StyleAlignFlags::STRETCH) {
-    mJustifyContent.primary = StyleAlignFlags::FLEX_START;
+    mJustifyContent.primary = StyleAlignFlags::FLOW_START;
   }
 
   
@@ -3600,7 +3600,7 @@ MainAxisPositionTracker::MainAxisPositionTracker(
       
       
       
-      mJustifyContent.primary = StyleAlignFlags::FLEX_START;
+      mJustifyContent.primary = StyleAlignFlags::FLOW_START;
     } else if (mJustifyContent.primary == StyleAlignFlags::SPACE_AROUND ||
                mJustifyContent.primary == StyleAlignFlags::SPACE_EVENLY) {
       justifyContentFlags = StyleAlignFlags::SAFE;
@@ -3628,21 +3628,21 @@ MainAxisPositionTracker::MainAxisPositionTracker(
   
   if (mJustifyContent.primary == StyleAlignFlags::START) {
     mJustifyContent.primary = aAxisTracker.IsMainAxisReversed()
-                                  ? StyleAlignFlags::FLEX_END
-                                  : StyleAlignFlags::FLEX_START;
+                                  ? StyleAlignFlags::FLOW_END
+                                  : StyleAlignFlags::FLOW_START;
   } else if (mJustifyContent.primary == StyleAlignFlags::END) {
     mJustifyContent.primary = aAxisTracker.IsMainAxisReversed()
-                                  ? StyleAlignFlags::FLEX_START
-                                  : StyleAlignFlags::FLEX_END;
+                                  ? StyleAlignFlags::FLOW_START
+                                  : StyleAlignFlags::FLOW_END;
   }
 
   
   
   if (mNumAutoMarginsInMainAxis == 0 && mPackingSpaceRemaining != 0 &&
       !aLine->IsEmpty()) {
-    if (mJustifyContent.primary == StyleAlignFlags::FLEX_START) {
+    if (mJustifyContent.primary == StyleAlignFlags::FLOW_START) {
       
-    } else if (mJustifyContent.primary == StyleAlignFlags::FLEX_END) {
+    } else if (mJustifyContent.primary == StyleAlignFlags::FLOW_END) {
       
       mPosition += mPackingSpaceRemaining;
     } else if (mJustifyContent.primary == StyleAlignFlags::CENTER) {
@@ -3780,11 +3780,11 @@ CrossAxisPositionTracker::CrossAxisPositionTracker(
   
   if (mPackingSpaceRemaining < 0 &&
       mAlignContent.primary == StyleAlignFlags::STRETCH) {
-    mAlignContent.primary = StyleAlignFlags::FLEX_START;
+    mAlignContent.primary = StyleAlignFlags::FLOW_START;
   } else if (mPackingSpaceRemaining < 0 || numLines == 1) {
     if (mAlignContent.primary == StyleAlignFlags::SPACE_BETWEEN) {
       alignContentFlags = StyleAlignFlags::SAFE;
-      mAlignContent.primary = StyleAlignFlags::FLEX_START;
+      mAlignContent.primary = StyleAlignFlags::FLOW_START;
     } else if (mAlignContent.primary == StyleAlignFlags::SPACE_AROUND ||
                mAlignContent.primary == StyleAlignFlags::SPACE_EVENLY) {
       alignContentFlags = StyleAlignFlags::SAFE;
@@ -3802,12 +3802,12 @@ CrossAxisPositionTracker::CrossAxisPositionTracker(
   
   if (mAlignContent.primary == StyleAlignFlags::START) {
     mAlignContent.primary = aAxisTracker.IsCrossAxisReversed()
-                                ? StyleAlignFlags::FLEX_END
-                                : StyleAlignFlags::FLEX_START;
+                                ? StyleAlignFlags::FLOW_END
+                                : StyleAlignFlags::FLOW_START;
   } else if (mAlignContent.primary == StyleAlignFlags::END) {
     mAlignContent.primary = aAxisTracker.IsCrossAxisReversed()
-                                ? StyleAlignFlags::FLEX_START
-                                : StyleAlignFlags::FLEX_END;
+                                ? StyleAlignFlags::FLOW_START
+                                : StyleAlignFlags::FLOW_END;
   }
 
   
@@ -3818,9 +3818,9 @@ CrossAxisPositionTracker::CrossAxisPositionTracker(
       
       
       
-    } else if (mAlignContent.primary == StyleAlignFlags::FLEX_START) {
+    } else if (mAlignContent.primary == StyleAlignFlags::FLOW_START) {
       
-    } else if (mAlignContent.primary == StyleAlignFlags::FLEX_END) {
+    } else if (mAlignContent.primary == StyleAlignFlags::FLOW_END) {
       
       mPosition += mPackingSpaceRemaining;
     } else if (mAlignContent.primary == StyleAlignFlags::CENTER) {
@@ -4098,7 +4098,7 @@ void SingleLineCrossAxisPositionTracker::EnterAlignPackingSpace(
   
   
   if (alignSelf == StyleAlignFlags::STRETCH) {
-    alignSelf = StyleAlignFlags::FLEX_START;
+    alignSelf = StyleAlignFlags::FLOW_START;
   }
 
   
@@ -4117,11 +4117,11 @@ void SingleLineCrossAxisPositionTracker::EnterAlignPackingSpace(
   
   if (alignSelf == StyleAlignFlags::START) {
     alignSelf = aAxisTracker.IsCrossAxisReversed()
-                    ? StyleAlignFlags::FLEX_END
-                    : StyleAlignFlags::FLEX_START;
+                    ? StyleAlignFlags::FLOW_END
+                    : StyleAlignFlags::FLOW_START;
   } else if (alignSelf == StyleAlignFlags::END) {
-    alignSelf = aAxisTracker.IsCrossAxisReversed() ? StyleAlignFlags::FLEX_START
-                                                   : StyleAlignFlags::FLEX_END;
+    alignSelf = aAxisTracker.IsCrossAxisReversed() ? StyleAlignFlags::FLOW_START
+                                                   : StyleAlignFlags::FLOW_END;
   }
 
   
@@ -4129,12 +4129,12 @@ void SingleLineCrossAxisPositionTracker::EnterAlignPackingSpace(
   
   if (aLine.LineCrossSize() < aItem.OuterCrossSize() &&
       (aItem.AlignSelfFlags() & StyleAlignFlags::SAFE)) {
-    alignSelf = StyleAlignFlags::FLEX_START;
+    alignSelf = StyleAlignFlags::FLOW_START;
   }
 
-  if (alignSelf == StyleAlignFlags::FLEX_START) {
+  if (alignSelf == StyleAlignFlags::FLOW_START) {
     
-  } else if (alignSelf == StyleAlignFlags::FLEX_END) {
+  } else if (alignSelf == StyleAlignFlags::FLOW_END) {
     mPosition += aLine.LineCrossSize() - aItem.OuterCrossSize();
   } else if (alignSelf == StyleAlignFlags::CENTER ||
              alignSelf == StyleAlignFlags::ANCHOR_CENTER) {

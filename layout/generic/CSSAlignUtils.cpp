@@ -30,9 +30,9 @@ StyleAlignFlags CSSAlignUtils::UsedAlignmentForAbsPos(nsIFrame* aFrame,
     
     aFlags = aFrame->HasReplacedSizing() ? StyleAlignFlags::START
                                          : StyleAlignFlags::STRETCH;
-  } else if (aFlags == StyleAlignFlags::FLEX_START) {
+  } else if (aFlags == StyleAlignFlags::FLOW_START) {
     aFlags = StyleAlignFlags::START;
-  } else if (aFlags == StyleAlignFlags::FLEX_END) {
+  } else if (aFlags == StyleAlignFlags::FLOW_END) {
     aFlags = StyleAlignFlags::END;
   } else if (aFlags == StyleAlignFlags::LEFT ||
              aFlags == StyleAlignFlags::RIGHT) {
@@ -84,9 +84,9 @@ nscoord CSSAlignUtils::AlignJustifySelf(
     
     
     
-  } else if (alignment == StyleAlignFlags::FLEX_START) {
+  } else if (alignment == StyleAlignFlags::FLOW_START) {
     alignment = StyleAlignFlags::START;
-  } else if (alignment == StyleAlignFlags::FLEX_END) {
+  } else if (alignment == StyleAlignFlags::FLOW_END) {
     alignment = StyleAlignFlags::END;
   }
 
