@@ -37,6 +37,14 @@ add_setup(async () => {
   await ExtensionTestUtils.startAddonManager();
 });
 
+
+
+
+async function bgpageReadyAndDNRInitialized(ext) {
+  await ext.awaitMessage("bgpage:ready");
+  await ExtensionDNR.ensureInitialized(ext.extension);
+}
+
 add_task(async function test_load_static_rules() {
   const ruleInRuleset1 = getDNRRule({
     action: { type: "allow" },
@@ -369,7 +377,7 @@ add_task(async function test_enable_disabled_static_rules_after_restart() {
     getDNRExtension({ rule_resources, files, id: "dnr@initially-disabled" })
   );
   await extension.startup();
-  await extension.awaitMessage("bgpage:ready");
+  await bgpageReadyAndDNRInitialized(extension);
 
   assertStoreReadsSinceLastCall(1, "Read once at initial startup");
   await promiseRestartManagerWithRealisticDNRStoreInMemory();
@@ -377,7 +385,7 @@ add_task(async function test_enable_disabled_static_rules_after_restart() {
   
   
   
-  await extension.awaitMessage("bgpage:ready");
+  await bgpageReadyAndDNRInitialized(extension);
   assertStoreReadsSinceLastCall(
     0,
     "Read skipped due to hasEnabledStaticRules=false"
@@ -407,7 +415,7 @@ add_task(async function test_enable_disabled_static_rules_after_restart() {
 
   assertStoreReadsSinceLastCall(0, "No further reads before restart");
   await promiseRestartManagerWithRealisticDNRStoreInMemory();
-  await extension.awaitMessage("bgpage:ready");
+  await bgpageReadyAndDNRInitialized(extension);
 
   
   
@@ -427,7 +435,7 @@ add_task(async function test_enable_disabled_static_rules_after_restart() {
   await assertDNRGetEnabledRulesets(extension, []);
 
   await promiseRestartManagerWithRealisticDNRStoreInMemory();
-  await extension.awaitMessage("bgpage:ready");
+  await bgpageReadyAndDNRInitialized(extension);
   assertStoreReadsSinceLastCall(0, "Read skipped because rules were disabled");
   await assertDNRGetEnabledRulesets(extension, []);
   
@@ -444,15 +452,15 @@ add_task(async function test_enable_disabled_static_rules_after_restart() {
     })
   );
   await extension2.startup();
-  await extension2.awaitMessage("bgpage:ready");
+  await bgpageReadyAndDNRInitialized(extension2);
   assertStoreReadsSinceLastCall(1, "Read for new extension");
 
   await dnrStore.waitSaveCacheDataForTesting();
 
   await promiseRestartManagerWithRealisticDNRStoreInMemory();
 
-  await extension.awaitMessage("bgpage:ready");
-  await extension2.awaitMessage("bgpage:ready");
+  await bgpageReadyAndDNRInitialized(extension);
+  await bgpageReadyAndDNRInitialized(extension2);
   assertStoreReadsSinceLastCall(1, "Read due to extension2 with enabled rules");
   await assertDNRGetEnabledRulesets(extension2, ["my_ruleset"]);
 
@@ -870,7 +878,7 @@ add_task(async function test_ruleset_validation() {
         );
       } else {
         await extension.startup();
-        await extension.awaitMessage("bgpage:ready");
+        await bgpageReadyAndDNRInitialized(extension);
         await extension.unload();
       }
       ExtensionTestUtils.failOnSchemaWarnings(true);
