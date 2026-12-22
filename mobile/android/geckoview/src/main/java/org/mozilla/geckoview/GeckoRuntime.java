@@ -380,6 +380,7 @@ public final class GeckoRuntime implements Parcelable {
             
           } else if ("GeckoView:ServiceWorkerOpenWindow".equals(event)) {
             final String url = message.getString("url", "about:blank");
+            final String newSessionId = message.getString("newSessionId");
             serviceWorkerOpenWindow(url)
                 .then(
                     (GeckoResult.OnValueListener<GeckoSession, Void>)
@@ -389,13 +390,15 @@ public final class GeckoRuntime implements Parcelable {
                             return null;
                           }
                           final boolean isOpen = session.isOpen();
-                          if (!isOpen) {
-                            session.open(sRuntime);
-                          }
                           final GeckoBundle bundle = new GeckoBundle();
                           bundle.putBoolean("isOpen", isOpen);
-                          bundle.putString("sessionId", session.getId());
+                          bundle.putString("sessionId", isOpen ? session.getId() : newSessionId);
+                          
+                          
                           callback.sendSuccess(bundle);
+                          if (!isOpen) {
+                            session.open(sRuntime, newSessionId);
+                          }
                           return null;
                         })
                 .exceptionally(
