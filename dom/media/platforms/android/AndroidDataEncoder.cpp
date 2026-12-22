@@ -227,18 +227,6 @@ RefPtr<MediaDataEncoder::InitPromise> AndroidDataEncoder::ProcessInit() {
   }
 
   mIsHardwareAccelerated = mJavaEncoder->IsHardwareAccelerated();
-  if (mConfig.mHardwarePreference == HardwarePreference::RequireHardware &&
-      !mIsHardwareAccelerated) {
-    
-    
-    
-    AND_ENC_LOGE("Hardware encoder required but got a software one");
-    (void)ProcessShutdown();
-    return InitPromise::CreateAndReject(
-        MediaResult(NS_ERROR_DOM_MEDIA_NOT_SUPPORTED_ERR,
-                    "hardware encoder required but codec is software"),
-        __func__);
-  }
   mDrainState = DrainState::DRAINABLE;
 
   return InitPromise::CreateAndResolve(true, __func__);

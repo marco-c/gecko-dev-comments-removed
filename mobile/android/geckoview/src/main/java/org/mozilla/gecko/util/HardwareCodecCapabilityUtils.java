@@ -27,9 +27,6 @@ public final class HardwareCodecCapabilityUtils {
   @WrapForJNI public static final int DECODER_SUPPORTS_FORMAT = 2;
 
   
-  
-  private static final String SW_CODEC_PREFIX = "OMX.google.";
-  
   private static final String[] supportedVp8HwEncCodecPrefixes = {"OMX.qcom.", "OMX.Intel."};
   
   private static final String[] supportedVp8HwDecCodecPrefixes = {
@@ -259,19 +256,6 @@ public final class HardwareCodecCapabilityUtils {
       Log.e(LOGTAG, "Failed to query decoders for " + aMimeType, e);
       return null;
     }
-  }
-
-  
-  
-  
-  
-  
-  
-  public static boolean isInstantiatedCodecHardwareAccelerated(final MediaCodecInfo aCodecInfo) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      return aCodecInfo.isHardwareAccelerated();
-    }
-    return !aCodecInfo.getName().startsWith(SW_CODEC_PREFIX);
   }
 
   public static boolean checkSupportsAdaptivePlayback(
