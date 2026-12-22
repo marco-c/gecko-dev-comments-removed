@@ -132,21 +132,22 @@ def last_winversion_segment(buildid, app_version_display):
         Quotient: 388
         Remainder: 2 (ESR)
     """
+    from mozversioncontrol import MissingVCSTool, get_repository_object
+
     
     
     MAX_VALUE = 0x3FFF
 
-    milestone_commit_time = buildconfig.substs.get("MOZ_MILESTONE_COMMIT_TIME")
-    if milestone_commit_time is None:
-        
-        
-        hours_from_milestone_date = MAX_VALUE
-    else:
+    try:
         import time
         from datetime import timedelta, timezone
+        from pathlib import Path
 
-        milestone_time = datetime.fromtimestamp(
-            int(milestone_commit_time), timezone.utc
+        topsrcdir = buildconfig.topsrcdir
+        repo = get_repository_object(topsrcdir)
+
+        milestone_time = repo.get_last_modified_time_for_file(
+            Path(topsrcdir) / "config" / "milestone.txt"
         )
         
         
@@ -181,6 +182,11 @@ def last_winversion_segment(buildid, app_version_display):
             hours_from_milestone_date = min(
                 int(time_delta.total_seconds() / 3600), MAX_VALUE
             )
+    except MissingVCSTool:
+        
+        
+        hours_from_milestone_date = MAX_VALUE
+        pass
 
     if buildconfig.substs.get("NIGHTLY_BUILD"):
         
