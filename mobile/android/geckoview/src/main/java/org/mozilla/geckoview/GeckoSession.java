@@ -28,7 +28,6 @@ import android.provider.DocumentsContract;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.Log;
-import android.view.KeyEvent;
 import android.view.PointerIcon;
 import android.view.Surface;
 import android.view.View;
@@ -8940,56 +8939,5 @@ public class GeckoSession {
     protected GeckoPrintException() {
       code = ERROR_PRINT_SETTINGS_SERVICE_NOT_AVAILABLE;
     }
-  }
-
-  
-  @AnyThread
-  public interface UnhandledKeyEventDelegate {
-    
-
-
-
-
-
-
-
-    @AnyThread
-    default boolean willNotifyOfUnhandledKeyEvent(
-        @NonNull final GeckoSession session, @NonNull final KeyEvent event) {
-      return false;
-    }
-
-    
-
-
-
-
-
-
-    @UiThread
-    default void onUnhandledKeyEvent(
-        @NonNull final GeckoSession session, @NonNull final KeyEvent event) {}
-  }
-
-  private UnhandledKeyEventDelegate mUnhandledKeyEventDelegate = null;
-
-  
-
-
-
-
-  @AnyThread
-  public @Nullable UnhandledKeyEventDelegate getUnhandledKeyEventDelegate() {
-    return mUnhandledKeyEventDelegate;
-  }
-
-  
-
-
-
-
-  @AnyThread
-  public void setUnhandledKeyEventDelegate(final @Nullable UnhandledKeyEventDelegate delegate) {
-    mUnhandledKeyEventDelegate = delegate;
   }
 }
