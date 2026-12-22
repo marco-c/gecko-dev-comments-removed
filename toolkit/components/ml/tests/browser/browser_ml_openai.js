@@ -926,7 +926,11 @@ add_task(async function test_openai_error_keeps_status_and_code() {
   ];
   const { cleanup } = await setup({ records });
   const { server: mockServer, port } = startMockOpenAI({
-    errorResponse: { status: 429, body: { error: 1 } },
+    errorResponse: {
+      status: 429,
+      body: { error: 1 },
+      headers: { "Retry-After": "60" },
+    },
   });
 
   const engineInstance = await createEngine({
@@ -956,6 +960,11 @@ add_task(async function test_openai_error_keeps_status_and_code() {
       Glean.firefoxAiRuntime.engineRun.testGetValue().at(-1).extra.outcome,
       "limited",
       "The run is recorded as rate limited, apart from failed runs"
+    );
+    Assert.equal(
+      error.retryAfter,
+      "60",
+      "The Retry-After header is kept on the error"
     );
   } finally {
     await EngineProcess.destroyMLEngine();

@@ -1246,6 +1246,9 @@ function startMockOpenAI({
         "application/json; charset=utf-8",
         false
       );
+      for (const [name, value] of Object.entries(errorResponse.headers ?? {})) {
+        response.setHeader(name, value, false);
+      }
       response.write(JSON.stringify(errorResponse.body));
       return;
     }
