@@ -3929,10 +3929,6 @@ void ScrollContainerFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
                                             const nsDisplayListSet& aLists) {
   AutoScrolledRectCache scrolledRectCache(this,
                                           aBuilder->GetCurrentReferenceFrame());
-  if (aBuilder->IsForFrameVisibility()) {
-    NotifyApproximateFrameVisibilityUpdate(false);
-  }
-
   DisplayBorderBackgroundOutline(aBuilder, aLists);
   if (HidesContent()) {
     return;
@@ -3987,15 +3983,6 @@ void ScrollContainerFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
   (void)DecideScrollableLayer(aBuilder, &visibleRect, &dirtyRect,
                                !mIsRoot,
                               &dirtyRectHasBeenOverriden);
-
-  if (aBuilder->IsForFrameVisibility()) {
-    
-    
-    
-    
-    dirtyRect = ExpandRectToNearlyVisible(dirtyRect);
-    visibleRect = dirtyRect;
-  }
 
   
   
