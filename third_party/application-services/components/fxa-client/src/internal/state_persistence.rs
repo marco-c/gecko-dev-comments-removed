@@ -108,9 +108,15 @@ pub(crate) struct StateV2 {
     
     #[serde(default)]
     pub(crate) server_local_device_info: Option<LocalDevice>,
+
     #[serde(default)]
     pub(crate) logged_out_from_auth_issues: bool,
-    pub(crate) last_auth_check_time: Option<u64>,
+
+    
+    
+    
+    #[serde(default)]
+    pub(crate) last_refresh_token_scopes: HashSet<String>,
 }
 
 #[cfg(test)]

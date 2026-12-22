@@ -3,7 +3,7 @@
 
 
 use super::super::{scopes, util, FirefoxAccount};
-use super::RefreshToken;
+use super::{normalize_scopes, RefreshToken};
 use crate::{debug, error, info, Error, Result, ScopedKey};
 use serde_derive::*;
 use std::collections::HashSet;
@@ -12,13 +12,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 
 const OAUTH_MIN_TIME_LEFT: u64 = 60;
-
-fn normalize_scopes(scope: &str) -> String {
-    let mut parts: Vec<&str> = scope.split_ascii_whitespace().collect();
-    parts.sort_unstable();
-    parts.dedup();
-    parts.join(" ")
-}
 
 impl FirefoxAccount {
     
@@ -38,7 +31,7 @@ impl FirefoxAccount {
     
     pub fn get_access_token(&mut self, scope: &str, use_cache: bool) -> Result<AccessTokenInfo> {
         debug!("get_access_token for scope={scope}, use_cache={use_cache}");
-        let requested = normalize_scopes(scope);
+        let requested = normalize_scopes(scope.split_ascii_whitespace());
         if requested.is_empty() {
             return Err(Error::IllegalState("No scopes requested."));
         }

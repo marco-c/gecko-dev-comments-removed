@@ -159,7 +159,6 @@ impl SyncEngine for TabsEngine {
         if !remote_tabs.is_empty() {
             storage.replace_remote_tabs(&remote_tabs)?;
         }
-        storage.remove_stale_clients()?;
         storage.remove_old_pending_closures(&remote_tabs)?;
         Ok(())
     }
@@ -171,6 +170,13 @@ impl SyncEngine for TabsEngine {
     ) -> Result<Vec<OutgoingBso>> {
         
         let local_id = &*self.local_id.read().unwrap();
+
+        
+        
+        
+        
+        self.store.storage.lock().unwrap().remove_stale_clients()?;
+
         
         if timestamp.0 != 0 {
             self.set_last_sync(timestamp)?;
@@ -310,6 +316,7 @@ pub mod test {
     use super::*;
     use crate::DeviceType;
     use serde_json::json;
+    use sql_support::ConnExt;
     use sync15::bso::IncomingBso;
 
     #[test]
@@ -555,5 +562,118 @@ pub mod test {
             ServerTimestamp::from_millis(123),
             "didn't set a zero timestamp"
         )
+    }
+
+    
+    
+    
+    #[test]
+    fn test_apply_removes_stale_clients_without_a_download() {
+        error_support::init_for_tests();
+        let engine = TabsEngine::new(Arc::new(TabsStore::new_with_mem_path(
+            "test-stale-clients-without-download",
+        )));
+        let stored_clients = |engine: &TabsEngine| -> i64 {
+            let mut storage = engine.store.storage.lock().unwrap();
+            storage
+                .open_if_exists()
+                .unwrap()
+                .unwrap()
+                .conn_ext_query_one("SELECT COUNT(*) FROM tabs")
+                .unwrap()
+        };
+        let mut telem = telemetry::Engine::new("tabs");
+        let ttl_ms = (TABS_CLIENT_TTL as i64) * 1000;
+
+        
+        
+        engine
+            .stage_incoming(
+                vec![IncomingBso::from_test_content(json!({
+                    "id": "other-device",
+                    "clientName": "other device",
+                    "tabs": [],
+                }))],
+                &mut telem,
+            )
+            .unwrap();
+        engine
+            .apply(ServerTimestamp::from_millis(ttl_ms + 1), &mut telem)
+            .unwrap();
+        
+        
+        assert_eq!(stored_clients(&engine), 1);
+
+        
+        engine
+            .apply(ServerTimestamp::from_millis(ttl_ms + 1), &mut telem)
+            .unwrap();
+        assert_eq!(
+            stored_clients(&engine),
+            0,
+            "the stale client should be removed even without a download"
+        );
+    }
+
+    
+    
+    #[test]
+    fn test_stage_incoming_resolves_completed_closures() {
+        use crate::RemoteCommand;
+        error_support::init_for_tests();
+        let engine = TabsEngine::new(Arc::new(TabsStore::new_with_mem_path(
+            "test-stage-incoming-resolves-closures",
+        )));
+
+        
+        {
+            let mut storage = engine.store.storage.lock().unwrap();
+            for url in ["https://closed.example/", "https://still-open.example/"] {
+                storage
+                    .add_remote_tab_command(
+                        "other-device",
+                        &RemoteCommand::CloseTab { url: url.into() },
+                    )
+                    .unwrap();
+            }
+        }
+        let pending_urls = |engine: &TabsEngine| -> Vec<String> {
+            let mut urls: Vec<_> = engine
+                .store
+                .storage
+                .lock()
+                .unwrap()
+                .get_unsent_commands()
+                .unwrap()
+                .into_iter()
+                .map(|c| {
+                    let RemoteCommand::CloseTab { url } = c.command;
+                    url
+                })
+                .collect();
+            urls.sort();
+            urls
+        };
+
+        
+        let mut telem = telemetry::Engine::new("tabs");
+        engine
+            .stage_incoming(
+                vec![IncomingBso::from_test_content(json!({
+                    "id": "other-device",
+                    "clientName": "other device",
+                    "tabs": [{
+                        "title": "still open",
+                        "urlHistory": ["https://still-open.example/"],
+                        "icon": null,
+                        "lastUsed": 1643764207
+                    }]
+                }))],
+                &mut telem,
+            )
+            .unwrap();
+
+        
+        assert_eq!(pending_urls(&engine), vec!["https://still-open.example/"]);
     }
 }
