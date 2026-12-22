@@ -285,6 +285,11 @@ sticky_pref("browser.touchmode.auto", false);
 pref("browser.compactmode.auto.threshold", "0.05");
 
 
+
+
+pref("browser.shell.screenshot.loadTimeoutMs", 30000);
+
+
 pref("browser.shell.checkDefaultBrowser", true);
 pref("browser.shell.shortcutFavicons",true);
 pref("browser.shell.mostRecentDateSetAsDefault", "");
