@@ -6,6 +6,10 @@ import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 
 import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
 
+/**
+ * @import {OpenLinkInWhere} from "resource:///modules/URILoadingHelper.sys.mjs"
+ */
+
 const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -774,7 +778,7 @@ export var PlacesUIUtils = {
   /**
    * @param {Array<object>} aItemsToOpen
    *   needs to be an array of objects of the form:
-   *   {uri: string, isBookmark: boolean}
+   *   {uri: string, isBookmark: boolean, userContextId?: number}
    * @param {object} aEvent
    *   The associated event triggering the open.
    * @param {Window} aWindow
@@ -841,6 +845,9 @@ export var PlacesUIUtils = {
       inBackground: loadInBackground,
       replace: false,
       triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+      userContextIds: isPrivate
+        ? undefined
+        : aItemsToOpen.map(item => item.userContextId),
     });
 
     for (const [i, tab] of tabs.entries()) {
@@ -945,7 +952,7 @@ export var PlacesUIUtils = {
    *
    * @param {object} aNode
    *        An uri result node.
-   * @param {string} aWhere
+   * @param {OpenLinkInWhere} aWhere
    *        Where to open the URL.
    * @param {object} aView
    *        The associated view of the node being opened.
