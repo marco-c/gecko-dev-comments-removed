@@ -51,7 +51,10 @@ class nsAppStartup final : public nsIAppStartup,
   bool mShuttingDown;            
   bool mStartingUp;              
   bool mAttemptingQuit;          
-  bool mIsSafeModeNecessary;     
+  
+  
+  bool mSuppressQuitRequest;
+  bool mIsSafeModeNecessary;  
   
   
   

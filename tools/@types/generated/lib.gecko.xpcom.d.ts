@@ -21247,6 +21247,8 @@ interface nsIAppStartup extends nsISupports, Enums<typeof nsIAppStartup_IDLShutd
   
   canQuit(aReason?: string): boolean;
   
+  canCloseWindow(): boolean;
+  
   advanceShutdownPhase(aPhase: nsIAppStartup.IDLShutdownPhase): void;
   
   setImpendingShutdown(): void;

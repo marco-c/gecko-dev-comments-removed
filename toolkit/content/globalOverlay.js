@@ -20,8 +20,10 @@ function closeWindow(aClose, aPromptFunction, aSource) {
     }
 
     
-    if (windowCount == 1 && !canQuitApplication("lastwindow", aSource)) {
-      return false;
+    
+    
+    if (windowCount == 1) {
+      registerQuitSource(aSource);
     }
     if (
       windowCount != 1 &&

@@ -156,6 +156,11 @@ add_task(async function test_cancels_dispatches_and_recloses() {
 
   
   
+  await TestUtils.waitForTick();
+  Assert.ok(win.skipNextCanClose, "The pending message kept the flag set");
+
+  
+  
   
   let windowClosedPromise = BrowserTestUtils.windowClosed(win);
   resolveMessage();

@@ -119,6 +119,7 @@
 #include "mozilla/net/CookieJarSettings.h"
 #include "nsAboutProtocolUtils.h"
 #include "nsCCUncollectableMarker.h"
+#include "nsIAppStartup.h"
 #include "nsJSPrincipals.h"
 #include "nsLayoutStatics.h"
 
@@ -6013,6 +6014,21 @@ class nsCloseEvent : public Runnable {
 
 bool nsGlobalWindowOuter::CanClose() {
   if (mIsChrome) {
+    
+    
+    
+    nsCOMPtr<nsIAppStartup> appStartup =
+        mozilla::components::AppStartup::Service();
+    bool canCloseWindow = true;
+    if (appStartup &&
+        NS_SUCCEEDED(appStartup->CanCloseWindow(&canCloseWindow))) {
+      mChromeFields.mCloseQuitCheck =
+          canCloseWindow ? CloseQuitCheck::Allowed : CloseQuitCheck::Vetoed;
+      if (!canCloseWindow) {
+        return false;
+      }
+    }
+
     nsCOMPtr<nsIBrowserDOMWindow> bwin = GetBrowserDOMWindow();
 
     bool canClose = true;

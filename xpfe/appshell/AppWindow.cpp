@@ -24,6 +24,8 @@
 #include "nsGlobalWindowOuter.h"
 #include "nsIAppShell.h"
 #include "nsIAppShellService.h"
+#include "nsIAppStartup.h"
+#include "mozilla/Components.h"
 #include "nsIDocumentViewer.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/CanonicalBrowsingContext.h"
@@ -2444,6 +2446,12 @@ bool AppWindow::RequestWindowClose(nsIWidget* aWidget) {
                                                 : nullptr);
   nsCOMPtr<EventTarget> eventTarget = do_QueryInterface(window);
 
+  
+  
+  if (window) {
+    nsGlobalWindowOuter::Cast(window)->ResetCloseQuitCheck();
+  }
+
   RefPtr<PresShell> presShell = mDocShell->GetPresShell();
   if (!presShell) {
     mozilla::DebugOnly<bool> dying;
@@ -2458,6 +2466,33 @@ bool AppWindow::RequestWindowClose(nsIWidget* aWidget) {
                                                nullptr, &status)) &&
         status == nsEventStatus_eConsumeNoDefault)
       return false;
+  }
+
+  
+  if (mWindow && !mIsHiddenWindow && mRegistered) {
+    
+    
+    
+    
+    using CloseQuitCheck = nsGlobalWindowOuter::CloseQuitCheck;
+    const CloseQuitCheck closeQuitCheck =
+        window ? nsGlobalWindowOuter::Cast(window)->GetCloseQuitCheck()
+               : CloseQuitCheck::NotRun;
+
+    if (closeQuitCheck == CloseQuitCheck::Vetoed) {
+      return false;
+    }
+
+    if (closeQuitCheck == CloseQuitCheck::NotRun) {
+      nsCOMPtr<nsIAppStartup> appStartup =
+          mozilla::components::AppStartup::Service();
+      bool canCloseWindow = true;
+      if (appStartup &&
+          NS_SUCCEEDED(appStartup->CanCloseWindow(&canCloseWindow)) &&
+          !canCloseWindow) {
+        return false;
+      }
+    }
   }
 
   Destroy();

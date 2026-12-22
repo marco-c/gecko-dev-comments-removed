@@ -4007,9 +4007,25 @@ function WindowIsClosing(event) {
         
         
         window.close();
+        
+        
+        
+        
+        if (!window.closed) {
+          window.skipNextCanClose = false;
+        }
       });
     return false;
   }
+
+  
+  
+  
+  setTimeout(() => {
+    if (!window.closed) {
+      window.skipNextCanClose = false;
+    }
+  }, 0);
 
   return true;
 }

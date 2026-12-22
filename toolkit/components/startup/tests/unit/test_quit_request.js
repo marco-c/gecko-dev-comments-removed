@@ -4,6 +4,11 @@
 
 
 
+
+const { AppConstants } = ChromeUtils.importESModule(
+  "resource://gre/modules/AppConstants.sys.mjs"
+);
+
 const TOPIC = "quit-application-requested";
 
 
@@ -51,6 +56,58 @@ add_task(function test_canQuit_passes_the_reason_through() {
   Assert.equal(seen.lastData, null, "No reason means no aData");
 
   Assert.equal(seen.count, 2, "Asked once per call");
+  seen.stop();
+});
+
+add_task(function test_canCloseWindow_asks_when_the_window_is_the_last() {
+  if (AppConstants.platform == "macosx") {
+    
+    return;
+  }
+
+  let seen = watchQuitRequests();
+
+  
+  Assert.ok(Services.startup.canCloseWindow(), "Nobody objected");
+  Assert.equal(seen.count, 1, "Asked, because this close would quit");
+  Assert.equal(seen.lastData, "lastwindow", "Told observers which case it is");
+
+  seen.stop();
+});
+
+add_task(function test_canCloseWindow_stays_quiet_when_a_window_survives() {
+  if (AppConstants.platform == "macosx") {
+    return;
+  }
+
+  
+  Services.startup.enterLastWindowClosingSurvivalArea();
+  Services.startup.enterLastWindowClosingSurvivalArea();
+
+  let seen = watchQuitRequests(true);
+  Assert.ok(Services.startup.canCloseWindow(), "Allowed without asking");
+  Assert.equal(seen.count, 0, "Quit request topic didn't fire");
+  seen.stop();
+
+  Services.startup.exitLastWindowClosingSurvivalArea();
+  Services.startup.exitLastWindowClosingSurvivalArea();
+});
+
+add_task(function test_an_earlier_ask_does_not_silence_a_close() {
+  if (AppConstants.platform == "macosx") {
+    return;
+  }
+
+  let seen = watchQuitRequests();
+
+  
+  
+  Assert.ok(Services.startup.canQuit(), "Approved");
+  Assert.equal(seen.count, 1, "Asked once");
+
+  Assert.ok(Services.startup.canCloseWindow(), "Nobody objected");
+  Assert.equal(seen.count, 2, "Asked again for the window close");
+
   seen.stop();
 });
 

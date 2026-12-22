@@ -437,6 +437,17 @@ class nsGlobalWindowOuter final : public mozilla::dom::EventTarget,
 
   bool IsCleanedUp() const { return mCleanedUp; }
 
+  enum class CloseQuitCheck : uint8_t { NotRun, Allowed, Vetoed };
+
+  CloseQuitCheck GetCloseQuitCheck() const {
+    MOZ_ASSERT(IsChromeWindow());
+    return mChromeFields.mCloseQuitCheck;
+  }
+  void ResetCloseQuitCheck() {
+    MOZ_ASSERT(IsChromeWindow());
+    mChromeFields.mCloseQuitCheck = CloseQuitCheck::NotRun;
+  }
+
   virtual void FirePopupBlockedEvent(
       nsIURI* aPopupURI, const nsAString& aPopupWindowName,
       const nsAString& aPopupWindowFeatures) override;
@@ -1088,6 +1099,12 @@ class nsGlobalWindowOuter final : public mozilla::dom::EventTarget,
     
     
     nsWeakPtr mFullscreenPresShell;
+    
+    
+    
+    
+    
+    CloseQuitCheck mCloseQuitCheck = CloseQuitCheck::NotRun;
   } mChromeFields;
 
   
