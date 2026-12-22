@@ -378,11 +378,16 @@ function nextEventDetail(card, type) {
 
 
 
+
+
+
 async function openMenu(card) {
   const panelList = card.shadowRoot.querySelector("panel-list");
-  const shown = BrowserTestUtils.waitForEvent(panelList, "shown");
-  card.shadowRoot.querySelector(".resume-card-menu-button").click();
-  await shown;
+  while (!panelList.open) {
+    const shown = BrowserTestUtils.waitForEvent(panelList, "shown");
+    card.shadowRoot.querySelector(".resume-card-menu-button").click();
+    await shown;
+  }
   return panelList;
 }
 
