@@ -19,7 +19,6 @@
 #include "PerformanceMeasure.h"
 #include "PerformanceObserver.h"
 #include "PerformanceResourceTiming.h"
-#include "PerformanceService.h"
 #include "PerformanceWorker.h"
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/ErrorResult.h"
@@ -164,15 +163,18 @@ DOMHighResTimeStamp Performance::NowUnclamped() const {
 }
 
 DOMHighResTimeStamp Performance::TimeOrigin() {
-  if (!mPerformanceService) {
-    mPerformanceService = PerformanceService::GetOrCreate();
-  }
-
-  MOZ_ASSERT(mPerformanceService);
-  DOMHighResTimeStamp rawTimeOrigin =
-      mPerformanceService->TimeOrigin(CreationTimeStamp());
   
-  return nsRFPService::ReduceTimePrecisionAsMSecs(rawTimeOrigin, 0,
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  return nsRFPService::ReduceTimePrecisionAsMSecs(CreationTime(), 0,
                                                   mRTPCallerType);
 }
 

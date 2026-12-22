@@ -7,7 +7,6 @@
 #include "WebrtcGlobal.h"
 #include "libwebrtcglue/SystemTime.h"
 #include "mozilla/dom/Performance.h"
-#include "mozilla/dom/PerformanceService.h"
 #include "mozilla/dom/WorkerPrivate.h"
 #include "mozilla/dom/WorkerScope.h"
 #include "nsRFPService.h"
@@ -65,9 +64,6 @@ DOMHighResTimeStamp RTCStatsTimestamp::ToDom() const {
 
   
   
-  
-  
-  
   DOMHighResTimeStamp start = nsRFPService::ReduceTimePrecisionAsMSecs(
       mState.mStartWallClockRaw, 0, mState.mRTPCallerType);
 
@@ -121,13 +117,16 @@ RTCStatsTimestampMaker::RTCStatsTimestampMaker(RTCStatsTimestampState aState)
 
 
 RTCStatsTimestampMaker RTCStatsTimestampMaker::Create() {
+  const TimeStamp base = WebrtcSystemTimeBase();
+  const TimeDuration sinceBase = TimeStamp::Now() - base;
+  const DOMHighResTimeStamp baseWallClock =
+      static_cast<double>(PR_Now()) / PR_USEC_PER_MSEC -
+      sinceBase.ToMilliseconds();
   return RTCStatsTimestampMaker(RTCStatsTimestampState(
-      0, WebrtcSystemTimeBase(),
+      0, base,
       WebrtcSystemTime() -
-          webrtc::TimeDelta::Micros(
-              (TimeStamp::Now() - WebrtcSystemTimeBase()).ToMicroseconds()),
-      RTPCallerType::Normal,
-      PerformanceService::GetOrCreate()->TimeOrigin(WebrtcSystemTimeBase())));
+          webrtc::TimeDelta::Micros(sinceBase.ToMicroseconds()),
+      RTPCallerType::Normal, baseWallClock));
 }
 
 
@@ -142,8 +141,7 @@ RTCStatsTimestampMaker RTCStatsTimestampMaker::Create(
       WebrtcSystemTime() -
           webrtc::TimeDelta::Micros(
               (TimeStamp::Now() - startDomRealtime).ToMicroseconds()),
-      aPerformance->GetRTPCallerType(),
-      PerformanceService::GetOrCreate()->TimeOrigin(startDomRealtime)));
+      aPerformance->GetRTPCallerType(), aPerformance->CreationTime()));
 }
 
 
