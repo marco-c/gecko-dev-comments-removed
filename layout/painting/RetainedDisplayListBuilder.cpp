@@ -626,12 +626,11 @@ class MergeState {
   bool HasMatchingItemInOldList(nsDisplayItem* aItem, OldListIndex* aOutIndex) {
     
     
-    uint32_t outerKey = mOuterItem ? mOuterItem->GetPerFrameKey() : 0;
     nsIFrame* frame = aItem->Frame();
     for (nsDisplayItem* i : frame->DisplayItems()) {
       if (i != aItem && i->Frame() == frame &&
           i->GetPerFrameKey() == aItem->GetPerFrameKey()) {
-        if (i->GetOldListIndex(mOldList, outerKey, aOutIndex)) {
+        if (i->GetOldListIndex(mOldList, mOuterItem, aOutIndex)) {
           return true;
         }
       }
@@ -655,7 +654,9 @@ class MergeState {
       nsDisplayItem* aItem, const Maybe<OldListIndex>& aOldIndex,
       Span<const MergedListIndex> aDirectPredecessors,
       const Maybe<MergedListIndex>& aExtraDirectPredecessor) {
-    if (aItem->GetType() != DisplayItemType::TYPE_VT_CAPTURE) {
+    if (aItem->GetType() != DisplayItemType::TYPE_VT_CAPTURE ||
+        static_cast<nsDisplayViewTransitionCapture*>(aItem)->GetKind() ==
+            nsDisplayViewTransitionCapture::Kind::Subdocument) {
       UpdateContainerASR(aItem);
     }
     aItem->NotifyUsed(mBuilder->Builder());
