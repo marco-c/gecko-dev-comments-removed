@@ -760,21 +760,47 @@ LocaleService::GetInsertSeparatorBeforeAccesskeys(bool* aRetVal) {
 }
 
 NS_IMETHODIMP
-LocaleService::GetAcceptLanguages(nsACString& aRetVal) {
+LocaleService::GetAcceptLanguages(nsTArray<nsCString>& aRetVal) {
+  nsAutoCString acceptLang;
+
   
   if (Preferences::HasUserValue(ACCEPT_LANGUAGES_PREF) ||
       Preferences::IsLocked(ACCEPT_LANGUAGES_PREF)) {
-    nsresult rv = Preferences::GetCString(ACCEPT_LANGUAGES_PREF, aRetVal);
-    if (NS_SUCCEEDED(rv)) {
-      return NS_OK;
+    Preferences::GetCString(ACCEPT_LANGUAGES_PREF, acceptLang);
+  }
+
+  if (!acceptLang.IsEmpty()) {
+    for (const nsACString& part :
+         nsCCharSeparatedTokenizer(acceptLang, ',').ToRange()) {
+      nsAutoCString locale(part);
+
+      
+      
+      int32_t qualityStart = locale.FindChar(';');
+      if (qualityStart > 0) {
+        locale.Truncate(qualityStart);
+        locale.Trim(" \t", false, true);
+      }
+
+      if (LocaleService::CanonicalizeLanguageId(locale)) {
+        aRetVal.AppendElement(locale);
+      }
     }
   }
 
-  
-  if (mAppLocales.IsEmpty()) {
-    NegotiateAppLocales(mAppLocales);
+  if (aRetVal.IsEmpty()) {
+    
+    if (mAppLocales.IsEmpty()) {
+      NegotiateAppLocales(mAppLocales);
+    }
+    ffi::locale_service_default_accept_languages(&mAppLocales[0], &acceptLang);
+    for (const nsACString& locale : acceptLang.Split(',')) {
+      aRetVal.AppendElement(locale);
+    }
   }
-  ffi::locale_service_default_accept_languages(&mAppLocales[0], &aRetVal);
+
+  MOZ_ASSERT(!aRetVal.IsEmpty(),
+             "The accept-languages value should never be empty.");
   return NS_OK;
 }
 

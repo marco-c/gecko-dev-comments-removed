@@ -345,48 +345,14 @@ void Navigator::GetAcceptLanguages(nsTArray<nsString>& aLanguages,
 
   aLanguages.Clear();
 
-  
-  nsAutoCString acceptLang;
   if (aLanguageOverride) {
-    acceptLang.Assign(aLanguageOverride->get());
+    aLanguages.AppendElement(NS_ConvertUTF8toUTF16(*aLanguageOverride));
   } else {
-    intl::LocaleService::GetInstance()->GetAcceptLanguages(acceptLang);
-  }
-
-  
-  for (nsDependentCSubstring lang :
-       nsCCharSeparatedTokenizer(acceptLang, ',').ToRange()) {
-    
-    
-    if (lang.Length() > 2 && lang[2] == '_') {
-      lang.Replace(2, 1, '-');
+    nsTArray<nsCString> acceptLangs;
+    intl::LocaleService::GetInstance()->GetAcceptLanguages(acceptLangs);
+    for (const auto& acceptLang : acceptLangs) {
+      aLanguages.AppendElement(NS_ConvertUTF8toUTF16(acceptLang));
     }
-
-    
-    
-    
-    if (lang.Length() > 2) {
-      int32_t pos = 0;
-      bool first = true;
-      for (const nsACString& code :
-           nsCCharSeparatedTokenizer(lang, '-').ToRange()) {
-        if (code.Length() == 2 && !first) {
-          nsAutoCString upper(code);
-          ToUpperCase(upper);
-          lang.Replace(pos, code.Length(), upper);
-        }
-
-        pos += code.Length() + 1;  
-        first = false;
-      }
-    }
-
-    aLanguages.AppendElement(NS_ConvertUTF8toUTF16(lang));
-  }
-  if (aLanguages.Length() == 0) {
-    nsTArray<nsCString> locales;
-    mozilla::intl::LocaleService::GetInstance()->GetWebExposedLocales(locales);
-    aLanguages.AppendElement(NS_ConvertUTF8toUTF16(locales[0]));
   }
 }
 

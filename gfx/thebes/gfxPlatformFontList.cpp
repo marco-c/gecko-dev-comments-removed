@@ -3359,18 +3359,10 @@ void gfxPlatformFontList::FontPrefs::Init() {
 
   
   
-  nsAutoCString acceptLang;
-  nsresult rv = LocaleService::GetInstance()->GetAcceptLanguages(acceptLang);
+  nsTArray<nsCString> acceptLangs;
+  LocaleService::GetInstance()->GetAcceptLanguages(acceptLangs);
 
-  
-  
-  
-  AutoTArray<nsCString, 5> list;
-  if (NS_SUCCEEDED(rv)) {
-    gfxFontUtils::ParseFontList(acceptLang, list);
-  }
-
-  for (const auto& lang : list) {
+  for (const auto& lang : acceptLangs) {
     eFontPrefLang fpl = GetFontPrefLangFor(lang.get());
     switch (fpl) {
       case eFontPrefLang_Japanese:
@@ -3447,6 +3439,7 @@ void gfxPlatformFontList::FontPrefs::Init() {
 
   
   
+  AutoTArray<nsCString, 5> list;
   gfxFontUtils::GetPrefsFontList(kCJKFallbackOrderPref, list);
   for (const auto& item : list) {
     eFontPrefLang fpl = GetFontPrefLangFor(item.get());

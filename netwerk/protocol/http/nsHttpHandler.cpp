@@ -2030,28 +2030,6 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-static nsresult PrepareAcceptLanguages(const char* i_AcceptLanguages,
-                                       nsACString& o_AcceptLanguages) {
-  if (!i_AcceptLanguages) return NS_OK;
-
-  const nsAutoCString ns_accept_languages(i_AcceptLanguages);
-  return rust_prepare_accept_languages(&ns_accept_languages,
-                                       &o_AcceptLanguages);
-}
-
-
-
 void nsHttpHandler::PresetAcceptLanguages() {
   if (!gHttpHandler) {
     RefPtr<nsHttpHandler> handler = nsHttpHandler::GetInstance();
@@ -2081,11 +2059,11 @@ nsresult nsHttpHandler::SetAcceptLanguages() {
 
   mAcceptLanguagesIsDirty = false;
 
-  nsAutoCString acceptLanguages;
+  nsTArray<nsCString> acceptLanguages;
   intl::LocaleService::GetInstance()->GetAcceptLanguages(acceptLanguages);
 
   nsAutoCString buf;
-  nsresult rv = PrepareAcceptLanguages(acceptLanguages.get(), buf);
+  nsresult rv = rust_prepare_accept_languages(&acceptLanguages, &buf);
   if (NS_SUCCEEDED(rv)) {
     mAcceptLanguages.Assign(buf);
   }

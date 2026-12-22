@@ -22,28 +22,6 @@ use {
 };
 
 
-static HTTP_LWS: &[u8] = b" \t";
-
-
-
-fn trim_token(token: &[u8]) -> &[u8] {
-    
-    let ltrim = token
-        .iter()
-        .take_while(|c| HTTP_LWS.iter().any(|ws| &ws == c))
-        .count();
-
-    
-    
-    let rtrim = token[ltrim..]
-        .iter()
-        .take_while(|c| **c != b';' && HTTP_LWS.iter().all(|ws| ws != *c))
-        .count();
-
-    &token[ltrim..ltrim + rtrim]
-}
-
-
 
 
 fn open_read_fast_fail(path: &Path) -> io::Result<File> {
@@ -74,23 +52,15 @@ fn open_read_fast_fail(path: &Path) -> io::Result<File> {
 
 
 
-
 pub extern "C" fn rust_prepare_accept_languages(
-    i_accept_languages: &nsACString,
+    i_accept_languages: &ThinVec<nsCString>,
     o_accept_languages: &mut nsACString,
 ) -> nsresult {
     if i_accept_languages.is_empty() {
         return NS_OK;
     }
 
-    let make_tokens = || {
-        i_accept_languages
-            .split(|c| *c == b',')
-            .map(trim_token)
-            .filter(|token| !token.is_empty())
-    };
-
-    for (count_n, i_token) in make_tokens().enumerate() {
+    for (count_n, i_token) in i_accept_languages.iter().enumerate() {
         
         if count_n != 0 {
             o_accept_languages.append(",");

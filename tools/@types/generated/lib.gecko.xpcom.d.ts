@@ -8223,7 +8223,7 @@ interface mozILocaleService extends nsISupports {
   
   readonly insertSeparatorBeforeAccesskeys: boolean;
   
-  readonly acceptLanguages: string;
+  readonly acceptLanguages: string[];
   
   readonly fontLanguageGroup: string;
   
