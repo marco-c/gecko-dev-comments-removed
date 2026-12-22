@@ -5990,6 +5990,15 @@ static nscoord ContentContribution(const GridItemInfo& aGridItem,
       
       if (child->GetParent() != aGridRI.mFrame) {
         
+        
+        
+        
+        
+        
+        
+        const bool canResolveOtherAxis =
+            aGridRI.TracksFor(GetOrthogonalAxis(aAxis))
+                .mCanResolveLineRangeSize;
         auto* subgridFrame =
             static_cast<nsGridContainerFrame*>(child->GetParent());
         MOZ_ASSERT(subgridFrame->IsGridContainerFrame());
@@ -5998,7 +6007,9 @@ static nscoord ContentContribution(const GridItemInfo& aGridItem,
         
         const auto subgridAxis = childWM.ConvertAxisTo(
             LogicalAxis::Inline, subgridFrame->GetWritingMode());
-        uts->ResolveTrackSizesForAxis(subgridFrame, subgridAxis, *rc);
+        if (canResolveOtherAxis) {
+          uts->ResolveTrackSizesForAxis(subgridFrame, subgridAxis, *rc);
+        }
         if (uts->mCanResolveLineRangeSize[subgridAxis]) {
           auto* subgrid =
               subgridFrame->GetProperty(nsGridContainerFrame::Subgrid::Prop());
