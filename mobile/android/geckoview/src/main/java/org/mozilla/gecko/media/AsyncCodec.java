@@ -16,7 +16,7 @@ import java.nio.ByteBuffer;
 
 public interface AsyncCodec {
   static AsyncCodec create(final String name) throws IOException {
-    return new LollipopAsyncCodec(name);
+    return new AsyncCodecImpl(name);
   }
 
   interface Callbacks {
@@ -36,6 +36,8 @@ public interface AsyncCodec {
   boolean isAdaptivePlaybackSupported(String mimeType);
 
   boolean isTunneledPlaybackSupported(final String mimeType);
+
+  boolean isHardwareAccelerated();
 
   void start();
 
