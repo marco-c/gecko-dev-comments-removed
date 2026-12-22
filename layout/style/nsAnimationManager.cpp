@@ -453,14 +453,6 @@ void nsAnimationManager::UpdateAnimations(
   ServoCSSAnimationBuilder builder(aComputedStyle);
 
   DoUpdateAnimations(target, *aComputedStyle->StyleUIReset(), builder);
-
-  
-  
-  if (StaticPrefs::layout_css_display_animations_enabled() &&
-      AnimationUtils::ShouldTerminateAnimationsForDisplayNone(
-          *mPresContext, aElement, aPseudoRequest, *aComputedStyle)) {
-    StopAnimationsForElement(aElement, aPseudoRequest);
-  }
 }
 
 void nsAnimationManager::RemoveNamedTimelineAnimation(

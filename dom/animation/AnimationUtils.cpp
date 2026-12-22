@@ -4,20 +4,14 @@
 
 #include "AnimationUtils.h"
 
-#include "mozilla/AnimationCollection.h"
-#include "mozilla/ComputedStyle.h"
 #include "mozilla/EffectSet.h"
-#include "mozilla/ElementAnimationData.h"
 #include "mozilla/ErrorResult.h"
-#include "mozilla/ServoStyleSet.h"
 #include "mozilla/StaticPrefs_layout.h"
 #include "mozilla/dom/AnimatableBinding.h"
 #include "mozilla/dom/Animation.h"
-#include "mozilla/dom/CSSAnimation.h"
 #include "mozilla/dom/CSSKeywordValue.h"
 #include "mozilla/dom/CSSNumericValue.h"
 #include "mozilla/dom/CSSNumericValueBinding.h"
-#include "mozilla/dom/CSSTransition.h"
 #include "mozilla/dom/CSSUnitValue.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/KeyframeEffect.h"
@@ -27,7 +21,6 @@
 #include "nsGlobalWindowInner.h"
 #include "nsIContent.h"
 #include "nsLayoutUtils.h"
-#include "nsPresContext.h"
 #include "nsString.h"
 #include "xpcpublic.h"  
 
@@ -158,64 +151,6 @@ AnimationUtils::GetElementPseudoPair(const Element* aElementOrPseudo) {
   }
 
   return {aElementOrPseudo, PseudoStyleRequest::NotPseudo()};
-}
-
-template <typename AnimationType>
-static bool HasAnyAnimation(
-    const AnimationCollection<AnimationType>* aCollection) {
-  return aCollection && !aCollection->mAnimations.IsEmpty();
-}
-
-static bool IsRenderedByDisplayTransition(
-    const CSSTransitionCollection* aCollection) {
-  if (!aCollection) {
-    return false;
-  }
-  for (const auto& transition : aCollection->mAnimations) {
-    if (transition->TransitionProperty().mId == eCSSProperty_display &&
-        transition->HasCurrentEffect()) {
-      return true;
-    }
-  }
-  return false;
-}
-
-
-bool AnimationUtils::ShouldTerminateAnimationsForDisplayNone(
-    nsPresContext& aPresContext, Element* aElement,
-    const PseudoStyleRequest& aRequest, const ComputedStyle& aStyle) {
-  MOZ_ASSERT(aElement);
-  if (aStyle.StyleDisplay()->mDisplay != StyleDisplay::None) {
-    return false;
-  }
-
-  MOZ_ASSERT(StaticPrefs::layout_css_display_animations_enabled());
-
-  
-  if (!aRequest.IsNotPseudo()) {
-    return false;
-  }
-
-  
-  
-  
-  
-  
-  const auto* transitions = CSSTransitionCollection::Get(aElement, aRequest);
-  if (IsRenderedByDisplayTransition(transitions)) {
-    return false;
-  }
-
-  
-  if (!HasAnyAnimation(transitions) &&
-      !HasAnyAnimation(
-          AnimationCollection<CSSAnimation>::Get(aElement, aRequest))) {
-    return false;
-  }
-
-  RefPtr<const ComputedStyle> baseStyle =
-      aPresContext.StyleSet()->GetBaseContextForElement(aElement, &aStyle);
-  return baseStyle->StyleDisplay()->mDisplay == StyleDisplay::None;
 }
 
 static bool IsPercentUnit(const CSSNumericValue& aValue) {
