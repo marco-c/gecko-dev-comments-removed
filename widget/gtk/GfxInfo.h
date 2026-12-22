@@ -120,6 +120,8 @@ class GfxInfo final : public GfxInfoBase {
   bool mIsXWayland;
   bool mHasMultipleGPUs;
   bool mGlxTestError;
+  
+  bool mHasDMABufExport = true;
   mozilla::Maybe<bool> mIsVAAPISupported;
   int mVAAPISupportedCodecs = 0;
   mozilla::Maybe<bool> mIsV4L2Supported;
