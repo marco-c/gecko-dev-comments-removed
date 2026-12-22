@@ -1616,6 +1616,14 @@ class nsDisplayListBuilder {
 
   bool HitTestIsForVisibility() const { return mVisibleThreshold.isSome(); }
 
+  
+
+
+
+  bool HitTestIgnoresFilters() const {
+    return IsForEventDelivery() && !HitTestIsForVisibility();
+  }
+
   float VisibilityThreshold() const {
     MOZ_DIAGNOSTIC_ASSERT(HitTestIsForVisibility());
     return mVisibleThreshold.valueOr(1.0f);
