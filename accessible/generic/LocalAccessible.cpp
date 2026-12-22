@@ -32,6 +32,7 @@
 #include "mozilla/PerfStats.h"
 #include "mozilla/PresShell.h"
 #include "mozilla/ProfilerMarkers.h"
+#include "mozilla/SVGOuterSVGFrame.h"
 #include "mozilla/ScrollContainerFrame.h"
 #include "mozilla/StaticPrefs_accessibility.h"
 #include "mozilla/StaticPrefs_dom.h"
@@ -641,11 +642,29 @@ static Maybe<nsRect> GetSVGRectRelativeToSelf(const nsIFrame* aFrame) {
   return Some(rect);
 }
 
+
+
+
+
+static nsPoint GetBoundingFrameScrollPosition(DocAccessible* aDoc,
+                                              nsIFrame* aBoundingFrame) {
+  ScrollContainerFrame* sf =
+      aBoundingFrame == aDoc->GetFrame()
+          ? aDoc->PresShellPtr()->GetRootScrollContainerFrame()
+          : aBoundingFrame->GetScrollTargetFrame();
+  if (!sf) {
+    return nsPoint();
+  }
+  return sf->GetScrollPosition().ApplyResolution(
+      aDoc->PresShellPtr()->GetResolution());
+}
+
 nsRect LocalAccessible::ParentRelativeBounds() {
   nsIFrame* frame = GetFrame();
   if (frame && mContent) {
     nsIFrame* boundingFrame = FindNearestAccessibleAncestorFrame();
     nsRect result;
+    
     
     
     
@@ -715,26 +734,19 @@ nsRect LocalAccessible::ParentRelativeBounds() {
     }
 
     if (!IsDoc()) {
-      if (ScrollContainerFrame* sf =
-              boundingFrame == mDoc->GetFrame()
-                  ? mDoc->PresShellPtr()->GetRootScrollContainerFrame()
-                  : boundingFrame->GetScrollTargetFrame()) {
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        nsPoint scrollPos = sf->GetScrollPosition().ApplyResolution(
-            mDoc->PresShellPtr()->GetResolution());
-        result.MoveBy(scrollPos.x, scrollPos.y);
-      }
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      result.MoveBy(GetBoundingFrameScrollPosition(mDoc, boundingFrame));
     }
 
     return result;
@@ -4196,6 +4208,40 @@ already_AddRefed<AccAttributes> LocalAccessible::BundleFieldsForCache(
       
       
       fields->SetAttribute(CacheKey::TransformMatrix, DeleteEntry());
+    }
+
+    bool hasViewBoxTransform = false;
+    gfx::Matrix viewBox;
+    
+    
+    SVGOuterSVGFrame* svgFrame = do_QueryFrame(
+        IsDoc() && mContent ? mContent->GetPrimaryFrame() : frame);
+    if (svgFrame && svgFrame->HasChildrenOnlyTransform(&viewBox) &&
+        !viewBox.IsIdentity()) {
+      
+      
+      
+      
+      
+      gfx::Matrix4x4 mtx = gfx::Matrix4x4::From2D(viewBox);
+      nsPoint contentOffset =
+          svgFrame->GetContentRectRelativeToSelf().TopLeft();
+      if (svgFrame != frame) {
+        
+        
+        contentOffset += svgFrame->GetOffsetTo(frame) +
+                         GetBoundingFrameScrollPosition(mDoc, frame);
+      }
+      const CSSPoint offset = CSSPoint::FromAppUnits(contentOffset);
+      mtx.PreTranslate(-offset.x, -offset.y, 0);
+      mtx.PostTranslate(offset.x, offset.y, 0);
+      fields->SetAttribute(CacheKey::ViewBoxTransform,
+                           std::make_unique<gfx::Matrix4x4>(mtx));
+      hasViewBoxTransform = true;
+    }
+    if (!hasViewBoxTransform && IsUpdatePush(CacheDomain::TransformMatrix) &&
+        mContent && mContent->IsSVGElement(nsGkAtoms::svg)) {
+      fields->SetAttribute(CacheKey::ViewBoxTransform, DeleteEntry());
     }
   }
 
