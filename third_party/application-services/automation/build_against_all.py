@@ -19,6 +19,8 @@
 
 
 
+
+
 import argparse
 import time
 from shared import err_msg, step_msg
@@ -81,10 +83,15 @@ parser.add_argument(
     "--desktop-test",
     help="Name of the test file to run, as if you were running `./mach test ARG`.",
 )
-parser.add_argument(
+commit_group = parser.add_mutually_exclusive_group(required=True)
+commit_group.add_argument(
     "--as-commit",
-    required=True,
-    help="`application-services` commit to vendor into firefox.",
+    help="`application-services` commit to vendor into firefox. One of `--as-commit` or `--use-head` is required.",
+)
+commit_group.add_argument(
+    "--use-head",
+    action=argparse.BooleanOptionalAction,
+    help="`application-services` commit to vendor into firefox. One of `--as-commit` or `--use-head` is required.",
 )
 parser.add_argument(
     "--ignore-modified",
@@ -112,6 +119,7 @@ ios_scheme = args.ios_scheme
 ios_test_plan = args.ios_test_plan
 
 as_commit = args.as_commit
+use_head = args.use_head
 desktop_test = args.desktop_test
 ignore_modified = args.ignore_modified
 
@@ -146,7 +154,7 @@ time_diff_fenix = time.time() - start_time_fenix
 
 
 start_time_desktop = time.time()
-success_desktop = build_against_desktop(firefox_dir, as_commit=as_commit, moz_config_location=None, test_name=desktop_test, ignore_modified=ignore_modified, verbose=verbose, action=action)
+success_desktop = build_against_desktop(firefox_dir, use_head=use_head, as_commit=as_commit, moz_config_location=None, test_name=desktop_test, ignore_modified=ignore_modified, verbose=verbose, action=action)
 time_diff_desktop = time.time() - start_time_desktop
 
 did_tests_string = "" if action != "run-tests" else " (and tested)"

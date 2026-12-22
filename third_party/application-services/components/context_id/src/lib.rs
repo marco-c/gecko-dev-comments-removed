@@ -7,7 +7,7 @@ mod error;
 pub use error::{ApiError, ApiResult, Error, Result};
 
 use chrono::{DateTime, Duration, Utc};
-use error_support::{error, handle_error};
+use error_support::handle_error;
 use parking_lot::{Mutex, RwLock};
 use uuid::Uuid;
 
@@ -15,9 +15,6 @@ uniffi::setup_scaffolding!("context_id");
 
 mod callback;
 pub use callback::{ContextIdCallback, DefaultContextIdCallback};
-
-mod mars;
-use mars::{MARSClient, SimpleMARSClient};
 
 
 #[derive(uniffi::Object)]
@@ -34,17 +31,14 @@ impl ContextIDComponent {
     pub fn new(
         init_context_id: &str,
         creation_timestamp_s: i64,
-        running_in_test_automation: bool,
         callback: Box<dyn ContextIdCallback>,
     ) -> Self {
         Self {
             inner: Mutex::new(ContextIDComponentInner::new(
                 init_context_id,
                 creation_timestamp_s,
-                running_in_test_automation,
                 callback,
                 Utc::now(),
-                Box::new(SimpleMARSClient::new()),
             )),
         }
     }
@@ -78,18 +72,14 @@ struct ContextIDComponentInner {
     context_id: String,
     creation_timestamp: DateTime<Utc>,
     callback_handle: RwLock<Box<dyn ContextIdCallback>>,
-    mars_client: Box<dyn MARSClient>,
-    running_in_test_automation: bool,
 }
 
 impl ContextIDComponentInner {
     pub fn new(
         init_context_id: &str,
         creation_timestamp_s: i64,
-        running_in_test_automation: bool,
         callback: Box<dyn ContextIdCallback>,
         now: DateTime<Utc>,
-        mars_client: Box<dyn MARSClient>,
     ) -> Self {
         
         
@@ -129,8 +119,6 @@ impl ContextIDComponentInner {
             context_id,
             creation_timestamp,
             callback_handle: RwLock::new(callback),
-            mars_client,
-            running_in_test_automation,
         };
 
         if force_rotation {
@@ -166,15 +154,6 @@ impl ContextIDComponentInner {
 
         
         
-        if !self.running_in_test_automation {
-            let _ = self
-                .mars_client
-                .delete(original_context_id.clone())
-                .inspect_err(|e| error!("Failed to contact MARS: {}", e));
-        }
-
-        
-        
         
         
         self.callback_handle
@@ -204,8 +183,6 @@ mod tests {
     use chrono::Utc;
     use lazy_static::lazy_static;
 
-    use std::sync::{Arc, Mutex};
-
     
     const FAKE_NOW_TS: i64 = 1745859061;
     const TEST_CONTEXT_ID: &str = "decafbad-0cd1-0cd2-0cd3-decafbad1000";
@@ -218,439 +195,333 @@ mod tests {
             DateTime::from_timestamp(FAKE_LONG_AGO_TS, 0).unwrap();
     }
 
-    pub struct TestMARSClient {
-        delete_called: Arc<Mutex<bool>>,
-    }
-
-    impl TestMARSClient {
-        pub fn new(delete_called: Arc<Mutex<bool>>) -> Self {
-            Self { delete_called }
-        }
-    }
-
-    impl MARSClient for TestMARSClient {
-        fn delete(&self, _context_id: String) -> crate::Result<()> {
-            *self.delete_called.lock().unwrap() = true;
-            Ok(())
-        }
-    }
-
-    fn with_test_mars<F: FnOnce(Box<dyn MARSClient + Send + Sync>, Arc<Mutex<bool>>)>(test: F) {
-        let delete_called = Arc::new(Mutex::new(false));
-        let mars = Box::new(TestMARSClient::new(Arc::clone(&delete_called)));
-        test(mars, delete_called);
-    }
-
     #[test]
     fn test_creation_timestamp_with_some_value() {
-        with_test_mars(|mars, delete_called| {
-            let spy = SpyCallback::new();
-            let creation_timestamp = FAKE_NOW_TS;
-            let component = ContextIDComponentInner::new(
-                TEST_CONTEXT_ID,
-                creation_timestamp,
-                false,
-                spy.callback,
-                *FAKE_NOW,
-                mars,
-            );
+        let spy = SpyCallback::new();
+        let creation_timestamp = FAKE_NOW_TS;
+        let component = ContextIDComponentInner::new(
+            TEST_CONTEXT_ID,
+            creation_timestamp,
+            spy.callback,
+            *FAKE_NOW,
+        );
 
-            
-            
-            assert_eq!(component.context_id, TEST_CONTEXT_ID);
-            assert_eq!(component.creation_timestamp.timestamp(), creation_timestamp);
-            assert!(!*delete_called.lock().unwrap());
-            
-            assert_eq!(
-                *spy.persist_called.lock().unwrap(),
-                0,
-                "persist() should NOTE have been called"
-            );
-            assert_eq!(
-                *spy.rotated_called.lock().unwrap(),
-                0,
-                "rotated() should NOT have been called"
-            );
-        });
+        
+        
+        assert_eq!(component.context_id, TEST_CONTEXT_ID);
+        assert_eq!(component.creation_timestamp.timestamp(), creation_timestamp);
+        
+        assert_eq!(
+            *spy.persist_called.lock().unwrap(),
+            0,
+            "persist() should NOTE have been called"
+        );
+        assert_eq!(
+            *spy.rotated_called.lock().unwrap(),
+            0,
+            "rotated() should NOT have been called"
+        );
     }
 
     #[test]
     fn test_creation_timestamp_with_zero_value() {
-        with_test_mars(|mars, delete_called| {
-            let spy = SpyCallback::new();
-            let component = ContextIDComponentInner::new(
-                TEST_CONTEXT_ID,
-                0,
-                false,
-                spy.callback,
-                *FAKE_NOW,
-                mars,
-            );
+        let spy = SpyCallback::new();
+        let component = ContextIDComponentInner::new(TEST_CONTEXT_ID, 0, spy.callback, *FAKE_NOW);
 
-            
-            
-            
-            assert_eq!(component.context_id, TEST_CONTEXT_ID);
-            assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
-            assert!(!*delete_called.lock().unwrap());
-            
-            assert_eq!(
-                *spy.persist_called.lock().unwrap(),
-                1,
-                "persist() should have been called once"
-            );
-            assert_eq!(
-                *spy.rotated_called.lock().unwrap(),
-                0,
-                "rotated() should NOT have been called"
-            );
-        });
+        
+        
+        
+        assert_eq!(component.context_id, TEST_CONTEXT_ID);
+        assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
+        
+        assert_eq!(
+            *spy.persist_called.lock().unwrap(),
+            1,
+            "persist() should have been called once"
+        );
+        assert_eq!(
+            *spy.rotated_called.lock().unwrap(),
+            0,
+            "rotated() should NOT have been called"
+        );
     }
 
     #[test]
     fn test_empty_initial_context_id() {
-        with_test_mars(|mars, delete_called| {
-            let spy = SpyCallback::new();
-            let component =
-                ContextIDComponentInner::new("", 0, false, spy.callback, *FAKE_NOW, mars);
+        let spy = SpyCallback::new();
+        let component = ContextIDComponentInner::new("", 0, spy.callback, *FAKE_NOW);
 
-            
-            assert!(Uuid::parse_str(&component.context_id).is_ok());
-            assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
-            assert_eq!(
-                *spy.persist_called.lock().unwrap(),
-                1,
-                "persist() should have been called once"
-            );
-            assert_eq!(
-                *spy.rotated_called.lock().unwrap(),
-                0,
-                "rotated() should NOT have been called"
-            );
-            assert!(!*delete_called.lock().unwrap());
-        });
+        
+        assert!(Uuid::parse_str(&component.context_id).is_ok());
+        assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
+        assert_eq!(
+            *spy.persist_called.lock().unwrap(),
+            1,
+            "persist() should have been called once"
+        );
+        assert_eq!(
+            *spy.rotated_called.lock().unwrap(),
+            0,
+            "rotated() should NOT have been called"
+        );
     }
 
     #[test]
     fn test_empty_initial_context_id_with_creation_date() {
-        with_test_mars(|mars, delete_called| {
-            let spy = SpyCallback::new();
-            let component =
-                ContextIDComponentInner::new("", 0, false, spy.callback, *FAKE_NOW, mars);
+        let spy = SpyCallback::new();
+        let component = ContextIDComponentInner::new("", 0, spy.callback, *FAKE_NOW);
 
-            
-            assert!(Uuid::parse_str(&component.context_id).is_ok());
-            assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
-            assert!(!*delete_called.lock().unwrap());
-            assert_eq!(
-                *spy.persist_called.lock().unwrap(),
-                1,
-                "persist() should have been called once"
-            );
-            assert_eq!(
-                *spy.rotated_called.lock().unwrap(),
-                0,
-                "rotated() should NOT have been called"
-            );
-        });
+        
+        assert!(Uuid::parse_str(&component.context_id).is_ok());
+        assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
+        assert_eq!(
+            *spy.persist_called.lock().unwrap(),
+            1,
+            "persist() should have been called once"
+        );
+        assert_eq!(
+            *spy.rotated_called.lock().unwrap(),
+            0,
+            "rotated() should NOT have been called"
+        );
     }
 
     #[test]
     fn test_invalid_context_id_with_no_creation_date() {
-        with_test_mars(|mars, delete_called| {
-            let spy = SpyCallback::new();
-            let component = ContextIDComponentInner::new(
-                "something-invalid",
-                0,
-                false,
-                spy.callback,
-                *FAKE_NOW,
-                mars,
-            );
+        let spy = SpyCallback::new();
+        let component =
+            ContextIDComponentInner::new("something-invalid", 0, spy.callback, *FAKE_NOW);
 
-            
-            assert!(Uuid::parse_str(&component.context_id).is_ok());
-            assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
-            
-            assert_eq!(
-                *spy.persist_called.lock().unwrap(),
-                1,
-                "persist() should have been called once"
-            );
-            assert_eq!(
-                *spy.rotated_called.lock().unwrap(),
-                0,
-                "rotated() should NOT have been called"
-            );
-            assert!(!*delete_called.lock().unwrap());
-        });
+        
+        assert!(Uuid::parse_str(&component.context_id).is_ok());
+        assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
+        
+        assert_eq!(
+            *spy.persist_called.lock().unwrap(),
+            1,
+            "persist() should have been called once"
+        );
+        assert_eq!(
+            *spy.rotated_called.lock().unwrap(),
+            0,
+            "rotated() should NOT have been called"
+        );
     }
 
     #[test]
     fn test_invalid_context_id_with_creation_date() {
-        with_test_mars(|mars, delete_called| {
-            let spy = SpyCallback::new();
-            let component = ContextIDComponentInner::new(
-                "something-invalid",
-                FAKE_LONG_AGO_TS,
-                false,
-                spy.callback,
-                *FAKE_NOW,
-                mars,
-            );
+        let spy = SpyCallback::new();
+        let component = ContextIDComponentInner::new(
+            "something-invalid",
+            FAKE_LONG_AGO_TS,
+            spy.callback,
+            *FAKE_NOW,
+        );
 
-            
-            assert!(Uuid::parse_str(&component.context_id).is_ok());
-            assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
-            
-            assert_eq!(
-                *spy.persist_called.lock().unwrap(),
-                1,
-                "persist() should have been called once"
-            );
-            assert_eq!(
-                *spy.rotated_called.lock().unwrap(),
-                0,
-                "rotated() should NOT have been called"
-            );
-            assert!(!*delete_called.lock().unwrap());
-        });
+        
+        assert!(Uuid::parse_str(&component.context_id).is_ok());
+        assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
+        
+        assert_eq!(
+            *spy.persist_called.lock().unwrap(),
+            1,
+            "persist() should have been called once"
+        );
+        assert_eq!(
+            *spy.rotated_called.lock().unwrap(),
+            0,
+            "rotated() should NOT have been called"
+        );
     }
 
     #[test]
     fn test_context_id_with_invalid_creation_date() {
-        with_test_mars(|mars, delete_called| {
-            let spy = SpyCallback::new();
-            let component = ContextIDComponentInner::new(
-                TEST_CONTEXT_ID,
-                -1,
-                false,
-                spy.callback,
-                *FAKE_NOW,
-                mars,
-            );
+        let spy = SpyCallback::new();
+        let component = ContextIDComponentInner::new(TEST_CONTEXT_ID, -1, spy.callback, *FAKE_NOW);
 
-            
-            assert!(Uuid::parse_str(&component.context_id).is_ok());
-            assert_ne!(component.context_id, TEST_CONTEXT_ID);
+        
+        assert!(Uuid::parse_str(&component.context_id).is_ok());
+        assert_ne!(component.context_id, TEST_CONTEXT_ID);
 
-            
-            assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
+        
+        assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
 
-            
-            assert_eq!(
-                *spy.persist_called.lock().unwrap(),
-                1,
-                "persist() should have been called once"
-            );
-            assert_eq!(
-                *spy.rotated_called.lock().unwrap(),
-                1,
-                "rotated() should have been called once"
-            );
-            
-            assert!(*delete_called.lock().unwrap());
-        });
+        
+        assert_eq!(
+            *spy.persist_called.lock().unwrap(),
+            1,
+            "persist() should have been called once"
+        );
+        assert_eq!(
+            *spy.rotated_called.lock().unwrap(),
+            1,
+            "rotated() should have been called once"
+        );
     }
 
     #[test]
     fn test_context_id_with_out_of_range_creation_date() {
-        with_test_mars(|mars, delete_called| {
-            let spy = SpyCallback::new();
-            
-            let huge_secs = i64::MAX;
-            let component = ContextIDComponentInner::new(
-                TEST_CONTEXT_ID,
-                huge_secs,
-                false,
-                spy.callback,
-                *FAKE_NOW,
-                mars,
-            );
+        let spy = SpyCallback::new();
+        
+        let huge_secs = i64::MAX;
+        let component =
+            ContextIDComponentInner::new(TEST_CONTEXT_ID, huge_secs, spy.callback, *FAKE_NOW);
 
-            
-            assert!(Uuid::parse_str(&component.context_id).is_ok());
-            assert_ne!(component.context_id, TEST_CONTEXT_ID);
+        
+        assert!(Uuid::parse_str(&component.context_id).is_ok());
+        assert_ne!(component.context_id, TEST_CONTEXT_ID);
 
-            
-            assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
+        
+        assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
 
-            
-            assert_eq!(
-                *spy.persist_called.lock().unwrap(),
-                1,
-                "persist() should have been called once"
-            );
-            assert_eq!(
-                *spy.rotated_called.lock().unwrap(),
-                1,
-                "rotated() should have been called once"
-            );
-            
-            assert!(*delete_called.lock().unwrap());
-        });
+        
+        assert_eq!(
+            *spy.persist_called.lock().unwrap(),
+            1,
+            "persist() should have been called once"
+        );
+        assert_eq!(
+            *spy.rotated_called.lock().unwrap(),
+            1,
+            "rotated() should have been called once"
+        );
     }
 
     #[test]
     fn test_request_no_rotation() {
-        with_test_mars(|mars, delete_called| {
-            
-            let mut component = ContextIDComponentInner::new(
-                TEST_CONTEXT_ID,
-                FAKE_LONG_AGO_TS,
-                false,
-                Box::new(DefaultContextIdCallback),
-                *FAKE_NOW,
-                mars,
-            );
+        
+        let mut component = ContextIDComponentInner::new(
+            TEST_CONTEXT_ID,
+            FAKE_LONG_AGO_TS,
+            Box::new(DefaultContextIdCallback),
+            *FAKE_NOW,
+        );
 
-            
-            assert_eq!(component.context_id, TEST_CONTEXT_ID);
-            assert_eq!(component.creation_timestamp, FAKE_LONG_AGO.clone());
+        
+        assert_eq!(component.context_id, TEST_CONTEXT_ID);
+        assert_eq!(component.creation_timestamp, FAKE_LONG_AGO.clone());
 
-            
-            
-            assert_eq!(
-                component.request(0, *FAKE_NOW).unwrap(),
-                component.context_id
-            );
-            assert_eq!(component.creation_timestamp, FAKE_LONG_AGO.clone());
-            assert!(!*delete_called.lock().unwrap());
-        });
+        
+        
+        assert_eq!(
+            component.request(0, *FAKE_NOW).unwrap(),
+            component.context_id
+        );
+        assert_eq!(component.creation_timestamp, FAKE_LONG_AGO.clone());
     }
 
     #[test]
     fn test_request_with_rotation() {
-        with_test_mars(|mars, delete_called| {
-            let spy = SpyCallback::new();
-            
-            let mut component = ContextIDComponentInner::new(
-                TEST_CONTEXT_ID,
-                FAKE_LONG_AGO_TS,
-                false,
-                spy.callback,
-                *FAKE_NOW,
-                mars,
-            );
+        let spy = SpyCallback::new();
+        
+        let mut component = ContextIDComponentInner::new(
+            TEST_CONTEXT_ID,
+            FAKE_LONG_AGO_TS,
+            spy.callback,
+            *FAKE_NOW,
+        );
 
-            
-            assert_eq!(component.context_id, TEST_CONTEXT_ID);
-            assert_eq!(component.creation_timestamp, FAKE_LONG_AGO.clone());
+        
+        assert_eq!(component.context_id, TEST_CONTEXT_ID);
+        assert_eq!(component.creation_timestamp, FAKE_LONG_AGO.clone());
 
-            
-            
-            
-            
-            assert!(Uuid::parse_str(&component.request(2, *FAKE_NOW).unwrap()).is_ok());
-            assert_ne!(component.context_id, TEST_CONTEXT_ID);
-            assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
-            assert!(*delete_called.lock().unwrap());
+        
+        
+        
+        
+        assert!(Uuid::parse_str(&component.request(2, *FAKE_NOW).unwrap()).is_ok());
+        assert_ne!(component.context_id, TEST_CONTEXT_ID);
+        assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
 
-            assert_eq!(
-                *spy.rotated_called.lock().unwrap(),
-                1,
-                "rotated() should have been called"
-            );
-            assert_eq!(
-                *spy.persist_called.lock().unwrap(),
-                1,
-                "persist() should have been called"
-            );
-            assert_eq!(
-                spy.last_rotated_id.lock().unwrap().as_deref().unwrap(),
-                TEST_CONTEXT_ID
-            );
-        });
+        assert_eq!(
+            *spy.rotated_called.lock().unwrap(),
+            1,
+            "rotated() should have been called"
+        );
+        assert_eq!(
+            *spy.persist_called.lock().unwrap(),
+            1,
+            "persist() should have been called"
+        );
+        assert_eq!(
+            spy.last_rotated_id.lock().unwrap().as_deref().unwrap(),
+            TEST_CONTEXT_ID
+        );
     }
 
     #[test]
     fn test_force_rotation() {
-        with_test_mars(|mars, delete_called| {
-            let spy = SpyCallback::new();
+        let spy = SpyCallback::new();
 
-            let mut component = ContextIDComponentInner::new(
-                TEST_CONTEXT_ID,
-                FAKE_LONG_AGO_TS,
-                false,
-                spy.callback,
-                *FAKE_NOW,
-                mars,
-            );
+        let mut component = ContextIDComponentInner::new(
+            TEST_CONTEXT_ID,
+            FAKE_LONG_AGO_TS,
+            spy.callback,
+            *FAKE_NOW,
+        );
 
-            component.force_rotation(*FAKE_NOW);
-            assert!(Uuid::parse_str(&component.request(2, *FAKE_NOW).unwrap()).is_ok());
-            assert_ne!(component.context_id, TEST_CONTEXT_ID);
-            assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
-            assert!(*delete_called.lock().unwrap());
-            assert_eq!(
-                *spy.rotated_called.lock().unwrap(),
-                1,
-                "rotated() should have been called"
-            );
-            assert_eq!(
-                spy.last_rotated_id.lock().unwrap().as_deref().unwrap(),
-                TEST_CONTEXT_ID
-            );
-        });
+        component.force_rotation(*FAKE_NOW);
+        assert!(Uuid::parse_str(&component.request(2, *FAKE_NOW).unwrap()).is_ok());
+        assert_ne!(component.context_id, TEST_CONTEXT_ID);
+        assert_eq!(component.creation_timestamp, FAKE_NOW.clone());
+        assert_eq!(
+            *spy.rotated_called.lock().unwrap(),
+            1,
+            "rotated() should have been called"
+        );
+        assert_eq!(
+            spy.last_rotated_id.lock().unwrap().as_deref().unwrap(),
+            TEST_CONTEXT_ID
+        );
     }
 
     #[test]
     fn test_accept_braces() {
-        with_test_mars(|mars, delete_called| {
-            
-            
-            
-            let wrapped_context_id = ["{", TEST_CONTEXT_ID, "}"].concat();
-            let mut component = ContextIDComponentInner::new(
-                &wrapped_context_id,
-                0,
-                false,
-                Box::new(DefaultContextIdCallback),
-                *FAKE_NOW,
-                mars,
-            );
+        
+        
+        
+        let wrapped_context_id = ["{", TEST_CONTEXT_ID, "}"].concat();
+        let mut component = ContextIDComponentInner::new(
+            &wrapped_context_id,
+            0,
+            Box::new(DefaultContextIdCallback),
+            *FAKE_NOW,
+        );
 
-            
-            
-            assert_eq!(component.context_id, TEST_CONTEXT_ID);
-            assert!(Uuid::parse_str(&component.request(0, *FAKE_NOW).unwrap()).is_ok());
-            assert!(!*delete_called.lock().unwrap());
-        });
+        
+        
+        assert_eq!(component.context_id, TEST_CONTEXT_ID);
+        assert!(Uuid::parse_str(&component.request(0, *FAKE_NOW).unwrap()).is_ok());
     }
 
     #[test]
     fn test_persist_callback() {
-        with_test_mars(|mars, delete_called| {
-            let spy = SpyCallback::new();
+        let spy = SpyCallback::new();
 
-            let mut component = ContextIDComponentInner::new(
-                TEST_CONTEXT_ID,
-                FAKE_LONG_AGO_TS,
-                false,
-                spy.callback,
-                *FAKE_NOW,
-                mars,
-            );
+        let mut component = ContextIDComponentInner::new(
+            TEST_CONTEXT_ID,
+            FAKE_LONG_AGO_TS,
+            spy.callback,
+            *FAKE_NOW,
+        );
 
-            component.force_rotation(*FAKE_NOW);
+        component.force_rotation(*FAKE_NOW);
 
-            assert_eq!(
-                *spy.persist_called.lock().unwrap(),
-                1,
-                "persist() should have been called"
-            );
+        assert_eq!(
+            *spy.persist_called.lock().unwrap(),
+            1,
+            "persist() should have been called"
+        );
 
-            assert!(
-                Uuid::parse_str(spy.last_rotated_id.lock().unwrap().as_deref().unwrap()).is_ok(),
-                "persist() should have received a valid context_id string"
-            );
+        assert!(
+            Uuid::parse_str(spy.last_rotated_id.lock().unwrap().as_deref().unwrap()).is_ok(),
+            "persist() should have received a valid context_id string"
+        );
 
-            assert_eq!(
-                *spy.last_persist_ts.lock().unwrap(),
-                Some(FAKE_NOW_TS),
-                "persist() should have received the expected creation date"
-            );
-            assert!(*delete_called.lock().unwrap());
-        });
+        assert_eq!(
+            *spy.last_persist_ts.lock().unwrap(),
+            Some(FAKE_NOW_TS),
+            "persist() should have received the expected creation date"
+        );
     }
 }
