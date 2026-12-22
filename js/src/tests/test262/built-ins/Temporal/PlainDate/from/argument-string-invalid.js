@@ -54,6 +54,9 @@ const invalidStrings = [
   
   "2020-0101",
   "202001-01",
+  
+  "2025-01-01[?]",
+  "2025-01-01[Bad/IANA/00]",
 ];
 for (const arg of invalidStrings) {
   assert.throws(

@@ -1,0 +1,76 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+var returnCallCount = 0;
+
+var underlying = {
+  next() {
+    throw new Test262Error("Unexpected call to next");
+  },
+  return() {
+    returnCallCount += 1;
+
+    
+    
+    
+    var result = it.next();
+    assert.sameValue(result.value, undefined);
+    assert.sameValue(result.done, true);
+
+    return {};
+  },
+};
+
+var it = Iterator.prototype.map.call(underlying, function() {
+  throw new Test262Error("Unexpected call to map");
+});
+
+assert.sameValue(returnCallCount, 0);
+
+
+
+var result = it.return();
+assert.sameValue(result.value, undefined);
+assert.sameValue(result.done, true);
+
+assert.sameValue(returnCallCount, 1);
+
+reportCompare(0, 0);

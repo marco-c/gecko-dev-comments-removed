@@ -1,0 +1,19 @@
+
+
+
+
+
+
+
+
+
+
+
+
+assert.throws(
+  RangeError,
+  () => new Temporal.ZonedDateTime(0n, "UTC").until("+275760-10-05T02:30[Australia/Sydney]"),
+  "argument string is outside the representable range"
+);
+
+reportCompare(0, 0);

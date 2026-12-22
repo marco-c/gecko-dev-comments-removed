@@ -36,6 +36,10 @@ const invalidStrings = [
   "0000:00",
   "00:0000",
   "00:00:00+0000:00",
+  
+  "2025-01-01T00:00:00[?]",
+  "2025-01-01T00:00:00[Bad/IANA/00]",
+  "T00:00:00[Bad/IANA/00]",
 ];
 for (const arg of invalidStrings) {
   assert.throws(

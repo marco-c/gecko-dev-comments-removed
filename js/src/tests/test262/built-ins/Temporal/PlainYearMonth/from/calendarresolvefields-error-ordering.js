@@ -27,6 +27,13 @@ assert.throws(
 
 
 assert.throws(
+  TypeError,
+  () => Temporal.PlainYearMonth.from({ year: 1000000000 }),
+  "Missing month throws TypeError before out-of-range year throws RangeError"
+);
+
+
+assert.throws(
   RangeError,
   () => Temporal.PlainYearMonth.from({ year: 2021, monthCode: "M99L" }),
   "Invalid monthCode throws RangeError when all types are valid"

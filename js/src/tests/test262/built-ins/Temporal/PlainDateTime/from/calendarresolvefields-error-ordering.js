@@ -28,8 +28,22 @@ assert.throws(
 
 assert.throws(
   TypeError,
+  () => Temporal.PlainDateTime.from({ year: 1000000000, day: 1 }),
+  "Missing month throws TypeError before out-of-range year throws RangeError"
+);
+
+
+assert.throws(
+  TypeError,
   () => Temporal.PlainDateTime.from({ year: 2021, monthCode: "M99L", hour: 12 }),
   "Missing day throws TypeError before invalid monthCode throws RangeError"
+);
+
+
+assert.throws(
+  TypeError,
+  () => Temporal.PlainDateTime.from({ year: 2021, month: 1, hour: 25 }, { overflow: "reject" }),
+  "Missing day throws TypeError before invalid hour throws RangeError"
 );
 
 

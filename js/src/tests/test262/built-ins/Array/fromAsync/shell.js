@@ -17,7 +17,7 @@
 
 
 function asyncTest(testFunc) {
-  if (!Object.prototype.hasOwnProperty.call(globalThis, "$DONE")) {
+  if (typeof $DONE !== "function") {
     throw new Test262Error("asyncTest called without async flag");
   }
   if (typeof testFunc !== "function") {
@@ -1247,6 +1247,8 @@ var TemporalHelpers = {
         "-999999-01-01[u-ca=chinese]",
         "+999999-01-01[u-ca=gregory]",
         "+999999-01-01[u-ca=chinese]",
+        "11-18[?]",
+        "11-18[Bad/IANA/00]",
       ];
     },
 
@@ -1322,6 +1324,7 @@ var TemporalHelpers = {
         "000000",           
         "0000-00[UTC]",     
         "000000[UTC]",      
+        "120000",           
         "1314",             
         "13-14",            
         "1232",             
@@ -1329,6 +1332,8 @@ var TemporalHelpers = {
         "0631",             
         "0000",             
         "00-00",            
+        "1200",             
+        "2020-0101",        
       ];
     },
 
@@ -1345,6 +1350,8 @@ var TemporalHelpers = {
         "1976-11[FOO=bar]",
         "+999999-01",
         "-999999-01",
+        "1976-11[?]",
+        "1976-11[Bad/IANA/00]",
       ];
     },
 

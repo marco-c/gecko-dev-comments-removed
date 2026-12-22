@@ -24,6 +24,35 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 (function() {
   assert.sameValue(arguments.toString(), "[object Arguments]");
   {
@@ -31,7 +60,7 @@
     function arguments() {}
     assert.sameValue(arguments(), undefined);
   }
-  assert.sameValue(arguments.toString(), "[object Arguments]");
+  assert.sameValue(typeof arguments, "function");
 }());
 
 
@@ -42,7 +71,7 @@
     function arguments() {}
     assert.sameValue(arguments(), undefined);
   }
-  assert.sameValue(arguments.toString(), "[object Arguments]");
+  assert.sameValue(typeof arguments, "function");
 }());
 
 
@@ -53,7 +82,17 @@
     function arguments() {}
     assert.sameValue(arguments(), undefined);
   }
-  assert.sameValue(arguments.toString(), "[object Arguments]");
+  assert.sameValue(typeof arguments, "function");
 }());
+
+
+
+(function(arguments) {
+  assert.sameValue(typeof arguments, "number");
+  {
+    function arguments() {}
+  }
+  assert.sameValue(typeof arguments, "number");
+}(1));
 
 reportCompare(0, 0);

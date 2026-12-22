@@ -1,0 +1,19 @@
+
+
+
+
+
+
+
+
+
+
+
+
+assert.throws(
+  RangeError,
+  () => new Temporal.Duration(1).total({ unit: "years", relativeTo: "+275760-10-05T02:30[Australia/Sydney]" }),
+  "relativeTo string is outside the representable range"
+);
+
+reportCompare(0, 0);

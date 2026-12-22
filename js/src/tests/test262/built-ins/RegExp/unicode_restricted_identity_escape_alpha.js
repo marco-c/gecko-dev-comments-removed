@@ -21,6 +21,12 @@ function isValidAlphaEscapeInAtom(s) {
     
     case "B":
     
+    
+    
+    case "A":
+    case "z":
+    case "Z":
+    
     case "f":
     case "n":
     case "r":
