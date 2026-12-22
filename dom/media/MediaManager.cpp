@@ -3082,12 +3082,13 @@ RefPtr<MediaManager::StreamPromise> MediaManager::GetUserMediaImpl(
           privileged ? MediaSourceEnum::Screen : MediaSourceEnum::Window;
     }
   } else if (c.mVideo.IsMediaTrackConstraints()) {
-    const auto& vc = c.mVideo.GetAsMediaTrackConstraints();
-    videoType =
-        vc.mMediaSource.WasPassed()
-            ? dom::StringToEnum<MediaSourceEnum>(vc.mMediaSource.Value())
-                  .valueOr(MediaSourceEnum::Other)
-            : MediaSourceEnum::Camera;
+    auto& vc = c.mVideo.GetAsMediaTrackConstraints();
+    if (!vc.mMediaSource.WasPassed()) {
+      vc.mMediaSource.Construct().AssignASCII(
+          dom::GetEnumString(MediaSourceEnum::Camera));
+    }
+    videoType = dom::StringToEnum<MediaSourceEnum>(vc.mMediaSource.Value())
+                    .valueOr(MediaSourceEnum::Other);
     glean::webrtc::get_user_media_type.AccumulateSingleSample(
         (uint32_t)videoType);
     switch (videoType) {
@@ -3095,6 +3096,13 @@ RefPtr<MediaManager::StreamPromise> MediaManager::GetUserMediaImpl(
         break;
 
       case MediaSourceEnum::Browser:
+        
+        
+        
+        if (!vc.mBrowserWindow.WasPassed()) {
+          nsPIDOMWindowOuter* outer = aWindow->GetOuterWindow();
+          vc.mBrowserWindow.Construct(outer->WindowID());
+        }
         
         
         if (isChrome && videoType == MediaSourceEnum::Browser &&
@@ -3152,6 +3160,18 @@ RefPtr<MediaManager::StreamPromise> MediaManager::GetUserMediaImpl(
       if (videoType == MediaSourceEnum::Screen ||
           videoType == MediaSourceEnum::Browser) {
         videoType = MediaSourceEnum::Window;
+        vc.mMediaSource.Value().AssignASCII(dom::GetEnumString(videoType));
+      }
+      
+      if (vc.mBrowserWindow.WasPassed()) {
+        vc.mBrowserWindow.Value() = -1;
+      }
+      if (vc.mAdvanced.WasPassed()) {
+        for (MediaTrackConstraintSet& cs : vc.mAdvanced.Value()) {
+          if (cs.mBrowserWindow.WasPassed()) {
+            cs.mBrowserWindow.Value() = -1;
+          }
+        }
       }
     }
   } else if (IsOn(c.mVideo)) {
@@ -3164,12 +3184,13 @@ RefPtr<MediaManager::StreamPromise> MediaManager::GetUserMediaImpl(
     
     MOZ_ASSERT(!IsOn(c.mAudio));
   } else if (c.mAudio.IsMediaTrackConstraints()) {
-    const auto& ac = c.mAudio.GetAsMediaTrackConstraints();
-    audioType =
-        ac.mMediaSource.WasPassed()
-            ? dom::StringToEnum<MediaSourceEnum>(ac.mMediaSource.Value())
-                  .valueOr(MediaSourceEnum::Other)
-            : MediaSourceEnum::Microphone;
+    auto& ac = c.mAudio.GetAsMediaTrackConstraints();
+    if (!ac.mMediaSource.WasPassed()) {
+      ac.mMediaSource.Construct(NS_ConvertASCIItoUTF16(
+          dom::GetEnumString(MediaSourceEnum::Microphone)));
+    }
+    audioType = dom::StringToEnum<MediaSourceEnum>(ac.mMediaSource.Value())
+                    .valueOr(MediaSourceEnum::Other);
     glean::webrtc::get_user_media_type.AccumulateSingleSample(
         (uint32_t)audioType);
 
