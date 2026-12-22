@@ -4383,6 +4383,11 @@ interface PerformanceMeasureOptions {
     start?: string | DOMHighResTimeStamp;
 }
 
+interface PerformanceObserverCallbackOptions {
+    
+    droppedEntriesCount?: number;
+}
+
 interface PerformanceObserverInit {
     
     buffered?: boolean;
@@ -16260,6 +16265,8 @@ interface FileSystemFileHandle extends FileSystemHandle {
     createWritable(options?: FileSystemCreateWritableOptions): Promise<FileSystemWritableFileStream>;
     
     getFile(): Promise<File>;
+    
+    getLiveFile(): Promise<File>;
 }
 
 declare var FileSystemFileHandle: {
@@ -17233,9 +17240,9 @@ interface GPUQueue extends GPUObjectBase {
     
     submit(buffers: GPUCommandBuffer[]): void;
     
-    writeBuffer(buffer: GPUBuffer, bufferOffset: GPUSize64, data: AllowSharedBufferSource, dataOffset?: GPUSize64, size?: GPUSize64): void;
+    writeBuffer(buffer: GPUBuffer, bufferOffset: GPUSize64, data: LargeAllowSharedBufferSource, dataOffset?: GPUSize64, size?: GPUSize64): void;
     
-    writeTexture(destination: GPUTexelCopyTextureInfo, data: AllowSharedBufferSource, dataLayout: GPUTexelCopyBufferLayout, size: GPUExtent3D): void;
+    writeTexture(destination: GPUTexelCopyTextureInfo, data: LargeAllowSharedBufferSource, dataLayout: GPUTexelCopyBufferLayout, size: GPUExtent3D): void;
 }
 
 declare var GPUQueue: {
@@ -34810,7 +34817,7 @@ declare var TextClause: {
 
 interface TextDecoder extends TextDecoderCommon {
     
-    decode(input?: BufferSource, options?: TextDecodeOptions): string;
+    decode(input?: AllowSharedBufferSource, options?: TextDecodeOptions): string;
 }
 
 declare var TextDecoder: {
@@ -43857,7 +43864,7 @@ interface OnErrorEventHandlerNonNull {
 
 interface PerformanceObserverCallback {
     
-    (entries: PerformanceObserverEntryList, observer: PerformanceObserver): void;
+    (entries: PerformanceObserverEntryList, observer: PerformanceObserver, options?: PerformanceObserverCallbackOptions): void;
 }
 
 interface PlacesEventCallback {
@@ -44990,6 +44997,8 @@ type L10nKey = string | L10nIdArgs;
 
 type L10nResourceId = string | ResourceId;
 
+type LargeAllowSharedBufferSource = ArrayBuffer | ArrayBufferView;
+
 type LoadContext = nsILoadContext;
 
 type LoadInfo = nsILoadInfo;
@@ -45570,7 +45579,7 @@ interface GPUQueue {
     
     submit(buffers: Iterable<GPUCommandBuffer>): void;
     
-    writeTexture(destination: GPUTexelCopyTextureInfo, data: AllowSharedBufferSource, dataLayout: GPUTexelCopyBufferLayout, size: Iterable<GPUIntegerCoordinate>): void;
+    writeTexture(destination: GPUTexelCopyTextureInfo, data: LargeAllowSharedBufferSource, dataLayout: GPUTexelCopyBufferLayout, size: Iterable<GPUIntegerCoordinate>): void;
 }
 
 interface GPURenderPassEncoder {

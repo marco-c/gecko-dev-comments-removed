@@ -23779,7 +23779,7 @@ namespace nsIGtkIMContextEmulator {
 
 interface nsIGtkIMContextEmulator extends nsISupports, Enums<typeof nsIGtkIMContextEmulator_InputPurpose & typeof nsIGtkIMContextEmulator_InputHints> {
   
-  onGetPreeditString(str: OutParam<string>, cursorPos: OutParam<i32>): void;
+  onGetPreeditString(str: OutParam<string>, cursorPos: OutParam<i32>, attrs: OutParam<any>): void;
   
   onSetCursorLocation(x: i32, y: i32, width: i32, height: i32): void;
   
