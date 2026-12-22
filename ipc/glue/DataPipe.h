@@ -148,6 +148,13 @@ class DataPipeReceiver final : public nsIAsyncInputStream,
 
 constexpr uint32_t kDefaultDataPipeCapacity = 64 * 1024;
 
+constexpr uint32_t kMaxSizedDataPipeCapacity =
+#ifdef HAVE_64BIT_BUILD
+    512 * 1024;
+#else
+    128 * 1024;
+#endif
+
 
 
 
