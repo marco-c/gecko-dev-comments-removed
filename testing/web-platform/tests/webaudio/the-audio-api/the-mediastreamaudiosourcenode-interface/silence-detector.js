@@ -1,27 +1,46 @@
 
+
+
+
+const SILENCE_DURATION_SEC = 0.05;
+
 class SilenceDetector extends AudioWorkletProcessor {
   constructor() {
     super();
     
     this.isSilent = true;
     this.hasInput = false;
+    this.silentFrames = 0;
+  }
+
+  detectSilence(hasInput, input) {
+    
+    if (!hasInput) {
+      this.silentFrames = 0;
+      return true;
+    }
+
+    
+    const channel = input[0];
+    if (channel.some((sample) => sample !== 0)) {
+      this.silentFrames = 0;
+      return false;
+    }
+
+    
+    if (this.isSilent) {
+      return true;
+    }
+
+    
+    this.silentFrames += channel.length;
+    return this.silentFrames >= sampleRate * SILENCE_DURATION_SEC;
   }
 
   process(inputs, outputs, parameters) {
     const input = inputs[0];
     const currentHasInput = input && input.length > 0;
-
-    
-    let isCurrentlySilent = true;
-    if (currentHasInput) {
-      const channel = input[0];
-      for (let i = 0; i < channel.length; i++) {
-        if (channel[i] !== 0) {
-          isCurrentlySilent = false;
-          break;
-        }
-      }
-    }
+    const isCurrentlySilent = this.detectSilence(currentHasInput, input);
 
     
     const hasInputChanged = this.hasInput !== currentHasInput;
@@ -42,7 +61,9 @@ class SilenceDetector extends AudioWorkletProcessor {
       });
     }
 
-    return currentHasInput;
+    
+    
+    return true;
   }
 }
 
