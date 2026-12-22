@@ -35,7 +35,7 @@ class APZCTouchSwipeTester : public APZCBasicTester {
 
   void StartSwipeMove() {
     SendTouchWithMayTriggerSwipe(MultiTouchInput::MULTITOUCH_START,
-                                 ScreenIntPoint(50, 50));
+                                 ScreenIntPoint(50, 50), NOT_TRIGGER_SWIPE);
     ASSERT_NE(Block(), nullptr);
     EXPECT_FALSE(Block()->IsWaitingForBrowserGestureResponse());
     EXPECT_TRUE(Block()->IsReadyForHandling());
@@ -87,7 +87,7 @@ TEST_F(APZCTouchSwipeTester, NotConsumed) {
 TEST_F(APZCTouchSwipeTester, SlopAndTap) {
   
   SendTouchWithMayTriggerSwipe(MultiTouchInput::MULTITOUCH_START,
-                               ScreenIntPoint(50, 50));
+                               ScreenIntPoint(50, 50), NOT_TRIGGER_SWIPE);
   ASSERT_NE(Block(), nullptr);
   EXPECT_FALSE(Block()->IsWaitingForBrowserGestureResponse());
   EXPECT_TRUE(Block()->IsReadyForHandling());
@@ -98,7 +98,7 @@ TEST_F(APZCTouchSwipeTester, SlopAndTap) {
   EXPECT_FALSE(Block()->IsWaitingForBrowserGestureResponse());
   EXPECT_TRUE(Block()->IsReadyForHandling());
   SendTouchWithMayTriggerSwipe(MultiTouchInput::MULTITOUCH_END,
-                               ScreenIntPoint(50, 50));
+                               ScreenIntPoint(50, 50), NOT_TRIGGER_SWIPE);
   EXPECT_FALSE(Block()->IsWaitingForBrowserGestureResponse());
   EXPECT_EQ(CSSPoint(), apzc->GetFrameMetrics().GetVisualScrollOffset());
 }
@@ -125,7 +125,9 @@ TEST_F(APZCBasicTester, Overzoom) {
 
   MakeApzcZoomable();
 
-  EXPECT_CALL(*mcc, RequestContentRepaint(_)).Times(1);
+  
+  
+  EXPECT_CALL(*mcc, RequestContentRepaint(_)).Times(2);
 
   PinchWithPinchInputAndCheckStatus(apzc, ScreenIntPoint(50, 50), 0.5, true);
 

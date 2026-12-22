@@ -1669,32 +1669,15 @@ nsEventStatus AsyncPanZoomController::OnScaleBegin(
     return nsEventStatus_eIgnore;
   }
 
-  
-  
-  
-  
-  if (!StaticPrefs::apz_allow_zooming()) {
-    if (RefPtr<GeckoContentController> controller =
-            GetGeckoContentController()) {
-      APZC_LOG("%p notifying controller of pinch gesture start\n", this);
-      controller->NotifyPinchGesture(
-          aEvent.mType, GetGuid(),
-          ViewAs<LayoutDevicePixel>(
-              aEvent.mFocusPoint,
-              PixelCastJustification::
-                  LayoutDeviceIsScreenForUntransformedEvent),
-          0, aEvent.modifiers);
-    }
-  }
-
   SetState(PINCHING);
   glean::apz_zoom::pinchsource.AccumulateSingleSample((int)aEvent.mSource);
   SetVelocityVector(ParentLayerPoint(0, 0));
-  RecursiveMutexAutoLock lock(mRecursiveMutex);
-  mLastZoomFocus =
-      aEvent.mLocalFocusPoint - Metrics().GetCompositionBounds().TopLeft();
-
-  mPinchEventBuffer.push(aEvent);
+  {  
+    RecursiveMutexAutoLock lock(mRecursiveMutex);
+    mLastZoomFocus =
+        aEvent.mLocalFocusPoint - Metrics().GetCompositionBounds().TopLeft();
+  }
+  OnScale(aEvent);
 
   return nsEventStatus_eConsumeNoDefault;
 }

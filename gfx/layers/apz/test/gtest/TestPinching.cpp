@@ -317,7 +317,7 @@ TEST_F(APZCPinchGestureDetectorTester, Panning_TwoFingerFling_ZoomDisabled) {
 
   
   PinchWithTouchInput(apzc, ScreenIntPoint(100, 200), 1,
-                      PinchOptions().SecondFocus(ScreenIntPoint(100, 100)));
+                      PinchOptions().SecondFocus(ScreenIntPoint(100, 0)));
 
   
   apzc->AssertStateIsFling();
@@ -369,11 +369,11 @@ TEST_F(APZCPinchGestureDetectorTester,
   PinchWithTouchInput(apzc, ScreenIntPoint(100, 200), 1,
                       PinchOptions()
                           .Flags(PinchFlags::LiftFinger2)
-                          .SecondFocus(ScreenIntPoint(100, 100)));
+                          .SecondFocus(ScreenIntPoint(100, 0)));
 
   
   mcc->AdvanceBy(TimeDuration::FromMilliseconds(50));
-  TouchUp(apzc, ScreenIntPoint(100, 100), mcc->Time());
+  TouchUp(apzc, ScreenIntPoint(100, 0), mcc->Time());
 
   
   
@@ -391,11 +391,11 @@ TEST_F(APZCPinchGestureDetectorTester,
   PinchWithTouchInput(apzc, ScreenIntPoint(100, 200), 1,
                       PinchOptions()
                           .Flags(PinchFlags::LiftFinger2)
-                          .SecondFocus(ScreenIntPoint(100, 100)));
+                          .SecondFocus(ScreenIntPoint(100, 0)));
 
   
   mcc->AdvanceBy(TimeDuration::FromMilliseconds(50));
-  TouchUp(apzc, ScreenIntPoint(100, 100), mcc->Time());
+  TouchUp(apzc, ScreenIntPoint(100, 0), mcc->Time());
 
   
   apzc->AssertStateIsFling();
@@ -516,9 +516,8 @@ TEST_F(APZCPinchGestureDetectorTester, Pinch_APZZoom_Disabled) {
 
   
   
-  EXPECT_CALL(*mcc,
-              NotifyPinchGesture(PinchGestureInput::PINCHGESTURE_START,
-                                 apzc->GetGuid(), _, LayoutDeviceCoord(0), _))
+  EXPECT_CALL(*mcc, NotifyPinchGesture(PinchGestureInput::PINCHGESTURE_START,
+                                       apzc->GetGuid(), _, _, _))
       .Times(1);
   EXPECT_CALL(*mcc, NotifyPinchGesture(PinchGestureInput::PINCHGESTURE_SCALE,
                                        apzc->GetGuid(), _, _, _))
@@ -623,7 +622,8 @@ TEST_F(APZCPinchTester, Pinch_TwoFinger_APZZoom_Disabled_Bug1354185) {
   MakeApzcUnzoomable();
 
   
-  EXPECT_CALL(*mcc, RequestContentRepaint(_)).Times(1);
+  
+  EXPECT_CALL(*mcc, RequestContentRepaint(_)).Times(2);
 
   
   
