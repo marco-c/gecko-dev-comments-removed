@@ -4,11 +4,8 @@
 
 
 
-#[cfg(not(feature = "gecko"))]
-use crate::values::Impossible;
 use crate::values::computed::color::Color;
 use crate::values::computed::length::{Length, NonNegativeLength};
-#[cfg(feature = "gecko")]
 use crate::values::computed::url::ComputedUrl;
 use crate::values::computed::{Angle, Number};
 use crate::values::generics::effects::BoxShadow as GenericBoxShadow;
@@ -20,12 +17,7 @@ pub use crate::values::specified::effects::Blend;
 pub type BoxShadow = GenericBoxShadow<Color, Length, NonNegativeLength, Length>;
 
 
-#[cfg(feature = "gecko")]
 pub type Filter = GenericFilter<Angle, Number, Length, SimpleShadow, ComputedUrl>;
-
-
-#[cfg(feature = "servo")]
-pub type Filter = GenericFilter<Angle, Number, Length, SimpleShadow, Impossible>;
 
 
 pub type SimpleShadow = GenericSimpleShadow<Color, Length, NonNegativeLength>;
