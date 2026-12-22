@@ -2908,6 +2908,12 @@ void Disassembler::VisitNEONPerm(const Instruction* instr) {
 }
 
 
+void Disassembler::VisitReserved(const Instruction* instr) {
+  VIXL_ASSERT(instr->Mask(ReservedMask) == UDF);
+  Format(instr, "udf", "'IUdf");
+}
+
+
 void Disassembler::VisitUnimplemented(const Instruction* instr) {
   Format(instr, "unimplemented", "(Unimplemented)");
 }
@@ -3378,6 +3384,10 @@ int Disassembler::SubstituteImmediateField(const Instruction* instr,
     case 'D': {  
       AppendToOutput("#0x%" PRIx32, instr->ImmException());
       return 6;
+    }
+    case 'U': {  
+      AppendToOutput("#0x%" PRIx32, instr->ImmUdf());
+      return 4;
     }
     case 'V': {  
       switch (format[2]) {
