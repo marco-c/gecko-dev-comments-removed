@@ -11,6 +11,9 @@ const { NodeHTTP2Server } = ChromeUtils.importESModule(
 var { setTimeout } = ChromeUtils.importESModule(
   "resource://gre/modules/Timer.sys.mjs"
 );
+const { TestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/TestUtils.sys.mjs"
+);
 
 let trrServer;
 let h2Server;
@@ -61,6 +64,18 @@ async function resetConnections() {
   Services.dns.clearCache(true);
   
   await new Promise(resolve => setTimeout(resolve, 1000));
+}
+
+async function countEstablishedConnections(host, port) {
+  let dashboard = Cc["@mozilla.org/network/dashboard;1"].getService(
+    Ci.nsIDashboard
+  );
+  let data = await new Promise(resolve =>
+    dashboard.requestHttpConnections(resolve)
+  );
+  return data.connections
+    .filter(c => c.host == host && c.port == port)
+    .reduce((count, c) => count + c.active.length + c.idle.length, 0);
 }
 
 async function openChannelAndGetTimings(uri) {
@@ -152,6 +167,15 @@ function assertTransportStatusPresent(transportStatuses, expected) {
   }
 }
 
+function assertTransportStatusAbsent(transportStatuses, unexpected) {
+  for (let status of unexpected) {
+    Assert.ok(
+      !transportStatuses.includes(status),
+      `transport status 0x${status.toString(16)} should be absent`
+    );
+  }
+}
+
 function assertTransportStatusUnique(transportStatuses, expected) {
   for (let status of expected) {
     Assert.equal(
@@ -188,18 +212,25 @@ function assertTimingsOrder(timedChannel) {
   );
 }
 
+
+
 add_task(async function test_tcp_timings_speculative_enabled() {
   await resetConnections();
   Services.prefs.setIntPref("network.http.speculative-parallel-limit", 6);
 
-  let host = "foo.example.com";
+  
+  
+  
+  let host = "alt1.example.com";
   await trrServer.registerDoHAnswers(host, "A", {
     answers: [
       { name: host, ttl: 55, type: "A", flush: false, data: "127.0.0.1" },
     ],
+    delay: 500,
   });
   await trrServer.registerDoHAnswers(host, "AAAA", {
     answers: [{ name: host, ttl: 55, type: "AAAA", flush: false, data: "::1" }],
+    delay: 500,
   });
 
   let { timedChannel, internalChannel, transportStatuses } =
@@ -221,6 +252,61 @@ add_task(async function test_tcp_timings_speculative_enabled() {
   ];
   assertTransportStatusPresent(transportStatuses, expectedStatuses);
   assertTransportStatusUnique(transportStatuses, expectedStatuses);
+});
+
+
+
+
+
+add_task(async function test_tcp_timings_speculative_established_first() {
+  await resetConnections();
+  Services.prefs.setIntPref("network.http.speculative-parallel-limit", 6);
+
+  let host = "foo.example.com";
+  await trrServer.registerDoHAnswers(host, "A", {
+    answers: [
+      { name: host, ttl: 55, type: "A", flush: false, data: "127.0.0.1" },
+    ],
+  });
+  await trrServer.registerDoHAnswers(host, "AAAA", {
+    answers: [{ name: host, ttl: 55, type: "AAAA", flush: false, data: "::1" }],
+  });
+
+  let port = h2Server.port();
+  let uri = `https://${host}:${port}/`;
+  
+  
+  let principal = Services.scriptSecurityManager.createContentPrincipal(
+    Services.io.newURI(uri),
+    { partitionKey: "(https,example.com)" }
+  );
+  Services.io.speculativeConnect(
+    Services.io.newURI(uri),
+    principal,
+    null,
+    false
+  );
+  await TestUtils.waitForCondition(
+    async () => (await countEstablishedConnections(host, port)) == 1,
+    "speculative connection established"
+  );
+
+  let { timedChannel, transportStatuses } = await openChannelAndGetTimings(uri);
+
+  Assert.equal(
+    await countEstablishedConnections(host, port),
+    1,
+    "the channel should have used the speculative connection"
+  );
+  logTimings(timedChannel);
+  assertTimingsSet(timedChannel);
+  assertTimingsOrder(timedChannel);
+  assertTransportStatusAbsent(transportStatuses, [
+    Ci.nsISocketTransport.STATUS_RESOLVING,
+    Ci.nsISocketTransport.STATUS_RESOLVED,
+    Ci.nsISocketTransport.STATUS_CONNECTING_TO,
+    Ci.nsISocketTransport.STATUS_CONNECTED_TO,
+  ]);
 });
 
 add_task(async function test_tcp_timings_speculative_disabled() {
