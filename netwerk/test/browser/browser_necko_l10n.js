@@ -22,6 +22,10 @@ registerCleanupFunction(function () {
   Services.prefs.clearUserPref(HTTPS_FIRST);
 });
 
+
+
+const gProgressListeners = new Set();
+
 function waitForStatusChange(browser, expectedMessage) {
   return new Promise(resolve => {
     let listener = {
@@ -35,6 +39,7 @@ function waitForStatusChange(browser, expectedMessage) {
         
         if (message === expectedMessage) {
           browser.webProgress.removeProgressListener(listener);
+          gProgressListeners.delete(listener);
           resolve({ message });
         }
       },
@@ -45,6 +50,7 @@ function waitForStatusChange(browser, expectedMessage) {
       onContentBlockingEvent() {},
     };
 
+    gProgressListeners.add(listener);
     browser.webProgress.addProgressListener(
       listener,
       Ci.nsIWebProgress.NOTIFY_STATUS
