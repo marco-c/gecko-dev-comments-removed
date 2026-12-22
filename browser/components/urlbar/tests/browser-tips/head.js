@@ -307,12 +307,15 @@ async function processUpdateStep(step) {
 
 
 
+
+
 async function doUpdateTest({
   searchString,
   tip,
   title,
   button,
   awaitCallback,
+  opensDialog = false,
 } = {}) {
   
   let [result, element] = await awaitTip(searchString);
@@ -338,7 +341,7 @@ async function doUpdateTest({
   Assert.ok(element._buttons.has("result-menu"), "Tip has a menu button");
 
   
-  let values = await Promise.all([awaitCallback(), pickTip()]);
+  let values = await Promise.all([awaitCallback(), pickTip({ opensDialog })]);
 
   return values[0] || null;
 }
@@ -375,12 +378,23 @@ async function awaitTip(searchString, win = window) {
 
 
 
-async function pickTip() {
+
+
+
+
+async function pickTip({ opensDialog = false } = {}) {
   let result = await UrlbarTestUtils.getDetailsOfResultAt(window, 1);
   let button = result.element.row._buttons.get("0");
+  if (opensDialog) {
+    
+    
+    
+    AccessibilityUtils.setEnv({ mustHaveAccessibleRule: false });
+  }
   await UrlbarTestUtils.promisePopupClose(window, () => {
     EventUtils.synthesizeMouseAtCenter(button, {});
   });
+  AccessibilityUtils.resetEnv();
 }
 
 
@@ -431,12 +445,15 @@ async function makeProfileResettable() {
 
 
 
+
+
 function checkIntervention({
   searchString,
   tip,
   title,
   button,
   awaitCallback,
+  opensDialog = false,
 } = {}) {
   
   
@@ -466,7 +483,7 @@ function checkIntervention({
     Assert.ok(menuButton, "Menu button exists");
     Assert.ok(BrowserTestUtils.isVisible(menuButton), "Menu button is visible");
 
-    let values = await Promise.all([awaitCallback(), pickTip()]);
+    let values = await Promise.all([awaitCallback(), pickTip({ opensDialog })]);
     Assert.ok(true, "Refresh dialog opened");
 
     

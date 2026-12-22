@@ -353,6 +353,7 @@ add_task(async function shouldNavigate() {
 
     
     let pickPromise = provider.promisePick();
+    let loadPromise = BrowserTestUtils.browserLoaded(gBrowser.selectedBrowser);
     await UrlbarTestUtils.promisePopupClose(window, () =>
       EventUtils.synthesizeKey("KEY_Enter")
     );
@@ -365,7 +366,7 @@ add_task(async function shouldNavigate() {
       element
     );
 
-    await BrowserTestUtils.browserLoaded(gBrowser.selectedBrowser);
+    await loadPromise;
     is(
       gBrowser.currentURI.spec,
       DUMMY_PAGE,
@@ -394,7 +395,13 @@ add_task(async function shouldNavigate() {
     );
 
     pickPromise = provider.promisePick();
+    loadPromise = BrowserTestUtils.browserLoaded(gBrowser.selectedBrowser);
+    
+    
+    
+    AccessibilityUtils.setEnv({ labelRule: false });
     EventUtils.synthesizeMouseAtCenter(element, {});
+    AccessibilityUtils.resetEnv();
     [result, pickedElement] = await pickPromise;
     UrlbarTestUtils.assertPickedResult(
       result,
@@ -403,7 +410,7 @@ add_task(async function shouldNavigate() {
       element
     );
 
-    await BrowserTestUtils.browserLoaded(gBrowser.selectedBrowser);
+    await loadPromise;
     is(
       gBrowser.currentURI.spec,
       DUMMY_PAGE,
