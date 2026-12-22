@@ -8,13 +8,13 @@
 #include "FileSystemEncryptedFileStreams.h"
 #include "FileSystemParentTypes.h"
 #include "mozilla/Maybe.h"
-#include "mozilla/dom/FileBlobImpl.h"
 #include "mozilla/dom/FileSystemAccessHandle.h"
 #include "mozilla/dom/FileSystemAccessHandleControlParent.h"
 #include "mozilla/dom/FileSystemAccessHandleParent.h"
 #include "mozilla/dom/FileSystemCipherKeyManager.h"
 #include "mozilla/dom/FileSystemDataManager.h"
 #include "mozilla/dom/FileSystemLog.h"
+#include "mozilla/dom/FileSystemSnapshot.h"
 #include "mozilla/dom/FileSystemTypes.h"
 #include "mozilla/dom/FileSystemWritableFileStreamParent.h"
 #include "mozilla/dom/IPCBlobUtils.h"
@@ -334,9 +334,6 @@ IPCResult FileSystemManagerParent::RecvGetFile(
   
   
 
-  
-  
-
   QM_TRY_UNWRAP(auto properties,
                 GetFileProperties(aRequest.entryId(),  false),
                 IPC_OK(),
@@ -391,8 +388,9 @@ FileSystemManagerParent::GetFileProperties(const fs::EntryId& aEntryId,
   fs::TimeStamp lastModifiedMilliSeconds;
   fs::Path path;
   nsCOMPtr<nsIFile> fileObject;
+  const fs::FileId mainFileId = fileId.unwrap();
   const nsresult rv = databaseManager->GetFile(
-      aEntryId, fileId.unwrap(), fs::FileMode::EXCLUSIVE, type,
+      aEntryId, mainFileId, fs::FileMode::EXCLUSIVE, type,
       lastModifiedMilliSeconds, path, fileObject, aCreate);
   if (!aCreate && rv == NS_ERROR_FILE_NOT_FOUND) {
     return Maybe<FileSystemFileProperties>();
@@ -408,8 +406,23 @@ FileSystemManagerParent::GetFileProperties(const fs::EntryId& aEntryId,
 
   
   
-  RefPtr<BlobImpl> blob = MakeRefPtr<FileBlobImpl>(
-      fileObject, path.LastElement(), NS_ConvertUTF8toUTF16(type));
+  
+  auto snapshotState = MakeRefPtr<fs::SnapshotState>();
+  if (mDataManager->IsExclusivelyLocked(aEntryId)) {
+    snapshotState->Invalidate(NS_ERROR_DOM_FILE_NOT_READABLE_ERR);
+  } else {
+    mDataManager->RegisterSnapshot(mainFileId, snapshotState);
+  }
+
+  int64_t fileSize = 0;
+  QM_TRY(MOZ_TO_RESULT(fileObject->GetFileSize(&fileSize)));
+
+  
+  
+  RefPtr<BlobImpl> blob = MakeRefPtr<fs::SnapshotBlobImpl>(
+      fileObject, path.LastElement(), NS_ConvertUTF8toUTF16(type),
+      static_cast<uint64_t>(fileSize), lastModifiedMilliSeconds,
+      std::move(snapshotState));
 
   IPCBlob ipcBlob;
   QM_TRY(MOZ_TO_RESULT(IPCBlobUtils::Serialize(blob, ipcBlob)));
