@@ -1513,6 +1513,52 @@ impl GlDevice {
         }
     }
 
+    
+    
+    fn reset_gl_state_for_work(&mut self) {
+        
+        let mut default_read_fbo = [0];
+        unsafe {
+            self.gl.get_integer_v(gl::READ_FRAMEBUFFER_BINDING, &mut default_read_fbo);
+        }
+        self.default_read_fbo = FBOId(default_read_fbo[0] as gl::GLuint);
+        let mut default_draw_fbo = [0];
+        unsafe {
+            self.gl.get_integer_v(gl::DRAW_FRAMEBUFFER_BINDING, &mut default_draw_fbo);
+        }
+        self.default_draw_fbo = FBOId(default_draw_fbo[0] as gl::GLuint);
+
+        
+        self.bound_program = 0;
+        self.gl.use_program(0);
+
+        
+        self.reset_state();
+        self.gl.disable(gl::STENCIL_TEST);
+
+        
+        self.gl.pixel_store_i(gl::UNPACK_ALIGNMENT, 1);
+        self.gl.bind_buffer(gl::PIXEL_UNPACK_BUFFER, 0);
+
+        
+        self.gl.active_texture(gl::TEXTURE0);
+    }
+
+    fn release_gl_state_after_work(&mut self) {
+        self.reset_draw_target();
+        self.reset_read_target();
+
+        self.gl.bind_texture(gl::TEXTURE_2D, 0);
+        self.gl.use_program(0);
+
+        for i in 0 .. self.bound_textures.len() {
+            self.gl.active_texture(gl::TEXTURE0 + i as gl::GLuint);
+            self.gl.bind_texture(gl::TEXTURE_2D, 0);
+        }
+
+        self.gl.active_texture(gl::TEXTURE0);
+    }
+
     fn reset_draw_target(&mut self) {
         let fbo = self.default_draw_fbo;
         self.bind_draw_target_impl(fbo);
@@ -2487,34 +2533,26 @@ impl GpuBackend for GlDevice {
             self.gl = self.base_gl.take().unwrap();
         }
 
-        
-        let mut default_read_fbo = [0];
-        unsafe {
-            self.gl.get_integer_v(gl::READ_FRAMEBUFFER_BINDING, &mut default_read_fbo);
-        }
-        self.default_read_fbo = FBOId(default_read_fbo[0] as gl::GLuint);
-        let mut default_draw_fbo = [0];
-        unsafe {
-            self.gl.get_integer_v(gl::DRAW_FRAMEBUFFER_BINDING, &mut default_draw_fbo);
-        }
-        self.default_draw_fbo = FBOId(default_draw_fbo[0] as gl::GLuint);
-
-        
-        self.bound_program = 0;
-        self.gl.use_program(0);
-
-        
-        self.reset_state();
-        self.gl.disable(gl::STENCIL_TEST);
-
-        
-        self.gl.pixel_store_i(gl::UNPACK_ALIGNMENT, 1);
-        self.gl.bind_buffer(gl::PIXEL_UNPACK_BUFFER, 0);
-
-        
-        self.gl.active_texture(gl::TEXTURE0);
+        self.reset_gl_state_for_work();
 
         self.frame_id
+    }
+
+    fn begin_warmup(&mut self) {
+        debug_assert!(!self.inside_frame);
+        self.inside_frame = true;
+        self.reset_gl_state_for_work();
+    }
+
+    fn end_warmup(&mut self) {
+        debug_assert!(self.inside_frame);
+        debug_assert!(self.current_render_pass.is_none(), "render pass still in progress");
+        self.release_gl_state_after_work();
+        self.inside_frame = false;
+    }
+
+    fn flush(&mut self) {
+        self.gl.flush();
     }
 
     fn bind_texture(&mut self, slot: TextureSlot, texture: &Texture, swizzle: Swizzle) {
@@ -3803,22 +3841,10 @@ impl GpuBackend for GlDevice {
     }
 
     fn end_frame(&mut self) {
-        self.reset_draw_target();
-        self.reset_read_target();
-
         debug_assert!(self.inside_frame);
         debug_assert!(self.current_render_pass.is_none(), "render pass still in progress");
+        self.release_gl_state_after_work();
         self.inside_frame = false;
-
-        self.gl.bind_texture(gl::TEXTURE_2D, 0);
-        self.gl.use_program(0);
-
-        for i in 0 .. self.bound_textures.len() {
-            self.gl.active_texture(gl::TEXTURE0 + i as gl::GLuint);
-            self.gl.bind_texture(gl::TEXTURE_2D, 0);
-        }
-
-        self.gl.active_texture(gl::TEXTURE0);
 
         self.frame_id.0 += 1;
 

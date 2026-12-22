@@ -995,6 +995,10 @@ bool RenderThread::Resume(wr::WindowId aWindowId) {
 
   UpdateActiveRendererCount();
 
+  if (resumed) {
+    BeginShaderWarmupIfNeeded();
+  }
+
   return resumed;
 }
 
@@ -1343,9 +1347,11 @@ void RenderThread::InitDeviceTask() {
 }
 
 void RenderThread::BeginShaderWarmupIfNeeded() {
-  if (mShaders && gfx::gfxVars::ShouldWarmUpWebRenderProgramBinaries()) {
-    PostResumeShaderWarmupRunnable();
+  if (!mShaders || mShaderWarmupRunning) {
+    return;
   }
+  mShaderWarmupRunning = true;
+  PostResumeShaderWarmupRunnable();
 }
 
 void RenderThread::PostResumeShaderWarmupRunnable() {
@@ -1356,12 +1362,35 @@ void RenderThread::PostResumeShaderWarmupRunnable() {
 }
 
 void RenderThread::ResumeShaderWarmup() {
+  bool needAnotherWarmupStep = false;
   if (mShaders) {
-    bool needAnotherWarmupStep = mShaders->ResumeWarmup();
-    if (needAnotherWarmupStep) {
-      PostResumeShaderWarmupRunnable();
+    
+    
+    
+    
+    
+    if (RendererOGL* renderer = FindRendererWithPendingShaderWarmup()) {
+      renderer->RunShaderWarmupStep();
+      needAnotherWarmupStep = true;
+    } else if (gfx::gfxVars::ShouldWarmUpWebRenderProgramBinaries()) {
+      needAnotherWarmupStep = mShaders->ResumeWarmup();
     }
   }
+
+  if (needAnotherWarmupStep) {
+    PostResumeShaderWarmupRunnable();
+  } else {
+    mShaderWarmupRunning = false;
+  }
+}
+
+RendererOGL* RenderThread::FindRendererWithPendingShaderWarmup() {
+  for (auto& [windowId, renderer] : mRenderers) {
+    if (!renderer->IsPaused() && renderer->HasPendingShaderWarmup()) {
+      return renderer.get();
+    }
+  }
+  return nullptr;
 }
 
 void RenderThread::PostRunnable(already_AddRefed<nsIRunnable> aRunnable) {

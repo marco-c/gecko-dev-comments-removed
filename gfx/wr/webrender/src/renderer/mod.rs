@@ -121,6 +121,7 @@ mod layer_tree;
 mod shade;
 mod vertex;
 mod upload;
+mod warmup;
 pub(crate) mod init;
 
 use composite::LayerCompositorFrameState;
@@ -851,6 +852,11 @@ pub struct Renderer {
     
     
     use_shared_instance_buffer: bool,
+
+    
+    shader_warmup_jobs: VecDeque<shade::ShaderWarmupJob>,
+    
+    shader_warmup_resources: Option<warmup::ShaderWarmupResources>,
 
     
     
@@ -4081,6 +4087,62 @@ impl Renderer {
     }
 
     
+    
+    pub fn has_pending_shader_warmup(&self) -> bool {
+        !self.shader_warmup_jobs.is_empty()
+    }
+
+    
+    
+    pub fn cancel_shader_warmup(&mut self) {
+        self.shader_warmup_jobs.clear();
+    }
+
+    
+    
+    pub fn run_shader_warmup_step(&mut self) {
+        let mut shaders = self.shaders.borrow_mut();
+        let Some(job) = self.shader_warmup_jobs.pop_front() else {
+            return;
+        };
+
+        self.device.begin_warmup();
+
+        if self.shader_warmup_resources.is_none() {
+            self.shader_warmup_resources = Some(warmup::ShaderWarmupResources::new(&mut self.device));
+        }
+
+        let result = warmup::run_job(
+            &job,
+            &mut self.device,
+            &mut shaders,
+            &mut self.vaos,
+            self.shader_warmup_resources.as_ref().unwrap(),
+            warmup::InstancingMode {
+                enable_instancing: self.enable_instancing,
+                use_shared_instance_buffer: self.use_shared_instance_buffer,
+            },
+        );
+
+        self.device.end_warmup();
+
+        if let Err(err) = result {
+            
+            
+            error!("Failed to warm up a shader: {:?}", err);
+            self.shader_warmup_jobs.clear();
+        }
+
+        if self.shader_warmup_jobs.is_empty() {
+            if let Some(resources) = self.shader_warmup_resources.take() {
+                self.device.begin_warmup();
+                resources.deinit(&mut self.device);
+                self.device.end_warmup();
+            }
+        }
+    }
+
+    
     pub fn deinit(mut self) {
         
         self.device.begin_frame();
@@ -4120,6 +4182,9 @@ impl Renderer {
         self.texture_resolver.deinit(&mut self.device);
         self.vaos.deinit(&mut self.device);
         self.debug.deinit(&mut self.device);
+        if let Some(resources) = self.shader_warmup_resources.take() {
+            resources.deinit(&mut self.device);
+        }
 
         if let Ok(shaders) = Rc::try_unwrap(self.shaders) {
             shaders.into_inner().deinit(&mut self.device);

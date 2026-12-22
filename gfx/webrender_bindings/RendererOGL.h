@@ -109,6 +109,15 @@ class RendererOGL {
   bool IsPaused();
 
   
+  
+  bool HasPendingShaderWarmup();
+
+  
+  
+  
+  void RunShaderWarmupStep();
+
+  
   void CheckGraphicsResetStatus(gfx::DeviceResetDetectPlace aPlace,
                                 bool aForce);
 

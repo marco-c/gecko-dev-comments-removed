@@ -470,6 +470,9 @@ class RenderThread final {
   void InitDeviceTask();
   void PostResumeShaderWarmupRunnable();
   void ResumeShaderWarmup();
+
+  
+  RendererOGL* FindRendererWithPendingShaderWarmup();
   void HandleFrameOneDoc(wr::WindowId aWindowId, const wr::FrameReadyParams&,
                          Maybe<FramePublishId> aPublishId);
   void RunEvent(wr::WindowId aWindowId, UniquePtr<RendererEvent> aEvent,
@@ -584,6 +587,8 @@ class RenderThread final {
   
   bool mHandlingDeviceReset;
   bool mHandlingWebRenderError;
+  
+  bool mShaderWarmupRunning = false;
 };
 
 }  
