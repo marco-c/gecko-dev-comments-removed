@@ -861,6 +861,16 @@ impl AuthrsService {
 
         let mut relying_party_name = nsString::new();
         unsafe { args.GetRpName(&mut *relying_party_name) }.to_result()?;
+        let relying_party_name = if relying_party_name.is_empty() {
+            
+            
+            
+            
+            
+            relying_party_id.to_string()
+        } else {
+            relying_party_name.to_string()
+        };
 
         let mut user_id = ThinVec::new();
         unsafe { args.GetUserId(&mut user_id) }.to_result()?;
@@ -982,7 +992,7 @@ impl AuthrsService {
             client_data_hash: client_data_hash_arr,
             relying_party: RelyingParty {
                 id: relying_party_id.to_string(),
-                name: None,
+                name: Some(relying_party_name),
             },
             origin: origin.clone(),
             user: PublicKeyCredentialUserEntity {
