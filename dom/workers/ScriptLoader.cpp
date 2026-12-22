@@ -1021,16 +1021,18 @@ nsresult WorkerScriptLoader::LoadScript(
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
-  }
 
-  
-  
-  
-  nsCOMPtr<nsILoadInfo> loadInfo = channel->LoadInfo();
-  rv = loadInfo->SetIsInThirdPartyContext(
-      mWorkerRef->Private()->IsThirdPartyContext());
-  if (NS_WARN_IF(NS_FAILED(rv))) {
-    return rv;
+    
+    
+    
+    
+    if (!principal->OriginAttributesRef().mPartitionKey.IsEmpty()) {
+      nsCOMPtr<nsILoadInfo> loadInfo = channel->LoadInfo();
+      rv = loadInfo->SetIsInThirdPartyContext(true);
+      if (NS_WARN_IF(NS_FAILED(rv))) {
+        return rv;
+      }
+    }
   }
 
   
@@ -1071,6 +1073,14 @@ nsresult WorkerScriptLoader::LoadScript(
 
   if (loadContext->IsTopLevel()) {
     MOZ_DIAGNOSTIC_ASSERT(loadContext->mClientInfo.isSome());
+
+    
+    
+    
+    
+    nsCOMPtr<nsILoadInfo> loadInfo = channel->LoadInfo();
+    loadInfo->SetIsInThirdPartyContext(
+        mWorkerRef->Private()->IsThirdPartyContext());
 
     Maybe<ClientInfo> clientInfo;
     clientInfo.emplace(loadContext->mClientInfo.ref());

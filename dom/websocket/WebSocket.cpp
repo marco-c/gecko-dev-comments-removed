@@ -219,7 +219,6 @@ class WebSocketImpl final : public nsIInterfaceRequestor,
   nsCOMPtr<nsIWebSocketChannel> mChannel;
 
   uint64_t mAssociatedBrowsingContextID = 0;
-  bool mIsThirdPartyContext = false;
 
   bool mIsServerSide;  
                        
@@ -1395,7 +1394,6 @@ already_AddRefed<WebSocket> WebSocket::ConstructorCommon(
 
     webSocketImpl->mAssociatedBrowsingContextID =
         workerPrivate->AssociatedBrowsingContextID();
-    webSocketImpl->mIsThirdPartyContext = workerPrivate->IsThirdPartyContext();
 
     uint32_t lineno;
     JS::ColumnNumberOneOrigin column;
@@ -1925,21 +1923,13 @@ nsresult WebSocketImpl::InitializeConnection(
       nsIContentPolicy::TYPE_WEBSOCKET, mClientInfo, 0);
   MOZ_ASSERT(NS_SUCCEEDED(rv));
 
-  if (!mIsMainThread || mAssociatedBrowsingContextID) {
+  if (mAssociatedBrowsingContextID) {
     nsCOMPtr<nsILoadInfo> loadInfo;
     rv = wsChannel->GetLoadInfo(getter_AddRefs(loadInfo));
     NS_ENSURE_SUCCESS(rv, rv);
     if (loadInfo) {
-      
-      
-      if (!mIsMainThread) {
-        MOZ_ALWAYS_SUCCEEDS(
-            loadInfo->SetIsInThirdPartyContext(mIsThirdPartyContext));
-      }
-      if (mAssociatedBrowsingContextID) {
-        MOZ_ALWAYS_SUCCEEDS(loadInfo->SetAssociatedBrowsingContextID(
-            mAssociatedBrowsingContextID));
-      }
+      MOZ_ALWAYS_SUCCEEDS(loadInfo->SetAssociatedBrowsingContextID(
+          mAssociatedBrowsingContextID));
     }
   }
 
