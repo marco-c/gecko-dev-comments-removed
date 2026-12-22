@@ -1216,11 +1216,6 @@ void MacroAssemblerARM::ma_bx(Register dest, Assembler::Condition c) {
   as_bx(dest, c);
 }
 
-void MacroAssemblerARM::ma_b(void* target, Assembler::Condition c) {
-  
-  as_Imm32Pool(pc, uint32_t(target), c);
-}
-
 
 
 void MacroAssemblerARM::ma_bl(Label* dest, Assembler::Condition c) {
