@@ -170,6 +170,14 @@ using namespace mozilla::gfx;
 
 static bool sRenderIdleCheckExtended = false;
 static bool sRenderIdleCheckPending = false;
+static bool sRenderIdleCheckShutdown = false;
+
+
+void WebRenderBridgeParent::ShutdownRenderIdleCheck() {
+  MOZ_ASSERT(CompositorThreadHolder::IsInCompositorThread());
+  
+  sRenderIdleCheckShutdown = true;
+}
 
 static void NotifyRenderThreadIfIdle();
 
@@ -204,7 +212,7 @@ static void NoteRenderActivity() {
 }
 
 static void NotifyRenderThreadIfIdle() {
-  if (!sRenderIdleCheckPending) {
+  if (sRenderIdleCheckShutdown || !sRenderIdleCheckPending) {
     return;
   }
 

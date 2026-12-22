@@ -85,6 +85,8 @@ class WebRenderBridgeParent final : public PWebRenderBridgeParent,
   static already_AddRefed<WebRenderBridgeParent> CreateDestroyed(
       const wr::PipelineId& aPipelineId, nsCString&& aError);
 
+  static void ShutdownRenderIdleCheck();
+
   
   
   
