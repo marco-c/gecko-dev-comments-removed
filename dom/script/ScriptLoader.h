@@ -623,7 +623,7 @@ class ScriptLoader final : public JS::loader::ScriptLoaderInterface {
 
 
 
-  void NotifyPreloadCoalescing(ModuleLoadRequest* aRequest);
+  void NotifyPreloadCoalescing(ScriptLoadRequest* aRequest);
 
   
 

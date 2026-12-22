@@ -1059,18 +1059,28 @@ nsresult ScriptLoader::PrepareIncrementalStreamLoader(
   return rv;
 }
 
-void ScriptLoader::NotifyPreloadCoalescing(ModuleLoadRequest* aRequest) {
+void ScriptLoader::NotifyPreloadCoalescing(ScriptLoadRequest* aRequest) {
   ScriptLoadContext* context = aRequest->GetScriptLoadContext();
-  MOZ_ASSERT(aRequest->IsTopLevel());
   MOZ_ASSERT(context->IsLinkPreloadScript());
   MOZ_ASSERT(!context->Channel());
 
+  bool isModule = aRequest->IsModuleRequest();
   auto key = PreloadHashKey::CreateAsScript(
-      aRequest->URI(), aRequest->CORSMode(), JS::loader::ScriptKind::eModule);
-  context->SetIsCoalescedModulePreload();
-  context->NotifyOpen(key, mDocument,  true,
-                       true);
-  context->NotifyPreloadCoalescingResult();
+      aRequest->URI(), aRequest->CORSMode(), aRequest->mKind);
+  if (isModule) {
+    MOZ_ASSERT(aRequest->AsModuleRequest()->IsTopLevel());
+    context->SetIsCoalescedModulePreload();
+  }
+  context->NotifyOpen(key, mDocument,  true, isModule);
+
+  if (isModule) {
+    context->NotifyPreloadCoalescingResult();
+  } else {
+    
+    
+    MOZ_ASSERT(aRequest->IsRetrievedFromMemoryCache());
+    context->NotifyStop(NS_OK);
+  }
 }
 
 nsresult ScriptLoader::StartLoadInternal(ScriptLoadRequest* aRequest,
@@ -5807,14 +5817,12 @@ void ScriptLoader::PreloadURI(
   
   
   
-  if (request->IsModuleRequest()) {
-    ModuleLoadRequest* moduleRequest = request->AsModuleRequest();
-    ScriptLoadContext* context = moduleRequest->GetScriptLoadContext();
-    MOZ_ASSERT_IF(moduleRequest->IsRetrievedFromMemoryCache(),
-                  !context->Channel());
-    if (context->IsLinkPreloadScript() && !context->Channel()) {
-      NotifyPreloadCoalescing(moduleRequest);
-    }
+  
+  ScriptLoadContext* context = request->GetScriptLoadContext();
+  MOZ_ASSERT_IF(request->IsRetrievedFromMemoryCache(), !context->Channel());
+  if (context->IsLinkPreloadScript() && !context->Channel() &&
+      (request->IsModuleRequest() || request->IsRetrievedFromMemoryCache())) {
+    NotifyPreloadCoalescing(request);
   }
 
   PreloadInfo* pi = mPreloads.AppendElement();
