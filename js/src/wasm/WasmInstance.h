@@ -135,13 +135,33 @@ class alignas(16) Instance {
   
   js::gc::AllocSite* allocSites_;
 
+  
+  
+  void** jumpTable_;
+
+  
+  
+  void* requestTierUpStub_ = nullptr;
+
+  
+  void* preBarrierCode_;
+
+  
+  
+  const void* addressOfLastBufferedWholeCell_;
+
+  
+  
+  const void* addressOfNurseryPosition_;
+  uint32_t hasAllocationMetadataBuilder_;
+
  public:
   
   
   
   
   static constexpr size_t offsetOfLastCommonJitField() {
-    return offsetof(Instance, allocSites_);
+    return offsetof(Instance, hasAllocationMetadataBuilder_);
   }
 
   
@@ -158,10 +178,6 @@ class alignas(16) Instance {
  private:
   
   
-  void** jumpTable_;
-
-  
-  
   uintptr_t baselineScratchWords_[N_BASELINE_SCRATCH_WORDS];
 
   
@@ -171,9 +187,6 @@ class alignas(16) Instance {
 
   
   void* jsJitExceptionHandler_;
-
-  
-  void* preBarrierCode_;
 
   
   
@@ -223,28 +236,18 @@ class alignas(16) Instance {
   
   
   
-  uint32_t ieeeMxcsr_;
-  uint32_t wasmMxcsr_;
+  uint32_t ieeeMxcsr_ = 0;
+  uint32_t wasmMxcsr_ = 0;
 #endif
 
   
   void* allocatedBase_;
 
-  
-  
-  const void* addressOfNurseryPosition_;
 #ifdef JS_GC_ZEAL
+  
+  
   const void* addressOfGCZealModeBits_;
 #endif
-  uint32_t hasAllocationMetadataBuilder_;
-
-  
-  
-  const void* addressOfLastBufferedWholeCell_;
-
-  
-  
-  void* requestTierUpStub_ = nullptr;
 
   
   
