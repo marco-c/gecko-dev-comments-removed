@@ -56,8 +56,8 @@ use style::gecko::selector_parser::{NonTSPseudoClass, PseudoElement};
 use style::gecko::snapshot_helpers::classes_changed;
 use style::gecko::traversal::RecalcStyleOnly;
 use style::gecko::wrapper::{
-    GeckoElement, GeckoNode, defer_element_data_drop, drop_deferred_element_data, is_main_thread,
-    slow_selector_flags_from_node_selector_flags,
+    GeckoElement, GeckoNode, defer_element_data_drop, drop_deferred_style_data, is_main_thread,
+    release_computed_style_with_deferred_drop, slow_selector_flags_from_node_selector_flags,
 };
 use style::gecko_bindings::bindings::{
     self, AnchorPosOffsetResolutionParams, AnchorPosResolutionParams, CallerType,
@@ -234,7 +234,7 @@ pub unsafe extern "C" fn Servo_Initialize(
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn Servo_Shutdown() {
-    drop_deferred_element_data();
+    drop_deferred_style_data();
     unsafe {
         DUMMY_URL_DATA = ptr::null_mut();
         DUMMY_CHROME_URL_DATA = ptr::null_mut();
@@ -1463,6 +1463,19 @@ pub extern "C" fn Servo_Property_IsDiscreteAnimatable(property: NonCustomCSSProp
 pub extern "C" fn Servo_Element_ClearData(element: &RawGeckoElement) {
     debug_assert!(is_main_thread());
     unsafe { defer_element_data_drop(GeckoElement(element).take_data()) };
+}
+
+
+
+
+
+
+
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn Servo_ComputedStyle_ReleaseWithDeferredDrop(style: *const ComputedValues) {
+    debug_assert!(is_main_thread());
+    unsafe { release_computed_style_with_deferred_drop(Arc::from_raw(style)) };
 }
 
 #[unsafe(no_mangle)]

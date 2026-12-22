@@ -161,6 +161,35 @@ void RestyleManager::ContentAppended(nsIContent* aFirstNewContent) {
 
 
 
+struct ReentrantChange {
+  nsCOMPtr<nsIContent> mContent;
+  nsChangeHint mHint;
+};
+using ReentrantChangeList = AutoTArray<ReentrantChange, 10>;
+
+struct RestyleManager::ReentrancyTracker {
+  ReentrantChangeList mChanges;
+  
+  
+  
+  nsTHashSet<const nsIFrame*> mDestroyedFrames;
+
+  void Clear() {
+    mChanges.Clear();
+    mDestroyedFrames.Clear();
+  }
+};
+
+void RestyleManager::NotifyDestroyingFrame(nsIFrame* aFrame) {
+  mOverflowChangedTracker.RemoveFrame(aFrame);
+  if (mReentrancyTracker) {
+    mReentrancyTracker->mDestroyedFrames.Insert(aFrame);
+  }
+}
+
+
+
+
 
 template <typename Func>
 static void ForEachElementAndPseudo(Element* aElement, Func&& aFunc) {
@@ -1668,45 +1697,9 @@ static void TryToHandleContainingBlockChange(nsChangeHint& aHint,
 void RestyleManager::ProcessRestyledFrames(nsStyleChangeList& aChangeList) {
   NS_ASSERTION(!nsContentUtils::IsSafeToRunScript(),
                "Someone forgot a script blocker");
-
-  
-  
-  
-  
-  
-  MOZ_DIAGNOSTIC_ASSERT(!mDestroyedFrames, "ProcessRestyledFrames recursion");
-
+  MOZ_DIAGNOSTIC_ASSERT(mReentrancyTracker, "Should track re-entrant changes");
   if (aChangeList.IsEmpty()) {
     return;
-  }
-
-  
-  
-  
-  
-  
-  
-  typedef decltype(mDestroyedFrames) DestroyedFramesT;
-  class MOZ_RAII MaybeClearDestroyedFrames {
-   private:
-    DestroyedFramesT& mDestroyedFramesRef;  
-    const bool mResetOnDestruction;
-
-   public:
-    explicit MaybeClearDestroyedFrames(DestroyedFramesT& aTarget)
-        : mDestroyedFramesRef(aTarget),
-          mResetOnDestruction(!aTarget)  
-    {}
-    ~MaybeClearDestroyedFrames() {
-      if (mResetOnDestruction) {
-        mDestroyedFramesRef.reset(nullptr);
-      }
-    }
-  };
-
-  MaybeClearDestroyedFrames maybeClear(mDestroyedFrames);
-  if (!mDestroyedFrames) {
-    mDestroyedFrames = std::make_unique<nsTHashSet<const nsIFrame*>>();
   }
 
   AUTO_PROFILER_LABEL("RestyleManager::ProcessRestyledFrames", LAYOUT);
@@ -1762,7 +1755,7 @@ void RestyleManager::ProcessRestyledFrames(nsStyleChangeList& aChangeList) {
                  "Reflow hint bits set without actually asking for a reflow");
 
     
-    if (frame && mDestroyedFrames->Contains(frame)) {
+    if (frame && mReentrancyTracker->mDestroyedFrames.Contains(frame)) {
       continue;
     }
 
@@ -2526,8 +2519,8 @@ void RestyleManager::PostRestyleEvent(Element* aElement,
   
   
   
-  if (mReentrantChanges && !aRestyleHint) {
-    mReentrantChanges->AppendElement(ReentrantChange{aElement, aMinChangeHint});
+  if (mReentrancyTracker && !aRestyleHint) {
+    mReentrancyTracker->mChanges.EmplaceBack(aElement, aMinChangeHint);
     return;
   }
 
@@ -3157,6 +3150,11 @@ bool RestyleManager::ProcessPostTraversal(Element* aElement,
     }
   }
 
+  if (wasRestyled && styleFrame) {
+    
+    
+    ComputedStyle::ReleaseWithDeferredDrop(oldOrDisplayContentsStyle.forget());
+  }
   aElement->UnsetStyleFlags(Element::kAllServoDescendantBits);
   return recreatedAnyContext;
 }
@@ -3330,8 +3328,8 @@ void RestyleManager::DoProcessPendingRestyles(ServoTraversalFlags aFlags) {
     
     
     
-    ReentrantChangeList newChanges;
-    mReentrantChanges = &newChanges;
+    ReentrancyTracker reentrancyTracker;
+    mReentrancyTracker = &reentrancyTracker;
 
     {
       DocumentStyleRootIterator iter(doc->GetServoRestyleRoot());
@@ -3361,7 +3359,7 @@ void RestyleManager::DoProcessPendingRestyles(ServoTraversalFlags aFlags) {
     do {
       ProcessRestyledFrames(currentChanges);
       MOZ_ASSERT(currentChanges.IsEmpty());
-      for (ReentrantChange& change : newChanges) {
+      for (ReentrantChange& change : reentrancyTracker.mChanges) {
         if (!(change.mHint & nsChangeHint_ReconstructFrame) &&
             !change.mContent->GetPrimaryFrame()) {
           
@@ -3373,10 +3371,10 @@ void RestyleManager::DoProcessPendingRestyles(ServoTraversalFlags aFlags) {
         currentChanges.AppendChange(change.mContent->GetPrimaryFrame(),
                                     change.mContent, change.mHint);
       }
-      newChanges.Clear();
+      reentrancyTracker.Clear();
     } while (!currentChanges.IsEmpty());
 
-    mReentrantChanges = nullptr;
+    mReentrancyTracker = nullptr;
 
     
     

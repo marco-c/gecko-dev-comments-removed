@@ -7,6 +7,7 @@
 #ifndef ComputedStyle_h_
 #define ComputedStyle_h_
 
+#include "mozilla/AlreadyAddRefed.h"
 #include "mozilla/Assertions.h"
 #include "mozilla/CachedInheritingStyles.h"
 #include "mozilla/Maybe.h"
@@ -61,6 +62,12 @@ class ComputedStyle {
 
  public:
   explicit ComputedStyle(ServoComputedDataForgotten aComputedValues);
+
+  static void ReleaseWithDeferredDrop(already_AddRefed<ComputedStyle> aStyle) {
+    if (ComputedStyle* style = aStyle.take()) {
+      Servo_ComputedStyle_ReleaseWithDeferredDrop(style);
+    }
+  }
 
   
   void GetComputedPropertyValue(NonCustomCSSPropertyId aId,
