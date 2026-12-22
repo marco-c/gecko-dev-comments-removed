@@ -160,6 +160,7 @@
 #include "nsSubDocumentFrame.h"
 #include "nsTArray.h"
 #include "nsTHashMap.h"
+#include "nsTableFrame.h"
 #include "nsTableWrapperFrame.h"
 #include "nsTextFrame.h"
 #include "nsTransitionManager.h"
@@ -7701,6 +7702,12 @@ static bool IsInLetterFrame(nsIFrame* aFrame) {
 
 
 void nsLayoutUtils::AssertTreeOnlyEmptyNextInFlows(nsIFrame* aSubtreeRoot) {
+  
+  
+  if (nsTableFrame::IsRepeatedFrame(aSubtreeRoot)) {
+    return;
+  }
+
   MOZ_ASSERT(aSubtreeRoot->GetPrevInFlow(),
              "frame tree not empty, but caller reported complete status");
 

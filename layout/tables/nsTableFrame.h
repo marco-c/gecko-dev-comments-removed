@@ -189,6 +189,10 @@ class nsTableFrame : public nsContainerFrame {
 
   
   
+  static bool IsRepeatedFrame(const nsIFrame* aFrame);
+
+  
+  
   
   
   static void PositionedTablePartMaybeChanged(
@@ -554,11 +558,6 @@ class nsTableFrame : public nsContainerFrame {
                       mozilla::OverflowAreas& aOverflowAreas);
 
   
-  
-  
-  void ReflowColGroups(gfxContext* aRenderingContext);
-
-  
 
 
 
@@ -587,10 +586,6 @@ class nsTableFrame : public nsContainerFrame {
   nsITableLayoutStrategy* LayoutStrategy() const {
     return FirstInFlowAsTable()->mTableLayoutStrategy.get();
   }
-
-  
-  void HomogenousInsertFrames(ChildListID aListID, nsIFrame* aPrevFrame,
-                              nsFrameList& aFrameList);
 
  private:
   
