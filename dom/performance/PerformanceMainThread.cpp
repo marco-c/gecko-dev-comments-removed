@@ -309,13 +309,52 @@ void PerformanceMainThread::NotifyPaintTimedEntriesPresented(
   
   
   
-  const TimeStamp now = TimeStamp::Now();
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   for (PendingPaintTimedEntries& group : mPendingPaintTimedEntries) {
     if (group.mFlushTime ||
         (aTransactionId.IsValid() && group.mTransactionId > aTransactionId)) {
       continue;
     }
-    group.mFlushTime = Some(now);
+
+    
+    
+    
+    
+    
+    
+    
+    
+    DOMHighResTimeStamp latestPresentationTime = 0;
+    for (PerformanceEntry* entry : group.mEntries) {
+      PaintTimingInfo* info = entry->GetPaintTimingInfo();
+      info->SetPresentationFeedback(aPresentationTime);
+      if (Maybe<DOMHighResTimeStamp> presentationTime =
+              info->CoarsenedPresentationTime(this)) {
+        latestPresentationTime =
+            std::max(latestPresentationTime, *presentationTime);
+      }
+    }
+    const TimeDuration offset =
+        TimeDuration::FromMilliseconds(latestPresentationTime);
+    group.mFlushTime = Some(CreationTimeStamp() + offset);
   }
 
   SchedulePaintTimedEntriesFlush();

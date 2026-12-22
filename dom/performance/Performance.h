@@ -137,6 +137,9 @@ class Performance : public DOMEventTargetHelper {
   
   DOMHighResTimeStamp GetReducedTimePrecisionDOMHighRes(
       const TimeStamp& aTimeStamp);
+  
+  
+  DOMHighResTimeStamp ReduceTimePrecision(DOMHighResTimeStamp aTime);
 
   virtual uint64_t GetRandomTimelineSeed() = 0;
 
