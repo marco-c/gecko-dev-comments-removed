@@ -16,7 +16,7 @@ use crate::FxHashMap;
 
 use std::hash::Hash;
 
-use crate::parser::{RelativeSelector, SelectorKey};
+use crate::parser::{RelativeSelector, RelativeSelectorAnchorMatchesFeaturelessHost, SelectorKey};
 use crate::{SelectorImpl, tree::OpaqueElement};
 
 
@@ -39,16 +39,19 @@ impl RelativeSelectorCachedMatch {
 struct Key {
     element: OpaqueElement,
     selector: SelectorKey,
+    featureless: RelativeSelectorAnchorMatchesFeaturelessHost,
 }
 
 impl Key {
     pub fn new<Impl: SelectorImpl>(
         element: OpaqueElement,
         selector: &RelativeSelector<Impl>,
+        featureless: RelativeSelectorAnchorMatchesFeaturelessHost,
     ) -> Self {
         Key {
             element,
             selector: SelectorKey::new(&selector.selector),
+            featureless,
         }
     }
 }
@@ -65,9 +68,11 @@ impl RelativeSelectorCache {
         &mut self,
         anchor: OpaqueElement,
         selector: &RelativeSelector<Impl>,
+        featureless: RelativeSelectorAnchorMatchesFeaturelessHost,
         matched: RelativeSelectorCachedMatch,
     ) {
-        self.cache.insert(Key::new(anchor, selector), matched);
+        self.cache
+            .insert(Key::new(anchor, selector, featureless), matched);
     }
 
     
@@ -75,7 +80,10 @@ impl RelativeSelectorCache {
         &mut self,
         element: OpaqueElement,
         selector: &RelativeSelector<Impl>,
+        featureless: RelativeSelectorAnchorMatchesFeaturelessHost,
     ) -> Option<RelativeSelectorCachedMatch> {
-        self.cache.get(&Key::new(element, selector)).copied()
+        self.cache
+            .get(&Key::new(element, selector, featureless))
+            .copied()
     }
 }

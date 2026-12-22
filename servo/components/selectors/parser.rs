@@ -825,7 +825,7 @@ impl From<bool> for ScopeMatchesFeaturelessHost {
 }
 
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Hash, PartialEq, Eq)]
 pub enum RelativeSelectorAnchorMatchesFeaturelessHost {
     No,
     Yes,
