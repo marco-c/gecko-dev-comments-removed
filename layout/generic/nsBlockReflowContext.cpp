@@ -361,8 +361,6 @@ void nsBlockReflowContext::ReflowBlock(const LogicalRect& aSpace,
       
       
       
-      nsOverflowContinuationTracker::AutoFinish fini(aState.mOverflowTracker,
-                                                     mFrame);
       nsIFrame::DestroyContext context(mPresContext->PresShell());
       kidNextInFlow->GetParent()->DeleteNextInFlowChild(context, kidNextInFlow,
                                                         true);

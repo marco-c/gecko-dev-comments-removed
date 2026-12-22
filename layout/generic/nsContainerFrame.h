@@ -8,14 +8,11 @@
 #define nsContainerFrame_h_
 
 #include "LayoutConstants.h"
-#include "mozilla/Attributes.h"
 #include "nsFrameList.h"
 #include "nsISelectionDisplay.h"
 #include "nsLineBox.h"
 #include "nsSplittableFrame.h"
 #include "nsTHashSet.h"
-
-class nsOverflowContinuationTracker;
 
 namespace mozilla {
 class PresShell;
@@ -225,8 +222,7 @@ class nsContainerFrame : public nsSplittableFrame {
                    const mozilla::WritingMode& aWM,
                    const mozilla::LogicalPoint& aPos,
                    const nsSize& aContainerSize, ReflowChildFlags aFlags,
-                   nsReflowStatus& aStatus,
-                   nsOverflowContinuationTracker* aTracker = nullptr);
+                   nsReflowStatus& aStatus);
 
   
 
@@ -259,8 +255,7 @@ class nsContainerFrame : public nsSplittableFrame {
   void ReflowChild(nsIFrame* aKidFrame, nsPresContext* aPresContext,
                    ReflowOutput& aDesiredSize, const ReflowInput& aReflowInput,
                    nscoord aX, nscoord aY, ReflowChildFlags aFlags,
-                   nsReflowStatus& aStatus,
-                   nsOverflowContinuationTracker* aTracker = nullptr);
+                   nsReflowStatus& aStatus);
 
   static void FinishReflowChild(nsIFrame* aKidFrame,
                                 nsPresContext* aPresContext,
@@ -968,98 +963,41 @@ class nsContainerFrame : public nsSplittableFrame {
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 class nsOverflowContinuationTracker {
  public:
   
 
 
 
-
-
-
-
-
-
-
-
-  nsOverflowContinuationTracker(nsContainerFrame* aFrame, bool aWalkOOFFrames,
-                                bool aSkipOverflowContainerChildren = true);
-  
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  nsresult Insert(nsIFrame* aOverflowCont, nsReflowStatus& aReflowStatus);
-  
-
-
-
-
-
-
-
-
-
-
-
-
-  class MOZ_RAII AutoFinish {
-   public:
-    AutoFinish(nsOverflowContinuationTracker* aTracker, nsIFrame* aChild)
-        : mTracker(aTracker), mChild(aChild) {
-      if (mTracker) {
-        mTracker->BeginFinish(mChild);
-      }
-    }
-    ~AutoFinish() {
-      if (mTracker) {
-        mTracker->EndFinish(mChild);
-      }
-    }
-
-   private:
-    nsOverflowContinuationTracker* mTracker;
-    nsIFrame* mChild;
-  };
+  explicit nsOverflowContinuationTracker(nsContainerFrame* aFrame)
+      : mParent(aFrame) {
+    MOZ_ASSERT(aFrame, "null frame pointer");
+  }
 
   
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  void Insert(nsIFrame* aOverflowCont, nsReflowStatus& aReflowStatus);
+
+  
 
 
 
@@ -1067,50 +1005,15 @@ class nsOverflowContinuationTracker {
 
   void Skip(nsIFrame* aChild, nsReflowStatus& aReflowStatus) {
     MOZ_ASSERT(aChild, "null ptr");
-    if (aChild == mSentry) {
-      StepForward();
-      if (aReflowStatus.IsComplete()) {
-        aReflowStatus.SetOverflowIncomplete();
-      }
+    nsIFrame* nif = aChild->GetNextInFlow();
+    if (nif && nif->HasAnyStateBits(NS_FRAME_IS_OVERFLOW_CONTAINER) &&
+        aReflowStatus.IsComplete()) {
+      aReflowStatus.SetOverflowIncomplete();
     }
   }
 
  private:
-  
-
-
-  void BeginFinish(nsIFrame* aChild);
-  void EndFinish(nsIFrame* aChild);
-
-  void SetupOverflowContList();
-  void SetUpListWalker();
-  void StepForward();
-
-  
-
-
-
-  nsFrameList* mOverflowContList;
-  
-
-
-
-  nsIFrame* mPrevOverflowCont;
-  
-
-
-  nsIFrame* mSentry;
-  
-
-
-
-
-  nsContainerFrame* mParent;
-  
-
-  bool mSkipOverflowContainerChildren;
-  
-  bool mWalkOOFFrames;
+  nsContainerFrame* const mParent;
 };
 
 #endif 
