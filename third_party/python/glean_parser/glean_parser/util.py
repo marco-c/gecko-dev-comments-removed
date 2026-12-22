@@ -531,6 +531,15 @@ extra_metric_args = [
 
 
 
+extra_metric_args_types = {
+    "range_min": "u64",
+    "range_max": "u64",
+    "bucket_count": "u64",
+}
+
+
+
+
 
 
 
