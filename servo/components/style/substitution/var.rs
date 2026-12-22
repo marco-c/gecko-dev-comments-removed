@@ -65,7 +65,10 @@ impl VarFunction {
         let Some(u) = v.as_universal() else {
             
             
-            return Some(Substitution::from_value(v.to_variable_value(), v.attr_tainted));
+            return Some(Substitution::from_value(
+                v.to_variable_value(),
+                v.attr_tainted,
+            ));
         };
         if !u.has_references() {
             
@@ -77,8 +80,7 @@ impl VarFunction {
             return None;
         }
         context.seen.push(name.clone());
-        let result =
-            context.substitute_variable_value(u,  None);
+        let result = context.substitute_variable_value(u,  None);
         context.seen.pop();
         let mut substitution = result.ok()?;
         substitution.attr_tainted |= v.attr_tainted;
