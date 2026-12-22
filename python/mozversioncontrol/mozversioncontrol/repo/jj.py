@@ -610,11 +610,6 @@ class JujutsuRepository(Repository):
             
             self._snapshot("prepare_try_push")
 
-            
-            self._run(
-                "bookmark", "move", "--from", "heads(@- & bookmarks())", "--to", "@"
-            )
-
             def cleanup():
                 self._run("operation", "restore", opid)
 
