@@ -304,6 +304,19 @@ async function ensureSearchIconVisible() {
         UrlbarTestUtils.getSearchModeSwitcherIcon(window) !=
         UrlbarShared.ICON.SEARCH_GLASS
     );
+    
+    
+    
+    let switcher = gURLBar.querySelector(".searchmode-switcher");
+    await switcher.updateComplete;
+    let img = switcher.shadowRoot.querySelector("img");
+    if (!img.complete) {
+      await BrowserTestUtils.waitForEvent(img, "load");
+    }
+    await img.decode();
+    while (window.windowUtils.isMozAfterPaintPending) {
+      await BrowserTestUtils.waitForEvent(window, "MozAfterPaint");
+    }
   }
 }
 
