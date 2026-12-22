@@ -287,7 +287,7 @@ add_task(async function test_TabGroupKeyboardMovement() {
 
 add_task(async function test_TabGroupPreviewKeyboardMovement() {
   await SpecialPowers.pushPrefEnv({
-    set: [["browser.tooltip.delay_ms", 0]],
+    set: [["ui.tooltip.delay_ms", 0]],
   });
   const previewElement = document.getElementById("tabgroup-preview-panel");
 
@@ -353,16 +353,59 @@ add_task(async function test_TabGroupPreviewKeyboardMovement() {
   );
 
   
-  let groupedTabSelected = BrowserTestUtils.waitForEvent(window, "TabSelect");
-  await EventUtils.synthesizeKey("KEY_ArrowDown");
-  await EventUtils.synthesizeKey(" ");
-  await groupedTabSelected;
-
-  is(gBrowser.selectedTab, groupedTab, "Grouped tab is now the active tab");
+  groupPreviewHidden = BrowserTestUtils.waitForPopupEvent(
+    previewElement,
+    "hidden"
+  );
+  await synthesizeKeyForKeyboardMovement(ungroupedTab, "KEY_ArrowRight");
+  await groupPreviewHidden;
   is(
     gBrowser.tabContainer.ariaFocusedItem,
-    group.labelElement,
-    "Group label remains keyboard focused"
+    ungroupedTab,
+    "Arrow key moves keyboard focus along the tab strip past the open preview"
+  );
+  is(
+    document.activeElement,
+    ungroupedTab,
+    "Focus stays in the tab strip instead of moving into the preview"
+  );
+
+  
+  groupPreviewOpened = BrowserTestUtils.waitForPopupEvent(
+    previewElement,
+    "shown"
+  );
+  await synthesizeKeyToChangeKeyboardFocus(group.labelElement, "KEY_ArrowLeft");
+  await groupPreviewOpened;
+  groupPreviewHidden = BrowserTestUtils.waitForPopupEvent(
+    previewElement,
+    "hidden"
+  );
+  await synthesizeKeyToChangeKeyboardFocus(ungroupedTab, "KEY_ArrowRight");
+  await groupPreviewHidden;
+  is(
+    gBrowser.tabContainer.ariaFocusedItem,
+    ungroupedTab,
+    "Cmd/Ctrl + arrow moves keyboard focus off the label and closes the preview"
+  );
+
+  
+  groupPreviewOpened = BrowserTestUtils.waitForPopupEvent(
+    previewElement,
+    "shown"
+  );
+  await synthesizeKeyForKeyboardMovement(group.labelElement, "KEY_ArrowLeft");
+  await groupPreviewOpened;
+  groupPreviewHidden = BrowserTestUtils.waitForPopupEvent(
+    previewElement,
+    "hidden"
+  );
+  EventUtils.synthesizeKey("KEY_Tab");
+  await groupPreviewHidden;
+  isnot(
+    document.activeElement,
+    ungroupedTab,
+    "Tabbing out of the tab strip doesn't leave focus on the selected tab"
   );
 
   await TabGroupTestUtils.removeTabGroup(group);
