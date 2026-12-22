@@ -164,6 +164,41 @@ export class MarionetteCommandsChild extends JSWindowActorChild {
     );
   }
 
+  /**
+   * Wait until this top-level document's current layout has been painted and
+   * composited, so that a compositor readback doesn't capture a stale frame.
+   * Modeled on MarionetteReftestChild's paintComplete.
+   */
+  async #waitForPaintedViewport() {
+    const win = this.contentWindow;
+    const windowUtils = win.windowUtils;
+
+    // Paint the current layout and wait for the compositor to process it.
+    windowUtils.updateLayerTree();
+
+    // Then wait for that paint to be composited.
+    if (windowUtils.isMozAfterPaintPending) {
+      const transactionId = windowUtils.lastTransactionId;
+      await new Promise(resolve => {
+        const listener = event => {
+          if (
+            event.transactionId >= transactionId ||
+            !windowUtils.isMozAfterPaintPending
+          ) {
+            win.windowRoot.removeEventListener("MozAfterPaint", listener);
+            resolve();
+          }
+        };
+        win.windowRoot.addEventListener("MozAfterPaint", listener);
+      });
+    }
+
+    // Resolve at the start of the next frame in case of leftover paints.
+    await new Promise(resolve =>
+      win.requestAnimationFrame(() => win.requestAnimationFrame(resolve))
+    );
+  }
+
   // eslint-disable-next-line complexity
   async receiveMessage(msg) {
     if (!this.contentWindow) {
@@ -195,6 +230,9 @@ export class MarionetteCommandsChild extends JSWindowActorChild {
           break;
         case "MarionetteCommandsParent:_getInViewCentrePoint":
           result = this.#getInViewCentrePoint(data);
+          break;
+        case "MarionetteCommandsParent:_waitForPaintedViewport":
+          await this.#waitForPaintedViewport();
           break;
         case "MarionetteCommandsParent:_finalizeAction":
           await this.#finalizeAction();
@@ -257,8 +295,8 @@ export class MarionetteCommandsChild extends JSWindowActorChild {
         case "MarionetteCommandsParent:getPageSource":
           result = await this.getPageSource();
           break;
-        case "MarionetteCommandsParent:getScreenshotRect":
-          result = await this.getScreenshotRect(data);
+        case "MarionetteCommandsParent:_getScreenshotParameters":
+          result = await this._getScreenshotParameters(data);
           break;
         case "MarionetteCommandsParent:getShadowRoot":
           result = await this.getShadowRoot(data);
@@ -522,7 +560,8 @@ export class MarionetteCommandsChild extends JSWindowActorChild {
   }
 
   /**
-   * Returns the rect of the element to screenshot.
+   * Returns the rect of the element to screenshot, and the device pixel ratio
+   * of the window it belongs to.
    *
    * Because the screen capture takes place in the parent process the dimensions
    * for the screenshot have to be determined in the appropriate child process.
@@ -539,10 +578,11 @@ export class MarionetteCommandsChild extends JSWindowActorChild {
    *     When <var>elem</var> is given, scroll it into view.
    *     Defaults to true.
    *
-   * @returns {DOMRect}
-   *     The area to take a snapshot from.
+   * @returns {object}
+   *     The area to take a snapshot from as `x`, `y`, `width` and `height`,
+   *     and the `devicePixelRatio` of the window.
    */
-  async getScreenshotRect(options = {}) {
+  async _getScreenshotParameters(options = {}) {
     const { elem, full = true, scroll = true } = options;
     const win = elem
       ? this.document.defaultView
@@ -600,7 +640,13 @@ export class MarionetteCommandsChild extends JSWindowActorChild {
       );
     }
 
-    return rect;
+    return {
+      x: rect.x,
+      y: rect.y,
+      width: rect.width,
+      height: rect.height,
+      devicePixelRatio: win.devicePixelRatio,
+    };
   }
 
   /**
