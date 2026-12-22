@@ -68,9 +68,6 @@ struct PK11SlotInfoStr {
     PRTime authTime;     
     int minPassword;     
     int maxPassword;     
-    PRUint16 series;     
-
-
     PRUint16 flagSeries; 
 
     PRBool flagState;    
@@ -103,6 +100,9 @@ struct PK11SlotInfoStr {
     NSSToken *nssToken;
     PRIntervalTime lastLoginCheck;
     CK_TOKEN_INFO tokenInfo;
+    PRUint16 series; 
+
+
 
     
     char mechanismBits[256];

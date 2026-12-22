@@ -431,29 +431,29 @@ nssTrustDomain_UpdateCachedTokenCerts(
 
 
 
-NSS_EXTERN NSSCertificate **
+NSS_EXTERN void
 nssTrustDomain_GetCertsForNicknameFromCache(
     NSSTrustDomain *td,
     const NSSUTF8 *nickname,
-    nssList *certListOpt);
+    nssList *certList);
 
 
 
 
-NSS_EXTERN NSSCertificate **
+NSS_EXTERN void
 nssTrustDomain_GetCertsForEmailAddressFromCache(
     NSSTrustDomain *td,
     NSSASCII7 *email,
-    nssList *certListOpt);
+    nssList *certList);
 
 
 
 
-NSS_EXTERN NSSCertificate **
+NSS_EXTERN void
 nssTrustDomain_GetCertsForSubjectFromCache(
     NSSTrustDomain *td,
     NSSDER *subject,
-    nssList *certListOpt);
+    nssList *certList);
 
 
 
@@ -479,7 +479,7 @@ nssTrustDomain_DumpCacheInfo(
     void (*cert_dump_iter)(const void *, void *, void *),
     void *arg);
 
-NSS_EXTERN void
+NSS_EXTERN PRStatus
 nssCertificateList_AddReferences(
     nssList *certList);
 

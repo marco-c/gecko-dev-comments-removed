@@ -132,22 +132,10 @@ nssList_Destroy(nssList *list)
 }
 
 NSS_IMPLEMENT void
-nssList_SetCompareFunction(nssList *list, nssListCompareFunc compareFunc)
-{
-    list->compareFunc = compareFunc;
-}
-
-NSS_IMPLEMENT void
 nssList_SetSortFunction(nssList *list, nssListSortFunc sortFunc)
 {
     
     list->sortFunc = sortFunc;
-}
-
-NSS_IMPLEMENT nssListCompareFunc
-nssList_GetCompareFunction(nssList *list)
-{
-    return list->compareFunc;
 }
 
 NSS_IMPLEMENT void
@@ -221,9 +209,9 @@ NSS_IMPLEMENT PRStatus
 nssList_Add(nssList *list, void *data)
 {
     NSSLIST_LOCK_IF(list);
-    (void)nsslist_add_element(list, data);
+    PRStatus nssrv = nsslist_add_element(list, data);
     NSSLIST_UNLOCK_IF(list);
-    return PR_SUCCESS;
+    return nssrv;
 }
 
 NSS_IMPLEMENT PRStatus
@@ -261,16 +249,6 @@ nssList_Remove(nssList *list, void *data)
     }
     NSSLIST_UNLOCK_IF(list);
     return PR_SUCCESS;
-}
-
-NSS_IMPLEMENT void *
-nssList_Get(nssList *list, void *data)
-{
-    nssListElement *node;
-    NSSLIST_LOCK_IF(list);
-    node = nsslist_get_matching_element(list, data);
-    NSSLIST_UNLOCK_IF(list);
-    return (node) ? node->data : NULL;
 }
 
 NSS_IMPLEMENT PRUint32
@@ -316,7 +294,11 @@ nssList_Clone(nssList *list)
     if (list->count > 0) {
         node = list->head;
         while (PR_TRUE) {
-            nssList_Add(rvList, node->data);
+            if (nssList_Add(rvList, node->data) != PR_SUCCESS) {
+                NSSLIST_UNLOCK_IF(list);
+                nssList_Destroy(rvList);
+                return NULL;
+            }
             node = (nssListElement *)PR_NEXT_LINK(&node->link);
             if (node == list->head) {
                 break;
