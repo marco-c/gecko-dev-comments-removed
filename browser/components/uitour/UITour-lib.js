@@ -420,6 +420,11 @@ if (typeof Mozilla == "undefined") {
 
 
 
+
+
+
+
+
   Mozilla.UITour.showPanel = function (panelId, options = {}) {
     _sendEvent("showPanel", {
       panelId,
@@ -627,6 +632,8 @@ if (typeof Mozilla == "undefined") {
 
 
   
+
+
 
 
 
