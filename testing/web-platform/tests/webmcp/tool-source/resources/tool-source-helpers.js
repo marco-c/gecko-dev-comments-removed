@@ -59,3 +59,40 @@ async function openPopup(t, url) {
   await ready;
   return popup;
 }
+
+let nextCommandId = 0;
+
+
+
+function sendCommand(win, command) {
+  const id = nextCommandId++;
+  return new Promise((resolve, reject) => {
+    const listener = e => {
+      if (e.data?.id !== id) {
+        return;
+      }
+      window.removeEventListener('message', listener);
+      if (e.data.error) {
+        reject(new Error(e.data.error));
+      } else {
+        resolve(e.data.result);
+      }
+    };
+    window.addEventListener('message', listener);
+    win.postMessage({...command, id}, '*');
+  });
+}
+
+
+
+function nextToolEvent(win, type) {
+  return new Promise(resolve => {
+    window.addEventListener('message', function listener(e) {
+      if (e.source === win && e.data?.action === 'toolEvent' &&
+          e.data.type === type) {
+        window.removeEventListener('message', listener);
+        resolve(e.data);
+      }
+    });
+  });
+}
