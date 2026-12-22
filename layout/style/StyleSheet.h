@@ -415,6 +415,10 @@ class StyleSheet final : public nsICSSLoaderObserver, public nsWrapperCache {
 
   
   
+  void RuleWillBeRemoved(css::Rule&);
+
+  
+  
   
   
   void RuleChanged(css::Rule*, const StyleRuleChange&);
@@ -422,7 +426,6 @@ class StyleSheet final : public nsICSSLoaderObserver, public nsWrapperCache {
   void AddStyleSet(ServoStyleSet* aStyleSet);
   void DropStyleSet(ServoStyleSet* aStyleSet);
 
-  nsresult DeleteRuleFromGroup(css::GroupRule* aGroup, uint32_t aIndex);
   nsresult InsertRuleIntoGroup(const nsACString& aRule, css::GroupRule* aGroup,
                                uint32_t aIndex);
 
@@ -529,9 +532,6 @@ class StyleSheet final : public nsICSSLoaderObserver, public nsWrapperCache {
 
   
   void RuleAdded(css::Rule&);
-
-  
-  void RuleRemoved(css::Rule&);
 
   
   

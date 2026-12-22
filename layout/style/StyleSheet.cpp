@@ -738,41 +738,15 @@ void StyleSheet::ReplaceSync(const nsACString& aText, ErrorResult& aRv) {
   RuleChanged(nullptr, StyleRuleChangeKind::Generic);
 }
 
-nsresult StyleSheet::DeleteRuleFromGroup(css::GroupRule* aGroup,
-                                         uint32_t aIndex) {
-  NS_ENSURE_ARG_POINTER(aGroup);
-  NS_ASSERTION(IsComplete(), "No deleting from an incomplete sheet!");
-  RefPtr<css::Rule> rule = aGroup->GetStyleRuleAt(aIndex);
-  NS_ENSURE_TRUE(rule, NS_ERROR_ILLEGAL_VALUE);
-
-  
-  if (this != rule->GetStyleSheet()) {
-    return NS_ERROR_INVALID_ARG;
-  }
-
-  if (IsReadOnly()) {
-    return NS_OK;
-  }
-
-  WillDirty();
-
-  nsresult result = aGroup->DeleteStyleRuleAt(aIndex);
-  NS_ENSURE_SUCCESS(result, result);
-
-  rule->DropReferences();
-
-  RuleRemoved(*rule);
-  return NS_OK;
-}
-
 void StyleSheet::RuleAdded(css::Rule& aRule) {
   SetModifiedRules();
   NOTIFY(RuleAdded, (*this, aRule));
 }
 
-void StyleSheet::RuleRemoved(css::Rule& aRule) {
+void StyleSheet::RuleWillBeRemoved(css::Rule& aRule) {
+  MOZ_ASSERT(aRule.GetStyleSheet() == this);
   SetModifiedRules();
-  NOTIFY(RuleRemoved, (*this, aRule));
+  NOTIFY(RuleWillBeRemoved, (*this, aRule));
 }
 
 void StyleSheet::RuleChanged(css::Rule* aRule, const StyleRuleChange& aChange) {
@@ -1378,7 +1352,7 @@ void StyleSheet::ReparseSheet(const nsACString& aInput, ErrorResult& aRv) {
     for (uint32_t i = 0; i < ruleCount; ++i) {
       css::Rule* rule = ruleList->GetRule(i);
       MOZ_ASSERT(rule);
-      RuleRemoved(*rule);
+      RuleWillBeRemoved(*rule);
     }
 
     
@@ -1488,14 +1462,7 @@ void StyleSheet::DeleteRuleInternal(uint32_t aIndex, ErrorResult& aRv) {
     return;
   }
 
-  
-  
-  
-  RefPtr<css::Rule> rule = mRuleList->GetRule(aIndex);
   aRv = mRuleList->DeleteRule(aIndex);
-  if (!aRv.Failed()) {
-    RuleRemoved(*rule);
-  }
 }
 
 nsresult StyleSheet::InsertRuleIntoGroupInternal(const nsACString& aRule,

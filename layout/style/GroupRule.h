@@ -57,14 +57,6 @@ class GroupRule : public Rule {
   }
 
   
-
-
-
-  nsresult DeleteStyleRuleAt(uint32_t aIndex) {
-    return CssRules()->DeleteRule(aIndex);
-  }
-
-  
   size_t SizeOfExcludingThis(MallocSizeOf) const;
   size_t SizeOfIncludingThis(MallocSizeOf) const override = 0;
 

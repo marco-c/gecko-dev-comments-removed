@@ -44,7 +44,7 @@ class ServoCSSRuleList final : public dom::CSSRuleList {
 
   css::Rule* GetRule(uint32_t aIndex);
   nsresult InsertRule(const nsACString& aRule, uint32_t aIndex);
-  nsresult DeleteRule(uint32_t aIndex);
+  [[nodiscard]] nsresult DeleteRule(uint32_t aIndex);
 
   
   

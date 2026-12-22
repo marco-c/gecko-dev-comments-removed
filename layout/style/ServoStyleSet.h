@@ -137,7 +137,7 @@ class ServoStyleSet {
   
   
   void RuleAdded(StyleSheet&, css::Rule&);
-  void RuleRemoved(StyleSheet&, css::Rule&);
+  void RuleWillBeRemoved(StyleSheet&, css::Rule&);
   void RuleChanged(StyleSheet&, css::Rule*, const StyleRuleChange&);
   void SheetCloned(StyleSheet&);
   void ImportRuleLoaded(StyleSheet&);
@@ -688,11 +688,6 @@ class ServoStyleSet {
   void UpdateStylist();
 
   void RunPostTraversalTasks();
-
-  void PrependSheetOfType(Origin, StyleSheet*);
-  void AppendSheetOfType(Origin, StyleSheet*);
-  void InsertSheetOfType(Origin, StyleSheet*, StyleSheet* aBeforeSheet);
-  void RemoveSheetOfType(Origin, StyleSheet*);
 
   const nsPresContext* GetPresContext() const {
     return const_cast<ServoStyleSet*>(this)->GetPresContext();
