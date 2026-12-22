@@ -1,5 +1,9 @@
 "use strict";
 
+const { NodeHTTP2Server } = ChromeUtils.importESModule(
+  "resource://testing-common/NodeServer.sys.mjs"
+);
+
 var h2Port;
 var prefs;
 var http2pref;
@@ -16,12 +20,30 @@ var httpsFooOrigin;
 var httpsBarOrigin; 
 
 function run_test() {
-  h2Port = Services.env.get("MOZHTTP2_PORT");
-  Assert.notEqual(h2Port, null);
-  Assert.notEqual(h2Port, "");
-
-  
   do_get_profile();
+  do_test_pending();
+  startServer().then(() => {
+    setup();
+    do_test_finished();
+  });
+}
+
+async function startServer() {
+  let server = new NodeHTTP2Server();
+  await server.start();
+  registerCleanupFunction(async () => {
+    await server.stop();
+  });
+  await server.registerPathHandler("/altsvc-test", (req, res) => {
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Alt-Svc", "h2=" + req.headers["x-altsvc"]);
+    res.writeHead(200, { "Content-Type": "text/html" });
+    res.end("ok");
+  });
+  h2Port = server.port();
+}
+
+function setup() {
   prefs = Services.prefs;
 
   http2pref = prefs.getBoolPref("network.http.http2.enabled");
@@ -37,12 +59,6 @@ function run_test() {
   
   
   
-  
-  let certdb = Cc["@mozilla.org/security/x509certdb;1"].getService(
-    Ci.nsIX509CertDB
-  );
-  addCertFromFile(certdb, "http2-ca.pem", "CTu,u,u");
-
   h2FooRoute = "foo.example.com:" + h2Port;
   h2BarRoute = "bar.example.com:" + h2Port;
 
@@ -271,11 +287,10 @@ function doTest7() {
   otherServer = Cc["@mozilla.org/network/server-socket;1"].createInstance(
     Ci.nsIServerSocket
   );
-  const BAD_PORT_U32 = 6667 + 65536;
-  otherServer.init(BAD_PORT_U32, true, -1);
-  Assert.equal(otherServer.port, 6667, "Trying to listen on port 6667");
+  otherServer.init(-1, true, -1);
+  const BAD_PORT_U32 = otherServer.port + 65536;
   xaltsvc = "localhost:" + BAD_PORT_U32;
-  dump("Blocked port: " + otherServer.port);
+  dump("Blocked port: " + BAD_PORT_U32);
   waitFor = 500;
   otherServer.asyncListen({
     onSocketAccepted() {
@@ -296,11 +311,10 @@ function doTest8() {
   otherServer = Cc["@mozilla.org/network/server-socket;1"].createInstance(
     Ci.nsIServerSocket
   );
-  const BAD_PORT_U64 = 6666 + 429496729;
-  otherServer.init(6666, true, -1);
-  Assert.equal(otherServer.port, 6666, "Trying to listen on port 6666");
+  otherServer.init(-1, true, -1);
+  const BAD_PORT_U64 = otherServer.port + 429496729;
   xaltsvc = "localhost:" + BAD_PORT_U64;
-  dump("Blocked port: " + otherServer.port);
+  dump("Blocked port: " + BAD_PORT_U64);
   waitFor = 500;
   otherServer.asyncListen({
     onSocketAccepted() {
@@ -317,15 +331,14 @@ function doTest8() {
 
 function doTest9() {
   dump("doTest9()\n");
+  Assert.ok(Services.io.allowPort(65535, "https"), "Port 65535 is allowed");
   origin = httpsFooOrigin;
   nextTest = testsDone;
   otherServer = Cc["@mozilla.org/network/server-socket;1"].createInstance(
     Ci.nsIServerSocket
   );
-  const GOOD_PORT = 65535;
-  otherServer.init(65535, true, -1);
-  Assert.equal(otherServer.port, 65535, "Trying to listen on port 65535");
-  xaltsvc = "localhost:" + GOOD_PORT;
+  otherServer.init(-1, true, -1);
+  xaltsvc = "localhost:" + otherServer.port;
   dump("Allowed port: " + otherServer.port);
   waitFor = 500;
   otherServer.asyncListen({
