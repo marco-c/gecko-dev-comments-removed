@@ -29,7 +29,6 @@
 #include "nsIObserverService.h"
 #include "nsITimer.h"
 #include "nsIWritablePropertyBag.h"
-#include "nsPlacesMacros.h"
 #include "nsServiceManagerUtils.h"
 #include "nsThreadUtils.h"
 #include "nsVariant.h"
@@ -417,11 +416,15 @@ NS_IMETHODIMP ConcurrentConnection::HandleCompletion(uint16_t aReason) {
 void ConcurrentConnection::CloseConnection() {
   AssertIsOnMainThread();
   nsCOMPtr<mozIStorageAsyncConnection> conn;
+  UniquePtr<StatementCache> helperThreadStatements;
   {
     MutexAutoLock lock(mConnectionReadyMutex.Lock());
     mConnectionReadyMutex.NoteExclusiveAccess();
     mIsConnectionReady = false;
     conn = mConn.forget();
+    if (conn) {
+      helperThreadStatements = std::move(mHelperThreadStatements);
+    }
   }
   
   
@@ -432,13 +435,16 @@ void ConcurrentConnection::CloseConnection() {
   if (mAsyncStatements) {
     mAsyncStatements->FinalizeStatements();
   }
-  if (mHelperThreadStatements && conn) {
-    RefPtr<FinalizeStatementCacheProxy<mozIStorageStatement>> event =
-        new FinalizeStatementCacheProxy<mozIStorageStatement>(
-            *mHelperThreadStatements, NS_ISUPPORTS_CAST(nsIObserver*, this));
+  if (helperThreadStatements) {
     nsCOMPtr<nsIEventTarget> target = do_GetInterface(conn);
     if (target) {
-      MOZ_ALWAYS_SUCCEEDS(target->Dispatch(event, NS_DISPATCH_NORMAL));
+      MOZ_ALWAYS_SUCCEEDS(target->Dispatch(
+          NS_NewRunnableFunction(
+              "places::ConcurrentConnection::FinalizeHelperThreadStatements",
+              [cache = std::move(helperThreadStatements)]() {
+                cache->FinalizeStatements();
+              }),
+          NS_DISPATCH_NORMAL));
     }
   }
 
@@ -459,10 +465,13 @@ void ConcurrentConnection::CloseConnectionComplete(nsresult rv) {
     Shutdown();
     return;
   }
-  
-  
-  
-  if (mPlacesIsInitialized && mRetryOpening) {
+  if (mOpenAfterClose) {
+    mOpenAfterClose = false;
+    TryToOpenConnection();
+  } else if (mPlacesIsInitialized && mRetryOpening) {
+    
+    
+    
     mRetryOpening = false;
     TryToOpenConnection();
   }
@@ -664,6 +673,11 @@ void ConcurrentConnection::TryToOpenConnection() {
   
   if (mIsShuttingDown || mIsOpening || mConn ||
       AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownConfirmed)) {
+    return;
+  }
+  
+  if (mIsClosing) {
+    mOpenAfterClose = true;
     return;
   }
 

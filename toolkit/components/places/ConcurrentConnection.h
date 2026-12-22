@@ -181,6 +181,8 @@ class ConcurrentConnection final : public nsIObserver,
   bool mIsClosing = false;
   bool mPlacesIsInitialized = false;
   bool mRetryOpening = true;
+  
+  bool mOpenAfterClose = false;
   bool mIsShuttingDown = false;
 
   
