@@ -1,8 +1,6 @@
 
 
 
-
-
 "use strict";
 
 
@@ -226,7 +224,7 @@ onmessage = event => {
       self.postMessage({
         msg: "failure",
         msgId,
-        error: {},
+        error,
       });
     });
 };
