@@ -78,6 +78,8 @@ namespace v8 {
 namespace internal {
 namespace regexp {
 
+enum class GlobalCacheMode { Enabled, Disabled };
+
 struct FrameData {
   
   
@@ -91,9 +93,8 @@ struct FrameData {
   void* backtrackStackBase;
   size_t initialBacktrackStackPointer;
 
-  
-  int32_t* matches;    
-  int32_t numMatches;  
+  int32_t* matches;
+  int32_t pairsPerMatch;
 
   
   
@@ -102,12 +103,17 @@ struct FrameData {
   
   
   JSString* inputString;
+
+  
+  int32_t successfulMatches;
+  int32_t matchesRemaining;
 };
 
 class SMRegExpMacroAssembler final : public NativeRegExpMacroAssembler {
  public:
   SMRegExpMacroAssembler(JSContext* cx, js::jit::StackMacroAssembler& masm,
-                         Zone* zone, Mode mode, uint32_t num_capture_registers);
+                         Zone* zone, Mode mode, uint32_t num_capture_registers,
+                         GlobalCacheMode global_cache_mode);
   virtual ~SMRegExpMacroAssembler() = default;
 
   virtual int stack_limit_slack_slot_count();
@@ -244,6 +250,7 @@ class SMRegExpMacroAssembler final : public NativeRegExpMacroAssembler {
 
   void CheckBacktrackStackLimit();
 
+  void ResetBacktrackStackPointer();
   void StoreBacktrackStackToMemory();
   void LoadBacktrackStackFromMemory(js::jit::Address backtrackStackBaseAddr);
   void LoadBacktrackStackRegsFromMemory();
@@ -284,9 +291,9 @@ class SMRegExpMacroAssembler final : public NativeRegExpMacroAssembler {
     return js::jit::Address(masm_.getStackPointer(),
                             offsetof(FrameData, matches));
   }
-  js::jit::Address numMatches() {
+  js::jit::Address pairsPerMatch() {
     return js::jit::Address(masm_.getStackPointer(),
-                            offsetof(FrameData, numMatches));
+                            offsetof(FrameData, pairsPerMatch));
   }
   js::jit::Address canResume() {
     return js::jit::Address(masm_.getStackPointer(),
@@ -295,6 +302,14 @@ class SMRegExpMacroAssembler final : public NativeRegExpMacroAssembler {
   js::jit::Address inputString() {
     return js::jit::Address(masm_.getStackPointer(),
                             offsetof(FrameData, inputString));
+  }
+  js::jit::Address successfulMatches() {
+    return js::jit::Address(masm_.getStackPointer(),
+                            offsetof(FrameData, successfulMatches));
+  }
+  js::jit::Address matchesRemaining() {
+    return js::jit::Address(masm_.getStackPointer(),
+                            offsetof(FrameData, matchesRemaining));
   }
 
   
@@ -354,8 +369,10 @@ class SMRegExpMacroAssembler final : public NativeRegExpMacroAssembler {
   
   js::jit::NonAssertingLabel entry_label_;
   js::jit::NonAssertingLabel start_label_;
+  js::jit::NonAssertingLabel load_previous_character_label_;
   js::jit::NonAssertingLabel backtrack_label_;
   js::jit::NonAssertingLabel success_label_;
+  js::jit::NonAssertingLabel abnormal_exit_label_;
   js::jit::NonAssertingLabel exit_label_;
   js::jit::NonAssertingLabel stack_overflow_label_;
   js::jit::NonAssertingLabel exit_with_exception_label_;
@@ -411,6 +428,11 @@ class SMRegExpMacroAssembler final : public NativeRegExpMacroAssembler {
   int num_registers_;
   int num_capture_registers_;
   js::jit::LiveRegisterSet savedRegisters_;
+
+  
+  
+  
+  const GlobalCacheMode globalCacheMode_;
 
  public:
   using TableVector =
