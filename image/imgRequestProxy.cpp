@@ -818,6 +818,14 @@ nsresult imgRequestProxy::PerformClone(imgINotificationObserver* aObserver,
   NS_ADDREF(*aClone = clone);
 
   imgCacheValidator* validator = GetValidator();
+  
+  
+  
+  
+  if (validator && !mValidating && aLoadingDocument &&
+      aLoadingDocument->IsStaticDocument()) {
+    validator = nullptr;
+  }
   if (validator) {
     
     
