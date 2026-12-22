@@ -315,6 +315,7 @@ export class MiniWindow {
     if (this.#cropped) {
       extraOptions.setPropertyAsBool("cropped-mini-window", true);
     }
+    this.#setIsMiniWindow(this.#sourceTab, true);
 
     let options = {
       extraOptions,
@@ -329,6 +330,7 @@ export class MiniWindow {
         "move: Something went horribly wrong when opening \
           the mini window - replaceTabWithWindow returned null"
       );
+      this.#setIsMiniWindow(this.#sourceTab, false);
       this._state = MiniWindowState.CLOSED;
       return null;
     }
@@ -1037,11 +1039,14 @@ export class MiniWindow {
     this.uninit();
     // Focus wherever the tab actually landed (originWin, or the fallback
     // window if originWin already closed).
-    if (focus && adopted && targetWin && !targetWin.closed) {
-      targetWin.focus();
-      // The page might've navigated without a user gesture - make sure the
-      // user is aware where it went.
-      targetWin.getAttention();
+    if (adopted && targetWin && !targetWin.closed) {
+      if (focus) {
+        targetWin.focus();
+      } else if (method === "navigated_away") {
+        // The page navigated while the user was elsewhere, so we don't steal
+        // focus - but make sure they're aware where it went.
+        targetWin.getAttention();
+      }
     }
   }
 
@@ -1070,11 +1075,26 @@ export class MiniWindow {
     if (!tab || !target) {
       return { tab: null, win: null };
     }
+    this.#setIsMiniWindow(tab, false);
     let tabIndex = Math.min(this.#originTabIndex, target.gBrowser.tabs.length);
     return {
       tab: target.gBrowser.adoptTab(tab, { tabIndex, selectTab }),
       win: target,
     };
+  }
+
+  /**
+   * Flag the tab's browsing context so that web content can't move or resize
+   * the always-on-top window it is shown in.
+   *
+   * @param {MozTabbrowserTab} tab
+   * @param {boolean} value
+   */
+  #setIsMiniWindow(tab, value) {
+    let bc = tab.linkedBrowser?.browsingContext;
+    if (bc) {
+      bc.isMiniWindow = value;
+    }
   }
 
   /**

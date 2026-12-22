@@ -2,6 +2,10 @@
 
 
 
+const { sinon } = ChromeUtils.importESModule(
+  "resource://testing-common/Sinon.sys.mjs"
+);
+
 const EXAMPLE_URL = "https://example.com/";
 
 add_task(async function test_origin_window_close_tears_down_popup() {
@@ -26,9 +30,15 @@ add_task(async function test_origin_window_close_tears_down_popup() {
   
   
   
-  let popupClosed = BrowserTestUtils.domWindowClosed(miniWin);
-  await BrowserTestUtils.closeWindow(originWin);
-  await popupClosed;
+  let getAttention = sinon.stub(window, "getAttention");
+  try {
+    let popupClosed = BrowserTestUtils.domWindowClosed(miniWin);
+    await BrowserTestUtils.closeWindow(originWin);
+    await popupClosed;
+  } finally {
+    getAttention.restore();
+  }
 
+  Assert.ok(getAttention.notCalled, "no attention request on origin close");
   assertNoMiniWindowsOpen();
 });
