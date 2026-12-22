@@ -44,6 +44,9 @@ useFilePrefs([
   
   [AUTO_SUGGEST_PREF, false],
   ["browser.smartwindow.actionsToolbar.actionCount", 3],
+  
+  ["browser.smartwindow.actionsToolbar.experimental", true],
+  ["browser.smartwindow.actionsToolbar.experimentalMenu", true],
   [CONSENT_PREF, 1],
   
   customPrompt("Suggest for {url}"),
@@ -174,10 +177,11 @@ async function askForSuggestions({ win, engine }) {
 
 
 
+
 function suggestionButtons(win) {
   return [
     ...win.document.querySelectorAll(
-      `#${TOOLBAR_ID} moz-button:not([data-l10n-id])`
+      `#${TOOLBAR_ID} moz-button:is(:not([data-l10n-id]), [data-l10n-id^="smart-actions-model-"])`
     ),
   ];
 }
