@@ -28,6 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.mozilla.fenix.Config
 import org.mozilla.fenix.ext.components
+import org.mozilla.fenix.helpers.AppAndSystemHelper.isExternalAppBrowserActivityInCurrentTask
 import org.mozilla.fenix.helpers.DataGenerationHelper.getStringResource
 import org.mozilla.fenix.helpers.HomeActivityIntentTestRule
 import org.mozilla.fenix.helpers.TestAssetHelper.waitingTime
@@ -92,15 +93,18 @@ class BrowserPage(composeRule: AndroidComposeTestRule<HomeActivityIntentTestRule
         // Opening a new tab lands on the homepage with the search bar in edit mode (keyboard up). A single blind
         // PressBack races that transition: fired before edit mode is up it reaches the activity's back handler and
         // finishes HomeActivity (exits the app), after which the HomePage readiness check can never resolve and times
-        // out with "No compose hierarchies found". Press back only while the edit-mode box is actually present and stop
-        // the instant it is gone — mirroring legacy BrowserRobot.goToHomescreen, which waited for the homepage before
-        // pressing back. Use UIAutomator selector to avoid Compose sync hanging when GeckoView is active.
+        // out with "No compose hierarchies found". Wait for edit mode to actually appear, then press back only while
+        // the edit-mode box is present and stop the instant it is gone — without the wait, PressBackUntilGone probes
+        // before the transition settles, sees edit mode absent, presses zero times and reaches Home with edit mode
+        // about to pop up. Mirrors legacy BrowserRobot.goToHomescreen, which waited for the homepage before pressing
+        // back. Use UIAutomator selector to avoid Compose sync hanging when GeckoView is active.
         builder.register(
             from = pageName,
             to = "HomePage",
             steps =
                 listOf(
                     NavigationStep.Click(ToolbarSelectors.NEW_TAB_BUTTON),
+                    NavigationStep.WaitUntilPresent(SearchBarSelectors.TOOLBAR_IN_EDIT_MODE),
                     NavigationStep.PressBackUntilGone(SearchBarSelectors.TOOLBAR_IN_EDIT_MODE),
                 ),
         )
@@ -687,6 +691,20 @@ class BrowserPage(composeRule: AndroidComposeTestRule<HomeActivityIntentTestRule
     fun openMainMenu(): BrowserPage {
         mozClick(BrowserPageSelectors.MAIN_MENU_BUTTON)
 
+        return this
+    }
+
+    /**
+     * Assert the PWA opened in its own task as a standalone app: the current task's top activity is
+     * ExternalAppBrowserActivity (mirrors legacy PwaRobot.verifyPwaActivityInCurrentTask). The app-like window chrome
+     * (title, icon, custom color) cannot be read via UIAutomator, so the standalone-task check is the verifiable part
+     * of "opened as an installed app".
+     */
+    fun verifyPwaOpenedInStandaloneTask(): BrowserPage {
+        assertTrue(
+            "The PWA did not open in its own task as a standalone app",
+            isExternalAppBrowserActivityInCurrentTask(),
+        )
         return this
     }
 
