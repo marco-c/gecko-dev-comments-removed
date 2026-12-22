@@ -10362,11 +10362,35 @@ nscoord nsGridContainerFrame::ComputeIntrinsicISize(
           ? aInput.mPercentageBasisForChildren->BSize(gridRI.mWM)
           : NS_UNCONSTRAINEDSIZE;
 
-  if (IsRowSubgrid() && contentBoxBSize == NS_UNCONSTRAINEDSIZE) {
+  const bool needToComputeRowSizes = [&] {
+    if (IsRowSubgrid() && contentBoxBSize == NS_UNCONSTRAINEDSIZE) {
+      
+      
+      
+      
+      return false;
+    }
+    if (HasAnyStateBits(NS_FRAME_DESCENDANT_INTRINSIC_ISIZE_DEPENDS_ON_BSIZE)) {
+      
+      return true;
+    }
     
     
+    for (const GridItemInfo& item : gridRI.mGridItems) {
+      if (item.IsSubgrid()) {
+        return true;
+      }
+      auto* f = item.mFrame;
+      if (f->GetWritingMode().IsOrthogonalTo(gridRI.mWM) ||
+          f->GetAspectRatio()) {
+        return true;
+      }
+    }
     
-    
+    return false;
+  }();
+
+  if (!needToComputeRowSizes) {
     return gridRI.mCols.TotalTrackSizeWithoutAlignment(this);
   }
 
