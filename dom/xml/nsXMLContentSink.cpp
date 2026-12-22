@@ -1040,8 +1040,7 @@ nsresult nsXMLContentSink::HandleStartElement(
 
   
   
-  if (nsIContent::RequiresDoneCreatingElement(nodeInfo->NamespaceID(),
-                                              nodeInfo->NameAtom())) {
+  if (nsIContent::RequiresDoneCreatingElement(nodeInfo)) {
     content->DoneCreatingElement();
   }
 

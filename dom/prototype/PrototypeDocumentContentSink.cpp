@@ -537,9 +537,7 @@ nsresult PrototypeDocumentContentSink::ResumeWalkInternal() {
             return error.StealNSResult();
           }
 
-          if (nsIContent::RequiresDoneCreatingElement(
-                  protoele->mNodeInfo->NamespaceID(),
-                  protoele->mNodeInfo->NameAtom())) {
+          if (nsIContent::RequiresDoneCreatingElement(protoele->mNodeInfo)) {
             child->DoneCreatingElement();
           }
 
@@ -1116,8 +1114,12 @@ nsresult PrototypeDocumentContentSink::CreateElementFromPrototype(
 
   
   if (result->HasAttr(nsGkAtoms::datal10nid)) {
-    mDocument->mL10nProtoElements.InsertOrUpdate(result, RefPtr{aPrototype});
-    result->SetElementCreatedFromPrototypeAndHasUnmodifiedL10n();
+    if (aPrototype->mTranslated) {
+      result->SetElementTranslatedFromPrototype();
+    } else {
+      mDocument->mUntranslatedL10nProtoElements.InsertOrUpdate(
+          result, RefPtr{aPrototype});
+    }
   }
   result.forget(aResult);
   return NS_OK;

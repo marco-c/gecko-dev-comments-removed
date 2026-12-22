@@ -472,6 +472,13 @@ class nsIContent : public nsINode {
   }
 
   
+  static inline bool RequiresDoneCreatingElement(
+      const mozilla::dom::NodeInfo* aInfo) {
+    return nsIContent::RequiresDoneCreatingElement(aInfo->NamespaceID(),
+                                                   aInfo->NameAtom());
+  }
+
+  
 
 
 
