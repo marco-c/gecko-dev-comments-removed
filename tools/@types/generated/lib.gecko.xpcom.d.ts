@@ -778,6 +778,8 @@ interface nsIAccessibleRole extends nsISupports {
   readonly ROLE_SECTION_FOOTER?: 141;
   
   readonly ROLE_SECTION_HEADER?: 142;
+  
+  readonly ROLE_LOG?: 143;
 }
 
 

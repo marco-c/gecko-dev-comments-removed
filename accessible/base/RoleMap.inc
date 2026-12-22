@@ -1884,3 +1884,16 @@ ROLE(SECTION_HEADER,
      UIA_GroupControlTypeId,
      eNameFromSubtreeIfReqRule)
 
+ROLE(LOG,
+     "log",
+     nsGkAtoms::log,
+     ATK_ROLE_LOG,
+     NSAccessibilityGroupRole,
+     @"AXApplicationLog",
+     ROLE_SYSTEM_GROUPING,
+     ROLE_SYSTEM_GROUPING,
+     java::SessionAccessibility::CLASSNAME_VIEW,
+     IsAccessibilityElementRule::IfChildlessWithNameAndFocusable,
+     UIA_GroupControlTypeId,
+     eNameFromSubtreeIfReqRule)
+

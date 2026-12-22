@@ -204,8 +204,8 @@ addAccessibleTask(
     testRole(getAcc("aria_list_mixed"), ROLE_LIST);
     testRole(getAcc("aria_listbox"), ROLE_LISTBOX);
     testRole(getAcc("aria_listbox_mixed"), ROLE_LISTBOX);
-    testRole(getAcc("aria_log"), ROLE_TEXT); 
-    testRole(getAcc("aria_log_mixed"), ROLE_TEXT); 
+    testRole(getAcc("aria_log"), ROLE_LOG);
+    testRole(getAcc("aria_log_mixed"), ROLE_LOG);
     testRole(getAcc("aria_mark"), ROLE_MARK);
     testRole(getAcc("aria_mark_mixed"), ROLE_MARK);
     testRole(getAcc("aria_marquee"), ROLE_ANIMATION);
@@ -392,8 +392,10 @@ addAccessibleTask(
     testRole(getAcc("testArticle_mixed"), ROLE_ARTICLE);
 
     
-    testRole(getAcc("log_table"), ROLE_TABLE);
-    testRole(getAcc("log_table_mixed"), ROLE_TABLE);
+    testRole(getAcc("log_table"), ROLE_LOG);
+    testRole(getAcc("log_table_mixed"), ROLE_LOG);
+
+    
     testRole(getAcc("timer_div"), ROLE_SECTION);
     testRole(getAcc("timer_div_mixed"), ROLE_SECTION);
 

@@ -450,10 +450,6 @@ static bool IsNonNativePopover(Accessible* aAccessible) {
   
   roleAtom = [self ARIARole];
 
-  if (roleAtom == nsGkAtoms::log) {
-    return @"AXApplicationLog";
-  }
-
   if (roleAtom == nsGkAtoms::timer) {
     return @"AXApplicationTimer";
   }
