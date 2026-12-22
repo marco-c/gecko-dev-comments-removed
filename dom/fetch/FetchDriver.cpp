@@ -889,10 +889,7 @@ nsresult FetchDriver::HttpFetch(
   }
 
   if (nsCOMPtr<nsISupportsPriority> p = do_QueryInterface(chan)) {
-    if (mIsTrackingFetch &&
-        StaticPrefs::privacy_trackingprotection_lower_network_priority()) {
-      p->SetPriority(nsISupportsPriority::PRIORITY_LOWEST);
-    } else if (StaticPrefs::network_fetchpriority_enabled()) {
+    if (StaticPrefs::network_fetchpriority_enabled()) {
       
       
       

@@ -4329,10 +4329,6 @@ class Document : public nsINode,
                                 net::ClassificationFlags& aFlags);
   
   
-  bool IsScriptTracking(JSContext* aCx) const;
-
-  
-  
   
   net::ClassificationFlags GetScriptTrackingFlags() const;
 

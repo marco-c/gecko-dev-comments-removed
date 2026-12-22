@@ -86,7 +86,6 @@
 #include "nsIPermissionManager.h"
 #include "nsIPromptFactory.h"
 #include "nsIScriptError.h"
-#include "nsISupportsPriority.h"
 #include "nsITimedChannel.h"
 #include "nsIURI.h"
 #include "nsIURIMutator.h"
@@ -2749,40 +2748,6 @@ nsresult XMLHttpRequestMainThread::CreateChannel() {
   return NS_OK;
 }
 
-void XMLHttpRequestMainThread::MaybeLowerChannelPriority() {
-  nsCOMPtr<Document> doc = GetDocumentIfCurrent();
-  if (!doc) {
-    return;
-  }
-
-  AutoJSAPI jsapi;
-  if (!jsapi.Init(GetRelevantGlobal())) {
-    return;
-  }
-
-  JSContext* cx = jsapi.cx();
-
-  if (!doc->IsScriptTracking(cx)) {
-    return;
-  }
-
-  if (StaticPrefs::network_http_tailing_enabled()) {
-    nsCOMPtr<nsIClassOfService> cos = do_QueryInterface(mChannel);
-    if (cos) {
-      
-      
-      cos->AddClassFlags(nsIClassOfService::Throttleable |
-                         nsIClassOfService::Tail |
-                         nsIClassOfService::TailAllowed);
-    }
-  }
-
-  nsCOMPtr<nsISupportsPriority> p = do_QueryInterface(mChannel);
-  if (p) {
-    p->SetPriority(nsISupportsPriority::PRIORITY_LOWEST);
-  }
-}
-
 nsresult XMLHttpRequestMainThread::InitiateFetch(
     already_AddRefed<nsIInputStream> aUploadStream, int64_t aUploadLength,
     nsACString& aUploadContentType) {
@@ -2960,12 +2925,6 @@ nsresult XMLHttpRequestMainThread::InitiateFetch(
   
   
   nsCOMPtr<nsIStreamListener> listener = new net::nsStreamListenerWrapper(this);
-
-  
-  
-  if (StaticPrefs::privacy_trackingprotection_lower_network_priority()) {
-    MaybeLowerChannelPriority();
-  }
 
   
   NotifyNetworkMonitorAlternateStack(mChannel, std::move(mOriginStack));
