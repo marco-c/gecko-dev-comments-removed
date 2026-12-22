@@ -573,6 +573,46 @@ async function settingControlRenders(settingId, win) {
   return control;
 }
 
+
+
+
+
+
+
+
+
+
+
+async function settingControlRendersInGroup(groupId, settingId, win) {
+  const selector = `setting-group[groupid="${groupId}"] #setting-control-${settingId}`;
+  await BrowserTestUtils.waitForMutationCondition(
+    win.document.documentElement,
+    { childList: true, subtree: true },
+    () => !!win.document.querySelector(selector)
+  );
+  let control = win.document.querySelector(selector);
+  if (control?.updateComplete) {
+    await control.updateComplete;
+  }
+  return control;
+}
+
+
+
+
+
+
+
+
+
+function waitForElementVisible(element) {
+  return BrowserTestUtils.waitForMutationCondition(
+    element.ownerDocument.body,
+    { attributes: true, childList: true, subtree: true },
+    () => BrowserTestUtils.isVisible(element)
+  );
+}
+
 function synthesizeClick(el) {
   let target = el.buttonEl ?? el.inputEl ?? el;
   target.scrollIntoView({ block: "center" });

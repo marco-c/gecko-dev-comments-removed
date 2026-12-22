@@ -202,7 +202,7 @@ add_task(async function test_bonus_icons_unlock_on_default_and_pin() {
     
     
     sandbox.stub(win, "getShellService").returns({
-      isDefaultBrowser: () => gIsDefault,
+      isDefaultBrowserAsync: async () => gIsDefault,
       setDefaultBrowser: () => {
         gIsDefault = true;
       },
@@ -241,6 +241,11 @@ add_task(async function test_bonus_icons_unlock_on_default_and_pin() {
         win
       );
       let pinButton = await settingControlRenders("browserIconPinButton", win);
+      await BrowserTestUtils.waitForMutationCondition(
+        setDefaultButton,
+        { attributeFilter: ["hidden"] },
+        () => BrowserTestUtils.isVisible(setDefaultButton)
+      );
 
       
       
