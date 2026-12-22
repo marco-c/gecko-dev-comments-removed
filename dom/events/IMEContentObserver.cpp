@@ -232,8 +232,9 @@ dom::Selection* IMEContentObserver::GetSelection() const {
 bool IMEContentObserver::InitWithEditor(nsPresContext& aPresContext,
                                         Element* aElement,
                                         EditorBase& aEditorBase) {
+  mIsTextControl = aEditorBase.IsTextEditor();
   mRootEditableNodeOrTextControlElement =
-      aEditorBase.IsTextEditor()
+      mIsTextControl
           ? aEditorBase.GetExposedRoot()
           : IMEContentObserver::GetMostDistantInclusiveEditableAncestorNode(
                 aPresContext, aElement);
@@ -250,8 +251,6 @@ bool IMEContentObserver::InitWithEditor(nsPresContext& aPresContext,
 
   mEditorBase = &aEditorBase;
 
-  RefPtr<PresShell> presShell = aPresContext.GetPresShell();
-
   if (EditContext* editContext = aEditorBase.ComputeEditContext()) {
     mIsForEditContext = true;
     
@@ -261,12 +260,8 @@ bool IMEContentObserver::InitWithEditor(nsPresContext& aPresContext,
     MOZ_ASSERT(mRootElement,
                "Active EditContext should always have an associated element.");
   } else {
-    RefPtr selection = GetSelection();
-    if (NS_WARN_IF(!selection)) {
-      return false;
-    }
-
-    mRootElement = ComputeRootElement(presShell);
+    mIsForEditContext = false;
+    mRootElement = ComputeRootElement(aPresContext.GetPresShell());
     
     
     if (!mRootElement && IsForDesignMode()) {
@@ -278,14 +273,13 @@ bool IMEContentObserver::InitWithEditor(nsPresContext& aPresContext,
     }
   }
 
-  if (mEditorBase->IsTextEditor()) {
+  if (mIsTextControl) {
     MOZ_ASSERT(mRootElement);
     MOZ_ASSERT(mRootElement->GetFirstChild());
     if (auto* text = Text::FromNodeOrNull(
             mRootElement ? mRootElement->GetFirstChild() : nullptr)) {
       mTextControlValueLength = ContentEventHandler::GetNativeTextLength(*text);
     }
-    mIsTextControl = true;
   }
 
   mDocShell = aPresContext.GetDocShell();
@@ -308,14 +302,13 @@ Element* IMEContentObserver::ComputeRootElement(PresShell* aPresShell) const {
     return nullptr;
   }
 
-  if (mEditorBase->IsTextEditor()) {
+  if (mIsTextControl) {
     return mEditorBase->GetRoot();  
   }
 
   
   
   if (const dom::Range* selRange = selection->GetRangeAt(0)) {
-    MOZ_ASSERT(!mIsTextControl);
     if (NS_WARN_IF(!selRange->GetStartContainer())) {
       return nullptr;
     }
@@ -546,21 +539,10 @@ bool IMEContentObserver::IsObserving(const nsPresContext& aPresContext,
   if (GetState() != eState_Observing) {
     return false;
   }
-  
-  
-  
-  const auto* const textControlElement =
-      TextControlElement::FromNodeOrNull(aElement);
-  if (!textControlElement ||
-      !textControlElement->IsSingleLineTextControlOrTextArea()) {
-    if (mIsTextControl) {
-      return false;
-    }
-  }
-  
-  
-  
-  else if (!mIsTextControl) {
+  const auto* const textControl = TextControlElement::FromNodeOrNull(aElement);
+  const bool isTextControl =
+      textControl && textControl->IsSingleLineTextControlOrTextArea();
+  if (isTextControl != mIsTextControl) {
     return false;
   }
   const bool hasEditContext =
@@ -652,12 +634,9 @@ bool IMEContentObserver::IsObservingElement(const nsPresContext& aPresContext,
   if (GetPresContext() != &aPresContext) {
     return false;
   }
-  
-  
-  
   if (mIsTextControl) {
-    return !aElement->IsInDesignMode() &&
-           aElement == mRootEditableNodeOrTextControlElement;
+    return aElement && aElement == mRootEditableNodeOrTextControlElement &&
+           !aElement->IsInDesignMode();
   }
   if (!mRootEditableNodeOrTextControlElement || !mRootElement) [[unlikely]] {
     return false;
