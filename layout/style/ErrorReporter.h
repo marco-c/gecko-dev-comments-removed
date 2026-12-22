@@ -42,19 +42,17 @@ class MOZ_STACK_CLASS ErrorReporter final {
 
   void OutputError(const nsACString& aSelectors, uint32_t aLineNumber,
                    uint32_t aColNumber, nsIURI* aURI);
-  void ClearError();
 
-  
-  
   
 
   
-  void ReportUnexpected(const char* aMessage);
+  void ReportUnexpected(const char* aL10nId);
   
-  void ReportUnexpectedUnescaped(const char* aMessage,
-                                 const nsTArray<nsString>& aParam);
+  
+  void ReportUnexpectedUnescaped(const char* aL10nId, const nsACString& aParam);
 
  private:
+  void AddMessage(const char* aL10nId, const nsACString* aParam);
   void AddToError(const nsString& aErrorText);
   static void InitGlobals();
 
