@@ -33,7 +33,10 @@ add_task(async function () {
   await resume(dbg);
   await waitForPaused(dbg);
   await assertPausedAtSourceAndLine(dbg, sourceId, 17);
-  is(await getScopeNodeValue(dbg, 5), "3");
+  
+  
+  await waitForElement(dbg, "scopeValue", 5);
+  is(getScopeNodeValue(dbg, 5), "3");
   const whyPaused = await waitFor(
     () => dbg.win.document.querySelector(".why-paused")?.innerText
   );
