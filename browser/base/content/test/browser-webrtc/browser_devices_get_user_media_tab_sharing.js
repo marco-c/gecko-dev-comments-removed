@@ -137,12 +137,16 @@ async function addTabToShare() {
 
 
 
-async function shareTab(aBrowser, aSharedTab) {
+
+
+
+async function shareTab(aBrowser, aSharedTab, aBeforeAllow) {
   let menuitem = await openPickerAndFindTab(
     aBrowser,
     aSharedTab.linkedBrowser.browserId
   );
   ok(menuitem, "The picker lists the tab to share");
+  await aBeforeAllow?.();
   menuitem.doCommand();
   let observerPromise1 = expectObserverCalled("getUserMedia:response:allow");
   let observerPromise2 = expectObserverCalled("recording-device-events");
@@ -392,15 +396,17 @@ add_task(async function testSharingIndicatorOnSharedTab() {
   await SpecialPowers.pushPrefEnv({
     set: [["media.getusermedia.browser.enabled", true]],
   });
-  let doExperimentCleanup = await NimbusTestUtils.enrollWithFeatureConfig({
-    featureId: "screenSharing",
-    value: { enabled: true },
-  });
   let tab = await BrowserTestUtils.openNewForegroundTab(gBrowser, TEST_PAGE);
   let browser = tab.linkedBrowser;
   let sharedTab = await addTabToShare();
 
-  await shareTab(browser, sharedTab);
+  let doExperimentCleanup;
+  await shareTab(browser, sharedTab, async () => {
+    doExperimentCleanup = await NimbusTestUtils.enrollWithFeatureConfig({
+      featureId: "screenSharing",
+      value: { enabled: true },
+    });
+  });
   await waitForBeingShared(sharedTab, true);
   is(
     sharedTab.getAttribute("sharing"),
@@ -446,15 +452,17 @@ add_task(async function testSharingIndicatorAfterTearOff() {
   await SpecialPowers.pushPrefEnv({
     set: [["media.getusermedia.browser.enabled", true]],
   });
-  let doExperimentCleanup = await NimbusTestUtils.enrollWithFeatureConfig({
-    featureId: "screenSharing",
-    value: { enabled: true },
-  });
   let tab = await BrowserTestUtils.openNewForegroundTab(gBrowser, TEST_PAGE);
   let browser = tab.linkedBrowser;
   let sharedTab = await addTabToShare();
 
-  await shareTab(browser, sharedTab);
+  let doExperimentCleanup;
+  await shareTab(browser, sharedTab, async () => {
+    doExperimentCleanup = await NimbusTestUtils.enrollWithFeatureConfig({
+      featureId: "screenSharing",
+      value: { enabled: true },
+    });
+  });
   await waitForBeingShared(sharedTab, true);
 
   let win = gBrowser.replaceTabWithWindow(sharedTab);
