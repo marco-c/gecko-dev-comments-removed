@@ -2,12 +2,9 @@
 
 
 
-
-
 #ifndef DDLogCategory_h_
 #define DDLogCategory_h_
 
-#include "mozilla/Assertions.h"
 #include "mozilla/DefineEnum.h"
 
 namespace mozilla {
@@ -21,20 +18,10 @@ MOZ_DEFINE_ENUM_CLASS(DDLogCategory,
 
 
 
-extern const char* const kDDLogCategoryShortStrings[kDDLogCategoryCount];
-
-inline const char* ToShortString(DDLogCategory aCategory) {
-  MOZ_ASSERT(static_cast<size_t>(aCategory) < kDDLogCategoryCount);
-  return kDDLogCategoryShortStrings[static_cast<size_t>(aCategory)];
-}
+const char* ToShortString(DDLogCategory aCategory);
 
 
-extern const char* const kDDLogCategoryLongStrings[kDDLogCategoryCount];
-
-inline const char* ToLongString(DDLogCategory aCategory) {
-  MOZ_ASSERT(static_cast<size_t>(aCategory) < kDDLogCategoryCount);
-  return kDDLogCategoryLongStrings[static_cast<size_t>(aCategory)];
-}
+const char* ToLongString(DDLogCategory aCategory);
 
 }  
 
