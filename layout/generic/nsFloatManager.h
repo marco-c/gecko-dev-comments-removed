@@ -126,6 +126,8 @@ class nsFloatManager {
 
 
 
+
+
   static void StoreRegionFor(mozilla::WritingMode aWM, nsIFrame* aFloat,
                              const mozilla::LogicalRect& aRegion,
                              const nsSize& aContainerSize);

@@ -338,7 +338,10 @@ NS_DECLARE_FRAME_PROPERTY_DELETABLE(FloatRegionProperty, nsMargin)
 
 LogicalRect nsFloatManager::GetRegionFor(WritingMode aWM, nsIFrame* aFloat,
                                          const nsSize& aContainerSize) {
-  LogicalRect region = aFloat->GetLogicalRect(aWM, aContainerSize);
+  
+  
+  
+  LogicalRect region(aWM, aFloat->GetNormalRect(), aContainerSize);
   if (nsMargin* storedRegion = aFloat->GetProperty(FloatRegionProperty())) {
     region.Inflate(aWM, LogicalMargin(aWM, *storedRegion));
   }
@@ -349,7 +352,7 @@ void nsFloatManager::StoreRegionFor(WritingMode aWM, nsIFrame* aFloat,
                                     const LogicalRect& aRegion,
                                     const nsSize& aContainerSize) {
   nsRect region = aRegion.GetPhysicalRect(aWM, aContainerSize);
-  nsRect rect = aFloat->GetRect();
+  nsRect rect = aFloat->GetNormalRect();
   if (region.IsEqualEdges(rect)) {
     aFloat->RemoveProperty(FloatRegionProperty());
   } else {
