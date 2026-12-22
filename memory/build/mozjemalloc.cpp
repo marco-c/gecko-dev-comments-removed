@@ -286,21 +286,12 @@ class ArenaCollection {
     mArenaIdRotation = maybeRandom.value() & (sizeof(void*) * 8 - 1);
   }
 
- private:
-  inline arena_t* GetArenaInternal(arena_id_t aArenaId);
-
- public:
   
   
   
   
   
   inline arena_t* GetPrivateArena(arena_id_t aArenaId) MOZ_EXCLUDES(mLock);
-
-  
-  
-  
-  arena_t* GetAnyArena(arena_id_t aArenaId);
 
   enum ArenaType { DEFAULT, THREAD_LOCAL, PRIVATE };
   already_AddRefed<arena_t> CreateArena(ArenaType aArenaType,
@@ -3823,7 +3814,7 @@ inline void* BaseAllocator::malloc(size_t aSize) {
 
 #ifdef MOZ_PHC
   if (MOZ_UNLIKELY(phc::ShouldAllocHot(aSize))) {
-    void* ret = phc::MaybeAlloc(arena->mId, aSize);
+    void* ret = phc::MaybeAlloc(arena, aSize);
     if (ret) {
       return ret;
     }
@@ -3854,7 +3845,7 @@ inline void* BaseAllocator::memalign(size_t aAlignment, size_t aSize) {
 
 #ifdef MOZ_PHC
   if (MOZ_UNLIKELY(phc::ShouldAllocHot(aSize))) {
-    void* ret = phc::MaybeAlloc(arena->mId, aSize, aAlignment);
+    void* ret = phc::MaybeAlloc(arena, aSize, aAlignment);
     if (ret) {
       return ret;
     }
@@ -3896,26 +3887,25 @@ static void* realloc_maybe_phc(void* aPtr, size_t aNewSize,
                                bool aToPHC) {
   
   size_t old_size;
-  arena_id_t from_arena_id;
+  arena_t* from_arena;
   arena_t* to_arena;
   if (aFromPHC) {
     jemalloc_ptr_info_t info;
-    phc::JemallocPtrInfo(aPtr, &info, &from_arena_id);
+    phc::JemallocPtrInfo(aPtr, &info, &from_arena);
     old_size = info.size;
     
     
-    MOZ_ASSERT(from_arena_id == info.arenaId);
+    MOZ_ASSERT(from_arena->mId == info.arenaId);
 
     if (aMaybeArena) {
       to_arena = aMaybeArena;
       
       
       
-      MOZ_RELEASE_ASSERT(to_arena->mId == from_arena_id);
+      MOZ_RELEASE_ASSERT(to_arena == from_arena);
     } else {
       
       
-      arena_t* from_arena = gArenas.GetAnyArena(from_arena_id);
       if (from_arena->mIsPrivate) {
         to_arena = from_arena;
       } else {
@@ -3929,8 +3919,8 @@ static void* realloc_maybe_phc(void* aPtr, size_t aNewSize,
   } else {
     auto info = AllocInfo::Get(aPtr);
     old_size = info.Size();
-    to_arena = info.Arena();
-    from_arena_id = to_arena->mId;
+    from_arena = info.Arena();
+    to_arena = from_arena;
 
     
     
@@ -3941,7 +3931,7 @@ static void* realloc_maybe_phc(void* aPtr, size_t aNewSize,
   
   void* to_ptr = nullptr;
   if (aToPHC) {
-    to_ptr = phc::MaybeAlloc(to_arena->mId, aNewSize);
+    to_ptr = phc::MaybeAlloc(to_arena, aNewSize);
   }
   if (!to_ptr) {
     if (!aFromPHC) {
@@ -4384,7 +4374,10 @@ inline void MozJemalloc::jemalloc_free_excess_dirty_pages(void) {
   }
 }
 
-inline arena_t* ArenaCollection::GetArenaInternal(arena_id_t aArenaId) {
+inline arena_t* ArenaCollection::GetPrivateArena(arena_id_t aArenaId) {
+  
+  MOZ_ASSERT(aArenaId != 0);
+
   if (!sMallocInitialized) {
     return nullptr;
   }
@@ -4400,16 +4393,15 @@ inline arena_t* ArenaCollection::GetArenaInternal(arena_id_t aArenaId) {
   MOZ_DIAGNOSTIC_ASSERT(result->mMagic == ARENA_MAGIC);
   MOZ_RELEASE_ASSERT(result->mId == aArenaId);
 
+  
+  MOZ_RELEASE_ASSERT(result->mIsPrivate);
+
 #ifdef MOZ_DEBUG
   
   
   {
     MutexAutoLock lock(mLock);
-    if (result->mIsPrivate) {
-      MOZ_ASSERT(mPrivateArenas.Search(aArenaId));
-    } else {
-      MOZ_ASSERT(mArenas.Search(aArenaId));
-    }
+    MOZ_ASSERT(mPrivateArenas.Search(aArenaId));
   }
   {
     
@@ -4421,26 +4413,6 @@ inline arena_t* ArenaCollection::GetArenaInternal(arena_id_t aArenaId) {
 #endif
 
   return result;
-}
-
-inline arena_t* ArenaCollection::GetPrivateArena(arena_id_t aArenaId) {
-  
-  MOZ_ASSERT(aArenaId != 0);
-
-  arena_t* result = GetArenaInternal(aArenaId);
-
-  
-  MOZ_RELEASE_ASSERT(result->mIsPrivate);
-
-  return result;
-};
-
-arena_t* ArenaCollection::GetAnyArena(arena_id_t aArenaId) {
-  if (aArenaId == 0) {
-    return mDefaultArena;
-  }
-
-  return GetArenaInternal(aArenaId);
 }
 
 inline arena_id_t MozJemalloc::moz_create_arena_with_params(

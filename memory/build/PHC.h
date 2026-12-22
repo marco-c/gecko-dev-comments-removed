@@ -166,7 +166,15 @@ MOZ_JEMALLOC_API void GetPHCStats(PHCStats& aStats);
 
 void phc_init();
 
+struct arena_t;
+
 namespace mozilla::phc {
+
+
+
+
+
+
 
 
 
@@ -176,7 +184,7 @@ MOZ_ALWAYS_INLINE bool ShouldAllocHot(size_t aReqSize);
 
 MOZ_ALWAYS_INLINE bool FastIsPHCPtr(const void* aPtr);
 
-void* MaybeAlloc(arena_id_t aArenaId, size_t aReqSize, size_t aAlignment = 1);
+void* MaybeAlloc(arena_t* aArena, size_t aReqSize, size_t aAlignment = 1);
 
 
 void Free(void* aPtr);
@@ -185,7 +193,7 @@ void JemallocStats(jemalloc_stats_t* aStats, jemalloc_bin_stats_t* aBinStats);
 
 
 bool JemallocPtrInfo(const void* aPtr, jemalloc_ptr_info_t* aInfo,
-                     arena_id_t* aArenaId);
+                     arena_t** aArena);
 
 
 size_t JemallocUsableSize(usable_ptr_t aPtr);

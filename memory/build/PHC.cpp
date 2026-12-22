@@ -360,7 +360,7 @@ class AllocPageInfo {
   
   
   
-  Maybe<arena_id_t> mArenaId;
+  RefPtr<arena_t> mArena;
 
   
   
@@ -425,7 +425,7 @@ class AllocPageInfo {
 #ifdef DEBUG
     bool isFresh = mState == AllocPageState::NeverAllocated;
     MOZ_ASSERT(isFresh || mState == AllocPageState::Freed);
-    MOZ_ASSERT_IF(isFresh, mArenaId == Nothing());
+    MOZ_ASSERT(!mArena);
     MOZ_ASSERT(isFresh == (mBaseAddr == nullptr));
     MOZ_ASSERT(isFresh == (mAllocStack.isNothing()));
     MOZ_ASSERT(isFresh == (mFreeStack.isNothing()));
@@ -440,11 +440,11 @@ class AllocPageInfo {
     return !IsPageInUse() && aNow >= mReuseTime;
   }
 
-  void SetInUse(arena_id_t aArenaId, uint8_t* aBaseAddr,
+  void SetInUse(arena_t* aArena, uint8_t* aBaseAddr,
                 const StackTrace& aAllocStack) {
     AssertNotInUse();
     mState = AllocPageState::InUse;
-    mArenaId = Some(aArenaId);
+    mArena = aArena;
     mBaseAddr = aBaseAddr;
     mAllocStack = Some(aAllocStack);
     mFreeStack = Nothing();
@@ -470,6 +470,8 @@ class AllocPageInfo {
     mFreeTime = aNow;
 #endif
     mReuseTime = aNow + aReuseDelay;
+    
+    MOZ_ASSERT(!mArena);
   }
 };
 
@@ -628,13 +630,6 @@ class PHC : public BaseAllocClass {
     return mAllocPages[aIndex].mBaseAddr;
   }
 
-  Maybe<arena_id_t> PageArena(uintptr_t aIndex) MOZ_REQUIRES(mMutex) {
-    const AllocPageInfo& page = mAllocPages[aIndex];
-    page.AssertInUse();
-
-    return page.mArenaId;
-  }
-
   size_t PageUsableSize(uintptr_t aIndex) MOZ_REQUIRES(mMutex) {
     const AllocPageInfo& page = mAllocPages[aIndex];
     page.AssertInUse();
@@ -657,9 +652,9 @@ class PHC : public BaseAllocClass {
     aInfo.mMetadataBytes = MallocSize() + mAllocPages.SizeOfExcludingThis();
   }
 
-  void SetPageInUse(uintptr_t aIndex, arena_id_t aArenaId, uint8_t* aBaseAddr,
+  void SetPageInUse(uintptr_t aIndex, arena_t* aArena, uint8_t* aBaseAddr,
                     const StackTrace& aAllocStack) MOZ_REQUIRES(mMutex) {
-    mAllocPages[aIndex].SetInUse(aArenaId, aBaseAddr, aAllocStack);
+    mAllocPages[aIndex].SetInUse(aArena, aBaseAddr, aAllocStack);
   }
 
 #if PHC_LOGGING
@@ -739,7 +734,7 @@ class PHC : public BaseAllocClass {
   }
 
   void FillJemallocPtrInfo(const void* aPtr, uintptr_t aIndex,
-                           jemalloc_ptr_info_t* aInfo, arena_id_t* aArenaId)
+                           jemalloc_ptr_info_t* aInfo, arena_t** aArena)
       MOZ_REQUIRES(mMutex) {
     const AllocPageInfo& page = mAllocPages[aIndex];
     switch (page.mState) {
@@ -752,10 +747,11 @@ class PHC : public BaseAllocClass {
         uint8_t* base = page.mBaseAddr;
         uint8_t* limit = base + page.UsableSize();
         if (base <= aPtr && aPtr < limit) {
-          *aInfo = {TagLiveAlloc, page.mBaseAddr, page.UsableSize(),
-                    page.mArenaId.valueOr(0)};
-          if (aArenaId) {
-            *aArenaId = page.mArenaId.valueOr(0);
+          arena_id_t arena_id = page.mArena->mId;
+
+          *aInfo = {TagLiveAlloc, page.mBaseAddr, page.UsableSize(), arena_id};
+          if (aArena) {
+            *aArena = page.mArena;
           }
           return;
         }
@@ -768,8 +764,9 @@ class PHC : public BaseAllocClass {
         uint8_t* base = page.mBaseAddr;
         uint8_t* limit = base + page.UsableSize();
         if (base <= aPtr && aPtr < limit) {
-          *aInfo = {TagFreedAlloc, page.mBaseAddr, page.UsableSize(),
-                    page.mArenaId.valueOr(0)};
+          
+          MOZ_ASSERT(!page.mArena);
+          *aInfo = {TagFreedAlloc, page.mBaseAddr, page.UsableSize(), 0};
           return;
         }
         break;
@@ -1082,7 +1079,7 @@ class PHC : public BaseAllocClass {
   
   
   
-  void* MaybePageAlloc(arena_id_t aArenaId, size_t aReqSize, size_t aAlignment,
+  void* MaybePageAlloc(arena_t* aArena, size_t aReqSize, size_t aAlignment,
                        bool aZero);
 
   void FreePage(uintptr_t aIndex, const StackTrace& aFreeStack,
@@ -1092,7 +1089,7 @@ class PHC : public BaseAllocClass {
   void PageFree(void* aPtr);
 
   void PagePtrInfo(const void* aPtr, jemalloc_ptr_info_t* aInfo,
-                   arena_id_t* aArenaId);
+                   arena_t** aArena);
 
   size_t PtrUsableSize(usable_ptr_t aPtr);
 
@@ -1443,8 +1440,8 @@ void PHC::LogNoAlloc(size_t aReqSize, size_t aAlignment, Delay newAllocDelay)
 #endif
 }
 
-void* PHC::MaybePageAlloc(arena_id_t aArenaId, size_t aReqSize,
-                          size_t aAlignment, bool aZero) {
+void* PHC::MaybePageAlloc(arena_t* aArena, size_t aReqSize, size_t aAlignment,
+                          bool aZero) {
   MOZ_ASSERT(std::has_single_bit(aAlignment));
   if (!ShouldMakeNewAllocations()) {
     
@@ -1533,7 +1530,7 @@ void* PHC::MaybePageAlloc(arena_id_t aArenaId, size_t aReqSize,
   lifetime = then != 0 ? now - then : 0;
 #endif
 
-  SetPageInUse(index, aArenaId, ptr, allocStack);
+  SetPageInUse(index, aArena, ptr, allocStack);
 
   if (aZero) {
     memset(ptr, 0, usableSize);
@@ -1583,14 +1580,14 @@ namespace mozilla::phc {
 
 
 
-void* MaybeAlloc(arena_id_t aArenaId, size_t aReqSize, size_t aAlignment) {
+void* MaybeAlloc(arena_t* aArena, size_t aReqSize, size_t aAlignment) {
   
   
   if (aAlignment > kPhcPageSize) {
     return nullptr;
   }
 
-  return PHC::sPHC->MaybePageAlloc(aArenaId, aReqSize, aAlignment,
+  return PHC::sPHC->MaybePageAlloc(aArena, aReqSize, aAlignment,
                                     false);
 }
 
@@ -1625,6 +1622,10 @@ void PHC::PageFree(void* aPtr) MOZ_EXCLUDES(mMutex) {
     freeStack.Fill();
   }
 
+  
+  
+  
+  RefPtr<arena_t> arena;
   MutexAutoLock lock(mMutex);
 
   Maybe<uintptr_t> mb_index = pk.AllocPageIndex(NumAllocPages());
@@ -1637,8 +1638,8 @@ void PHC::PageFree(void* aPtr) MOZ_EXCLUDES(mMutex) {
   
   EnsureValidAndInUse(aPtr, index);
 
-  
   Delay reuseDelay = ReuseDelay();
+  arena = std::move(mAllocPages[index].mArena);
   FreePage(index, freeStack, reuseDelay);
 
 #if PHC_LOGGING
@@ -1708,13 +1709,13 @@ void JemallocStats(jemalloc_stats_t* aStats, jemalloc_bin_stats_t* aBinStats) {
 }
 
 bool JemallocPtrInfo(const void* aPtr, jemalloc_ptr_info_t* aInfo,
-                     arena_id_t* aArenaId) {
+                     arena_t** aArena) {
   if (MOZ_LIKELY(!FastIsPHCPtr(aPtr))) {
     
     return false;
   }
 
-  PHC::sPHC->PagePtrInfo(aPtr, aInfo, aArenaId);
+  PHC::sPHC->PagePtrInfo(aPtr, aInfo, aArena);
   return true;
 }
 
@@ -1725,7 +1726,7 @@ size_t JemallocUsableSize(usable_ptr_t aPtr) {
 }  
 
 void PHC::PagePtrInfo(const void* aPtr, jemalloc_ptr_info_t* aInfo,
-                      arena_id_t* aArenaId) MOZ_EXCLUDES(mMutex) {
+                      arena_t** aArena) MOZ_EXCLUDES(mMutex) {
   
   
 
@@ -1746,7 +1747,7 @@ void PHC::PagePtrInfo(const void* aPtr, jemalloc_ptr_info_t* aInfo,
     Crash("JemallocPtrInfo of invalid pointer");
   }
 
-  FillJemallocPtrInfo(aPtr, index.value(), aInfo, aArenaId);
+  FillJemallocPtrInfo(aPtr, index.value(), aInfo, aArena);
 #if DEBUG
   Log("JemallocPtrInfo(%p[%zu]) -> {%zu, %p, %zu, %zu}\n", aPtr, index.value(),
       size_t(aInfo->tag), aInfo->addr, aInfo->size, aInfo->arenaId);
