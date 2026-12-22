@@ -13,6 +13,8 @@
 
 
 #include "DMABufDevice.h"
+#include "mozilla/Maybe.h"
+#include "mozilla/gfx/DisplayPrimaries.h"
 #include "mozilla/widget/color-management-v1-client-protocol.h"
 #include "mozilla/widget/color-representation-v1-client-protocol.h"
 #include "mozilla/widget/ext-background-effect-v1-client-protocol.h"
@@ -222,9 +224,19 @@ class nsWaylandDisplay {
   bool IsSetPrimariesSupported();
   bool IsSetTFPowerSupported();
 
+  
+  
+  Maybe<gfx::WaylandOutputDescription> GetOutputColorSpace();
+  
+  
+  
+  Maybe<gfx::WaylandOutputDescription> GetOutputColorSpaceToTag();
+
   ~nsWaylandDisplay();
 
  private:
+  bool mOutputColorSpaceChosen = false;
+  Maybe<gfx::WaylandOutputDescription> mOutputColorSpace;
   PRThread* mThreadId = nullptr;
   wl_registry* mRegistry = nullptr;
   wl_fixes* mFixes = nullptr;

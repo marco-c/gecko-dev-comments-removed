@@ -31,6 +31,13 @@ bool AreDisplayPrimariesPlausible(const DisplayPrimaries& aPrimaries);
 
 bool DisplayExtendsBeyondSRGB(const qcms_CIE_xyYTRIPLE& aPrimaries);
 
+
+
+struct WaylandOutputDescription {
+  DisplayPrimaries mPrimaries;
+  float mGamma;
+};
+
 }  
 
 #endif  

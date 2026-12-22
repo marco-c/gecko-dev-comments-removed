@@ -883,6 +883,12 @@ class gfxPlatform : public mozilla::layers::MemoryPressureListener {
   
 
 
+
+  virtual void CMSOutputProfileLoaded() {}
+
+  
+
+
   void BumpDeviceCounter();
 
   

@@ -6,6 +6,7 @@
 #define GFX_PLATFORM_GTK_H
 
 #include "gfxPlatform.h"
+#include "mozilla/gfx/DisplayPrimaries.h"
 #include "mozilla/gfx/gfxVars.h"
 #include "nsAutoRef.h"
 #include "nsTArray.h"
@@ -71,8 +72,11 @@ class gfxPlatformGtk final : public gfxPlatform {
 
  private:
   nsTArray<uint8_t> GetPlatformCMSOutputProfileData() override;
+  void CMSOutputProfileLoaded() override;
 
   bool mIsX11Display;
+  
+  mozilla::Maybe<mozilla::gfx::WaylandOutputDescription> mWaylandOutput;
 };
 
 
