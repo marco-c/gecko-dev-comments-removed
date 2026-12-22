@@ -19,6 +19,43 @@ mozilla::UniquePtr<SanitizerState> mSanitizerState;
 
 
 
+class BorrowableText {
+ public:
+  void Start(char16_t* aStart, char16_t* aEnd) {
+    MOZ_ASSERT(!mBorrowed);
+    mStart = aStart;
+    mEnd = aEnd;
+  }
+
+  void Stop() { *this = BorrowableText(); }
+
+  
+  bool TryBorrow(const char16_t* aSrc, int32_t aLength) {
+    std::less<const char16_t*> less;
+    if (less(aSrc, mStart) || less(mEnd, aSrc + aLength)) {
+      return false;
+    }
+    MOZ_ASSERT(!mBorrowed);
+    mBorrowed = mStart + (aSrc - mStart);
+    return true;
+  }
+
+  
+  
+  bool IsBorrowed() const { return mBorrowed; }
+
+  
+  char16_t* Take() { return std::exchange(mBorrowed, nullptr); }
+
+ private:
+  char16_t* mStart = nullptr;
+  char16_t* mEnd = nullptr;
+  char16_t* mBorrowed = nullptr;
+};
+BorrowableText mBorrowableText;
+
+
+
 
 
 nsHtml5Highlighter* mViewSource;
@@ -119,10 +156,15 @@ MOZ_NEVER_INLINE nsIContentHandle* createElementWithoutBuilder(
     int32_t aNamespace, nsAtom* aName, nsHtml5HtmlAttributes* aAttributes,
     nsIContentHandle* aIntendedParent, nsHtml5ContentCreatorFunction aCreator);
 
+
+MOZ_NEVER_INLINE void CopyBorrowedText();
+
+
+void AppendToCharBuffer(const char16_t* aSrc, int32_t aLength);
+
+
 void accumulateCharactersForced(const char16_t* aBuf, int32_t aStart,
-                                int32_t aLength) {
-  accumulateCharacters(aBuf, aStart, aLength);
-}
+                                int32_t aLength);
 
 void MarkAsBrokenAndRequestSuspensionWithBuilder(nsresult aRv) {
   mBuilder->MarkAsBroken(aRv);
@@ -317,6 +359,18 @@ MOZ_NEVER_INLINE void SanitizedFosterParentChild(nsIContent* aChild,
                                                  nsIContent* aStackParent);
 
 bool HasBuilder() { return mBuilder; }
+
+
+
+
+
+
+void StartBorrowingText(char16_t* aStart, char16_t* aEnd) {
+  MOZ_ASSERT(mBuilder);
+  mBorrowableText.Start(aStart, aEnd);
+}
+
+void StopBorrowingText() { mBorrowableText.Stop(); }
 
 
 
