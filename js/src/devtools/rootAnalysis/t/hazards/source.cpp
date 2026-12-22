@@ -851,10 +851,10 @@ void move_uses() {
   ExternMoveHolder mv_extern(makecell());
   TrivialHolder mv_trivial{makecell()};
   GC();
-  consume_cell(std::move(mv_byvalue));    
-  consume_cell_rref(std::move(mv_rref));  
-  consume_inline(std::move(mv_inline));   
-  consume_extern(std::move(mv_extern));   
+  consume_cell(std::move(mv_byvalue));     
+  consume_cell_rref(std::move(mv_rref));   
+  consume_inline(std::move(mv_inline));    
+  consume_extern(std::move(mv_extern));    
   consume_trivial(std::move(mv_trivial));  
 }
 
