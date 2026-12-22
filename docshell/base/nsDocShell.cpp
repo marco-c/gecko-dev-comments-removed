@@ -4112,6 +4112,10 @@ nsresult nsDocShell::ReloadNavigable(
   }
 
   
+  
+  CancelPlannedFormNavigation();
+
+  
 
   
   
@@ -4413,10 +4417,12 @@ nsresult nsDocShell::StopInternal(
       
       mLoadGroup->SetCanceledReason("navigation"_ns);
     }
-    
-    
-    
-    CancelPlannedFormNavigation();
+    if (aUnsetOngoingNavigation == UnsetOngoingNavigation::Yes) {
+      
+      
+      
+      CancelPlannedFormNavigation();
+    }
     Stop();
 
     
@@ -9145,6 +9151,13 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
                         UnsetOngoingNavigation::No);
     }
 
+    
+    
+    
+    
+    if (!(aLoadState->LoadType() & LOAD_CMD_RELOAD)) {
+      CancelPlannedFormNavigation();
+    }
     if (NS_FAILED(rv)) {
       return rv;
     }
