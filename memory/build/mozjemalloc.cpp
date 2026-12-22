@@ -701,7 +701,8 @@ class MallocInitialized {
   
   enum State {
     NOT_INITIALIZED = 0,
-    INITIALIZED,
+    INITIALIZED_NO_TLS,
+    INITIALIZED_FULLY,
   };
 
   std::atomic<State> mState;
@@ -733,7 +734,7 @@ class MallocInitialized {
 
     bool res = malloc_init_hard();
     if (res) {
-      mState.store(INITIALIZED, std::memory_order_relaxed);
+      mState.store(INITIALIZED_NO_TLS, std::memory_order_relaxed);
 
       
       
@@ -761,6 +762,43 @@ class MallocInitialized {
 
   explicit inline operator bool() const {
     return mState.load(std::memory_order_relaxed);
+  }
+
+  inline void InitTLS() {
+    if (MOZ_LIKELY(mState.load(std::memory_order_relaxed) ==
+                   INITIALIZED_FULLY)) {
+      return;
+    }
+
+    InitTLSSlow();
+  }
+
+ private:
+  MOZ_NEVER_INLINE void InitTLSSlow() {
+    AutoLock<StaticMutex> lock(gInitLock);
+
+    State state = mState.load(std::memory_order_relaxed);
+    MOZ_ASSERT(state != NOT_INITIALIZED);
+    if (state == INITIALIZED_FULLY) {
+      return;
+    }
+
+    
+    
+    
+    
+    
+    if (!thread_arena.init()) {
+      return;
+    }
+    thread_arena.set(gArenas.GetDefault());
+
+    mState.store(INITIALIZED_FULLY, std::memory_order_relaxed);
+  }
+
+ public:
+  inline bool TLSIsAvailable() const {
+    return mState.load(std::memory_order_relaxed) == INITIALIZED_FULLY;
   }
 };
 
@@ -791,6 +829,8 @@ void jemalloc_set_profiler_callbacks(
 
 
 static inline arena_t* thread_local_arena(bool enabled) {
+  sMallocInitialized.InitTLS();
+
   RefPtr<arena_t> arena;
 
   if (enabled) {
@@ -824,27 +864,24 @@ inline void MozJemalloc::jemalloc_thread_local_arena(bool aEnabled) {
 
 
 static inline arena_t* choose_arena(size_t size) {
-  arena_t* ret = nullptr;
+  MOZ_ASSERT(sMallocInitialized);
 
-  
-  
-  
-
-  if (size > kMaxQuantumClass) {
-    
-    ret = gArenas.GetDefault();
-  } else {
-    
-    ret = thread_arena.get();
-    
-    MOZ_DIAGNOSTIC_ASSERT_IF(ret, (size_t)ret >= gPageSize);
-    if (!ret) {
-      
-      ret = thread_local_arena(false);
-    }
+  if (MOZ_UNLIKELY((size > kMaxQuantumClass) ||
+                   (!sMallocInitialized.TLSIsAvailable()))) {
+    return gArenas.GetDefault();
   }
 
-  MOZ_DIAGNOSTIC_ASSERT(ret);
+  
+
+  
+  arena_t* ret = thread_arena.get();
+  if (MOZ_UNLIKELY(!ret)) {
+    
+    
+    ret = thread_local_arena(false);
+    MOZ_DIAGNOSTIC_ASSERT(ret);
+  }
+
   return ret;
 }
 
@@ -3558,10 +3595,6 @@ static bool malloc_init_hard() MOZ_REQUIRES(gInitLock) {
   unsigned i;
   const char* opts;
 
-  if (!thread_arena.init()) {
-    return true;
-  }
-
   
   const size_t page_size = GetKernelPageSize();
   
@@ -3704,9 +3737,6 @@ static bool malloc_init_hard() MOZ_REQUIRES(gInitLock) {
   if (!gArenas.Init()) {
     return false;
   }
-
-  
-  thread_arena.set(gArenas.GetDefault());
 
   if (!gChunkRTree.Init()) {
     return false;
