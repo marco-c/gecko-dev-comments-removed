@@ -279,11 +279,11 @@ class NSSSocketControl final : public CommonSocketControl {
   }
 
   void SetClientAuthCertificateRequest(
-      mozilla::UniqueCERTCertificate&& serverCertificate,
+      nsTArray<nsTArray<uint8_t>>&& peerCertChain,
       nsTArray<nsTArray<uint8_t>>&& caNames) {
     COMMON_SOCKET_CONTROL_ASSERT_ON_OWNING_THREAD();
     mClientAuthCertificateRequest.emplace(ClientAuthCertificateRequest{
-        std::move(serverCertificate), std::move(caNames)});
+        std::move(peerCertChain), std::move(caNames)});
     
     if (mTlsHandshakeCallback) {
       (void)mTlsHandshakeCallback->ClientAuthCertificateRequested();
@@ -347,7 +347,7 @@ class NSSSocketControl final : public CommonSocketControl {
   
   
   struct ClientAuthCertificateRequest {
-    mozilla::UniqueCERTCertificate mServerCertificate;
+    nsTArray<nsTArray<uint8_t>> mPeerCertChain;
     nsTArray<nsTArray<uint8_t>> mCANames;
   };
   mozilla::Maybe<ClientAuthCertificateRequest> mClientAuthCertificateRequest;

@@ -35,6 +35,12 @@ enum class OCSPFetchStatus : uint16_t {
 
 
 
+
+void FindCertsWithSubject(SECMODModule* module, SECItem subject,
+                           nsTArray<nsTArray<uint8_t>>& certs);
+
+
+
 struct IssuerCandidateWithSource {
   mozilla::pkix::Input mDER;  
   IssuerSource mIssuerSource;
