@@ -594,6 +594,17 @@ nsresult nsCORSListenerProxy::Init(nsIChannel* aChannel,
       getter_AddRefs(mOuterNotificationCallbacks));
   aChannel->SetNotificationCallbacks(this);
 
+  
+  
+  
+  RefPtr<HttpBaseChannel> httpBaseChannel = do_QueryObject(aChannel);
+  if (httpBaseChannel && httpBaseChannel->HasRedirectTaintedOrigin() &&
+      mOriginHeaderPrincipal) {
+    mOriginHeaderPrincipal =
+        NullPrincipal::CreateWithInheritedAttributes(mOriginHeaderPrincipal);
+    mHasBeenCrossSite = true;
+  }
+
   nsresult rv =
       UpdateChannel(aChannel, aAllowDataURI, UpdateType::Default, false);
   if (NS_FAILED(rv)) {
@@ -1397,7 +1408,7 @@ void nsCORSPreflightListener::AddResultToCache(nsIRequest* aRequest) {
     }
   }
 
-  if (!age || !EnsurePreflightCache()) {
+  if (!age || !mReferrerPrincipal || !EnsurePreflightCache()) {
     return;
   }
 
@@ -1731,6 +1742,11 @@ nsresult nsCORSListenerProxy::StartCORSPreflight(
   bool withCredentials =
       originalLoadInfo->GetCookiePolicy() == nsILoadInfo::SEC_COOKIES_INCLUDE;
 
+  RefPtr<nsHttpChannel> reqCh = do_QueryObject(aRequestChannel);
+  
+  
+  bool hasTaintedOrigin = reqCh && reqCh->HasRedirectTaintedOrigin();
+
   RefPtr<CORSCacheEntry> entry;
 
   nsLoadFlags loadFlags;
@@ -1740,7 +1756,7 @@ nsresult nsCORSListenerProxy::StartCORSPreflight(
   
   bool disableCache = (loadFlags & nsIRequest::LOAD_BYPASS_CACHE);
 
-  if (sPreflightCache && !disableCache) {
+  if (sPreflightCache && !disableCache && !hasTaintedOrigin) {
     OriginAttributes attrs;
     StoragePrincipalHelper::GetOriginAttributesForNetworkState(aRequestChannel,
                                                                attrs);
@@ -1810,10 +1826,10 @@ nsresult nsCORSListenerProxy::StartCORSPreflight(
   
   
   
-  RefPtr<nsHttpChannel> reqCh = do_QueryObject(aRequestChannel);
   RefPtr<nsHttpChannel> preCh = do_QueryObject(preHttp);
   if (preCh && reqCh) {  
     preCh->SetWarningReporter(reqCh->GetWarningReporter());
+    preCh->SetRedirectTaintedOrigin(hasTaintedOrigin);
   }
 
   nsTArray<nsCString> preflightHeaders;
@@ -1837,8 +1853,9 @@ nsresult nsCORSListenerProxy::StartCORSPreflight(
 
   
   RefPtr<nsCORSPreflightListener> preflightListener =
-      new nsCORSPreflightListener(principal, aCallback, loadContext,
-                                  withCredentials, method, preflightHeaders);
+      new nsCORSPreflightListener(hasTaintedOrigin ? nullptr : principal.get(),
+                                  aCallback, loadContext, withCredentials,
+                                  method, preflightHeaders);
 
   rv = preflightChannel->SetNotificationCallbacks(preflightListener);
   NS_ENSURE_SUCCESS(rv, rv);

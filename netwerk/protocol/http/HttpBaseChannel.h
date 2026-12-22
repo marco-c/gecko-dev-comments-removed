@@ -613,6 +613,9 @@ class HttpBaseChannel : public nsHashPropertyBag,
 
   
   bool HasRedirectTaintedOrigin() { return LoadTaintedOriginFlag(); }
+  void SetRedirectTaintedOrigin(bool aTainted) {
+    StoreTaintedOriginFlag(aTainted);
+  }
 
   bool ChannelBlockedByOpaqueResponse() const {
     return mChannelBlockedByOpaqueResponse;
