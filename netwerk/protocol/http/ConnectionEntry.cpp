@@ -626,15 +626,21 @@ void ConnectionEntry::RemoveExtendedCONNECTConns(HttpConnectionBase* conn) {
 
 void ConnectionEntry::MakeAllDontReuseExcept(HttpConnectionBase* conn) {
   RefPtr<HttpConnectionUDP> connUDP = do_QueryObject(conn);
+  
+  
+  
+  
+  
+  auto isOuterProxyConn = [](HttpConnectionUDP* aConn) {
+    return aConn && !aConn->IsInTunnel();
+  };
   for (uint32_t index = 0; index < mActiveConns.Length(); ++index) {
     HttpConnectionBase* otherConn = mActiveConns[index];
     if (otherConn != conn) {
-      
-      
-      
       if (IsHttp3ProxyConnection()) {
         RefPtr<HttpConnectionUDP> otherUDP = do_QueryObject(otherConn);
-        if (!connUDP != !otherUDP) {
+        if (!connUDP != !otherUDP &&
+            (isOuterProxyConn(connUDP) || isOuterProxyConn(otherUDP))) {
           continue;
         }
       }
