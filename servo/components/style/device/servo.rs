@@ -12,7 +12,9 @@ use crate::logical_geometry::WritingMode;
 use crate::media_queries::MediaType;
 use crate::properties::ComputedValues;
 use crate::properties::style_structs::Font;
-use crate::queries::values::PrefersColorScheme;
+use crate::queries::values::{
+    PrefersColorScheme, PrefersContrast, PrefersReducedMotion, PrefersReducedTransparency,
+};
 use crate::servo::media_features::PointerCapabilities;
 use crate::values::KeyframesName;
 use crate::values::computed::font::GenericFontFamily;
@@ -83,6 +85,15 @@ pub struct MediaData {
     
     #[ignore_malloc_size_of = "Pure stack type"]
     pub prefers_color_scheme: PrefersColorScheme,
+    
+    #[ignore_malloc_size_of = "Pure stack type"]
+    pub prefers_contrast: PrefersContrast,
+    
+    #[ignore_malloc_size_of = "Pure stack type"]
+    pub prefers_reduced_motion: PrefersReducedMotion,
+    
+    #[ignore_malloc_size_of = "Pure stack type"]
+    pub prefers_reduced_transparency: PrefersReducedTransparency,
     
     #[ignore_malloc_size_of = "Pure stack type"]
     pub primary_pointer_capabilities: PointerCapabilities,
@@ -336,6 +347,51 @@ impl Device {
     
     pub fn color_scheme(&self) -> PrefersColorScheme {
         self.extra.media_data.prefers_color_scheme
+    }
+
+    
+    
+    
+    
+    
+    pub fn set_contrast(&mut self, new_contrast: PrefersContrast) {
+        self.extra.media_data.prefers_contrast = new_contrast;
+    }
+
+    
+    pub fn contrast(&self) -> PrefersContrast {
+        self.extra.media_data.prefers_contrast
+    }
+
+    
+    
+    
+    
+    
+    pub fn set_reduced_motion(&mut self, new_reduced_motion: PrefersReducedMotion) {
+        self.extra.media_data.prefers_reduced_motion = new_reduced_motion;
+    }
+
+    
+    pub fn reduced_motion(&self) -> PrefersReducedMotion {
+        self.extra.media_data.prefers_reduced_motion
+    }
+
+    
+    
+    
+    
+    
+    pub fn set_reduced_transparency(
+        &mut self,
+        new_reduced_transparency: PrefersReducedTransparency,
+    ) {
+        self.extra.media_data.prefers_reduced_transparency = new_reduced_transparency;
+    }
+
+    
+    pub fn reduced_transparency(&self) -> PrefersReducedTransparency {
+        self.extra.media_data.prefers_reduced_transparency
     }
 
     

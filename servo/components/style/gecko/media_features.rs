@@ -11,7 +11,10 @@ use crate::gecko_bindings::structs;
 use crate::media_queries::MediaType;
 use crate::parser::ParserContext;
 use crate::queries::feature::{AllowsRanges, Evaluator, FeatureFlags, QueryFeatureDescription};
-use crate::queries::values::{Orientation, PrefersColorScheme};
+use crate::queries::values::{
+    Orientation, PrefersColorScheme, PrefersContrast, PrefersReducedMotion,
+    PrefersReducedTransparency,
+};
 use crate::values::computed::{CSSPixelLength, Context, Ratio, Resolution};
 use crate::values::specified::color::ForcedColors;
 use app_units::Au;
@@ -184,20 +187,6 @@ fn eval_resolution(context: &Context) -> Resolution {
     Resolution::from_dppx(resolution_dppx)
 }
 
-#[derive(Clone, Copy, Debug, FromPrimitive, Parse, ToCss)]
-#[repr(u8)]
-enum PrefersReducedMotion {
-    NoPreference,
-    Reduce,
-}
-
-#[derive(Clone, Copy, Debug, FromPrimitive, Parse, ToCss)]
-#[repr(u8)]
-enum PrefersReducedTransparency {
-    NoPreference,
-    Reduce,
-}
-
 
 
 
@@ -245,21 +234,6 @@ fn eval_prefers_reduced_transparency(
         PrefersReducedTransparency::NoPreference => !prefers_reduced,
         PrefersReducedTransparency::Reduce => prefers_reduced,
     }
-}
-
-
-
-#[derive(Clone, Copy, Debug, FromPrimitive, Parse, PartialEq, ToCss)]
-#[repr(u8)]
-pub enum PrefersContrast {
-    
-    More,
-    
-    Less,
-    
-    Custom,
-    
-    NoPreference,
 }
 
 

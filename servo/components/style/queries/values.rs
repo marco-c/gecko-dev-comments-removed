@@ -4,6 +4,7 @@
 
 
 
+use crate::derives::*;
 use app_units::Au;
 use euclid::default::Size2D;
 
@@ -42,4 +43,45 @@ impl Orientation {
 pub enum PrefersColorScheme {
     Light,
     Dark,
+}
+
+
+
+#[derive(Clone, Copy, Debug, FromPrimitive, Parse, PartialEq, ToCss)]
+#[repr(u8)]
+pub enum PrefersReducedMotion {
+    
+    NoPreference,
+    
+    
+    
+    
+    Reduce,
+}
+
+
+
+#[derive(Clone, Copy, Debug, FromPrimitive, Parse, PartialEq, ToCss)]
+#[repr(u8)]
+pub enum PrefersReducedTransparency {
+    
+    NoPreference,
+    
+    
+    Reduce,
+}
+
+
+
+#[derive(Clone, Copy, Debug, FromPrimitive, Parse, PartialEq, ToCss)]
+#[repr(u8)]
+pub enum PrefersContrast {
+    
+    More,
+    
+    Less,
+    
+    Custom,
+    
+    NoPreference,
 }
