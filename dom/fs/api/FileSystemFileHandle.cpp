@@ -2,8 +2,6 @@
 
 
 
-
-
 #include "FileSystemFileHandle.h"
 
 #include "fs/FileSystemRequestHandler.h"
@@ -59,6 +57,12 @@ already_AddRefed<Promise> FileSystemFileHandle::GetFile(ErrorResult& aError) {
   }
 
   return promise.forget();
+}
+
+already_AddRefed<Promise> FileSystemFileHandle::GetLiveFile(
+    ErrorResult& aError) {
+  aError.ThrowNotSupportedError("getLiveFile() is not implemented yet");
+  return nullptr;
 }
 
 already_AddRefed<Promise> FileSystemFileHandle::CreateWritable(
