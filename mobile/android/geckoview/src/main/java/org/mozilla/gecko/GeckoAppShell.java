@@ -126,8 +126,7 @@ public class GeckoAppShell {
 
       
       
-      if (BuildConfig.MOZ_CRASHREPORTER && BuildConfig.MOZILLA_OFFICIAL) {
-        
+      if (BuildConfig.MOZ_CRASHREPORTER) {
         return super.reportException(thread, exc);
       }
       return false;
