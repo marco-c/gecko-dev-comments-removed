@@ -314,9 +314,6 @@ pref("network.buffer.cache.size",  16384);
 pref("network.http.http2.default-hpack-buffer", 4096);
 
 
-pref("network.http.http2.push-allowance", 32768);
-
-
 pref("network.http.keep-alive.timeout", 109);
 
 
