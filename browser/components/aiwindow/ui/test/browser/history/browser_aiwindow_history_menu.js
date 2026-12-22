@@ -303,12 +303,10 @@ async function getFullpageAiWindow(aiWin) {
 async function getHistoryMenuRoot(aiWindow) {
   await TestUtils.waitForCondition(
     () =>
-      aiWindow.shadowRoot?.querySelector("smartwindow-history-menu")
-        ?.shadowRoot,
+      aiWindow.shadowRoot?.querySelector("smartwindow-more-menu")?.shadowRoot,
     "History menu component should be rendered"
   );
-  return aiWindow.shadowRoot.querySelector("smartwindow-history-menu")
-    .shadowRoot;
+  return aiWindow.shadowRoot.querySelector("smartwindow-more-menu").shadowRoot;
 }
 
 

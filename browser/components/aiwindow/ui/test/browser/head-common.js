@@ -510,6 +510,8 @@ async function waitForSidebarClosed(win) {
 
 
 
+
+
 async function waitForSidebarOpen(win) {
   const box = win.document.getElementById("ai-window-box");
   const splitter = win.document.getElementById("ai-window-splitter");
@@ -518,6 +520,14 @@ async function waitForSidebarOpen(win) {
       !box.collapsed && !splitter.collapsed && AIWindowUI.isSidebarOpen(win),
     "Wait for AI sidebar slide-open to finish"
   );
+  const sidebarWin =
+    win.document.getElementById("ai-window-browser")?.contentWindow;
+  if (
+    sidebarWin?.document.querySelector("ai-window") &&
+    !sidebarWin.innerWidth
+  ) {
+    await BrowserTestUtils.waitForEvent(sidebarWin, "resize");
+  }
   return box;
 }
 

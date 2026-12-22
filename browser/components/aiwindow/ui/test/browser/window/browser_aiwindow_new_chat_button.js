@@ -47,7 +47,7 @@ describe("New chat button", () => {
 
   it("is in the full page history menu", async () => {
     const historyMenu = await TestUtils.waitForCondition(() => {
-      const el = aiWindow.shadowRoot?.querySelector("smartwindow-history-menu");
+      const el = aiWindow.shadowRoot?.querySelector("smartwindow-more-menu");
       return el?.shadowRoot && el;
     }, "Wait for AI Window and history menu to render");
 
