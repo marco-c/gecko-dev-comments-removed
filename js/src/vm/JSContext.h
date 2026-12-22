@@ -39,7 +39,6 @@
 #include "util/StructuredSpewer.h"
 #include "vm/Activation.h"  
 #include "vm/MallocProvider.h"
-#include "vm/MatchPairs.h"
 #include "vm/Runtime.h"
 #include "wasm/WasmContext.h"
 
@@ -540,51 +539,6 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
 
   
   js::ContextData<js::irregexp::Isolate*> isolate;
-
-#ifdef NIGHTLY_BUILD
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  struct RegExpGlobalCacheData {
-    bool inUse = false;
-    js::MatchPair matches[js::GlobalModeCachePairCount];
-    int32_t successfulMatches = 0;
-    int32_t currentMatch = 0;
-    int32_t pairsPerMatch = 0;
-    int32_t reachedEnd = 0;
-  };
-  js::ContextData<RegExpGlobalCacheData> regExpGlobalCacheData;
-
-  const void* addressofRegExpGlobalCacheData() {
-    return &regExpGlobalCacheData.refNoCheck();
-  }
-#endif
 
   
 

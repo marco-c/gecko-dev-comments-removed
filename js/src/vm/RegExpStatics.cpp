@@ -38,9 +38,9 @@ bool RegExpStatics::executeLazy(JSContext* cx) {
 
   
   Rooted<JSLinearString*> input(cx, matchesInput);
-  RegExpRunStatus status = RegExpShared::execute(cx, &shared, input, lazyIndex,
-                                                 false, &this->matches);
-  if (status.isError()) {
+  RegExpRunStatus status =
+      RegExpShared::execute(cx, &shared, input, lazyIndex, &this->matches);
+  if (status == RegExpRunStatus::Error) {
     return false;
   }
 
@@ -48,7 +48,7 @@ bool RegExpStatics::executeLazy(JSContext* cx) {
 
 
 
-  MOZ_RELEASE_ASSERT(status.isSuccess());
+  MOZ_RELEASE_ASSERT(status == RegExpRunStatus::Success);
 
   
   pendingLazyEvaluation = false;

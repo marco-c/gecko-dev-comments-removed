@@ -18,9 +18,6 @@
 
 namespace js {
 
-
-constexpr int32_t GlobalModeCachePairCount = 64;
-
 struct MatchPair final {
   int32_t start;
   int32_t limit;
@@ -65,6 +62,7 @@ class MatchPairs {
   MatchPair* pairs_;
 
  protected:
+  
   MatchPairs() : pairCount_(0), pairs_(nullptr) {}
 
  protected:
@@ -78,9 +76,6 @@ class MatchPairs {
   }
 
  public:
-  MatchPairs(MatchPair* pairs, uint32_t pairCount)
-      : pairCount_(pairCount), pairs_(pairs) {}
-
   void checkAgainst(size_t inputLength) {
 #ifdef DEBUG
     for (size_t i = 0; i < pairCount_; i++) {

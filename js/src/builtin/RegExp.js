@@ -128,7 +128,10 @@ function RegExpMatch(string) {
 
     if (global) {
       
-      return RegExpGlobalMatchOpt(rx, S, flags);
+      var fullUnicode = !!(flags & REGEXP_ANY_UNICODE_MASK);
+
+      
+      return RegExpGlobalMatchOpt(rx, S, fullUnicode);
     }
 
     
@@ -195,10 +198,7 @@ function RegExpMatchSlowPath(rx, S) {
 
 
 
-function RegExpGlobalMatchOpt(rx, S, flags) {
-  
-  var fullUnicode = !!(flags & REGEXP_ANY_UNICODE_MASK);
-
+function RegExpGlobalMatchOpt(rx, S, fullUnicode) {
   
   var lastIndex = 0;
   rx.lastIndex = 0;
@@ -211,19 +211,10 @@ function RegExpGlobalMatchOpt(rx, S, flags) {
 
   var lengthS = S.length;
 
-#ifdef NIGHTLY_BUILD
-  var useGlobalModeCache = MaybeAcquireGlobalRegExpCache(flags);
-  try {
-#endif
-
   
   while (true) {
     
-#ifdef NIGHTLY_BUILD
-    var position = RegExpSearcher(rx, S, lastIndex, useGlobalModeCache);
-#else
     var position = RegExpSearcher(rx, S, lastIndex);
-#endif
 
     
     if (position === -1) {
@@ -251,13 +242,6 @@ function RegExpGlobalMatchOpt(rx, S, flags) {
     
     n++;
   }
-#ifdef NIGHTLY_BUILD
-  } finally {
-    if (useGlobalModeCache) {
-      RegExpReleaseGlobalCache();
-    }
-  }
-#endif
 }
 
 
@@ -760,19 +744,10 @@ function RegExpGlobalReplaceOptSimple(rx, S, lengthS, replaceValue, flags) {
   
   var nextSourcePosition = 0;
 
-#ifdef NIGHTLY_BUILD
-  var useGlobalModeCache = MaybeAcquireGlobalRegExpCache(flags);
-  try {
-#endif
-
   
   while (true) {
     
-#ifdef NIGHTLY_BUILD
-    var position = RegExpSearcher(rx, S, lastIndex, useGlobalModeCache);
-#else
     var position = RegExpSearcher(rx, S, lastIndex);
-#endif
 
     
     if (position === -1) {
@@ -799,13 +774,6 @@ function RegExpGlobalReplaceOptSimple(rx, S, lengthS, replaceValue, flags) {
       }
     }
   }
-#ifdef NIGHTLY_BUILD
-  } finally {
-    if (useGlobalModeCache) {
-      RegExpReleaseGlobalCache();
-    }
-  }
-#endif
 
   
   if (nextSourcePosition >= lengthS) {
