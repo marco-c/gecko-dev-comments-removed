@@ -818,6 +818,114 @@ TEST(IntervalSet, Substraction)
   EXPECT_EQ(10, i0[1].mEnd);
 }
 
+TEST(IntervalSet, SubstractionOfIntervalSet)
+{
+  IntIntervals i0;
+  i0 += IntInterval(0, 10, 1);
+  i0 += IntInterval(20, 30, 2);
+  i0 += IntInterval(40, 50, 3);
+
+  IntIntervals i1;
+  i1 += IntInterval(2, 4);
+  i1 += IntInterval(6, 8);
+  i1 += IntInterval(25, 45, 5);
+  i0 -= i1;
+
+  EXPECT_EQ(5u, i0.Length());
+  EXPECT_EQ(IntInterval(0, 2), i0[0]);
+  EXPECT_EQ(IntInterval(4, 6), i0[1]);
+  EXPECT_EQ(IntInterval(8, 10), i0[2]);
+  EXPECT_EQ(IntInterval(20, 25), i0[3]);
+  EXPECT_EQ(IntInterval(45, 50), i0[4]);
+  EXPECT_EQ(1, i0[0].mFuzz);
+  EXPECT_EQ(1, i0[1].mFuzz);
+  EXPECT_EQ(1, i0[2].mFuzz);
+  EXPECT_EQ(2, i0[3].mFuzz);
+  EXPECT_EQ(3, i0[4].mFuzz);
+}
+
+TEST(IntervalSet, SubstractionKeepsOwnFuzz)
+{
+  IntIntervals i0;
+  i0 += IntInterval(0, 10, 1);
+  i0 -= IntInterval(0, 4, 3);
+
+  EXPECT_EQ(1u, i0.Length());
+  EXPECT_EQ(IntInterval(4, 10), i0[0]);
+  EXPECT_EQ(1, i0[0].mFuzz);
+}
+
+static IntIntervals Set(std::initializer_list<IntInterval> aIntervals) {
+  IntIntervals set;
+  for (const auto& interval : aIntervals) {
+    set += interval;
+  }
+  return set;
+}
+
+TEST(IntervalSet, SubstractionCases)
+{
+  
+  EXPECT_EQ(Set({{0, 10}}) - Set({{20, 30}}), Set({{0, 10}}));
+  
+  EXPECT_EQ(Set({{0, 10}}) - Set({{0, 4}}), Set({{4, 10}}));
+  EXPECT_EQ(Set({{0, 10}}) - Set({{6, 10}}), Set({{0, 6}}));
+  
+  EXPECT_EQ(Set({{0, 10}}) - Set({{4, 6}}), Set({{0, 4}, {6, 10}}));
+  
+  EXPECT_EQ(Set({{0, 10}, {20, 30}}) - Set({{0, 30}}), Set({}));
+  
+  EXPECT_EQ(Set({{0, 10}, {20, 30}, {40, 50}}) - Set({{5, 45}}),
+            Set({{0, 5}, {45, 50}}));
+  
+  EXPECT_EQ(Set({{0, 10}}) - Set({{10, 20}}), Set({{0, 10}}));
+  
+  EXPECT_EQ(Set({{0, 10}}) - Set({{1, 2}, {4, 5}, {7, 8}}),
+            Set({{0, 1}, {2, 4}, {5, 7}, {8, 10}}));
+  
+  EXPECT_EQ(Set({{0, 10}, {20, 30}}) - Set({{5, 25}, {28, 40}}),
+            Set({{0, 5}, {25, 28}}));
+  
+  EXPECT_EQ(Set({{0, 10}, {20, 30}, {40, 50}}) - Set({{0, 10}, {20, 25}}),
+            Set({{25, 30}, {40, 50}}));
+  
+  EXPECT_EQ(Set({{0, 10}, {20, 30}}) - Set({{0, 10}, {24, 26}}),
+            Set({{20, 24}, {26, 30}}));
+  
+  EXPECT_EQ(Set({{0, 10}, {20, 30}}) - Set({{4, 6}, {25, 26}}),
+            Set({{0, 4}, {6, 10}, {20, 25}, {26, 30}}));
+  
+  EXPECT_EQ(
+      Set({{0, 5}, {10, 15}, {20, 25}, {30, 35}}) - Set({{10, 15}, {20, 22}}),
+      Set({{0, 5}, {22, 25}, {30, 35}}));
+  EXPECT_EQ(
+      Set({{0, 5}, {10, 15}, {20, 25}, {30, 35}}) - Set({{11, 12}, {13, 14}}),
+      Set({{0, 5}, {10, 11}, {12, 13}, {14, 15}, {20, 25}, {30, 35}}));
+  
+  EXPECT_EQ(Set({{0, 5}, {20, 25}}) - Set({{6, 7}, {8, 9}}),
+            Set({{0, 5}, {20, 25}}));
+}
+
+TEST(IntervalSet, AddBeforeLastCases)
+{
+  
+  EXPECT_EQ(Set({{10, 20}}) + IntInterval(0, 5), Set({{0, 5}, {10, 20}}));
+  
+  EXPECT_EQ(Set({{0, 5}, {20, 30}}) + IntInterval(10, 15),
+            Set({{0, 5}, {10, 15}, {20, 30}}));
+  
+  EXPECT_EQ(Set({{0, 5}, {20, 30}}) + IntInterval(5, 10),
+            Set({{0, 10}, {20, 30}}));
+  
+  EXPECT_EQ(Set({{0, 5}, {10, 15}, {20, 25}, {30, 35}}) + IntInterval(4, 21),
+            Set({{0, 25}, {30, 35}}));
+  
+  EXPECT_EQ(Set({{0, 5}, {20, 30}}) + IntInterval(7, 10, 2),
+            Set({{0, 10}, {20, 30}}));
+  
+  EXPECT_EQ(Set({{0, 5, 10}, {20, 30}}) + IntInterval(14, 18), Set({{0, 30}}));
+}
+
 TEST(IntervalSet, AddBeforeShortLastIntervalWithFuzz)
 {
   IntIntervals i0;
