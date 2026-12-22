@@ -577,9 +577,9 @@ class nsDocShell final : public nsDocLoader,
 
   already_AddRefed<nsILoadURIDelegate> GetLoadURIDelegate();
 
-  MOZ_CAN_RUN_SCRIPT nsresult
-  SetupNewViewer(nsIDocumentViewer* aNewViewer,
-                 mozilla::dom::WindowGlobalChild* aWindowActor = nullptr);
+  MOZ_CAN_RUN_SCRIPT nsresult SetupNewViewer(
+      nsIDocumentViewer* aNewViewer,
+      mozilla::dom::WindowGlobalChild* aWindowActor, nsIRequest* aRequest);
 
   
   
