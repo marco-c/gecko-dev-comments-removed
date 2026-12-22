@@ -3136,6 +3136,15 @@ void nsFrameLoader::AttributeChanged(mozilla::dom::Element* aElement,
 
   
   
+  if (RefPtr<nsFrameLoaderOwner> owner = do_QueryObject(mOwnerContent)) {
+    RefPtr<nsFrameLoader> currentFrameLoader = owner->GetFrameLoader();
+    if (currentFrameLoader != this) {
+      return;
+    }
+  }
+
+  
+  
 
   
   
