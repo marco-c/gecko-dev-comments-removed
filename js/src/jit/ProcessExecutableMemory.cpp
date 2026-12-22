@@ -84,18 +84,9 @@ static void* ComputeRandomAllocationAddress() {
 }
 
 #  ifdef NEED_JIT_UNWIND_HANDLING
-static js::JitExceptionHandler sJitExceptionHandler;
+static js::Win64JitExceptionHandler sJitExceptionHandler;
 static bool sHasInstalledFunctionTable = false;
 #  endif
-
-JS_PUBLIC_API void js::SetJitExceptionHandler(JitExceptionHandler handler) {
-#  ifdef NEED_JIT_UNWIND_HANDLING
-  MOZ_ASSERT(!sJitExceptionHandler);
-  sJitExceptionHandler = handler;
-#  else
-  
-#  endif
-}
 
 #  ifdef NEED_JIT_UNWIND_HANDLING
 #    if defined(_M_ARM64)
@@ -609,6 +600,16 @@ static void DecommitPages(void* addr, size_t bytes) {
 #  endif
 }
 #endif
+
+JS_PUBLIC_API void js::SetWin64JitExceptionHandler(
+    js::Win64JitExceptionHandler handler) {
+#ifdef NEED_JIT_UNWIND_HANDLING
+  MOZ_ASSERT(!sJitExceptionHandler);
+  sJitExceptionHandler = handler;
+#else
+  
+#endif
+}
 
 template <size_t NumBits>
 class PageBitSet {

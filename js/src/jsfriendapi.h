@@ -568,13 +568,10 @@ extern JS_PUBLIC_API bool ExecuteInFrameScriptEnvironment(
 extern JS_PUBLIC_API bool IsSavedFrame(JSObject* obj);
 
 
-#if defined(XP_WIN)
 
-
-using JitExceptionHandler = long (*)(void* exceptionRecord,  
-                                     void* context);         
-
-
+using Win64JitExceptionHandler =
+    long (*)(void* exceptionRecord,  
+             void* context);         
 
 
 
@@ -593,8 +590,12 @@ using JitExceptionHandler = long (*)(void* exceptionRecord,
 
 
 
-extern JS_PUBLIC_API void SetJitExceptionHandler(JitExceptionHandler handler);
-#endif
+
+
+
+
+extern JS_PUBLIC_API void SetWin64JitExceptionHandler(
+    Win64JitExceptionHandler handler);
 
 extern JS_PUBLIC_API bool ReportIsNotFunction(JSContext* cx, JS::HandleValue v);
 
