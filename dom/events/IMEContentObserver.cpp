@@ -178,7 +178,11 @@ void IMEContentObserver::Init(nsIWidget& aWidget, nsPresContext& aPresContext,
   FlushMergeableNotifications();
 }
 
-void IMEContentObserver::OnIMEReceivedFocus() {
+void IMEContentObserver::OnIMEReceivedFocus(
+    const IMENotificationSender& aSender) {
+  MOZ_ASSERT(mQueuedSender);
+  MOZ_ASSERT(mQueuedSender == &aSender);
+
   
   
   
@@ -204,14 +208,6 @@ void IMEContentObserver::OnIMEReceivedFocus() {
 
   
   ObserveEditableNode();
-
-  if (!NeedsToNotifyIMEOfSomething()) {
-    return;
-  }
-
-  
-  
-  FlushMergeableNotifications();
 }
 
 dom::Selection* IMEContentObserver::GetSelection() const {
@@ -1518,9 +1514,7 @@ void IMEContentObserver::MergeTextChangeData(
 void IMEContentObserver::CancelNotifyingIMEOfTextChange() {
   MOZ_LOG(sIMECOLog, LogLevel::Debug,
           ("0x%p CancelNotifyingIMEOfTextChange()", this));
-  mTextChangeData.Clear();
-  mPendingTextChange.Clear();
-  mNeedsToNotifyIMEOfTextChange = false;
+  ClearNotifyingIMEOfTextChange();
 }
 
 void IMEContentObserver::MaybeNotifyIMEOfSelectionChange(
@@ -1551,7 +1545,7 @@ void IMEContentObserver::MaybeNotifyIMEOfLayoutChange(
 void IMEContentObserver::CancelNotifyingIMEOfLayoutChange() {
   MOZ_LOG(sIMECOLog, LogLevel::Debug,
           ("0x%p CancelNotifyIMEOfLayoutChange()", this));
-  mTicksUntilNotifyIMEOfLayoutChange = 0;
+  ClearNotifyingIMEOfLayoutChange();
 }
 
 void IMEContentObserver::MaybeNotifyCompositionEventHandled(
@@ -1938,27 +1932,8 @@ IMEContentObserver::IMENotificationSender::Run() {
   
 
   if (observer->mNeedsToNotifyIMEOfFocusSet) {
-    observer->mNeedsToNotifyIMEOfFocusSet = false;
     SendFocusSet(*observer);
-    observer->mQueuedSender = nullptr;
-    
-    
-    
-    
-    
-    if (observer->mNeedsToNotifyIMEOfFocusSet) {
-      MOZ_ASSERT(!observer->mIMEHasFocus);
-      MOZ_LOG(sIMECOLog, LogLevel::Debug,
-              ("0x%p IMENotificationSender::Run(), posting "
-               "IMENotificationSender to current thread",
-               this));
-      observer->mQueuedSender = new IMENotificationSender(observer);
-      observer->mQueuedSender->Dispatch(observer->mDocShell);
-      return NS_OK;
-    }
-    
-    
-    observer->ClearPendingNotifications();
+    MOZ_ASSERT(observer->mQueuedSender != this);
     return NS_OK;
   }
 
@@ -2043,6 +2018,14 @@ IMEContentObserver::IMENotificationSender::Run() {
 
 void IMEContentObserver::IMENotificationSender::SendFocusSet(
     IMEContentObserver& aObserver) {
+  MOZ_ASSERT(aObserver.mNeedsToNotifyIMEOfFocusSet);
+
+  const auto ensureForgetUs = MakeScopeExit([&]() {
+    if (aObserver.mQueuedSender == this) {
+      aObserver.mQueuedSender = nullptr;
+    }
+  });
+
   if (!CanNotifyIME(aObserver, eChangeEventType_Focus)) [[unlikely]] {
     
     
@@ -2050,21 +2033,32 @@ void IMEContentObserver::IMENotificationSender::SendFocusSet(
                 "{}   IMENotificationSender::SendFocusSet(), Warning, does not "
                 "send notification due to impossible to notify IME of focus",
                 static_cast<void*>(this));
-    aObserver.ClearPendingNotifications();
+    
+    
+    
+    aObserver.ClearNotifyingIMEOfFocusSet();
     return;
   }
 
   if (!IsSafeToNotifyIME(aObserver, eChangeEventType_Focus)) [[unlikely]] {
-    MOZ_LOG_FMT(
-        sIMECOLog, LogLevel::Warning,
-        "{}   IMENotificationSender::SendFocusSet(), Warning, does not send "
-        "notification due to unsafe, retrying to send NOTIFY_IME_OF_FOCUS...",
-        static_cast<void*>(this));
-    aObserver.PostFocusSetNotification();
+    MOZ_LOG_FMT(sIMECOLog, LogLevel::Warning,
+                "{}   IMENotificationSender::SendFocusSet(), Warning, does not "
+                "send notification due to unsafe",
+                static_cast<void*>(this));
+    
+    
+    
+    MOZ_LOG_FMT(sIMECOLog, LogLevel::Debug,
+                "{} IMENotificationSender::SendFocusSet(), posting "
+                "IMENotificationSender to current thread, aObserver={{ "
+                "mNeedsToNotifyIMEOfFocusSet={} }}",
+                static_cast<void*>(this),
+                aObserver.mNeedsToNotifyIMEOfFocusSet);
+    aObserver.mQueuedSender = MakeRefPtr<IMENotificationSender>(&aObserver);
+    aObserver.mQueuedSender->Dispatch(aObserver.mDocShell);
     return;
   }
 
-  aObserver.mIMEHasFocus = true;
   
   
   
@@ -2077,6 +2071,37 @@ void IMEContentObserver::IMENotificationSender::SendFocusSet(
               "NOTIFY_IME_OF_FOCUS...",
               static_cast<void*>(this));
 
+  if (!aObserver.mNeedsToNotifyIMEOfFocusSet) [[unlikely]] {
+    MOZ_LOG_FMT(sIMECOLog, LogLevel::Warning,
+                "{} IMENotificationSender::SendFocusSet(), Warning, the "
+                "observer canceled notifying IME of focus change, aObserver={{ "
+                "mQueuedSender={}, mNeedsToNotifyIMEOfTextChange={}, "
+                "mNeedsToNotifyIMEOfSelectionChange={}, "
+                "mTicksUntilNotifyIMEOfLayoutChange={}, "
+                "mNeedsToNotifyIMEOfCompositionEventHandled={} }}",
+                static_cast<void*>(this),
+                static_cast<void*>(aObserver.mQueuedSender),
+                aObserver.mNeedsToNotifyIMEOfTextChange,
+                aObserver.mNeedsToNotifyIMEOfSelectionChange,
+                aObserver.mTicksUntilNotifyIMEOfLayoutChange,
+                aObserver.mNeedsToNotifyIMEOfCompositionEventHandled);
+    if (aObserver.NeedsToNotifyIMEOfSomething()) [[unlikely]] {
+      MOZ_ASSERT_IF(aObserver.mQueuedSender, aObserver.mQueuedSender == this);
+      aObserver.mQueuedSender = MakeRefPtr<IMENotificationSender>(&aObserver);
+      aObserver.mQueuedSender->Dispatch(aObserver.mDocShell);
+    }
+    return;
+  }
+
+  
+  
+  
+  
+  
+  aObserver.ClearPendingNotifications();
+  
+  aObserver.mIMEHasFocus = true;
+
   MOZ_RELEASE_ASSERT(aObserver.mSendingNotification == NOTIFY_IME_OF_NOTHING);
   aObserver.mSendingNotification = NOTIFY_IME_OF_FOCUS;
   IMEStateManager::NotifyIME(IMENotification(NOTIFY_IME_OF_FOCUS),
@@ -2087,12 +2112,30 @@ void IMEContentObserver::IMENotificationSender::SendFocusSet(
   
   
   
-  aObserver.OnIMEReceivedFocus();
+  aObserver.OnIMEReceivedFocus(*this);
 
   MOZ_LOG_FMT(
       sIMECOLog, LogLevel::Debug,
-      "{}   IMENotificationSender::SendFocusSet(), sent NOTIFY_IME_OF_FOCUS",
-      static_cast<void*>(this));
+      "{}   IMENotificationSender::SendFocusSet(), sent NOTIFY_IME_OF_FOCUS, "
+      "aObserver={{ mQueuedSender={}, mNeedsToNotifyIMEOfTextChange={}, "
+      "mNeedsToNotifyIMEOfSelectionChange={}, "
+      "mTicksUntilNotifyIMEOfLayoutChange={}, "
+      "mNeedsToNotifyIMEOfCompositionEventHandled={} }}",
+      static_cast<void*>(this), static_cast<void*>(aObserver.mQueuedSender),
+      aObserver.mNeedsToNotifyIMEOfTextChange,
+      aObserver.mNeedsToNotifyIMEOfSelectionChange,
+      aObserver.mTicksUntilNotifyIMEOfLayoutChange,
+      aObserver.mNeedsToNotifyIMEOfCompositionEventHandled);
+
+  if (aObserver.mQueuedSender == this) {
+    aObserver.mQueuedSender = nullptr;
+  }
+
+  
+  
+  if (aObserver.NeedsToNotifyIMEOfSomething()) {
+    aObserver.FlushMergeableNotifications();
+  }
 }
 
 void IMEContentObserver::IMENotificationSender::SendContentChange(
