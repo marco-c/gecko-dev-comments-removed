@@ -2813,6 +2813,13 @@ nsresult XMLHttpRequestMainThread::InitiateFetch(
         
         mChannel = preload->Channel();
         MOZ_ASSERT(mChannel);
+        
+        
+        if (!preload->HasStopped()) {
+          mChannel->GetNotificationCallbacks(
+              getter_AddRefs(mNotificationCallbacks));
+          mChannel->SetNotificationCallbacks(this);
+        }
         EnsureChannelContentType();
         return NS_OK;
       }
