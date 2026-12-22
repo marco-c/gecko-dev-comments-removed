@@ -436,10 +436,29 @@ static void AddGLDependencies(SandboxBroker::Policy* policy) {
 
   
   
+  
+  
+  
+  
   if (const char* snapRoot = PR_GetEnv("SNAP")) {
-    nsAutoCString snapRootString(snapRoot);
-    snapRootString.AppendLiteral("/gpu-2404");
-    policy->AddTree(rdonly, snapRootString.get());
+    policy->AddTree(rdonly, snapRoot);
+  }
+
+  
+  
+  
+  
+  
+  
+  if (const char* eglVendorDirs = PR_GetEnv("__EGL_VENDOR_LIBRARY_DIRS")) {
+    nsAutoCString dirs(eglVendorDirs);
+    for (const nsACString& dir : dirs.Split(':')) {
+      char* resolvedDir = realpath(PromiseFlatCString(dir).get(), nullptr);
+      if (resolvedDir) {
+        policy->AddTree(rdonly, resolvedDir);
+        free(resolvedDir);
+      }
+    }
   }
 
   
