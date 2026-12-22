@@ -17,6 +17,10 @@ namespace mozilla::dom {
 
 class FileSystemManagerParent;
 
+namespace fs {
+class SnapshotGroup;
+}
+
 class FileSystemWritableFileStreamParent
     : public PFileSystemWritableFileStreamParent {
  public:
@@ -37,6 +41,9 @@ class FileSystemWritableFileStreamParent
   void ActorDestroy(ActorDestroyReason aWhy) override;
 
   nsIInterfaceRequestor* GetOrCreateStreamCallbacks();
+
+  
+  void SetSnapshotGroup(RefPtr<fs::SnapshotGroup> aSnapshotGroup);
 
  private:
   class FileSystemWritableFileStreamCallbacks;

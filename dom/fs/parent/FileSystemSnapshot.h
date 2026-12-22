@@ -5,9 +5,9 @@
 #ifndef DOM_FS_PARENT_FILESYSTEMSNAPSHOT_H_
 #define DOM_FS_PARENT_FILESYSTEMSNAPSHOT_H_
 
-#include "mozilla/Atomics.h"
 #include "mozilla/RefPtr.h"
 #include "mozilla/dom/FileBlobImpl.h"
+#include "mozilla/dom/FileSystemSnapshotGroup.h"
 #include "nsCOMPtr.h"
 #include "nsICloneableInputStream.h"
 #include "nsIInputStream.h"
@@ -16,35 +16,6 @@
 class nsIFile;
 
 namespace mozilla::dom::fs {
-
-
-
-
-
-
-
-
-class SnapshotState final {
- public:
-  NS_INLINE_DECL_THREADSAFE_REFCOUNTING(SnapshotState)
-
-  SnapshotState() = default;
-
-  nsresult Status() const { return mStatus; }
-
-  void Invalidate(nsresult aStatus) {
-    MOZ_ASSERT(NS_FAILED(aStatus));
-    mStatus = aStatus;
-  }
-
-  
-  bool IsUnused() const { return mRefCnt == 1; }
-
- private:
-  ~SnapshotState() = default;
-
-  Atomic<nsresult> mStatus{NS_OK};
-};
 
 
 
