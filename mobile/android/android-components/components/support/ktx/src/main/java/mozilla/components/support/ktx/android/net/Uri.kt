@@ -18,19 +18,13 @@ import java.io.InputStream
 import java.util.UUID
 import mozilla.components.support.base.log.logger.Logger
 import mozilla.components.support.ktx.kotlin.sanitizeFileName
+import mozilla.components.support.ktx.kotlin.stripCommonSubdomains
 
-internal val commonPrefixes = listOf("www.", "mobile.", "m.")
-internal val mobileSubdomains = listOf("mobile", "m")
+private val mobileSubdomains = listOf("mobile", "m")
 
 /** Returns the host without common prefixes like "www" or "m". */
 val Uri.hostWithoutCommonPrefixes: String?
-    get() {
-        val host = host ?: return null
-        for (prefix in commonPrefixes) {
-            if (host.startsWith(prefix)) return host.substring(prefix.length)
-        }
-        return host
-    }
+    get() = host?.stripCommonSubdomains()
 
 /**
  * Checks that the Uri has the same host as [other], with mobile subdomains removed.
@@ -38,19 +32,8 @@ val Uri.hostWithoutCommonPrefixes: String?
  * @param other The Uri to be compared.
  */
 fun Uri.sameHostWithoutMobileSubdomainAs(other: Uri): Boolean {
-    val thisHost =
-        hostWithoutCommonPrefixes?.let {
-            it.split(".").filter { subdomain ->
-                mobileSubdomains.none { mobileSubdomain -> mobileSubdomain == subdomain }
-            }
-        } ?: return false
-    val otherHost =
-        other.hostWithoutCommonPrefixes?.let {
-            it.split(".").filter { subdomain ->
-                mobileSubdomains.none { mobileSubdomain -> mobileSubdomain == subdomain }
-            }
-        } ?: return false
-    return thisHost == otherHost
+    fun Uri.labels() = hostWithoutCommonPrefixes?.split(".")?.filter { it !in mobileSubdomains }
+    return labels()?.let { it == other.labels() } ?: false
 }
 
 /** Returns true if the [Uri] uses the "http" or "https" protocol scheme. */
@@ -169,11 +152,30 @@ internal fun copyFile(temporalFile: File, inStream: InputStream): Long {
 @VisibleForTesting
 @Suppress("TooGenericExceptionCaught")
 internal fun Uri.getFileNameForContentUris(contentResolver: ContentResolver): String {
-    var fileName = ""
+    var fileName: String? = null
     var fileExtension = ""
 
     try {
         fileExtension = getFileExtension(contentResolver)
+        fileName = getFileNameOrNullForContentUris(contentResolver)
+    } catch (e: RuntimeException) {
+        Logger("Uri.kt").warn("Could not read the file extension from the content provider", e)
+    }
+
+    return fileName ?: generateFileName(fileExtension)
+}
+
+/**
+ * Return the filename the content provider has for [this] content:// Uri.
+ *
+ * @param contentResolver The [ContentResolver] to query the content provider with.
+ * @return The sanitized file name, or null if the content provider does not have one or could not be read.
+ */
+@Suppress("TooGenericExceptionCaught")
+fun Uri.getFileNameOrNullForContentUris(contentResolver: ContentResolver): String? {
+    var fileName = ""
+
+    try {
         contentResolver.query(this, null, null, null, null)?.use { cursor ->
             val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             if (nameIndex != -1 && cursor.moveToFirst()) {
@@ -184,7 +186,7 @@ internal fun Uri.getFileNameForContentUris(contentResolver: ContentResolver): St
         Logger("Uri.kt").warn("Could not read the file name from the content provider", e)
     }
 
-    return fileName.sanitizeFileName().ifEmpty { generateFileName(fileExtension) }
+    return fileName.sanitizeFileName().ifEmpty { null }
 }
 
 /** Generate a file name using a randomUUID + the current timestamp. */
