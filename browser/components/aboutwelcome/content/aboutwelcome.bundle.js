@@ -1291,20 +1291,20 @@ __webpack_require__.r(__webpack_exports__);
  });
  var react__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(1);
  var react__WEBPACK_IMPORTED_MODULE_0___default = __webpack_require__.n(react__WEBPACK_IMPORTED_MODULE_0__);
- var prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__(7);
- var prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default = __webpack_require__.n(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13__);
- var _MSLocalized__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(5);
- var _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(3);
- var _MultiStageAboutWelcome__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(4);
- var _LanguageSwitcher__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(8);
- var _CTAParagraph__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(9);
- var _HeroImage__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(10);
- var _OnboardingVideo__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(11);
- var _AdditionalCTA__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(12);
- var _LinkParagraph__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__(14);
- var _ContentTiles__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__(15);
- var _InstallButton__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__(17);
- var _SubmenuButton__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__(13);
+ var prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(7);
+ var prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default = __webpack_require__.n(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1__);
+ var _MSLocalized__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(5);
+ var _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(3);
+ var _MultiStageAboutWelcome__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(4);
+ var _LanguageSwitcher__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(8);
+ var _CTAParagraph__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(9);
+ var _HeroImage__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(10);
+ var _OnboardingVideo__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(11);
+ var _AdditionalCTA__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__(12);
+ var _LinkParagraph__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__(14);
+ var _ContentTiles__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__(15);
+ var _InstallButton__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__(17);
+ var _SubmenuButton__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__(13);
 
 
 
@@ -1374,7 +1374,7 @@ function useAutoDismiss(autoDismiss, messageId) {
     let dismissed = false;
     const dismiss = () => {
       dismissed = true;
-      _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_2__.MultiStageUtils.sendActionTelemetry(messageId, "auto_dismiss", "AUTO_DISMISS");
+      _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_3__.MultiStageUtils.sendActionTelemetry(messageId, "auto_dismiss", "AUTO_DISMISS");
       window.AWFinish();
     };
     const restartCountdown = () => {
@@ -1452,7 +1452,7 @@ const MultiStageProtonScreen = props => {
       } else {
         reason = "nimbus_ready";
       }
-      _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_2__.MultiStageUtils.sendActionTelemetry(messageId, "advance_on_experiment_load", "SPLASH_DISMISSED", {
+      _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_3__.MultiStageUtils.sendActionTelemetry(messageId, "advance_on_experiment_load", "SPLASH_DISMISSED", {
         reason,
         screen_duration
       });
@@ -1629,7 +1629,7 @@ const ProtonScreenActionButtons = props => {
     className: `action-buttons ${content.additional_button ? "additional-cta-container" : ""}`,
     flow: content.additional_button?.flow,
     alignment: content.additional_button?.alignment
-  }, isRtamo ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_InstallButton__WEBPACK_IMPORTED_MODULE_11__.InstallButton, {
+  }, isRtamo ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_InstallButton__WEBPACK_IMPORTED_MODULE_12__.InstallButton, {
     key: addonId,
     addonId: addonId,
     addonType: addonType,
@@ -1639,7 +1639,7 @@ const ProtonScreenActionButtons = props => {
     installedAddons: installedAddons,
     install_label: content.primary_button.label,
     install_complete_label: content.primary_button.install_complete_label
-  }) : react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.Localized, {
+  }) : react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.Localized, {
     text: content.primary_button?.label
   }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("button", {
     ref: buttonRef,
@@ -1655,7 +1655,7 @@ const ProtonScreenActionButtons = props => {
     "data-l10n-args": addonName ? JSON.stringify({
       "addon-name": addonName
     }) : ""
-  })), content.additional_button ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_AdditionalCTA__WEBPACK_IMPORTED_MODULE_8__.AdditionalCTA, {
+  })), content.additional_button ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_AdditionalCTA__WEBPACK_IMPORTED_MODULE_9__.AdditionalCTA, {
     content: content,
     handleAction: props.handleAction,
     activeMultiSelect: activeMultiSelect,
@@ -1669,11 +1669,11 @@ const ProtonScreenActionButtons = props => {
     onChange: () => {
       setIsChecked(!isChecked);
     }
-  }), react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.Localized, {
+  }), react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.Localized, {
     text: content.checkbox.label
   }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("label", {
     htmlFor: "action-checkbox"
-  }))) : null, content.secondary_button ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MultiStageAboutWelcome__WEBPACK_IMPORTED_MODULE_3__.SecondaryCTA, {
+  }))) : null, content.secondary_button ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MultiStageAboutWelcome__WEBPACK_IMPORTED_MODULE_4__.SecondaryCTA, {
     content: content,
     handleAction: props.handleAction,
     activeMultiSelect: activeMultiSelect,
@@ -1728,7 +1728,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
         alignment: alignment ?? "center"
       }, this.renderPicture({
         ...rest
-      }), react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.Localized, {
+      }), react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.Localized, {
         text: title
       }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("h1", {
         id: "mainContentHeader",
@@ -1736,7 +1736,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
         ref: titleRef
       })));
     }
-    return react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.Localized, {
+    return react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.Localized, {
       text: title
     }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("h1", {
       id: "mainContentHeader",
@@ -1762,7 +1762,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
     } = resolveDirectionalImage(image);
     function getLoadingStrategy() {
       for (let url of [imageURL, darkModeImageURL, reducedMotionImageURL, darkModeReducedMotionImageURL]) {
-        if (_lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_2__.MultiStageUtils.getLoadingStrategyFor(url) === "lazy") {
+        if (_lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_3__.MultiStageUtils.getLoadingStrategyFor(url) === "lazy") {
           return "lazy";
         }
       }
@@ -1782,7 +1782,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
       return react__WEBPACK_IMPORTED_MODULE_0___default().createElement("div", {
         className: className,
         style: containerStyle
-      }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.Localized, {
+      }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.Localized, {
         text: alt
       }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("div", {
         className: "sr-only logo-alt"
@@ -1812,7 +1812,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
     }) : null, reducedMotionImageURL ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement("source", {
       srcset: reducedMotionImageURL,
       media: "(prefers-reduced-motion: reduce)"
-    }) : null, react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.Localized, {
+    }) : null, react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.Localized, {
       text: alt
     }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("div", {
       className: "sr-only logo-alt"
@@ -1909,7 +1909,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
     }));
   }
   renderLanguageSwitcher() {
-    return this.props.content.languageSwitcher ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_LanguageSwitcher__WEBPACK_IMPORTED_MODULE_4__.LanguageSwitcher, {
+    return this.props.content.languageSwitcher ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_LanguageSwitcher__WEBPACK_IMPORTED_MODULE_5__.LanguageSwitcher, {
       content: this.props.content,
       handleAction: this.props.handleAction,
       negotiatedLanguage: this.props.negotiatedLanguage,
@@ -1938,7 +1938,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
     });
   }
   renderMoreButton() {
-    return react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_SubmenuButton__WEBPACK_IMPORTED_MODULE_12__.SubmenuButton, {
+    return react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_SubmenuButton__WEBPACK_IMPORTED_MODULE_13__.SubmenuButton, {
       content: this.props.content,
       handleAction: this.props.handleAction,
       buttonType: "more"
@@ -1968,11 +1968,11 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
       "aria-valuenow": currentStep,
       "aria-valuemin": 1,
       "aria-valuemax": total
-    }, content.progress_bar ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MultiStageAboutWelcome__WEBPACK_IMPORTED_MODULE_3__.ProgressBar, {
+    }, content.progress_bar ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MultiStageAboutWelcome__WEBPACK_IMPORTED_MODULE_4__.ProgressBar, {
       step: currentStep,
       previousStep: previousStep,
       totalNumberOfScreens: total
-    }) : react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MultiStageAboutWelcome__WEBPACK_IMPORTED_MODULE_3__.StepsIndicator, {
+    }) : react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MultiStageAboutWelcome__WEBPACK_IMPORTED_MODULE_4__.StepsIndicator, {
       order: order,
       totalNumberOfScreens: total
     }));
@@ -2043,12 +2043,12 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
     return react__WEBPACK_IMPORTED_MODULE_0___default().createElement("div", {
       className: `section-secondary ${content.hide_secondary_section ? "with-secondary-section-hidden" : ""} ${cardStackImageClass}`,
       style: style
-    }, content.dismiss_button && content.reverse_split ? this.renderDismissButton() : null, react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.Localized, {
+    }, content.dismiss_button && content.reverse_split ? this.renderDismissButton() : null, react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.Localized, {
       text: content.image_alt_text
     }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("div", {
       className: "sr-only image-alt",
       role: "img"
-    })), content.hero_image ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_HeroImage__WEBPACK_IMPORTED_MODULE_6__.HeroImage, {
+    })), content.hero_image ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_HeroImage__WEBPACK_IMPORTED_MODULE_7__.HeroImage, {
       url: heroImageUrl
     }) : this.renderHeroText(content.hero_text), this.hasAnimatedContent(content) ? this.renderAnimationPlayPauseButton() : null);
   }
@@ -2073,15 +2073,15 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
     if (isSimpleText) {
       return react__WEBPACK_IMPORTED_MODULE_0___default().createElement(HeroTextWrapper, {
         className: "simple"
-      }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.Localized, {
+      }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.Localized, {
         text: hero_text
       }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("h1", null)));
     }
     return react__WEBPACK_IMPORTED_MODULE_0___default().createElement(HeroTextWrapper, {
       className: "hero-text"
-    }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.Localized, {
+    }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.Localized, {
       text: hero_text.title
-    }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("h1", null)), hero_text.subtitle && react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.Localized, {
+    }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("h1", null)), hero_text.subtitle && react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.Localized, {
       text: hero_text.subtitle
     }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("h2", null)));
   }
@@ -2090,7 +2090,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
     for (const [index, item] of content.entries()) {
       switch (item.type) {
         case "text":
-          elements.push(react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_LinkParagraph__WEBPACK_IMPORTED_MODULE_9__.LinkParagraph, {
+          elements.push(react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_LinkParagraph__WEBPACK_IMPORTED_MODULE_10__.LinkParagraph, {
             key: index,
             text_content: item,
             handleAction: this.props.handleAction
@@ -2121,7 +2121,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
       }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("img", {
         className: `${addonType?.includes("theme") ? "rtamo-theme-icon" : "brand-logo"}`,
         src: addonType?.includes("theme") ? themeScreenshots[0].url : addonIconURL,
-        loading: _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_2__.MultiStageUtils.getLoadingStrategyFor(addonIconURL),
+        loading: _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_3__.MultiStageUtils.getLoadingStrategyFor(addonIconURL),
         alt: "",
         role: "presentation"
       })), react__WEBPACK_IMPORTED_MODULE_0___default().createElement("div", {
@@ -2135,7 +2135,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
     }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("img", {
       className: `${addonType?.includes("theme") ? "rtamo-theme-icon" : "brand-logo"}`,
       src: addonType?.includes("theme") ? themeScreenshots[0].url : addonIconURL,
-      loading: _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_2__.MultiStageUtils.getLoadingStrategyFor(addonIconURL),
+      loading: _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_3__.MultiStageUtils.getLoadingStrategyFor(addonIconURL),
       alt: "",
       role: "presentation"
     }));
@@ -2143,7 +2143,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
   getCombinedInnerStyles(content, isWideScreen) {
     const INNER_CONTENT_CONFIGURABLE_STYLES = ["overflow", "display", "paddingInline", "paddingInlineStart", "paddingInlineEnd", "paddingBlock", "paddingBlockStart", "paddingBlockEnd", "width", "minHeight", "flexGrow"];
     const innerContentStyles = isWideScreen ? content.main_content_style || {} : content.main_content_style_narrow || {};
-    const validInnerStyles = _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_2__.MultiStageUtils.getValidStyle(innerContentStyles, INNER_CONTENT_CONFIGURABLE_STYLES) || {};
+    const validInnerStyles = _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_3__.MultiStageUtils.getValidStyle(innerContentStyles, INNER_CONTENT_CONFIGURABLE_STYLES) || {};
     return {
       ...validInnerStyles,
       justifyContent: content.split_content_justify_content
@@ -2200,7 +2200,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
     if (content.corner_image) {
       cornerImageAnchor = isCenterLargeFullscreen ? "screen" : "card";
     }
-    const secondaryCTATop = content.secondary_button_top ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MultiStageAboutWelcome__WEBPACK_IMPORTED_MODULE_3__.SecondaryCTA, {
+    const secondaryCTATop = content.secondary_button_top ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MultiStageAboutWelcome__WEBPACK_IMPORTED_MODULE_4__.SecondaryCTA, {
       content: content,
       handleAction: this.props.handleAction,
       position: "top"
@@ -2220,14 +2220,14 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
     
     
     
-    const screenStyleJustifyContent = content.screen_style && _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_2__.MultiStageUtils.getValidStyle(content.screen_style, ["justifyContent"]).justifyContent;
+    const screenStyleJustifyContent = content.screen_style && _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_3__.MultiStageUtils.getValidStyle(content.screen_style, ["justifyContent"]).justifyContent;
     return react__WEBPACK_IMPORTED_MODULE_0___default().createElement("main", {
       className: `screen ${this.props.id || ""}
           ${screenClassName} ${textColorClass}`,
       "reverse-split": content.reverse_split ? "" : null,
       fullscreen: content.fullscreen ? "" : null,
       style: {
-        ...(content.screen_style && _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_2__.MultiStageUtils.getValidStyle(content.screen_style, ["overflow", "display"])),
+        ...(content.screen_style && _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_3__.MultiStageUtils.getValidStyle(content.screen_style, ["overflow", "display"])),
         
         
         
@@ -2252,7 +2252,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
       className: `section-main ${isEmbeddedMigration ? "embedded-migration" : ""}${isSystemPromptStyleSpotlight ? "system-prompt-spotlight" : ""}`,
       "hide-secondary-section": content.hide_secondary_section ? String(content.hide_secondary_section) : null,
       role: "document",
-      style: content.screen_style && _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_2__.MultiStageUtils.getValidStyle(content.screen_style, ["width", "padding", "height"])
+      style: content.screen_style && _lib_multistage_utils_mjs__WEBPACK_IMPORTED_MODULE_3__.MultiStageUtils.getValidStyle(content.screen_style, ["width", "padding", "height"])
     }, cornerImageAnchor === "card" ? this.renderCornerImage("card") : null, isCenterLargeFullscreen ? null : secondaryCTATop, includeNoodles ? this.renderNoodles() : null, content.more_button ? this.renderMoreButton() : null, content.dismiss_button && !content.reverse_split ? this.renderDismissButton() : null, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("div", {
       className: `main-content ${hideStepsIndicator ? "no-steps" : ""}`,
       style: {
@@ -2269,7 +2269,7 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
     }, content.logo && content.fullscreen ? this.renderPicture(content.logo) : null, isRtamo && content.fullscreen ? this.renderRTAMOIcon(content.position, addonType, this.props.themeScreenshots, this.props.addonIconURL) : null, content.title || content.subtitle ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement("div", {
       id: "multi-stage-message-welcome-text",
       className: `welcome-text ${content.title_style || ""}`
-    }, content.title ? this.renderTitle(content) : null, content.layout === "last-card" ? this.renderLastCardImage(content) : null, content.subtitle ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.Localized, {
+    }, content.title ? this.renderTitle(content) : null, content.layout === "last-card" ? this.renderLastCardImage(content) : null, content.subtitle ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.Localized, {
       text: content.subtitle
     }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("h2", {
       "data-l10n-args": JSON.stringify({
@@ -2278,17 +2278,17 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
       }),
       "aria-flowto": this.props.messageId?.includes("FEATURE_TOUR") ? "steps" : "",
       id: "mainContentSubheader"
-    })) : null, this.renderActionButtons("after_subtitle", content), content.cta_paragraph ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_CTAParagraph__WEBPACK_IMPORTED_MODULE_5__.CTAParagraph, {
+    })) : null, this.renderActionButtons("after_subtitle", content), content.cta_paragraph ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_CTAParagraph__WEBPACK_IMPORTED_MODULE_6__.CTAParagraph, {
       content: content.cta_paragraph,
       handleAction: this.props.handleAction
-    }) : null) : null, content.video_container ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_OnboardingVideo__WEBPACK_IMPORTED_MODULE_7__.OnboardingVideo, {
+    }) : null) : null, content.video_container ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_OnboardingVideo__WEBPACK_IMPORTED_MODULE_8__.OnboardingVideo, {
       content: content.video_container,
       handleAction: this.props.handleAction
-    }) : null, this.renderLanguageSwitcher(), content?.tiles_container?.position !== "after_supporting_content" ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_ContentTiles__WEBPACK_IMPORTED_MODULE_10__.ContentTiles, this.props) : null, content.above_button_content ? this.renderOrderedContent(content.above_button_content) : null, this.renderActionButtons("after_supporting_content", content), content?.tiles_container?.position === "after_supporting_content" ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_ContentTiles__WEBPACK_IMPORTED_MODULE_10__.ContentTiles, this.props) : null, !hideStepsIndicator && aboveButtonStepsIndicator ? this.renderStepsIndicator() : null, this.renderActionButtons("end", content),
+    }) : null, this.renderLanguageSwitcher(), content?.tiles_container?.position !== "after_supporting_content" ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_ContentTiles__WEBPACK_IMPORTED_MODULE_11__.ContentTiles, this.props) : null, content.above_button_content ? this.renderOrderedContent(content.above_button_content) : null, this.renderActionButtons("after_supporting_content", content), content?.tiles_container?.position === "after_supporting_content" ? react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_ContentTiles__WEBPACK_IMPORTED_MODULE_11__.ContentTiles, this.props) : null, !hideStepsIndicator && aboveButtonStepsIndicator ? this.renderStepsIndicator() : null, this.renderActionButtons("end", content),
     
 
 
-    !hideStepsIndicator && !aboveButtonStepsIndicator && !content.progress_bar && content.fullscreen ? this.renderStepsIndicator() : null), !hideStepsIndicator && !aboveButtonStepsIndicator && !(content.fullscreen && !content.progress_bar) ? this.renderStepsIndicator() : null)), react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.Localized, {
+    !hideStepsIndicator && !aboveButtonStepsIndicator && !content.progress_bar && content.fullscreen ? this.renderStepsIndicator() : null), !hideStepsIndicator && !aboveButtonStepsIndicator && !(content.fullscreen && !content.progress_bar) ? this.renderStepsIndicator() : null)), react__WEBPACK_IMPORTED_MODULE_0___default().createElement(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.Localized, {
       text: content.info_text
     }, react__WEBPACK_IMPORTED_MODULE_0___default().createElement("span", {
       className: "info-text"
@@ -2298,101 +2298,101 @@ class ProtonScreen extends (react__WEBPACK_IMPORTED_MODULE_0___default().PureCom
 const localizableThingShape = {
   
   
-  raw: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-    $l10n: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  raw: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+    $l10n: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
       
       
-      id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+      id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
       
-      text: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+      text: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
       
-      comment: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+      comment: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
     })
   })]),
   
-  string_id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  string_id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  args: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+  args: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
   
-  aria_label: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  aria_label: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  useLangPack: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  useLangPack: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
   
-  inline_icons: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+  inline_icons: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
   
-  zap: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)]),
+  zap: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)]),
   
-  ...Object.fromEntries(_MSLocalized__WEBPACK_IMPORTED_MODULE_1__.CONFIGURABLE_STYLES.map(key => [key, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)])]))
+  ...Object.fromEntries(_MSLocalized__WEBPACK_IMPORTED_MODULE_2__.CONFIGURABLE_STYLES.map(key => [key, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)])]))
 };
-const localizableThingPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact(localizableThingShape)]);
-const actionPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+const localizableThingPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact(localizableThingShape)]);
+const actionPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  type: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  data: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
-  
-  
+  data: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
   
   
   
-  dismiss: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)]),
   
   
-  needsAwait: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)]),
-  
-  navigate: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)]),
-  
-  goBack: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)]),
+  dismiss: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)]),
   
   
+  needsAwait: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)]),
   
-  collectSelect: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)]),
+  navigate: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)]),
   
-  collectTextInput: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)]),
+  goBack: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)]),
   
-  collectContentToggleState: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)]),
   
-  advance_screens: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  
+  collectSelect: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)]),
+  
+  collectTextInput: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)]),
+  
+  collectContentToggleState: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)]),
+  
+  advance_screens: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    behavior: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)]),
-    
-    
-    direction: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number),
+    behavior: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)]),
     
     
-    id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    direction: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number),
+    
+    
+    id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
   }),
   
-  addFlowParams: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  addFlowParams: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  sendDismissTelemetry: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  sendDismissTelemetry: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  reposition: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)]),
+  reposition: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)]),
   
-  once: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
-  
-  
-  theme: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  once: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
   
-  picker: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  theme: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   
-  persistActiveTheme: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)
+  picker: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+  
+  
+  persistActiveTheme: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)
 });
-const buttonPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+const buttonPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
   
   label: localizableThingPropTypes,
   
   
-  targeting: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  targeting: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   action: actionPropTypes,
   
   
-  has_arrow_icon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  has_arrow_icon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
   
   
@@ -2401,44 +2401,44 @@ const buttonPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___defa
   
   
   
-  disabled: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["hasActiveMultiSelect", "hasTextInput", "hasActiveSingleSelect", "hasPinnedSite"]), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)]),
+  disabled: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["hasActiveMultiSelect", "hasTextInput", "hasActiveSingleSelect", "hasPinnedSite"]), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)]),
   
   
-  style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["primary", "secondary", "link"]),
+  style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["primary", "secondary", "link"]),
   
   install_complete_label: localizableThingPropTypes,
   
-  should_focus_button: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  should_focus_button: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
   
-  flow: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["row", "column"]),
+  flow: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["row", "column"]),
   
   text: localizableThingPropTypes,
   
   
   
-  alignment: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["end", "start", "space-between"]),
+  alignment: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["end", "start", "space-between"]),
   
-  size: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["x-small", "small", "large"]),
+  size: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["x-small", "small", "large"]),
   
-  background: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  background: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  marginBlock: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  marginBlock: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  marginInline: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+  marginInline: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
 });
-const textPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([localizableThingPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([
+const textPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([localizableThingPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([
 
-(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  href: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-  
-  
-  where: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  href: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   
+  where: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  link_key: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  
+  
+  link_key: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   
   
@@ -2449,25 +2449,25 @@ const textPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___defaul
   
   
   
-  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   ...localizableThingShape
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().shape({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().shape({
   
-  imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  rtlImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  rtlImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   
-  alt: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+  alt: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
 })]))]);
 const sharedContentTilesProps = {
   
   
-  style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+  style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
   
-  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  header: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  header: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
     title: localizableThingPropTypes,
     
@@ -2476,33 +2476,33 @@ const sharedContentTilesProps = {
     
     alternateTitle: localizableThingPropTypes,
     
-    style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-      ...Object.fromEntries(_ContentTiles__WEBPACK_IMPORTED_MODULE_10__.HEADER_STYLES.map(key => [key, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)])]))
+    style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+      ...Object.fromEntries(_ContentTiles__WEBPACK_IMPORTED_MODULE_11__.HEADER_STYLES.map(key => [key, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)])]))
     }),
     
-    linkStyle: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)
+    linkStyle: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)
   }),
   
   title: localizableThingPropTypes,
   
   subtitle: localizableThingPropTypes
 };
-const addonsPickerDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+const addonsPickerDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   name: localizableThingPropTypes,
   
-  type: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  type: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   description: localizableThingPropTypes,
   
-  icon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  icon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  author: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  author: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     byLine: localizableThingPropTypes,
-    id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-    name: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+    name: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
   }),
   
   install_label: localizableThingPropTypes,
@@ -2512,75 +2512,75 @@ const addonsPickerDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE
   action: actionPropTypes,
   
   
-  source_id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+  source_id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
 });
-const singleSelectDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+const singleSelectDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
   description: localizableThingPropTypes,
   
-  inert: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  inert: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  icon: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().shape({
-    background: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+  icon: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().shape({
+    background: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
   }),
   
-  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   label: localizableThingPropTypes,
   
-  body: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([localizableThingPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-    items: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-      icon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+  body: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([localizableThingPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+    items: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+      icon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
       text: localizableThingPropTypes,
-      style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object)
+      style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object)
     }))
   })]),
   
   
   subtitle: localizableThingPropTypes,
   
-  theme: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  theme: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   tooltip: localizableThingPropTypes,
   
-  type: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  type: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  flair: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().shape({
-    centered: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
-    spacer: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  flair: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().shape({
+    centered: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
+    spacer: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
     text: localizableThingPropTypes
   }),
   
-  style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+  style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
   
-  tilebutton: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().shape({
+  tilebutton: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().shape({
     label: localizableThingPropTypes,
-    style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["primary", "secondary"]),
+    style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["primary", "secondary"]),
     action: actionPropTypes
   }),
   
   
-  targeting: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  targeting: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   
-  pill: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  pill: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     label: localizableThingPropTypes,
-    icon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    icon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
   })
 });
-const multiSelectDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+const multiSelectDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["checkbox", "radio"]),
-  
-  
-  group: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-  
-  defaultValue: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["checkbox", "radio"]),
   
   
-  targeting: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  group: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+  
+  defaultValue: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
+  
+  
+  targeting: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   label: localizableThingPropTypes,
   
@@ -2594,13 +2594,13 @@ const multiSelectDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_
   
   
   
-  randomize: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  randomize: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+  style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
   
   
-  icon: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object)
+  icon: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object)
   }),
   
   
@@ -2610,73 +2610,73 @@ const multiSelectDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_
   
   
   
-  uncheckedNotice: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  uncheckedNotice: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     title: localizableThingPropTypes,
     subtitle: localizableThingPropTypes,
-    iconURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    iconURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
   })
 });
-const actionChecklistDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+const actionChecklistDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  source_id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  source_id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   
-  targeting: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  targeting: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   label: localizableThingPropTypes,
   
   
   action: actionPropTypes,
   
-  showExternalLinkIcon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)
+  showExternalLinkIcon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)
 });
-const pinnableSitesDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+const pinnableSitesDataPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   name: localizableThingPropTypes,
   
   description: localizableThingPropTypes,
   
-  iconUrl: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  iconUrl: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  url: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  url: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  personalized: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  personalized: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
   title: localizableThingPropTypes
 });
-const tilePropType = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+const tilePropType = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["link"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["link"]).isRequired,
   
   action: actionPropTypes,
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["addons-picker"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["addons-picker"]).isRequired,
   
-  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([addonsPickerDataPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(addonsPickerDataPropTypes)]),
+  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([addonsPickerDataPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(addonsPickerDataPropTypes)]),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["theme", "single-select"]).isRequired,
-  category: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-    type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["theme", "single-select"])
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["theme", "single-select"]).isRequired,
+  category: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+    type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["theme", "single-select"])
   }),
   
   action: actionPropTypes,
   
   
-  selected: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  selected: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   
-  autoTrigger: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  autoTrigger: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
   
-  layout: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["carousel"]),
+  layout: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["carousel"]),
   
   
   pill_nav_label: localizableThingPropTypes,
@@ -2684,175 +2684,175 @@ const tilePropType = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default
   
   legend: localizableThingPropTypes,
   
-  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([singleSelectDataPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(singleSelectDataPropTypes)]),
+  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([singleSelectDataPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(singleSelectDataPropTypes)]),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["mobile_downloads"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["mobile_downloads"]).isRequired,
   
-  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
     
-    QR_code: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-      image_url: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    QR_code: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+      image_url: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
       alt_text: localizableThingPropTypes
     }),
     
     
-    email: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-      link_text: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    email: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+      link_text: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
     })
   }),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["multiselect"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["multiselect"]).isRequired,
   
-  multiSelectItemDesign: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["picker", "select-card", "grouped-card"]),
+  multiSelectItemDesign: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["picker", "select-card", "grouped-card"]),
   
   label: localizableThingPropTypes,
   
-  footer: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  footer: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     checkedLabel: localizableThingPropTypes,
     unCheckAllLabel: localizableThingPropTypes
   }),
   
-  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([multiSelectDataPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(multiSelectDataPropTypes)]),
+  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([multiSelectDataPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(multiSelectDataPropTypes)]),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["textarea"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["textarea"]).isRequired,
   
   
   
-  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    character_limit: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number),
+    character_limit: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number),
     
-    container_style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+    container_style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
     
-    char_counter_style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+    char_counter_style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
     
-    textarea_style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+    textarea_style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
     
-    rows: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number),
+    rows: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number),
     
-    column: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number),
+    column: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number),
     
-    placeholder: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    placeholder: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
   }),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["migration-wizard"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["migration-wizard"]).isRequired,
   
-  migration_wizard_options: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  migration_wizard_options: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    force_show_import_all: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+    force_show_import_all: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
     
-    option_expander_title_string: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    option_expander_title_string: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    hide_option_expander_subtitle: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+    hide_option_expander_subtitle: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
     
-    data_import_complete_success_string: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    data_import_complete_success_string: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    selection_header_string: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    selection_header_string: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    selection_subheader_string: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    selection_subheader_string: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    hide_select_all: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+    hide_select_all: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
     
-    checkbox_margin_inline: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    checkbox_margin_inline: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    checkbox_margin_block: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    checkbox_margin_block: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    import_button_string: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    import_button_string: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    import_button_class: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    import_button_class: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    header_font_size: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    header_font_size: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    header_font_weight: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    header_font_weight: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    header_margin_block: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    header_margin_block: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    subheader_font_size: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    subheader_font_size: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    subheader_font_weight: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    subheader_font_weight: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    subheader_margin_block: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    subheader_margin_block: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
   }),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["theme-picker"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["theme-picker"]).isRequired,
   
-  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    installSource: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    installSource: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
   }),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["action_checklist"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["action_checklist"]).isRequired,
   
-  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([actionChecklistDataPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(actionChecklistDataPropTypes)]),
+  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([actionChecklistDataPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(actionChecklistDataPropTypes)]),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["embedded_browser"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["embedded_browser"]).isRequired,
   
-  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    url: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    url: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object)
+    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object)
   }),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["backup_restore"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["backup_restore"]).isRequired,
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["fx_backup_file_path", "fx_backup_password"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["fx_backup_file_path", "fx_backup_password"]).isRequired,
   
-  options: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  options: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    hide_password_input: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+    hide_password_input: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
     
-    hide_secondary_button: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+    hide_secondary_button: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
     
-    file_path_label: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    file_path_label: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    turn_on_backup_header: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    turn_on_backup_header: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    create_password_label: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    create_password_label: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    turn_on_backup_confirm_btn_label: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    turn_on_backup_confirm_btn_label: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    turn_on_backup_cancel_btn_label: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    turn_on_backup_cancel_btn_label: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
   }),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["confirmation-checklist"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["confirmation-checklist"]).isRequired,
   
-  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
     
-    items: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+    items: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
       
-      icon: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().shape({
-        background: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+      icon: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().shape({
+        background: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
       }),
       
       text: localizableThingPropTypes,
@@ -2862,128 +2862,128 @@ const tilePropType = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default
       subtext: localizableThingPropTypes,
       
       
-      link_keys: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf((prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string))
+      link_keys: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf((prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string))
     }))
   }),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["pinnable_sites"]).isRequired,
-  
-  
-  
-  
-  source: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["curated", "topFrecentSites"]),
-  
-  slots: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number),
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["pinnable_sites"]).isRequired,
   
   
   
   
+  source: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["curated", "topFrecentSites"]),
+  
+  slots: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number),
   
   
-  minPersonalized: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number),
   
   
   
-  backfill: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  
+  minPersonalized: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number),
+  
+  
+  
+  backfill: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
   pinButtonLabel: localizableThingPropTypes,
   
   
-  alwaysShowPinButton: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  alwaysShowPinButton: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([pinnableSitesDataPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(pinnableSitesDataPropTypes)]),
+  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([pinnableSitesDataPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(pinnableSitesDataPropTypes)]),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["content-toggle"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["content-toggle"]).isRequired,
   
-  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
     label: localizableThingPropTypes,
     
-    visible: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)
+    visible: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)
   }),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["textbox"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["textbox"]).isRequired,
   
-  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  data: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    content: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    content: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
     
-    alternateContent: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    alternateContent: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-      backgroundColor: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      maxHeight: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+      backgroundColor: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      maxHeight: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
     })
   }),
   ...sharedContentTilesProps
-}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+}), prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
   
-  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["text"]).isRequired,
+  type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["text"]).isRequired,
   
   text: textPropTypes,
   
-  font_styles: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  font_styles: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   
-  link_keys: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf((prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)),
+  link_keys: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf((prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)),
   ...sharedContentTilesProps
 })]);
 const screenContentShape = {
   
-  position: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["center", "center-large", "split", "callout", "card-stack"]),
+  position: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["center", "center-large", "split", "callout", "card-stack"]),
   
-  fullscreen: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  fullscreen: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  progress_bar: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)]),
+  progress_bar: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)]),
   
-  background: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  background: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   
-  background_static: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  background_static: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  hero_image: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  hero_image: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    url: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    url: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
     
-    static_url: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    static_url: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
   }),
   
   
   
   
-  card_stack_image: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  card_stack_image: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
     
     
     
-    type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["float", "bleed", "banner"]),
+    type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["float", "bleed", "banner"]),
     
-    background_uncropped: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-    
-    
-    background_medium: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    background_uncropped: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
     
-    background_small: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    background_medium: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+    
+    
+    background_small: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
   }),
   
-  checkbox: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  checkbox: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
     label: localizableThingPropTypes,
     
-    defaultValue: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+    defaultValue: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
     
     action: actionPropTypes
   }),
@@ -2993,248 +2993,248 @@ const screenContentShape = {
   secondary_button: buttonPropTypes,
   
   
-  secondary_button_top: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([buttonPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(buttonPropTypes)]),
+  secondary_button_top: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([buttonPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(buttonPropTypes)]),
   
   additional_button: buttonPropTypes,
   
   dismiss_button: buttonPropTypes,
   
-  submenu_button: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  submenu_button: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
     
     label: localizableThingPropTypes,
     
     
-    style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["primary", "secondary"]),
+    style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["primary", "secondary"]),
     
-    submenu: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+    submenu: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
       
-      type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["action", "menu", "separator"]).isRequired,
+      type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["action", "menu", "separator"]).isRequired,
       
-      id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+      id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
       
       label: localizableThingPropTypes,
       
       
       action: actionPropTypes,
       
-      icon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+      icon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
       
       
-      submenu: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf((prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object))
+      submenu: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf((prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object))
     })),
     
-    attached_to: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["secondary_button", "additional_button"])
+    attached_to: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["secondary_button", "additional_button"])
   }),
   
-  hide_secondary_section: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  hide_secondary_section: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  split_narrow_bkg_position: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  split_narrow_bkg_position: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  autohide: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  autohide: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  width: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  width: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  padding: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
-  
-  
-  
-  layout: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["inline", "last-card", "survey"]),
+  padding: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
   
   
   
-  zap_border: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  layout: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["inline", "last-card", "survey"]),
+  
+  
+  
+  zap_border: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
   
   
   
-  zap_shadow: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  zap_shadow: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
   
   
-  zap_border_gradient: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  zap_border_gradient: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
   
-  logo: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  logo: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-    
-    
-    videoURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
     
-    rtl: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-      imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      videoURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    videoURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+    
+    
+    rtl: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+      imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      videoURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
     }),
     
     alt: localizableThingPropTypes,
     
-    width: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    width: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    height: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    height: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    marginBlock: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    marginBlock: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    marginInline: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    marginInline: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
     
-    imgStyle: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object)
+    imgStyle: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object)
   }),
   
   
   
-  corner_image: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  corner_image: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
     
-    rtl: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-      imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    rtl: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+      imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
     }),
     
     
     
     
-    position: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["bottom-left", "bottom-right", "top-left", "top-right", "bottom-start", "bottom-end", "top-start", "top-end"]),
+    position: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["bottom-left", "bottom-right", "top-left", "top-right", "bottom-start", "bottom-end", "top-start", "top-end"]),
     
-    width: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    width: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    height: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    height: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    marginBlock: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    marginBlock: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    marginInline: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
-    
-    
-    
-    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+    marginInline: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
     
     
+    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
     
-    entrance_animation: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+    
+    
+    
+    entrance_animation: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
       
-      type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["none", "fade", "slide-block", "slide-inline", "slide-corner", "zoom"]),
+      type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["none", "fade", "slide-block", "slide-inline", "slide-corner", "zoom"]),
       
-      distance: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+      distance: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
       
-      duration: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+      duration: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
       
       
-      delay: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+      delay: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
     })
   }),
   
   
-  center_image: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  center_image: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
     
-    rtl: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-      imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    rtl: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+      imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
     }),
     
     alt: localizableThingPropTypes,
     
     
-    videoURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    videoURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
     
-    width: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    width: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    height: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
-    
-    
-    
-    marginBlock: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    height: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
     
-    marginInline: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
     
-    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+    marginBlock: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    imgStyle: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object)
+    
+    marginInline: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
+    
+    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
+    
+    imgStyle: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object)
   }),
   
   title: localizableThingPropTypes,
   
-  title_logo: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  title_logo: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
     
-    rtl: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-      imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-      darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    rtl: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+      imageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      darkModeImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      reducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+      darkModeReducedMotionImageURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
     }),
     
     alt: localizableThingPropTypes,
     
     
-    videoURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    videoURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    width: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    width: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    height: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    height: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    marginBlock: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    marginBlock: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    marginInline: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+    marginInline: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     
-    alignment: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["top", "center", "bottom"]),
+    alignment: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["top", "center", "bottom"]),
     
-    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
     
-    imgStyle: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object)
+    imgStyle: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object)
   }),
   
-  title_style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["fancy", "shine", "fancy shine"]),
+  title_style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["fancy", "shine", "fancy shine"]),
   
   subtitle: localizableThingPropTypes,
   
   
   
-  above_button_content: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().shape({
+  above_button_content: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().shape({
     
-    type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["text", "image"]),
+    type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["text", "image"]),
     
     
     
@@ -3244,59 +3244,59 @@ const screenContentShape = {
     
     
     
-    link_keys: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf((prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)),
+    link_keys: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf((prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)),
     
-    font_styles: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["legal"])
+    font_styles: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["legal"])
   })),
   
   
-  steps_indicator: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-    string_id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+  steps_indicator: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+    string_id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
   }),
   
-  tiles: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(tilePropType), tilePropType]),
+  tiles: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(tilePropType), tilePropType]),
   
-  tiles_container: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  tiles_container: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
     
     
-    position: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["after_supporting_content"]),
+    position: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["after_supporting_content"]),
     
-    style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-      ...Object.fromEntries(_ContentTiles__WEBPACK_IMPORTED_MODULE_10__.CONTAINER_STYLES.map(key => [key, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)])]))
+    style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+      ...Object.fromEntries(_ContentTiles__WEBPACK_IMPORTED_MODULE_11__.CONTAINER_STYLES.map(key => [key, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)])]))
     })
   }),
   
-  tiles_header: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  tiles_header: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     title: localizableThingPropTypes.isRequired
   }),
   
   
-  reverse_split: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  reverse_split: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
   image_alt_text: localizableThingPropTypes,
   
-  hero_text: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([localizableThingPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  hero_text: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([localizableThingPropTypes, prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     title: localizableThingPropTypes,
     subtitle: localizableThingPropTypes
   })]),
   
-  main_content_style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+  main_content_style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
   
-  main_content_style_narrow: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+  main_content_style_narrow: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
   
-  split_content_justify_content: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+  split_content_justify_content: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
   
-  action_buttons_position: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["after_subtitle", "after_supporting_content", "end"]),
+  action_buttons_position: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["after_subtitle", "after_supporting_content", "end"]),
   
-  action_buttons_above_content: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)]),
+  action_buttons_above_content: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)]),
   
-  has_noodles: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  has_noodles: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  narrow: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  narrow: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
   
-  languageSwitcher: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  languageSwitcher: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     downloading: localizableThingPropTypes,
     cancel: localizableThingPropTypes,
     waiting: localizableThingPropTypes,
@@ -3306,126 +3306,126 @@ const screenContentShape = {
     action: actionPropTypes
   }),
   
-  video_container: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  video_container: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    video_url: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    video_url: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
-    autoPlay: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)
+    autoPlay: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)
   }),
   
-  text_color: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["light", "dark"]),
+  text_color: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["light", "dark"]),
   
   
-  isSystemPromptStyleSpotlight: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  isSystemPromptStyleSpotlight: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  screen_style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-    overflow: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
-    display: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
-    height: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
-    width: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
-    padding: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
-    justifyContent: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)])
+  screen_style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+    overflow: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
+    display: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
+    height: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
+    width: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
+    padding: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
+    justifyContent: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)])
   }),
   
   
-  no_rdm: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  no_rdm: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  split_content_padding_block: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+  split_content_padding_block: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
   
-  split_content_padding_inline: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number)]),
+  split_content_padding_inline: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
   
-  cta_paragraph: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  cta_paragraph: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
-    text: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().shape({
+    text: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().shape({
       
-      string_id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+      string_id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
       
       
-      string_name: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+      string_name: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
     }),
     
     action: actionPropTypes,
     
-    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
+    style: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
     
-    icon: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().shape({
-      iconURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string)
+    icon: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().shape({
+      iconURL: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string)
     }),
     
-    info_tile: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)
+    info_tile: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)
   }),
   
   info_text: localizableThingPropTypes,
   
   
-  isEncryptedBackup: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  isEncryptedBackup: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
   
-  migrate_start: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  migrate_start: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     action: actionPropTypes.isRequired
   }),
   
   
-  migrate_close: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  migrate_close: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     action: actionPropTypes.isRequired
   }),
   
   action_checklist_subtitle: localizableThingPropTypes,
   
-  remove_checklist_button: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  remove_checklist_button: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
     
     label: localizableThingPropTypes,
     
-    source_id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+    source_id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     
     action: actionPropTypes
   }),
   
-  more_button: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-    submenu: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  more_button: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+    submenu: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
       
-      type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["action", "menu", "separator"]),
+      type: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["action", "menu", "separator"]),
       
-      id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+      id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
       
       label: localizableThingPropTypes,
       
       
       action: actionPropTypes,
       
-      icon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+      icon: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
       
       
-      submenu: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf((prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object))
+      submenu: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf((prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object))
     })),
     
-    style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().oneOf(["primary", "secondary"])
+    style: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOf(["primary", "secondary"])
   }),
   
   skip_button: buttonPropTypes,
   
   
-  page_event_listeners: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
-    params: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+  page_event_listeners: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().arrayOf(prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
+    params: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
       
       
       
-      type: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+      type: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
       
-      selector: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
+      selector: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
       
-      options: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact({
+      options: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact({
         
-        capture: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+        capture: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
         
-        once: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+        once: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
         
-        preventDefault: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+        preventDefault: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
         
         
-        interval: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().number),
+        interval: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().number),
         
-        every_window: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool)
+        every_window: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool)
       })
     }),
     
@@ -3442,12 +3442,12 @@ const screenContentShape = {
   
   
   
-  ignorekeys: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  ignorekeys: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  isRtamo: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().bool),
+  isRtamo: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().bool),
   
-  backdrop: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string),
-  backup_show_filepicker: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().shape({
+  backdrop: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
+  backup_show_filepicker: prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().shape({
     action: actionPropTypes
   }),
   
@@ -3456,16 +3456,16 @@ const screenContentShape = {
   
   
   
-  here: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
-  settings: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
-  ios: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
-  android: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
-  terms_of_use: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
-  privacy_notice: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
-  "learn-more": (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object),
-  email_link: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().object)
+  here: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
+  settings: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
+  ios: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
+  android: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
+  terms_of_use: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
+  privacy_notice: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
+  "learn-more": (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object),
+  email_link: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().object)
 };
-const screenContentPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().exact(screenContentShape);
+const screenContentPropTypes = prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().exact(screenContentShape);
 
 
 
@@ -3475,7 +3475,7 @@ MultiStageProtonScreen.propTypes = {
   
   
   
-  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_13___default().string).isRequired,
+  id: (prop_types_prop_types__WEBPACK_IMPORTED_MODULE_1___default().string).isRequired,
   
   content: screenContentPropTypes
 };
@@ -3484,7 +3484,8 @@ MultiStageProtonScreen.propTypes = {
 
  ((module) => {
 
-(function(f){if(true){module.exports=f()}else { var g; }})(function(){var define,module,exports;return (function(){function r(e,n,t){function o(i,f){if(!n[i]){if(!e[i]){var c=undefined;if(!f&&c)return require(i,!0);if(u)return u(i,!0);var a=new Error("Cannot find module '"+i+"'");throw a.code="MODULE_NOT_FOUND",a}var p=n[i]={exports:{}};e[i][0].call(p.exports,function(r){var n=e[i][1][r];return o(n||r)},p,p.exports,r,e,n,t)}return n[i].exports}for(var u=undefined,i=0;i<t.length;i++)o(t[i]);return o}return r})()({1:[function(require,module,exports){
+(function(f){if(true){module.exports=f()}else 
+{ var g; }})(function(){var define,module,exports;return (function(){function r(e,n,t){function o(i,f){if(!n[i]){if(!e[i]){var c=undefined;if(!f&&c)return require(i,!0);if(u)return u(i,!0);var a=new Error("Cannot find module '"+i+"'");throw a.code="MODULE_NOT_FOUND",a}var p=n[i]={exports:{}};e[i][0].call(p.exports,function(r){var n=e[i][1][r];return o(n||r)},p,p.exports,r,e,n,t)}return n[i].exports}for(var u=undefined,i=0;i<t.length;i++)o(t[i]);return o}return r})()({1:[function(require,module,exports){
 
 
 
@@ -4283,7 +4284,8 @@ if (true) {
   
   var throwOnDirectAccess = true;
   module.exports = require('./factoryWithTypeCheckers')(ReactIs.isElement, throwOnDirectAccess);
-} else {}
+} else 
+{}
 
 },{"./factoryWithThrowingShims":2,"./factoryWithTypeCheckers":3,"react-is":11}],5:[function(require,module,exports){
 
@@ -5643,7 +5645,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
 
 
 
-
+;
 
 
 
@@ -5695,7 +5697,7 @@ const ContentTiles = props => {
   }
 
   
-  (0,react__WEBPACK_IMPORTED_MODULE_0__.useEffect)(() => {
+  ;(0,react__WEBPACK_IMPORTED_MODULE_0__.useEffect)(() => {
     
     if (!props.activeMultiSelect) {
       const tilesArray = Array.isArray(tiles) ? tiles : [tiles];
@@ -6189,7 +6191,7 @@ const InstallButton = props => {
     }
     return defaultInstallCompleteLabel;
   }
-  (0,react__WEBPACK_IMPORTED_MODULE_0__.useEffect)(() => {
+  ;(0,react__WEBPACK_IMPORTED_MODULE_0__.useEffect)(() => {
     setInstallComplete(props.installedAddons?.includes(props.addonId));
   }, [props.addonId, props.installedAddons]);
   let buttonLabel = installComplete ? props.install_complete_label || getDefaultInstallCompleteLabel(props.addonType) : props.install_label || defaultInstallLabel;
@@ -6585,7 +6587,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
 
 
 
-
+;
 
 
 
@@ -7496,7 +7498,7 @@ const ActionChecklist = ({
   
   
   
-  (0,react__WEBPACK_IMPORTED_MODULE_0__.useEffect)(() => {
+  ;(0,react__WEBPACK_IMPORTED_MODULE_0__.useEffect)(() => {
     let evaluateAllActionsTargeting = async () => {
       let completedActions = await Promise.all(tiles.map(async item => await evaluateTargeting(item.targeting)));
       let numCompletedActions = completedActions.filter(item => item).length;
@@ -8013,17 +8015,17 @@ function addUtmParams(url, utmTerm) {
  	]);
 
  	
- 	var __webpack_module_cache__ = {};
+ 	const __webpack_module_cache__ = {};
  	
  	
  	function __webpack_require__(moduleId) {
  		
- 		var cachedModule = __webpack_module_cache__[moduleId];
+ 		const cachedModule = __webpack_module_cache__[moduleId];
  		if (cachedModule !== undefined) {
  			return cachedModule.exports;
  		}
  		
- 		var module = __webpack_module_cache__[moduleId] = {
+ 		const module = __webpack_module_cache__[moduleId] = {
  			
  			
  			exports: {}
@@ -8038,47 +8040,36 @@ function addUtmParams(url, utmTerm) {
  	
 
  	
- 	(() => {
- 		
- 		__webpack_require__.n = (module) => {
- 			var getter = module && module.__esModule ?
- 				() => (module['default']) :
- 				() => (module);
- 			__webpack_require__.d(getter, { a: getter });
- 			return getter;
- 		};
- 	})();
+ 	
+ 	__webpack_require__.n = (module) => {
+ 		const getter = module && module.__esModule ?
+ 			() => (module['default']) :
+ 			() => (module);
+ 		__webpack_require__.d(getter, { a: getter });
+ 		return getter;
+ 	};
  	
  	
- 	(() => {
- 		
- 		__webpack_require__.d = (exports, definition) => {
- 			for(var key in definition) {
- 				if(__webpack_require__.o(definition, key) && !__webpack_require__.o(exports, key)) {
- 					Object.defineProperty(exports, key, { enumerable: true, get: definition[key] });
- 				}
+ 	
+ 	__webpack_require__.d = (exports, definition) => {
+ 		for(var key in definition) {
+ 			if(__webpack_require__.o(definition, key) && !__webpack_require__.o(exports, key)) {
+ 				Object.defineProperty(exports, key, { enumerable: true, get: definition[key] });
  			}
- 		};
- 	})();
+ 		}
+ 	};
  	
  	
- 	(() => {
- 		__webpack_require__.o = (obj, prop) => (Object.prototype.hasOwnProperty.call(obj, prop))
- 	})();
+ 	__webpack_require__.o = (obj, prop) => (Object.prototype.hasOwnProperty.call(obj, prop));
  	
  	
- 	(() => {
- 		
- 		__webpack_require__.r = (exports) => {
- 			if(typeof Symbol !== 'undefined' && Symbol.toStringTag) {
- 				Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
- 			}
- 			Object.defineProperty(exports, '__esModule', { value: true });
- 		};
- 	})();
+ 	
+ 	__webpack_require__.r = (exports) => {
+ 		Object.defineProperties(exports, { [Symbol.toStringTag]: { value: 'Module' }, __esModule: { value: true } });
+ 	};
  	
 
-var __webpack_exports__ = {};
+let __webpack_exports__ = {};
 
 (() => {
 "use strict";
@@ -8094,7 +8085,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
 
 
 
-
+;
 
 
 
