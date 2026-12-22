@@ -26,7 +26,9 @@ use crate::{
 
 
 use crate::span::{AddSpan as _, WithSpan};
-pub use analyzer::{ExpressionInfo, FunctionInfo, GlobalUse, Uniformity, UniformityRequirements};
+pub use analyzer::{
+    ExpressionInfo, FunctionInfo, GlobalUse, InlinedSizeError, Uniformity, UniformityRequirements,
+};
 pub use compose::ComposeError;
 pub use expression::{check_literal_value, LiteralError};
 pub use expression::{ConstExpressionError, ExpressionError};
@@ -39,6 +41,15 @@ use self::handles::InvalidHandleError;
 
 
 pub const MAX_TYPE_SIZE: u32 = i32::MAX as u32;
+
+
+
+
+
+
+
+
+pub const MAX_INLINED_FUNCTION_SIZE: u64 = 128 * 1024 * 1024;
 
 bitflags::bitflags! {
     /// Validation flags.
@@ -185,9 +196,6 @@ bitflags::bitflags! {
         const SHADER_FLOAT16 = 1 << 26;
         /// Support for [`ImageClass::External`]
         const TEXTURE_EXTERNAL = 1 << 27;
-        /// Support for `quantizeToF16`, `pack2x16float`, and `unpack2x16float`, which store
-        /// `f16`-precision values in `f32`s.
-        const SHADER_FLOAT16_IN_FLOAT32 = 1 << 28;
         /// Support for fragment shader barycentric coordinates.
         const SHADER_BARYCENTRICS = 1 << 29;
         /// Support for task shaders, mesh shaders, and per-primitive fragment inputs
@@ -232,7 +240,44 @@ bitflags::bitflags! {
         /// Only useful together with [`Capabilities::RAY_TRACING_PIPELINE`], since
         /// hit objects exist only in ray tracing pipeline stages.
         const RAY_TRACING_INVOCATION_REORDER = 1 << 46;
+        /// Allows function arguments to be pointers that refer to a struct
+        /// member or matrix/vector/array element, rather than to the entire
+        /// value.
+        ///
+        /// This capability is not the same as WGSL's
+        /// [`unrestricted_pointer_parameters`] language extension. The
+        /// capability only relaxes the "memory view" restriction described
+        /// above. Unlike the language extension, this capability does not allow
+        /// pointers to the storage, uniform, or workgroup address spaces to
+        /// appear in function arguments.
+        ///
+        /// As currently defined, the capability is supported on GLSL, HLSL, and
+        /// MSL, but not SPIR-V. Eventually, the
+        /// [`unrestricted_pointer_parameters`] language extension will be
+        /// supported on all backends by transforming the Naga module.
+        /// At that point, this capability may be removed, or may be redefined/
+        /// repurposed to describe which backends require the transformation.
+        ///
+        /// [`unrestricted_pointer_parameters`]: https://www.w3.org/TR/WGSL/#language_extension-unrestricted_pointer_parameters
+        const UNRESTRICTED_POINTER_PARAMETERS = 1 << 47;
+
+        // Free flag slot at 1 << 28
     }
+}
+
+
+
+
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CooperativeMatrixConfiguration {
+    pub m: u32,
+    pub n: u32,
+    pub k: u32,
+    
+    pub ab_scalar: crate::Scalar,
+    
+    pub c_scalar: crate::Scalar,
 }
 
 impl Capabilities {
@@ -247,7 +292,9 @@ impl Capabilities {
             Self::DUAL_SOURCE_BLENDING => Some(Ext::DualSourceBlending),
             
             Self::SHADER_FLOAT16 => Some(Ext::F16),
+            Self::FLOAT64 => Some(Ext::WgpuF64),
             Self::SHADER_INT16 => Some(Ext::WgpuInt16),
+            Self::SHADER_INT64 => Some(Ext::WgpuInt64),
             Self::CLIP_DISTANCES => Some(Ext::ClipDistances),
             Self::MESH_SHADER => Some(Ext::WgpuMeshShader),
             Self::RAY_QUERY => Some(Ext::WgpuRayQuery),
@@ -431,6 +478,11 @@ pub struct Validator {
     
     
     trace_rays_payload_type: Option<Handle<crate::Type>>,
+
+    
+    
+    
+    cooperative_matrix_configurations: Option<Vec<CooperativeMatrixConfiguration>>,
 }
 
 #[derive(Debug)]
@@ -650,7 +702,21 @@ impl Validator {
             needs_visit: HandleSet::new(),
             trace_rays_vertex_return: TraceRayVertexReturnState::NoTraceRays,
             trace_rays_payload_type: None,
+            cooperative_matrix_configurations: None,
         }
+    }
+
+    
+    
+    
+    
+    
+    pub fn cooperative_matrix_configurations(
+        &mut self,
+        configurations: impl IntoIterator<Item = CooperativeMatrixConfiguration>,
+    ) -> &mut Self {
+        self.cooperative_matrix_configurations = Some(configurations.into_iter().collect());
+        self
     }
 
     

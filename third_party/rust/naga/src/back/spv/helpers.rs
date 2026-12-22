@@ -1,9 +1,16 @@
 use alloc::{vec, vec::Vec};
+use core::array;
 
 use arrayvec::ArrayVec;
 use spirv::Word;
 
-use crate::{Handle, UniqueArena};
+use crate::{
+    back::spv::{
+        Function, FunctionArgument, Instruction, LookupFunctionType, ResolveGlobal,
+        WrappedFunction, WriterFlags,
+    },
+    Handle, UniqueArena,
+};
 
 pub(super) fn bytes_to_words(bytes: &[u8]) -> Vec<Word> {
     bytes
@@ -15,10 +22,26 @@ pub(super) fn bytes_to_words(bytes: &[u8]) -> Vec<Word> {
 pub(super) fn string_to_words(input: &str) -> Vec<Word> {
     let bytes = input.as_bytes();
 
-    str_bytes_to_words(bytes)
+    debug_str_bytes_to_words(bytes)
 }
 
-pub(super) fn str_bytes_to_words(bytes: &[u8]) -> Vec<Word> {
+
+
+
+
+
+pub(super) fn debug_str_bytes_to_words(bytes: &[u8]) -> Vec<Word> {
+    let sanitized;
+    let bytes = if bytes.contains(&0) {
+        sanitized = bytes
+            .iter()
+            .map(|&b| if b == 0 { b'?' } else { b })
+            .collect::<Vec<_>>();
+        &sanitized[..]
+    } else {
+        bytes
+    };
+
     let mut words = bytes_to_words(bytes);
     if bytes.len().is_multiple_of(4) {
         
@@ -101,14 +124,30 @@ impl crate::AddressSpace {
 
 
 
-pub fn global_needs_wrapper(ir_module: &crate::Module, var: &crate::GlobalVariable) -> bool {
-    match var.space {
+
+
+
+
+pub fn global_needs_wrapper(
+    ir_module: &crate::Module,
+    var: &crate::GlobalVariable,
+    what: ResolveGlobal,
+) -> bool {
+    let (space, ty) = match what {
+        ResolveGlobal::Variable => (var.space, var.ty),
+        ResolveGlobal::ExternalTexturePlane(_) => return false,
+        ResolveGlobal::ExternalTextureParams => (
+            crate::AddressSpace::Uniform,
+            ir_module.special_types.external_texture_params.unwrap(),
+        ),
+    };
+    match space {
         crate::AddressSpace::Uniform
         | crate::AddressSpace::Storage { .. }
         | crate::AddressSpace::Immediate => {}
         _ => return false,
     };
-    match ir_module.types[var.ty].inner {
+    match ir_module.types[ty].inner {
         crate::TypeInner::Struct {
             ref members,
             span: _,
@@ -165,6 +204,78 @@ pub fn is_uniform_matcx2_struct_member_access(
     }
 
     false
+}
+
+impl super::Writer {
+    
+    
+    
+    
+    pub(super) fn write_wrapped_function_signature<const N: usize>(
+        &mut self,
+        wrapped: WrappedFunction,
+        name: &str,
+        parameters: &[(Word, &'static str); N],
+        return_type_id: Word,
+    ) -> (Function, [Word; N]) {
+        let (f, id, args) = self.write_function_signature(name, parameters, return_type_id);
+        self.wrapped_functions.insert(wrapped, id);
+        (f, args)
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    pub(super) fn write_function_signature<const N: usize>(
+        &mut self,
+        name: &str,
+        parameters: &[(Word, &'static str); N],
+        return_type_id: Word,
+    ) -> (Function, Word, [Word; N]) {
+        let mut parameter_type_ids = Vec::with_capacity(N);
+
+        let function_id = self.id_gen.next();
+        if self.flags.contains(WriterFlags::DEBUG) {
+            self.debugs.push(Instruction::name(function_id, name));
+        }
+        let mut function = Function::default();
+
+        let param_ids = array::from_fn(|i| {
+            let (param_type_id, param_name) = parameters[i];
+            parameter_type_ids.push(param_type_id);
+
+            let param_id = self.id_gen.next();
+            function.parameters.push(FunctionArgument {
+                instruction: Instruction::function_parameter(param_type_id, param_id),
+                handle_id: 0,
+                copy_id: None,
+            });
+            if self.flags.contains(WriterFlags::DEBUG) {
+                self.debugs.push(Instruction::name(param_id, param_name));
+            }
+            param_id
+        });
+
+        let function_type_id = self.get_function_type(LookupFunctionType {
+            parameter_type_ids,
+            return_type_id,
+        });
+        function.signature = Some(Instruction::function(
+            return_type_id,
+            function_id,
+            spirv::FunctionControl::empty(),
+            function_type_id,
+        ));
+
+        (function, function_id, param_ids)
+    }
 }
 
 

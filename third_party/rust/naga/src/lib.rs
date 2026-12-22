@@ -65,8 +65,6 @@
 
 
 
-
-
 #![allow(
     clippy::new_without_default,
     clippy::unneeded_field_pattern,

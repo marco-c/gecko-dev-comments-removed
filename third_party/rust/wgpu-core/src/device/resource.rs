@@ -27,9 +27,8 @@ use crate::device::trace::{self, IntoTrace as _};
 use crate::{
     api_log,
     binding_model::{
-        self, BindGroup, BindGroupLateBufferBindingInfo, BindGroupLayout,
-        BindGroupLayoutEntryError, BindGroupLayoutState, BindGroupState, CreateBindGroupError,
-        CreateBindGroupLayoutError,
+        self, BindGroup, BindGroupLayout, BindGroupLayoutEntryError, BindGroupLayoutState,
+        BindGroupState, CreateBindGroupError, CreateBindGroupLayoutError,
     },
     command, conv,
     device::{
@@ -243,6 +242,9 @@ pub struct Device {
 
     pub(crate) command_allocator: command::CommandAllocator,
 
+    
+    
+    
     pub(crate) command_indices: RwLock<CommandIndices>,
 
     
@@ -451,6 +453,24 @@ impl Drop for Device {
                 .destroy_buffer(default_external_texture_params_buffer);
             self.raw.destroy_fence(fence);
         }
+    }
+}
+
+fn map_cooperative_matrix_properties(
+    properties: wgt::CooperativeMatrixProperties,
+) -> naga::valid::CooperativeMatrixConfiguration {
+    let scalar = |ty| match ty {
+        wgt::CooperativeScalarType::F16 => naga::Scalar::F16,
+        wgt::CooperativeScalarType::F32 => naga::Scalar::F32,
+        wgt::CooperativeScalarType::I32 => naga::Scalar::I32,
+        wgt::CooperativeScalarType::U32 => naga::Scalar::U32,
+    };
+    naga::valid::CooperativeMatrixConfiguration {
+        m: properties.m_size,
+        n: properties.n_size,
+        k: properties.k_size,
+        ab_scalar: scalar(properties.ab_type),
+        c_scalar: scalar(properties.cr_type),
     }
 }
 
@@ -891,6 +911,7 @@ impl Device {
             .map_err(|e| self.handle_hal_error(e));
     }
 
+    #[track_caller]
     pub fn handle_hal_error(&self, error: hal::DeviceError) -> DeviceError {
         match error {
             hal::DeviceError::OutOfMemory
@@ -902,6 +923,7 @@ impl Device {
         DeviceError::from_hal(error)
     }
 
+    #[track_caller]
     pub fn handle_hal_error_with_nonfatal_oom(&self, error: hal::DeviceError) -> DeviceError {
         match error {
             hal::DeviceError::OutOfMemory => DeviceError::from_hal(error),
@@ -1258,7 +1280,7 @@ impl Device {
         }
 
         if desc.usage.contains(wgt::BufferUsages::INDEX)
-            && desc.usage.contains(
+            && desc.usage.intersects(
                 wgt::BufferUsages::VERTEX
                     | wgt::BufferUsages::UNIFORM
                     | wgt::BufferUsages::INDIRECT
@@ -2721,6 +2743,12 @@ impl Device {
             self.downlevel.flags,
             naga::valid::ValidationFlags::all(),
         )
+        .cooperative_matrix_configurations(
+            self.adapter
+                .cooperative_matrix_properties()
+                .into_iter()
+                .map(map_cooperative_matrix_properties),
+        )
         .validate(&module)
         .map_err(|inner| {
             pipeline::CreateShaderModuleError::Validation(naga::error::ShaderError {
@@ -2981,14 +3009,10 @@ impl Device {
     }
 
     
-    
     pub(super) fn make_late_sized_buffer_groups(
         shader_binding_sizes: &FastHashMap<naga::ResourceBinding, wgt::BufferSize>,
         layout: &binding_model::PipelineLayout,
     ) -> ArrayVec<pipeline::LateSizedBufferGroup, { hal::MAX_BIND_GROUPS }> {
-        
-        
-        
         layout
             .bind_group_layouts
             .iter()
@@ -2999,22 +3023,14 @@ impl Device {
                 };
 
                 let shader_sizes = bgl
-                    .entries
-                    .values()
-                    .filter_map(|entry| match entry.ty {
-                        wgt::BindingType::Buffer {
-                            min_binding_size: None,
-                            ..
-                        } => {
-                            let rb = naga::ResourceBinding {
-                                group: group_index as u32,
-                                binding: entry.binding,
-                            };
-                            let shader_size =
-                                shader_binding_sizes.get(&rb).map_or(0, |nz| nz.get());
-                            Some(shader_size)
-                        }
-                        _ => None,
+                    .late_sized_bindings
+                    .iter()
+                    .map(|&binding| {
+                        let rb = naga::ResourceBinding {
+                            group: group_index as u32,
+                            binding,
+                        };
+                        shader_binding_sizes.get(&rb).map_or(0, |nz| nz.get())
                     })
                     .collect();
                 pipeline::LateSizedBufferGroup { shader_sizes }
@@ -3360,6 +3376,20 @@ impl Device {
         let raw = unsafe { self.raw().create_bind_group_layout(&hal_desc) }
             .map_err(|e| self.handle_hal_error(e))?;
 
+        let late_sized_bindings = entry_map
+            .values()
+            .filter(|entry| {
+                matches!(
+                    entry.ty,
+                    wgt::BindingType::Buffer {
+                        min_binding_size: None,
+                        ..
+                    }
+                )
+            })
+            .map(|entry| entry.binding)
+            .collect();
+
         let bgl = BindGroupLayout {
             state: ResourceState::Valid(BindGroupLayoutState {
                 raw: binding_model::RawBindGroupLayout::Owning(ManuallyDrop::new(raw)),
@@ -3368,6 +3398,7 @@ impl Device {
             }),
             device: self.clone(),
             entries: entry_map,
+            late_sized_bindings,
             exclusive_pipeline: OnceCell::new(),
             label: label.to_string(),
         };
@@ -3384,7 +3415,7 @@ impl Device {
         decl: &wgt::BindGroupLayoutEntry,
         buffer_init_actions: &mut Vec<BufferInitTrackerAction>,
         dynamic_binding_info: &mut Vec<binding_model::BindGroupDynamicBindingData>,
-        late_buffer_binding_sizes: &mut FastHashMap<u32, wgt::BufferSize>,
+        late_sizes_by_binding: &mut FastHashMap<u32, wgt::BufferSize>,
         used: &mut BindGroupStates,
         snatch_guard: &'a SnatchGuard<'a>,
     ) -> Result<hal::BufferBinding<'a, dyn hal::DynBuffer, NonZeroU64>, CreateBindGroupError> {
@@ -3494,7 +3525,7 @@ impl Device {
         } else {
             let late_size = wgt::BufferSize::new(bind_size)
                 .ok_or_else(|| Error::BindingZeroSize(buffer.error_ident()))?;
-            late_buffer_binding_sizes.insert(binding, late_size);
+            late_sizes_by_binding.insert(binding, late_size);
         }
 
         
@@ -3868,8 +3899,7 @@ impl Device {
         let mut dynamic_binding_info = Vec::new();
         
         
-        
-        let mut late_buffer_binding_sizes = FastHashMap::default();
+        let mut late_sizes_by_binding = FastHashMap::default();
         
         let mut used = BindGroupStates::new();
 
@@ -3897,7 +3927,7 @@ impl Device {
                         decl,
                         &mut buffer_init_actions,
                         &mut dynamic_binding_info,
-                        &mut late_buffer_binding_sizes,
+                        &mut late_sizes_by_binding,
                         &mut used,
                         &snatch_guard,
                     )?;
@@ -3918,7 +3948,7 @@ impl Device {
                             decl,
                             &mut buffer_init_actions,
                             &mut dynamic_binding_info,
-                            &mut late_buffer_binding_sizes,
+                            &mut late_sizes_by_binding,
                             &mut used,
                             &snatch_guard,
                         )?;
@@ -4069,16 +4099,10 @@ impl Device {
             .map_err(|e| self.handle_hal_error(e))?;
 
         
-        let late_buffer_binding_infos = layout
-            .entries
-            .indices()
-            .flat_map(|binding| {
-                let size = late_buffer_binding_sizes.get(&binding).cloned()?;
-                Some(BindGroupLateBufferBindingInfo {
-                    binding_index: binding,
-                    size,
-                })
-            })
+        let late_buffer_binding_sizes = layout
+            .late_sized_bindings
+            .iter()
+            .map(|binding| late_sizes_by_binding[binding])
             .collect();
 
         let bind_group = BindGroup {
@@ -4093,7 +4117,7 @@ impl Device {
             buffer_init_actions,
             texture_init_actions,
             dynamic_binding_info,
-            late_buffer_binding_infos,
+            late_buffer_binding_sizes,
         };
 
         let bind_group = Arc::new(bind_group);
@@ -5443,6 +5467,7 @@ impl Device {
     
     
     
+    #[track_caller]
     pub(crate) fn handle_hal_pipeline_error(
         &self,
         error: hal::PipelineError,
@@ -5669,12 +5694,32 @@ impl Device {
         Ok(query_set)
     }
 
+    #[track_caller]
     pub(crate) fn lose(&self, message: &str) {
         
 
         
         
-        self.valid.store(false, Ordering::Release);
+        let was_valid = self.valid.swap(false, Ordering::AcqRel);
+
+        if was_valid {
+            
+            
+            
+            let info = &self.adapter.raw.info;
+            log::error!(
+                "{} lost at {}: {message}. Adapter: {:?} ({:?}, vendor {:#06x}, device {:#06x}), \
+                 driver: {:?} {:?}",
+                self.error_ident(),
+                core::panic::Location::caller(),
+                info.name,
+                info.backend,
+                info.vendor,
+                info.device,
+                info.driver,
+                info.driver_info,
+            );
+        }
 
         
         if let Some(device_lost_closure) = self.device_lost_closure.lock().take() {

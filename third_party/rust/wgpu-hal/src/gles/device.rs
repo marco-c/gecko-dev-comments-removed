@@ -720,20 +720,10 @@ impl super::Device {
             } else {
                 &context.layout.naga_options
             };
-            let mut writer = glsl::Writer::new(
-                &mut output,
-                &module,
-                &info,
-                naga_options,
-                &pipeline_options,
-                policies,
-            )
-            .map_err(|e| {
-                let msg = format!("{e}");
-                crate::PipelineError::Linkage(map_naga_stage(naga_stage), msg)
-            })?;
+            let mut writer =
+                glsl::Writer::new(&mut output, naga_options, &pipeline_options, policies);
 
-            let reflection_info = writer.write().map_err(|e| {
+            let reflection_info = writer.write(&module, &info).map_err(|e| {
                 let msg = format!("{e}");
                 crate::PipelineError::Linkage(map_naga_stage(naga_stage), msg)
             })?;
@@ -1292,8 +1282,11 @@ impl crate::Device for super::Device {
             unsafe { gl.bind_texture(target, Some(raw)) };
             
             match desc.format.sample_type(None, Some(self.shared.features)) {
+                
+                
                 Some(
                     wgt::TextureSampleType::Float { filterable: false }
+                    | wgt::TextureSampleType::Depth
                     | wgt::TextureSampleType::Uint
                     | wgt::TextureSampleType::Sint,
                 ) => {

@@ -777,6 +777,8 @@ pub struct Writer<'a, W> {
     wrapped: Wrapped,
     written_committed_intersection: bool,
     written_candidate_intersection: bool,
+    
+    written_current_t_max: bool,
     continue_ctx: back::continue_forward::ContinueCtx,
 
     
@@ -842,7 +844,6 @@ pub fn supported_capabilities() -> crate::valid::Capabilities {
         | Caps::SHADER_FLOAT16
         | Caps::SHADER_INT16
         | Caps::TEXTURE_EXTERNAL
-        | Caps::SHADER_FLOAT16_IN_FLOAT32
         | Caps::SHADER_BARYCENTRICS
         | Caps::MESH_SHADER
         
@@ -857,4 +858,5 @@ pub fn supported_capabilities() -> crate::valid::Capabilities {
         
         | Caps::MEMORY_DECORATION_COHERENT
         | Caps::LINEAR_INTERPOLATION
+        | Caps::UNRESTRICTED_POINTER_PARAMETERS 
 }

@@ -36,6 +36,7 @@ impl crate::Binding {
     
     
     
+    
     pub(crate) fn apply_default_interpolation(&mut self, ty: &crate::TypeInner) {
         let crate::Binding::Location {
             interpolation: ref mut interpolation @ None,
@@ -48,7 +49,7 @@ impl crate::Binding {
 
         if let Some(crate::ScalarKind::Float) = ty.scalar_kind() {
             *interpolation = Some(crate::Interpolation::Perspective);
-            *sampling = Some(crate::Sampling::Center);
+            sampling.get_or_insert(crate::Sampling::Center);
         }
     }
 }

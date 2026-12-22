@@ -1966,6 +1966,19 @@ pub enum Expression {
     
     
     
+    RayQueryGetCurrentTMax {
+        
+        
+        
+        query: Handle<Expression>,
+    },
+
+    
+    
+    
+    
+    
+    
     
     
     
@@ -2444,7 +2457,7 @@ pub enum Statement {
         
         result: Handle<Expression>,
         
-        predicate: Option<Handle<Expression>>,
+        predicate: Handle<Expression>,
     },
     
     SubgroupGather {

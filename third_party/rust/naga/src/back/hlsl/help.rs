@@ -56,13 +56,50 @@ pub(super) struct WrappedImageSample {
     pub(super) clamp_to_edge: bool,
 }
 
-#[derive(Clone, Copy, Debug, Hash, Eq, Ord, PartialEq, PartialOrd)]
-pub(super) struct WrappedImageQuery {
-    pub(super) dim: crate::ImageDimension,
-    pub(super) arrayed: bool,
-    pub(super) class: crate::ImageClass,
-    pub(super) query: ImageQuery,
+mod wiq {
+    use super::ImageQuery;
+
+    
+    
+    
+    
+    
+    
+    
+    
+    #[derive(Clone, Copy, Debug, Hash, Eq, Ord, PartialEq, PartialOrd)]
+    pub(in crate::back::hlsl) struct WrappedImageQuery {
+        pub dim: crate::ImageDimension,
+        pub arrayed: bool,
+        pub class: crate::ImageClass,
+        pub query: ImageQuery,
+        _private: (),
+    }
+
+    impl WrappedImageQuery {
+        pub fn new(
+            dim: crate::ImageDimension,
+            arrayed: bool,
+            mut class: crate::ImageClass,
+            query: crate::ImageQuery,
+        ) -> Self {
+            
+            
+            if let crate::ImageClass::Storage { ref mut access, .. } = class {
+                *access = crate::StorageAccess::LOAD;
+            }
+
+            Self {
+                dim,
+                arrayed,
+                class,
+                query: query.into(),
+                _private: (),
+            }
+        }
+    }
 }
+pub(in crate::back::hlsl) use wiq::WrappedImageQuery;
 
 #[derive(Clone, Copy, Debug, Hash, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) struct WrappedConstructor {
@@ -594,6 +631,10 @@ impl<W: Write> super::Writer<'_, W> {
         Ok(())
     }
 
+    
+    
+    
+    
     pub(super) fn write_wrapped_image_query_function_name(
         &mut self,
         query: WrappedImageQuery,
@@ -621,6 +662,11 @@ impl<W: Write> super::Writer<'_, W> {
         Ok(())
     }
 
+    
+    
+    
+    
+    
     
     
     
@@ -1406,6 +1452,10 @@ impl<W: Write> super::Writer<'_, W> {
                         self.written_candidate_intersection = true;
                     }
                 }
+                crate::Expression::RayQueryGetCurrentTMax { .. } if !self.written_current_t_max => {
+                    self.write_current_t_max_function(module)?;
+                    self.written_current_t_max = true;
+                }
                 _ => {}
             }
         }
@@ -2072,12 +2122,7 @@ impl<W: Write> super::Writer<'_, W> {
                             dim,
                             arrayed,
                             class,
-                        } => WrappedImageQuery {
-                            dim,
-                            arrayed,
-                            class,
-                            query: query.into(),
-                        },
+                        } => WrappedImageQuery::new(dim, arrayed, class, query),
                         _ => unreachable!("we only query images"),
                     };
 

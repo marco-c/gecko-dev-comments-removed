@@ -89,6 +89,15 @@ impl Instance {
             .dyn_into()
             .expect("canvas context is not a WebGl2RenderingContext");
 
+        
+        
+        
+        if webgl2_context.is_context_lost() {
+            return Err(crate::InstanceError::new(String::from(
+                "the WebGL 2 context was lost before it could be used",
+            )));
+        }
+
         Ok(Surface {
             canvas,
             webgl2_context,
@@ -123,8 +132,14 @@ impl crate::Instance for Instance {
     unsafe fn enumerate_adapters(
         &self,
         surface_hint: Option<&Surface>,
+        _options: Option<&super::GlAdapterOptions>,
     ) -> Vec<crate::ExposedAdapter<super::Api>> {
         if let Some(surface_hint) = surface_hint {
+            
+            if surface_hint.webgl2_context.is_context_lost() {
+                log::warn!("the WebGL 2 context was lost before an adapter could be created");
+                return Vec::new();
+            }
             let gl = glow::Context::from_webgl2_context(surface_hint.webgl2_context.clone());
 
             unsafe {

@@ -179,6 +179,8 @@ pub enum Error {
     SpirvVersionTooLow(u8, u8),
     #[error("mapping of {0:?} is missing")]
     MissingBinding(crate::ResourceBinding),
+    #[error("external texture binding {0:?} is not supported with fake_missing_bindings")]
+    UnsupportedFakeBinding(crate::ResourceBinding),
 }
 
 #[derive(Default)]
@@ -251,6 +253,15 @@ struct EntryPointContext {
 struct Function {
     signature: Option<Instruction>,
     parameters: Vec<FunctionArgument>,
+    
+    
+    
+    
+    
+    
+    
+    
+    parameter_offsets: Vec<u32>,
     variables: crate::FastHashMap<Handle<crate::LocalVariable>, LocalVariable>,
     
     ray_query_initialization_tracker_variables:
@@ -260,6 +271,8 @@ struct Function {
         crate::FastHashMap<Handle<crate::LocalVariable>, LocalVariable>,
     
     force_loop_bounding_vars: Vec<LocalVariable>,
+    
+    parameter_copies: Vec<LocalVariable>,
 
     
     
@@ -316,10 +329,10 @@ impl Function {
     fn parameter_id(&self, index: u32) -> Word {
         match self.entry_point_context {
             Some(ref context) => context.argument_ids[index as usize],
-            None => self.parameters[index as usize]
-                .instruction
-                .result_id
-                .unwrap(),
+            None => {
+                let offset = self.parameter_offsets[index as usize] as usize;
+                self.parameters[offset].instruction.result_id.unwrap()
+            }
         }
     }
 }
@@ -353,6 +366,11 @@ bitflags::bitflags! {
 
 impl LocalImageType {
     
+    
+    
+    
+    
+    
     fn from_inner(dim: crate::ImageDimension, arrayed: bool, class: crate::ImageClass) -> Self {
         let make_flags = |multi: bool, other: ImageTypeFlags| -> ImageTypeFlags {
             let mut flags = other;
@@ -376,7 +394,21 @@ impl LocalImageType {
                     width: 4,
                 },
                 dim,
-                flags: make_flags(multi, ImageTypeFlags::DEPTH | ImageTypeFlags::SAMPLED),
+                
+                
+                
+                
+                
+                
+                
+                flags: make_flags(
+                    multi,
+                    if multi {
+                        ImageTypeFlags::SAMPLED
+                    } else {
+                        ImageTypeFlags::DEPTH | ImageTypeFlags::SAMPLED
+                    },
+                ),
                 image_format: spirv::ImageFormat::Unknown,
             },
             crate::ImageClass::Storage { format, access: _ } => LocalImageType {
@@ -385,9 +417,25 @@ impl LocalImageType {
                 flags: make_flags(false, ImageTypeFlags::empty()),
                 image_format: format.into(),
             },
-            crate::ImageClass::External => unimplemented!(),
+            crate::ImageClass::External => {
+                
+                
+                
+                unreachable!("External textures must be converted to planes and params")
+            }
         }
     }
+
+    
+    const EXTERNAL_TEXTURE_PLANE: Self = LocalImageType {
+        sampled_type: crate::Scalar {
+            kind: crate::ScalarKind::Float,
+            width: 4,
+        },
+        dim: spirv::Dim::Dim2D,
+        flags: ImageTypeFlags::SAMPLED,
+        image_format: spirv::ImageFormat::Unknown,
+    };
 }
 
 
@@ -590,8 +638,14 @@ enum LookupRayQueryFunction {
     Proceed,
     GenerateIntersection,
     ConfirmIntersection,
-    GetVertexPositions { committed: bool },
-    GetIntersection { committed: bool },
+    GetVertexPositions {
+        committed: bool,
+    },
+    GetIntersection {
+        committed: bool,
+    },
+    
+    GetCurrentTMax,
     Terminate,
 }
 
@@ -722,7 +776,7 @@ enum CachedConstant {
 
 
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct GlobalVariable {
     
     
@@ -788,10 +842,77 @@ impl GlobalVariable {
     }
 }
 
+
+
+
+
+
+#[derive(Clone, Copy)]
+struct ExternalTexture {
+    planes: [GlobalVariable; 3],
+    params: GlobalVariable,
+}
+
+impl ExternalTexture {
+    
+    fn reset_for_function(&mut self) {
+        for plane in &mut self.planes {
+            plane.reset_for_function();
+        }
+        self.params.reset_for_function();
+    }
+}
+
+
+
+
+
+
+
+
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ResolveGlobal {
+    
+    Variable,
+    
+    ExternalTexturePlane(u32),
+    
+    ExternalTextureParams,
+}
+
+
+struct ResolvedGlobal {
+    space: crate::AddressSpace,
+    ty: LookupType,
+    binding: Option<BindingInfo>,
+}
+
+impl ResolvedGlobal {
+    
+    fn binding_array_base(
+        &self,
+        types: &crate::UniqueArena<crate::Type>,
+    ) -> Option<Handle<crate::Type>> {
+        match self.ty {
+            LookupType::Handle(handle) => match types[handle].inner {
+                crate::TypeInner::BindingArray { base, .. } => Some(base),
+                _ => None,
+            },
+            LookupType::Local(LocalType::BindingArray { base, .. }) => Some(base),
+            LookupType::Local(_) => None,
+        }
+    }
+}
+
 struct FunctionArgument {
     
     instruction: Instruction,
     handle_id: Word,
+    
+    
+    
+    copy_id: Option<Word>,
 }
 
 
@@ -968,6 +1089,7 @@ pub struct Writer {
     constant_ids: HandleVec<crate::Expression, Word>,
     cached_constants: crate::FastHashMap<CachedConstant, Word>,
     global_variables: HandleVec<crate::GlobalVariable, GlobalVariable>,
+    external_textures: crate::FastHashMap<Handle<crate::GlobalVariable>, ExternalTexture>,
     std140_compat_uniform_types: crate::FastHashMap<Handle<crate::Type>, Std140CompatTypeInfo>,
     fake_missing_bindings: bool,
     binding_map: BindingMap,
@@ -1051,6 +1173,15 @@ bitflags::bitflags! {
         /// Note: VK_KHR_shader_non_semantic_info must be enabled. This will have no
         /// effect if `options.trace_ray_argument_validation` is set to false.
         const PRINT_ON_TRACE_RAYS_FAIL = 0x40;
+
+        /// When a function passes one of its matrix parameters on to another
+        /// function, store the parameter to a function variable on entry and pass
+        /// the value loaded from it instead.
+        ///
+        /// Qualcomm's proprietary driver for Adreno 5xx GPUs crashes compiling an
+        /// `OpFunctionCall` with an `OpFunctionParameter` of matrix type as an
+        /// argument.
+        const COPY_MATRIX_PARAMETERS = 0x100;
     }
 }
 
@@ -1071,6 +1202,9 @@ pub struct Options<'a> {
     
     pub flags: WriterFlags,
 
+    
+    
+    
     
     
     pub fake_missing_bindings: bool,
@@ -1224,7 +1358,6 @@ pub fn supported_capabilities() -> crate::valid::Capabilities {
         | Caps::SHADER_FLOAT16
         | Caps::SHADER_INT16
         
-        | Caps::SHADER_FLOAT16_IN_FLOAT32
         | Caps::SHADER_BARYCENTRICS
         | Caps::MESH_SHADER
         | Caps::MESH_SHADER_POINT_TOPOLOGY
@@ -1241,4 +1374,5 @@ pub fn supported_capabilities() -> crate::valid::Capabilities {
         | Caps::MEMORY_DECORATION_VOLATILE
         | Caps::LINEAR_INTERPOLATION
         | Caps::DEBUG_PRINTF
+    
 }

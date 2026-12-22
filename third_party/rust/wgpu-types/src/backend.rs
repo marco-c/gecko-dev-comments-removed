@@ -1,6 +1,9 @@
 
 
-use alloc::string::{String, ToString};
+use alloc::{
+    boxed::Box,
+    string::{String, ToString},
+};
 use core::{hash::Hash, str::FromStr};
 
 use macro_rules_attribute::derive;
@@ -70,7 +73,14 @@ pub enum Backend {
 
 impl Backend {
     
-    pub const ALL: [Backend; Backends::all().bits().count_ones() as usize] = [
+    
+    
+    
+    
+    pub const COUNT: usize = Backends::all().bits().count_ones() as usize;
+
+    
+    pub const ALL: [Backend; Self::COUNT] = [
         Self::Noop,
         Self::Vulkan,
         Self::Metal,
@@ -221,6 +231,295 @@ impl Backends {
     }
 }
 
+#[doc(hidden)]
+pub mod __backend_map_private {
+    
+    
+    
+    
+    pub trait Sealed<M: ?Sized> {}
+}
+
+
+
+
+
+
+pub trait DynBackendMapValue<M: ?Sized>:
+    __backend_map_private::Sealed<M> + core::any::Any + core::fmt::Debug
+{
+}
+
+
+
+
+
+
+
+
+
+
+pub trait BackendMapValue<M: ?Sized>: DynBackendMapValue<M> {
+    
+    const BACKEND: Backend;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+pub struct BackendMap<M: ?Sized> {
+    data: [Option<Box<dyn DynBackendMapValue<M>>>; Backend::COUNT],
+}
+
+impl<M: ?Sized> Default for BackendMap<M> {
+    fn default() -> Self {
+        Self {
+            data: core::array::from_fn(|_| None),
+        }
+    }
+}
+
+impl<M: ?Sized> BackendMap<M> {
+    
+    pub fn get<T: BackendMapValue<M>>(&self) -> Option<&T> {
+        self.data[T::BACKEND as usize].as_ref().map(|value| {
+            let value: &dyn core::any::Any = value.as_ref();
+            value.downcast_ref::<T>().unwrap()
+        })
+    }
+
+    
+    
+    
+    
+    
+    pub unsafe fn set<T: BackendMapValue<M>>(mut self, value: T) -> Self {
+        self.data[T::BACKEND as usize] = Some(Box::new(value));
+        self
+    }
+}
+
+impl<M: ?Sized> core::fmt::Debug for BackendMap<M> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("BackendMap")
+            .field("data", &self.data)
+            .finish()
+    }
+}
+
+
+
+
+
+
+
+
+
+
+#[doc(hidden)]
+pub const fn is_crate_root(module_path: &str) -> bool {
+    let bytes = module_path.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b':' {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#[macro_export]
+#[rustfmt::skip]
+#[expect(clippy::crate_in_macro_def, reason = "see comment on `is_crate_root`")]
+macro_rules! backend_map_type {
+    (
+        $macro:ident,
+        $map_ty:ty,
+        $check_trait:ident,
+        $check_struct:ident,
+    ) => {
+        $crate::backend_map_type!(@impl ($) $macro, $map_ty, $check_trait, $check_struct);
+    };
+    
+    (@impl ($d:tt) $macro:ident, $map_ty:ty, $check_trait:ident, $check_struct:ident) => {
+        const _: () = assert!(
+            $crate::is_crate_root(module_path!()),
+            "backend_map_type! must be invoked at the crate root",
+        );
+
+        #[allow(unused)]
+        #[doc(hidden)]
+        pub trait $check_trait { }
+
+        #[allow(unused)]
+        #[doc(hidden)]
+        pub struct $check_struct<const B: usize>;
+
+        macro_rules! $macro {
+            (
+                $d(#[doc = $d doc:expr])*
+                #[backend($d backend:expr)]
+                $d(#[$d attr:meta])*
+                $d vis:vis struct $d inner_name:ident $d defn:tt
+            ) => {
+                $d(#[doc = $d doc])*
+                $d(#[$d attr])*
+                $d vis struct $d inner_name $d defn
+
+                impl $crate::__backend_map_private::Sealed<$map_ty> for $d inner_name { }
+
+                impl $crate::BackendMapValue<$map_ty> for $d inner_name {
+                    const BACKEND: $crate::Backend = $d backend;
+                }
+
+                impl $crate::DynBackendMapValue<$map_ty> for $d inner_name { }
+
+                impl crate::$check_trait for crate::$check_struct<{ $d backend as usize }> { }
+            };
+        }
+        pub(crate) use $macro;
+    };
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#[macro_export]
+#[rustfmt::skip]
+#[expect(clippy::crate_in_macro_def, reason = "see comment on `is_crate_root`")]
+macro_rules! backend_type {
+    (
+        $macro:ident,
+        $trait:path,
+        $check_trait:ident,
+        $check_struct:ident,
+    ) => {
+        $crate::backend_type!(@impl ($) $macro, $trait, $check_trait, $check_struct);
+    };
+    
+    (@impl ($d:tt) $macro:ident, $trait:path, $check_trait:ident, $check_struct:ident) => {
+        const _: () = assert!(
+            $crate::is_crate_root(module_path!()),
+            "backend_type! must be invoked at the crate root",
+        );
+
+        #[allow(unused)]
+        #[doc(hidden)]
+        pub trait $check_trait { }
+
+        #[allow(unused)]
+        #[doc(hidden)]
+        pub struct $check_struct<const B: usize>;
+
+        macro_rules! $macro {
+            (
+                $d(#[doc = $d doc:expr])*
+                #[backend($d backend:expr)]
+                $d(#[$d attr:meta])*
+                $d vis:vis struct $d inner_name:ident $d defn:tt
+            ) => {
+                $d(#[doc = $d doc])*
+                $d(#[$d attr])*
+                $d vis struct $d inner_name $d defn
+
+                impl $trait for $d inner_name { }
+
+                impl crate::$check_trait for crate::$check_struct<{ $d backend as usize }> { }
+            };
+        }
+        pub(crate) use $macro;
+    };
+}
+
 
 
 
@@ -230,6 +529,10 @@ pub struct BackendOptions {
     pub gl: GlBackendOptions,
     
     pub dx12: Dx12BackendOptions,
+    
+    pub vulkan: VulkanBackendOptions,
+    
+    pub metal: MetalBackendOptions,
     
     pub noop: NoopBackendOptions,
 }
@@ -243,6 +546,8 @@ impl BackendOptions {
         Self {
             gl: GlBackendOptions::from_env_or_default(),
             dx12: Dx12BackendOptions::from_env_or_default(),
+            vulkan: VulkanBackendOptions::from_env_or_default(),
+            metal: MetalBackendOptions::from_env_or_default(),
             noop: NoopBackendOptions::from_env_or_default(),
         }
     }
@@ -255,8 +560,118 @@ impl BackendOptions {
         Self {
             gl: self.gl.with_env(),
             dx12: self.dx12.with_env(),
+            vulkan: self.vulkan.with_env(),
+            metal: self.metal.with_env(),
             noop: self.noop.with_env(),
         }
+    }
+}
+
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum MetalShadingLanguageVersion {
+    
+    Version1_0,
+    
+    Version1_1,
+    
+    Version1_2,
+    
+    Version2_0,
+    
+    Version2_1,
+    
+    Version2_2,
+    
+    Version2_3,
+    
+    Version2_4,
+    
+    Version3_0,
+    
+    Version3_1,
+    
+    Version3_2,
+    
+    Version4_0,
+}
+
+impl FromStr for MetalShadingLanguageVersion {
+    type Err = &'static str;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value.trim() {
+            "1.0" => Ok(Self::Version1_0),
+            "1.1" => Ok(Self::Version1_1),
+            "1.2" => Ok(Self::Version1_2),
+            "2.0" => Ok(Self::Version2_0),
+            "2.1" => Ok(Self::Version2_1),
+            "2.2" => Ok(Self::Version2_2),
+            "2.3" => Ok(Self::Version2_3),
+            "2.4" => Ok(Self::Version2_4),
+            "3.0" => Ok(Self::Version3_0),
+            "3.1" => Ok(Self::Version3_1),
+            "3.2" => Ok(Self::Version3_2),
+            "4.0" => Ok(Self::Version4_0),
+            _ => Err("unknown Metal Shading Language version"),
+        }
+    }
+}
+
+
+
+
+
+
+
+#[derive(Clone, Debug, Eq, PartialEq, ConstDefault!)]
+pub struct MetalBackendOptions {
+    
+    
+    
+    
+    
+    
+    
+    pub msl_version: Option<MetalShadingLanguageVersion>,
+    
+    
+    
+    
+    pub probe_msl_version: bool,
+}
+
+impl MetalBackendOptions {
+    
+    #[must_use]
+    pub fn from_env_or_default() -> Self {
+        Self::default().with_env()
+    }
+
+    
+    
+    
+    
+    
+    #[must_use]
+    pub fn with_env(self) -> Self {
+        self.with_env_values(
+            crate::env::var("WGPU_METAL_MSL_VERSION").as_deref(),
+            crate::env::is_set("WGPU_METAL_PROBE_MSL_VERSION"),
+        )
+    }
+
+    fn with_env_values(mut self, version: Option<&str>, probe: bool) -> Self {
+        if let Some(value) = version {
+            match value.parse() {
+                Ok(version) => self.msl_version = Some(version),
+                Err(_) => {
+                    log::warn!("WGPU_METAL_MSL_VERSION={value:?} is not a recognized Metal language version");
+                }
+            }
+        }
+        self.probe_msl_version |= probe;
+        self
     }
 }
 
@@ -740,8 +1155,134 @@ impl Dx12SwapchainKind {
 }
 
 
+
+
+#[derive(Clone, Debug, Eq, PartialEq, ConstDefault!)]
+pub struct VulkanBackendOptions {
+    
+    pub swapchain_kind: VulkanSwapchainKind,
+    
+    
+    
+    
+    
+    
+    
+    pub agility_sdk: Option<Dx12AgilitySDK>,
+}
+
+impl VulkanBackendOptions {
+    
+    
+    
+    #[must_use]
+    pub fn from_env_or_default() -> Self {
+        let swapchain_kind = VulkanSwapchainKind::from_env().unwrap_or_default();
+        let agility_sdk = Dx12AgilitySDK::from_env();
+        Self {
+            swapchain_kind,
+            agility_sdk,
+        }
+    }
+
+    
+    
+    
+    #[must_use]
+    pub fn with_env(self) -> Self {
+        let swapchain_kind = self.swapchain_kind.with_env();
+        let agility_sdk = self
+            .agility_sdk
+            .map(|sdk| sdk.with_env())
+            .or_else(Dx12AgilitySDK::from_env);
+        Self {
+            swapchain_kind,
+            agility_sdk,
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#[derive(Clone, Copy, Debug, ConstDefault!, PartialEq, Eq)]
+pub enum VulkanSwapchainKind {
+    
+    #[custom(default)]
+    Native,
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    #[doc = link_to_wgpu_docs!(["`Device::start_graphics_debugger_capture`"]: "struct.Device.html#method.start_graphics_debugger_capture")]
+    DxgiFromHwnd,
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    DxgiFromVisual,
+}
+
+impl VulkanSwapchainKind {
+    
+    
+    
+    
+    
+    
+    #[must_use]
+    pub fn from_env() -> Option<Self> {
+        let value = crate::env::var("WGPU_VULKAN_SWAPCHAIN_KIND")
+            .as_deref()?
+            .to_lowercase();
+        match value.as_str() {
+            "native" => Some(Self::Native),
+            "dxgi-hwnd" => Some(Self::DxgiFromHwnd),
+            "dxgi-visual" => Some(Self::DxgiFromVisual),
+            _ => None,
+        }
+    }
+
+    
+    
+    
+    #[must_use]
+    pub fn with_env(self) -> Self {
+        if let Some(swapchain_kind) = Self::from_env() {
+            swapchain_kind
+        } else {
+            self
+        }
+    }
+}
+
+
 #[derive(Clone, Copy, Eq, PartialEq, Debug)]
-#[allow(missing_docs)]
+#[expect(missing_docs, reason = "variants are self-explanatory version numbers")]
 pub enum DxcShaderModel {
     V6_0,
     V6_1,
@@ -875,6 +1416,9 @@ impl FromStr for Dx12Compiler {
         })
     }
 }
+
+
+
 
 
 #[derive(Clone, Debug, Eq, PartialEq, ConstDefault!)]
@@ -1035,5 +1579,54 @@ impl GlFenceBehavior {
         } else {
             self
         }
+    }
+}
+
+#[cfg(test)]
+mod metal_tests {
+    use super::{MetalBackendOptions, MetalShadingLanguageVersion as Version};
+    use alloc::format;
+
+    #[test]
+    fn parse_msl_versions() {
+        let values = [
+            "1.0", "1.1", "1.2", "2.0", "2.1", "2.2", "2.3", "2.4", "3.0", "3.1", "3.2", "4.0",
+        ];
+        let mut previous = None;
+        for value in values {
+            let version: Version = value.parse().unwrap();
+            assert_eq!(format!("  {value}\n").parse(), Ok(version));
+            if let Some(previous) = previous {
+                assert!(previous < version);
+            }
+            previous = Some(version);
+        }
+        for value in ["", "3", "3.3", "3.1.0", "metal3.1", "5.0"] {
+            assert!(value.parse::<Version>().is_err());
+        }
+    }
+
+    #[test]
+    fn msl_environment_overrides_preserve_configuration() {
+        let defaults = MetalBackendOptions::default();
+        assert_eq!(defaults.msl_version, None);
+        assert!(!defaults.probe_msl_version);
+        assert_eq!(defaults.clone().with_env_values(None, false), defaults);
+        assert_eq!(
+            defaults.clone().with_env_values(Some("invalid"), false),
+            defaults
+        );
+        let configured = MetalBackendOptions {
+            msl_version: Some(Version::Version3_1),
+            probe_msl_version: true,
+        };
+        assert_eq!(configured.clone().with_env_values(None, false), configured);
+        assert_eq!(
+            configured.clone().with_env_values(Some("invalid"), false),
+            configured
+        );
+        let selected = defaults.with_env_values(Some(" 2.4 "), true);
+        assert_eq!(selected.msl_version, Some(Version::Version2_4));
+        assert!(selected.probe_msl_version);
     }
 }

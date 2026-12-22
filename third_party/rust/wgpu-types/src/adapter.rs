@@ -1,7 +1,9 @@
-use alloc::{borrow::Cow, string::String};
+use alloc::{borrow::Cow, string::String, vec::Vec};
 use core::{fmt, mem};
 
-use crate::{link_to_wgc_docs, link_to_wgpu_docs, Backend, Backends};
+use macro_rules_attribute::derive;
+
+use crate::{link_to_wgc_docs, link_to_wgpu_docs, Backend, Backends, ConstDefault};
 
 #[cfg(any(feature = "serde", test))]
 use serde::{Deserialize, Serialize};
@@ -9,17 +11,42 @@ use serde::{Deserialize, Serialize};
 #[cfg(doc)]
 use crate::{Features, TextureUsages};
 
+bitflags::bitflags! {
+    /// The kinds of work a queue family can execute.
+    #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+    #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+    #[cfg_attr(feature = "serde", serde(transparent))]
+    pub struct QueueFlags: u32 {
+        /// Render passes.
+        const GRAPHICS = 1 << 0;
+        /// Compute passes.
+        const COMPUTE = 1 << 1;
+        /// Buffer and texture copies. Implied by `GRAPHICS` and `COMPUTE`.
+        const TRANSFER = 1 << 2;
+    }
+}
+
+
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+pub struct QueueFamilyInfo {
+    
+    pub capabilities: QueueFlags,
+    
+    pub num_queues: u32,
+}
 
 
 
 
 
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, ConstDefault!)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 pub enum FeatureLevel {
-    #[default]
+    #[custom(default)]
     
     Core,
     
@@ -68,15 +95,22 @@ impl<S> Default for RequestAdapterOptions<S> {
 }
 
 
+pub trait BackendAdapterOptions {}
+
+
+
+pub type BackendAdapterOptionsMap = crate::BackendMap<dyn BackendAdapterOptions>;
+
+
 
 
 
 #[repr(C)]
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, ConstDefault!)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 pub enum PowerPreference {
-    #[default]
+    #[custom(default)]
     
     None = 0,
     
@@ -214,6 +248,9 @@ pub struct AdapterInfo {
     pub transient_saves_memory: Option<bool>,
 
     
+    pub queue_families: Vec<QueueFamilyInfo>,
+
+    
     
     pub limit_bucket: Option<AdapterLimitBucketInfo>,
 }
@@ -235,6 +272,7 @@ impl AdapterInfo {
             subgroup_min_size: crate::MINIMUM_SUBGROUP_MIN_SIZE,
             subgroup_max_size: crate::MAXIMUM_SUBGROUP_MAX_SIZE,
             transient_saves_memory: None,
+            queue_families: Vec::new(),
             limit_bucket: None,
         }
     }
@@ -359,4 +397,22 @@ pub struct CooperativeMatrixProperties {
     
     
     pub saturating_accumulation: bool,
+}
+
+
+
+
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
+pub enum RayTracingInvocationReorderMode {
+    
+    
+    
+    
+    #[default]
+    None,
+    
+    Reorder,
 }

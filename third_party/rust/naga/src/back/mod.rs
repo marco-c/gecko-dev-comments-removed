@@ -308,6 +308,8 @@ impl crate::Expression {
             
             crate::Expression::Load { .. } => 1,
             
+            crate::Expression::RayQueryGetCurrentTMax { .. } => 1,
+            
             _ => 2,
         }
     }

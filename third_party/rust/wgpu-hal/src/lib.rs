@@ -309,7 +309,7 @@ use bitflags::bitflags;
 use raw_window_handle::DisplayHandle;
 use thiserror::Error;
 use wgpu_sync::Arc;
-use wgt::WasmNotSendSync;
+use wgt::{backend_map_type, WasmNotSendSync};
 
 
 
@@ -684,12 +684,22 @@ pub trait Api: Clone + fmt::Debug + Sized + WasmNotSendSync + 'static {
     type PipelineLayout: DynPipelineLayout;
     type ShaderModule: DynShaderModule;
     type RenderPipeline: DynRenderPipeline;
-    type ComputePipeline: DynComputePipeline;
+    type ComputePipeline: DynComputePipeline + ComputePipeline;
     type RayTracingPipeline: DynRayTracingPipeline;
     type PipelineCache: DynPipelineCache;
 
     type AccelerationStructure: DynAccelerationStructure + 'static;
+
+    
+    type AdapterOptions: wgt::BackendMapValue<dyn wgt::BackendAdapterOptions>;
 }
+
+backend_map_type!(
+    adapter_options,
+    dyn wgt::BackendAdapterOptions,
+    AdapterOptionsType,
+    AdapterOptionsTypeAssignment,
+);
 
 pub trait Instance: Sized + WasmNotSendSync {
     type A: Api;
@@ -704,6 +714,7 @@ pub trait Instance: Sized + WasmNotSendSync {
     unsafe fn enumerate_adapters(
         &self,
         surface_hint: Option<&<Self::A as Api>::Surface>,
+        options: Option<&<Self::A as Api>::AdapterOptions>,
     ) -> Vec<ExposedAdapter<Self::A>>;
 }
 
@@ -718,12 +729,18 @@ pub trait Surface: WasmNotSendSync {
     
     
     
+    
+    
+    
     unsafe fn configure(
         &self,
         device: &<Self::A as Api>::Device,
         config: &SurfaceConfiguration,
     ) -> Result<(), SurfaceError>;
 
+    
+    
+    
     
     
     
@@ -817,11 +834,15 @@ pub trait Surface: WasmNotSendSync {
 pub trait Adapter: WasmNotSendSync {
     type A: Api;
 
+    
+    
+    
     unsafe fn open(
         &self,
         features: wgt::Features,
         limits: &wgt::Limits,
         memory_hints: &wgt::MemoryHints,
+        queue_family: u32,
     ) -> Result<OpenDevice<Self::A>, DeviceError>;
 
     
@@ -1391,6 +1412,7 @@ pub trait Queue: WasmNotSendSync {
     
     
     
+    
     unsafe fn present(
         &self,
         surface: &<Self::A as Api>::Surface,
@@ -1405,8 +1427,14 @@ pub trait Queue: WasmNotSendSync {
     
     
     
+    
     unsafe fn wait_for_idle(&self) -> Result<(), DeviceError>;
     unsafe fn get_timestamp_period(&self) -> f32;
+}
+
+pub trait ComputePipeline {
+    
+    fn get_subgroup_size(&self) -> Option<u32>;
 }
 
 
@@ -1642,6 +1670,7 @@ pub trait CommandEncoder: WasmNotSendSync + fmt::Debug {
         dynamic_offsets: &[wgt::DynamicOffset],
     );
 
+    
     
     
     
@@ -1994,6 +2023,29 @@ pub trait CommandEncoder: WasmNotSendSync + fmt::Debug {
     
     
     
+    
+    
+    
+    
+    
+    
+    
+    unsafe fn trace_rays_indirect<'a>(
+        &mut self,
+        buffer: &<Self::A as Api>::Buffer,
+        offset: wgt::BufferAddress,
+        ray_generation_group_data: PipelineGroupData<'a, <Self::A as Api>::Buffer>,
+        miss_group_data: PipelineGroupData<'a, <Self::A as Api>::Buffer>,
+        intersection_group_data: PipelineGroupData<'a, <Self::A as Api>::Buffer>,
+    );
+
+    
+    
+    
+    
+    
+    
+    
     unsafe fn build_acceleration_structures<'a, T>(
         &mut self,
         descriptor_count: u32,
@@ -2126,6 +2178,16 @@ bitflags!(
 );
 
 impl FormatAspects {
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     pub fn new(format: wgt::TextureFormat, aspect: wgt::TextureAspect) -> Self {
         let aspect_mask = match aspect {
             wgt::TextureAspect::All => Self::all(),
@@ -2268,6 +2330,14 @@ pub struct Capabilities {
     
     
     pub cooperative_matrix_properties: Vec<wgt::CooperativeMatrixProperties>,
+
+    
+    
+    
+    
+    
+    
+    pub ray_tracing_invocation_reorder_mode: wgt::RayTracingInvocationReorderMode,
 }
 
 
@@ -3276,6 +3346,7 @@ pub struct TlasInstance {
     pub transform: [f32; 12],
     pub custom_data: u32,
     pub mask: u8,
+    pub flags: wgt::AccelerationStructureInstanceFlags,
     pub blas_address: u64,
     
     

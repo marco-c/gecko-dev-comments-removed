@@ -3,6 +3,63 @@ use super::*;
 
 #[expect(missing_debug_implementations, reason = "would be way too verbose?")]
 pub struct Writer<'a, W> {
+    out: W,
+    options: &'a Options,
+    pipeline_options: &'a PipelineOptions,
+    policies: proc::BoundsCheckPolicies,
+}
+
+impl<'a, W: Write> Writer<'a, W> {
+    
+    pub const fn new(
+        out: W,
+        options: &'a Options,
+        pipeline_options: &'a PipelineOptions,
+        policies: proc::BoundsCheckPolicies,
+    ) -> Self {
+        Self {
+            out,
+            options,
+            pipeline_options,
+            policies,
+        }
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    pub fn write(
+        &mut self,
+        module: &crate::Module,
+        info: &valid::ModuleInfo,
+    ) -> Result<ReflectionInfo, Error> {
+        ModuleWriter::new(
+            &mut self.out,
+            module,
+            info,
+            self.options,
+            self.pipeline_options,
+            self.policies,
+        )?
+        .write()
+    }
+
+    
+    pub fn finish(self) -> W {
+        self.out
+    }
+}
+
+
+pub(super) struct ModuleWriter<'a, W> {
     
     
     pub(in crate::back::glsl) module: &'a crate::Module,
@@ -47,14 +104,8 @@ pub struct Writer<'a, W> {
     clip_distance_count: u32,
 }
 
-impl<'a, W: Write> Writer<'a, W> {
-    
-    
-    
-    
-    
-    
-    pub fn new(
+impl<'a, W: Write> ModuleWriter<'a, W> {
+    fn new(
         out: W,
         module: &'a crate::Module,
         info: &'a valid::ModuleInfo,
@@ -122,14 +173,7 @@ impl<'a, W: Write> Writer<'a, W> {
         Ok(this)
     }
 
-    
-    
-    
-    
-    
-    
-    
-    pub fn write(&mut self) -> Result<ReflectionInfo, Error> {
+    fn write(&mut self) -> Result<ReflectionInfo, Error> {
         
         
 
@@ -1096,13 +1140,9 @@ impl<'a, W: Write> Writer<'a, W> {
                 match built_in {
                     crate::BuiltIn::Position { invariant: true } => {
                         match (self.options.version, self.entry_point.stage) {
-                            (
-                                Version::Embedded {
-                                    version: 300,
-                                    is_webgl: true,
-                                },
-                                ShaderStage::Fragment,
-                            ) => {
+                            (Version::Embedded { .. }, ShaderStage::Fragment) => {
+                                
+                                
                                 
                                 
                                 
@@ -2174,10 +2214,7 @@ impl<'a, W: Write> Writer<'a, W> {
                 self.named_expressions.insert(result, res_name);
 
                 write!(self.out, "subgroupBallot(")?;
-                match predicate {
-                    Some(predicate) => self.write_expr(predicate, ctx)?,
-                    None => write!(self.out, "true")?,
-                }
+                self.write_expr(predicate, ctx)?;
                 writeln!(self.out, ");")?;
             }
             Statement::SubgroupCollectiveOperation {
@@ -3889,6 +3926,7 @@ impl<'a, W: Write> Writer<'a, W> {
             }
             
             Expression::RayQueryGetIntersection { .. }
+            | Expression::RayQueryGetCurrentTMax { .. }
             | Expression::RayQueryVertexPositions { .. }
             | Expression::HitObjectQuery { .. }
             | Expression::CooperativeLoad { .. }

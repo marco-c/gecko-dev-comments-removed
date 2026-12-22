@@ -19,6 +19,100 @@ const INDEXING_FEATURES: wgt::Features = wgt::Features::TEXTURE_BINDING_ARRAY
     .union(wgt::Features::STORAGE_TEXTURE_ARRAY_NON_UNIFORM_INDEXING)
     .union(wgt::Features::UNIFORM_BUFFER_BINDING_ARRAYS)
     .union(wgt::Features::PARTIALLY_BOUND_BINDING_ARRAY);
+
+
+const RAY_TRACING_PIPELINE_FEATURES: wgt::Features =
+    wgt::Features::EXPERIMENTAL_RAY_TRACING_PIPELINES
+        .union(wgt::Features::EXPERIMENTAL_RAY_TRACING_INVOCATION_REORDER)
+        .union(wgt::Features::EXPERIMENTAL_RAY_TRACING_PIPELINES_INDIRECT);
+
+
+
+
+
+
+mod ray_tracing_invocation_reorder {
+    use ash::vk;
+    use core::{
+        ffi::{c_void, CStr},
+        ptr,
+    };
+
+    pub const NAME: &CStr = c"VK_EXT_ray_tracing_invocation_reorder";
+
+    
+    const FEATURES_STRUCTURE_TYPE: vk::StructureType = vk::StructureType::from_raw(1_000_581_000);
+
+    
+    const PROPERTIES_STRUCTURE_TYPE: vk::StructureType = vk::StructureType::from_raw(1_000_581_001);
+
+    
+    const MODE_REORDER: i32 = 1;
+
+    
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug)]
+    pub struct FeaturesEXT {
+        pub s_type: vk::StructureType,
+        pub p_next: *mut c_void,
+        pub ray_tracing_invocation_reorder: vk::Bool32,
+    }
+
+    impl Default for FeaturesEXT {
+        fn default() -> Self {
+            Self {
+                s_type: FEATURES_STRUCTURE_TYPE,
+                p_next: ptr::null_mut(),
+                ray_tracing_invocation_reorder: vk::FALSE,
+            }
+        }
+    }
+
+    
+    unsafe impl vk::ExtendsDeviceCreateInfo for FeaturesEXT {}
+    unsafe impl vk::ExtendsPhysicalDeviceFeatures2 for FeaturesEXT {}
+    unsafe impl Send for FeaturesEXT {}
+    unsafe impl Sync for FeaturesEXT {}
+
+    
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug)]
+    pub struct PropertiesEXT {
+        pub s_type: vk::StructureType,
+        pub p_next: *mut c_void,
+        
+        
+        pub ray_tracing_invocation_reorder_reordering_hint: i32,
+        
+        pub max_shader_binding_table_record_index: u32,
+    }
+
+    impl Default for PropertiesEXT {
+        fn default() -> Self {
+            Self {
+                s_type: PROPERTIES_STRUCTURE_TYPE,
+                p_next: ptr::null_mut(),
+                ray_tracing_invocation_reorder_reordering_hint: 0,
+                max_shader_binding_table_record_index: 0,
+            }
+        }
+    }
+
+    impl PropertiesEXT {
+        pub fn mode(&self) -> wgt::RayTracingInvocationReorderMode {
+            if self.ray_tracing_invocation_reorder_reordering_hint == MODE_REORDER {
+                wgt::RayTracingInvocationReorderMode::Reorder
+            } else {
+                wgt::RayTracingInvocationReorderMode::None
+            }
+        }
+    }
+
+    
+    unsafe impl vk::ExtendsPhysicalDeviceProperties2 for PropertiesEXT {}
+    unsafe impl Send for PropertiesEXT {}
+    unsafe impl Sync for PropertiesEXT {}
+}
 #[expect(rustdoc::private_intra_doc_links)]
 
 
@@ -102,6 +196,9 @@ pub struct PhysicalDeviceFeatures {
 
     
     ray_tracing_pipeline: Option<vk::PhysicalDeviceRayTracingPipelineFeaturesKHR<'static>>,
+
+    
+    ray_tracing_invocation_reorder: Option<ray_tracing_invocation_reorder::FeaturesEXT>,
 
     
     
@@ -196,6 +293,9 @@ impl PhysicalDeviceFeatures {
             info = info.push_next(feature);
         }
         if let Some(ref mut feature) = self.ray_tracing_pipeline {
+            info = info.push_next(feature);
+        }
+        if let Some(ref mut feature) = self.ray_tracing_invocation_reorder {
             info = info.push_next(feature);
         }
         if let Some(ref mut feature) = self.shader_atomic_int64 {
@@ -486,8 +586,23 @@ impl PhysicalDeviceFeatures {
             ray_tracing_pipeline: if enabled_extensions.contains(&khr::ray_tracing_pipeline::NAME) {
                 Some(
                     vk::PhysicalDeviceRayTracingPipelineFeaturesKHR::default()
-                        .ray_tracing_pipeline(true),
+                        .ray_tracing_pipeline(true)
+                        .ray_tracing_pipeline_trace_rays_indirect(
+                            requested_features.contains(
+                                wgt::Features::EXPERIMENTAL_RAY_TRACING_PIPELINES_INDIRECT,
+                            ),
+                        ),
                 )
+            } else {
+                None
+            },
+            ray_tracing_invocation_reorder: if enabled_extensions
+                .contains(&ray_tracing_invocation_reorder::NAME)
+            {
+                Some(ray_tracing_invocation_reorder::FeaturesEXT {
+                    ray_tracing_invocation_reorder: vk::TRUE,
+                    ..Default::default()
+                })
             } else {
                 None
             },
@@ -699,7 +814,6 @@ impl PhysicalDeviceFeatures {
             | Df::MSL2_1
             | Df::NONBLOCKING_QUERY_RESOLVE
             | Df::NON_POWER_OF_TWO_MIPMAPPED_TEXTURES
-            | Df::SHADER_F16_IN_F32
             | Df::UNRESTRICTED_EXTERNAL_TEXTURE_COPIES
             | Df::UNRESTRICTED_INDEX_BUFFER
             | Df::VERTEX_STORAGE
@@ -1004,6 +1118,22 @@ impl PhysicalDeviceFeatures {
                         
                         | F::EXTENDED_ACCELERATION_STRUCTURE_VERTEX_FORMATS,
             );
+
+            
+            
+            if let Some(ref reorder) = self.ray_tracing_invocation_reorder {
+                features.set(
+                    F::EXPERIMENTAL_RAY_TRACING_INVOCATION_REORDER,
+                    reorder.ray_tracing_invocation_reorder != 0,
+                );
+            }
+
+            if let Some(ref ray_tracing_pipeline) = self.ray_tracing_pipeline {
+                features.set(
+                    F::EXPERIMENTAL_RAY_TRACING_PIPELINES_INDIRECT,
+                    ray_tracing_pipeline.ray_tracing_pipeline_trace_rays_indirect != 0,
+                );
+            }
         }
 
         let rg11b10ufloat_renderable = supports_format(
@@ -1176,6 +1306,10 @@ pub struct PhysicalDeviceProperties {
 
     
     
+    ray_tracing_invocation_reorder: Option<ray_tracing_invocation_reorder::PropertiesEXT>,
+
+    
+    
     driver: Option<vk::PhysicalDeviceDriverPropertiesKHR<'static>>,
 
     
@@ -1199,6 +1333,10 @@ pub struct PhysicalDeviceProperties {
 
     
     pci_bus_info: Option<vk::PhysicalDevicePCIBusInfoPropertiesEXT<'static>>,
+
+    
+    
+    id: Option<vk::PhysicalDeviceIDProperties<'static>>,
 
     
     
@@ -1311,10 +1449,10 @@ impl PhysicalDeviceProperties {
             }
 
             
-            if requested_features.intersects(
-                wgt::Features::EXPERIMENTAL_MESH_SHADER
-                    | wgt::Features::EXPERIMENTAL_RAY_TRACING_PIPELINES,
-            ) {
+            
+            if requested_features
+                .intersects(wgt::Features::EXPERIMENTAL_MESH_SHADER | RAY_TRACING_PIPELINE_FEATURES)
+            {
                 extensions.push(khr::spirv_1_4::NAME);
             }
 
@@ -1398,6 +1536,11 @@ impl PhysicalDeviceProperties {
         }
 
         
+        if self.supports_extension(khr::external_semaphore_win32::NAME) {
+            extensions.push(khr::external_semaphore_win32::NAME);
+        }
+
+        
         if self.supports_extension(khr::external_memory_fd::NAME) {
             extensions.push(khr::external_memory_fd::NAME);
         }
@@ -1432,10 +1575,9 @@ impl PhysicalDeviceProperties {
         }
 
         
-        if requested_features.intersects(
-            wgt::Features::EXPERIMENTAL_RAY_QUERY
-                | wgt::Features::EXPERIMENTAL_RAY_TRACING_PIPELINES,
-        ) {
+        if requested_features
+            .intersects(wgt::Features::EXPERIMENTAL_RAY_QUERY | RAY_TRACING_PIPELINE_FEATURES)
+        {
             extensions.push(khr::deferred_host_operations::NAME);
             extensions.push(khr::acceleration_structure::NAME);
             extensions.push(khr::buffer_device_address::NAME);
@@ -1447,8 +1589,15 @@ impl PhysicalDeviceProperties {
         }
 
         
-        if requested_features.contains(wgt::Features::EXPERIMENTAL_RAY_TRACING_PIPELINES) {
+        
+        if requested_features.intersects(RAY_TRACING_PIPELINE_FEATURES) {
             extensions.push(khr::ray_tracing_pipeline::NAME);
+        }
+
+        
+        
+        if requested_features.contains(wgt::Features::EXPERIMENTAL_RAY_TRACING_INVOCATION_REORDER) {
+            extensions.push(ray_tracing_invocation_reorder::NAME);
         }
 
         if requested_features.contains(wgt::Features::EXPERIMENTAL_RAY_HIT_VERTEX_RETURN) {
@@ -1951,6 +2100,9 @@ impl super::InstanceShared {
                 let supports_ray_tracing_pipeline =
                     capabilities.supports_extension(khr::ray_tracing_pipeline::NAME);
 
+                let supports_ray_tracing_invocation_reorder =
+                    capabilities.supports_extension(ray_tracing_invocation_reorder::NAME);
+
                 let supports_mesh_shader = capabilities.supports_extension(ext::mesh_shader::NAME);
 
                 let mut properties2 = vk::PhysicalDeviceProperties2KHR::default();
@@ -1993,6 +2145,13 @@ impl super::InstanceShared {
                     let next = capabilities
                         .ray_tracing_pipeline
                         .insert(vk::PhysicalDeviceRayTracingPipelinePropertiesKHR::default());
+                    properties2 = properties2.push_next(next);
+                }
+
+                if supports_ray_tracing_invocation_reorder {
+                    let next = capabilities
+                        .ray_tracing_invocation_reorder
+                        .insert(ray_tracing_invocation_reorder::PropertiesEXT::default());
                     properties2 = properties2.push_next(next);
                 }
 
@@ -2042,6 +2201,13 @@ impl super::InstanceShared {
                     let next = capabilities
                         .multiview
                         .insert(vk::PhysicalDeviceMultiviewProperties::default());
+                    properties2 = properties2.push_next(next);
+                }
+
+                if capabilities.device_api_version >= vk::API_VERSION_1_1 {
+                    let next = capabilities
+                        .id
+                        .insert(vk::PhysicalDeviceIDProperties::default());
                     properties2 = properties2.push_next(next);
                 }
 
@@ -2103,7 +2269,11 @@ impl super::InstanceShared {
                 features2 = features2.push_next(next);
             }
 
-            if capabilities.supports_extension(ext::descriptor_indexing::NAME) {
+            
+            
+            if capabilities.device_api_version >= vk::API_VERSION_1_2
+                || capabilities.supports_extension(ext::descriptor_indexing::NAME)
+            {
                 let next = features
                     .descriptor_indexing
                     .insert(vk::PhysicalDeviceDescriptorIndexingFeaturesEXT::default());
@@ -2184,10 +2354,24 @@ impl super::InstanceShared {
                 features2 = features2.push_next(next);
             }
 
+            if capabilities.supports_extension(khr::ray_tracing_pipeline::NAME) {
+                let next = features
+                    .ray_tracing_pipeline
+                    .insert(vk::PhysicalDeviceRayTracingPipelineFeaturesKHR::default());
+                features2 = features2.push_next(next);
+            }
+
             if capabilities.supports_extension(khr::ray_tracing_position_fetch::NAME) {
                 let next = features
                     .position_fetch
                     .insert(vk::PhysicalDeviceRayTracingPositionFetchFeaturesKHR::default());
+                features2 = features2.push_next(next);
+            }
+
+            if capabilities.supports_extension(ray_tracing_invocation_reorder::NAME) {
+                let next = features
+                    .ray_tracing_invocation_reorder
+                    .insert(ray_tracing_invocation_reorder::FeaturesEXT::default());
                 features2 = features2.push_next(next);
             }
 
@@ -2312,7 +2496,7 @@ impl super::Instance {
             vk::PhysicalDeviceType::CPU => wgt::DeviceType::Cpu,
             _ => wgt::DeviceType::Other,
         };
-        let info = wgt::AdapterInfo {
+        let mut info = wgt::AdapterInfo {
             name: {
                 phd_capabilities
                     .properties
@@ -2379,6 +2563,13 @@ impl super::Instance {
                 super::Workarounds::POLYFILL_MESH_TASK_WORKGROUP_ZERO_INIT,
                 phd_capabilities.is_driver(vk::DriverId::AMD_PROPRIETARY),
             );
+            
+            
+            workarounds.set(
+                super::Workarounds::DISABLE_TIMELINE_SEMAPHORES,
+                phd_capabilities.is_driver(vk::DriverId::ARM_PROPRIETARY)
+                    && arm_driver_leaks_timeline_semaphores(&info.driver_info),
+            );
         };
 
         if let Some(driver) = phd_capabilities.driver {
@@ -2431,21 +2622,40 @@ impl super::Instance {
             return None;
         }
 
+        info.queue_families = queue_families
+            .iter()
+            .map(|family| {
+                let mut capabilities = wgt::QueueFlags::empty();
+                capabilities.set(
+                    wgt::QueueFlags::GRAPHICS,
+                    family.queue_flags.contains(vk::QueueFlags::GRAPHICS),
+                );
+                capabilities.set(
+                    wgt::QueueFlags::COMPUTE,
+                    family.queue_flags.contains(vk::QueueFlags::COMPUTE),
+                );
+                
+                capabilities.set(
+                    wgt::QueueFlags::TRANSFER,
+                    family.queue_flags.intersects(
+                        vk::QueueFlags::TRANSFER
+                            | vk::QueueFlags::GRAPHICS
+                            | vk::QueueFlags::COMPUTE,
+                    ),
+                );
+                wgt::QueueFamilyInfo {
+                    capabilities,
+                    num_queues: family.queue_count,
+                }
+            })
+            .collect();
+
         let (available_features, mut downlevel_flags) = phd_features.to_wgpu(
             &self.shared.raw,
             phd,
             &phd_capabilities,
             queue_family_properties,
         );
-
-        if phd_capabilities.is_driver(vk::DriverId::MESA_LLVMPIPE) {
-            
-            
-            downlevel_flags.set(
-                wgt::DownlevelFlags::SHADER_F16_IN_F32,
-                available_features.contains(wgt::Features::SHADER_F16),
-            );
-        }
 
         downlevel_flags.set(
             wgt::DownlevelFlags::TEXTURE_COMPRESSION,
@@ -2470,7 +2680,12 @@ impl super::Instance {
             
             
             
+            
+            
+            
             timeline_semaphores: phd_capabilities.properties.vendor_id != db::verisilicon::VENDOR
+                && !phd_capabilities.is_driver(vk::DriverId::IMAGINATION_PROPRIETARY)
+                && !workarounds.contains(super::Workarounds::DISABLE_TIMELINE_SEMAPHORES)
                 && match phd_features.timeline_semaphore {
                     Some(features) => features.timeline_semaphore == vk::TRUE,
                     None => phd_features
@@ -2502,6 +2717,9 @@ impl super::Instance {
             max_draw_indirect_count: phd_capabilities.properties.limits.max_draw_indirect_count,
             non_coherent_map_mask: phd_capabilities.properties.limits.non_coherent_atom_size - 1,
             can_present: true,
+            device_luid: phd_capabilities
+                .id
+                .and_then(|id| (id.device_luid_valid == vk::TRUE).then_some(id.device_luid)),
             
             robust_buffer_access: phd_features.core.robust_buffer_access != 0,
             robust_image_access: phd_features
@@ -2560,12 +2778,22 @@ impl super::Instance {
                 shader_model: wgt::ShaderModel::Sm5, 
             },
             cooperative_matrix_properties: phd_capabilities.cooperative_matrix_properties.clone(),
+            ray_tracing_invocation_reorder_mode: match phd_capabilities
+                .ray_tracing_invocation_reorder
+            {
+                Some(properties)
+                    if available_features
+                        .contains(wgt::Features::EXPERIMENTAL_RAY_TRACING_INVOCATION_REORDER) =>
+                {
+                    properties.mode()
+                }
+                _ => wgt::RayTracingInvocationReorderMode::None,
+            },
         };
 
         let adapter = super::Adapter {
             raw: phd,
             instance: Arc::clone(&self.shared),
-            
             known_memory_flags: vk::MemoryPropertyFlags::DEVICE_LOCAL
                 | vk::MemoryPropertyFlags::HOST_VISIBLE
                 | vk::MemoryPropertyFlags::HOST_COHERENT
@@ -2772,6 +3000,24 @@ impl super::Adapter {
         } else {
             None
         };
+        let external_memory_win32_fn =
+            if enabled_extensions.contains(&khr::external_memory_win32::NAME) {
+                Some(khr::external_memory_win32::Device::new(
+                    &self.instance.raw,
+                    &raw_device,
+                ))
+            } else {
+                None
+            };
+        let external_semaphore_win32_fn =
+            if enabled_extensions.contains(&khr::external_semaphore_win32::NAME) {
+                Some(khr::external_semaphore_win32::Device::new(
+                    &self.instance.raw,
+                    &raw_device,
+                ))
+            } else {
+                None
+            };
 
         let naga_options = {
             use naga::back::spv;
@@ -2843,6 +3089,10 @@ impl super::Adapter {
                 capabilities.push(spv::Capability::Float16);
             }
 
+            if features.contains(wgt::Features::SHADER_F64) {
+                capabilities.push(spv::Capability::Float64);
+            }
+
             if features.contains(wgt::Features::SHADER_I16) {
                 capabilities.push(spv::Capability::Int16);
             }
@@ -2888,6 +3138,13 @@ impl super::Adapter {
                 self.phd_capabilities.properties.vendor_id != crate::auxil::db::qualcomm::VENDOR,
             );
             flags.set(
+                spv::WriterFlags::COPY_MATRIX_PARAMETERS,
+                
+                self.phd_capabilities
+                    .is_driver(vk::DriverId::QUALCOMM_PROPRIETARY)
+                    && self.phd_capabilities.properties.device_id >> 24 == 5,
+            );
+            flags.set(
                 spv::WriterFlags::FORCE_POINT_SIZE,
                 
                 
@@ -2909,6 +3166,9 @@ impl super::Adapter {
             }
             if features.contains(wgt::Features::EXPERIMENTAL_RAY_HIT_VERTEX_RETURN) {
                 capabilities.push(spv::Capability::RayQueryPositionFetchKHR)
+            }
+            if features.contains(wgt::Features::EXPERIMENTAL_RAY_TRACING_INVOCATION_REORDER) {
+                capabilities.push(spv::Capability::ShaderInvocationReorderEXT);
             }
             if features.contains(wgt::Features::EXPERIMENTAL_MESH_SHADER) {
                 capabilities.push(spv::Capability::MeshShadingEXT);
@@ -3037,6 +3297,8 @@ impl super::Adapter {
                 ray_tracing_pipelines: ray_tracing_pipeline_fns,
                 mesh_shading: mesh_shading_fns,
                 external_memory_fd: external_memory_fd_fn,
+                external_memory_win32: external_memory_win32_fn,
+                external_semaphore_win32: external_semaphore_win32_fn,
             },
             pipeline_cache_validation_key,
             vendor_id: self.phd_capabilities.properties.vendor_id,
@@ -3053,6 +3315,8 @@ impl super::Adapter {
             texture_identity_factory: super::ResourceIdentityFactory::new(),
             texture_view_identity_factory: super::ResourceIdentityFactory::new(),
             empty_descriptor_set_layout,
+            #[cfg(windows)]
+            dxgi_interop: wgpu_sync::OnceCell::new(),
         });
 
         let relay_semaphores = super::RelaySemaphores::new(&shared)?;
@@ -3114,14 +3378,14 @@ impl super::Adapter {
         features: wgt::Features,
         limits: &wgt::Limits,
         memory_hints: &wgt::MemoryHints,
+        queue_family: u32,
         callback: Option<Box<super::CreateDeviceCallback<'a>>>,
     ) -> Result<crate::OpenDevice<super::Api>, crate::DeviceError> {
         let mut enabled_extensions = self.required_device_extensions(features);
         let mut enabled_phd_features = self.physical_device_features(&enabled_extensions, features);
 
-        let default_family_index = 0;
         let mut family_infos = vec![vk::DeviceQueueCreateInfo::default()
-            .queue_family_index(default_family_index)
+            .queue_family_index(queue_family)
             .queue_priorities(&[1.0])];
 
         let mut pre_info = vk::DeviceCreateInfo::default();
@@ -3191,8 +3455,9 @@ impl crate::Adapter for super::Adapter {
         features: wgt::Features,
         limits: &wgt::Limits,
         memory_hints: &wgt::MemoryHints,
+        queue_family: u32,
     ) -> Result<crate::OpenDevice<super::Api>, crate::DeviceError> {
-        unsafe { self.open_with_callback(features, limits, memory_hints, None) }
+        unsafe { self.open_with_callback(features, limits, memory_hints, queue_family, None) }
     }
 
     unsafe fn texture_format_capabilities(
@@ -3555,6 +3820,27 @@ fn is_intel_igpu_outdated_for_robustness2(capabilities: &PhysicalDevicePropertie
 }
 
 
+
+
+
+fn arm_driver_leaks_timeline_semaphores(driver_info: &str) -> bool {
+    let Some(release) = driver_info.strip_prefix("v1.") else {
+        return true;
+    };
+    let (fixed_in, rest) = if let Some(rest) = release.strip_prefix('r') {
+        (46, rest)
+    } else if let Some(rest) = release.strip_prefix('g') {
+        (24, rest)
+    } else {
+        return true;
+    };
+    match rest.split_once('p') {
+        Some((number, _)) => number.parse::<u32>().map_or(true, |n| n < fixed_in),
+        None => true,
+    }
+}
+
+
 fn map_vk_component_type(ty: vk::ComponentTypeKHR) -> Option<wgt::CooperativeScalarType> {
     match ty {
         vk::ComponentTypeKHR::FLOAT16 => Some(wgt::CooperativeScalarType::F16),
@@ -3676,4 +3962,22 @@ fn query_cooperative_matrix_properties(
         result.len()
     );
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::arm_driver_leaks_timeline_semaphores as leaks;
+
+    #[test]
+    fn arm_timeline_semaphore_driver_versions() {
+        assert!(leaks("v1.g18p0-01eac0.9e534f339477793d151cc7ab4c27f2c0"));
+        assert!(!leaks("v1.g24p0-00eac0.3c7aec95bbe4cb46ae6709632084ff89"));
+        assert!(leaks(
+            "v1.r44p0-wayland-drm-g310-dmaheap-aarch64-d877e132c-18"
+        ));
+        assert!(!leaks("v1.r46p0-01eac0"));
+        assert!(leaks("?"));
+        assert!(leaks("v1.x50p0"));
+        assert!(leaks("v1.r50"));
+    }
 }

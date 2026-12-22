@@ -1282,6 +1282,9 @@ pub struct BindGroupLayout {
     pub(crate) state: ResourceState<BindGroupLayoutState>,
     pub(crate) device: Arc<Device>,
     pub(crate) entries: bgl::EntryMap,
+    
+    
+    pub(crate) late_sized_bindings: Vec<u32>,
     pub(crate) exclusive_pipeline: OnceCell<ExclusivePipeline>,
     
     pub(crate) label: String,
@@ -1363,6 +1366,7 @@ impl BindGroupLayout {
             }),
             device: device.clone(),
             entries: bgl::EntryMap::default(),
+            late_sized_bindings: Vec::new(),
             exclusive_pipeline: OnceCell::from(exclusive_pipeline),
             label: String::new(),
         })
@@ -1373,6 +1377,7 @@ impl BindGroupLayout {
             state: ResourceState::Invalid,
             device: device.clone(),
             entries: bgl::EntryMap::default(),
+            late_sized_bindings: Vec::new(),
             exclusive_pipeline: OnceCell::from(ExclusivePipeline::None),
             label,
         })
@@ -1575,7 +1580,7 @@ impl PipelineLayout {
         bgl.entries.get(binding)
     }
 
-    pub(crate) fn invalid(device: Arc<Device>, label: String) -> Arc<Self> {
+    pub fn invalid(device: Arc<Device>, label: String) -> Arc<Self> {
         Arc::new(Self {
             raw: ResourceState::Invalid,
             device,
@@ -1758,14 +1763,6 @@ pub(crate) fn buffer_binding_type_bounds_check_alignment(
 }
 
 #[derive(Debug)]
-pub(crate) struct BindGroupLateBufferBindingInfo {
-    
-    pub binding_index: u32,
-    
-    pub size: wgt::BufferSize,
-}
-
-#[derive(Debug)]
 pub(crate) struct BindGroupState {
     pub(crate) raw: Snatchable<Box<dyn hal::DynBindGroup>>,
 }
@@ -1784,8 +1781,7 @@ pub struct BindGroup {
     
     pub(crate) dynamic_binding_info: Vec<BindGroupDynamicBindingData>,
     
-    
-    pub(crate) late_buffer_binding_infos: Vec<BindGroupLateBufferBindingInfo>,
+    pub(crate) late_buffer_binding_sizes: Vec<wgt::BufferSize>,
 }
 
 impl Drop for BindGroup {
@@ -1854,7 +1850,7 @@ impl BindGroup {
             buffer_init_actions: Vec::new(),
             texture_init_actions: Vec::new(),
             dynamic_binding_info: Vec::new(),
-            late_buffer_binding_infos: Vec::new(),
+            late_buffer_binding_sizes: Vec::new(),
             device,
         })
     }

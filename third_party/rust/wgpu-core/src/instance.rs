@@ -23,7 +23,7 @@ use crate::{
     DOWNLEVEL_WARNING_MESSAGE,
 };
 
-use wgt::{Backend, Backends, InstanceFlags, PowerPreference};
+use wgt::{Backend, BackendAdapterOptionsMap, Backends, InstanceFlags, PowerPreference};
 
 #[derive(Debug)]
 pub(crate) struct InstanceDevices(Mutex<WeakVec<Device>>);
@@ -432,6 +432,7 @@ impl Instance {
                 apply_limit_buckets,
             },
             backends,
+            BackendAdapterOptionsMap::default(),
         )
         .unwrap_or_default()
     }
@@ -439,11 +440,24 @@ impl Instance {
     
     
     
+    
+    
+    
+    
+    
+    
+    
+    
+    
     pub fn request_adapters(
         self: &Arc<Self>,
         desc: &wgt::RequestAdapterOptions<&Surface>,
         backends: Backends,
+        backend_options: BackendAdapterOptionsMap,
     ) -> Result<Vec<Arc<Adapter>>, wgt::RequestAdapterError> {
+        profiling::scope!("Instance::request_adapter");
+        api_log!("Instance::request_adapter");
+
         let mut adapters = Vec::new();
         let mut incompatible_surface_backends = Backends::empty();
         let mut no_fallback_backends = Backends::empty();
@@ -461,7 +475,7 @@ impl Instance {
                 .and_then(|surface| surface.raw(backend));
 
             let mut backend_adapters =
-                unsafe { instance.enumerate_adapters(compatible_hal_surface) };
+                unsafe { instance.enumerate_adapters(compatible_hal_surface, &backend_options) };
             if backend_adapters.is_empty() {
                 log::debug!("enabled backend `{backend:?}` has no adapters");
                 no_adapter_backends |= Backends::from(backend);
@@ -599,7 +613,7 @@ impl Instance {
         api_log!("Instance::request_adapter");
 
         let adapter = self
-            .request_adapters(desc, backends)?
+            .request_adapters(desc, backends, BackendAdapterOptionsMap::default())?
             .into_iter()
             .next()
             .expect(
@@ -865,11 +879,17 @@ impl Surface {
             .map(|surface| surface.as_ref())
     }
 
-    fn unconfigure_inner<'a>(
+    
+    
+    
+    
+    
+    fn take_presentation<'a>(
         &self,
         presentation: &mut MutexGuard<'a, Option<Presentation>>,
-    ) -> UserClosures {
+    ) -> (Option<Arc<Device>>, UserClosures) {
         let mut result = UserClosures::default();
+        let mut device = None;
         if let Some(mut present) = presentation.take() {
             if let Some(texture) = present.acquired_texture.take() {
                 texture.destroy();
@@ -903,14 +923,33 @@ impl Surface {
                 }
             }
             result.extend(user_callbacks);
-
-            for (&backend, surface) in &self.surface_per_backend {
-                if backend == present.device.backend() {
-                    unsafe { surface.unconfigure(present.device.raw()) };
-                }
-            }
+            device = Some(present.device);
         }
-        result
+        (device, result)
+    }
+
+    
+    
+    
+    
+    
+    
+    unsafe fn unconfigure_raw(&self, device: &Device) {
+        if let Some(surface) = self.raw(device.backend()) {
+            let _command_indices = device.command_indices.write();
+            unsafe { surface.unconfigure(device.raw()) };
+        }
+    }
+
+    fn unconfigure_inner<'a>(
+        &self,
+        presentation: &mut MutexGuard<'a, Option<Presentation>>,
+    ) -> UserClosures {
+        let (device, user_callbacks) = self.take_presentation(presentation);
+        if let Some(device) = device {
+            unsafe { self.unconfigure_raw(&device) };
+        }
+        user_callbacks
     }
 
     pub fn unconfigure(self: &Arc<Self>) {
@@ -1004,10 +1043,28 @@ impl Surface {
             
             let mut presentation = self.presentation.lock();
 
-            user_callbacks = self.unconfigure_inner(&mut presentation);
+            let previous_device;
+            (previous_device, user_callbacks) = self.take_presentation(&mut presentation);
 
             let surface_raw = self.raw(device.backend()).unwrap();
-            match unsafe { surface_raw.configure(device.raw(), &hal_config) } {
+            
+            
+            let result = {
+                let same_device = match previous_device {
+                    Some(previous_device) if Arc::ptr_eq(&previous_device, device) => true,
+                    Some(previous_device) => {
+                        unsafe { self.unconfigure_raw(&previous_device) };
+                        false
+                    }
+                    None => false,
+                };
+                let _command_indices = device.command_indices.write();
+                if same_device {
+                    unsafe { surface_raw.unconfigure(device.raw()) };
+                }
+                unsafe { surface_raw.configure(device.raw(), &hal_config) }
+            };
+            match result {
                 Ok(()) => {
                     *presentation = Some(Presentation {
                         device: Arc::clone(device),
@@ -1100,6 +1157,10 @@ impl Adapter {
 
     pub fn cooperative_matrix_properties(&self) -> Vec<wgt::CooperativeMatrixProperties> {
         self.raw.capabilities.cooperative_matrix_properties.clone()
+    }
+
+    pub fn ray_tracing_invocation_reorder_mode(&self) -> wgt::RayTracingInvocationReorderMode {
+        self.raw.capabilities.ray_tracing_invocation_reorder_mode
     }
 
     pub fn get_texture_format_features(
@@ -1251,6 +1312,33 @@ impl Adapter {
     
     
     
+    fn apply_default_feature_level(&self, features: &mut wgt::Features, limits: &mut wgt::Limits) {
+        if self
+            .raw
+            .features
+            .contains(wgt::Features::CORE_FEATURES_AND_LIMITS)
+        {
+            *features |= wgt::Features::CORE_FEATURES_AND_LIMITS;
+            
+            
+            if self
+                .instance
+                .flags
+                .contains(InstanceFlags::STRICT_WEBGPU_COMPLIANCE)
+            {
+                let mut default_limits = wgt::Limits::defaults();
+                default_limits.zero_native_only();
+                *limits = default_limits.or_better_values_from(limits);
+            }
+        } else {
+            
+            
+        }
+    }
+
+    
+    
+    
     
     
     
@@ -1311,6 +1399,8 @@ impl Adapter {
             return Err(RequestDeviceError::LimitsExceeded(failed));
         }
 
+        self.apply_default_feature_level(&mut desc.required_features, &mut desc.required_limits);
+
         normalize_max_resource_per_shader_stage_limits(&mut desc.required_limits);
 
         Ok(())
@@ -1331,6 +1421,7 @@ impl Adapter {
                 desc.required_features,
                 &desc.required_limits,
                 &desc.memory_hints,
+                0,
             )
         }
         .map_err(DeviceError::from_hal)?;

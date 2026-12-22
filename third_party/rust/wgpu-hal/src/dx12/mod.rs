@@ -80,20 +80,19 @@
 mod adapter;
 mod command;
 mod conv;
-mod dcomp;
 mod descriptor;
 mod device;
-mod device_creation;
 mod instance;
 mod pipeline_desc;
 mod sampler;
 mod shader_compilation;
 mod suballocation;
-mod types;
 mod view;
 
+pub use instance::Dx12AdapterOptions;
+
 use alloc::{borrow::ToOwned as _, string::String, sync::Arc, vec::Vec};
-use core::{ffi, fmt, mem, ops::Deref};
+use core::{ffi, fmt, ops::Deref};
 
 use arrayvec::ArrayVec;
 use hashbrown::HashMap;
@@ -113,215 +112,24 @@ use windows::{
     },
 };
 
-use self::dcomp::DCompLib;
 use crate::auxil::{
     self,
     dxgi::{
+        d3d12_lib::D3D12Lib,
+        dcomp::DCompLib,
+        device_factory::DeviceFactory,
         dxgi_lib::DxgiLib,
         factory::{DxgiAdapter, DxgiFactory},
         result::HResult,
+        swapchain::SurfaceTarget,
+        types::ISwapChainPanelNative,
     },
-    dyn_lib::DynLib,
 };
 
-#[derive(Debug)]
-struct D3D12Lib {
-    lib: DynLib,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub enum CreateDeviceError {
-    GetProcAddress,
-    D3D12CreateDevice(windows_core::HRESULT),
-    RetDeviceIsNull,
-}
-
-impl D3D12Lib {
-    fn new() -> Result<Self, libloading::Error> {
-        unsafe { DynLib::new("d3d12.dll").map(|lib| Self { lib }) }
-    }
-
-    fn create_device(
-        &self,
-        adapter: &DxgiAdapter,
-        feature_level: Direct3D::D3D_FEATURE_LEVEL,
-    ) -> Result<Direct3D12::ID3D12Device, CreateDeviceError> {
-        
-        type Fun = extern "system" fn(
-            padapter: *mut ffi::c_void,
-            minimumfeaturelevel: Direct3D::D3D_FEATURE_LEVEL,
-            riid: *const windows_core::GUID,
-            ppdevice: *mut *mut ffi::c_void,
-        ) -> windows_core::HRESULT;
-        let func: libloading::Symbol<Fun> =
-            unsafe { self.lib.get(c"D3D12CreateDevice".to_bytes()) }
-                .map_err(|_| CreateDeviceError::GetProcAddress)?;
-
-        let mut result__: Option<Direct3D12::ID3D12Device> = None;
-
-        let res = (func)(
-            adapter.as_raw(),
-            feature_level,
-            
-            &Direct3D12::ID3D12Device::IID,
-            <*mut _>::cast(&mut result__),
-        );
-
-        if res.is_err() {
-            return Err(CreateDeviceError::D3D12CreateDevice(res));
-        }
-
-        result__.ok_or(CreateDeviceError::RetDeviceIsNull)
-    }
-
-    fn serialize_root_signature(
-        &self,
-        version: Direct3D12::D3D_ROOT_SIGNATURE_VERSION,
-        parameters: &[Direct3D12::D3D12_ROOT_PARAMETER],
-        static_samplers: &[Direct3D12::D3D12_STATIC_SAMPLER_DESC],
-        flags: Direct3D12::D3D12_ROOT_SIGNATURE_FLAGS,
-    ) -> Result<D3DBlob, crate::DeviceError> {
-        
-        type Fun = extern "system" fn(
-            prootsignature: *const Direct3D12::D3D12_ROOT_SIGNATURE_DESC,
-            version: Direct3D12::D3D_ROOT_SIGNATURE_VERSION,
-            ppblob: *mut *mut ffi::c_void,
-            pperrorblob: *mut *mut ffi::c_void,
-        ) -> windows_core::HRESULT;
-        let func: libloading::Symbol<Fun> =
-            unsafe { self.lib.get(c"D3D12SerializeRootSignature".to_bytes()) }?;
-
-        let desc = Direct3D12::D3D12_ROOT_SIGNATURE_DESC {
-            NumParameters: parameters.len() as _,
-            pParameters: parameters.as_ptr(),
-            NumStaticSamplers: static_samplers.len() as _,
-            pStaticSamplers: static_samplers.as_ptr(),
-            Flags: flags,
-        };
-
-        let mut blob = None;
-        let mut error = None::<Direct3D::ID3DBlob>;
-        (func)(
-            &desc,
-            version,
-            <*mut _>::cast(&mut blob),
-            <*mut _>::cast(&mut error),
-        )
-        .ok()
-        .into_device_result("Root signature serialization")?;
-
-        if let Some(error) = error {
-            let error = D3DBlob(error);
-            log::error!(
-                "Root signature serialization error: {:?}",
-                unsafe { error.as_c_str() }.unwrap().to_str().unwrap()
-            );
-            return Err(crate::DeviceError::Unexpected); 
-        }
-
-        blob.ok_or(crate::DeviceError::Unexpected)
-    }
-
-    fn debug_interface(&self) -> Result<Option<Direct3D12::ID3D12Debug>, crate::DeviceError> {
-        
-        type Fun = extern "system" fn(
-            riid: *const windows_core::GUID,
-            ppvdebug: *mut *mut ffi::c_void,
-        ) -> windows_core::HRESULT;
-        let func: libloading::Symbol<Fun> =
-            unsafe { self.lib.get(c"D3D12GetDebugInterface".to_bytes()) }?;
-
-        let mut result__ = None;
-
-        let res = (func)(&Direct3D12::ID3D12Debug::IID, <*mut _>::cast(&mut result__)).ok();
-
-        if let Err(ref err) = res {
-            match err.code() {
-                Dxgi::DXGI_ERROR_SDK_COMPONENT_MISSING => return Ok(None),
-                _ => {}
-            }
-        }
-
-        res.into_device_result("GetDebugInterface")?;
-
-        result__.ok_or(crate::DeviceError::Unexpected).map(Some)
-    }
-
-    
-    
-    
-    fn get_interface<T: Interface>(
-        &self,
-        clsid: &windows_core::GUID,
-    ) -> Result<T, GetInterfaceError> {
-        
-        type Fun = extern "system" fn(
-            rclsid: *const windows_core::GUID,
-            riid: *const windows_core::GUID,
-            ppvdebug: *mut *mut ffi::c_void,
-        ) -> windows_core::HRESULT;
-        let func: libloading::Symbol<Fun> =
-            unsafe { self.lib.get(c"D3D12GetInterface".to_bytes()) }
-                .map_err(|_| GetInterfaceError::GetProcAddress)?;
-
-        let mut result__: Option<T> = None;
-
-        let res = (func)(clsid, &T::IID, <*mut _>::cast(&mut result__));
-
-        if res.is_err() {
-            return Err(GetInterfaceError::D3D12GetInterface(res));
-        }
-
-        result__.ok_or(GetInterfaceError::RetIsNull)
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(super) enum GetInterfaceError {
-    GetProcAddress,
-    D3D12GetInterface(windows_core::HRESULT),
-    RetIsNull,
-}
-
-impl fmt::Display for GetInterfaceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::GetProcAddress => write!(f, "D3D12GetInterface not found in d3d12.dll"),
-            Self::D3D12GetInterface(hr) => write!(f, "D3D12GetInterface failed: {hr}"),
-            Self::RetIsNull => write!(f, "D3D12GetInterface returned null"),
-        }
-    }
-}
-
-impl core::error::Error for GetInterfaceError {}
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-pub unsafe fn borrow_interface_temporarily<I: Interface>(src: &I) -> mem::ManuallyDrop<Option<I>> {
-    unsafe { mem::transmute_copy(src) }
-}
-
-
-pub unsafe fn borrow_optional_interface_temporarily<I: Interface>(
-    src: &Option<I>,
-) -> mem::ManuallyDrop<Option<I>> {
-    unsafe { mem::transmute_copy(src) }
-}
+pub use crate::auxil::dxgi::d3d12_lib::CreateDeviceError;
 
 struct D3DBlob(Direct3D::ID3DBlob);
 
@@ -336,10 +144,6 @@ impl Deref for D3DBlob {
 impl D3DBlob {
     unsafe fn as_slice(&self) -> &[u8] {
         unsafe { core::slice::from_raw_parts(self.GetBufferPointer().cast(), self.GetBufferSize()) }
-    }
-
-    unsafe fn as_c_str(&self) -> Result<&ffi::CStr, ffi::FromBytesUntilNulError> {
-        ffi::CStr::from_bytes_until_nul(unsafe { self.as_slice() })
     }
 }
 
@@ -376,6 +180,8 @@ impl crate::Api for Api {
     type PipelineCache = PipelineCache;
 
     type AccelerationStructure = AccelerationStructure;
+
+    type AdapterOptions = Dx12AdapterOptions;
 }
 
 crate::impl_dyn_resource!(
@@ -418,7 +224,7 @@ pub struct Instance {
     
     
     
-    device_factory: Arc<device_creation::DeviceFactory>,
+    device_factory: Arc<DeviceFactory>,
     library: Arc<D3D12Lib>,
     dcomp_lib: Arc<DCompLib>,
     supports_allow_tearing: bool,
@@ -475,7 +281,7 @@ impl Instance {
         swap_chain_panel: *mut ffi::c_void,
     ) -> Surface {
         let swap_chain_panel =
-            unsafe { types::ISwapChainPanelNative::from_raw_borrowed(&swap_chain_panel) }
+            unsafe { ISwapChainPanelNative::from_raw_borrowed(&swap_chain_panel) }
                 .expect("COM pointer should not be NULL");
         Surface {
             factory: self.factory.clone(),
@@ -488,6 +294,7 @@ impl Instance {
         }
     }
 }
+
 
 unsafe impl Send for Instance {}
 unsafe impl Sync for Instance {}
@@ -509,20 +316,6 @@ struct SwapChain {
     restart_pending: bool,
 }
 
-enum SurfaceTarget {
-    
-    WndHandle(Foundation::HWND),
-    
-    VisualFromWndHandle {
-        handle: Foundation::HWND,
-        dcomp_state: Mutex<dcomp::DCompState>,
-    },
-    Visual(DirectComposition::IDCompositionVisual),
-    
-    SurfaceHandle(Foundation::HANDLE),
-    SwapChainPanel(types::ISwapChainPanelNative),
-}
-
 pub struct Surface {
     factory: DxgiFactory,
     factory_media: Option<Dxgi::IDXGIFactoryMedia>,
@@ -534,6 +327,7 @@ pub struct Surface {
     
     hdr_source: Option<auxil::dxgi::hdr::DxgiHdrSource>,
 }
+
 
 unsafe impl Send for Surface {}
 unsafe impl Sync for Surface {}
@@ -1297,7 +1091,11 @@ pub struct ComputePipeline {
     layout: PipelineLayoutShared,
 }
 
-impl crate::DynComputePipeline for ComputePipeline {}
+impl crate::ComputePipeline for ComputePipeline {
+    fn get_subgroup_size(&self) -> Option<u32> {
+        None
+    }
+}
 
 unsafe impl Send for ComputePipeline {}
 unsafe impl Sync for ComputePipeline {}
@@ -1326,50 +1124,6 @@ impl SwapChain {
             unsafe { Foundation::HANDLE::free(&mut waitable) };
         }
         self.raw
-    }
-
-    unsafe fn wait(
-        &mut self,
-        timeout: Option<core::time::Duration>,
-    ) -> Result<bool, crate::SurfaceError> {
-        let timeout_ms = match timeout {
-            Some(duration) => duration.as_millis() as u32,
-            None => Threading::INFINITE,
-        };
-
-        if let Some(waitable) = self.waitable {
-            match unsafe { Threading::WaitForSingleObject(waitable, timeout_ms) } {
-                Foundation::WAIT_ABANDONED | Foundation::WAIT_FAILED => {
-                    Err(crate::SurfaceError::Lost)
-                }
-                Foundation::WAIT_OBJECT_0 => Ok(true),
-                Foundation::WAIT_TIMEOUT => Ok(false),
-                other => {
-                    log::error!("Unexpected wait status: 0x{other:x?}");
-                    Err(crate::SurfaceError::Lost)
-                }
-            }
-        } else {
-            Ok(true)
-        }
-    }
-}
-
-fn map_surface_color_space(
-    color_space: wgt::SurfaceColorSpace,
-) -> Dxgi::Common::DXGI_COLOR_SPACE_TYPE {
-    use wgt::SurfaceColorSpace as Scs;
-    match color_space {
-        Scs::Srgb => Dxgi::Common::DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
-        Scs::ExtendedSrgbLinear => Dxgi::Common::DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709,
-        Scs::Bt2100Pq => Dxgi::Common::DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020,
-        Scs::Auto
-        | Scs::DisplayP3
-        | Scs::Bt2100Hlg
-        | Scs::ExtendedSrgb
-        | Scs::ExtendedDisplayP3 => {
-            unreachable!("`{color_space:?}` is never reported in the DX12 surface capabilities")
-        }
     }
 }
 
@@ -1429,24 +1183,13 @@ impl crate::Surface for Surface {
                 raw
             }
             None => {
-                let desc = Dxgi::DXGI_SWAP_CHAIN_DESC1 {
-                    AlphaMode: auxil::dxgi::conv::map_acomposite_alpha_mode(
-                        config.composite_alpha_mode,
-                    ),
-                    Width: config.extent.width,
-                    Height: config.extent.height,
-                    Format: non_srgb_format,
-                    Stereo: false.into(),
-                    SampleDesc: Dxgi::Common::DXGI_SAMPLE_DESC {
-                        Count: 1,
-                        Quality: 0,
-                    },
-                    BufferUsage: Dxgi::DXGI_USAGE_RENDER_TARGET_OUTPUT,
-                    BufferCount: swap_chain_buffer,
-                    Scaling: Dxgi::DXGI_SCALING_STRETCH,
-                    SwapEffect: Dxgi::DXGI_SWAP_EFFECT_FLIP_DISCARD,
-                    Flags: flags.0 as u32,
-                };
+                let desc = auxil::dxgi::swapchain::swap_chain_descriptor(
+                    non_srgb_format,
+                    config.extent,
+                    swap_chain_buffer,
+                    auxil::dxgi::conv::map_acomposite_alpha_mode(config.composite_alpha_mode),
+                    flags,
+                );
                 let swap_chain1 = match self.target {
                     SurfaceTarget::Visual(_)
                     | SurfaceTarget::VisualFromWndHandle { .. }
@@ -1559,7 +1302,7 @@ impl crate::Surface for Surface {
         
         
         
-        let color_space = map_surface_color_space(config.color_space);
+        let color_space = auxil::dxgi::swapchain::map_surface_color_space(config.color_space);
         
         
         unsafe { swap_chain.SetColorSpace1(color_space) }.map_err(|err| {
@@ -1647,7 +1390,7 @@ impl crate::Surface for Surface {
             | wgt::Dx12UseFrameLatencyWaitableObject::DontWait => {}
             wgt::Dx12UseFrameLatencyWaitableObject::Wait => {
                 if let Some(remaining) = sc.pending_present_count.checked_sub(1) {
-                    unsafe { sc.wait(timeout) }?;
+                    auxil::dxgi::swapchain::wait_for_waitable(sc.waitable, timeout)?;
                     sc.pending_present_count = remaining;
                 }
             }
@@ -1745,13 +1488,7 @@ impl crate::Queue for Queue {
         let sc = swapchain.as_mut().unwrap();
         sc.acquired_count -= 1;
 
-        let (interval, flags) = match sc.present_mode {
-            
-            wgt::PresentMode::Immediate => (0, Dxgi::DXGI_PRESENT_ALLOW_TEARING),
-            wgt::PresentMode::Mailbox => (0, Dxgi::DXGI_PRESENT::default()),
-            wgt::PresentMode::Fifo => (1, Dxgi::DXGI_PRESENT::default()),
-            m => unreachable!("Cannot make surface with present mode {m:?}"),
-        };
+        let (interval, flags) = auxil::dxgi::swapchain::present_flags(sc.present_mode);
 
         if sc.restart_pending {
             sc.restart_pending = false;

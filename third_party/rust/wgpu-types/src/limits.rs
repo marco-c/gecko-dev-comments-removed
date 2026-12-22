@@ -1095,16 +1095,9 @@ impl Limits {
 
 
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct DownlevelLimits {}
-
-#[allow(clippy::derivable_impls)]
-impl Default for DownlevelLimits {
-    fn default() -> Self {
-        DownlevelLimits {}
-    }
-}
 
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -1277,12 +1270,6 @@ bitflags::bitflags! {
         /// - GL ES / WebGL
         const NONBLOCKING_QUERY_RESOLVE = 1 << 22;
 
-        /// Allows shaders to use `quantizeToF16`, `pack2x16float`, and `unpack2x16float`, which
-        /// operate on `f16`-precision values stored in `f32`s.
-        ///
-        /// Not supported by Vulkan on Mesa when [`Features::SHADER_F16`] is absent.
-        const SHADER_F16_IN_F32 = 1 << 23;
-
         /// Supports features introduced in MSL 2.1.
         const MSL2_1 = 1 << 24;
 
@@ -1312,10 +1299,30 @@ bitflags::bitflags! {
         ///
         /// See <https://gpuweb.github.io/gpuweb/#dom-gpudevice-createtexture>
         const ARBITRARY_BINDING_VIEW_DIMENSIONS = 1 << 27;
+
+        /// Supports function arguments that are pointers to a struct member or
+        /// matrix/vector/array element rather than the entire value.
+        ///
+        /// Note that this only relaxes the memory view restriction and does not
+        /// allow pointer parameters in the `storage`, `uniform`, or `workgroup`
+        /// address spaces.
+        ///
+        /// Supported by:
+        /// - DX12
+        /// - Metal
+        /// - GLES / WebGL
+        ///
+        /// Not supported by:
+        /// - Vulkan
+        const UNRESTRICTED_POINTER_PARAMETERS = 1 << 28;
+        // Free flag slot at 1 << 23
     }
 }
 
 impl DownlevelFlags {
+    
+    
+    
     
     
     
@@ -1335,7 +1342,9 @@ impl DownlevelFlags {
         
         Self::from_bits_truncate(
             Self::all().bits()
-                & !(Self::ANISOTROPIC_FILTERING.bits() | Self::SURFACE_VIEW_FORMATS.bits()),
+                & !(Self::ANISOTROPIC_FILTERING.bits()
+                    | Self::SURFACE_VIEW_FORMATS.bits()
+                    | Self::UNRESTRICTED_POINTER_PARAMETERS.bits()),
         )
     }
 }

@@ -302,9 +302,35 @@ pub struct FunctionInfo {
     
     
     diagnostic_filter_leaf: Option<Handle<DiagnosticFilterNode>>,
+
+    
+    
+    
+    
+    pub inlined_size: u64,
 }
 
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "Inlining all calls would give more than {} statements and expressions",
+    super::MAX_INLINED_FUNCTION_SIZE
+)]
+pub struct InlinedSizeError;
+
 impl FunctionInfo {
+    
+    
+    
+    
+    
+    pub const fn check_inlined_size(&self) -> Result<(), InlinedSizeError> {
+        if self.inlined_size > super::MAX_INLINED_FUNCTION_SIZE {
+            return Err(InlinedSizeError);
+        }
+        Ok(())
+    }
+
     pub const fn global_variable_count(&self) -> usize {
         self.global_uses.len()
     }
@@ -835,7 +861,8 @@ impl FunctionInfo {
             E::RayQueryGetIntersection {
                 query,
                 committed: _,
-            } => Uniformity {
+            }
+            | E::RayQueryGetCurrentTMax { query } => Uniformity {
                 non_uniform_result: self.add_ref(query),
                 requirements: UniformityRequirements::empty(),
             },
@@ -903,6 +930,9 @@ impl FunctionInfo {
 
         let mut combined_uniformity = FunctionUniformity::new();
         for statement in statements {
+            
+            
+            self.inlined_size = self.inlined_size.saturating_add(1);
             let uniformity = match *statement {
                 S::Emit(ref range) => {
                     let mut requirements = UniformityRequirements::empty();
@@ -1110,6 +1140,7 @@ impl FunctionInfo {
                         let _ = self.add_ref(argument);
                     }
                     let info = &other_functions[function.index()];
+                    self.inlined_size = self.inlined_size.saturating_add(info.inlined_size);
                     
                     self.process_call(info, arguments, expression_arena)?
                 }
@@ -1165,9 +1196,7 @@ impl FunctionInfo {
                     result: _,
                     predicate,
                 } => {
-                    if let Some(predicate) = predicate {
-                        let _ = self.add_ref(predicate);
-                    }
+                    let _ = self.add_ref(predicate);
                     FunctionUniformity::new()
                 }
                 S::SubgroupCollectiveOperation {
@@ -1325,6 +1354,7 @@ impl ModuleInfo {
             sampling: crate::FastHashSet::default(),
             dual_source_blending: false,
             diagnostic_filter_leaf: fun.diagnostic_filter_leaf,
+            inlined_size: fun.expressions.len() as u64,
         };
         let resolve_context =
             ResolveContext::with_locals(module, &fun.local_variables, &fun.arguments);
@@ -1460,6 +1490,7 @@ fn uniform_control_flow() {
         sampling: crate::FastHashSet::default(),
         dual_source_blending: false,
         diagnostic_filter_leaf: None,
+        inlined_size: 0,
     };
     let resolve_context = ResolveContext {
         constants: &Arena::new(),

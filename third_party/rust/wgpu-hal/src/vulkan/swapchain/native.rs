@@ -320,6 +320,7 @@ impl Surface for NativeSurface {
             device: Arc::clone(&device.shared),
             images,
             fence,
+            pending_acquire: None,
             config: config.clone(),
             acquire_semaphores,
             next_acquire_index: 0,
@@ -346,6 +347,16 @@ pub(crate) struct NativeSwapchain {
     images: Vec<vk::Image>,
     
     fence: Option<vk::Fence>,
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    pending_acquire: Option<(u32, bool)>,
     config: crate::SurfaceConfiguration,
 
     
@@ -450,6 +461,10 @@ impl Swapchain for NativeSwapchain {
         };
 
         if let Some(fence) = self.fence {
+            
+            if self.pending_acquire.take().is_some() {
+                let _ = unsafe { device.shared.raw.wait_for_fences(&[fence], true, u64::MAX) };
+            }
             unsafe { device.shared.raw.destroy_fence(fence, None) }
         }
 
@@ -514,15 +529,20 @@ impl Swapchain for NativeSwapchain {
         let acquire_fence = self.fence.unwrap_or_else(vk::Fence::null);
 
         
-        let (index, suboptimal) = match unsafe {
-            profiling::scope!("vkAcquireNextImageKHR");
-            self.functor.acquire_next_image(
-                self.raw,
-                timeout_ns,
-                acquire_semaphore_guard.acquire,
-                acquire_fence,
-            )
-        } {
+        let acquired = match self.pending_acquire.take() {
+            
+            Some(acquired) => Ok(acquired),
+            None => unsafe {
+                profiling::scope!("vkAcquireNextImageKHR");
+                self.functor.acquire_next_image(
+                    self.raw,
+                    timeout_ns,
+                    acquire_semaphore_guard.acquire,
+                    acquire_fence,
+                )
+            },
+        };
+        let (index, suboptimal) = match acquired {
             
             
             #[cfg(target_os = "android")]
@@ -546,10 +566,18 @@ impl Swapchain for NativeSwapchain {
         if let Some(fence) = self.fence {
             unsafe {
                 
-                self.device
-                    .raw
-                    .wait_for_fences(&[fence], true, timeout_ns)
-                    .map_err(map_host_device_oom_and_lost_err)?;
+                match self.device.raw.wait_for_fences(&[fence], true, timeout_ns) {
+                    Ok(()) => {}
+                    
+                    
+                    
+                    
+                    Err(vk::Result::TIMEOUT) => {
+                        self.pending_acquire = Some((index, suboptimal));
+                        return Err(crate::SurfaceError::Timeout);
+                    }
+                    Err(other) => return Err(map_host_device_oom_and_lost_err(other).into()),
+                }
 
                 self.device
                     .raw
@@ -585,6 +613,7 @@ impl Swapchain for NativeSwapchain {
                     depth: 1,
                 },
                 identity,
+                present_transition: crate::vulkan::PresentTransition::PresentSrc,
             },
             metadata: Box::new(NativeSurfaceTextureMetadata {
                 acquire_semaphores: acquire_semaphore_arc,

@@ -22,29 +22,37 @@ impl<A: Api> From<OpenDevice<A>> for DynOpenDevice {
 }
 
 pub trait DynAdapter: DynResource {
+    
     unsafe fn open(
         &self,
         features: wgt::Features,
         limits: &wgt::Limits,
         memory_hints: &wgt::MemoryHints,
+        queue_family: u32,
     ) -> Result<DynOpenDevice, DeviceError>;
 
+    
     unsafe fn texture_format_capabilities(
         &self,
         format: wgt::TextureFormat,
     ) -> TextureFormatCapabilities;
 
+    
     unsafe fn surface_capabilities(&self, surface: &dyn DynSurface) -> Option<SurfaceCapabilities>;
 
+    
     unsafe fn surface_display_hdr_info(
         &self,
         surface: &dyn DynSurface,
     ) -> Option<wgt::DisplayHdrInfo>;
 
+    
     unsafe fn get_presentation_timestamp(&self) -> wgt::PresentationTimestamp;
 
+    
     fn get_ordered_buffer_usages(&self) -> wgt::BufferUses;
 
+    
     fn get_ordered_texture_usages(&self) -> wgt::TextureUses;
 }
 
@@ -54,10 +62,13 @@ impl<A: Adapter + DynResource> DynAdapter for A {
         features: wgt::Features,
         limits: &wgt::Limits,
         memory_hints: &wgt::MemoryHints,
+        queue_family: u32,
     ) -> Result<DynOpenDevice, DeviceError> {
-        unsafe { A::open(self, features, limits, memory_hints) }.map(|open_device| DynOpenDevice {
-            device: Box::new(open_device.device),
-            queue: Box::new(open_device.queue),
+        unsafe { A::open(self, features, limits, memory_hints, queue_family) }.map(|open_device| {
+            DynOpenDevice {
+                device: Box::new(open_device.device),
+                queue: Box::new(open_device.queue),
+            }
         })
     }
 

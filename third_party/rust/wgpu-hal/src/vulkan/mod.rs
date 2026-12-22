@@ -38,6 +38,7 @@ mod semaphore_list;
 mod swapchain;
 
 pub use adapter::PhysicalDeviceFeatures;
+pub use instance::VulkanAdapterOptions;
 pub(crate) use pnext_chain::PnextChain;
 
 use alloc::{boxed::Box, ffi::CString, sync::Arc, vec::Vec};
@@ -100,6 +101,8 @@ impl crate::Api for Api {
     type RenderPipeline = RenderPipeline;
     type ComputePipeline = ComputePipeline;
     type RayTracingPipeline = RayTracingPipeline;
+
+    type AdapterOptions = VulkanAdapterOptions;
 }
 
 crate::impl_dyn_resource!(
@@ -193,6 +196,17 @@ pub struct InstanceShared {
 
     
     
+    
+    
+    swapchain_kind: wgt::VulkanSwapchainKind,
+
+    
+    
+    #[cfg(windows)]
+    dxgi_instance: Option<swapchain::DxgiInstance>,
+
+    
+    
     drop_guard: Option<crate::DropGuard>,
 }
 
@@ -209,6 +223,9 @@ impl fmt::Debug for InstanceShared {
             has_nv_optimus,
             android_sdk_version,
             instance_api_version,
+            swapchain_kind,
+            #[cfg(windows)]
+                dxgi_instance: _,
             drop_guard: _,
         } = self;
         f.debug_struct("InstanceShared")
@@ -218,6 +235,7 @@ impl fmt::Debug for InstanceShared {
             .field("has_nv_optimus", has_nv_optimus)
             .field("android_sdk_version", android_sdk_version)
             .field("instance_api_version", instance_api_version)
+            .field("swapchain_kind", swapchain_kind)
             .finish_non_exhaustive()
     }
 }
@@ -390,7 +408,6 @@ impl Borrow<dyn crate::DynTexture> for SurfaceTexture {
 pub struct Adapter {
     raw: vk::PhysicalDevice,
     instance: Arc<InstanceShared>,
-    
     known_memory_flags: vk::MemoryPropertyFlags,
     phd_capabilities: adapter::PhysicalDeviceProperties,
     phd_features: PhysicalDeviceFeatures,
@@ -416,6 +433,10 @@ struct DeviceExtensionFunctions {
     mesh_shading: Option<ext::mesh_shader::Device>,
     #[cfg_attr(not(unix), allow(dead_code))]
     external_memory_fd: Option<khr::external_memory_fd::Device>,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    external_memory_win32: Option<khr::external_memory_win32::Device>,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    external_semaphore_win32: Option<khr::external_semaphore_win32::Device>,
 }
 
 struct RayTracingDeviceExtensionFunctions {
@@ -434,6 +455,11 @@ struct PrivateCapabilities {
     texture_s8: bool,
     
     can_present: bool,
+    
+    
+    
+    #[cfg_attr(not(windows), allow(dead_code))]
+    device_luid: Option<[u8; vk::LUID_SIZE]>,
     non_coherent_map_mask: wgt::BufferAddress,
     multi_draw_indirect: bool,
     max_draw_indirect_count: u32,
@@ -570,6 +596,23 @@ bitflags::bitflags!(
         /// and task shaders that zero-initialize workgroup memory with `OpVariable`
         /// initializers, so polyfill it in those stages.
         const POLYFILL_MESH_TASK_WORKGROUP_ZERO_INIT = 1 << 3;
+        /// Don't use timeline semaphores, even if the device supports them, and fall back
+        /// to binary fences ([`FencePool`]) for [`Fence`]s instead.
+        ///
+        /// Arm's proprietary Mali driver keeps memory for every value a timeline semaphore
+        /// has ever been signaled with, and only releases it when the semaphore is
+        /// destroyed. wgpu signals the device's timeline semaphore once per submission, so
+        /// the memory grows without bound until the kernel driver's limit is reached and the
+        /// device is lost. Observed with driver `v1.g18p0-01eac0` on a Mali-G610 (RK3588,
+        /// Android 12): 16 bytes per signal, device lost after ~4.2 million submissions,
+        /// i.e. ~35 minutes for a 960 FPS `Mailbox` loop or ~10 hours at 60 FPS.
+        ///
+        /// Set for Arm drivers older than `r46` and Rockchip drivers older than `g24`, and
+        /// for drivers whose version is not known.
+        ///
+        /// [`Fence`]: super::Fence
+        /// [`FencePool`]: super::FencePool
+        const DISABLE_TIMELINE_SEMAPHORES = 1 << 4;
     }
 );
 
@@ -642,6 +685,11 @@ struct DeviceShared {
     texture_view_identity_factory: ResourceIdentityFactory<vk::ImageView>,
 
     empty_descriptor_set_layout: vk::DescriptorSetLayout,
+
+    
+    
+    #[cfg(windows)]
+    dxgi_interop: wgpu_sync::OnceCell<swapchain::InteropDevice>,
 
     
     
@@ -858,6 +906,8 @@ impl Buffer {
     
     
     
+    
+    
     pub unsafe fn from_raw(vk_buffer: vk::Buffer) -> Self {
         Self {
             raw: vk_buffer,
@@ -865,6 +915,8 @@ impl Buffer {
         }
     }
 
+    
+    
     
     
     
@@ -880,6 +932,8 @@ impl Buffer {
         }
     }
 
+    
+    
     
     
     
@@ -958,6 +1012,15 @@ pub enum TextureMemory {
     External,
 }
 
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PresentTransition {
+    
+    PresentSrc,
+    
+    ReleaseToExternal,
+}
+
 #[derive(Debug)]
 pub struct Texture {
     raw: vk::Image,
@@ -965,6 +1028,8 @@ pub struct Texture {
     format: wgt::TextureFormat,
     copy_size: crate::CopyExtent,
     identity: ResourceIdentity<vk::Image>,
+    
+    present_transition: PresentTransition,
 
     
     
@@ -1313,7 +1378,11 @@ pub struct ComputePipeline {
     raw: vk::Pipeline,
 }
 
-impl crate::DynComputePipeline for ComputePipeline {}
+impl crate::ComputePipeline for ComputePipeline {
+    fn get_subgroup_size(&self) -> Option<u32> {
+        None
+    }
+}
 
 #[derive(Debug)]
 pub struct RayTracingPipeline {
@@ -1595,18 +1664,19 @@ impl crate::Queue for Queue {
         
         
         
-        let shared_fence;
+        let mut pool_guard = None;
         match *signal_fence {
             Fence::TimelineSemaphore(raw) => {
                 signal_semaphores.push_signal(SemaphoreType::Timeline(raw, signal_value));
             }
             Fence::FencePool(ref pool) => {
+                let locked_pool = pool_guard.insert(pool.write());
                 let FencePool {
                     ref mut active,
                     ref mut free,
                     ..
-                } = *pool.write();
-                shared_fence = match free.pop() {
+                } = **locked_pool;
+                let shared_fence = match free.pop() {
                     Some(raw) => Arc::new(raw),
                     None => unsafe {
                         let fence = self
@@ -1618,7 +1688,7 @@ impl crate::Queue for Queue {
                     },
                 };
                 fence_raw = *shared_fence;
-                active.push((signal_value, shared_fence.clone()));
+                active.push((signal_value, shared_fence));
             }
         }
 
@@ -1856,12 +1926,16 @@ fn map_pipeline_err(err: vk::Result) -> crate::DeviceError {
 
 
 
-fn get_unexpected_err(_err: vk::Result) -> crate::DeviceError {
+fn get_unexpected_err(err: vk::Result) -> crate::DeviceError {
     #[cfg(feature = "internal_error_panic")]
-    panic!("Unexpected Vulkan error: {_err:?}");
+    panic!("Unexpected Vulkan error: {err:?}");
 
+    
     #[allow(unreachable_code)]
-    crate::DeviceError::Unexpected
+    {
+        log::error!("Unexpected Vulkan error: {err:?}");
+        crate::DeviceError::Unexpected
+    }
 }
 
 
