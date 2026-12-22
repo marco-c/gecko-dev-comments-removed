@@ -56,10 +56,7 @@ const EXPECTATION_BASIC_FETCH = {
   parentDocumentInnerWindowId: 0, 
   browserElement: EXPECT_TRUTHY,
   frameAncestors: [], 
-  urlClassification: {
-    firstParty: [],
-    thirdParty: [],
-  },
+  urlClassification: null, 
   thirdParty: true, 
   requestSize: 0, 
   responseSize: 0, 
@@ -115,10 +112,7 @@ const EXPECTATION_INVALID_CHANNEL = {
   parentDocumentInnerWindowId: 0,
   browserElement: EXPECT_FALSEY,
   frameAncestors: null,
-  urlClassification: {
-    firstParty: [],
-    thirdParty: [],
-  },
+  urlClassification: null, 
   thirdParty: false,
   requestSize: 0,
   responseSize: 0,
