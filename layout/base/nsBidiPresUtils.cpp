@@ -1367,14 +1367,14 @@ void nsBidiPresUtils::TraverseFrames(nsIFrame* aCurrentFrame,
                 aBpd->mCurrentTraverseLine.GetLine()->MarkDirty();
               }
               ResolveParagraphWithinBlock(aBpd);
-              
-              
-              
-              aBpd->mPrevContent = content;
 
               if (!nextSibling && !createdContinuation) {
                 break;
               }
+              
+              
+              
+              aBpd->mPrevContent = content;
               if (next) {
                 frame = next;
                 aBpd->AppendFrame(frame, aBpd->mCurrentTraverseLine);
