@@ -2224,8 +2224,7 @@ void ReflowInput::InitConstraints(
         }
         if (cb->Style()->GetPseudoType() ==
             PseudoStyleType::MozColumnSpanWrapper) {
-          MOZ_ASSERT(mFrame->StyleColumn()->mColumnSpan !=
-                     StyleColumnSpan::None);
+          MOZ_ASSERT(mFrame->IsColumnSpan());
           
           
           auto* p = cb->GetParent();

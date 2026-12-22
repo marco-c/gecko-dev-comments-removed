@@ -5072,8 +5072,11 @@ void nsBlockFrame::ReflowBlockFrame(BlockReflowState& aState,
   
   
   
+  
+  
   bool applyBStartMargin =
-      !frame->GetPrevContinuation() && ShouldApplyBStartMargin(aState, aLine);
+      (!frame->GetPrevContinuation() || frame->IsColumnSetFrame()) &&
+      ShouldApplyBStartMargin(aState, aLine);
   if (applyBStartMargin) {
     
     
@@ -7823,7 +7826,7 @@ static bool EstablishesBFC(const nsBlockFrame* aFrame) {
     }
   }
 
-  if (aFrame->IsColumnSpan()) {
+  if (aFrame->StyleColumn()->IsColumnSpanStyle()) {
     return true;
   }
 
@@ -9700,8 +9703,10 @@ void nsBlockFrame::IsMarginRoot(bool* aBStartMarginRoot,
     
     
     
-    *aBStartMarginRoot = GetPrevInFlow() == nullptr;
-    *aBEndMarginRoot = GetNextInFlow() == nullptr;
+    *aBStartMarginRoot =
+        !GetPrevInFlow() || GetPrevInFlow()->GetParent() != parent;
+    *aBEndMarginRoot =
+        !GetNextInFlow() || GetNextInFlow()->GetParent() != parent;
     return;
   }
 
