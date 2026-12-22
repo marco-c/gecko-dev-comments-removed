@@ -202,6 +202,8 @@ def fat_aar(
         
         "geckoview/chrome/toolkit/content/global/buildconfig.html",
         
+        "geckoview/chrome/toolkit/content/global/license.html",
+        
         
         "geckoview/**/*.ftl",
         "geckoview/**/*.dtd",
