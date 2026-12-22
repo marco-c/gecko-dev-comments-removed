@@ -898,19 +898,12 @@ void RemoteAccessible::ApplyCrossDocOffset(nsRect& aBounds) const {
 }
 
 bool RemoteAccessible::ApplyTransform(nsRect& aCumulativeBounds) const {
-  return ApplyMatrix(CacheKey::TransformMatrix, aCumulativeBounds);
-}
-
-bool RemoteAccessible::ApplyViewBoxTransform(nsRect& aBounds) const {
-  return ApplyMatrix(CacheKey::ViewBoxTransform, aBounds);
-}
-
-bool RemoteAccessible::ApplyMatrix(nsStaticAtom* aKey, nsRect& aBounds) const {
   ASSERT_DOMAINS_ACTIVE(CacheDomain::TransformMatrix, this);
 
   
   Maybe<const UniquePtr<gfx::Matrix4x4>&> maybeTransform =
-      mCachedFields->GetAttribute<UniquePtr<gfx::Matrix4x4>>(aKey);
+      mCachedFields->GetAttribute<UniquePtr<gfx::Matrix4x4>>(
+          CacheKey::TransformMatrix);
   if (!maybeTransform) {
     return false;
   }
@@ -920,9 +913,9 @@ bool RemoteAccessible::ApplyMatrix(nsStaticAtom* aKey, nsRect& aBounds) const {
 
   
   
-  auto boundsInPixels = CSSRect::FromAppUnits(aBounds);
+  auto boundsInPixels = CSSRect::FromAppUnits(aCumulativeBounds);
   boundsInPixels = mtxInPixels.TransformBounds(boundsInPixels);
-  aBounds = CSSRect::ToAppUnits(boundsInPixels);
+  aCumulativeBounds = CSSRect::ToAppUnits(boundsInPixels);
 
   return true;
 }
@@ -1126,9 +1119,6 @@ LayoutDeviceIntRect RemoteAccessible::BoundsWithOffset(
         
         remoteAcc->ApplyCrossDocOffset(remoteBounds);
         if (!encounteredFixedContainer) {
-          
-          
-          (void)remoteAcc->ApplyViewBoxTransform(bounds);
           
           
           

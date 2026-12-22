@@ -168,7 +168,9 @@ static bool SendCacheDomainRequestToAllContentProcesses(
 
 
 static bool MustBeGenericAccessible(nsIContent* aContent) {
-  if (aContent->IsInNativeAnonymousSubtree()) {
+  if (aContent->IsInNativeAnonymousSubtree() || aContent->IsSVGElement()) {
+    
+    
     
     
     
@@ -177,12 +179,6 @@ static bool MustBeGenericAccessible(nsIContent* aContent) {
   }
   nsIFrame* frame = aContent->GetPrimaryFrame();
   MOZ_ASSERT(frame);
-  if (aContent->IsSVGElement()) {
-    
-    
-    
-    return aContent->HasChildren() && frame->IsTransformed();
-  }
   
   
   
@@ -602,24 +598,7 @@ void nsAccessibilityService::NotifyOfPossibleBoundsChange(
     return;
   }
   if (IPCAccessibilityActive()) {
-    uint64_t domains = CacheDomain::Bounds;
-    if (aContent->IsSVGElement()) {
-      
-      
-      
-      if (nsIFrame* frame = aContent->GetPrimaryFrame();
-          frame && (frame->IsTransformed() || frame->IsSVGOuterSVGFrame())) {
-        
-        
-        
-        
-        
-        
-        
-        domains |= CacheDomain::TransformMatrix;
-      }
-    }
-    document->QueueCacheUpdate(accessible, domains);
+    document->QueueCacheUpdate(accessible, CacheDomain::Bounds);
   }
   MOZ_ASSERT(!aContent->IsText() || accessible->IsTextLeaf(),
              "A DOM Text node should only ever have a TextLeafAccessible");
@@ -654,14 +633,10 @@ void nsAccessibilityService::NotifyOfComputedStyleChange(
     
     if (const nsIFrame* frame = aContent->GetPrimaryFrame()) {
       const auto& disp = *frame->StyleDisplay();
-      
-      
-      
       if (disp.HasTransform(frame) ||
-          (!aContent->IsSVGElement() &&
-           (disp.mPosition == StylePositionProperty::Fixed ||
-            disp.mPosition == StylePositionProperty::Sticky ||
-            disp.IsScrollableOverflow()))) {
+          disp.mPosition == StylePositionProperty::Fixed ||
+          disp.mPosition == StylePositionProperty::Sticky ||
+          disp.IsScrollableOverflow()) {
         document->ContentInserted(aContent, aContent->GetNextSibling());
       }
     }
