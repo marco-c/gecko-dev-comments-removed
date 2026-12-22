@@ -77,6 +77,7 @@ class BufferSurface {
   
   
   void MarkTextureDirty() { mTextureIsDirty = true; }
+  bool IsTextureDirty() const { return mTextureIsDirty; }
   
   
   void ReleaseTextures();
