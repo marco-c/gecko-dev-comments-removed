@@ -461,8 +461,6 @@ namespace js::wasm {
 
 
 
-
-
 static_assert(JS_STACK_GROWTH_DIRECTION < 0,
               "Stack switching is implemented only for native stacks that "
               "grows down");
@@ -1356,6 +1354,37 @@ void ContObject::trace(JSTracer* trc, JSObject* obj) {
   }
 }
 
+#  ifdef _WIN32
+void EmitRefreshMainStackTibFields(MacroAssembler& masm, Register cx,
+                                   Register scratch) {
+  
+  
+  masm.assertPtrZero(Address(
+      cx, JSContext::offsetOfWasm() + wasm::Context::offsetOfCurrentStack()));
+
+  
+  
+  
+  Address tib(cx, JSContext::offsetOfWasm() + wasm::Context::offsetOfTib());
+
+  
+  masm.loadPtr(tib, scratch);
+  masm.loadPtr(Address(scratch, offsetof(_NT_TIB, StackBase)), scratch);
+  masm.storePtr(scratch,
+                Address(cx, JSContext::offsetOfWasm() +
+                                wasm::Context::offsetOfMainStackTarget() +
+                                offsetof(wasm::StackTarget, tibStackBase)));
+
+  
+  masm.loadPtr(tib, scratch);
+  masm.loadPtr(Address(scratch, offsetof(_NT_TIB, StackLimit)), scratch);
+  masm.storePtr(scratch,
+                Address(cx, JSContext::offsetOfWasm() +
+                                wasm::Context::offsetOfMainStackTarget() +
+                                offsetof(wasm::StackTarget, tibStackLimit)));
+}
+#  endif
+
 
 
 
@@ -1929,21 +1958,7 @@ static void EmitPushHandlers(MacroAssembler& masm, size_t sizeOfHandlers,
 
   
 #  ifdef _WIN32
-  masm.loadPtr(Address(scratch3, JSContext::offsetOfWasm() +
-                                     wasm::Context::offsetOfTib()),
-               scratch2);
-  masm.loadPtr(Address(scratch2, offsetof(_NT_TIB, StackBase)), scratch1);
-  masm.storePtr(
-      scratch1,
-      Address(scratch3, JSContext::offsetOfWasm() +
-                            wasm::Context::offsetOfMainStackTarget() +
-                            offsetof(wasm::StackTarget, tibStackBase)));
-  masm.loadPtr(Address(scratch2, offsetof(_NT_TIB, StackLimit)), scratch1);
-  masm.storePtr(
-      scratch1,
-      Address(scratch3, JSContext::offsetOfWasm() +
-                            wasm::Context::offsetOfMainStackTarget() +
-                            offsetof(wasm::StackTarget, tibStackLimit)));
+  EmitRefreshMainStackTibFields(masm, scratch3, scratch1);
 #  endif
 
   

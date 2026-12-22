@@ -672,6 +672,16 @@ class ContObject : public NativeObject {
   static void trace(JSTracer* trc, JSObject* obj);
 };
 
+#  ifdef _WIN32
+
+
+
+
+
+void EmitRefreshMainStackTibFields(jit::MacroAssembler& masm, jit::Register cx,
+                                   jit::Register scratch);
+#  endif
+
 
 
 void EmitEnterStackTarget(jit::MacroAssembler& masm, jit::Register cx,

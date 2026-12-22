@@ -3324,6 +3324,13 @@ void wasm::GenerateJumpToCatchHandler(MacroAssembler& masm, Register rfe,
   
   
   masm.loadWasmJSContext(InstanceReg, scratch1);
+
+#  ifdef _WIN32
+  
+  
+  EmitRefreshMainStackTibFields(masm, scratch1, scratch2);
+#  endif
+
   masm.loadPtr(Address(rfe, ResumeFromException::offsetOfBaseHandlers()),
                scratch2);
   masm.storePtr(scratch2,

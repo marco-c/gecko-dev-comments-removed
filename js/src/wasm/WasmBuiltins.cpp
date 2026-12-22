@@ -901,11 +901,6 @@ void wasm::HandleExceptionWasm(JSContext* cx, JitFrameIter& iter,
           rfe->baseHandlers = wasmStack->findBaseHandlers();
           MOZ_ASSERT(rfe->baseHandlers);
         } else {
-#  ifdef _WIN32
-          
-          
-          cx->wasm().updateWin32TibFields();
-#  endif  
           rfe->stackTarget = &cx->wasm().mainStackTarget();
           rfe->baseHandlers = nullptr;
         }

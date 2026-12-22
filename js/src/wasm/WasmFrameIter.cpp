@@ -1425,36 +1425,16 @@ void wasm::GenerateExitEpilogueMainStackReturn(MacroAssembler& masm,
       JSContext::offsetOfWasm() + wasm::Context::offsetOfBaseHandlers()));
 
   
+  
+#  ifdef _WIN32
+  EmitRefreshMainStackTibFields(masm, scratch1, scratch2);
+  masm.loadPtr(savedCurrentStackSlot, scratch2);
+#  endif
+
+  
   masm.storePtr(scratch2,
                 Address(scratch1, JSContext::offsetOfWasm() +
                                       wasm::Context::offsetOfCurrentStack()));
-
-  
-#  ifdef _WIN32
-  masm.loadPtr(Address(scratch1, JSContext::offsetOfWasm() +
-                                     wasm::Context::offsetOfTib()),
-               scratch2);
-  masm.loadPtr(Address(scratch2, offsetof(_NT_TIB, StackBase)), scratch2);
-  masm.storePtr(
-      scratch2,
-      Address(scratch1, JSContext::offsetOfWasm() +
-                            wasm::Context::offsetOfMainStackTarget() +
-                            offsetof(wasm::StackTarget, tibStackBase)));
-  masm.loadPtr(Address(scratch1, JSContext::offsetOfWasm() +
-                                     wasm::Context::offsetOfTib()),
-               scratch2);
-  masm.loadPtr(Address(scratch2, offsetof(_NT_TIB, StackLimit)), scratch2);
-  masm.storePtr(
-      scratch2,
-      Address(scratch1, JSContext::offsetOfWasm() +
-                            wasm::Context::offsetOfMainStackTarget() +
-                            offsetof(wasm::StackTarget, tibStackLimit)));
-
-  
-  masm.loadPtr(Address(scratch1, JSContext::offsetOfWasm() +
-                                     wasm::Context::offsetOfCurrentStack()),
-               scratch2);
-#  endif
 
   
   {
