@@ -1221,21 +1221,6 @@ function synthesizeDestructorName(className) {
     return synthesized;
 }
 
-function holdsRefcountedPointer(ffg, type) {
-    while (type.Kind == "Pointer" || type.Kind == "Array") {
-        type = type.Type;
-    }
-    return type.Kind == "CSU" &&
-        (isRefcountedPointerType(type.Name) || (type.Name in ffg.typeInfo.RefcountHolders));
-}
-
-function isRefcountedSwap(ffg) {
-    if (!ffg.name.includes("std::swap") && !ffg.name.includes("mozilla::Swap")) {
-        return false;
-    }
-    return Boolean(ffg.mainBody().DefineVariable?.some(decl => holdsRefcountedPointer(ffg, decl.Type)));
-}
-
 function getCallEdgeProperties(ffg, body, edge, calleeName) {
     let attrs = 0;
     let extraCalls = [];
@@ -1244,19 +1229,17 @@ function getCallEdgeProperties(ffg, body, edge, calleeName) {
         return { attrs, extraCalls };
     }
 
-    if (isRefcountedSwap(ffg)) {
-        
-        
-        
-        
-        
-        
-        
-        attrs |= ATTR_GC_SUPPRESSED;
-        return { attrs, extraCalls };
-    }
-
     const props = getCalleeProperties(calleeName);
+    if (props & PROP_REFCNT) {
+        
+        
+        
+        const blockId = blockIdentifier(body);
+        if (blockId.includes("std::swap") || blockId.includes("mozilla::Swap")) {
+            
+            attrs |= ATTR_REPLACED;
+        }
+    }
 
     if (props & PROP_SHARED_PTR_DTOR) {
         

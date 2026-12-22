@@ -40,9 +40,6 @@ var typeInfo = {
     
     
     'GCSuppressors': {},
-
-    
-    'RefcountHolders': {},
 };
 
 
@@ -697,15 +694,6 @@ for (let csu in typeInfo.GCSuppressors)
     foreachContainingStruct(csu,
                             (holder, typeName) => { typeInfo.GCSuppressors[typeName] = holder },
                             seen);
-
-var seenRefcount = new Set();
-for (const typeName of Object.keys(structureParents)) {
-    if (isRefcountedPointerType(typeName)) {
-        foreachContainingStruct(typeName,
-                                (holder, csu) => { typeInfo.RefcountHolders[csu] = true; },
-                                seenRefcount);
-    }
-}
 
 print(JSON.stringify(typeInfo, null, 4));
 
