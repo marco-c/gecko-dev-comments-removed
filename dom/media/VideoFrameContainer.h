@@ -47,13 +47,19 @@ class VideoFrameContainer {
   PrincipalHandle GetLastPrincipalHandleLocked() MOZ_REQUIRES(mMutex);
   
   
+  struct PendingPrincipalHandle {
+    PrincipalHandle mPrincipalHandle;
+    ImageContainer::ProducerID mProducerID;
+    ImageContainer::FrameID mFrameID;
+  };
   
   
-  void UpdatePrincipalHandleForFrameID(const PrincipalHandle& aPrincipalHandle,
-                                       const ImageContainer::FrameID& aFrameID);
+  
+  
+  
+  void UpdatePrincipalHandleForFrameID(const PendingPrincipalHandle& aPending);
   void UpdatePrincipalHandleForFrameIDLocked(
-      const PrincipalHandle& aPrincipalHandle,
-      const ImageContainer::FrameID& aFrameID) MOZ_REQUIRES(mMutex);
+      const PendingPrincipalHandle& aPending) MOZ_REQUIRES(mMutex);
   void SetCurrentFrames(
       const gfx::IntSize& aIntrinsicSize,
       const nsTArray<ImageContainer::NonOwningImage>& aImages);
@@ -145,10 +151,7 @@ class VideoFrameContainer {
   PrincipalHandle mLastPrincipalHandle MOZ_GUARDED_BY(mMutex);
   
   
-  PrincipalHandle mPendingPrincipalHandle MOZ_GUARDED_BY(mMutex);
-  
-  ImageContainer::FrameID mFrameIDForPendingPrincipalHandle
-      MOZ_GUARDED_BY(mMutex);
+  Maybe<PendingPrincipalHandle> mPendingPrincipalHandle MOZ_GUARDED_BY(mMutex);
 
   const RefPtr<AbstractThread> mMainThread;
 
