@@ -11,11 +11,9 @@ task-defaults:
     worker:
         max-run-time: 7200
     run-on-projects: ['trunk']
-    run-on-repo-type: [hg]
     mozconfig:
         app: mobile/ios
     run:
-        clone-with: hg
         using: mozharness
         actions: [get-secrets, build]
         secrets: true
@@ -36,6 +34,7 @@ task-defaults:
             - linux64-rust-ios
             - linux64-rust-size
             - linux64-cbindgen
+            - linux64-mozmake
             - linux64-nasm
             - linux64-node
             - linux64-sccache

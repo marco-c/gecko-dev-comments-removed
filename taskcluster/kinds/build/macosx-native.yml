@@ -22,7 +22,6 @@ task-defaults:
               path: checkouts/gecko/security/mac/hardenedruntime/{entitlement_directory}/security-module-helper.xml
               type: file
     run:
-        clone-with: hg
         using: mozharness
         script: "mozharness/scripts/fx_desktop_build.py"
 
@@ -52,6 +51,7 @@ macosx64-plain/opt:
         toolchain:
             - macosx64-clang
             - macosx64-cbindgen
+            - macosx64-mozmake
             - macosx64-nasm
             - macosx64-node
             - macosx64-rust
@@ -87,6 +87,7 @@ macosx64-plain/debug:
         toolchain:
             - macosx64-clang
             - macosx64-cbindgen
+            - macosx64-mozmake
             - macosx64-nasm
             - macosx64-node
             - macosx64-rust
@@ -123,6 +124,7 @@ macosx64-rusttests/opt:
             - macosx64-clang
             - macosx64-rust
             - macosx64-cbindgen
+            - macosx64-mozmake
             - macosx64-nasm
             - macosx64-node
             - macosx64-sdk
@@ -156,6 +158,7 @@ macosx64-rusttests/debug:
             - macosx64-clang
             - macosx64-rust
             - macosx64-cbindgen
+            - macosx64-mozmake
             - macosx64-nasm
             - macosx64-node
             - macosx64-sdk

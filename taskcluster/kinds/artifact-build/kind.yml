@@ -18,7 +18,6 @@ transforms:
     - gecko_taskgraph.transforms.task:transforms
 
 task-defaults:
-    run-on-repo-type: [hg]
     index:
         product: firefox
     treeherder:
@@ -37,7 +36,6 @@ task-defaults:
     mozconfig:
         variant: nightly
     run:
-        clone-with: hg
         using: mozharness
         actions: [get-secrets, build]
         config:
@@ -48,6 +46,7 @@ task-defaults:
     use-python: default
     fetches:
         toolchain:
+            - linux64-mozmake
             - terser
 
 tasks:
