@@ -8,6 +8,12 @@ Library("zucchini")
 
 DisableStlWrapping()
 
+
+
+
+if CONFIG["CC_TYPE"] in ("clang", "clang-cl"):
+    CXXFLAGS += ["-Wno-pragma-clang-attribute"]
+
 LOCAL_INCLUDES += [
     "/third_party/abseil-cpp/",
     "/third_party/googletest/googletest/include",
@@ -84,7 +90,6 @@ SOURCES += [
     "/third_party/zucchini/chromium/components/zucchini/targets_affinity.cc",
     "/third_party/zucchini/chromium/components/zucchini/zucchini_apply.cc",
     "/third_party/zucchini/chromium/components/zucchini/zucchini_gen.cc",
-    "/third_party/zucchini/chromium/components/zucchini/zucchini_integration.cc",
     "/third_party/zucchini/moz_zucchini.cc",
 ]
 
@@ -97,14 +102,9 @@ SOURCES[
 
 
 
-if CONFIG["CC_TYPE"] == "clang-cl":
-    CXXFLAGS += ["/EHs", "/GR"]
-else:
-    CXXFLAGS += ["-fexceptions", "-frtti"]
+EnableExceptions()
 
 if CONFIG["TARGET_OS"] == "WINNT":
-    CXXFLAGS += ["-U_HAS_EXCEPTIONS", "-D_HAS_EXCEPTIONS=1"]
-
     USE_STATIC_MSVCRT = True
 
     SOURCES += [
