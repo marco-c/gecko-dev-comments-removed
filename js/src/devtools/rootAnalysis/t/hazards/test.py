@@ -117,6 +117,13 @@ assert "Cell* refptr_test10()" in haz_functions
 
 
 
+swap_haz = [f for f in haz_functions if "std::swap" in f]
+assert not any("RefAndCell" in f for f in swap_haz)
+assert "unsafe_unref" in hazmap
+assert any("swap_unrefcounted" in f for f in haz_functions)
+
+
+
 assert "void aggr_init_safe()" not in haz_functions
 assert "void aggr_init_unsafe()" in haz_functions
 
