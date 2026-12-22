@@ -45,25 +45,21 @@ add_task(async function test_windowTitle() {
     "The profile name is not in the window title"
   );
 
-  dbUpdate = waitForDbUpdatePropagation();
+  
+  
   let newProfile = await SelectableProfileService.createNewProfile(
     false,
     null,
     "tests"
   );
-  await dbUpdate;
-
-  Assert.ok(
-    document.title.includes(profileName),
+  await TestUtils.waitForCondition(
+    () => document.title.includes(profileName),
     "The profile name is in the window title"
   );
 
-  dbUpdate = waitForDbUpdatePropagation();
   await SelectableProfileService.deleteProfile(newProfile);
-  await dbUpdate;
-
-  Assert.ok(
-    !document.title.includes(profileName),
+  await TestUtils.waitForCondition(
+    () => !document.title.includes(profileName),
     "The profile name is not in the window title"
   );
 
@@ -76,9 +72,8 @@ add_task(async function test_windowTitle() {
   await connection.close();
 
   await triggerDbUpdate();
-
-  Assert.ok(
-    document.title.includes(profileName),
+  await TestUtils.waitForCondition(
+    () => document.title.includes(profileName),
     "The profile name is in the window title"
   );
 
