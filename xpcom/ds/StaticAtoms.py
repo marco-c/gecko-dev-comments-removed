@@ -2275,6 +2275,8 @@ STATIC_ATOMS = [
     Atom("zh_cn", "zh-cn"),
     Atom("zh_tw", "zh-tw"),
     
+    Atom("en_us", "en-us"),
+    
     Atom("x_cyrillic", "x-cyrillic"),
     Atom("he", "he"),
     Atom("ar", "ar"),

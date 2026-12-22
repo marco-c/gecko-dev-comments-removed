@@ -20,10 +20,14 @@ class EncodingToLang {
   
   
   
-  static nsAtom* Lookup(mozilla::NotNull<const mozilla::Encoding*> aEncoding);
+  
+  
+  static nsAtom* Lookup(mozilla::NotNull<const mozilla::Encoding*> aEncoding,
+                        bool aIgnoreLocale);
 
  private:
   static nsAtom* sLangs[];
+  static nsAtom* sLangsWithoutLocale[];
   static const mozilla::NotNull<const mozilla::Encoding*>*
       kEncodingsByRoughFrequency[];
 };
