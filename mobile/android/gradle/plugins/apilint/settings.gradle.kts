@@ -10,7 +10,6 @@ pluginManagement {
         apply(from = file("../../mozconfig.gradle"))
     }
 
-    @Suppress("UNCHECKED_CAST")
     val configureMavenRepositories = gradle.extra["configureMavenRepositories"] as groovy.lang.Closure<*>
 
     repositories {
@@ -21,7 +20,6 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
 
-    @Suppress("UNCHECKED_CAST")
     val configureMavenRepositories = gradle.extra["configureMavenRepositories"] as groovy.lang.Closure<*>
 
     repositories {
@@ -37,3 +35,10 @@ dependencyResolutionManagement {
 
 include("apilint")
 include("apidoc-plugin")
+
+run {
+    val topobjdir = (gradle.extra["mozconfig"] as Map<*, *>)["topobjdir"] as String
+    gradle.lifecycle.beforeProject {
+        extra["topobjdir"] = topobjdir
+    }
+}
