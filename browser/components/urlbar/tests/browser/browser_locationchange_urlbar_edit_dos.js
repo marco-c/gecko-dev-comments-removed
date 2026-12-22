@@ -16,8 +16,7 @@ async function checkURLBarValueStays() {
           aFlags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT,
           "Should only get a same document location change"
         );
-        gBrowser.selectedBrowser.removeProgressListener(filter);
-        filter = null;
+        gBrowser.removeProgressListener(listener);
         
         
         
@@ -27,11 +26,7 @@ async function checkURLBarValueStays() {
         executeSoon(resolve);
       },
     };
-    let filter = Cc[
-      "@mozilla.org/appshell/component/browser-status-filter;1"
-    ].createInstance(Ci.nsIWebProgress);
-    filter.addProgressListener(listener, Ci.nsIWebProgress.NOTIFY_ALL);
-    gBrowser.selectedBrowser.addProgressListener(filter);
+    gBrowser.addProgressListener(listener);
   });
   is(
     gURLBar.value,
