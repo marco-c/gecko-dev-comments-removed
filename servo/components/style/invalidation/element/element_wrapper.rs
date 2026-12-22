@@ -87,6 +87,15 @@ pub trait ElementSnapshot: Sized {
 
     
     fn lang_attr(&self) -> Option<AttrValue>;
+
+    
+    
+    fn has_other_pseudo_class_state(&self) -> bool;
+
+    
+    
+    
+    fn is_table_border_nonzero(&self) -> bool;
 }
 
 
@@ -218,12 +227,11 @@ where
                 return self.is_link() && context.visited_handling().matches_visited();
             },
 
-            #[cfg(feature = "gecko")]
             NonTSPseudoClass::MozTableBorderNonzero => {
                 if let Some(snapshot) = self.snapshot()
                     && snapshot.has_other_pseudo_class_state()
                 {
-                    return snapshot.mIsTableBorderNonzero();
+                    return snapshot.is_table_border_nonzero();
                 }
             },
 

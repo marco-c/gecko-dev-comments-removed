@@ -54,13 +54,6 @@ impl GeckoElementSnapshot {
     }
 
     
-    
-    #[inline]
-    pub fn has_other_pseudo_class_state(&self) -> bool {
-        self.has_any(Flags::OtherPseudoClassState)
-    }
-
-    
     #[inline]
     pub fn id_changed(&self) -> bool {
         self.mIdAttributeChanged()
@@ -198,5 +191,15 @@ impl ElementSnapshot for GeckoElementSnapshot {
                 AtomIdent::with(atom.mRawPtr, &mut callback)
             }
         }
+    }
+
+    #[inline]
+    fn has_other_pseudo_class_state(&self) -> bool {
+        self.has_any(Flags::OtherPseudoClassState)
+    }
+
+    #[inline]
+    fn is_table_border_nonzero(&self) -> bool {
+        self.mIsTableBorderNonzero()
     }
 }
