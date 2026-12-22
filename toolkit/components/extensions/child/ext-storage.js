@@ -213,6 +213,19 @@ this.storage = class extends ExtensionAPI {
       
       
       
+      if (!context.unloaded) {
+        try {
+          context.childManager.callParentFunctionNoReturn(
+            "storage.local.IDBBackend.fireOnChanged",
+            [changes]
+          );
+          return;
+        } catch (e) {
+          
+        }
+      }
+      
+      
       Services.cpmm.sendAsyncMessage(
         `Extension:StorageLocalOnChanged:${extension.uuid}`,
         changes
