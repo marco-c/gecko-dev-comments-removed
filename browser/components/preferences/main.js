@@ -25,6 +25,7 @@
 
 
 
+
 function importIntoWindow(uri) {
   if (window.closed) {
     return {};
@@ -86,7 +87,7 @@ Preferences.addSetting({
   id: "connectionSettings",
   onUserClick: () => gMainPane.showConnections(),
   controllingExtensionInfo: {
-    storeId: "proxy.settings",
+    storeId: PROXY_KEY,
     l10nId: "extension-controlling-proxy-config-noicon",
     allowControl: true,
   },

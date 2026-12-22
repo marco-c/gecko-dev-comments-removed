@@ -169,8 +169,6 @@ const PERMISSION_STATES = [
 ];
 
 const NOTIFICATIONS_PERMISSION_OVERRIDE_KEY = "webNotificationsDisabled";
-const NOTIFICATIONS_PERMISSION_SETTING =
-  "notificationsPermissionExtensionControl";
 const NOTIFICATIONS_PERMISSION_PREF =
   "permissions.default.desktop-notification";
 
@@ -236,6 +234,9 @@ var gSitePermissionsManager = {
       this.buildPermissionsList()
     );
     this._checkbox = document.getElementById("permissionsDisableCheckbox");
+    this._disableExtensionButton = document.getElementById(
+      "disableNotificationsPermissionExtension"
+    );
     this._permissionsDisableDescription = document.getElementById(
       "permissionsDisableDescription"
     );
@@ -408,10 +409,23 @@ var gSitePermissionsManager = {
     this._handleCheckboxUIUpdates();
 
     if (this._type == "desktop-notification") {
-      this._initNotificationsExtensionControl();
+      this._handleWebNotificationsDisable();
+
+      this._disableExtensionButton.addEventListener(
+        "command",
+        makeDisableControllingExtension(
+          PREF_SETTING_TYPE,
+          NOTIFICATIONS_PERMISSION_OVERRIDE_KEY
+        )
+      );
     }
 
-    let observer = () => this._handleCheckboxUIUpdates();
+    let observer = () => {
+      this._handleCheckboxUIUpdates();
+      if (this._type == "desktop-notification") {
+        this._handleWebNotificationsDisable();
+      }
+    };
     Services.prefs.addObserver(this._defaultPermissionStatePrefName, observer);
     window.addEventListener("unload", () => {
       Services.prefs.removeObserver(
@@ -463,39 +477,21 @@ var gSitePermissionsManager = {
     });
   },
 
-  async _initNotificationsExtensionControl() {
-    await import("chrome://browser/content/preferences/widgets/extension-message.mjs");
-    Preferences.addSetting({
-      id: NOTIFICATIONS_PERMISSION_SETTING,
-      controllingExtensionInfo: {
-        storeId: NOTIFICATIONS_PERMISSION_OVERRIDE_KEY,
-      },
-    });
-    let setting = Preferences.getSetting(NOTIFICATIONS_PERMISSION_SETTING);
-    let message = document.getElementById("notificationsExtensionMessage");
-    message.disableControllingExtension = setting.disableControllingExtension;
-    setting.on("change", () => this._handleWebNotificationsDisable());
-    this._handleWebNotificationsDisable();
-  },
-
   
 
 
   async _handleWebNotificationsDisable() {
-    let setting = Preferences.getSetting(NOTIFICATIONS_PERMISSION_SETTING);
-    let message = document.getElementById("notificationsExtensionMessage");
-    message.extensionInfo = { ...setting.controllingExtensionInfo };
-
-    
-    if (!Services.prefs.prefIsLocked(NOTIFICATIONS_PERMISSION_PREF)) {
-      this._checkbox.disabled = !!setting.controllingExtensionInfo.id;
+    let prefLocked = Services.prefs.prefIsLocked(NOTIFICATIONS_PERMISSION_PREF);
+    if (prefLocked) {
+      
+      hideControllingExtension(NOTIFICATIONS_PERMISSION_OVERRIDE_KEY);
+    } else {
+      let isControlled = await handleControllingExtension(
+        PREF_SETTING_TYPE,
+        NOTIFICATIONS_PERMISSION_OVERRIDE_KEY
+      );
+      this._checkbox.disabled = isControlled;
     }
-
-    
-    let focused = document.activeElement;
-    await message.updateComplete;
-    window.resizeDialog();
-    focused?.focus();
   },
 
   _getCapabilityL10nId(element, type, capability) {

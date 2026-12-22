@@ -10,6 +10,7 @@
 
 
 
+
 const MozButtonClass = customElements.get("button");
 class HighlightableButton extends MozButtonClass {
   static get inheritedAttributes() {
