@@ -853,27 +853,28 @@ var gIdentityHandler = {
 
 
   _refreshIdentityIcons() {
-    let icon_label = "";
-    let tooltip = "";
+    let labelL10n = null;
+    let tooltipL10n = null;
 
     let warnTextOnInsecure =
       this._insecureConnectionTextEnabled ||
       (this._insecureConnectionTextPBModeEnabled &&
         PrivateBrowsingUtils.isWindowPrivate(window));
 
+    const NOT_SECURE_LABEL = { id: "urlbar-trust-icon-notsecure-label" };
+    const NOT_SECURE_TOOLTIP = { id: "identity-not-secure-tooltip" };
+
     if (this._isSecureInternalUI) {
       
       this._identityBox.className = "chromeUI";
-      let brandBundle = document.getElementById("bundle_brand");
-      icon_label = brandBundle.getString("brandShorterName");
+      labelL10n = { id: "identity-icon-label-brand" };
     } else if (this._pageExtensionPolicy) {
       
       this._identityBox.className = "extensionPage";
-      let extensionName = this._pageExtensionPolicy.name;
-      icon_label = gNavigatorBundle.getFormattedString(
-        "identity.extension.label",
-        [extensionName]
-      );
+      labelL10n = {
+        id: "identity-extension-label",
+        args: { extensionName: this._pageExtensionPolicy.name },
+      };
     } else if (this._uriHasHost && this._isSecureConnection) {
       
       this._identityBox.className = "verifiedDomain";
@@ -882,10 +883,10 @@ var gIdentityHandler = {
       }
       if (!this._isCertUserOverridden) {
         
-        tooltip = gNavigatorBundle.getFormattedString(
-          "identity.identified.verifier",
-          [this.getIdentityData().caOrg]
-        );
+        tooltipL10n = {
+          id: "identity-verified-by",
+          args: { issuer: this.getIdentityData().caOrg },
+        };
       }
     } else if (this._isBrokenConnection) {
       
@@ -897,8 +898,8 @@ var gIdentityHandler = {
           UrlbarPrefs.getScotchBonnetPref("trimHttps") &&
           warnTextOnInsecure
         ) {
-          icon_label = gNavigatorBundle.getString("identity.notSecure.label");
-          tooltip = gNavigatorBundle.getString("identity.notSecure.tooltip");
+          labelL10n = NOT_SECURE_LABEL;
+          tooltipL10n = NOT_SECURE_TOOLTIP;
           this._identityBox.classList.add("notSecureText");
         }
       } else if (this._isMixedActiveContentBlocked) {
@@ -914,8 +915,8 @@ var gIdentityHandler = {
       
       
       this._identityBox.className = "certErrorPage notSecureText";
-      icon_label = gNavigatorBundle.getString("identity.notSecure.label");
-      tooltip = gNavigatorBundle.getString("identity.notSecure.tooltip");
+      labelL10n = NOT_SECURE_LABEL;
+      tooltipL10n = NOT_SECURE_TOOLTIP;
     } else if (this._isAboutHttpsOnlyErrorPage) {
       
       this._identityBox.className = "httpsOnlyErrorPage";
@@ -934,9 +935,9 @@ var gIdentityHandler = {
       
       let className = "notSecure";
       this._identityBox.className = className;
-      tooltip = gNavigatorBundle.getString("identity.notSecure.tooltip");
+      tooltipL10n = NOT_SECURE_TOOLTIP;
       if (warnTextOnInsecure) {
-        icon_label = gNavigatorBundle.getString("identity.notSecure.label");
+        labelL10n = NOT_SECURE_LABEL;
         this._identityBox.classList.add("notSecureText");
       }
     }
@@ -944,27 +945,72 @@ var gIdentityHandler = {
     if (this._isCertUserOverridden) {
       this._identityBox.classList.add("certUserOverridden");
       
-      tooltip = gNavigatorBundle.getString(
-        "identity.identified.verified_by_you"
-      );
+      tooltipL10n = { id: "identity-cert-exception-overridden" };
     }
 
-    
-    this._identityIcon.setAttribute("tooltiptext", tooltip);
-
+    let iconTooltipL10n = tooltipL10n;
     if (this._pageExtensionPolicy) {
-      let extensionName = this._pageExtensionPolicy.name;
-      this._identityIcon.setAttribute(
-        "tooltiptext",
-        gNavigatorBundle.getFormattedString("identity.extension.tooltip", [
-          extensionName,
-        ])
-      );
+      iconTooltipL10n = {
+        id: "identity-extension-tooltip",
+        args: { extensionName: this._pageExtensionPolicy.name },
+      };
     }
 
-    this._identityIconLabel.setAttribute("tooltiptext", tooltip);
-    this._identityIconLabel.setAttribute("value", icon_label);
-    this._identityIconLabel.collapsed = !icon_label;
+    this._updateIdentityIconStrings(labelL10n, tooltipL10n, iconTooltipL10n);
+  },
+
+  
+
+
+
+
+  _identityIconStringsKey: "",
+
+  
+
+
+
+
+
+
+
+
+
+
+  async _updateIdentityIconStrings(labelL10n, tooltipL10n, iconTooltipL10n) {
+    let key = JSON.stringify([
+      Services.locale.appLocales,
+      labelL10n,
+      tooltipL10n,
+      iconTooltipL10n,
+    ]);
+    if (key == this._identityIconStringsKey) {
+      return;
+    }
+    this._identityIconStringsKey = key;
+
+    this._identityIcon.setAttribute("tooltiptext", "");
+    this._identityIconLabel.setAttribute("tooltiptext", "");
+    this._identityIconLabel.setAttribute("value", "");
+    this._identityIconLabel.collapsed = true;
+
+    let requests = [
+      ...new Set([labelL10n, tooltipL10n, iconTooltipL10n]),
+    ].filter(Boolean);
+    if (!requests.length) {
+      return;
+    }
+    let values = await document.l10n.formatValues(requests);
+    if (key != this._identityIconStringsKey) {
+      return;
+    }
+    let valueFor = l10n => (l10n ? values[requests.indexOf(l10n)] : "");
+    let label = valueFor(labelL10n);
+
+    this._identityIcon.setAttribute("tooltiptext", valueFor(iconTooltipL10n));
+    this._identityIconLabel.setAttribute("tooltiptext", valueFor(tooltipL10n));
+    this._identityIconLabel.setAttribute("value", label);
+    this._identityIconLabel.collapsed = !label;
   },
 
   
@@ -1168,39 +1214,17 @@ var gIdentityHandler = {
     }
 
     
-    let supplemental = "";
-    let verifier = "";
     let host = this.getHostForDisplay();
     let owner = "";
-
-    
-    if (this._isSecureConnection || this._isCertUserOverridden) {
-      verifier = this._identityIconLabel.tooltipText;
-    }
+    let identityData = null;
 
     
     
     if (this._isEV || this._qwac) {
-      let iData = this.getIdentityData(this._qwac || this._secInfo.serverCert);
-      owner = iData.subjectOrg;
-      verifier = this._identityIconLabel.tooltipText;
-
-      
-      if (iData.city) {
-        supplemental += iData.city + "\n";
-      }
-      if (iData.state && iData.country) {
-        supplemental += gNavigatorBundle.getFormattedString(
-          "identity.identified.state_and_country",
-          [iData.state, iData.country]
-        );
-      } else if (iData.state) {
-        
-        supplemental += iData.state;
-      } else if (iData.country) {
-        
-        supplemental += iData.country;
-      }
+      identityData = this.getIdentityData(
+        this._qwac || this._secInfo.serverCert
+      );
+      owner = identityData.subjectOrg;
     }
 
     
@@ -1228,12 +1252,73 @@ var gIdentityHandler = {
       }
     );
 
-    this._identityPopupSecurityEVContentOwner.textContent =
-      gNavigatorBundle.getFormattedString("identity.ev.contentOwner2", [owner]);
+    document.l10n.setAttributes(
+      this._identityPopupSecurityEVContentOwner,
+      "identity-ev-content-owner",
+      { owner }
+    );
 
     this._identityPopupContentOwner.textContent = owner;
-    this._identityPopupContentSupp.textContent = supplemental;
-    this._identityPopupContentVerif.textContent = verifier;
+    this._updateSupplementalText(identityData);
+    this._updateVerifierText();
+  },
+
+  
+
+
+
+  _supplementalTextRequestId: 0,
+
+  
+
+
+
+
+
+  async _updateSupplementalText(identityData) {
+    let requestId = ++this._supplementalTextRequestId;
+    let supplemental = "";
+    if (identityData) {
+      let { city, state, country } = identityData;
+      
+      if (city) {
+        supplemental += city + "\n";
+      }
+      if (state && country) {
+        this._identityPopupContentSupp.textContent = "";
+        supplemental += await document.l10n.formatValue(
+          "identity-state-and-country",
+          { state, country }
+        );
+      } else if (state) {
+        
+        supplemental += state;
+      } else if (country) {
+        
+        supplemental += country;
+      }
+    }
+    if (requestId == this._supplementalTextRequestId) {
+      this._identityPopupContentSupp.textContent = supplemental;
+    }
+  },
+
+  _updateVerifierText() {
+    let verifier = this._identityPopupContentVerif;
+    if (this._isCertUserOverridden) {
+      document.l10n.setAttributes(
+        verifier,
+        "identity-cert-exception-overridden"
+      );
+    } else if (this._uriHasHost && this._isSecureConnection) {
+      document.l10n.setAttributes(verifier, "identity-verified-by", {
+        issuer: this.getIdentityData().caOrg,
+      });
+    } else {
+      verifier.removeAttribute("data-l10n-id");
+      verifier.removeAttribute("data-l10n-args");
+      verifier.textContent = "";
+    }
   },
 
   setURI(uri) {
