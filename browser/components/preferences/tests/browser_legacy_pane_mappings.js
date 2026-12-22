@@ -35,43 +35,6 @@ function getElementCategory(el) {
   return getFriendlyPaneName(paneEl.getAttribute("data-category"));
 }
 
-
-
-
-
-
-
-
-
-
-
-
-function collectPanesAndSubcategories(doc, srdEnabled) {
-  
-  let pairs = new Set();
-  
-  for (let paneEl of doc.querySelectorAll("[data-category]")) {
-    pairs.add(getElementCategory(paneEl));
-  }
-  
-  for (let el of doc.querySelectorAll("[data-subcategory]")) {
-    let category = getElementCategory(el);
-    if (srdEnabled && !category) {
-      continue;
-    }
-    if (srdEnabled && el.closest("[data-srd-migrated], [data-srd-groupid]")) {
-      
-      throw new Error("Unexpected legacy UI with [data-category]");
-    }
-    for (let sub of el.getAttribute("data-subcategory").trim().split(/\s+/)) {
-      if (sub) {
-        pairs.add(`${category}-${sub}`);
-      }
-    }
-  }
-  return pairs;
-}
-
 add_setup(async function setup() {
   await SpecialPowers.pushPrefEnv({
     set: [["identity.fxaccounts.account.device.name", ""]],

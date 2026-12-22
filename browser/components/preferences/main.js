@@ -20,11 +20,6 @@
 
 
 
-
-
-
-
-
 function importIntoWindow(uri) {
   if (window.closed) {
     return {};
@@ -35,12 +30,7 @@ function importIntoWindow(uri) {
 ChromeUtils.defineESModuleGetters(this, {
   BackgroundUpdate: "resource://gre/modules/BackgroundUpdate.sys.mjs",
   UpdateListener: "resource://gre/modules/UpdateListener.sys.mjs",
-  LinkPreview: "moz-src:///browser/components/genai/LinkPreview.sys.mjs",
-  MigrationUtils:
-    "moz-src:///browser/components/migration/MigrationUtils.sys.mjs",
   TranslationsParent: "resource://gre/actors/TranslationsParent.sys.mjs",
-  FormAutofillPreferences:
-    "resource://autofill/FormAutofillPreferences.sys.mjs",
 });
 
 importIntoWindow(
@@ -54,12 +44,6 @@ importIntoWindow("chrome://browser/content/preferences/config/languages.mjs");
 importIntoWindow(
   "chrome://browser/content/preferences/config/tabs-browsing.mjs"
 );
-
-
-const CONTAINERS_KEY = "privacy.containers";
-
-const OPEN_EXTERNAL_LINK_NEXT_TO_ACTIVE_TAB_VALUE =
-  Ci.nsIBrowserDOMWindow.OPEN_NEWTAB_AFTER_CURRENT;
 
 
 
@@ -98,24 +82,8 @@ function initSettingGroup(id) {
   }
   for (let group of groups) {
     if (group && config) {
-      let sectionEnabled = srdSectionEnabled(id);
-
-      if (
-        (sectionEnabled && group.hasAttribute("data-srd-migrated")) ||
-        (config.inProgress && !sectionEnabled)
-      ) {
+      if (config.inProgress && !srdSectionEnabled(id)) {
         group.remove();
-      }
-
-      let legacySections = document.querySelectorAll(
-        `[data-srd-groupid=${id}]`
-      );
-      for (let section of legacySections) {
-        if (sectionEnabled) {
-          section.hidden = true;
-          section.removeAttribute("data-category");
-          section.setAttribute("data-hidden-from-search", "true");
-        }
       }
       group.config = config;
       group.getSetting = Preferences.getSetting.bind(Preferences);
@@ -123,214 +91,3 @@ function initSettingGroup(id) {
     }
   }
 }
-
-var gMainPane = {
-  
-
-
-  init() {
-    
-    initSettingGroup("browserLayout");
-    initSettingGroup("appearance");
-    initSettingGroup("drm");
-    initSettingGroup("contrast");
-    initSettingGroup("zoom");
-    initSettingGroup("fonts");
-    initSettingGroup("browsing");
-    initSettingGroup("keyboardAndScrolling");
-    initSettingGroup("motionAndLink");
-    initSettingGroup("updates");
-    initSettingGroup("performance");
-    initSettingGroup("defaultBrowser");
-    initSettingGroup("startup");
-    initSettingGroup("importBrowserData");
-    initSettingGroup("tabs");
-    initSettingGroup("profiles");
-    initSettingGroup("profilePane");
-
-    
-    window.addEventListener("unload", this);
-
-    
-    Services.obs.notifyObservers(window, "main-pane-loaded");
-  },
-
-  handleSubcategory(subcategory) {
-    if (Services.policies && !Services.policies.isAllowed("profileImport")) {
-      return false;
-    }
-    if (subcategory == "migrate") {
-      this.showMigrationWizardDialog({
-        entrypoint: this.getMigrationEntrypoint(),
-      });
-      return true;
-    }
-
-    if (subcategory == "migrate-autoclose") {
-      this.showMigrationWizardDialog({
-        closeTabWhenDone: true,
-        entrypoint: this.getMigrationEntrypoint(),
-      });
-    }
-
-    return false;
-  },
-
-  
-
-  
-
-
-
-
-
-
-  async onGetStarted() {
-    if (!AppConstants.MOZ_DEV_EDITION) {
-      return;
-    }
-    const win = Services.wm.getMostRecentWindow("navigator:browser");
-    if (!win) {
-      return;
-    }
-    const user = await fxAccounts.getSignedInUser();
-    if (user) {
-      
-      win.openTrustedLinkIn("about:preferences#sync", "current");
-      return;
-    }
-    if (!(await FxAccounts.canConnectAccount())) {
-      return;
-    }
-    let url = await FxAccounts.config.promiseConnectAccountURI(
-      "sync",
-      "dev-edition-setup"
-    );
-    let accountsTab = win.gBrowser.addWebTab(url);
-    win.gBrowser.selectedTab = accountsTab;
-  },
-
-  
-
-
-
-  updateButtons(aButtonID, aPreferenceID) {
-    var button = document.getElementById(aButtonID);
-    var preference = Preferences.get(aPreferenceID);
-    button.disabled = !preference.value;
-    return undefined;
-  },
-
-  
-
-
-  manageProfiles() {
-    const win = window.browsingContext.topChromeWindow;
-
-    win.toOpenWindowByType(
-      "about:profilemanager",
-      "about:profilemanager",
-      "chrome,resizable,toolbar,centerscreen"
-    );
-  },
-
-  
-  
-
-
-  showConnections() {
-    gSubDialog.open(
-      "chrome://browser/content/preferences/dialogs/connection.xhtml"
-    );
-  },
-
-  
-
-
-
-
-
-  getMigrationEntrypoint() {
-    return (
-      MigrationUtils.consumePendingPreferencesEntrypoint() ??
-      MigrationUtils.MIGRATION_ENTRYPOINTS.PREFERENCES
-    );
-  },
-
-  
-
-
-
-
-
-
-
-
-
-  async showMigrationWizardDialog({
-    closeTabWhenDone = false,
-    entrypoint = MigrationUtils.MIGRATION_ENTRYPOINTS.PREFERENCES,
-  } = {}) {
-    let migrationWizardDialog = document.getElementById(
-      "migrationWizardDialog"
-    );
-
-    if (migrationWizardDialog.open) {
-      return;
-    }
-
-    await customElements.whenDefined("migration-wizard");
-
-    
-    if (!migrationWizardDialog.firstElementChild) {
-      let wizard = document.createElement("migration-wizard");
-      wizard.toggleAttribute("dialog-mode", true);
-      migrationWizardDialog.appendChild(wizard);
-      migrationWizardDialog.addEventListener(
-        "MigrationWizard:Close",
-        function (e) {
-          e.currentTarget.close();
-        }
-      );
-    }
-    migrationWizardDialog.firstElementChild.setAttribute(
-      "entrypoint",
-      entrypoint
-    );
-    migrationWizardDialog.firstElementChild.requestState();
-
-    migrationWizardDialog.addEventListener(
-      "close",
-      () => {
-        
-        
-        
-        Services.obs.notifyObservers(
-          migrationWizardDialog,
-          "MigrationWizard:Closed"
-        );
-        if (closeTabWhenDone) {
-          window.close();
-        }
-      },
-      { once: true }
-    );
-
-    migrationWizardDialog.showModal();
-  },
-
-  destroy() {
-    window.removeEventListener("unload", this);
-  },
-
-  
-
-  handleEvent(aEvent) {
-    if (aEvent.type == "unload") {
-      this.destroy();
-      if (AppConstants.MOZ_UPDATER) {
-        onUnload();
-      }
-    }
-  },
-};

@@ -327,11 +327,6 @@ const CONFIG_PANES = Object.freeze({
     groupIds: ["firefoxLabsFeatures"],
     module: "chrome://browser/content/preferences/config/firefoxLabs.mjs",
   },
-  general: {
-    l10nId: "pane-general-title",
-    groupIds: [],
-    visible: () => !srdSectionPrefs.all,
-  },
   history: {
     parent: "privacy",
     l10nId: "history-header2",
@@ -389,7 +384,7 @@ const CONFIG_PANES = Object.freeze({
       "chrome://browser/content/preferences/config/passwords-autofill.mjs",
   },
   profiles: {
-    parent: srdSectionEnabled("sync") ? "sync" : "general",
+    parent: "sync",
     l10nId: "preferences-profiles-group-header",
     groupIds: ["profilePane"],
   },
@@ -520,7 +515,7 @@ const CONFIG_PANES = Object.freeze({
     groupIds: ["vpnSiteRules", "vpnBrowserRules"],
   },
   containers: {
-    parent: srdSectionEnabled("tabsBrowsing") ? "tabsBrowsing" : "general",
+    parent: "tabsBrowsing",
     l10nId: "containers-section-header2",
     groupIds: ["containers", "siteContainers"],
     module: "chrome://browser/content/preferences/config/containers.mjs",
@@ -542,18 +537,6 @@ function register_module(categoryName, categoryObject) {
         return;
       }
       this._initted = true;
-      let template = document.getElementById("template-" + categoryName);
-      if (template && !srdSectionPrefs.all) {
-        
-        template.replaceWith(template.content);
-
-        
-        
-        
-        
-        Preferences.queueUpdateOfAllElements();
-      }
-
       categoryObject.init();
       ChromeUtils.addProfilerMarker(
         "Preferences",
@@ -578,12 +561,6 @@ function init_all() {
   );
 
   let redesignEnabled = srdSectionPrefs.all;
-
-  if (!redesignEnabled) {
-    register_module("paneGeneral", gMainPane);
-    document.getElementById("category-general").hidden = false;
-    document.getElementById("nav-separator").hidden = true;
-  }
 
   
   
@@ -724,12 +701,9 @@ async function gotoPref(
   aCategory,
   aShowReason = aCategory ? "Click" : "Initial"
 ) {
-  let redesignEnabled = srdSectionPrefs.all;
   let categories = document.getElementById("categories");
-  const kDefaultCategoryInternalName = redesignEnabled
-    ? "paneSync"
-    : "paneGeneral";
-  const kDefaultCategory = redesignEnabled ? "sync" : "general";
+  const kDefaultCategoryInternalName = "paneSync";
+  const kDefaultCategory = "sync";
   let hash = document.location.hash;
   let category = aCategory || hash.substring(1) || kDefaultCategoryInternalName;
 
