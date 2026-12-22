@@ -72,6 +72,18 @@ class JitActivation : public Activation {
   
   
   
+  mozilla::Atomic<JitFrameLayout*, mozilla::Relaxed> lastProfilingFrame_;
+  mozilla::Atomic<void*, mozilla::Relaxed> lastProfilingCallSite_;
+  static_assert(sizeof(mozilla::Atomic<void*, mozilla::Relaxed>) ==
+                    sizeof(void*),
+                "Atomic should have same memory format as underlying type.");
+
+  
+  
+  
+  
+  
+  
   
   using IonRecoveryMap = Vector<RInstructionResults, 1>;
   IonRecoveryMap ionRecovery_;
@@ -82,15 +94,6 @@ class JitActivation : public Activation {
   
   
   BailoutFrameInfo* bailoutData_;
-
-  
-  
-  
-  mozilla::Atomic<JitFrameLayout*, mozilla::Relaxed> lastProfilingFrame_;
-  mozilla::Atomic<void*, mozilla::Relaxed> lastProfilingCallSite_;
-  static_assert(sizeof(mozilla::Atomic<void*, mozilla::Relaxed>) ==
-                    sizeof(void*),
-                "Atomic should have same memory format as underlying type.");
 
   
   
@@ -207,6 +210,7 @@ class JitActivation : public Activation {
   void setLastProfilingFrame(JitFrameLayout* ptr) { lastProfilingFrame_ = ptr; }
 
   static size_t offsetOfLastProfilingCallSite() {
+    static_assert(offsetof(JitActivation, lastProfilingCallSite_) <= INT8_MAX);
     return offsetof(JitActivation, lastProfilingCallSite_);
   }
   void* lastProfilingCallSite() {
