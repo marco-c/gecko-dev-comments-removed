@@ -5,6 +5,10 @@
 
 
 
+const gProgressListeners = new Set();
+
+
+
 
 function wasInitialDocumentObserver(subject) {
   subject._test_wasInitialDocument = subject.isInitialDocument;
@@ -304,9 +308,11 @@ add_task(async function windowless_browser() {
           wpl,
           Ci.nsIWebProgress.NOTIFY_ALL
         );
+        gProgressListeners.delete(wpl);
         resolve();
       },
     };
+    gProgressListeners.add(wpl);
     browsingContext.webProgress.addProgressListener(
       wpl,
       Ci.nsIWebProgress.NOTIFY_ALL
