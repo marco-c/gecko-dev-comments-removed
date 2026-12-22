@@ -2,6 +2,7 @@
 
 
 
+import copy
 import os
 import unittest
 
@@ -35,6 +36,7 @@ from mozbuild.frontend.data import (
     Program,
     RustLibrary,
     RustProgram,
+    RustTests,
     SharedLibrary,
     SimpleProgram,
     Sources,
@@ -1175,6 +1177,19 @@ class TestEmitterBasic(unittest.TestCase):
         self.assertEqual(len(child.installs), 3)
         self.assertEqual(len(child.pattern_installs), 1)
 
+    def test_test_manifest_support_files_two_directories(self):
+        """Test manifests of two moz.build files can't install the same
+        support files."""
+        reader = self.reader("test-manifest-support-files-two-directories")
+
+        with self.assertRaisesRegex(
+            SandboxValidationError,
+            "support-file.txt in support-files is installed to "
+            "testing/mochitest/tests/shared by test manifests of both "
+            "a/moz.build and b/moz.build",
+        ):
+            self.read_topsrcdir(reader)
+
     def test_test_manifest_deffered_install_missing(self):
         """A non-existent shared support file reference produces an error."""
         reader = self.reader("test-manifest-shared-missing")
@@ -2199,6 +2214,16 @@ class TestEmitterBasic(unittest.TestCase):
         self.assertIsInstance(prog, RustProgram)
         self.assertEqual(prog.features, ["musthave", "cantlivewithout"])
 
+    def test_rust_tests_use_libs(self):
+        reader = self.reader("rust-tests-use-libs")
+        emitter = TreeMetadataEmitter(reader.config)
+        linked = None
+        for obj in emitter.emit(reader.read_topsrcdir()):
+            if isinstance(obj, RustTests):
+                linked = [lib.basename for lib in obj.linked_libraries]
+
+        self.assertEqual(linked, ["foo"])
+
     def test_rust_program_duplicate_features(self):
         """Test that duplicate RustProgram features are rejected."""
         reader = self.reader("rust-program-duplicate-features")
@@ -2496,6 +2521,53 @@ class TestEmitterBasic(unittest.TestCase):
         reader = self.reader("licenses-declared-twice")
         with self.assertRaisesRegex(SandboxValidationError, "declared twice here"):
             self.read_topsrcdir(reader)
+
+    def test_program_from_other_directory(self):
+        """Objdir files can be programs defined in a directory read before."""
+        reader = self.reader("program-from-other-directory")
+        objs = self.read_topsrcdir(reader)
+        files = [o for o in objs if isinstance(o, FinalTargetFiles)]
+        self.assertEqual(len(files), 1)
+        self.assertEqual(
+            [str(f) for _, fs in files[0].files.walk() for f in fs],
+            ["!test_program.prog"],
+        )
+
+        reader = self.reader("program-from-later-directory")
+        with self.assertRaisesRegex(
+            SandboxValidationError,
+            "Objdir file listed in FINAL_TARGET_FILES not in GENERATED_FILES: "
+            "!test_program.prog",
+        ):
+            self.read_topsrcdir(reader)
+
+    def test_emit_from_context_keeps_emitter_state(self):
+        """emit_from_context leaves the state of the emitter as it was, so
+        that it gives the same results for a context wherever it runs."""
+        for name in sorted(os.listdir(data_path)):
+            if not os.path.exists(mozpath.join(data_path, name, "moz.build")):
+                continue
+            reader = self.reader(name, enable_tests=True)
+            emitter = TreeMetadataEmitter(reader.config)
+            state = {
+                k: copy.deepcopy(v)
+                for k, v in vars(emitter).items()
+                
+                if k not in ("config", "info", "_logger", "_file_existence")
+            }
+            
+            
+            try:
+                for context in reader.read_topsrcdir():
+                    try:
+                        for _ in emitter.emit_from_context(context):
+                            pass
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+            for k, v in state.items():
+                self.assertEqual(getattr(emitter, k), v, f"{k} changed in {name}")
 
 
 if __name__ == "__main__":
