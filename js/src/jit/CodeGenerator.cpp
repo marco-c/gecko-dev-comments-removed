@@ -2430,6 +2430,20 @@ static bool PrepareAndExecuteRegExp(
   masm.computeEffectiveAddress(pairsArrayAddress, temp1);
   masm.storePtr(temp1, pairsPointerAddress);
 
+#ifdef NIGHTLY_BUILD
+  if (kind == JitZone::StubKind::RegExpGlobalSearcher) {
+    Label useStackPairs;
+    masm.branchTest32(Assembler::Zero, useGlobalModeCache, useGlobalModeCache,
+                      &useStackPairs);
+    auto* cache = static_cast<const JSContext::RegExpGlobalCacheData*>(
+        masm.runtime()->addressOfRegExpGlobalCacheData());
+    masm.movePtr(ImmPtr(cache->matches), temp1);
+    masm.storePtr(temp1, pairsPointerAddress);
+    masm.store32(Imm32(GlobalModeCachePairCount), pairCountAddress);
+    masm.bind(&useStackPairs);
+  }
+#endif
+
   
   masm.store32(Imm32(MatchPair::NoMatch), firstMatchStartAddress);
 
@@ -2499,15 +2513,6 @@ static bool PrepareAndExecuteRegExp(
     MOZ_ASSERT(!volatileRegs.has(temp1));
     masm.storeCallInt32Result(temp1);
     masm.PopRegsInMask(volatileRegs);
-
-#ifdef NIGHTLY_BUILD
-    
-    
-    
-    if (useGlobalModeCache != Register::Invalid()) {
-      masm.move32(Imm32(0), useGlobalModeCache);
-    }
-#endif
 
     masm.jump(&checkSuccess);
   }
@@ -2613,19 +2618,6 @@ static bool PrepareAndExecuteRegExp(
 
   
   masm.store32(Imm32(0), canResumeAddress);
-#ifdef NIGHTLY_BUILD
-  if (kind == JitZone::StubKind::RegExpGlobalSearcher) {
-    Label useStackPairs;
-    masm.branchTest32(Assembler::Zero, useGlobalModeCache, useGlobalModeCache,
-                      &useStackPairs);
-    auto* cache = static_cast<const JSContext::RegExpGlobalCacheData*>(
-        masm.runtime()->addressOfRegExpGlobalCacheData());
-    masm.movePtr(ImmPtr(cache->matches), temp2);
-    masm.storePtr(temp2, pairsPointerAddress);
-    masm.store32(Imm32(GlobalModeCachePairCount), pairCountAddress);
-    masm.bind(&useStackPairs);
-  }
-#endif
   masm.computeEffectiveAddress(matchPairsAddress, temp2);
   masm.storePtr(temp2, matchesAddress);
   masm.storePtr(lastIndex, startIndexAddress);
