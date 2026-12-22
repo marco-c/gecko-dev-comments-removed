@@ -1419,8 +1419,9 @@ enum class StringCase {
 
 enum class DOMObjectKind : uint8_t { Proxy, Native };
 
-class MBigIntBinaryArithInstruction : public MBinaryInstruction,
-                                      public BigIntArithPolicy::Data {
+class MBigIntBinaryArithInstruction
+    : public MBinaryInstruction,
+      public MixPolicy<BigIntPolicy<0>, BigIntPolicy<1>>::Data {
  protected:
   MBigIntBinaryArithInstruction(Opcode op, MDefinition* left,
                                 MDefinition* right)
@@ -3733,32 +3734,6 @@ class MTruncateToInt32 : public MUnaryInstruction, public ToInt32Policy::Data {
   const wasm::TrapSiteDesc& trapSiteDesc() const { return trapSiteDesc_; }
 
   ALLOW_CLONE(MTruncateToInt32)
-};
-
-
-
-class MToBigInt : public MUnaryInstruction, public ToBigIntPolicy::Data {
- private:
-  explicit MToBigInt(MDefinition* def) : MUnaryInstruction(classOpcode, def) {
-    setResultType(MIRType::BigInt);
-    setMovable();
-
-    
-    if (!def->typeIsOneOf({MIRType::Boolean, MIRType::BigInt})) {
-      setGuard();
-    }
-  }
-
- public:
-  INSTRUCTION_HEADER(ToBigInt)
-  TRIVIAL_NEW_WRAPPERS
-
-  bool congruentTo(const MDefinition* ins) const override {
-    return congruentIfOperandsEqual(ins);
-  }
-  AliasSet getAliasSet() const override { return AliasSet::None(); }
-
-  ALLOW_CLONE(MToBigInt)
 };
 
 
