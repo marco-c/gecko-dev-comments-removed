@@ -572,6 +572,23 @@ nsresult nsHttpConnection::Activate(nsAHttpTransaction* trans, uint32_t caps,
   }
   HandOffConnectPhase(trans);
 
+  
+  
+  
+  
+  
+  
+  if (nsHttpTransaction* hTrans = trans->QueryHttpTransaction()) {
+    nsHttpConnectionInfo* transCI = hTrans->ConnectionInfo();
+    int32_t connPort = mConnInfo->GetRoutedHost().IsEmpty()
+                           ? mConnInfo->OriginPort()
+                           : mConnInfo->RoutedPort();
+    if (!transCI->GetRoutedHost().IsEmpty() &&
+        transCI->RoutedPort() != connPort) {
+      hTrans->RemoveAltSvcUsedHeader();
+    }
+  }
+
   if (caps & NS_HTTP_LARGE_KEEPALIVE) {
     mDefaultTimeoutFactor = StaticPrefs::network_http_largeKeepaliveFactor();
   }
