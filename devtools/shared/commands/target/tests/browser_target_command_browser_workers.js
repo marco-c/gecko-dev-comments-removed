@@ -37,10 +37,14 @@ add_task(async function () {
 
   
   
-  await waitFor(() =>
-    targetCommand
-      .getAllTargets([TYPES.SHARED_WORKER])
-      .some(target => target.url == CHROME_WORKER_URL + "#shared-worker")
+  
+  const hasTarget = (type, url) =>
+    targetCommand.getAllTargets([type]).some(target => target.url == url);
+  await waitFor(
+    () =>
+      hasTarget(TYPES.WORKER, CHROME_WORKER_URL + "#simple-worker") &&
+      hasTarget(TYPES.SHARED_WORKER, CHROME_WORKER_URL + "#shared-worker") &&
+      hasTarget(TYPES.SERVICE_WORKER, SERVICE_WORKER_URL)
   );
 
   
