@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "LargestContentfulPaint.h"
+#include "PaintTimingInfo.h"
 #include "PerformanceContainerTiming.h"
 #include "PerformanceEventTiming.h"
 #include "PerformanceInteractionMetrics.h"
@@ -374,10 +375,11 @@ void PerformanceMainThread::FinalizeContainerTimingEntries() {
 
   
   
-  TimeStamp paintTime = presContext->GetMarkPaintTimingStart();
-  if (paintTime.IsNull()) {
+  PaintTimingInfo* paintTimingInfo = presContext->GetPaintTimingInfo();
+  if (!paintTimingInfo) {
     return;
   }
+  const TimeStamp& paintTime = paintTimingInfo->RenderingUpdateEndTime();
 
   
   for (auto iter = mContainerTimingRecords.Iter(); !iter.Done(); iter.Next()) {
@@ -899,7 +901,9 @@ void PerformanceMainThread::ProcessElementTiming() {
   
   
   
-  TimeStamp rawNowTime = presContext->GetMarkPaintTimingStart();
+  PaintTimingInfo* paintTimingInfo = presContext->GetPaintTimingInfo();
+  MOZ_ASSERT(paintTimingInfo);
+  TimeStamp rawNowTime = paintTimingInfo->RenderingUpdateEndTime();
 
   MOZ_ASSERT(GetRelevantGlobal());
   Document* document = GetRelevantGlobal()->GetAsInnerWindow()->GetExtantDoc();
@@ -931,6 +935,18 @@ void PerformanceMainThread::FinalizeLCPEntriesForText() {
   nsPresContext* presContext = GetPresShell()->GetPresContext();
   MOZ_ASSERT(presContext);
 
+  
+  
+  
+  
+  
+  
+  
+  PaintTimingInfo* paintTimingInfo = presContext->GetPaintTimingInfo();
+  if (!paintTimingInfo) {
+    return;
+  }
+
   bool canFinalize = StaticPrefs::dom_enable_largest_contentful_paint() &&
                      !presContext->HasStoppedGeneratingLCP();
   nsTHashMap<nsRefPtrHashKey<Element>, nsRect> textFrameUnion =
@@ -938,8 +954,8 @@ void PerformanceMainThread::FinalizeLCPEntriesForText() {
   if (canFinalize) {
     for (const auto& textFrameUnion : textFrameUnion) {
       LCPHelpers::FinalizeLCPEntryForText(
-          this, presContext->GetMarkPaintTimingStart(), textFrameUnion.GetKey(),
-          textFrameUnion.GetData(), presContext);
+          this, paintTimingInfo->RenderingUpdateEndTime(),
+          textFrameUnion.GetKey(), textFrameUnion.GetData(), presContext);
     }
   }
   MOZ_ASSERT(GetTextFrameUnions().IsEmpty());

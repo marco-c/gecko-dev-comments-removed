@@ -1458,10 +1458,7 @@ void nsDisplayListBuilder::LeavePresShell(const nsIFrame* aReferenceFrame,
       }
     }
     nsRootPresContext* rootPresContext = pc->GetRootPresContext();
-    
-    
-    if (rootPresContext &&
-        (!pc->HadFirstContentfulPaint() || !pc->HasStoppedGeneratingLCP())) {
+    if (rootPresContext && pc->ShouldNotifyContentfulPaint()) {
       if (!CurrentPresShellState()->mIsBackgroundOnly) {
         if (pc->HasEverBuiltInvisibleText() ||
             DisplayListIsContentful(this, aPaintedContents)) {
