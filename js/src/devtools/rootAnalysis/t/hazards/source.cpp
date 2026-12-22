@@ -2,7 +2,6 @@
 
 
 
-#include <memory>
 #include <utility>
 
 #define ANNOTATE(property) __attribute__((annotate(property)))
@@ -182,11 +181,6 @@ struct CellContainer {
   CellContainer() { asm(""); }
 };
 
-struct CellDeleter {
-  Cell* owner;
-  void operator()(CellContainer* p) { delete p; }
-};
-
 void loopy() {
   Cell cell;
 
@@ -277,7 +271,6 @@ class UniquePtr {
 }  
 
 extern void consume(mozilla::UniquePtr<Cell> uptr);
-extern void consume_std(std::unique_ptr<CellContainer> uptr);
 
 void safevals() {
   Cell cell;
@@ -385,78 +378,6 @@ void safevals() {
     GC();
     use(unsafe13.get());
     JS_HAZ_VARIABLE_IS_GC_SAFE(unsafe13);
-  }
-
-  
-  {
-    std::unique_ptr<CellContainer> unsafe_std1(new CellContainer());
-    unsafe_std1->cell = &cell;
-    GC();
-    use(unsafe_std1->cell);
-  }
-
-  
-  {
-    std::unique_ptr<CellContainer> safe_std2(new CellContainer());
-    safe_std2->cell = &cell;
-    safe_std2.reset();
-    GC();
-  }
-
-  
-  {
-    std::unique_ptr<CellContainer> safe_std3;
-    GC();
-  }
-
-  
-  {
-    std::unique_ptr<CellContainer> safe_std4(new CellContainer());
-    safe_std4->cell = &cell;
-    consume_std(std::move(safe_std4));
-    GC();
-  }
-
-  
-  {
-    std::unique_ptr<CellContainer> unsafe_std5(new CellContainer());
-    unsafe_std5->cell = &cell;
-    GC();
-    consume_std(std::move(unsafe_std5));
-  }
-
-  
-  {
-    std::unique_ptr<CellContainer> safe_std6(new CellContainer());
-    safe_std6->cell = &cell;
-    JS_HAZ_VARIABLE_IS_GC_SAFE(safe_std6);
-    GC();
-  }
-
-  
-  {
-    std::unique_ptr<CellContainer, CellDeleter> unsafe_std7(nullptr,
-                                                            CellDeleter{&cell});
-    GC();
-  }
-
-  
-  
-  {
-    std::unique_ptr<CellContainer, CellDeleter> unsafe_std8;
-    unsafe_std8.get_deleter().owner = &cell;
-    GC();
-  }
-
-  
-  
-  
-  
-  {
-    std::unique_ptr<CellContainer, CellDeleter> unsafe_std9(nullptr,
-                                                            CellDeleter{&cell});
-    GC();
-    unsafe_std9.reset(new CellContainer());
   }
 
   
@@ -708,14 +629,6 @@ void partial_assignments() {
     A a2;
     void* vp;
   } aav1, aav2;
-  struct CellAndArray {
-    Cell* cell;
-    Cell* cells[2];
-  } caa1;
-  union CellOrArray {
-    Cell* cell;
-    Cell* cells[2];
-  } coa1;
 
   a1.cell = makecell();
   a2.cell = makecell();
@@ -752,11 +665,6 @@ void partial_assignments() {
   av2.a.cell = makecell();
   aav1.a1.cell = makecell();
   aav2.a2.cell = makecell();
-  caa1.cell = makecell();
-  caa1.cells[0] = makecell();
-  caa1.cells[1] = makecell();
-  coa1.cells[0] = makecell();
-  coa1.cells[1] = makecell();
 
   GC();
 
@@ -788,8 +696,6 @@ void partial_assignments() {
   av2.a.cell = makecell();
   aav1.a1.i = 7;
   aav2.a2.cell = makecell();
-  caa1.cell = makecell();  
-  coa1.cell = makecell();  
 
   usecell(a1.cell);
   usecell(a2.cell);
@@ -818,44 +724,6 @@ void partial_assignments() {
   usecell(av2.a.cell);
   usecell(aav1.a1.cell);
   usecell(aav2.a2.cell);
-  usecell(caa1.cells[1]);
-  usecell(coa1.cell);
-}
-
-
-
-
-struct InlineMoveHolder {
-  Cell* cell;
-  explicit InlineMoveHolder(Cell* c) : cell(c) {}
-  InlineMoveHolder(InlineMoveHolder&& o) : cell(o.cell) { o.cell = nullptr; }
-};
-struct ExternMoveHolder {
-  Cell* cell;
-  explicit ExternMoveHolder(Cell* c) : cell(c) {}
-  ExternMoveHolder(ExternMoveHolder&& o);
-};
-struct TrivialHolder {
-  Cell* cell;
-};
-extern void consume_cell(Cell*);
-extern void consume_cell_rref(Cell*&&);
-extern void consume_inline(InlineMoveHolder);
-extern void consume_extern(ExternMoveHolder);
-extern void consume_trivial(TrivialHolder);
-
-void move_uses() {
-  Cell* mv_byvalue = makecell();
-  Cell* mv_rref = makecell();
-  InlineMoveHolder mv_inline(makecell());
-  ExternMoveHolder mv_extern(makecell());
-  TrivialHolder mv_trivial{makecell()};
-  GC();
-  consume_cell(std::move(mv_byvalue));     
-  consume_cell_rref(std::move(mv_rref));   
-  consume_inline(std::move(mv_inline));    
-  consume_extern(std::move(mv_extern));    
-  consume_trivial(std::move(mv_trivial));  
 }
 
 void closure() {

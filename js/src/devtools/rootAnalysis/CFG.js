@@ -663,6 +663,31 @@ function expressionIsVariable(exp, variable)
     return exp.Kind == "Var" && sameVariable(exp.Variable, variable);
 }
 
+function referencedCSUName(type) {
+    if (type.Kind == "Pointer") {
+        return referencedCSUName(type.Type);
+    } else if (type.Kind == "CSU") {
+        return type.Name;
+    }
+}
+
+function containsGCPointer(ffg, type) {
+    if (type.Kind == "CSU") {
+        if (!(type.Name in ffg.typeInfo.AllGCPointers)) {
+            return false;
+        }
+    } else if (type.Kind == "Pointer") {
+        const pointeeType = type.Type;
+        if (pointeeType.Kind != "CSU" || !(pointeeType.Name in ffg.typeInfo.AllGCTypes)) {
+            return false;
+        }
+    } else {
+        
+        return false;
+    }
+    return true;
+}
+
 
 
 
@@ -698,6 +723,12 @@ function exprCoversVariable(ffg, exp, decl)
         
         
         
+        
+        
+        
+        
+        
+        
 
         
         
@@ -707,33 +738,39 @@ function exprCoversVariable(ffg, exp, decl)
 
         
         
-        
-        
-        
+        if (!containsGCPointer(ffg, exp.Field.Type)) {
+            return false;
+        }
 
         
         
-        const fields = [];
-        let e = exp;
+        
+        let trail = exp;
+        let e = exp.Exp[0]; 
         while (e.Kind == "Fld") {
-            fields.unshift(e.Field);
+            const csu = referencedCSUName(e.Field.Type);
+            if (!csu || !(csu in ffg.typeInfo.SingleGCField)) {
+                return false;
+            }
+            trail = e;
             e = e.Exp[0];
         }
 
         
-        if (e.Kind != "Var" || !sameVariable(e.Variable, decl.Variable)) {
+        
+        
+        
+        
+        if (trail && !(trail.Field.FieldCSU.Type.Name in ffg.typeInfo.SingleGCField)) {
             return false;
         }
 
-        let level = 1;
-        for (const field of fields) {
-            const entry = ffg.typeInfo.SingleGCField[field.FieldCSU.Type.Name];
-            const candidates = entry && entry[level];
-            const interesting = candidates && candidates.find(([name]) => name == field.Name[0]);
-            if (!interesting) {
-                return false;
-            }
-            level = interesting[1];
+        
+        
+        
+        
+        if (e.Kind != "Var" || !sameVariable(e.Variable, decl.Variable)) {
+            return false;
         }
 
         return true;
@@ -886,60 +923,6 @@ function parseTypeName(typeName) {
 
 
 
-function edgeMovesVariableOut(ffg, edge, decl, body)
-{
-    if (edge.Kind != "Call")
-        return false;
-
-    if (matchEdgeCall(edge, (calleeName, argExprs, lhs) => {
-        return calleeName[1] == 'move' && calleeName[0].includes('std::move(') &&
-            expressionIsDeclaredVariable(argExprs[0], decl) &&
-            lhs &&
-            lhs.Kind == 'Var' &&
-            lhs.Variable.Kind == 'Temp';
-    })) {
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-
-        const lhs = edge.Exp[1].Variable;
-        if (basicBlockEatsVariable(ffg, lhs, body, edge.Index[1]))
-          return true;
-    }
-
-    return false;
-}
-
-
-
-
 
 
 
@@ -992,8 +975,47 @@ function edgeEndsValueLiveRange(ffg, edge, decl, body)
         return true;
     }
 
-    if (edgeMovesVariableOut(ffg, edge, decl, body)) {
-        return true;
+    if (matchEdgeCall(edge, (calleeName, argExprs, lhs) => {
+        return calleeName[1] == 'move' && calleeName[0].includes('std::move(') &&
+            expressionIsDeclaredVariable(argExprs[0], decl) &&
+            lhs &&
+            lhs.Kind == 'Var' &&
+            lhs.Variable.Kind == 'Temp';
+    })) {
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+
+        const lhs = edge.Exp[1].Variable;
+        if (basicBlockEatsVariable(ffg, lhs, body, edge.Index[1]))
+          return true;
     }
 
     const callee = edge.Exp[0];
@@ -1027,10 +1049,6 @@ function edgeEndsValueLiveRange(ffg, edge, decl, body)
                 return true;
             }
 
-            
-            
-            
-            
             
             if (callee.Kind == 'Var' &&
                 type in resetterMethods &&

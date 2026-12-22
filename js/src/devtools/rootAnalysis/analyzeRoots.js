@@ -555,13 +555,8 @@ function variableLiveAcrossGC(ffg, funcAttrs, decl, liveToEnd=false)
             
 
             
-            
-            
-            if (edgeEndsValueLiveRange(ffg, edge, decl, body) &&
-                !edgeMovesVariableOut(ffg, edge, decl, body))
-            {
+            if (edgeEndsValueLiveRange(ffg, edge, decl, body))
                 continue;
-            }
 
             var usePoint = edgeUsesVariable(ffg, edge, decl, body, liveToEnd);
             if (usePoint) {
