@@ -33,20 +33,12 @@ nsBlockReflowContext::nsBlockReflowContext(nsPresContext* aPresContext,
 
 bool nsBlockReflowContext::StyleTrimsChildBStartMargins(
     const nsIFrame* aFrame) {
-  
-  
-  if (aFrame->StyleColumn()->IsColumnContainerStyle()) {
-    return false;
-  }
   return bool(aFrame->StyleMargin()->mMarginTrim &
               StyleMarginTrim::BLOCK_START);
 }
 
 
 bool nsBlockReflowContext::StyleTrimsChildBEndMargins(const nsIFrame* aFrame) {
-  if (aFrame->StyleColumn()->IsColumnContainerStyle()) {
-    return false;
-  }
   return bool(aFrame->StyleMargin()->mMarginTrim & StyleMarginTrim::BLOCK_END);
 }
 
