@@ -491,6 +491,13 @@ public:
 private:
     const raw_ref<const SkSL::Program> fProgram;
     SkSL::Context fContext;
+    
+    
+    
+    
+    
+    
+    THashMap<const IndexExpression*, std::unique_ptr<const Expression>> fRewrittenSwizzles;
     Builder fBuilder;
     raw_ptr<DebugTracePriv> fDebugTrace = nullptr;
     bool fWriteTraceOps = false;
@@ -722,11 +729,6 @@ public:
                                      SlotRange fixedOffset,
                                      AutoStack* dynamicOffset,
                                      SkSpan<const int8_t> swizzle) = 0;
-    
-
-
-
-    std::unique_ptr<Expression> fScratchExpression;
 };
 
 class ScratchLValue final : public LValue {
@@ -1303,16 +1305,19 @@ std::unique_ptr<LValue> Generator::makeLValue(const Expression& e, bool allowScr
 
         
         
-        if (std::unique_ptr<Expression> rewritten = Transform::RewriteIndexedSwizzle(fContext,
-                                                                                     indexExpr)) {
-            
-            std::unique_ptr<LValue> lvalue = this->makeLValue(*rewritten, allowScratch);
-            if (!lvalue) {
-                return nullptr;
+        
+        if (indexExpr.base()->is<Swizzle>()) {
+            const Expression* rewrittenPtr = nullptr;
+            if (std::unique_ptr<const Expression>* cached = fRewrittenSwizzles.find(&indexExpr)) {
+                rewrittenPtr = cached->get();
+            } else if (std::unique_ptr<Expression> rewritten =
+                               Transform::RewriteIndexedSwizzle(fContext, indexExpr)) {
+                rewrittenPtr = rewritten.get();
+                fRewrittenSwizzles.set(&indexExpr, std::move(rewritten));
             }
-            
-            lvalue->fScratchExpression = std::move(rewritten);
-            return lvalue;
+            if (rewrittenPtr) {
+                return this->makeLValue(*rewrittenPtr, allowScratch);
+            }
         }
         if (std::unique_ptr<LValue> base = this->makeLValue(*indexExpr.base(),
                                                             allowScratch)) {

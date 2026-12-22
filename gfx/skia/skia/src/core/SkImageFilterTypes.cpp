@@ -74,6 +74,88 @@ bool is_within_safe_float_range(const SkRect& r) {
     return all(abs(skvx::float4::Load(&r.fLeft)) < kMaxSafeCoord);
 }
 
+
+
+
+
+
+
+bool inset_for_gpu_inverse_error(const SkMatrix& imageToDst,
+                                 const SkRect& dstBounds,
+                                 float halfPixel,
+                                 SkRect* safeImageBounds) {
+    SkASSERT(safeImageBounds);
+
+    SkMatrix dstToImage;
+    if (!imageToDst.invert(&dstToImage)) {
+        return false;
+    }
+
+    
+    
+    const bool exactIntX = imageToDst.isScaleTranslate() &&
+                           imageToDst.getScaleX() == 1.f &&
+                           SkScalarIsInt(imageToDst.getTranslateX());
+    const bool exactIntY = imageToDst.isScaleTranslate() &&
+                           imageToDst.getScaleY() == 1.f &&
+                           SkScalarIsInt(imageToDst.getTranslateY());
+    if (exactIntX && exactIntY) {
+        return true;
+    }
+
+    const float maxX = std::max(std::abs(dstBounds.fLeft), std::abs(dstBounds.fRight));
+    const float maxY = std::max(std::abs(dstBounds.fTop), std::abs(dstBounds.fBottom));
+    const float termU = std::abs(dstToImage.rc(0, 0)) * maxX +
+                        std::abs(dstToImage.rc(0, 1)) * maxY +
+                        std::abs(dstToImage.rc(0, 2));
+    const float termV = std::abs(dstToImage.rc(1, 0)) * maxX +
+                        std::abs(dstToImage.rc(1, 1)) * maxY +
+                        std::abs(dstToImage.rc(1, 2));
+
+    
+    
+    
+    
+    static constexpr float kFltErrorScale = 4.f * std::numeric_limits<float>::epsilon();
+    float errU;
+    float errV;
+    if (dstToImage.hasPerspective()) {
+        const skvx::float4 px{dstBounds.fLeft  + halfPixel,
+                              dstBounds.fRight - halfPixel,
+                              dstBounds.fRight - halfPixel,
+                              dstBounds.fLeft  + halfPixel};
+        const skvx::float4 py{dstBounds.fTop    + halfPixel,
+                              dstBounds.fTop    + halfPixel,
+                              dstBounds.fBottom - halfPixel,
+                              dstBounds.fBottom - halfPixel};
+        const skvx::float4 w = dstToImage.rc(2, 0) * px +
+                               dstToImage.rc(2, 1) * py +
+                               dstToImage.rc(2, 2);
+        
+        
+        if (!all(w > 0.f)) {
+            return false;
+        }
+        const float minW = skvx::min(w);
+        const float termW = std::abs(dstToImage.rc(2, 0)) * maxX +
+                            std::abs(dstToImage.rc(2, 1)) * maxY +
+                            std::abs(dstToImage.rc(2, 2));
+        const float maxImg = skvx::max(abs(skvx::float4::Load(&safeImageBounds->fLeft)));
+        errU = kFltErrorScale * (termU + maxImg * termW) / minW;
+        errV = kFltErrorScale * (termV + maxImg * termW) / minW;
+    } else {
+        errU = exactIntX ? 0.f : kFltErrorScale * termU;
+        errV = exactIntY ? 0.f : kFltErrorScale * termV;
+    }
+
+    if (!std::isfinite(errU) || !std::isfinite(errV)) {
+        return false;
+    }
+
+    safeImageBounds->inset(errU, errV);
+    return true;
+}
+
 std::pair<bool, bool> are_axes_nearly_integer_aligned(const LayerSpace<SkMatrix>& m,
                                                       LayerSpace<SkIPoint>* out=nullptr) {
     float invW  = sk_ieee_float_divide(1.f, m.rc(2,2));
@@ -867,7 +949,7 @@ SkEnumBitMask<FilterResult::BoundsAnalysis> FilterResult::analyzeBounds(
     
     
     if (!is_within_safe_float_range(pixelCenterBounds) ||
-        !is_within_safe_float_range(SkMatrix(netTransform).mapRect(safeImageBounds))) {
+        !is_within_safe_float_range(SkMatrixPriv::MapRect(netM44, safeImageBounds))) {
         analysis |= BoundsAnalysis::kRequiresShaderTiling;
         return analysis;
     }
@@ -879,10 +961,21 @@ SkEnumBitMask<FilterResult::BoundsAnalysis> FilterResult::analyzeBounds(
     
     
     
-    skvx::int4 edgeMask = SkRectPriv::QuadContainsRectMask(netM44,
-                                                           safeImageBounds,
-                                                           pixelCenterBounds,
-                                                           kHalfPixel + kRoundEpsilon);
+    
+    
+    
+    
+    
+    skvx::int4 edgeMask{0};
+    if (inset_for_gpu_inverse_error(static_cast<const SkMatrix&>(netTransform),
+                                    pixelCenterBounds,
+                                    kHalfPixel,
+                                    &safeImageBounds)) {
+        edgeMask = SkRectPriv::QuadContainsRectMask(netM44,
+                                                    safeImageBounds,
+                                                    pixelCenterBounds,
+                                                    kHalfPixel);
+    }
     if (!all(edgeMask)) {
         
         

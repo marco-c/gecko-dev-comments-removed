@@ -99,6 +99,8 @@ public:
                                  float tol=0.f);
     static bool QuadContainsRect(const SkM44& m, const SkRect& a, const SkRect& b, float tol=0.f);
     
+    
+    
     static skvx::int4 QuadContainsRectMask(const SkM44& m, const SkRect& a, const SkRect& b,
                                            float tol=0.f);
 

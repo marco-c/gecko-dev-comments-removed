@@ -332,11 +332,17 @@ skvx::int4 SkRectPriv::QuadContainsRectMask(const SkM44& m,
     }
 
     
-    auto ax = skvx::float4{a.fLeft, a.fRight, a.fRight, a.fLeft};
-    auto ay = skvx::float4{a.fTop, a.fTop, a.fBottom, a.fBottom};
-    auto maw = m.rc(3,0)*ax + m.rc(3,1)*ay + m.rc(3,3);
+    
+    
+    const double m00 = m.rc(0, 0), m01 = m.rc(0, 1), m03 = m.rc(0, 3);
+    const double m10 = m.rc(1, 0), m11 = m.rc(1, 1), m13 = m.rc(1, 3);
+    const double m30 = m.rc(3, 0), m31 = m.rc(3, 1), m33 = m.rc(3, 3);
 
-    if (all(maw < 0.f)) {
+    const skvx::double4 ax{a.fLeft, a.fRight, a.fRight, a.fLeft};
+    const skvx::double4 ay{a.fTop, a.fTop, a.fBottom, a.fBottom};
+    const skvx::double4 maw = m30*ax + m31*ay + m33;
+
+    if (all(maw <= 0.0)) {
         
         
         return skvx::int4(0); 
@@ -352,47 +358,87 @@ skvx::int4 SkRectPriv::QuadContainsRectMask(const SkM44& m,
     
     
     
-    
-    
-    float cx = b.centerX();
-    float cy = b.centerY();
-    if (all(maw > 0.f)) {
-        auto px = (m.rc(0,0)*ax + m.rc(0,1)*ay + m.rc(0,3)) / maw;
-        auto py = (m.rc(1,0)*ax + m.rc(1,1)*ay + m.rc(1,3)) / maw;
+    double cx = 0.5 * (static_cast<double>(b.fLeft) + b.fRight);
+    double cy = 0.5 * (static_cast<double>(b.fTop)  + b.fBottom);
+    if (all(maw > 0.0)) {
+        const skvx::double4 px = (m00*ax + m01*ay + m03) / maw;
+        const skvx::double4 py = (m10*ax + m11*ay + m13) / maw;
         if (skvx::isfinite(px)) {
-            cx = SkTPin(cx, min(px), max(px));
+            cx = SkTPin(cx, skvx::min(px), skvx::max(px));
         }
         if (skvx::isfinite(py)) {
-            cy = SkTPin(cy, min(py), max(py));
+            cy = SkTPin(cy, skvx::min(py), skvx::max(py));
         }
     }
-    const float ox = std::round(cx);
-    const float oy = std::round(cy);
+    const double ox = std::round(cx);
+    const double oy = std::round(cy);
 
-    auto max = (m.rc(0,0) - ox*m.rc(3,0))*ax + (m.rc(0,1) - ox*m.rc(3,1))*ay +
-               (m.rc(0,3) - ox*m.rc(3,3));
-    auto may = (m.rc(1,0) - oy*m.rc(3,0))*ax + (m.rc(1,1) - oy*m.rc(3,1))*ay +
-               (m.rc(1,3) - oy*m.rc(3,3));
+    const double r00 = m00 - ox*m30;
+    const double r01 = m01 - ox*m31;
+    const double r03 = m03 - ox*m33;
+    const double r10 = m10 - oy*m30;
+    const double r11 = m11 - oy*m31;
+    const double r13 = m13 - oy*m33;
 
-    
-    auto lA = may*skvx::shuffle<1,2,3,0>(maw) - maw*skvx::shuffle<1,2,3,0>(may);
-    auto lB = maw*skvx::shuffle<1,2,3,0>(max) - max*skvx::shuffle<1,2,3,0>(maw);
-    auto lC = max*skvx::shuffle<1,2,3,0>(may) - may*skvx::shuffle<1,2,3,0>(max);
-
-    
-    
-    float sign = (lA[0]*lB[1] - lB[0]*lA[1]) < 0 ? -1.f : 1.f;
+    const skvx::double4 max = r00*ax + r01*ay + r03;
+    const skvx::double4 may = r10*ax + r11*ay + r13;
 
     
-    
-    SkRect bInset = b.makeOffset(-ox, -oy).makeInset(tol, tol);
-    auto d0 = sign * (lA*bInset.fLeft  + lB*bInset.fTop    + lC);
-    auto d1 = sign * (lA*bInset.fRight + lB*bInset.fTop    + lC);
-    auto d2 = sign * (lA*bInset.fRight + lB*bInset.fBottom + lC);
-    auto d3 = sign * (lA*bInset.fLeft  + lB*bInset.fBottom + lC);
+    const skvx::double4 lA = may*skvx::shuffle<1,2,3,0>(maw) - maw*skvx::shuffle<1,2,3,0>(may);
+    const skvx::double4 lB = maw*skvx::shuffle<1,2,3,0>(max) - max*skvx::shuffle<1,2,3,0>(maw);
+    const skvx::double4 lC = max*skvx::shuffle<1,2,3,0>(may) - may*skvx::shuffle<1,2,3,0>(max);
 
     
-    return (d0 >= 0.f) & (d1 >= 0.f) & (d2 >= 0.f) & (d3 >= 0.f);
+    
+    if (!all((lA != 0.0) | (lB != 0.0))) {
+        return skvx::int4(0);
+    }
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    const double wA = r10*m31 - m30*r11;
+    const double wB = m30*r01 - r00*m31;
+    const double wC = r00*r11 - r10*r01;
+    const double det = wA*r03 + wB*r13 + wC*m33;
+    if (det == 0.0 || !std::isfinite(det)) {
+        return skvx::int4(0);
+    }
+    const double sign = det < 0.0 ? -1.0 : 1.0;
+
+    
+    
+    const double bLeft   = b.fLeft   - ox + tol;
+    const double bTop    = b.fTop    - oy + tol;
+    const double bRight  = b.fRight  - ox - tol;
+    const double bBottom = b.fBottom - oy - tol;
+
+    
+    
+    
+    
+    
+    if (m30 != 0.0 || m31 != 0.0) {
+        const skvx::double4 bx{bLeft, bRight, bRight, bLeft};
+        const skvx::double4 by{bTop,  bTop,   bBottom, bBottom};
+        if (!all(sign * (wA*bx + wB*by + wC) > 0.0)) {
+            return skvx::int4(0);
+        }
+    }
+
+    const skvx::double4 d0 = sign * (lA*bLeft  + lB*bTop    + lC);
+    const skvx::double4 d1 = sign * (lA*bRight + lB*bTop    + lC);
+    const skvx::double4 d2 = sign * (lA*bRight + lB*bBottom + lC);
+    const skvx::double4 d3 = sign * (lA*bLeft  + lB*bBottom + lC);
+
+    
+    return skvx::cast<int32_t>((d0 >= 0.0) & (d1 >= 0.0) & (d2 >= 0.0) & (d3 >= 0.0));
 }
 
 SkIRect SkRectPriv::ClosestDisjointEdge(const SkIRect& src, const SkIRect& dst) {
