@@ -58,15 +58,19 @@ class TextDecoderStreamAlgorithms : public TransformerAlgorithmsWrapper {
   
   
   
+  
+  
   MOZ_CAN_RUN_SCRIPT void DecodeBufferSourceAndEnqueue(
-      JSContext* aCx, OwningAllowSharedBufferSource* aInput, bool aFlush,
+      JSContext* aCx, OwningBufferSource* aInput, bool aFlush,
       TransformStreamDefaultController& aController, ErrorResult& aRv) {
     nsString outDecodedString;
     if (aInput) {
-      mDecoderStream->DecodeBufferSource(*aInput, !aFlush, outDecodedString,
-                                         aRv);
+      ProcessTypedArrays(*aInput, [&](const Span<const uint8_t>& aData,
+                                      JS::AutoCheckCannotGC&&) {
+        mDecoderStream->DecodeNative(aData, !aFlush, outDecodedString, aRv);
+      });
     } else {
-      mDecoderStream->DecodeNative(Span<const uint8_t>(), false, !aFlush,
+      mDecoderStream->DecodeNative(Span<const uint8_t>(), !aFlush,
                                    outDecodedString, aRv);
     }
 
@@ -100,7 +104,7 @@ class TextDecoderStreamAlgorithms : public TransformerAlgorithmsWrapper {
 
     
     
-    RootedUnion<OwningAllowSharedBufferSource> bufferSource(aCx);
+    RootedUnion<OwningBufferSource> bufferSource(aCx);
     if (!bufferSource.Init(aCx, aChunk)) {
       aRv.MightThrowJSException();
       aRv.StealExceptionFromJSContext(aCx);
