@@ -117,7 +117,7 @@ using Buffer = js::jit::AssemblerBufferWithConstantPools<
     js::jit::AssemblerBufferSettings{
         .instSize = kInstrSize,
         
-        .guardSize = 1,
+        .guardSize = 2,
         
         .headerSize = 0,
         
