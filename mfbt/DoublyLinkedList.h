@@ -108,7 +108,7 @@ struct GetDoublyLinkedListElement {
 
 
 template <typename T, typename ElementAccess = GetDoublyLinkedListElement<T>>
-class DoublyLinkedList final {
+class DoublyLinkedList {
   T* mHead;
   T* mTail;
 

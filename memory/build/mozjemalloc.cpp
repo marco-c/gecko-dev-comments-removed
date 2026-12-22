@@ -161,6 +161,8 @@
 #  include "PHC.h"
 #endif
 #include "RedBlackTree.h"
+#include "RefPtrDoublyLinkedList.h"
+#include "RefPtrUtils.h"
 #include "Utils.h"
 #include "Zero.h"
 
@@ -304,6 +306,10 @@ class ArenaCollection {
 
  public:
   
+  
+  
+  
+  
   inline arena_t* GetPrivateArena(arena_id_t aArenaId) MOZ_EXCLUDES(mLock);
 
   
@@ -312,10 +318,13 @@ class ArenaCollection {
   arena_t* GetAnyArena(arena_id_t aArenaId);
 
   enum ArenaType { DEFAULT, THREAD_LOCAL, PRIVATE };
-  arena_t* CreateArena(ArenaType aArenaType, arena_params_t* aParams)
+  already_AddRefed<arena_t> CreateArena(ArenaType aArenaType,
+                                        arena_params_t* aParams)
       MOZ_EXCLUDES(mLock);
 
-  void DisposeArena(arena_t* aArena) MOZ_EXCLUDES(mLock) {
+  
+  
+  void DisposeArena(RefPtr<arena_t>& aArena) MOZ_EXCLUDES(mLock) {
     
     
     
@@ -349,10 +358,6 @@ class ArenaCollection {
         
       }
     }
-
-    if (delete_now) {
-      delete aArena;
-    }
   }
 
   void SetDefaultMaxDirtyPageModifier(int32_t aModifier) {
@@ -380,13 +385,13 @@ class ArenaCollection {
 
   int32_t DefaultMaxDirtyPageModifier() { return mDefaultMaxDirtyPageModifier; }
 
-  using Tree = RedBlackTree<arena_t, ArenaTreeTrait>;
+  using Tree = RedBlackTree<RefPtr<arena_t>, ArenaTreeTrait>;
 
   class Iterator {
    public:
     explicit Iterator(Tree* aTree, Tree* aSecondTree,
                       Tree* aThirdTree = nullptr)
-        : mFirstIterator(aTree),
+        : mFirstIterator(aTree->iter()),
           mSecondTree(aSecondTree),
           mThirdTree(aThirdTree) {}
 
@@ -570,7 +575,7 @@ class ArenaCollection {
     return aArenaId & MAIN_THREAD_ARENA_BIT;
   }
 
-  arena_t* mDefaultArena = nullptr;
+  RefPtr<arena_t> mDefaultArena;
 
   
   Tree mArenas MOZ_GUARDED_BY(mLock);
@@ -598,7 +603,8 @@ class ArenaCollection {
   
   
   
-  DoublyLinkedList<arena_t> mOutstandingPurges MOZ_GUARDED_BY(mPurgeListLock);
+  DoublyLinkedList<RefPtr<arena_t>, GetDoublyLinkedListElement<arena_t>>
+      mOutstandingPurges MOZ_GUARDED_BY(mPurgeListLock);
 
   
   bool mIsDeferredPurgeEnabled MOZ_GUARDED_BY(mLock) = false;
@@ -615,7 +621,7 @@ struct HugeNode : public ExtentNodeBase<HugeNode> {
   arena_id_t mArenaId;
 
   
-  arena_t* mArena;
+  RefPtr<arena_t> mArena;
 };
 
 struct HugeNodeBoundsTrait : public ExtentTreeTrait<HugeNode> {
@@ -723,7 +729,7 @@ void jemalloc_set_profiler_callbacks(
 
 
 static inline arena_t* thread_local_arena(bool enabled) {
-  arena_t* arena = nullptr;
+  RefPtr<arena_t> arena;
 
   if (enabled) {
     
@@ -740,8 +746,12 @@ static inline arena_t* thread_local_arena(bool enabled) {
     arena = gArenas.GetDefault();
   }
 
-  thread_arena.set(arena);
-  return arena;
+  
+  
+  
+  
+  thread_arena.set(arena.get());
+  return arena.get();
 }
 
 inline void MozJemalloc::jemalloc_thread_local_arena(bool aEnabled) {
@@ -3244,8 +3254,8 @@ arena_t::~arena_t() {
   mId = 0;
 }
 
-arena_t* ArenaCollection::CreateArena(ArenaType aArenaType,
-                                      arena_params_t* aParams) {
+already_AddRefed<arena_t> ArenaCollection::CreateArena(
+    ArenaType aArenaType, arena_params_t* aParams) {
   if (!mArenaIdKey && aArenaType != ArenaType::DEFAULT) {
     
     
@@ -3256,8 +3266,8 @@ arena_t* ArenaCollection::CreateArena(ArenaType aArenaType,
 
   
   
-  arena_t* ret =
-      new (fallible) arena_t(aParams, aArenaType == ArenaType::PRIVATE);
+  RefPtr<arena_t> ret(new (fallible)
+                          arena_t(aParams, aArenaType == ArenaType::PRIVATE));
   if (!ret) {
     
     _malloc_message(_getprogname(), ": (malloc) Error initializing arena\n");
@@ -3287,7 +3297,7 @@ arena_t* ArenaCollection::CreateArena(ArenaType aArenaType,
   } else {
     
     
-    ret->mId = std::rotr(reinterpret_cast<arena_id_t>(ret) ^ mArenaIdKey,
+    ret->mId = std::rotr(reinterpret_cast<arena_id_t>(ret.get()) ^ mArenaIdKey,
                          mArenaIdRotation);
     
     MOZ_ASSERT(ret->mId != 0);
@@ -3299,7 +3309,7 @@ arena_t* ArenaCollection::CreateArena(ArenaType aArenaType,
     mArenas.Insert(ret);
   }
 
-  return ret;
+  return ret.forget();
 }
 
 
@@ -4320,7 +4330,7 @@ arena_t* ArenaCollection::GetAnyArena(arena_id_t aArenaId) {
 inline arena_id_t MozJemalloc::moz_create_arena_with_params(
     arena_params_t* aParams) {
   if (malloc_init()) {
-    arena_t* arena =
+    RefPtr<arena_t> arena =
         gArenas.CreateArena(ArenaCollection::ArenaType::PRIVATE, aParams);
     if (arena) {
       return arena->mId;
@@ -4331,7 +4341,7 @@ inline arena_id_t MozJemalloc::moz_create_arena_with_params(
 }
 
 inline void MozJemalloc::moz_dispose_arena(arena_id_t aArenaId) {
-  arena_t* arena = gArenas.GetPrivateArena(aArenaId);
+  RefPtr<arena_t> arena = gArenas.GetPrivateArena(aArenaId);
   gArenas.DisposeArena(arena);
 }
 
@@ -4424,7 +4434,7 @@ may_purge_now_result_t ArenaCollection::MayPurgeSteps(
   uint64_t now = GetTimestampNS();
   uint64_t minPurgeDelayNS = (uint64_t)aMinPurgeDelayMS * 1000 * 1000;
   uint64_t maxPurgeDelayNS = (uint64_t)aMaxPurgeDelayMS * 1000 * 1000;
-  arena_t* found = nullptr;
+  RefPtr<arena_t> found;
   PurgeCondition cond = PurgeIfThreshold;
   {
     MutexAutoLock lock(mPurgeListLock);
@@ -4433,6 +4443,7 @@ may_purge_now_result_t ArenaCollection::MayPurgeSteps(
     }
     for (arena_t& arena : mOutstandingPurges) {
       if (now - arena.LastPageReuseNS() >= minPurgeDelayNS) {
+        
         found = &arena;
         break;
       }
@@ -4476,8 +4487,6 @@ may_purge_now_result_t ArenaCollection::MayPurgeSteps(
       
       mOutstandingPurges.pushFront(found);
     }
-  } else if (pr == ArenaPurgeResult::Dying) {
-    delete found;
   }
 
   

@@ -767,20 +767,13 @@ TEST(Jemalloc, DisposeArena)
 
   arena = moz_create_arena();
   ptr = moz_arena_malloc(arena, stats.chunksize * 2);
-#ifdef MOZ_DEBUG
+
   
-  ASSERT_DEATH_WRAP(moz_dispose_arena(arena), "");
-  moz_arena_free(arena, ptr);
-  moz_dispose_arena(arena);
-#else
   
   
   moz_dispose_arena(arena);
-  
-  ASSERT_DEATH_WRAP(free(ptr), "");
-  
-  ASSERT_DEATH_WRAP(ptr = realloc(ptr, stats.chunksize * 3), "");
-#endif
+  ptr = realloc(ptr, stats.chunksize * 3);
+  free(ptr);
 
   
   ASSERT_DEATH_WRAP(moz_arena_malloc(arena, 42), "");
