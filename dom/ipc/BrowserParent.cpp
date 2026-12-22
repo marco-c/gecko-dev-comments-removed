@@ -4214,7 +4214,16 @@ mozilla::ipc::IPCResult BrowserParent::RecvShowCanvasPermissionPrompt(
     return IPC_OK();
   }
 
-  nsIPrincipal* principal = wgp->DocumentPrincipal();
+  
+  
+  nsIPrincipal* requester = wgp->DocumentPrincipal();
+  if (!requester || !requester->GetIsContentPrincipal()) {
+    return IPC_OK();
+  }
+
+  
+  RefPtr<WindowGlobalParent> topWGP = wgp->TopWindowContext();
+  nsIPrincipal* principal = topWGP ? topWGP->DocumentPrincipal() : nullptr;
   nsAutoCString origin;
   if (!principal || !principal->GetIsContentPrincipal() ||
       NS_FAILED(principal->GetOrigin(origin))) {
