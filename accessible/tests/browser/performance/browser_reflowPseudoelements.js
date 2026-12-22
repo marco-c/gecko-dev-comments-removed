@@ -18,7 +18,7 @@ addAccessibleTask(
       content: attr(data-number);
     }
   </style>`,
-  async function testRemoveManySpellingErrors(browser) {
+  async function testReflowPseudoelements(browser) {
     
     const reorder = waitForEvent(EVENT_REORDER, "container");
     await invokeContentTask(browser, [XLARGE_NODE_COUNT], count => {
