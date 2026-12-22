@@ -23,7 +23,9 @@ const gBrowserExe = Services.dirsvc.get("XREExeF", Ci.nsIFile).path;
 const kAbsoluteArgv0 = Symbol("argv0");
 
 const gTmpDir = Services.dirsvc.get("TmpD", Ci.nsIFile);
-gTmpDir.append("createLinuxDesktopEntry-" + Date.now());
+gTmpDir.append("createLinuxDesktopEntry");
+
+gTmpDir.createUnique(Ci.nsIFile.DIRECTORY_TYPE, 0o755);
 
 const gDirectoryServiceProvider = {
   getFile(prop, persistent) {
