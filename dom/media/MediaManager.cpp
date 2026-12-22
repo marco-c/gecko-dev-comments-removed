@@ -2965,29 +2965,10 @@ static void ReduceConstraint(
 
 
 
-
 RefPtr<MediaManager::StreamPromise> MediaManager::GetUserMedia(
-    nsPIDOMWindowInner* aWindow, const MediaStreamConstraints& aConstraints,
+    nsPIDOMWindowInner* aWindow,
+    const MediaStreamConstraints& aConstraintsPassedIn,
     CallerType aCallerType) {
-  return GetUserMediaImpl(aWindow, aConstraints, aCallerType,
-                          IsDisplayMedia::No);
-}
-
-RefPtr<MediaManager::StreamPromise> MediaManager::GetDisplayMedia(
-    nsPIDOMWindowInner* aWindow,
-    const DisplayMediaStreamConstraints& aConstraints, CallerType aCallerType) {
-  
-  MOZ_ASSERT(IsOn(aConstraints.mVideo));
-  MediaStreamConstraints constraints;
-  constraints.mVideo = aConstraints.mVideo;
-  return GetUserMediaImpl(aWindow, constraints, aCallerType,
-                          IsDisplayMedia::Yes);
-}
-
-RefPtr<MediaManager::StreamPromise> MediaManager::GetUserMediaImpl(
-    nsPIDOMWindowInner* aWindow,
-    const MediaStreamConstraints& aConstraintsPassedIn, CallerType aCallerType,
-    IsDisplayMedia aIsDisplayMedia) {
   MOZ_ASSERT(NS_IsMainThread());
   MOZ_ASSERT(aWindow);
   uint64_t windowID = aWindow->WindowID();
@@ -3064,24 +3045,7 @@ RefPtr<MediaManager::StreamPromise> MediaManager::GetUserMediaImpl(
   MediaSourceEnum videoType = MediaSourceEnum::Other;  
   MediaSourceEnum audioType = MediaSourceEnum::Other;  
 
-  if (aIsDisplayMedia == IsDisplayMedia::Yes) {
-    
-    if (IsOn(c.mVideo)) {
-      glean::webrtc::get_user_media_type.AccumulateSingleSample(
-          (uint32_t)MediaSourceEnum::Screen);
-      if (!Preferences::GetBool("media.getusermedia.screensharing.enabled",
-                                false) ||
-          (!privileged && !aWindow->IsSecureContext())) {
-        return StreamPromise::CreateAndReject(
-            MakeRefPtr<MediaMgrError>(MediaMgrError::Name::NotAllowedError),
-            __func__);
-      }
-      
-      
-      videoType =
-          privileged ? MediaSourceEnum::Screen : MediaSourceEnum::Window;
-    }
-  } else if (c.mVideo.IsMediaTrackConstraints()) {
+  if (c.mVideo.IsMediaTrackConstraints()) {
     auto& vc = c.mVideo.GetAsMediaTrackConstraints();
     if (!vc.mMediaSource.WasPassed()) {
       vc.mMediaSource.Construct().AssignASCII(
@@ -3180,10 +3144,7 @@ RefPtr<MediaManager::StreamPromise> MediaManager::GetUserMediaImpl(
         (uint32_t)videoType);
   }
 
-  if (aIsDisplayMedia == IsDisplayMedia::Yes) {
-    
-    MOZ_ASSERT(!IsOn(c.mAudio));
-  } else if (c.mAudio.IsMediaTrackConstraints()) {
+  if (c.mAudio.IsMediaTrackConstraints()) {
     auto& ac = c.mAudio.GetAsMediaTrackConstraints();
     if (!ac.mMediaSource.WasPassed()) {
       ac.mMediaSource.Construct(NS_ConvertASCIItoUTF16(
