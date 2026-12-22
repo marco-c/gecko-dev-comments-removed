@@ -159,12 +159,8 @@ bool MozNewTabWallpaperProtocolHandler::ResolveSpecialCases(
     
     
     
-    
     aResult.Assign("file://");
     aResult.Append(aHost);
-    if (!segments.IsEmpty()) {
-      aResult.Append(aPathname);
-    }
     return true;
   } else {
     
