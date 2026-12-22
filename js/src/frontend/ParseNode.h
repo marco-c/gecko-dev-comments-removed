@@ -18,7 +18,7 @@
 #include "frontend/ParserAtom.h"          
 #include "frontend/Stencil.h"             
 #include "frontend/Token.h"
-#include "js/TypeDecls.h"
+#include "frontend/TokenKind.h"  
 #include "vm/Opcodes.h"
 #include "vm/Scope.h"
 #include "vm/ScopeKind.h"

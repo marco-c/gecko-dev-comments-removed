@@ -7,7 +7,11 @@
 
 #include <stdint.h>
 
-#include "js/TypeDecls.h"  
+#ifdef ENABLE_DECORATORS
+#  define IF_DECORATORS(x) x
+#else
+#  define IF_DECORATORS(x)
+#endif
 
 
 

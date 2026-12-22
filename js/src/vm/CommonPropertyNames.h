@@ -7,6 +7,8 @@
 #ifndef vm_CommonPropertyNames_h
 #define vm_CommonPropertyNames_h
 
+#include "frontend/TokenKind.h"  
+
 
 
 
