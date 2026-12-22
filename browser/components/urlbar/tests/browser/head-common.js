@@ -123,6 +123,8 @@ async function withHttpServer(
   }
 }
 
+let gUnpinSearchShortcutsRegistered = false;
+
 
 
 
@@ -135,6 +137,13 @@ async function withHttpServer(
 
 
 async function updateTopSites(condition, searchShortcuts = false) {
+  if (searchShortcuts && !gUnpinSearchShortcutsRegistered) {
+    gUnpinSearchShortcutsRegistered = true;
+    
+    
+    registerCleanupFunction(unpinTopSitesSearchShortcuts);
+  }
+
   
   await SpecialPowers.pushPrefEnv({
     set: [
@@ -178,6 +187,13 @@ async function updateTopSites(condition, searchShortcuts = false) {
 
   
   return () => SpecialPowers.popPrefEnv();
+}
+
+function unpinTopSitesSearchShortcuts() {
+  TopSites.unpinAllSearchShortcuts();
+  AboutNewTab.activityStream?.store?.feeds
+    .get("feeds.system.topsites")
+    ?.unpinAllSearchShortcuts();
 }
 
 async function installPersistTestEngines(globalDefault = "Example") {
