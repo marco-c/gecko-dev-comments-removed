@@ -152,6 +152,8 @@ support-files = [
 
 ["browser_net_post-data-raw-payloads.js"]
 
+["browser_net_post-data-streaming-upload.js"]
+
 ["browser_net_post-data.js"]
 
 ["browser_net_prefs-and-l10n.js"]
@@ -167,6 +169,8 @@ support-files = [
 ["browser_net_reporting_api.js"]
 
 ["browser_net_req-resp-bodies.js"]
+
+["browser_net_request_filter.js"]
 
 ["browser_net_requests-keep-alive.js"]
 
