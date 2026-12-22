@@ -17,9 +17,6 @@
 
 do_get_profile();
 
-const { toolsConfig, TOOLS } = ChromeUtils.importESModule(
-  "moz-src:///browser/components/aiwindow/models/Tools.sys.mjs"
-);
 const { AITask } = ChromeUtils.importESModule(
   "moz-src:///browser/components/aiwindow/models/AITask.sys.mjs"
 );
@@ -29,25 +26,16 @@ const { ToolBroker, TOOL_CONTEXT } = ChromeUtils.importESModule(
 
 ToolBroker.init();
 
-
-const allToolDefinitions = [
-  ...toolsConfig,
-  ...ToolBroker.getTools(
-    new AITask(AITask.generateUUID()),
-    TOOL_CONTEXT.CHAT
-  ).map(tool => tool.definition),
-];
+const allToolDefinitions = ToolBroker.getTools(
+  new AITask(AITask.generateUUID()),
+  TOOL_CONTEXT.CHAT
+).map(tool => tool.definition);
 
 
 
 
 add_task(function test_toolDefinitions_structure() {
-  Assert.ok(Array.isArray(toolsConfig), "toolsConfig should be an array");
-  Assert.equal(
-    toolsConfig.length,
-    TOOLS.length,
-    "toolsConfig length should match TOOLS length"
-  );
+  Assert.greater(allToolDefinitions.length, 0, "Some tools are offered");
 
   for (const [index, toolDef] of allToolDefinitions.entries()) {
     Assert.equal(
@@ -89,20 +77,6 @@ add_task(function test_toolDefinitions_structure() {
       `Tool ${index} parameters.type should be "object"`
     );
   }
-});
-
-
-
-
-add_task(function test_toolDefinitions_names_match_constants() {
-  const definedNames = toolsConfig.map(t => t.function.name);
-  const expectedNames = TOOLS;
-
-  Assert.deepEqual(
-    definedNames.sort(),
-    expectedNames.sort(),
-    "Tool names in toolsConfig should match TOOLS constant"
-  );
 });
 
 
