@@ -274,17 +274,37 @@ bool wasm::GenerateStackmapEntriesForTrapExit(
   return true;
 }
 
+
+
+
+
+static void BranchTestNeedsMarkingBarrier(MacroAssembler& masm,
+                                          Assembler::Condition cond,
+                                          Register instance, Register scratch,
+                                          Label* label) {
+  MOZ_ASSERT(cond == Assembler::Zero || cond == Assembler::NonZero);
+  const Imm32 incrementalFlag = Imm32(JS::shadow::Zone::Incremental);
+#ifdef JS_USE_CONTEXT_REGISTER
+  Register cx = masm.wasmJSContext(instance, scratch);
+  masm.branchTest32(cond,
+                    Address(cx, JSContext::offsetOfZoneNeedsMarkingBarrier()),
+                    incrementalFlag, label);
+#else
+  masm.loadPtr(
+      Address(instance, Instance::offsetOfAddressOfNeedsMarkingBarrier()),
+      scratch);
+  masm.branchTest32(cond, Address(scratch, 0), incrementalFlag, label);
+#endif
+}
+
 template <class Addr>
 void wasm::EmitWasmPreBarrierGuard(MacroAssembler& masm, Register instance,
                                    Register scratch, Addr addr,
                                    Label* skipBarrier,
                                    MaybeTrapSiteDesc trapSiteDesc) {
   
-  masm.loadPtr(
-      Address(instance, Instance::offsetOfAddressOfNeedsMarkingBarrier()),
-      scratch);
-  masm.branchTest32(Assembler::Zero, Address(scratch, 0), Imm32(0x1),
-                    skipBarrier);
+  BranchTestNeedsMarkingBarrier(masm, Assembler::Zero, instance, scratch,
+                                skipBarrier);
 
   
   FaultingCodeRange fcr = masm.loadPtr(addr, scratch);
@@ -369,11 +389,8 @@ void wasm::EmitWasmPreBarrierCallIndex(MacroAssembler& masm, Register instance,
 void wasm::EmitWasmResumeBarrierGuard(MacroAssembler& masm, Register instance,
                                       Register scratch, Label* enterBarrier) {
   
-  masm.loadPtr(
-      Address(instance, Instance::offsetOfAddressOfNeedsMarkingBarrier()),
-      scratch);
-  masm.branchTest32(Assembler::NonZero, Address(scratch, 0), Imm32(0x1),
-                    enterBarrier);
+  BranchTestNeedsMarkingBarrier(masm, Assembler::NonZero, instance, scratch,
+                                enterBarrier);
 }
 
 void wasm::EmitWasmResumeBarrier(MacroAssembler& masm, Register instance,
