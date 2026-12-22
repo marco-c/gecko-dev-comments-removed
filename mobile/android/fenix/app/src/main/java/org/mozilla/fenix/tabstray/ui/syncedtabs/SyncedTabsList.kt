@@ -37,11 +37,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import mozilla.components.browser.storage.sync.Tab as SyncTab
 import mozilla.components.browser.storage.sync.TabEntry
 import mozilla.components.compose.base.annotation.FlexibleWindowLightDarkPreview
 import mozilla.components.compose.base.button.FilledButton
 import mozilla.components.compose.base.modifier.dashedBorder
 import mozilla.components.feature.syncedtabs.view.SyncedTabsView
+import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.compose.list.ExpandableListHeader
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
@@ -53,19 +55,11 @@ import org.mozilla.fenix.tabstray.ui.tabitems.TabListFirstItemShape
 import org.mozilla.fenix.tabstray.ui.tabitems.TabListLastItemShape
 import org.mozilla.fenix.tabstray.ui.tabitems.TabListSingleItemShape
 import org.mozilla.fenix.theme.FirefoxTheme
-import mozilla.components.browser.storage.sync.Tab as SyncTab
-import mozilla.components.ui.icons.R as iconsR
 
-private val SyncedTabVerticalPadding = 8.dp
-
-/**
- * A lambda invoked when the user clicks on a synced tab in the [SyncedTabsList].
- */
+/** A lambda invoked when the user clicks on a synced tab in the [SyncedTabsList]. */
 typealias OnTabClick = (tab: SyncTab) -> Unit
 
-/**
- * A lambda invoked when the user clicks a synced tab's close button in the [SyncedTabsList].
- */
+/** A lambda invoked when the user clicks a synced tab's close button in the [SyncedTabsList]. */
 typealias OnTabCloseClick = (deviceId: String, tab: SyncTab) -> Unit
 
 /**
@@ -91,10 +85,10 @@ fun SyncedTabsList(
         contentAlignment = Alignment.TopCenter,
     ) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(FirefoxTheme.layout.size.containerMaxWidth)
-                .testTag(TabsTrayTestTag.SYNCED_TABS_LIST),
+            modifier =
+                Modifier.fillMaxHeight()
+                    .width(FirefoxTheme.layout.size.containerMaxWidth)
+                    .testTag(TabsTrayTestTag.SYNCED_TABS_LIST),
             state = listState,
             verticalArrangement = Arrangement.spacedBy(FirefoxTheme.layout.space.static25),
         ) {
@@ -112,7 +106,7 @@ fun SyncedTabsList(
                             }
                         }
 
-                        item { Spacer(modifier = Modifier.height(SyncedTabVerticalPadding)) }
+                        item { Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static100)) }
 
                         if (sectionExpanded) {
                             syncedTabsSectionContent(
@@ -124,7 +118,7 @@ fun SyncedTabsList(
                             )
                         }
 
-                        item { Spacer(modifier = Modifier.height(SyncedTabVerticalPadding)) }
+                        item { Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static100)) }
                     }
 
                     is SyncedTabsListItem.Error -> {
@@ -135,7 +129,7 @@ fun SyncedTabsList(
                             )
                         }
 
-                        item { Spacer(modifier = Modifier.height(SyncedTabVerticalPadding)) }
+                        item { Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static100)) }
                     }
 
                     else -> {
@@ -154,8 +148,8 @@ fun SyncedTabsList(
 }
 
 /**
- * Generates the content UI for a synced device. This will lazily render the tabs individually, or
- * an empty state if there are none.
+ * Generates the content UI for a synced device. This will lazily render the tabs individually, or an empty state if
+ * there are none.
  *
  * @param sectionIndex The index of the synced device.
  * @param syncedTabSection The [SyncedTabsListItem.DeviceSection] being rendered.
@@ -169,39 +163,41 @@ private fun syncedTabsSectionContent(
     lazyScope: LazyListScope,
     onTabClick: OnTabClick,
     onTabCloseClick: OnTabCloseClick,
-) = with(lazyScope) {
-    if (syncedTabSection.tabs.isNotEmpty()) {
-        itemsIndexed(
-            items = syncedTabSection.tabs,
-            key = { index, item ->
-                "device-section-${syncedTabSection.displayName}-device-index-$sectionIndex" +
+) =
+    with(lazyScope) {
+        if (syncedTabSection.tabs.isNotEmpty()) {
+            itemsIndexed(
+                items = syncedTabSection.tabs,
+                key = { index, item ->
+                    "device-section-${syncedTabSection.displayName}-device-index-$sectionIndex" +
                         "-tab-${item.tab.hashCode()}-${item.displayTitle}-index-$index}"
-            },
-        ) { index, syncedTab ->
-            val itemShape = when {
-                syncedTabSection.tabs.size == 1 -> TabListSingleItemShape
-                index == 0 -> TabListFirstItemShape
-                index == syncedTabSection.tabs.lastIndex -> TabListLastItemShape
-                else -> TabListBorderMiddleItemShape
-            }
-            val itemModifier = Modifier
-                .padding(horizontal = 16.dp)
-                .clip(shape = itemShape)
-                .background(color = MaterialTheme.colorScheme.surfaceBright)
-                .fillMaxWidth()
+                },
+            ) { index, syncedTab ->
+                val itemShape =
+                    when {
+                        syncedTabSection.tabs.size == 1 -> TabListSingleItemShape
+                        index == 0 -> TabListFirstItemShape
+                        index == syncedTabSection.tabs.lastIndex -> TabListLastItemShape
+                        else -> TabListBorderMiddleItemShape
+                    }
+                val itemModifier =
+                    Modifier.padding(horizontal = FirefoxTheme.layout.space.static200)
+                        .clip(shape = itemShape)
+                        .background(color = MaterialTheme.colorScheme.surfaceBright)
+                        .fillMaxWidth()
 
-            Column(modifier = itemModifier) {
-                SyncedTabListItem(
-                    syncedTab = syncedTab,
-                    onTabClick = onTabClick,
-                    onTabCloseClick = onTabCloseClick,
-                )
+                Column(modifier = itemModifier) {
+                    SyncedTabListItem(
+                        syncedTab = syncedTab,
+                        onTabClick = onTabClick,
+                        onTabCloseClick = onTabCloseClick,
+                    )
+                }
             }
+        } else {
+            item(key = "no-tabs-${syncedTabSection.displayName}-$sectionIndex") { SyncedTabsNoTabsItem() }
         }
-    } else {
-        item(key = "no-tabs-${syncedTabSection.displayName}-$sectionIndex") { SyncedTabsNoTabsItem() }
     }
-}
 
 /**
  * A synced tab item
@@ -217,26 +213,28 @@ private fun SyncedTabListItem(
     onTabCloseClick: OnTabCloseClick,
 ) {
     when (syncedTab.action) {
-        is SyncedTabsListItem.Tab.Action.Close -> BasicTabListItem(
-            title = syncedTab.displayTitle,
-            url = syncedTab.displayURL,
-            faviconShape = CircleShape,
-            showCloseButton = true,
-            onClick = { onTabClick(syncedTab.tab) },
-            onCloseButtonClick = {
-                onTabCloseClick(
-                    syncedTab.action.deviceId,
-                    syncedTab.tab,
-                )
-            },
-        )
-        is SyncedTabsListItem.Tab.Action.None -> BasicTabListItem(
-            title = syncedTab.displayTitle,
-            url = syncedTab.displayURL,
-            modifier = Modifier.padding(vertical = 2.dp),
-            faviconShape = CircleShape,
-            onClick = { onTabClick(syncedTab.tab) },
-        )
+        is SyncedTabsListItem.Tab.Action.Close ->
+            BasicTabListItem(
+                title = syncedTab.displayTitle,
+                url = syncedTab.displayURL,
+                faviconShape = CircleShape,
+                showCloseButton = true,
+                onClick = { onTabClick(syncedTab.tab) },
+                onCloseButtonClick = {
+                    onTabCloseClick(
+                        syncedTab.action.deviceId,
+                        syncedTab.tab,
+                    )
+                },
+            )
+        is SyncedTabsListItem.Tab.Action.None ->
+            BasicTabListItem(
+                title = syncedTab.displayTitle,
+                url = syncedTab.displayURL,
+                modifier = Modifier.padding(vertical = 2.dp),
+                faviconShape = CircleShape,
+                onClick = { onTabClick(syncedTab.tab) },
+            )
     }
 }
 
@@ -253,11 +251,7 @@ private fun SyncedTabsSectionHeader(
     expanded: Boolean? = null,
     onClick: () -> Unit = {},
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-    ) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FirefoxTheme.layout.space.static200)) {
         ExpandableListHeader(
             headerText = headerText,
             headerTextStyle = MaterialTheme.typography.bodyMedium,
@@ -282,21 +276,16 @@ private fun SyncedTabsErrorItem(
     errorButton: SyncedTabsListItem.ErrorButton? = null,
 ) {
     Box(
-        Modifier
-            .padding(all = 8.dp)
+        Modifier.padding(all = FirefoxTheme.layout.space.static100)
             .height(IntrinsicSize.Min)
             .dashedBorder(
                 color = MaterialTheme.colorScheme.outlineVariant,
                 cornerRadius = 8.dp,
                 dashHeight = 2.dp,
                 dashWidth = 4.dp,
-            ),
+            )
     ) {
-        Column(
-            Modifier
-                .padding(all = 16.dp)
-                .fillMaxWidth(),
-        ) {
+        Column(Modifier.padding(all = FirefoxTheme.layout.space.static200).fillMaxWidth()) {
             Text(
                 text = errorText,
                 color = MaterialTheme.colorScheme.onErrorContainer,
@@ -305,7 +294,7 @@ private fun SyncedTabsErrorItem(
             )
 
             errorButton?.let {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static150))
 
                 FilledButton(
                     text = it.buttonText,
@@ -318,27 +307,19 @@ private fun SyncedTabsErrorItem(
     }
 }
 
-/**
- * UI to be displayed when a user's device has no synced tabs.
- */
+/** UI to be displayed when a user's device has no synced tabs. */
 @Composable
 private fun SyncedTabsNoTabsItem() {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = FirefoxTheme.layout.space.static200),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceBright,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
     ) {
         Text(
             text = stringResource(R.string.synced_tabs_no_open_tabs),
             color = MaterialTheme.colorScheme.secondary,
             style = FirefoxTheme.typography.body1,
-            modifier = Modifier
-                .padding(all = 16.dp)
-                .fillMaxWidth(),
+            modifier = Modifier.padding(all = FirefoxTheme.layout.space.static200).fillMaxWidth(),
         )
     }
 }
@@ -350,11 +331,10 @@ private fun SyncedTabsErrorPreview() {
         Surface {
             SyncedTabsErrorItem(
                 errorText = stringResource(R.string.synced_tabs_no_tabs),
-                errorButton = SyncedTabsListItem.ErrorButton(
-                    buttonText = stringResource(R.string.synced_tabs_sign_in_button),
-                ) {
-                    println("SyncedTabsErrorButton click")
-                },
+                errorButton =
+                    SyncedTabsListItem.ErrorButton(buttonText = stringResource(R.string.synced_tabs_sign_in_button)) {
+                        println("SyncedTabsErrorButton click")
+                    },
             )
         }
     }
@@ -377,33 +357,36 @@ private fun SyncedTabsListPreview() {
     }
 }
 
-/**
- * Helper function to create a List of [SyncedTabsListItem] for previewing.
- */
+/** Helper function to create a List of [SyncedTabsListItem] for previewing. */
 @VisibleForTesting
-internal fun getFakeSyncedTabList(): List<SyncedTabsListItem> = listOf(
-    SyncedTabsListItem.DeviceSection(
-        displayName = "Device 1",
-        tabs = listOf(
-            generateFakeTab("Mozilla", "www.mozilla.org"),
-            generateFakeTab("Google", "www.google.com"),
-            generateFakeTab("", "www.google.com"),
+internal fun getFakeSyncedTabList(): List<SyncedTabsListItem> =
+    listOf(
+        SyncedTabsListItem.DeviceSection(
+            displayName = "Device 1",
+            tabs =
+                listOf(
+                    generateFakeTab("Mozilla", "www.mozilla.org"),
+                    generateFakeTab("Google", "www.google.com"),
+                    generateFakeTab("", "www.google.com"),
+                ),
         ),
-    ),
-    SyncedTabsListItem.DeviceSection(
-        displayName = "Device 2",
-        tabs = listOf(
-            generateFakeTab("Firefox", "www.getfirefox.org", SyncedTabsListItem.Tab.Action.Close("device2222")),
-            generateFakeTab("Thunderbird", "www.getthunderbird.org", SyncedTabsListItem.Tab.Action.Close("device2222")),
+        SyncedTabsListItem.DeviceSection(
+            displayName = "Device 2",
+            tabs =
+                listOf(
+                    generateFakeTab("Firefox", "www.getfirefox.org", SyncedTabsListItem.Tab.Action.Close("device2222")),
+                    generateFakeTab(
+                        "Thunderbird",
+                        "www.getthunderbird.org",
+                        SyncedTabsListItem.Tab.Action.Close("device2222"),
+                    ),
+                ),
         ),
-    ),
-    SyncedTabsListItem.DeviceSection("Device 3", emptyList()),
-    SyncedTabsListItem.Error("Please re-authenticate"),
-)
+        SyncedTabsListItem.DeviceSection("Device 3", emptyList()),
+        SyncedTabsListItem.Error("Please re-authenticate"),
+    )
 
-/**
- * Helper function to create a [SyncedTabsListItem.Tab] for previewing.
- */
+/** Helper function to create a [SyncedTabsListItem.Tab] for previewing. */
 private fun generateFakeTab(
     tabName: String,
     tabUrl: String,
