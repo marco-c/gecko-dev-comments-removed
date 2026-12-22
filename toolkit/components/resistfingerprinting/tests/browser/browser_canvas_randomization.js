@@ -211,7 +211,11 @@ var TEST_CASES = [
     async extractCanvasData() {
       const canvas = document.createElement("canvas");
 
-      const context = canvas.getContext("webgl");
+      
+      
+      const context = canvas.getContext("webgl", {
+        preserveDrawingBuffer: true,
+      });
 
       context.enable(context.SCISSOR_TEST);
       context.scissor(0, 0, 100, 100);
@@ -238,11 +242,17 @@ var TEST_CASES = [
       });
 
       
-      
-      
-      
+      let dataSecond = await new Promise(resolve => {
+        canvas.toBlob(blob => {
+          let fileReader = new FileReader();
+          fileReader.onload = () => {
+            resolve(fileReader.result);
+          };
+          fileReader.readAsArrayBuffer(blob);
+        });
+      });
 
-      return [data, data];
+      return [data, dataSecond];
     },
     isDataRandomized: isDataRandomizedGreaterThanZero,
   },
