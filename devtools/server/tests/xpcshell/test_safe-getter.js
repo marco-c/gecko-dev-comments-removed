@@ -1,11 +1,7 @@
 
 function run_test() {
-  Services.prefs.setBoolPref("security.allow_eval_with_system_principal", true);
-  registerCleanupFunction(() => {
-    Services.prefs.clearUserPref("security.allow_eval_with_system_principal");
-  });
   const { addDebuggerToGlobal } = ChromeUtils.importESModule(
-    "resource://gre/modules/jsdebugger.sys.mjs"
+    "moz-src:///devtools/platform/jsdebugger.sys.mjs"
   );
   addDebuggerToGlobal(globalThis);
   const g = createTestGlobal("test", {
@@ -14,22 +10,26 @@ function run_test() {
   const dbg = new Debugger();
   const gw = dbg.addDebuggee(g);
 
-  g.eval(`
-    // This is not a CCW.
+  
+  const completion = gw.executeInGlobal(`
     Object.defineProperty(this, "bar", {
       get: function() { return "bar"; },
       configurable: true,
       enumerable: true
     });
-
-    const { XPCOMUtils } = ChromeUtils.importESModule(
-      "resource://gre/modules/XPCOMUtils.sys.mjs"
-    );
-
-    // This is a CCW.
-    XPCOMUtils.defineLazyScriptGetter(
-      this, "foo", "chrome://global/content/viewZoomOverlay.js");
   `);
+  assert(!("throw" in completion));
+
+  const { XPCOMUtils } = ChromeUtils.importESModule(
+    "resource://gre/modules/XPCOMUtils.sys.mjs"
+  );
+
+  
+  XPCOMUtils.defineLazyScriptGetter(
+    g,
+    "foo",
+    "chrome://global/content/viewZoomOverlay.js"
+  );
 
   
   assert(!DevToolsUtils.hasSafeGetter(gw.getOwnPropertyDescriptor("bar")));
