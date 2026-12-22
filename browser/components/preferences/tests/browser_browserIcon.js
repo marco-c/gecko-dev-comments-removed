@@ -192,6 +192,50 @@ add_task(async function test_subpane_pickers_apply_and_revert() {
 
 
 
+add_task(async function test_registration_shares_initial_pin_check() {
+  const defaultCheck = sinon
+    .stub(ShellService, "isDefaultBrowserAsync")
+    .resolves(true);
+  try {
+    await withBrowserIconUI(async ({ win, sandbox }) => {
+      const pending = Promise.withResolvers();
+      const checkPin = sandbox.stub().returns(pending.promise);
+      sandbox.stub(win, "getShellService").returns({
+        isDefaultBrowserAsync: async () => true,
+        shellService: { isCurrentAppPinnedToTaskbar: checkPin },
+      });
+
+      
+      
+      win.SettingPaneManager.importPane("home");
+      await TestUtils.waitForCondition(
+        () => win.Preferences.getSetting("isDefaultBrowser").value === true,
+        "Firefox is known to be the default"
+      );
+
+      try {
+        win.SettingPaneManager.importPane("browserIcon");
+        ok(
+          checkPin.calledOnce,
+          "Registering the icon settings starts one pin check"
+        );
+      } finally {
+        pending.resolve(true);
+      }
+      await TestUtils.waitForCondition(
+        () =>
+          win.Preferences.getSetting("customBrowserIconUnlocked").visible &&
+          !win.Preferences.getSetting("browserIconPinButton").visible,
+        "The shared pin result unlocks bonus icons and hides the pin button"
+      );
+    });
+  } finally {
+    defaultCheck.restore();
+  }
+});
+
+
+
 add_task(async function test_bonus_icons_unlock_on_default_and_pin() {
   gIsDefault = false;
   gIsPinned = false;
