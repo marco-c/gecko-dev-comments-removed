@@ -2,7 +2,7 @@
 
 
 
-let taskcluster = require("taskcluster-client");
+import taskcluster from "@taskcluster/client";
 
 
 let index = new taskcluster.Index({
