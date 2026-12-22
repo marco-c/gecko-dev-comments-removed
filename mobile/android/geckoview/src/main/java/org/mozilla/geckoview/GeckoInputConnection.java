@@ -27,6 +27,7 @@ import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputContentInfo;
 import androidx.annotation.NonNull;
+import androidx.annotation.UiThread;
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -485,6 +486,28 @@ import org.mozilla.gecko.util.ThreadUtils;
         });
   }
 
+  
+
+
+
+  @UiThread
+   void performDefaultKeyAction(final KeyEvent event) {
+    ThreadUtils.assertOnUiThread();
+
+    if (isMediaKeyEvent(event)) {
+      performMediaKeyAction(event);
+      return;
+    }
+
+    if (mSession != null) {
+      final GeckoSession.UnhandledKeyEventDelegate delegate =
+          mSession.getUnhandledKeyEventDelegate();
+      if (delegate != null) {
+        delegate.onUnhandledKeyEvent(mSession, event);
+      }
+    }
+  }
+
   private static synchronized Handler getBackgroundHandler() {
     if (sBackgroundHandler != null) {
       return sBackgroundHandler;
@@ -791,12 +814,10 @@ import org.mozilla.gecko.util.ThreadUtils;
     }
   }
 
-  
-   void performDefaultKeyAction(final KeyEvent event) {
+  private void performMediaKeyAction(final KeyEvent event) {
     if (!isMediaKeyEvent(event)) {
       return;
     }
-
     
     
     
