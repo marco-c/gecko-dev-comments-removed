@@ -632,9 +632,7 @@ void ConnectionEntry::MakeAllDontReuseExcept(HttpConnectionBase* conn) {
       
       
       
-      
-      
-      if (IsHttp3ProxyConnection() && mConnInfo->IsWildCard()) {
+      if (IsHttp3ProxyConnection()) {
         RefPtr<HttpConnectionUDP> otherUDP = do_QueryObject(otherConn);
         if (!connUDP != !otherUDP) {
           continue;

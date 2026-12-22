@@ -297,11 +297,6 @@ class Http3Session final : public Http3SessionBase,
                                     WebTransportStreamType aStreamType,
                                     uint64_t* aStreamId);
   void CloseStream(Http3StreamBase* aStream, nsresult aResult) override;
-  
-  
-  
-  
-  void RemoveStreamId(Http3StreamBase* aStream, Maybe<nsresult> aResult);
   void CloseStreamInternal(Http3StreamBase* aStream, nsresult aResult);
   void ForgetTunnelStream(Http3StreamBase* aStream,
                           nsAHttpTransaction* aTransaction) override;

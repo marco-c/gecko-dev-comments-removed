@@ -49,15 +49,6 @@ static nsresult SchemeIsHTTPS(const nsACString& originScheme,
   return NS_OK;
 }
 
-
-
-
-static bool UseHappyEyeballsForValidation(nsProxyInfo* pi) {
-  return StaticPrefs::network_http_happy_eyeballs_enabled() &&
-         (!pi || (StaticPrefs::network_http_happy_eyeballs_proxy_enabled() &&
-                  StaticPrefs::network_http_happy_eyeballs_tunnel_enabled()));
-}
-
 bool AltSvcMapping::AcceptableProxy(nsProxyInfo* proxyInfo) {
   
   
@@ -463,7 +454,8 @@ void AltSvcMapping::GetConnectionInfo(
   
   ci = ci->Mutate()
            .SetInsecureScheme(!mHttps && !mMixedScheme)
-           .SetHappyEyeballsEnabled(UseHappyEyeballsForValidation(pi))
+           .SetHappyEyeballsEnabled(
+               StaticPrefs::network_http_happy_eyeballs_enabled() && !pi)
            .SetPrivate(mPrivate)
            .Finalize();
   ci.forget(outCI);
@@ -906,7 +898,10 @@ void AltSvcCache::UpdateAltServiceMapping(
   caps |= NS_HTTP_ERROR_SOFTLY;
 
   
-  if (UseHappyEyeballsForValidation(pi)) {
+  
+  
+  
+  if (StaticPrefs::network_http_happy_eyeballs_enabled() && !pi) {
     
     
     ci = ci->Mutate()
@@ -1169,7 +1164,8 @@ void Http3FirstAltSvcMapping::GetConnectionInfo(
       mOriginHost, mOriginPort, mNPNToken, mUsername, pi, originAttributes,
       mAlternateHost, mAlternatePort, mIsHttp3, false);
   ci = ci->Mutate()
-           .SetHappyEyeballsEnabled(UseHappyEyeballsForValidation(pi))
+           .SetHappyEyeballsEnabled(
+               StaticPrefs::network_http_happy_eyeballs_enabled() && !pi)
            .SetPrivate(mPrivate)
            .Finalize();
   ci.forget(outCI);
