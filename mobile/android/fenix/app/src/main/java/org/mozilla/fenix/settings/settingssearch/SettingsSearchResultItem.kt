@@ -42,58 +42,62 @@ fun SettingsSearchResultItem(
     onClick: () -> Unit,
 ) {
     val backgroundColor = MaterialTheme.colorScheme.secondaryContainer
-    val defaultSpanStyle = remember(backgroundColor) {
-        SpanStyle(
-            fontWeight = FontWeight.Bold,
-            background = backgroundColor,
-        )
-    }
+    val defaultSpanStyle =
+        remember(backgroundColor) { SpanStyle(fontWeight = FontWeight.Bold, background = backgroundColor) }
 
-    val displayTitle = remember(item.title, query, defaultSpanStyle) {
-        highlightQueryMatchingText(
-            text = item.title,
-            query = query,
-            highlight = defaultSpanStyle,
-        )
-    }
-    val topBreadcrumb = if (item.preferenceFileInformation.topBreadcrumbResourceId != 0) {
-        stringResource(item.preferenceFileInformation.topBreadcrumbResourceId)
-    } else {
-        ""
-    }
-
-    val secondaryBreadcrumb = if (item.preferenceFileInformation.secondaryBreadcrumbResourceId != 0) {
-        stringResource(item.preferenceFileInformation.secondaryBreadcrumbResourceId)
-    } else {
-        ""
-    }
-
-    val displaySubtitle = remember(
-        item.summary,
-        item.preferenceFileInformation,
-        topBreadcrumb,
-        secondaryBreadcrumb,
-    ) {
-        val text = if (shouldShowSummary(item)) {
-            item.summary
-        } else {
-            buildString {
-                append(topBreadcrumb)
-                if (secondaryBreadcrumb.isNotBlank()) {
-                    append(" > ")
-                    append(secondaryBreadcrumb)
-                }
-            }
+    val displayTitle =
+        remember(item.title, query, defaultSpanStyle) {
+            highlightQueryMatchingText(
+                text = item.title,
+                query = query,
+                highlight = defaultSpanStyle,
+            )
         }
-        AnnotatedString(text)
-    }
+    val topBreadcrumb =
+        if (item.preferenceFileInformation.topBreadcrumbResourceId != 0) {
+            stringResource(item.preferenceFileInformation.topBreadcrumbResourceId)
+        } else {
+            ""
+        }
+
+    val secondaryBreadcrumb =
+        if (item.preferenceFileInformation.secondaryBreadcrumbResourceId != 0) {
+            stringResource(item.preferenceFileInformation.secondaryBreadcrumbResourceId)
+        } else {
+            ""
+        }
+
+    val displaySubtitle =
+        remember(
+            item.summary,
+            item.preferenceFileInformation,
+            topBreadcrumb,
+            secondaryBreadcrumb,
+        ) {
+            val text =
+                if (shouldShowSummary(item)) {
+                    item.summary
+                } else {
+                    buildString {
+                        append(topBreadcrumb)
+                        if (secondaryBreadcrumb.isNotBlank()) {
+                            append(" > ")
+                            append(secondaryBreadcrumb)
+                        }
+                    }
+                }
+            AnnotatedString(text)
+        }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .clickable(onClick = onClick)
+                .padding(
+                    horizontal = FirefoxTheme.layout.space.static200,
+                    vertical = FirefoxTheme.layout.space.static100,
+                )
     ) {
         Text(
             text = displayTitle,
@@ -109,7 +113,7 @@ fun SettingsSearchResultItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static100))
         }
     }
 }
@@ -119,18 +123,13 @@ fun SettingsSearchResultItem(
  *
  * @param item [SettingsSearchItem] to check.
  */
-internal fun shouldShowSummary(
-    item: SettingsSearchItem,
-): Boolean {
-    return (
-            item.preferenceFileInformation == PreferenceFileInformation.GeneralPreferences &&
-            item.summary.isNotBlank()
-            )
+internal fun shouldShowSummary(item: SettingsSearchItem): Boolean {
+    return (item.preferenceFileInformation == PreferenceFileInformation.GeneralPreferences && item.summary.isNotBlank())
 }
 
 /**
- * Highlights the query matching text.  Only the first instance of the matching text.
- * Works with even with mismatched capitalization.
+ * Highlights the query matching text. Only the first instance of the matching text. Works with even with mismatched
+ * capitalization.
  *
  * @param text Text to highlight.
  * @param query Query to highlight.
@@ -166,31 +165,30 @@ internal fun highlightQueryMatchingText(
 
 private class SettingsSearchResultItemParameterProvider : PreviewParameterProvider<SettingsSearchItem> {
     override val values: Sequence<SettingsSearchItem>
-        get() = sequenceOf(
-            SettingsSearchItem(
-                title = "Search Engine",
-                summary = "Set your preferred search engine for browsing.",
-                preferenceKey = "search_engine_main",
-                categoryHeader = "General",
-                preferenceFileInformation = PreferenceFileInformation.SearchSettingsPreferences,
-            ),
-            SettingsSearchItem(
-                title = "Advanced Settings",
-                summary = "", // Empty or blank summary
-                preferenceKey = "advanced_stuff",
-                categoryHeader = "Advanced",
-                preferenceFileInformation = PreferenceFileInformation.GeneralPreferences,
-            ),
-        )
+        get() =
+            sequenceOf(
+                SettingsSearchItem(
+                    title = "Search Engine",
+                    summary = "Set your preferred search engine for browsing.",
+                    preferenceKey = "search_engine_main",
+                    categoryHeader = "General",
+                    preferenceFileInformation = PreferenceFileInformation.SearchSettingsPreferences,
+                ),
+                SettingsSearchItem(
+                    title = "Advanced Settings",
+                    summary = "", // Empty or blank summary
+                    preferenceKey = "advanced_stuff",
+                    categoryHeader = "Advanced",
+                    preferenceFileInformation = PreferenceFileInformation.GeneralPreferences,
+                ),
+            )
 }
 
-/**
- * Preview for the Settings Search Result Item.
- */
+/** Preview for the Settings Search Result Item. */
 @PreviewLightDark
 @Composable
 private fun SettingsSearchResultItemFullPreview(
-    @PreviewParameter(SettingsSearchResultItemParameterProvider::class) item: SettingsSearchItem,
+    @PreviewParameter(SettingsSearchResultItemParameterProvider::class) item: SettingsSearchItem
 ) {
     FirefoxTheme {
         Surface {
