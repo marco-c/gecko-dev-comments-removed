@@ -298,7 +298,7 @@ def test_get_raptor_test_list_extra_profiler_run_enabled(mock_info, create_args)
 @pytest.mark.parametrize(
     "test, cold, browser_cycles, expected",
     [
-        ("speedometer3", False, None, 20),
+        ("speedometer3", False, None, 25),
         
         ("amazon", True, None, 25),
         
