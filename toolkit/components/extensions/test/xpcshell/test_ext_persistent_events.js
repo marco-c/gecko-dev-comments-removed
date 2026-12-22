@@ -860,6 +860,9 @@ add_task(
         events.get("start-background-script"),
         "Background script should be started"
       );
+      
+      
+      await extension.awaitBackgroundStarted();
     }
 
     
