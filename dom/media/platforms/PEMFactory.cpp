@@ -25,9 +25,11 @@
 
 #include "FFVPXRuntimeLinker.h"
 #include "GMPEncoderModule.h"
+#include "mozilla/DataMutex.h"
 #include "mozilla/RemoteEncoderModule.h"
 #include "mozilla/StaticMutex.h"
 #include "mozilla/StaticPrefs_media.h"
+#include "mozilla/StaticPtr.h"
 #include "mozilla/gfx/gfxVars.h"
 
 using namespace mozilla::media;
@@ -35,6 +37,9 @@ using namespace mozilla::media;
 namespace mozilla {
 
 LazyLogModule sPEMLog("PlatformEncoderModule");
+
+constinit static StaticDataMutex<StaticRefPtr<PlatformEncoderModule>>
+    sForcedPEM("Forced PEM");
 
 #define LOGE(fmt, ...)                                                    \
   MOZ_LOG_FMT(sPEMLog, mozilla::LogLevel::Error, "[PEMFactory] {}: " fmt, \
@@ -346,7 +351,21 @@ void PEMFactory::InitDefaultPEMs() {
   }
 }
 
+
+void PEMFactory::ForcePEM(PlatformEncoderModule* aPEM) {
+  auto forced = sForcedPEM.Lock();
+  *forced = aPEM;
+}
+
 PEMFactory::PEMFactory() {
+  {
+    auto forced = sForcedPEM.Lock();
+    if (*forced) {
+      mCurrentPEMs.AppendElement(*forced);
+      return;
+    }
+  }
+
   gfx::gfxVars::Initialize();
 
   if (XRE_IsGPUProcess()) {
@@ -491,6 +510,23 @@ RefPtr<PEMSupportsEncoderPromise> PEMFactory::SupportsAsync(
             MOZ_CRASH("AllSettled does not reject");
             return RefPtr<PEMSupportsEncoderPromise>(nullptr);
           });
+}
+
+Maybe<uint32_t> PEMFactory::MaxPixelsPerFrame(CodecType aCodec) const {
+  Maybe<uint32_t> max;
+  for (const auto& m : mCurrentPEMs) {
+    if (m->SupportsCodec(aCodec).isEmpty()) {
+      continue;
+    }
+    Maybe<uint32_t> pemMax = m->MaxPixelsPerFrame(aCodec);
+    if (!pemMax) {
+      return Nothing();
+    }
+    if (!max || *pemMax > *max) {
+      max = pemMax;
+    }
+  }
+  return max;
 }
 
 EncodeSupportSet PEMFactory::SupportsCodec(CodecType aCodec) const {

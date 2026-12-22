@@ -37,6 +37,10 @@ class PEMFactory final {
 
   
   
+  Maybe<uint32_t> MaxPixelsPerFrame(CodecType aCodec) const;
+
+  
+  
   
   
   RefPtr<PEMSupportsEncoderPromise> SupportsAsync(
@@ -46,6 +50,13 @@ class PEMFactory final {
   static media::EncodeSupportSet SupportsCodec(
       CodecType aCodec, const media::MediaCodecsSupported& aSupported,
       RemoteMediaIn aLocation);
+
+  
+  class MOZ_RAII AutoForcePEM {
+   public:
+    explicit AutoForcePEM(PlatformEncoderModule* aPEM) { ForcePEM(aPEM); }
+    ~AutoForcePEM() { ForcePEM(nullptr); }
+  };
 
  private:
   void InitGpuPEMs();
@@ -69,6 +80,8 @@ class PEMFactory final {
   nsTArray<RefPtr<PlatformEncoderModule>> mCurrentPEMs;
 
   static StaticMutex sSupportedMutex;
+
+  static void ForcePEM(PlatformEncoderModule* aPEM);
 };
 
 }  
