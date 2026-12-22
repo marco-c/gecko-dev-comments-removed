@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef jit_shared_CodeGenerator_shared_inl_h
 #define jit_shared_CodeGenerator_shared_inl_h
 
@@ -365,6 +363,34 @@ void CodeGeneratorShared::saveLiveVolatile(LInstruction* ins) {
 
 void CodeGeneratorShared::restoreLiveVolatile(LInstruction* ins) {
   LiveRegisterSet regs = liveVolatileRegs(ins);
+  masm.PopRegsInMask(regs);
+}
+
+LiveRegisterSet CodeGeneratorShared::liveVolatileRegsWithoutTemps(
+    LInstruction* ins) {
+  LiveRegisterSet regs = liveVolatileRegs(ins);
+  for (size_t i = 0; i < ins->numTemps(); i++) {
+    const LAllocation* temp = ins->getTemp(i)->output();
+    if (temp->isGeneralReg()) {
+      regs.takeUnchecked(ToRegister(temp));
+    } else if (temp->isFloatReg()) {
+      regs.takeUnchecked(ToFloatRegister(temp));
+    }
+  }
+  return regs;
+}
+
+void CodeGeneratorShared::saveLiveVolatileWithoutTemps(LInstruction* ins,
+                                                       Register output) {
+  LiveRegisterSet regs = liveVolatileRegsWithoutTemps(ins);
+  regs.takeUnchecked(output);
+  masm.PushRegsInMask(regs);
+}
+
+void CodeGeneratorShared::restoreLiveVolatileWithoutTemps(LInstruction* ins,
+                                                          Register output) {
+  LiveRegisterSet regs = liveVolatileRegsWithoutTemps(ins);
+  regs.takeUnchecked(output);
   masm.PopRegsInMask(regs);
 }
 

@@ -250,6 +250,8 @@ class CodeGeneratorShared : public LElementVisitor {
   OutOfLineCode* oolTruncateDouble(
       FloatRegister src, Register dest, MInstruction* mir,
       wasm::BytecodeOffset callOffset = wasm::BytecodeOffset());
+  OutOfLineCode* oolTruncateDouble(FloatRegister src, Register dest,
+                                   LInstruction* lir);
   void emitTruncateDouble(FloatRegister src, Register dest, MInstruction* mir);
   void emitTruncateFloat32(FloatRegister src, Register dest, MInstruction* mir);
 
@@ -353,6 +355,16 @@ class CodeGeneratorShared : public LElementVisitor {
   inline LiveRegisterSet liveVolatileRegs(LInstruction* ins);
   inline void saveLiveVolatile(LInstruction* ins);
   inline void restoreLiveVolatile(LInstruction* ins);
+
+  
+  
+  inline LiveRegisterSet liveVolatileRegsWithoutTemps(LInstruction* ins);
+
+  
+  
+  inline void saveLiveVolatileWithoutTemps(LInstruction* ins, Register output);
+  inline void restoreLiveVolatileWithoutTemps(LInstruction* ins,
+                                              Register output);
 
  public:
   template <typename T>
