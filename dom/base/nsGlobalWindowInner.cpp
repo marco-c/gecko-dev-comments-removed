@@ -2219,6 +2219,7 @@ enum class EmptyFrameLibrary {
   None,
   CKEditor,
   GWT,
+  CYC,
   ZE,
 };
 
@@ -2253,6 +2254,9 @@ MOZ_CAN_RUN_SCRIPT static bool IsDeferredLoadEmptyFrame(Element& aEmbedder) {
              classes->Contains(nsGkAtoms::polarion_rte_RichTextArea,
                                eCaseMatters)) {
     lib = EmptyFrameLibrary::GWT;
+  } else if (StaticPrefs::dom_about_blank_cyclos_gwt_hack_enabled() &&
+             classes->Contains(nsGkAtoms::richTextField, eCaseMatters)) {
+    lib = EmptyFrameLibrary::CYC;
   } else if (StaticPrefs::dom_about_blank_ze_hack_enabled() &&
              classes->Contains(nsGkAtoms::ze_area, eCaseMatters)) {
     lib = EmptyFrameLibrary::ZE;
@@ -2290,6 +2294,7 @@ MOZ_CAN_RUN_SCRIPT static bool IsDeferredLoadEmptyFrame(Element& aEmbedder) {
       blocklistPref = "dom.about-blank-ckeditor-hack.disabled-domains";
       break;
     case EmptyFrameLibrary::GWT:
+    case EmptyFrameLibrary::CYC:
       blocklistPref = "dom.about-blank-gwt-hack.disabled-domains";
       break;
     case EmptyFrameLibrary::ZE:
@@ -2315,10 +2320,12 @@ MOZ_CAN_RUN_SCRIPT static bool IsDeferredLoadEmptyFrame(Element& aEmbedder) {
   if (!jsapi.Init(global)) {
     return false;
   }
-  if (lib == EmptyFrameLibrary::GWT) {
+  if (lib == EmptyFrameLibrary::GWT || lib == EmptyFrameLibrary::CYC) {
     JS::Rooted<JSObject*> globalObj(jsapi.cx(), global->GetGlobalJSObject());
     JS::Rooted<JS::Value> val(jsapi.cx());
-    if (!JS_GetProperty(jsapi.cx(), globalObj, "__gwt_stylesLoaded", &val)) {
+    const char* property =
+        lib == EmptyFrameLibrary::GWT ? "__gwt_stylesLoaded" : "cyclos_gwt";
+    if (!JS_GetProperty(jsapi.cx(), globalObj, property, &val)) {
       JS_ClearPendingException(jsapi.cx());
       return false;
     }
@@ -2338,6 +2345,7 @@ MOZ_CAN_RUN_SCRIPT static bool IsDeferredLoadEmptyFrame(Element& aEmbedder) {
   }
   switch (lib) {
     case EmptyFrameLibrary::GWT:
+    case EmptyFrameLibrary::CYC:
     case EmptyFrameLibrary::None:
       MOZ_ASSERT_UNREACHABLE();
       return false;
