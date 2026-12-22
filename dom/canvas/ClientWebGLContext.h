@@ -1968,22 +1968,49 @@ class ClientWebGLContext final : public nsICanvasRenderingContextInternal,
   
   
   
+  Maybe<uint32_t> ValidateUniformTarget(
+      GLenum funcElemType, const WebGLUniformLocationJS* const loc) const;
+
   
   
-  void UniformData(GLenum funcElemType, const WebGLUniformLocationJS* const loc,
-                   bool transpose, const mozilla::Range<const uint8_t>& bytes,
-                   JS::AutoCheckCannotGC&& nogc, GLuint elemOffset = 0,
-                   GLuint elemCountOverride = 0) const;
+  
+  
+  void UniformBytes(GLenum funcElemType, uint32_t locId, bool transpose,
+                    const mozilla::Range<const uint8_t>& bytes,
+                    JS::AutoCheckCannotGC&& nogc, GLuint elemOffset,
+                    GLuint elemCountOverride) const;
 
   
   
   
   void UniformData(GLenum funcElemType, const WebGLUniformLocationJS* const loc,
-                   bool transpose, const mozilla::Range<const uint8_t>& bytes,
-                   GLuint elemOffset = 0, GLuint elemCountOverride = 0) const {
+                   bool transpose,
+                   const mozilla::Range<const uint8_t>& bytes) const {
+    const FuncScope funcScope(*this, "uniform setter");
+    const auto locId = ValidateUniformTarget(funcElemType, loc);
+    if (!locId) {
+      return;
+    }
     JS::AutoCheckCannotGC nogc;
-    UniformData(funcElemType, loc, transpose, bytes, std::move(nogc),
-                elemOffset, elemCountOverride);
+    UniformBytes(funcElemType, *locId, transpose, bytes, std::move(nogc), 0, 0);
+  }
+
+  
+  
+  template <typename ListU>
+  void UniformList(GLenum funcElemType, const WebGLUniformLocationJS* const loc,
+                   bool transpose, const ListU& list, GLuint elemOffset,
+                   GLuint elemCountOverride) const {
+    const FuncScope funcScope(*this, "uniform setter");
+    const auto locId = ValidateUniformTarget(funcElemType, loc);
+    if (!locId) {
+      return;
+    }
+    Convert(list, [&](const auto& aData, JS::AutoCheckCannotGC&& nogc) {
+      UniformBytes(funcElemType, *locId, transpose, MakeByteRange(aData),
+                   std::move(nogc), elemOffset, elemCountOverride);
+      return true;
+    });
   }
 
   
@@ -2041,15 +2068,11 @@ class ClientWebGLContext final : public nsICanvasRenderingContextInternal,
 
   
 
-#define _(NT, TypeListU, TYPE)                                             \
-  void Uniform##NT##v(const WebGLUniformLocationJS* const loc,             \
-                      const TypeListU& list, GLuint elemOffset = 0,        \
-                      GLuint elemCountOverride = 0) const {                \
-    Convert(list, [&](const auto& aData, JS::AutoCheckCannotGC&& nogc) {   \
-      UniformData(TYPE, loc, false, MakeByteRange(aData), std::move(nogc), \
-                  elemOffset, elemCountOverride);                          \
-      return true;                                                         \
-    });                                                                    \
+#define _(NT, TypeListU, TYPE)                                          \
+  void Uniform##NT##v(const WebGLUniformLocationJS* const loc,          \
+                      const TypeListU& list, GLuint elemOffset = 0,     \
+                      GLuint elemCountOverride = 0) const {             \
+    UniformList(TYPE, loc, false, list, elemOffset, elemCountOverride); \
   }
 
   _(1f, Float32ListU, LOCAL_GL_FLOAT)
@@ -2073,12 +2096,8 @@ class ClientWebGLContext final : public nsICanvasRenderingContextInternal,
   void UniformMatrix##X##fv(const WebGLUniformLocationJS* loc, bool transpose, \
                             const Float32ListU& list, GLuint elemOffset = 0,   \
                             GLuint elemCountOverride = 0) const {              \
-    Convert(list, [&](const Span<const float>& aData,                          \
-                      JS::AutoCheckCannotGC&& nogc) {                          \
-      UniformData(LOCAL_GL_FLOAT_MAT##X, loc, transpose, MakeByteRange(aData), \
-                  std::move(nogc), elemOffset, elemCountOverride);             \
-      return true;                                                             \
-    });                                                                        \
+    UniformList(LOCAL_GL_FLOAT_MAT##X, loc, transpose, list, elemOffset,       \
+                elemCountOverride);                                            \
   }
 
   _(2)
