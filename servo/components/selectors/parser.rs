@@ -825,6 +825,19 @@ impl From<bool> for ScopeMatchesFeaturelessHost {
 }
 
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RelativeSelectorAnchorMatchesFeaturelessHost {
+    No,
+    Yes,
+}
+
+impl From<bool> for RelativeSelectorAnchorMatchesFeaturelessHost {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+
 
 
 
@@ -1020,6 +1033,7 @@ impl<Impl: SelectorImpl> Selector<Impl> {
         let compound_matches = crate::matching::compound_matches_featureless_host(
             &mut iter,
             scope_matches_featureless_host,
+            RelativeSelectorAnchorMatchesFeaturelessHost::No,
         );
         if iter.next_sequence().is_some() {
             return MatchesFeaturelessHost::Never;

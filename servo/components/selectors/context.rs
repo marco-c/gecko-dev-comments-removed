@@ -5,7 +5,7 @@
 use crate::attr::CaseSensitivity;
 use crate::bloom::BloomFilter;
 use crate::nth_index_cache::{NthIndexCache, NthIndexCacheInner};
-use crate::parser::{Selector, SelectorImpl};
+use crate::parser::{RelativeSelectorAnchorMatchesFeaturelessHost, Selector, SelectorImpl};
 use crate::relative_selector::cache::RelativeSelectorCache;
 use crate::relative_selector::filter::RelativeSelectorFilterMap;
 use crate::tree::{Element, OpaqueElement};
@@ -127,6 +127,13 @@ pub struct SelectorCaches {
     pub relative_selector_filter_map: RelativeSelectorFilterMap,
 }
 
+struct RelativeSelectorMatchingState {
+    
+    anchor: OpaqueElement,
+    
+    anchor_is_featureless: RelativeSelectorAnchorMatchesFeaturelessHost,
+}
+
 
 
 
@@ -174,8 +181,7 @@ where
     
     pub extra_data: Impl::ExtraMatchingData<'a>,
 
-    
-    current_relative_selector_anchor: Option<OpaqueElement>,
+    relative_selector_matching_state: Option<RelativeSelectorMatchingState>,
 
     quirks_mode: QuirksMode,
     needs_selector_flags: NeedsSelectorFlags,
@@ -288,7 +294,7 @@ where
             in_negation: false,
             pseudo_element_matching_fn: None,
             extra_data: Default::default(),
-            current_relative_selector_anchor: None,
+            relative_selector_matching_state: None,
             selector_caches,
             _impl: ::std::marker::PhantomData,
         }
@@ -481,12 +487,16 @@ where
         F: FnOnce(&mut Self) -> R,
     {
         debug_assert!(
-            self.current_relative_selector_anchor.is_none(),
+            self.relative_selector_matching_state.is_none(),
             "Nesting should've been rejected at parse time"
         );
-        self.current_relative_selector_anchor = Some(anchor);
-        let result = self.nest(f);
-        self.current_relative_selector_anchor = None;
+        self.relative_selector_matching_state = Some(RelativeSelectorMatchingState {
+            anchor,
+            anchor_is_featureless: self.featureless().into(),
+        });
+        
+        let result = self.with_featureless(false, |context| context.nest(f));
+        self.relative_selector_matching_state = None;
         result
     }
 
@@ -522,6 +532,20 @@ where
     
     #[inline]
     pub fn relative_selector_anchor(&self) -> Option<OpaqueElement> {
-        self.current_relative_selector_anchor
+        self.relative_selector_matching_state
+            .as_ref()
+            .map(|state| state.anchor)
+    }
+
+    
+    #[inline]
+    pub fn relative_selector_anchor_matches_featureless(
+        &self,
+    ) -> RelativeSelectorAnchorMatchesFeaturelessHost {
+        self.relative_selector_matching_state
+            .as_ref()
+            .map_or(RelativeSelectorAnchorMatchesFeaturelessHost::No, |state| {
+                state.anchor_is_featureless
+            })
     }
 }
