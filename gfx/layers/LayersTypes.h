@@ -103,6 +103,12 @@ class TransactionIdType {};
 typedef BaseTransactionId<TransactionIdType> TransactionId;
 
 
+struct CompositeTimings {
+  TimeStamp mCompositeStart;
+  TimeStamp mCompositeEnd;
+};
+
+
 
 
 
