@@ -5,6 +5,7 @@
 #ifndef nsThreadManager_h_
 #define nsThreadManager_h_
 
+#include "mozilla/Atomics.h"
 #include "mozilla/ShutdownPhase.h"
 #include "mozilla/StaticString.h"
 #include "nsIThreadManager.h"
@@ -125,7 +126,10 @@ class nsThreadManager : public nsIThreadManager {
     eShutdown,
   };
 
-  unsigned mCurThreadIndex;  
+  
+  
+  
+  mozilla::Atomic<unsigned, mozilla::ReleaseAcquire> mCurThreadIndex;
   RefPtr<nsThread> mMainThread;
 
   mutable mozilla::OffTheBooksMutex mMutex;
