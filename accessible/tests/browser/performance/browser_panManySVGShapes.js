@@ -7,7 +7,7 @@
 const perfMetadata = buildPerfMetadata({
   name: "browser_panManySVGShapes.js",
   description:
-    "Audit a11y performance when panning an SVG workspace containing 2000 transformed groups, each with an ARIA labelled path. Modelled on the Blockly workspace in bug 2059322.",
+    "Audit a11y performance when panning an SVG workspace containing 2000 transformed groups nested in chains, each with an ARIA labelled path and a text label. Modelled on the Blockly workspace in bug 2059322.",
 });
 
 const NAMESPACE_URI = "http://www.w3.org/2000/svg";
@@ -42,19 +42,40 @@ addAccessibleTask(
         SHAPE_PATH,
       ],
       (namespaceURI, numShapes, shapesPerRow, columnWidth, rowHeight, path) => {
-        const canvas = content.document.getElementById("canvas");
+        const doc = content.document;
+        const canvas = doc.getElementById("canvas");
+        
+        
+        
+        
+        
+        const cols = [];
         for (let i = 0; i < numShapes; i++) {
-          const group = content.document.createElementNS(namespaceURI, "g");
-          
-          const x = (i % shapesPerRow) * columnWidth;
-          const y = Math.floor(i / shapesPerRow) * rowHeight;
-          group.setAttribute("transform", `translate(${x}, ${y})`);
-          const shape = content.document.createElementNS(namespaceURI, "path");
+          const group = doc.createElementNS(namespaceURI, "g");
+          const col = i % shapesPerRow;
+          if (!cols[col]) {
+            
+            group.setAttribute(
+              "transform",
+              `translate(${col * columnWidth}, 0)`
+            );
+            canvas.append(group);
+          } else {
+            
+            group.setAttribute("transform", `translate(0, ${rowHeight})`);
+            cols[col].append(group);
+          }
+          cols[col] = group;
+          const shape = doc.createElementNS(namespaceURI, "path");
           shape.setAttribute("d", path);
           
           shape.setAttribute("aria-label", `block ${i}`);
           group.append(shape);
-          canvas.append(group);
+          const label = doc.createElementNS(namespaceURI, "text");
+          label.setAttribute("y", "4");
+          label.setAttribute("font-size", "4");
+          label.textContent = i;
+          group.append(label);
         }
         content.document
           .getElementById("workspace")
