@@ -868,11 +868,6 @@ pref("browser.urlbar.suggest.yelp", true);
 
 
 
-
-pref("browser.urlbar.fakespot.featureGate", false);
-
-
-
 pref("browser.urlbar.addons.minKeywordLength", 0);
 
 

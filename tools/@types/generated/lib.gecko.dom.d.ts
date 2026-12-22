@@ -6426,13 +6426,6 @@ interface SizeToContentConstraints {
     prefWidth?: number;
 }
 
-interface SnapEventInit extends EventInit {
-    
-    snapTargetBlock?: Node | null;
-    
-    snapTargetInline?: Node | null;
-}
-
 interface SocketOptions {
     
     binaryType?: TCPSocketBinaryType;
@@ -14816,7 +14809,6 @@ interface Document extends Node, ARIANotifyMixin, DocumentOrShadowRoot, FontFace
     createEvent(eventInterface: "ScrollAreaEvent"): ScrollAreaEvent;
     createEvent(eventInterface: "SecurityPolicyViolationEvent"): SecurityPolicyViolationEvent;
     createEvent(eventInterface: "SimpleGestureEvent"): SimpleGestureEvent;
-    createEvent(eventInterface: "SnapEvent"): SnapEvent;
     createEvent(eventInterface: "SpeechRecognitionErrorEvent"): SpeechRecognitionErrorEvent;
     createEvent(eventInterface: "SpeechRecognitionEvent"): SpeechRecognitionEvent;
     createEvent(eventInterface: "SpeechSynthesisErrorEvent"): SpeechSynthesisErrorEvent;
@@ -18351,8 +18343,6 @@ interface GlobalEventHandlersEventMap {
     "resize": Event;
     "scroll": Event;
     "scrollend": Event;
-    "scrollsnapchange": Event;
-    "scrollsnapchanging": Event;
     "securitypolicyviolation": Event;
     "seeked": Event;
     "seeking": Event;
@@ -18537,10 +18527,6 @@ interface GlobalEventHandlers {
     onscroll: ((this: GlobalEventHandlers, ev: Event) => any) | null;
     
     onscrollend: ((this: GlobalEventHandlers, ev: Event) => any) | null;
-    
-    onscrollsnapchange: ((this: GlobalEventHandlers, ev: Event) => any) | null;
-    
-    onscrollsnapchanging: ((this: GlobalEventHandlers, ev: Event) => any) | null;
     
     onsecuritypolicyviolation: ((this: GlobalEventHandlers, ev: Event) => any) | null;
     
@@ -33221,21 +33207,6 @@ declare var SimpleGestureEvent: {
     isInstance: IsInstance<SimpleGestureEvent>;
 };
 
-
-interface SnapEvent extends Event {
-    
-    readonly snapTargetBlock: Node | null;
-    
-    readonly snapTargetInline: Node | null;
-}
-
-declare var SnapEvent: {
-    prototype: SnapEvent;
-    new(type: string, eventInitDict?: SnapEventInit): SnapEvent;
-    
-    isInstance: IsInstance<SnapEvent>;
-};
-
 interface SourceBufferEventMap {
     "abort": Event;
     "error": Event;
@@ -44686,10 +44657,6 @@ declare var onresize: ((this: Window, ev: Event) => any) | null;
 declare var onscroll: ((this: Window, ev: Event) => any) | null;
 
 declare var onscrollend: ((this: Window, ev: Event) => any) | null;
-
-declare var onscrollsnapchange: ((this: Window, ev: Event) => any) | null;
-
-declare var onscrollsnapchanging: ((this: Window, ev: Event) => any) | null;
 
 declare var onsecuritypolicyviolation: ((this: Window, ev: Event) => any) | null;
 

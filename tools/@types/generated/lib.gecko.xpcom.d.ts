@@ -3809,6 +3809,8 @@ interface nsIDOMWindowUtils extends nsISupports, Enums<typeof nsIDOMWindowUtils_
   
   sendNativeTouchpadDoubleTap(aScreenX: i32, aScreenY: i32, aModifierFlags: i32): void;
   
+  sendNativeTouchpadPressureStage(aScreenX: i32, aScreenY: i32, aStage: i32, aCallback?: nsISynthesizedEventCallback): void;
+  
   sendNativeTouchpadPan(aEventPhase: u32, aScreenX: i32, aScreenY: i32, aDeltaX: double, aDeltaY: double, aModifierFlags: i32, aCallback?: nsISynthesizedEventCallback): void;
   
   readonly parsedStyleSheets: u32;
