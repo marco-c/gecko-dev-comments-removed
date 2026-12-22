@@ -1486,36 +1486,38 @@ TEST_F(MediaDataEncoderTest, VP8Inits) {
 
 TEST_F(MediaDataEncoderTest, VP8Encodes) {
   RUN_IF_SUPPORTED(CodecType::VP8, [this]() {
-    
-    RefPtr<MediaDataEncoder> e = CreateVP8Encoder();
-    EXPECT_TRUE(EnsureInit(e));
-    MediaDataEncoder::EncodedData output =
-        GET_OR_RETURN_ON_ERROR(Encode(e, 1UL, mData));
-    EXPECT_EQ(output.Length(), 1UL);
-    VPXDecoder::VPXStreamInfo info;
-    EXPECT_TRUE(
-        VPXDecoder::GetStreamInfo(*output[0], info, VPXDecoder::Codec::VP8));
-    EXPECT_EQ(info.mKeyFrame, output[0]->mKeyframe);
-    if (info.mKeyFrame) {
-      EXPECT_EQ(info.mImage, kImageSize);
-    }
-    WaitForShutdown(e);
-
-    
-    e = CreateVP8Encoder();
-    EXPECT_TRUE(EnsureInit(e));
-    output = GET_OR_RETURN_ON_ERROR(Encode(e, NUM_FRAMES, mData));
-    EXPECT_EQ(output.Length(), NUM_FRAMES);
-    for (auto frame : output) {
+    for (Usage usage : {Usage::Record, Usage::Realtime}) {
+      
+      RefPtr<MediaDataEncoder> e = CreateVP8Encoder(usage);
+      EXPECT_TRUE(EnsureInit(e));
+      MediaDataEncoder::EncodedData output =
+          GET_OR_RETURN_ON_ERROR(Encode(e, 1UL, mData));
+      EXPECT_EQ(output.Length(), 1UL);
       VPXDecoder::VPXStreamInfo info;
       EXPECT_TRUE(
-          VPXDecoder::GetStreamInfo(*frame, info, VPXDecoder::Codec::VP8));
-      EXPECT_EQ(info.mKeyFrame, frame->mKeyframe);
+          VPXDecoder::GetStreamInfo(*output[0], info, VPXDecoder::Codec::VP8));
+      EXPECT_EQ(info.mKeyFrame, output[0]->mKeyframe);
       if (info.mKeyFrame) {
         EXPECT_EQ(info.mImage, kImageSize);
       }
+      WaitForShutdown(e);
+
+      
+      e = CreateVP8Encoder(usage);
+      EXPECT_TRUE(EnsureInit(e));
+      output = GET_OR_RETURN_ON_ERROR(Encode(e, NUM_FRAMES, mData));
+      EXPECT_EQ(output.Length(), NUM_FRAMES);
+      for (auto frame : output) {
+        VPXDecoder::VPXStreamInfo info;
+        EXPECT_TRUE(
+            VPXDecoder::GetStreamInfo(*frame, info, VPXDecoder::Codec::VP8));
+        EXPECT_EQ(info.mKeyFrame, frame->mKeyframe);
+        if (info.mKeyFrame) {
+          EXPECT_EQ(info.mImage, kImageSize);
+        }
+      }
+      WaitForShutdown(e);
     }
-    WaitForShutdown(e);
   });
 }
 
@@ -1998,6 +2000,41 @@ TEST_F(MediaDataEncoderTest, SmallDownsampledInput) {
 
   EXPECT_GT(output.Length(), 0u)
       << "small downsampled input was dropped instead of consumed";
+
+  WaitForShutdown(e);
+}
+
+TEST_F(MediaDataEncoderTest, DownsampledInputConsumesFrameAfterFullOutput) {
+  ScopedPrefSetter encoderEnabled("media.ffmpeg.encoder.enabled", true);
+
+  
+  
+  constexpr uint32_t kInputRate = 88200;
+  
+  
+  
+  
+  constexpr size_t kSpeexBlockFrames = 160;
+  constexpr size_t kInputFrames = kSpeexBlockFrames + 1;
+  constexpr uint32_t kChannels = 2;
+  RefPtr<MediaDataEncoder> e =
+      CreateAudioEncoder(CodecType::Opus, kChannels, kInputRate,
+                         128000 , BitrateMode::Constant);
+  if (!e) {
+    return;
+  }
+  EXPECT_TRUE(EnsureInit(e));
+
+  AlignedAudioBuffer data(kInputFrames * kChannels);
+  ASSERT_TRUE(!!data);
+  nsTArray<RefPtr<MediaData>> batch;
+  batch.AppendElement(
+      MakeRefPtr<AudioData>(0, media::TimeUnit::Zero(kInputRate),
+                            std::move(data), kChannels, kInputRate));
+
+  
+  EXPECT_TRUE(WaitFor(e->Encode(std::move(batch))).isOk());
+  EXPECT_TRUE(WaitFor(e->Drain()).isOk());
 
   WaitForShutdown(e);
 }
