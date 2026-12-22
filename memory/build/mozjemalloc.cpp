@@ -188,24 +188,6 @@ constinit static RefPtr<MallocProfilerCallbacks> sCallbacks;
 #endif
 
 
-#if defined(_MSC_VER) && !defined(__clang__)
-
-
-
-
-
-
-
-static bool malloc_initialized;
-#else
-
-
-
-
-static Atomic<bool, MemoryOrdering::Relaxed> malloc_initialized;
-#endif
-
-
 constinit StaticMutex gInitLock MOZ_UNANNOTATED;
 
 
@@ -703,16 +685,86 @@ FORK_HOOK void _malloc_postfork(void);
 
 
 
+namespace Debug {
 
-
-
-
-static inline bool malloc_init() {
-  if (!malloc_initialized) {
-    return malloc_init_hard();
-  }
-  return true;
+MOZ_NEVER_INLINE jemalloc_ptr_info_t* jemalloc_ptr_info(const void* aPtr) {
+  static jemalloc_ptr_info_t info;
+  MozJemalloc::jemalloc_ptr_info(aPtr, &info);
+  return &info;
 }
+}  
+
+
+
+class MallocInitialized {
+ private:
+  
+  enum State {
+    NOT_INITIALIZED = 0,
+    INITIALIZED,
+  };
+
+  std::atomic<State> mState;
+
+ public:
+  
+  
+  inline bool Init() {
+    
+    
+    if (MOZ_UNLIKELY(mState.load(std::memory_order_relaxed) ==
+                     NOT_INITIALIZED)) {
+      
+      
+      return InitSlow();
+    }
+    return true;
+  }
+
+  
+  MOZ_NEVER_INLINE bool InitSlow() {
+    AutoLock<StaticMutex> lock(gInitLock);
+
+    if (mState.load(std::memory_order_relaxed) != NOT_INITIALIZED) {
+      
+      
+      return true;
+    }
+
+    bool res = malloc_init_hard();
+    if (res) {
+      mState.store(INITIALIZED, std::memory_order_relaxed);
+
+      
+      
+
+      
+      Debug::jemalloc_ptr_info(nullptr);
+
+#if !defined(XP_WIN) && !defined(XP_DARWIN)
+      
+      pthread_atfork(_malloc_prefork, _malloc_postfork_parent,
+                     _malloc_postfork_child);
+#endif
+
+#ifdef MOZ_PHC
+      
+      phc_init();
+#endif
+
+      
+      gArenas.InitCrypt();
+    }
+
+    return res;
+  }
+
+  explicit inline operator bool() const {
+    return mState.load(std::memory_order_relaxed);
+  }
+};
+
+constinit static MallocInitialized sMallocInitialized;
 
 #ifdef ANDROID
 
@@ -765,7 +817,7 @@ static inline arena_t* thread_local_arena(bool enabled) {
 }
 
 inline void MozJemalloc::jemalloc_thread_local_arena(bool aEnabled) {
-  if (malloc_init()) {
+  if (sMallocInitialized.Init()) {
     thread_local_arena(aEnabled);
   }
 }
@@ -2587,7 +2639,7 @@ class AllocInfo {
   template <bool Validate = false>
   static inline AllocInfo Get(const void* aPtr) {
     
-    if (Validate && !malloc_initialized) {
+    if (Validate && !sMallocInitialized) {
       return AllocInfo();
     }
 
@@ -2692,7 +2744,7 @@ inline void MozJemalloc::jemalloc_ptr_info(const void* aPtr,
   
   
   
-  if (!chunk || !malloc_initialized) {
+  if (!chunk || !sMallocInitialized) {
     *aInfo = {TagUnknown, nullptr, 0, 0};
     return;
   }
@@ -2805,15 +2857,6 @@ inline void MozJemalloc::jemalloc_ptr_info(const void* aPtr,
 
   *aInfo = {tag, addr, size, chunk->mArena->mId};
 }
-
-namespace Debug {
-
-MOZ_NEVER_INLINE jemalloc_ptr_info_t* jemalloc_ptr_info(const void* aPtr) {
-  static jemalloc_ptr_info_t info;
-  MozJemalloc::jemalloc_ptr_info(aPtr, &info);
-  return &info;
-}
-}  
 
 void arena_t::DallocSmall(arena_chunk_t* aChunk, void* aPtr,
                           arena_chunk_map_t* aMapElm) {
@@ -3511,17 +3554,9 @@ static void huge_dalloc(void* aPtr, arena_t* aArena) {
 }
 
 
-static bool malloc_init_hard() {
+static bool malloc_init_hard() MOZ_REQUIRES(gInitLock) {
   unsigned i;
   const char* opts;
-
-  AutoLock<StaticMutex> lock(gInitLock);
-
-  if (malloc_initialized) {
-    
-    
-    return true;
-  }
 
   if (!thread_arena.init()) {
     return true;
@@ -3677,25 +3712,6 @@ static bool malloc_init_hard() {
     return false;
   }
 
-  malloc_initialized = true;
-
-  
-  Debug::jemalloc_ptr_info(nullptr);
-
-#if !defined(XP_WIN) && !defined(XP_DARWIN)
-  
-  pthread_atfork(_malloc_prefork, _malloc_postfork_parent,
-                 _malloc_postfork_child);
-#endif
-
-#ifdef MOZ_PHC
-  
-  phc_init();
-#endif
-
-  
-  gArenas.InitCrypt();
-
   return true;
 }
 
@@ -3729,7 +3745,7 @@ struct BaseAllocator {
 #include "malloc_decls.h"
 
 inline void* BaseAllocator::malloc(size_t aSize) {
-  if (!malloc_init()) {
+  if (MOZ_UNLIKELY(!sMallocInitialized.Init())) {
     errno = ENOMEM;
     return nullptr;
   }
@@ -3761,7 +3777,7 @@ inline void* BaseAllocator::malloc(size_t aSize) {
 inline void* BaseAllocator::memalign(size_t aAlignment, size_t aSize) {
   MOZ_ASSERT(std::has_single_bit(aAlignment));
 
-  if (!malloc_init()) {
+  if (MOZ_UNLIKELY(!sMallocInitialized.Init())) {
     return nullptr;
   }
 
@@ -3787,7 +3803,7 @@ inline void* BaseAllocator::memalign(size_t aAlignment, size_t aSize) {
 inline void* BaseAllocator::calloc(size_t aNum, size_t aSize) {
   void* ret;
 
-  if (malloc_init()) {
+  if (MOZ_LIKELY(sMallocInitialized.Init())) {
     CheckedInt<size_t> checkedSize = CheckedInt<size_t>(aNum) * aSize;
     if (checkedSize.isValid()) {
       size_t allocSize = checkedSize.value();
@@ -3903,7 +3919,7 @@ inline void* BaseAllocator::realloc(void* aPtr, size_t aSize) {
   }
 
   if (aPtr) {
-    MOZ_RELEASE_ASSERT(malloc_initialized);
+    MOZ_RELEASE_ASSERT(sMallocInitialized);
 
     void* ret;
 #ifdef MOZ_PHC
@@ -3941,7 +3957,7 @@ inline void* BaseAllocator::realloc(void* aPtr, size_t aSize) {
 
 inline void BaseAllocator::free(void* aPtr) {
   
-  MOZ_RELEASE_ASSERT(malloc_initialized || !aPtr);
+  MOZ_RELEASE_ASSERT(sMallocInitialized || !aPtr);
 
 #ifdef MOZ_PHC
   if (MOZ_UNLIKELY(phc::FastIsPHCPtr(aPtr))) {
@@ -4009,7 +4025,7 @@ inline void MozJemalloc::jemalloc_stats_internal(
   if (!aStats) {
     return;
   }
-  if (!malloc_init()) {
+  if (MOZ_UNLIKELY(!sMallocInitialized.Init())) {
     memset(aStats, 0, sizeof(*aStats));
     return;
   }
@@ -4175,7 +4191,7 @@ inline void MozJemalloc::jemalloc_stats_lite(jemalloc_stats_lite_t* aStats) {
   if (!aStats) {
     return;
   }
-  if (!malloc_init()) {
+  if (MOZ_UNLIKELY(!sMallocInitialized.Init())) {
     memset(aStats, 0, sizeof(*aStats));
     return;
   }
@@ -4213,7 +4229,7 @@ inline size_t MozJemalloc::jemalloc_stats_num_bins() {
 }
 
 inline void MozJemalloc::jemalloc_set_main_thread() {
-  MOZ_ASSERT(malloc_initialized);
+  MOZ_ASSERT(sMallocInitialized);
   gArenas.SetMainThread();
 }
 
@@ -4269,7 +4285,7 @@ void arena_t::HardPurge() {
 }
 
 inline void MozJemalloc::jemalloc_purge_freed_pages() {
-  if (malloc_initialized) {
+  if (sMallocInitialized) {
     ArenaCollection::ArenaRefVector arenas;
 
     {
@@ -4293,19 +4309,19 @@ inline void MozJemalloc::jemalloc_purge_freed_pages() {
 #endif  
 
 inline void MozJemalloc::jemalloc_free_dirty_pages(void) {
-  if (malloc_initialized) {
+  if (sMallocInitialized) {
     gArenas.MayPurgeAll(PurgeUnconditional, __func__);
   }
 }
 
 inline void MozJemalloc::jemalloc_free_excess_dirty_pages(void) {
-  if (malloc_initialized) {
+  if (sMallocInitialized) {
     gArenas.MayPurgeAll(PurgeIfThreshold, __func__);
   }
 }
 
 inline arena_t* ArenaCollection::GetArenaInternal(arena_id_t aArenaId) {
-  if (!malloc_initialized) {
+  if (!sMallocInitialized) {
     return nullptr;
   }
 
@@ -4365,7 +4381,7 @@ arena_t* ArenaCollection::GetAnyArena(arena_id_t aArenaId) {
 
 inline arena_id_t MozJemalloc::moz_create_arena_with_params(
     arena_params_t* aParams) {
-  if (malloc_init()) {
+  if (sMallocInitialized.Init()) {
     RefPtr<arena_t> arena =
         gArenas.CreateArena(ArenaCollection::ArenaType::PRIVATE, aParams);
     if (arena) {
@@ -4382,7 +4398,7 @@ inline void MozJemalloc::moz_dispose_arena(arena_id_t aArenaId) {
 }
 
 inline void MozJemalloc::moz_set_max_dirty_page_modifier(int32_t aModifier) {
-  if (malloc_init()) {
+  if (sMallocInitialized.Init()) {
     gArenas.SetDefaultMaxDirtyPageModifier(aModifier);
   }
 }
