@@ -16,7 +16,7 @@ use minidump_unwind::{
 use std::borrow::Cow;
 use std::fmt::Debug;
 use std::fs::File;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -74,8 +74,10 @@ impl<'a> MinidumpAnalyzer<'a> {
 
         self.analyze_json(&mut extra_json)?;
 
-        std::fs::write(extra_file, extra_json.to_string())
+        let mut file = File::create(extra_file).context("while writing modified extra file")?;
+        file.write_all(extra_json.to_string().as_bytes())
             .context("while writing modified extra file")?;
+        let _ = file.sync_all();
 
         Ok(())
     }
@@ -92,7 +94,7 @@ impl<'a> MinidumpAnalyzer<'a> {
         let used_modules = get_used_modules(&call_stacks, proc.main_module());
 
         
-        extra_json["StackTraces"] = json!({
+        let mut stack_traces = json!({
             "error": call_stack_error(&call_stacks),
             "crash_type": crash_type,
             "crash_address": format!("{crash_address:#x}"),
@@ -133,7 +135,8 @@ impl<'a> MinidumpAnalyzer<'a> {
 
         
         
-        remove_nulls(&mut extra_json["StackTraces"]);
+        remove_nulls(&mut stack_traces);
+        extra_json["StackTraces"] = serde_json::to_string(&stack_traces).unwrap().into();
 
         let module_signature_info = proc.module_signature_info();
         if !module_signature_info.is_null() {
