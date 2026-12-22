@@ -69,7 +69,6 @@ class ContentClassifierRequest {
   
   bool mPassiveContent = false;
   bool mAddonMayLoad = false;
-  bool mIsDocument = false;
 
  public:
   bool Valid() const { return mValid; }
@@ -79,7 +78,6 @@ class ContentClassifierRequest {
   bool IsNonRecommendedAddon() const { return mIsNonRecommendedAddon; }
   bool IsPassiveContent() const { return mPassiveContent; }
   bool AddonMayLoad() const { return mAddonMayLoad; }
-  bool IsDocument() const { return mIsDocument; }
 
   explicit ContentClassifierRequest(nsIChannel* aChannel);
 
