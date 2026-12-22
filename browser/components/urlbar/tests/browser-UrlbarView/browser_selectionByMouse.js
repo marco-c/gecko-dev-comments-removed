@@ -93,11 +93,6 @@ add_task(async function basic() {
         AccessibilityUtils.setEnv({
           mustHaveAccessibleRule: false,
         });
-      } else {
-        
-        
-        
-        AccessibilityUtils.setEnv({ labelRule: false });
       }
       EventUtils.synthesizeMouseAtCenter(upElement, { type: "mouseup" });
       AccessibilityUtils.resetEnv();
