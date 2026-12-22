@@ -26,7 +26,6 @@
 
 
 
-
 "use strict";
 
 var { AppConstants } = ChromeUtils.importESModule(
@@ -527,6 +526,32 @@ const gXULDOMParser = new DOMParser();
 var gCategoryModules = new Map();
 var gCategoryInits = new Map();
 
+
+
+
+function initSettingGroup(id) {
+  
+  let groups = document.querySelectorAll(`setting-group[groupid=${id}]`);
+  let config;
+  try {
+    config = SettingGroupManager.get(id);
+  } catch (e) {
+    
+    
+    config = null;
+  }
+  for (let group of groups) {
+    if (group && config) {
+      if (config.inProgress && !srdSectionEnabled(id)) {
+        group.remove();
+      }
+      group.config = config;
+      group.getSetting = Preferences.getSetting.bind(Preferences);
+      group.srdEnabled = srdSectionPrefs.all;
+    }
+  }
+}
+
 function register_module(categoryName, categoryObject) {
   gCategoryModules.set(categoryName, categoryObject);
   gCategoryInits.set(categoryName, {
@@ -546,6 +571,10 @@ function register_module(categoryName, categoryObject) {
     },
   });
 }
+
+
+
+ExtensionSettingsStore.initialize();
 
 document.addEventListener("DOMContentLoaded", init_all, { once: true });
 
