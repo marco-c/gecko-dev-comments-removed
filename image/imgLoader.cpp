@@ -2611,9 +2611,15 @@ nsresult imgLoader::LoadImage(
     
     
     
-    request->SetLoadId(aLoadingDocument);
-    request->SetInnerWindowID(
-        aLoadingDocument ? aLoadingDocument->InnerWindowID() : 0);
+    
+    
+    
+    
+    if (!request->CanReuseWithoutValidation(aLoadingDocument)) {
+      request->SetLoadId(aLoadingDocument);
+      request->SetInnerWindowID(
+          aLoadingDocument ? aLoadingDocument->InnerWindowID() : 0);
+    }
 
     LOG_MSG(gImgLog, "imgLoader::LoadImage", "creating proxy request.");
     rv = CreateNewProxyForRequest(request, aURI, aLoadGroup, aLoadingDocument,
