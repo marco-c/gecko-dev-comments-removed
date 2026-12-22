@@ -84,6 +84,7 @@ included_inclnames_to_ignore = set([
     "mozilla/glean/JsSrcMetrics.h",  
     "mozilla/glean/bindings/MetricStandaloneTypes.h",
     "jscustomallocator.h",  
+    "linux/handler/exception_handler.h",  
     "js-config.h",  
     "fdlibm.h",  
     "FuzzerDefs.h",  

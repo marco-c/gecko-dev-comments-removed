@@ -423,12 +423,11 @@ def resolve_path(dirs, *components):
 if use_minidump:
     env.setdefault("MINIDUMP_SAVE_PATH", env["MOZ_UPLOAD_DIR"])
 
-    injector_basename = {
-        "Linux": "libbreakpadinjector.so",
-        "Darwin": "breakpadinjector.dylib",
-    }.get(platform.system())
+    
+    
+    env["JS_MINIDUMP_DIR"] = os.getenv("TMPDIR", "/tmp")
+    CONFIGURE_ARGS += " --enable-js-minidumps"
 
-    injector_lib = resolve_path((DIR.fetches,), "injector", injector_basename)
     stackwalk = resolve_path((DIR.fetches,), "minidump-stackwalk", "minidump-stackwalk")
     if stackwalk is not None:
         env.setdefault("MINIDUMP_STACKWALK", stackwalk)
@@ -436,12 +435,9 @@ if use_minidump:
     if dump_syms is not None:
         env.setdefault("DUMP_SYMS", dump_syms)
 
-    if injector_lib is None:
-        use_minidump = False
-
     info(f"use_minidump is {use_minidump}")
     info("  MINIDUMP_SAVE_PATH={}".format(env["MINIDUMP_SAVE_PATH"]))
-    info(f"  injector lib is {injector_lib}")
+    info("  JS_MINIDUMP_DIR={}".format(env["JS_MINIDUMP_DIR"]))
     info("  MINIDUMP_STACKWALK={}".format(env.get("MINIDUMP_STACKWALK")))
 
 
@@ -490,10 +486,7 @@ def run_test_command(command, **kwargs):
 
 
 def run_jsapitests(args):
-    test_env = env.copy()
-    if use_minidump and platform.system() == "Linux":
-        test_env["LD_PRELOAD"] = injector_lib
-    st = run_mach_command(["jsapi-tests"], env=test_env)
+    st = run_mach_command(["jsapi-tests"], env=env)
     if st < 0:
         info = " ".join(["jsapi-tests"] + args)
         print(f"PROCESS-CRASH | {info} | application crashed")
@@ -557,15 +550,6 @@ print(
     f"{jittest_workers}/{worker_max} for jittest"
 )
 
-if use_minidump:
-    
-    
-    
-    
-    
-    for suite in ("jstests", "jit-test"):
-        extra_args[suite].append(f"--args=--dll {injector_lib}")
-
 
 for suite in ("jstests", "jit-test"):
     extra_args[suite].append("--show-slow")
@@ -583,8 +567,6 @@ if use_minidump and not args.nobuild:
             os.path.join(DIR.scripts, "check-minidump.py"),
             os.path.join(OBJDIR, "dist", "bin", "js"),
             os.path.join(OBJDIR, "dist", "crashreporter-symbols"),
-            "--dll",
-            injector_lib,
         ]),
     ))
 

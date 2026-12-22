@@ -995,7 +995,14 @@ namespace js {
 
 
 
+
 extern JS_PUBLIC_API void NoteIntentionalCrash();
+
+
+
+
+
+extern JS_PUBLIC_API bool WasIntentionalCrashNoted();
 
 } 
 
