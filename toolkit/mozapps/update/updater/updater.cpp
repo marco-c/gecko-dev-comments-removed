@@ -510,6 +510,10 @@ static void output_finish() {
 
 
 static NS_tchar* get_full_path(const NS_tchar* relpath) {
+  if (!relpath) {
+    return nullptr;
+  }
+
   NS_tchar* destpath = sStagedUpdate ? gWorkingDirPath : gInstallDirPath;
   size_t lendestpath = NS_tstrlen(destpath);
   size_t lenrelpath = NS_tstrlen(relpath);
@@ -597,6 +601,11 @@ static NS_tchar* get_valid_path(NS_tchar** line, bool isdir = false) {
     
     
     path[NS_tstrlen(path) - 1] = NS_T('\0');
+  }
+
+  if (NS_tstrlen(path) >= MAXPATHLEN) {
+    LOG(("get_valid_path: path is too long"));
+    return nullptr;
   }
 
   
