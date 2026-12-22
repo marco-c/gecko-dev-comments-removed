@@ -11,7 +11,18 @@ loadRelativeToScript('callgraph.js');
 loadRelativeToScript('CFG.js');
 loadRelativeToScript('dumpCFG.js');
 
-var sourceRoot = (os.getenv('SOURCE') || '') + '/';
+
+
+
+
+
+
+
+var config = JSON.parse(os.file.readFile("config.json"))
+var sourceRoot = config["source"]
+if (!sourceRoot.endsWith("/")) {
+    sourceRoot += "/";
+}
 
 try {
     var options = parse_options([
@@ -544,8 +555,13 @@ function variableLiveAcrossGC(ffg, funcAttrs, decl, liveToEnd=false)
             
 
             
-            if (edgeEndsValueLiveRange(ffg, edge, decl, body))
+            
+            
+            if (edgeEndsValueLiveRange(ffg, edge, decl, body) &&
+                !edgeMovesVariableOut(ffg, edge, decl, body))
+            {
                 continue;
+            }
 
             var usePoint = edgeUsesVariable(ffg, edge, decl, body, liveToEnd);
             if (usePoint) {
@@ -590,7 +606,8 @@ function unsafeVariableAddressTaken(ffg, funcAttrs, variable)
 
 function loadPrintedLines(ffg)
 {
-    assert(!os.system("xdbfind src_body.xdb '" + ffg.name + "' > " + options.tmpfile));
+    const xdbfind = ("sixgill_bin" in config) ? config.sixgill_bin + "/xdbfind" : "xdbfind";
+    assert(!os.system(xdbfind + " src_body.xdb '" + ffg.name + "' > " + options.tmpfile));
     var lines = snarf(options.tmpfile).split('\n');
 
     ffg.forEachBody(body => { body.lines = []; });
@@ -879,14 +896,15 @@ function processBodies(ffg)
             ]
         } = ffg.mainBody();
 
-        const loc = (startfile == endfile) ? `${startfile}:${startline}-${endline}`
-              : `${startfile}:${startline}`;
+        const range = [[startfile, startline], [endfile, endline]];
+        const loc = `${startfile}:${startline}`;
 
         const record = {
             record: "missing",
             functionName: ffg.name,
             mangled: mangledSymbol,
             readable,
+            range,
             loc,
         }
         print(",");
