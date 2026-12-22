@@ -30,7 +30,12 @@ class CachedWrPath final {
   NS_INLINE_DECL_REFCOUNTING(CachedWrPath)
 
   
-  bool Matches(const gfx::Matrix& aTransform) const;
+  bool Matches(const gfx::Matrix& aTransform,
+               const gfx::Size& aAntialiasOutset) const;
+
+  
+  
+  bool MatchesTransform(const gfx::Matrix& aTransform) const;
 
   
   
@@ -66,8 +71,10 @@ class CachedWrPath final {
 
   
   
+  
   CachedWrPath(wr::WrPath* aPath, const wr::LayoutRect& aBounds,
-               const gfx::Matrix& aTransform);
+               const gfx::Matrix& aTransform,
+               const gfx::Size& aAntialiasOutset);
   ~CachedWrPath();
 
   
@@ -81,6 +88,9 @@ class CachedWrPath final {
   
   wr::LayoutRect mClipRect;
   gfx::Matrix mTransform;
+  
+  
+  gfx::Size mAntialiasOutset;
 };
 
 }  

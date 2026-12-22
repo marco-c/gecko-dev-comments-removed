@@ -5966,9 +5966,10 @@ class nsDisplayMasksAndClipPaths final : public nsDisplayEffectsBase {
   
   
   
+  
   static Maybe<wr::WrClipChainId> CreateSimpleClipRegion(
       nsIFrame* aFrame, const nsPoint& aToReferenceFrame,
-      wr::DisplayListBuilder& aBuilder);
+      const gfx::Matrix& aToDevice, wr::DisplayListBuilder& aBuilder);
   
   static void FillPolygonData(nsIFrame* aFrame,
                               nsTArray<wr::LayoutPoint>& aPoints,

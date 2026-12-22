@@ -57,17 +57,28 @@ class WrPathRecorder final : public gfx::PathBuilder {
   
   
   
-  wr::LayoutRect ClipRect() const { return InflatedClipRect(Bounds(), 0.0f); }
+  
+  wr::LayoutRect ClipRect(const gfx::Size& aAntialiasOutset) const {
+    return InflatedClipRect(Bounds(), 0.0f, aAntialiasOutset);
+  }
 
   
   
   static wr::LayoutRect InflatedClipRect(const wr::LayoutRect& aBounds,
-                                         float aOutset);
+                                         float aOutset,
+                                         const gfx::Size& aAntialiasOutset);
 
   
   
+  
+  
+  static gfx::Size AntialiasOutset(const gfx::Matrix& aToDevice);
+
+  
+  
+  
   already_AddRefed<CachedWrPath> TakeCachedPath(
-      const gfx::Matrix& aTransform = gfx::Matrix());
+      const gfx::Matrix& aTransform, const gfx::Size& aAntialiasOutset);
 
  private:
   wr::LayoutRect Bounds() const {

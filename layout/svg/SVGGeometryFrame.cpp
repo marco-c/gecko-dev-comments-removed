@@ -966,14 +966,17 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
   
   const Matrix pathToDevice = Matrix::Scaling(cssToDev.scale, cssToDev.scale)
                                   .PostTranslate(offset.x, offset.y);
+  
+  
+  const gfx::Size antialiasOutset = WrPathRecorder::AntialiasOutset(transform);
   RefPtr<CachedWrPath> path;
   if (usePath) {
     path = element->GetCachedWrPath();
-    if (!path || !path->Matches(pathToDevice)) {
+    if (!path || !path->Matches(pathToDevice, antialiasOutset)) {
       RefPtr<WrPathRecorder> recorder = MakeRefPtr<WrPathRecorder>();
       RefPtr<Path> unused = element->BuildPath(recorder);
       unused = recorder->Finish();
-      path = recorder->TakeCachedPath(pathToDevice);
+      path = recorder->TakeCachedPath(pathToDevice, antialiasOutset);
       element->SetCachedWrPath(path);
     }
   }
