@@ -92,14 +92,14 @@ pub struct DistributionData {
     
     
     
-    pub values: HashMap<i64, i64>,
+    pub values: HashMap<u64, u64>,
 
     
-    pub sum: i64,
+    pub sum: u64,
 
     
     #[serde(skip)]
-    pub count: i64,
+    pub count: u64,
 }
 
 
@@ -117,7 +117,7 @@ pub enum Metric {
     
     Boolean(bool),
     
-    Counter(i32),
+    Counter(u32),
     
     
     CustomDistributionExponential(Histogram<PrecomputedExponential>),
@@ -129,7 +129,7 @@ pub enum Metric {
     
     Experiment(recorded_experiment::RecordedExperiment),
     
-    Quantity(i64),
+    Quantity(u64),
     
     String(String),
     
@@ -147,7 +147,7 @@ pub enum Metric {
     
     Jwe(String),
     
-    Rate(i32, i32),
+    Rate(u32, u32),
     
     Url(String),
     

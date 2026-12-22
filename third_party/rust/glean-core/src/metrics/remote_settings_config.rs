@@ -38,6 +38,16 @@ pub struct RemoteSettingsConfig {
     
     
     
+    
+    
+    
+    
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub flows_enabled: HashMap<String, bool>,
+
+    
+    
+    
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub event_threshold: Option<u32>,
 

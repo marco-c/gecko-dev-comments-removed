@@ -9,7 +9,6 @@ use serde_json::json;
 
 use glean_core::metrics::*;
 use glean_core::storage::StorageManager;
-use glean_core::{test_get_num_recorded_errors, ErrorType};
 use glean_core::{CommonMetricData, Lifetime};
 
 
@@ -91,28 +90,3 @@ fn set_value_properly_sets_the_value_in_all_stores() {
 
 
 
-
-#[test]
-fn quantities_must_not_set_when_passed_negative() {
-    let (glean, _t) = new_glean(None);
-
-    let metric = QuantityMetric::new(CommonMetricData {
-        name: "quantity_metric".into(),
-        category: "telemetry".into(),
-        send_in_pings: vec!["store1".into()],
-        disabled: false,
-        lifetime: Lifetime::Application,
-        ..Default::default()
-    });
-
-    
-    metric.set_sync(&glean, -1);
-    
-    assert!(metric.get_value(&glean, "store1").is_none());
-
-    
-    assert_eq!(
-        Ok(1),
-        test_get_num_recorded_errors(&glean, metric.meta(), ErrorType::InvalidValue)
-    );
-}

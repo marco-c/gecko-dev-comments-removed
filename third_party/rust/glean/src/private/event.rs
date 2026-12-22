@@ -84,7 +84,7 @@ impl<K> EventMetric<K> {
     
     
     
-    pub fn test_get_num_recorded_errors(&self, error: ErrorType) -> i32 {
+    pub fn test_get_num_recorded_errors(&self, error: ErrorType) -> u32 {
         self.inner.test_get_num_recorded_errors(error)
     }
 }

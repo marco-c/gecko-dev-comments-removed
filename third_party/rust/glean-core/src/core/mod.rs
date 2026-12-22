@@ -21,6 +21,7 @@ use crate::database::Database;
 use crate::debug::DebugOptions;
 use crate::error::ClientIdFileError;
 use crate::event_database::EventDatabase;
+use crate::flows::{self, FlowRegistry, FlowState};
 use crate::internal_metrics::{
     AdditionalMetrics, CoreMetrics, DatabaseMetrics, ExceptionState, HealthMetrics,
 };
@@ -172,6 +173,7 @@ where
 
 
 
+
 #[derive(Debug, MallocSizeOf)]
 pub struct Glean {
     upload_enabled: bool,
@@ -198,6 +200,9 @@ pub struct Glean {
     pub(crate) remote_settings_config: Arc<Mutex<RemoteSettingsConfig>>,
     pub(crate) with_timestamps: bool,
     pub(crate) ping_schedule: HashMap<String, Vec<String>>,
+    pub(crate) flow_registry: FlowRegistry,
+    #[ignore_malloc_size_of = "TODO: Expose flow state memory allocations (bug 1960592)"]
+    pub(crate) flow_state: Mutex<FlowState>,
     #[ignore_malloc_size_of = "TODO: Expose session memory allocations (bug 2043355)"]
     pub(crate) session_manager: SessionManager,
     events_ping_acceleration_factor: Option<usize>,
@@ -237,12 +242,25 @@ impl Glean {
         if let Some(n) = cfg.max_pending_pings_directory_size {
             upload_manager.set_max_pending_pings_directory_size(n);
         }
+        if let Some(n) = cfg.max_recoverable_failures {
+            upload_manager.set_max_recoverable_failures(n);
+        }
+        if let Some(n) = cfg.max_wait_attempts {
+            upload_manager.set_max_wait_attempts(n);
+        }
+        if let Some(n) = cfg.max_ping_body_size {
+            upload_manager.set_max_ping_body_size(n);
+        }
 
         
         
         if scan_directories {
             let _scanning_thread = upload_manager.scan_pending_pings_directories(false);
         }
+
+        
+        
+        let flow_registry = FlowRegistry::new(&cfg.flows);
 
         let start_time = local_now_with_offset();
         let mut this = Self {
@@ -252,7 +270,7 @@ impl Glean {
             data_store: None,
             event_data_store,
             core_metrics: CoreMetrics::new(),
-            additional_metrics: AdditionalMetrics::new(),
+            additional_metrics: AdditionalMetrics::new(flow_registry.names()),
             database_metrics: DatabaseMetrics::new(),
             health_metrics: HealthMetrics::new(),
             internal_pings: InternalPings::new(cfg.enable_internal_pings),
@@ -271,6 +289,11 @@ impl Glean {
             remote_settings_config: Arc::new(Mutex::new(RemoteSettingsConfig::new())),
             with_timestamps: cfg.enable_event_timestamps,
             ping_schedule: cfg.ping_schedule.clone(),
+            
+            
+            
+            flow_registry,
+            flow_state: Mutex::new(FlowState::default()),
             
             
             
@@ -714,11 +737,15 @@ impl Glean {
             ping_lifetime_max_time: 0,
             max_pending_pings_count: None,
             max_pending_pings_directory_size: None,
+            max_recoverable_failures: None,
+            max_wait_attempts: None,
+            max_ping_body_size: None,
             session_mode: SessionMode::Auto,
             session_sample_rate: 1.0,
             session_inactivity_timeout_ms: 1_800_000,
             events_ping_acceleration_factor: None,
             enable_store_submitted_pings: false,
+            flows: vec![],
         };
 
         let mut glean = Self::new(cfg, None).unwrap();
@@ -854,9 +881,7 @@ impl Glean {
             .and_then(|database| database.file_size())
         {
             log::trace!("Database file size: {}", size.get());
-            self.database_metrics
-                .size
-                .accumulate_sync(self, size.get() as i64)
+            self.database_metrics.size.accumulate_sync(self, size.get())
         }
 
         #[cfg(feature = "sqlite")]
@@ -1133,6 +1158,10 @@ impl Glean {
 
         
         
+        *self.flow_state.lock().unwrap() = FlowState::default();
+
+        
+        
         
         
     }
@@ -1375,6 +1404,18 @@ impl Glean {
     
     
     pub fn apply_server_knobs_config(&self, cfg: RemoteSettingsConfig) {
+        
+        
+        for (event, flows) in
+            flows::boundary_events_disabled(&self.flow_registry, &cfg.metrics_enabled)
+        {
+            log::warn!(
+                "Server Knobs disable `{event}`, an entry or exit event of flow(s) {}. \
+                 Those flows can no longer open or end conclusively.",
+                flows.join(", ")
+            );
+        }
+
         let config_value = {
             
             
@@ -1389,6 +1430,12 @@ impl Glean {
             remote_settings_config
                 .pings_enabled
                 .extend(cfg.pings_enabled);
+
+            
+            
+            remote_settings_config
+                .flows_enabled
+                .extend(cfg.flows_enabled);
 
             remote_settings_config.event_threshold = cfg.event_threshold;
 
@@ -1640,6 +1687,9 @@ impl Glean {
         
         
         if self.session_manager.mode != SessionMode::Auto {
+            
+            
+            flows::recover_abnormal(self);
             if let Some(id_str) = session::read_session_id(self) {
                 log::info!(
                     "Orphaned session {} found from a previous Auto-mode build; \
@@ -1681,8 +1731,16 @@ impl Glean {
                         .event_seq
                         .store(session::read_session_event_seq(self), Ordering::Relaxed);
                     self.session_manager.state = SessionState::Inactive;
+                    self.restore_flow_state(&id_str);
+                    return;
                 }
             }
+        }
+
+        
+        
+        if !self.is_dirty_flag_set() {
+            flows::discard_persisted(self);
         }
     }
 
@@ -1690,7 +1748,37 @@ impl Glean {
     
     
     
-    fn maybe_inject_glean_timestamp(&self, extra: &mut std::collections::HashMap<String, String>) {
+    
+    fn restore_flow_state(&mut self, session_id: &str) {
+        if self.is_dirty_flag_set() {
+            return;
+        }
+        flows::restore(self, session_id);
+
+        
+        
+        
+        let event_seq_before = self.session_manager.event_seq.load(Ordering::Relaxed);
+        self.session_manager.state = SessionState::Active;
+        flows::close_all_expired(self);
+        self.session_manager.state = SessionState::Inactive;
+
+        
+        
+        let event_seq = self.session_manager.event_seq.load(Ordering::Relaxed);
+        if event_seq != event_seq_before {
+            session::store_session_event_seq(self, event_seq);
+        }
+    }
+
+    
+    
+    
+    
+    pub(crate) fn maybe_inject_glean_timestamp(
+        &self,
+        extra: &mut std::collections::HashMap<String, String>,
+    ) {
         if self.with_timestamps {
             let precise_timestamp = Utc::now().timestamp_millis() as u64;
             extra.insert("glean_timestamp".to_string(), precise_timestamp.to_string());
@@ -1728,6 +1816,7 @@ impl Glean {
             timestamp,
             Some(extra),
             EventSessionContext::OutOfSession,
+            Vec::new(),
         );
     }
 
@@ -1754,6 +1843,7 @@ impl Glean {
             timestamp,
             Some(extra),
             EventSessionContext::OutOfSession,
+            Vec::new(),
         );
     }
 
@@ -1803,6 +1893,7 @@ impl Glean {
         self.session_manager.sampled_in = sampled_in;
         self.session_manager.state = SessionState::Active;
         self.session_manager.inactive_since = None;
+        flows::reset_for_new_session(self);
 
         
         session::store_session_seq(self, new_seq);
@@ -1826,6 +1917,12 @@ impl Glean {
         }
 
         let session_id = self.session_manager.session_id?;
+
+        
+        
+        
+        flows::close_all_at_session_end(self);
+
         let seq = self.session_manager.session_seq;
         let event_seq = self.session_manager.event_seq.load(Ordering::Relaxed);
         let sample_rate = self.session_manager.sample_rate;
@@ -1922,6 +2019,10 @@ impl Glean {
     
     
     pub(crate) fn recover_session_on_dirty_flag(&mut self) {
+        
+        
+        flows::recover_abnormal(self);
+
         let persisted_id = match session::read_session_id(self) {
             Some(id) => id,
             None => return, 
@@ -1987,6 +2088,10 @@ impl Glean {
             }
         }
 
+        
+        
+        flows::close_all_expired(self);
+
         if !self
             .internal_pings
             .baseline
@@ -2003,6 +2108,10 @@ impl Glean {
     
     
     pub fn handle_client_inactive(&mut self) {
+        
+        
+        flows::close_all_expired(self);
+
         match self.session_manager.mode {
             SessionMode::Auto => {
                 

@@ -47,6 +47,7 @@ mod dispatcher;
 mod error;
 mod error_recording;
 mod event_database;
+mod flows;
 mod glean_metrics;
 mod histogram;
 mod internal_metrics;
@@ -73,6 +74,7 @@ use crate::database::StoredSubmittedPingHandler;
 use crate::dispatcher::is_test_mode;
 pub use crate::error::{Error, ErrorKind, Result};
 pub use crate::error_recording::{test_get_num_recorded_errors, ErrorType};
+pub use crate::flows::{FlowDefinition, FlowEntry, FlowRole};
 pub use crate::histogram::HistogramType;
 use crate::internal_metrics::DataDirectoryInfoObject;
 pub use crate::metrics::labeled::{
@@ -178,6 +180,13 @@ pub struct InternalConfiguration {
     
     pub max_pending_pings_directory_size: Option<u64>,
     
+    pub max_recoverable_failures: Option<u32>,
+    
+    
+    pub max_wait_attempts: Option<u32>,
+    
+    pub max_ping_body_size: Option<u64>,
+    
     pub session_mode: session::SessionMode,
     
     pub session_sample_rate: f64,
@@ -188,6 +197,9 @@ pub struct InternalConfiguration {
     pub events_ping_acceleration_factor: Option<u32>,
     
     pub enable_store_submitted_pings: bool,
+    
+    
+    pub flows: Vec<FlowDefinition>,
 }
 
 
@@ -654,7 +666,7 @@ fn initialize_inner(
                 
                 if overflow_count > 0 {
                     glean_metrics::error::preinit_tasks_overflow
-                        .add_sync(glean, overflow_count as i32);
+                        .add_sync(glean, overflow_count as u32);
                 }
 
                 
@@ -1221,6 +1233,15 @@ pub fn glean_test_get_experimentation_id() -> Option<String> {
 
 
 
+pub fn glean_test_get_flow_ends() -> Option<Vec<RecordedEvent>> {
+    block_on_dispatcher();
+    core::with_glean(flows::test_get_flow_ends)
+}
+
+
+
+
+
 pub fn glean_apply_server_knobs_config(json: String) {
     
     
@@ -1601,7 +1622,7 @@ pub fn glean_test_get_distribution() -> DistributionMetrics {
 }
 
 #[cfg(all(not(target_os = "android"), not(target_os = "ios")))]
-static FD_LOGGER: OnceCell<fd_logger::FdLogger> = OnceCell::new();
+static FD_LOGGER: OnceCell<Option<fd_logger::FdLogger>> = OnceCell::new();
 
 
 
@@ -1628,11 +1649,13 @@ pub fn glean_enable_logging_to_fd(fd: u64) {
         
         
         let logger = FD_LOGGER.get_or_init(|| fd_logger::FdLogger::new(fd));
-        
-        
-        
-        if log::set_logger(logger).is_ok() {
-            log::set_max_level(log::LevelFilter::Debug);
+        if let Some(logger) = logger {
+            
+            
+            
+            if log::set_logger(logger).is_ok() {
+                log::set_max_level(log::LevelFilter::Debug);
+            }
         }
     }
 }

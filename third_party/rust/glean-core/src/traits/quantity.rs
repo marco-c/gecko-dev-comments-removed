@@ -8,7 +8,7 @@ use crate::{ErrorType, TestGetValue};
 
 
 
-pub trait Quantity: TestGetValue<Output = i64> {
+pub trait Quantity: TestGetValue<Output = u64> {
     
     
     
@@ -18,7 +18,7 @@ pub trait Quantity: TestGetValue<Output = i64> {
     
     
     
-    fn set(&self, value: i64);
+    fn set(&self, value: u64);
 
     
     
@@ -31,5 +31,5 @@ pub trait Quantity: TestGetValue<Output = i64> {
     
     
     
-    fn test_get_num_recorded_errors(&self, error: ErrorType) -> i32;
+    fn test_get_num_recorded_errors(&self, error: ErrorType) -> u32;
 }

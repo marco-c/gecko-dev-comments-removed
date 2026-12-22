@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use crate::common_metric_data::CommonMetricDataInternal;
 use crate::error_recording::{record_error, test_get_num_recorded_errors, ErrorType};
 use crate::event_database::RecordedEvent;
+use crate::flows;
 use crate::metrics::MetricType;
 use crate::session::EventSessionContext;
 use crate::util::truncate_string_at_boundary_with_error;
@@ -161,6 +162,25 @@ impl EventMetric {
         
         
         
+        let event_flows = flows::lookup(glean, self);
+        if event_flows.is_none() {
+            flows::count_not_started(glean, self);
+        }
+        let mut submitted = false;
+
+        
+        
+        if let Some(event_flows) = event_flows {
+            submitted |= flows::close_expired_for_event(glean, event_flows, timestamp);
+            flows::open_instances(glean, event_flows);
+        }
+
+        
+        
+        
+        
+        
+        
         
         
         
@@ -169,10 +189,27 @@ impl EventMetric {
         } else {
             EventSessionContext::OutOfSession
         };
+        let flow_entries = event_flows
+            .map(|event_flows| flows::active_entries(glean, event_flows))
+            .unwrap_or_default();
 
-        glean
-            .event_storage()
-            .record(glean, &self.meta, timestamp, extra_strings, ctx)
+        
+        submitted |= glean.event_storage().record(
+            glean,
+            &self.meta,
+            timestamp,
+            extra_strings,
+            ctx,
+            flow_entries,
+        );
+
+        
+        
+        if let Some(event_flows) = event_flows {
+            submitted |= flows::close_instances(glean, event_flows, self, timestamp);
+        }
+
+        submitted
     }
 
     
@@ -216,7 +253,7 @@ impl EventMetric {
     
     
     
-    pub fn test_get_num_recorded_errors(&self, error: ErrorType) -> i32 {
+    pub fn test_get_num_recorded_errors(&self, error: ErrorType) -> u32 {
         crate::block_on_dispatcher();
 
         crate::core::with_glean(|glean| {

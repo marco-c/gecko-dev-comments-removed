@@ -178,7 +178,7 @@ pub enum LabelCheck {
     Label(String),
     
     
-    Error(String, i32),
+    Error(String, u32),
 }
 
 #[cfg(feature = "sqlite")]

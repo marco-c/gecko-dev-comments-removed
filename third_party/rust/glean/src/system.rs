@@ -137,17 +137,13 @@ pub fn get_os_version() -> String {
 
 #[cfg(target_os = "windows")]
 
-pub fn get_windows_build_number() -> Option<i64> {
-    match whatsys::windows_build_number() {
-        
-        Some(i) => Some(i as i64),
-        _ => None,
-    }
+pub fn get_windows_build_number() -> Option<u64> {
+    whatsys::windows_build_number().map(|i| i as u64)
 }
 
 #[cfg(not(target_os = "windows"))]
 
-pub fn get_windows_build_number() -> Option<i64> {
+pub fn get_windows_build_number() -> Option<u64> {
     None
 }
 

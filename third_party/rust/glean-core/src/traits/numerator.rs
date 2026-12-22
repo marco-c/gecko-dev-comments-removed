@@ -18,7 +18,7 @@ pub trait Numerator: TestGetValue<Output = Rate> {
     
     
     
-    fn add_to_numerator(&self, amount: i32);
+    fn add_to_numerator(&self, amount: u32);
 
     
     
@@ -31,5 +31,5 @@ pub trait Numerator: TestGetValue<Output = Rate> {
     
     
     
-    fn test_get_num_recorded_errors(&self, error: ErrorType) -> i32;
+    fn test_get_num_recorded_errors(&self, error: ErrorType) -> u32;
 }

@@ -2,11 +2,10 @@
 
 
 
-use std::cmp::Ordering;
 use std::sync::Arc;
 
 use crate::common_metric_data::{CommonMetricDataInternal, MetricLabel};
-use crate::error_recording::{record_error, test_get_num_recorded_errors, ErrorType};
+use crate::error_recording::{test_get_num_recorded_errors, ErrorType};
 use crate::metrics::Metric;
 use crate::metrics::MetricType;
 use crate::Glean;
@@ -57,28 +56,15 @@ impl CounterMetric {
 
     
     #[doc(hidden)]
-    pub fn add_sync(&self, glean: &Glean, amount: i32) {
+    pub fn add_sync(&self, glean: &Glean, amount: u32) {
         if !self.should_record(glean) {
             return;
         }
 
-        match amount.cmp(&0) {
-            Ordering::Less => {
-                record_error(
-                    glean,
-                    &self.meta,
-                    ErrorType::InvalidValue,
-                    format!("Added negative value {}", amount),
-                    None,
-                );
-                return;
-            }
-            Ordering::Equal => {
-                
-                return;
-            }
-            Ordering::Greater => (),
-        };
+        if amount == 0 {
+            
+            return;
+        }
 
         
         
@@ -105,11 +91,7 @@ impl CounterMetric {
     
     
     
-    
-    
-    
-    
-    pub fn add(&self, amount: i32) {
+    pub fn add(&self, amount: u32) {
         let metric = self.clone();
         crate::launch_with_glean(move |glean| metric.add_sync(glean, amount))
     }
@@ -120,7 +102,7 @@ impl CounterMetric {
         &self,
         glean: &Glean,
         ping_name: S,
-    ) -> Option<i32> {
+    ) -> Option<u32> {
         let queried_ping_name = ping_name
             .into()
             .unwrap_or_else(|| &self.meta().inner.send_in_pings[0]);
@@ -147,7 +129,7 @@ impl CounterMetric {
     
     
     
-    pub fn test_get_num_recorded_errors(&self, error: ErrorType) -> i32 {
+    pub fn test_get_num_recorded_errors(&self, error: ErrorType) -> u32 {
         crate::block_on_dispatcher();
 
         crate::core::with_glean(|glean| {
@@ -157,7 +139,7 @@ impl CounterMetric {
 }
 
 impl TestGetValue for CounterMetric {
-    type Output = i32;
+    type Output = u32;
 
     
     
@@ -173,7 +155,7 @@ impl TestGetValue for CounterMetric {
     
     
     
-    fn test_get_value(&self, ping_name: Option<String>) -> Option<i32> {
+    fn test_get_value(&self, ping_name: Option<String>) -> Option<Self::Output> {
         crate::block_on_dispatcher();
         crate::core::with_glean(|glean| self.get_value(glean, ping_name.as_deref()))
     }

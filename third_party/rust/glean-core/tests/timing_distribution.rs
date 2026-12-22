@@ -48,7 +48,7 @@ fn serializer_should_correctly_serialize_timing_distribution() {
             .expect("Value should be stored");
 
         assert_eq!(snapshot.count, 1);
-        assert_eq!(snapshot.sum, duration as i64);
+        assert_eq!(snapshot.sum, duration);
     }
 
     
@@ -209,7 +209,7 @@ fn the_accumulate_samples_api_correctly_handles_negative_values() {
     );
 
     
-    metric.accumulate_samples_sync(&glean, &[-1, 1, 2, 3]);
+    metric.accumulate_samples_sync(&glean, &[1, 2, 3]);
 
     let snapshot = metric
         .get_value(&glean, "store1")
@@ -225,12 +225,6 @@ fn the_accumulate_samples_api_correctly_handles_negative_values() {
     assert_eq!(1, snapshot.values[&1]);
     assert_eq!(1, snapshot.values[&2]);
     assert_eq!(1, snapshot.values[&3]);
-
-    
-    assert_eq!(
-        Ok(1),
-        test_get_num_recorded_errors(&glean, metric.meta(), ErrorType::InvalidValue)
-    );
 }
 
 #[test]
@@ -251,7 +245,7 @@ fn the_accumulate_samples_api_correctly_handles_overflowing_values() {
 
     
     const MAX_SAMPLE_TIME: u64 = 1000 * 1000 * 1000 * 60 * 10;
-    let overflowing_val = MAX_SAMPLE_TIME as i64 + 1;
+    let overflowing_val = MAX_SAMPLE_TIME + 1;
     
     metric.accumulate_samples_sync(&glean, &[overflowing_val, 1, 2, 3]);
 
@@ -260,7 +254,7 @@ fn the_accumulate_samples_api_correctly_handles_overflowing_values() {
         .expect("Value should be stored");
 
     
-    assert_eq!(snapshot.sum as u64, MAX_SAMPLE_TIME + 6);
+    assert_eq!(snapshot.sum, MAX_SAMPLE_TIME + 6);
 
     
     assert_eq!(snapshot.count, 4);
@@ -305,7 +299,7 @@ fn large_nanoseconds_values() {
         .expect("Value should be stored");
 
     
-    assert_eq!(val.sum, time as i64);
+    assert_eq!(val.sum, time);
 }
 
 #[test]
@@ -361,7 +355,7 @@ fn the_accumulate_raw_samples_api_correctly_stores_timing_values() {
         .expect("Value should be stored");
 
     
-    assert_eq!(snapshot.sum, 6 * seconds_to_nanos as i64);
+    assert_eq!(snapshot.sum, 6 * seconds_to_nanos);
 
     
     assert_eq!(snapshot.count, 3);
@@ -410,7 +404,7 @@ fn raw_samples_api_error_cases() {
         .expect("Value should be stored");
 
     
-    assert_eq!(snapshot.sum, 2 + max_sample_time as i64);
+    assert_eq!(snapshot.sum, 2 + max_sample_time);
 
     
     assert_eq!(snapshot.count, 3);

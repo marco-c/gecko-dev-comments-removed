@@ -25,7 +25,7 @@ pub trait CustomDistribution: TestGetValue<Output = DistributionData> {
     
     
     
-    fn accumulate_samples_signed(&self, samples: Vec<i64>);
+    fn accumulate_samples(&self, samples: Vec<u64>);
 
     
     
@@ -41,7 +41,7 @@ pub trait CustomDistribution: TestGetValue<Output = DistributionData> {
     
     
     
-    fn accumulate_single_sample_signed(&self, sample: i64);
+    fn accumulate_single_sample(&self, sample: u64);
 
     
     
@@ -54,5 +54,5 @@ pub trait CustomDistribution: TestGetValue<Output = DistributionData> {
     
     
     
-    fn test_get_num_recorded_errors(&self, error: ErrorType) -> i32;
+    fn test_get_num_recorded_errors(&self, error: ErrorType) -> u32;
 }

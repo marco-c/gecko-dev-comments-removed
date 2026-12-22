@@ -8,7 +8,7 @@ use crate::{ErrorType, TestGetValue};
 
 
 
-pub trait Counter: TestGetValue<Output = i32> {
+pub trait Counter: TestGetValue<Output = u32> {
     
     
     
@@ -18,7 +18,7 @@ pub trait Counter: TestGetValue<Output = i32> {
     
     
     
-    fn add(&self, amount: i32);
+    fn add(&self, amount: u32);
 
     
     
@@ -31,5 +31,5 @@ pub trait Counter: TestGetValue<Output = i32> {
     
     
     
-    fn test_get_num_recorded_errors(&self, error: ErrorType) -> i32;
+    fn test_get_num_recorded_errors(&self, error: ErrorType) -> u32;
 }

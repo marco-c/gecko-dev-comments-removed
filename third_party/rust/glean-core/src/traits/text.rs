@@ -31,5 +31,5 @@ pub trait Text: TestGetValue<Output = String> {
     
     
     
-    fn test_get_num_recorded_errors(&self, error: ErrorType) -> i32;
+    fn test_get_num_recorded_errors(&self, error: ErrorType) -> u32;
 }

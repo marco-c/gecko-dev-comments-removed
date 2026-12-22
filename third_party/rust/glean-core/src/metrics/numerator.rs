@@ -37,17 +37,13 @@ impl NumeratorMetric {
     
     
     
-    
-    
-    
-    
-    pub fn add_to_numerator(&self, amount: i32) {
+    pub fn add_to_numerator(&self, amount: u32) {
         let metric = self.clone();
         crate::launch_with_glean(move |glean| metric.add_to_numerator_sync(glean, amount));
     }
 
     #[doc(hidden)]
-    pub fn add_to_numerator_sync(&self, glean: &Glean, amount: i32) {
+    pub fn add_to_numerator_sync(&self, glean: &Glean, amount: u32) {
         self.0.add_to_numerator_sync(glean, amount)
     }
 
@@ -71,7 +67,7 @@ impl NumeratorMetric {
     
     
     
-    pub fn test_get_num_recorded_errors(&self, error: ErrorType) -> i32 {
+    pub fn test_get_num_recorded_errors(&self, error: ErrorType) -> u32 {
         self.0.test_get_num_recorded_errors(error)
     }
 }

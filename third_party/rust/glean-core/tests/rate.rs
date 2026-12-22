@@ -27,15 +27,6 @@ fn rate_smoke() {
     assert!(test_get_num_recorded_errors(&glean, metric.meta(), ErrorType::InvalidValue).is_err());
 
     
-    metric.add_to_numerator_sync(&glean, -1);
-    metric.add_to_denominator_sync(&glean, -1);
-
-    assert_eq!(
-        Ok(2),
-        test_get_num_recorded_errors(&glean, metric.meta(), ErrorType::InvalidValue),
-    );
-
-    
     assert_eq!(metric.get_value(&glean, None), Some((0, 0).into()));
 
     
@@ -60,14 +51,6 @@ fn numerator_smoke() {
     metric.add_to_numerator_sync(&glean, 0);
 
     assert!(test_get_num_recorded_errors(&glean, metric.meta(), ErrorType::InvalidValue).is_err());
-
-    
-    metric.add_to_numerator_sync(&glean, -1);
-
-    assert_eq!(
-        Ok(1),
-        test_get_num_recorded_errors(&glean, metric.meta(), ErrorType::InvalidValue),
-    );
 
     
     let data = metric.get_value(&glean, None).unwrap();

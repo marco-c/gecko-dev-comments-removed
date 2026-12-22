@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 
 
-pub trait DualLabeledCounter: TestGetValue<Output = HashMap<String, HashMap<String, i32>>> {
+pub trait DualLabeledCounter: TestGetValue<Output = HashMap<String, HashMap<String, u32>>> {
     
     
     
@@ -34,5 +34,5 @@ pub trait DualLabeledCounter: TestGetValue<Output = HashMap<String, HashMap<Stri
     
     
     
-    fn test_get_num_recorded_errors(&self, error: ErrorType) -> i32;
+    fn test_get_num_recorded_errors(&self, error: ErrorType) -> u32;
 }

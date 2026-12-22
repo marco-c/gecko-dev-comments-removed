@@ -30,7 +30,7 @@ pub struct ClientInfoMetrics {
     
     pub android_sdk_version: Option<String>,
     
-    pub windows_build_number: Option<i64>,
+    pub windows_build_number: Option<u64>,
     
     
     pub device_manufacturer: Option<String>,

@@ -5,7 +5,7 @@
 use log::LevelFilter;
 
 use crate::net::PingUploader;
-use crate::SessionMode;
+use crate::{FlowDefinition, SessionMode};
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -60,6 +60,16 @@ pub struct Configuration {
     
     pub ping_lifetime_max_time: Duration,
     
+    pub max_pending_pings_count: Option<u64>,
+    
+    pub max_pending_pings_directory_size: Option<u64>,
+    
+    pub max_recoverable_failures: Option<u32>,
+    
+    pub max_wait_attempts: Option<u32>,
+    
+    pub max_ping_body_size: Option<u64>,
+    
     pub session_mode: SessionMode,
     
     pub session_sample_rate: f64,
@@ -69,6 +79,8 @@ pub struct Configuration {
     pub events_ping_acceleration_factor: Option<usize>,
     
     pub enable_store_submitted_pings: bool,
+    
+    pub flows: Vec<FlowDefinition>,
 }
 
 
@@ -126,6 +138,16 @@ pub struct Builder {
     
     pub ping_lifetime_max_time: Duration,
     
+    pub max_pending_pings_count: Option<u64>,
+    
+    pub max_pending_pings_directory_size: Option<u64>,
+    
+    pub max_recoverable_failures: Option<u32>,
+    
+    pub max_wait_attempts: Option<u32>,
+    
+    pub max_ping_body_size: Option<u64>,
+    
     pub session_mode: SessionMode,
     
     pub session_sample_rate: f64,
@@ -135,6 +157,9 @@ pub struct Builder {
     pub events_ping_acceleration_factor: Option<usize>,
     
     pub enable_store_submitted_pings: bool,
+    
+    
+    pub flows: Vec<FlowDefinition>,
 }
 
 impl Builder {
@@ -162,11 +187,17 @@ impl Builder {
             ping_schedule: HashMap::new(),
             ping_lifetime_threshold: 0,
             ping_lifetime_max_time: Duration::ZERO,
+            max_pending_pings_count: None,
+            max_pending_pings_directory_size: None,
+            max_recoverable_failures: None,
+            max_wait_attempts: None,
+            max_ping_body_size: None,
             session_mode: SessionMode::Auto,
             session_sample_rate: 1.0,
             session_inactivity_timeout: Duration::from_secs(30 * 60),
             events_ping_acceleration_factor: None,
             enable_store_submitted_pings: false,
+            flows: Vec::new(),
         }
     }
 
@@ -190,11 +221,17 @@ impl Builder {
             ping_schedule: self.ping_schedule,
             ping_lifetime_threshold: self.ping_lifetime_threshold,
             ping_lifetime_max_time: self.ping_lifetime_max_time,
+            max_pending_pings_count: self.max_pending_pings_count,
+            max_pending_pings_directory_size: self.max_pending_pings_directory_size,
+            max_recoverable_failures: self.max_recoverable_failures,
+            max_wait_attempts: self.max_wait_attempts,
+            max_ping_body_size: self.max_ping_body_size,
             session_mode: self.session_mode,
             session_sample_rate: self.session_sample_rate,
             session_inactivity_timeout: self.session_inactivity_timeout,
             events_ping_acceleration_factor: self.events_ping_acceleration_factor,
             enable_store_submitted_pings: self.enable_store_submitted_pings,
+            flows: self.flows,
         }
     }
 
@@ -295,6 +332,36 @@ impl Builder {
     }
 
     
+    pub fn with_max_pending_pings_count(mut self, value: u64) -> Self {
+        self.max_pending_pings_count = Some(value);
+        self
+    }
+
+    
+    pub fn with_max_pending_pings_directory_size(mut self, value: u64) -> Self {
+        self.max_pending_pings_directory_size = Some(value);
+        self
+    }
+
+    
+    pub fn with_max_recoverable_failures(mut self, value: u32) -> Self {
+        self.max_recoverable_failures = Some(value);
+        self
+    }
+
+    
+    pub fn with_max_wait_attempts(mut self, value: u32) -> Self {
+        self.max_wait_attempts = Some(value);
+        self
+    }
+
+    
+    pub fn with_max_ping_body_size(mut self, value: u64) -> Self {
+        self.max_ping_body_size = Some(value);
+        self
+    }
+
+    
     pub fn with_events_ping_acceleration_factor(mut self, factor: usize) -> Self {
         self.events_ping_acceleration_factor = Some(factor);
         self
@@ -303,6 +370,12 @@ impl Builder {
     
     pub fn with_store_submitted_pings_enabled(mut self, value: bool) -> Self {
         self.enable_store_submitted_pings = value;
+        self
+    }
+
+    
+    pub fn with_flows(mut self, flows: Vec<FlowDefinition>) -> Self {
+        self.flows = flows;
         self
     }
 }

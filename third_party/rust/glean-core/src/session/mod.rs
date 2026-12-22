@@ -346,8 +346,6 @@ fn make_inactive_since_metric() -> StringMetric {
 pub(crate) fn read_session_seq(glean: &Glean) -> u64 {
     make_session_seq_metric()
         .get_value(glean, INTERNAL_STORAGE)
-        .filter(|&v| v >= 0)
-        .map(|v| v as u64)
         .unwrap_or(0)
 }
 
@@ -367,7 +365,7 @@ pub(crate) fn clear(glean: &Glean) {
 
 
 pub(crate) fn store_session_seq(glean: &Glean, seq: u64) {
-    make_session_seq_metric().set_sync(glean, seq as i64);
+    make_session_seq_metric().set_sync(glean, seq);
 }
 
 
@@ -472,8 +470,6 @@ fn make_session_event_seq_metric() -> QuantityMetric {
 pub(crate) fn read_session_event_seq(glean: &Glean) -> u64 {
     make_session_event_seq_metric()
         .get_value(glean, INTERNAL_STORAGE)
-        .filter(|&v| v >= 0)
-        .map(|v| v as u64)
         .unwrap_or(0)
 }
 
@@ -481,9 +477,8 @@ pub(crate) fn read_session_event_seq(glean: &Glean) -> u64 {
 
 
 
-
 pub(crate) fn store_session_event_seq(glean: &Glean, seq: u64) {
-    make_session_event_seq_metric().set_sync(glean, seq as i64);
+    make_session_event_seq_metric().set_sync(glean, seq);
 }
 
 
