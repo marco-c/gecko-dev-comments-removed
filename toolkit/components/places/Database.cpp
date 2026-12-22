@@ -821,6 +821,8 @@ nsresult Database::EnsureFaviconsDatabaseAttached(
     NS_ENSURE_SUCCESS(rv, rv);
     rv = conn->ExecuteSimpleSQL(CREATE_MOZ_ICONS_TO_PAGES);
     NS_ENSURE_SUCCESS(rv, rv);
+    rv = conn->ExecuteSimpleSQL(CREATE_IDX_MOZ_ICONS_TO_PAGES_ICON(""));
+    NS_ENSURE_SUCCESS(rv, rv);
     rv = transaction.Commit();
     NS_ENSURE_SUCCESS(rv, rv);
 
@@ -1191,7 +1193,8 @@ nsresult Database::InitSchema(bool* aDatabaseMigrated) {
   bool databaseInitialized = currentSchemaVersion > 0;
 
   if (databaseInitialized &&
-      currentSchemaVersion == nsINavHistoryService::DATABASE_SCHEMA_VERSION) {
+      currentSchemaVersion ==
+          static_cast<int32_t>(nsINavHistoryService::DATABASE_SCHEMA_VERSION)) {
     
     return NS_OK;
   }
@@ -1215,7 +1218,8 @@ nsresult Database::InitSchema(bool* aDatabaseMigrated) {
     
     
 
-    if (currentSchemaVersion < nsINavHistoryService::DATABASE_SCHEMA_VERSION) {
+    if (currentSchemaVersion <
+        static_cast<int32_t>(nsINavHistoryService::DATABASE_SCHEMA_VERSION)) {
       *aDatabaseMigrated = true;
 
       if (currentSchemaVersion < 52) {
@@ -1433,6 +1437,13 @@ nsresult Database::InitSchema(bool* aDatabaseMigrated) {
 
       
 
+      if (currentSchemaVersion < 89) {
+        rv = MigrateV89Up();
+        NS_ENSURE_SUCCESS(rv, rv);
+      }
+
+      
+
       
       
       
@@ -1566,6 +1577,14 @@ nsresult Database::InitSchema(bool* aDatabaseMigrated) {
     NS_ENSURE_SUCCESS(rv, rv);
     
     rv = mMainConn->ExecuteSimpleSQL(CREATE_IDX_MOZ_NEWTAB_SHORTCUTS_PLACEID);
+    NS_ENSURE_SUCCESS(rv, rv);
+
+    
+    rv = mMainConn->ExecuteSimpleSQL(
+        CREATE_IDX_MOZ_ICONS_TO_PAGES_ICON("favicons."));
+    NS_ENSURE_SUCCESS(rv, rv);
+    rv = mMainConn->ExecuteSimpleSQL(
+        "ANALYZE favicons.moz_icons_to_pages_iconindex"_ns);
     NS_ENSURE_SUCCESS(rv, rv);
 
     
@@ -1837,6 +1856,8 @@ nsresult Database::InitTempEntities() {
   rv = mMainConn->ExecuteSimpleSQL(CREATE_PLACES_AFTERINSERT_TRIGGER);
   NS_ENSURE_SUCCESS(rv, rv);
   rv = mMainConn->ExecuteSimpleSQL(CREATE_UPDATEORIGINSDELETE_TEMP);
+  NS_ENSURE_SUCCESS(rv, rv);
+  rv = mMainConn->ExecuteSimpleSQL(CREATE_MOZ_ORPHAN_ICONS_VIEW);
   NS_ENSURE_SUCCESS(rv, rv);
   rv = mMainConn->ExecuteSimpleSQL(
       CREATE_UPDATEORIGINSDELETE_AFTERDELETE_TRIGGER);
@@ -2476,6 +2497,14 @@ nsresult Database::MigrateV88Up() {
   return NS_OK;
 }
 
+nsresult Database::MigrateV89Up() {
+  nsresult rv = mMainConn->ExecuteSimpleSQL(
+      CREATE_IDX_MOZ_ICONS_TO_PAGES_ICON("favicons."));
+  NS_ENSURE_SUCCESS(rv, rv);
+  return mMainConn->ExecuteSimpleSQL(
+      "ANALYZE favicons.moz_icons_to_pages_iconindex"_ns);
+}
+
 int64_t Database::CreateMobileRoot() {
   MOZ_ASSERT(NS_IsMainThread());
 
@@ -2622,13 +2651,6 @@ void Database::Shutdown() {
   DispatchToAsyncThread(event);
 
   mClosed = true;
-
-  
-  
-  
-  nsCOMPtr<mozIStoragePendingStatement> ps;
-  MOZ_ALWAYS_SUCCEEDS(mMainConn->ExecuteSimpleSQLAsync(
-      "PRAGMA optimize(0x12)"_ns, nullptr, getter_AddRefs(ps)));
 
   if (NS_FAILED(mMainConn->AsyncClose(connectionShutdown))) {
     (void)connectionShutdown->Complete(NS_ERROR_UNEXPECTED, nullptr);
