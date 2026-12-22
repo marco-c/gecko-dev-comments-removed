@@ -466,6 +466,12 @@ var FullScreen = {
 
       
       if (!document.fullscreenElement) {
+        if (
+          Services.prefs.getBoolPref("browser.fullscreen.autohide") &&
+          gNavToolbox.contains(document.commandDispatcher.focusedElement)
+        ) {
+          gBrowser.selectedBrowser.focus();
+        }
         this.hideNavToolbox(true);
       }
 
