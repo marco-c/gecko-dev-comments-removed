@@ -227,6 +227,8 @@ fn prepare_primitives(
 
 
 
+
+
 fn yuv_planes_sampler_kind(
     yuv_image_data: &crate::prim_store::image::YuvImageData,
     resource_cache: &crate::resource_cache::ResourceCache,
@@ -234,6 +236,9 @@ fn yuv_planes_sampler_kind(
     let plane_count = yuv_image_data.format.get_plane_num();
     let mut sampler_kind = None;
     for key in &yuv_image_data.yuv_key[.. plane_count] {
+        if resource_cache.is_snapshot_image(*key) {
+            return None;
+        }
         let kind = match resource_cache.get_image_properties(*key).and_then(|props| props.external_image) {
             Some(ExternalImageData { image_type: ExternalImageType::TextureHandle(kind), .. }) => kind,
             _ => ImageBufferKind::Texture2D,

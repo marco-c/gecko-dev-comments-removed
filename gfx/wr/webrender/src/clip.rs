@@ -1320,6 +1320,13 @@ impl ClipNodeInfo {
                 tile: None,
             };
 
+            
+            
+            if resource_cache.is_snapshot_image(image) {
+                warn!("Clip mask with snapshot image key {:?}", request.key);
+                return None;
+            }
+
             if let Some(props) = resource_cache.get_image_properties(image) {
                 
                 
