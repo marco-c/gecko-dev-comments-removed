@@ -161,7 +161,7 @@ impl<K: 'static + ExtraKeys + Send + Sync + Clone> EventMetric<K> {
 }
 
 impl<K> crate::private::TestGetNumErrors for EventMetric<K> {
-    fn test_get_num_recorded_errors(&self, error_type: glean::ErrorType) -> i32 {
+    fn test_get_num_recorded_errors(&self, error_type: glean::ErrorType) -> u32 {
         match self {
             EventMetric::Parent { inner, .. } => inner.test_get_num_recorded_errors(error_type),
             EventMetric::Child(c) => panic!(
@@ -275,7 +275,8 @@ mod test {
                 extra1: Some("a-child-value".into()),
                 ..Default::default()
             };
-            child_metric.record(extra);
+            
+            child_metric.record_raw(extra.into_ffi_extra());
         }
 
         

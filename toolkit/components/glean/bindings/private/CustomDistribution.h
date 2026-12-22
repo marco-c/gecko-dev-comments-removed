@@ -43,17 +43,6 @@ class CustomDistributionMetric : public CustomDistributionStandalone {
 
 
 
-  void AccumulateSamplesSigned(const nsTArray<int64_t>& aSamples) const;
-
-  
-
-
-
-
-
-
-
-
 
 
 
@@ -75,9 +64,9 @@ class GleanCustomDistribution final : public GleanMetric {
   virtual JSObject* WrapObject(
       JSContext* aCx, JS::Handle<JSObject*> aGivenProto) override final;
 
-  void AccumulateSamples(const dom::Sequence<int64_t>& aSamples);
+  void AccumulateSamples(const dom::Sequence<uint64_t>& aSamples);
 
-  void AccumulateSingleSample(const int64_t aSample);
+  void AccumulateSingleSample(const uint64_t aSample);
 
   void TestGetValue(const nsACString& aPingName,
                     dom::Nullable<dom::GleanDistributionData>& aRetval,

@@ -190,10 +190,15 @@ impl DatetimeMetric {
                 }
             }
             DatetimeMetric::Child(_) => {
-                log::error!("Unable to set datetime metric in non-main process. This operation will be ignored.");
+                log::error!(
+                    "Unable to set datetime metric in non-main process. This operation will be ignored."
+                );
                 
                 
-                assert!(!crate::ipc::is_in_automation(), "Attempted to set datetime in non-main process, which is forbidden. This panics in automation.");
+                assert!(
+                    !crate::ipc::is_in_automation(),
+                    "Attempted to set datetime in non-main process, which is forbidden. This panics in automation."
+                );
                 
             }
         }
@@ -255,7 +260,10 @@ impl Datetime for DatetimeMetric {
                 );
                 
                 
-                assert!(!crate::ipc::is_in_automation(), "Attempted to set datetime metric in non-main process, which is forbidden. This panics in automation.");
+                assert!(
+                    !crate::ipc::is_in_automation(),
+                    "Attempted to set datetime metric in non-main process, which is forbidden. This panics in automation."
+                );
                 
             }
         }
@@ -274,7 +282,7 @@ impl Datetime for DatetimeMetric {
     
     
     
-    pub fn test_get_num_recorded_errors(&self, error: glean::ErrorType) -> i32 {
+    pub fn test_get_num_recorded_errors(&self, error: glean::ErrorType) -> u32 {
         match self {
             DatetimeMetric::Parent { inner, .. } => inner.test_get_num_recorded_errors(error),
             DatetimeMetric::Child(_) => panic!(

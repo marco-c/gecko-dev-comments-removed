@@ -30,6 +30,139 @@ common_metric_data_args = [
 ]
 
 
+
+METRIC_TYPES = [
+    "boolean",
+    "counter",
+    "custom_distribution",
+    "datetime",
+    "denominator",
+    "dual_labeled_counter",
+    "event",
+    "labeled_boolean",
+    "labeled_counter",
+    "labeled_custom_distribution",
+    "labeled_memory_distribution",
+    "labeled_quantity",
+    "labeled_string",
+    "labeled_timing_distribution",
+    "memory_distribution",
+    "numerator",
+    "quantity",
+    "rate",
+    "string",
+    "string_list",
+    "text",
+    "timespan",
+    "timing_distribution",
+    "url",
+    "uuid",
+]
+
+
+SUBMETRIC_TYPES = [
+    "boolean",
+    "counter",
+    "custom_distribution",
+    "memory_distribution",
+    "quantity",
+    "string",
+    "timing_distribution",
+]
+
+
+def table_rust_type(metric_type):
+    """
+    The Rust type stored in the table for a metric type. Events and objects
+    use their runtime-typed forms; labeled metrics always use dynamic labels.
+    """
+    if metric_type == "event":
+        return "EventMetric<NoExtraKeys>"
+    if metric_type == "object":
+        return "ObjectMetric<RuntimeObject>"
+    if metric_type.startswith("labeled_"):
+        return f"LabeledMetric<Labeled{class_name(metric_type)}, super::DynamicLabel>"
+    return class_name(metric_type)
+
+
+def table_type_info(metric_type):
+    labeled = metric_type.startswith("labeled_")
+    return {
+        "name": metric_type,
+        "array": metric_type.upper() + "_TABLE",
+        "map": metric_type.upper() + "_MAP",
+        "rust": table_rust_type(metric_type),
+        "labeled": labeled,
+        "base": metric_type[8:] if labeled else metric_type,
+        "metrics": [],
+    }
+
+
+def api_ctor(obj):
+    if obj.type == "event":
+        return "EventRef"
+    if obj.type == "object":
+        return "ObjectRef"
+    return "MetricRef"
+
+
+def api_type(obj):
+    """
+    The type of the named Rust API static for a metric: a `MetricRef` to the
+    table entry, or the typed `EventRef` / `ObjectRef` wrappers.
+    """
+    if obj.type == "event":
+        return type_name(obj).replace("EventMetric<", "EventRef<", 1)
+    if obj.type == "object":
+        return type_name(obj).replace("ObjectMetric<", "ObjectRef<", 1)
+    return f"MetricRef<{table_rust_type(obj.type)}>"
+
+
+class StringTable:
+    """
+    Collects the strings that generated statics refer to into a single Rust
+    string literal, so that the statics can hold offsets into it rather than
+    pointers, which would each need a relocation at load time.
+    """
+
+    LIST_SEPARATOR = "\0"
+
+    def __init__(self):
+        self.table = ""
+
+    def ref(self, value):
+        """
+        A Jinja2 filter that adds a string, or a list of strings, to the table
+        and renders a `StrRef` to it.
+        """
+        if isinstance(value, (list, set, tuple)):
+            if isinstance(value, set):
+                value = sorted(value)
+            value = self.LIST_SEPARATOR.join(value)
+        assert value.isascii(), f"{value!r} isn't ASCII"
+        offset = self.table.find(value)
+        if offset == -1:
+            offset = len(self.table)
+            self.table += value
+        return f"StrRef::new({offset}, {len(value)})"
+
+    def literal(self):
+        """
+        Renders the table as a Rust string literal.
+        """
+        escaped = (
+            self.table
+            .replace("\\", "\\\\")
+            .replace('"', '\\"')
+            .replace(self.LIST_SEPARATOR, "\\0")
+        )
+        return f'"{escaped}"'
+
+
+def unordered_ipc(metric):
+    return metric.metadata.get("permit_non_commutative_operations_over_ipc", False)
+
+
 def rust_datatypes_filter(value):
     """
     A Jinja2 filter that renders Rust literals.
@@ -212,7 +345,7 @@ def test_get_type(metric_type):
     if metric_type == "boolean":
         return "bool"
     elif metric_type == "counter":
-        return "i32"
+        return "u32"
     elif metric_type in {
         "custom_distribution",
         "memory_distribution",
@@ -222,7 +355,7 @@ def test_get_type(metric_type):
     elif metric_type == "string":
         return "String"
     elif metric_type == "quantity":
-        return "i64"
+        return "u64"
     else:
         return "UNSUPPORTED"
 
@@ -262,52 +395,15 @@ def output_rust(objs, output_fd, ping_names_by_app_id, options={}):
     ping_schedule_reverse_map = get_schedule_reverse_map(objs)
 
     
+    table_types = [table_type_info(t) for t in METRIC_TYPES]
+    tables_by_type = {t["name"]: t for t in table_types}
+    submetric_types = [
+        {"map": t.upper() + "_MAP", "rust": f"Labeled{class_name(t)}"}
+        for t in SUBMETRIC_TYPES
+    ]
     
     
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    objs_by_type = {}
-
-    
-    
-    
-    
-    
-    
-    events_by_id = {}
-
-    
-    
-    
-    
-    
-    
-    objects_by_id = {}
-
-    
-    
-    
-    
-    
-    
-    dual_labeled_counters_by_id = {}
-
-    
-    
-    
-    
-    
-    
-    
-    
-    labeleds_by_id_by_type = {}
+    objects = []
 
     if "pings" in objs:
         template_filename = "rust_pings.jinja2"
@@ -316,43 +412,20 @@ def output_rust(objs, output_fd, ping_names_by_app_id, options={}):
         template_filename = "rust.jinja2"
         objs = get_metrics(objs)
         for category_name, category_value in objs.items():
+            category_snake = util.snake_case(category_name)
             for metric in category_value.values():
-                
-                const_name = util.snake_case(metric.type).upper() + "_MAP"
-                typ = type_name(metric)
-                key = (const_name, typ)
-
-                metric_name = util.snake_case(metric.name)
-                category_snake = util.snake_case(category_name)
-                full_path = f"{category_snake}::{metric_name}"
-
-                if metric.type == "event":
-                    events_by_id[rust_int(get_metric_id(metric))] = full_path
-                    continue
                 if metric.type == "object":
-                    objects_by_id[rust_int(get_metric_id(metric))] = full_path
+                    metric_snake = util.snake_case(metric.name)
+                    objects.append({"path": f"{category_snake}::{metric_snake}"})
                     continue
-                if metric.type == "dual_labeled_counter":
-                    dual_labeled_counters_by_id[rust_int(get_metric_id(metric))] = (
-                        full_path
+                if metric.type not in tables_by_type:
+                    raise ValueError(
+                        f"No table support for metric type {metric.type} "
+                        f"({category_name}.{metric.name})"
                     )
-                    continue
+                tables_by_type[metric.type]["metrics"].append(metric)
 
-                if getattr(metric, "labeled", False):
-                    labeled_type = metric.type[8:]
-                    if labeled_type not in labeleds_by_id_by_type:
-                        labeleds_by_id_by_type[labeled_type] = {}
-                    labeleds_by_id_by_type[labeled_type][
-                        rust_int(get_metric_id(metric))
-                    ] = (
-                        full_path,
-                        metric.labels and len(metric.labels),
-                    )
-                    continue
-
-                if key not in objs_by_type:
-                    objs_by_type[key] = []
-                objs_by_type[key].append((rust_int(get_metric_id(metric)), full_path))
+    strings = StringTable()
 
     
     template = util.get_jinja2_template(
@@ -364,7 +437,11 @@ def output_rust(objs, output_fd, ping_names_by_app_id, options={}):
             ("extra_type_name", extra_type_name),
             ("structure_type_name", structure_type_name),
             ("ctor", ctor),
+            ("api_type", api_type),
+            ("api_ctor", api_ctor),
             ("extra_keys", extra_keys),
+            ("str_ref", strings.ref),
+            ("unordered_ipc", unordered_ipc),
             ("metric_id", lambda metric: rust_int(get_metric_id(metric))),
             ("ping_id", lambda ping: rust_int(get_ping_id(ping))),
         ),
@@ -373,13 +450,12 @@ def output_rust(objs, output_fd, ping_names_by_app_id, options={}):
     output_fd.write(
         template.render(
             all_objs=objs,
+            objects=objects,
+            strings=strings,
+            table_types=table_types,
+            submetric_types=submetric_types,
             common_metric_data_args=common_metric_data_args,
-            metric_by_type=objs_by_type,
             extra_args=util.extra_args,
-            events_by_id=events_by_id,
-            objects_by_id=objects_by_id,
-            dual_labeled_counters_by_id=dual_labeled_counters_by_id,
-            labeleds_by_id_by_type=labeleds_by_id_by_type,
             submetric_bit=ID_BITS - ID_SIGNAL_BITS,
             ping_names_by_app_id=ping_names_by_app_id,
             ping_schedule_reverse_map=ping_schedule_reverse_map,

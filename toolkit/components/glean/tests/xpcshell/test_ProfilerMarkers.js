@@ -1167,7 +1167,7 @@ add_task(async function test_fog_custom_distribution() {
       type: "DistMetric",
       cat: "test_only.ipc",
       id: "a_custom_dist",
-      samples: "[-7]",
+      samples: "[18446744073709551609]",
     },
     {
       type: "DistMetric",
@@ -1229,7 +1229,7 @@ add_task(async function test_jog_custom_distribution_markers() {
       type: "DistMetric",
       cat: "jog_cat",
       id: "jog_custom_dist",
-      samples: "[-7]",
+      samples: "[18446744073709551609]",
     },
   ]);
 });

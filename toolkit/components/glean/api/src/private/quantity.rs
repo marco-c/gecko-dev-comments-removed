@@ -89,7 +89,7 @@ impl Quantity for QuantityMetric {
     
     
     
-    pub fn set(&self, value: i64) {
+    pub fn set(&self, value: u64) {
         match self {
             #[allow(unused)]
             QuantityMetric::Parent { id, inner } => {
@@ -99,7 +99,7 @@ impl Quantity for QuantityMetric {
                         "Quantity::set",
                         super::profiler_utils::TelemetryProfilerCategory,
                         Default::default(),
-                        super::profiler_utils::IntLikeMetricMarker::<QuantityMetric, i64>::new(
+                        super::profiler_utils::IntLikeMetricMarker::<QuantityMetric, u64>::new(
                             *id, None, value,
                         ),
                     );
@@ -107,10 +107,15 @@ impl Quantity for QuantityMetric {
                 inner.set(value);
             }
             QuantityMetric::Child(_) => {
-                log::error!("Unable to set quantity metric in non-main process. This operation will be ignored.");
+                log::error!(
+                    "Unable to set quantity metric in non-main process. This operation will be ignored."
+                );
                 
                 
-                assert!(!crate::ipc::is_in_automation(), "Attempted to set quantity metric in non-main process, which is forbidden. This panics in automation.");
+                assert!(
+                    !crate::ipc::is_in_automation(),
+                    "Attempted to set quantity metric in non-main process, which is forbidden. This panics in automation."
+                );
                 
             }
             QuantityMetric::UnorderedChild(meta) => {
@@ -119,7 +124,7 @@ impl Quantity for QuantityMetric {
                     "Quantity::set",
                     super::profiler_utils::TelemetryProfilerCategory,
                     Default::default(),
-                    super::profiler_utils::IntLikeMetricMarker::<QuantityMetric, i64>::new(
+                    super::profiler_utils::IntLikeMetricMarker::<QuantityMetric, u64>::new(
                         meta.id.into(),
                         None,
                         value,
@@ -149,7 +154,7 @@ impl Quantity for QuantityMetric {
     
     
     
-    pub fn test_get_num_recorded_errors(&self, error: glean::ErrorType) -> i32 {
+    pub fn test_get_num_recorded_errors(&self, error: glean::ErrorType) -> u32 {
         match self {
             QuantityMetric::Parent { inner, .. } => inner.test_get_num_recorded_errors(error),
             _ => panic!(
@@ -161,7 +166,7 @@ impl Quantity for QuantityMetric {
 
 #[inherent]
 impl glean::TestGetValue for QuantityMetric {
-    type Output = i64;
+    type Output = u64;
 
     
     
@@ -175,7 +180,7 @@ impl glean::TestGetValue for QuantityMetric {
     
     
     
-    pub fn test_get_value(&self, ping_name: Option<String>) -> Option<i64> {
+    pub fn test_get_value(&self, ping_name: Option<String>) -> Option<u64> {
         match self {
             QuantityMetric::Parent { inner, .. } => inner.test_get_value(ping_name),
             _ => {

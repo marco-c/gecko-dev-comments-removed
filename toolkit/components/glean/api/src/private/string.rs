@@ -101,10 +101,15 @@ impl glean::traits::String for StringMetric {
                 inner.set(value);
             }
             StringMetric::Child(_) => {
-                log::error!("Unable to set string metric in non-main process. This operation will be ignored.");
+                log::error!(
+                    "Unable to set string metric in non-main process. This operation will be ignored."
+                );
                 
                 
-                assert!(!crate::ipc::is_in_automation(), "Attempted to set string metric in non-main process, which is forbidden. This panics in automation.");
+                assert!(
+                    !crate::ipc::is_in_automation(),
+                    "Attempted to set string metric in non-main process, which is forbidden. This panics in automation."
+                );
                 
             }
         };
@@ -123,7 +128,7 @@ impl glean::traits::String for StringMetric {
     
     
     
-    pub fn test_get_num_recorded_errors(&self, error: glean::ErrorType) -> i32 {
+    pub fn test_get_num_recorded_errors(&self, error: glean::ErrorType) -> u32 {
         match self {
             StringMetric::Parent { id: _, inner } => inner.test_get_num_recorded_errors(error),
             StringMetric::Child(_) => panic!(

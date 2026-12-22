@@ -15,6 +15,8 @@ pub use glean::{
 #[macro_use]
 mod metric_getter;
 
+pub mod table;
+
 mod boolean;
 mod counter;
 mod custom_distribution;
@@ -132,6 +134,7 @@ impl ChildMetricMeta {
 
 #[cfg(feature = "with_gecko")]
 pub(crate) mod profiler_utils {
+    use std::convert::TryInto;
     use std::marker::PhantomData;
 
     use chrono::{DateTime, FixedOffset, Local};
@@ -319,7 +322,7 @@ pub(crate) mod profiler_utils {
     #[derive(serde::Serialize, serde::Deserialize, Debug)]
     pub(crate) struct IntLikeMetricMarker<MetricT, T>
     where
-        T: Into<i64>,
+        T: Into<u64>,
     {
         id: super::MetricId,
         label: Option<String>,
@@ -329,7 +332,7 @@ pub(crate) mod profiler_utils {
 
     impl<MetricT, T> IntLikeMetricMarker<MetricT, T>
     where
-        T: Into<i64>,
+        T: Into<u64>,
     {
         pub fn new(
             id: super::MetricId,
@@ -348,7 +351,7 @@ pub(crate) mod profiler_utils {
     impl<MetricT: MetricMetadataGetter + MetricNamer, T> gecko_profiler::ProfilerMarker
         for IntLikeMetricMarker<MetricT, T>
     where
-        T: serde::Serialize + serde::de::DeserializeOwned + Into<i64> + Copy,
+        T: serde::Serialize + serde::de::DeserializeOwned + Into<u64> + Copy,
     {
         fn marker_type_name() -> &'static str {
             "IntLikeMetric"
@@ -377,7 +380,10 @@ pub(crate) mod profiler_utils {
                 json_writer,
             );
 
-            json_writer.int_property("val", self.val.clone().into());
+            json_writer.int_property(
+                "val",
+                self.val.clone().into().try_into().unwrap_or(i64::MAX),
+            );
         }
     }
 
@@ -631,7 +637,7 @@ pub trait TestGetNumErrors {
     
     
     
-    fn test_get_num_recorded_errors(&self, error_type: glean::ErrorType) -> i32;
+    fn test_get_num_recorded_errors(&self, error_type: glean::ErrorType) -> u32;
 }
 
 #[cfg(test)]

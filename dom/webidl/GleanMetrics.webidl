@@ -1,4 +1,3 @@
-/* -*- Mode: IDL; tab-width: 2; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/.
@@ -88,7 +87,7 @@ interface GleanCounter : GleanMetric {
    *
    * @param aAmount The (optional) amount to increase by. Should be positive. Defaults to 1.
    */
-  undefined add(optional long aAmount = 1);
+  undefined add(optional unsigned long aAmount = 1);
 
   /**
    * **Test-only API**
@@ -108,7 +107,7 @@ interface GleanCounter : GleanMetric {
    * @return value of the stored metric, or null if there is no value.
    */
   [Throws, ChromeOnly]
-  long? testGetValue(optional UTF8String aPingName = "");
+  unsigned long? testGetValue(optional UTF8String aPingName = "");
 };
 
 dictionary GleanDistributionData {
@@ -156,7 +155,7 @@ interface GleanTimingDistribution : GleanMetric {
    * Notes: Discards any negative value in `samples`
    * and report an `ErrorType::InvalidValue` for each of them.
    */
-  undefined accumulateSamples(sequence<long long> aSamples);
+  undefined accumulateSamples(sequence<unsigned long long> aSamples);
 
   /**
    * Accumulates the provided single signed sample in the metric.
@@ -168,7 +167,7 @@ interface GleanTimingDistribution : GleanMetric {
    * Notes: Discards any negative value of `sample` and reports an
    * `ErrorType::InvalidValue`.
    */
-  undefined accumulateSingleSample(long long aSample);
+  undefined accumulateSingleSample(unsigned long long aSample);
 
   /**
    * **Test-only API**
@@ -245,7 +244,7 @@ interface GleanCustomDistribution : GleanMetric {
    * Notes: Discards any negative value in `samples`
    * and report an `ErrorType::InvalidValue` for each of them.
    */
-  undefined accumulateSamples(sequence<long long> aSamples);
+  undefined accumulateSamples(sequence<unsigned long long> aSamples);
 
   /**
    * Accumulates the provided single signed sample in the metric.
@@ -255,7 +254,7 @@ interface GleanCustomDistribution : GleanMetric {
    * Notes: Discards any negative value of `sample` and reports an
    * `ErrorType::InvalidValue`.
    */
-  undefined accumulateSingleSample(long long aSample);
+  undefined accumulateSingleSample(unsigned long long aSample);
 
   /**
    * **Test-only API**
@@ -495,7 +494,7 @@ interface GleanQuantity : GleanMetric {
    *
    * @param aValue The value to set the metric to.
    */
-  undefined set(long long aValue);
+  undefined set(unsigned long long aValue);
 
   /**
    * **Test-only API**
@@ -515,7 +514,7 @@ interface GleanQuantity : GleanMetric {
    * @return value of the stored metric, or null if there is no value.
    */
   [Throws, ChromeOnly]
-  long long? testGetValue(optional UTF8String aPingName = "");
+  unsigned long long? testGetValue(optional UTF8String aPingName = "");
 };
 
 [Func="GleanWebidlEnabled", Exposed=Window]
@@ -525,7 +524,7 @@ interface GleanDenominator : GleanMetric {
    *
    * @param aAmount The (optional) amount to increase by. Should be positive. Defaults to 1.
    */
-  undefined add(optional long aAmount = 1);
+  undefined add(optional unsigned long aAmount = 1);
 
   /**
    * **Test-only API**
@@ -545,12 +544,12 @@ interface GleanDenominator : GleanMetric {
    * @return value of the stored metric, or null if there is no value.
    */
   [Throws, ChromeOnly]
-  long? testGetValue(optional UTF8String aPingName = "");
+  unsigned long? testGetValue(optional UTF8String aPingName = "");
 };
 
 dictionary GleanRateData {
-  required long numerator;
-  required long denominator;
+  required unsigned long numerator;
+  required unsigned long denominator;
 };
 
 [Func="GleanWebidlEnabled", Exposed=Window]
@@ -560,7 +559,7 @@ interface GleanNumerator : GleanMetric {
    *
    * @param aAmount The (optional) amount to increase by. Should be positive. Defaults to 1.
    */
-  undefined addToNumerator(optional long aAmount = 1);
+  undefined addToNumerator(optional unsigned long aAmount = 1);
 
   /**
    * **Test-only API**
@@ -590,14 +589,14 @@ interface GleanRate : GleanMetric {
    *
    * @param aAmount The (optional) amount to increase by. Should be positive. Defaults to 1.
    */
-  undefined addToNumerator(optional long aAmount = 1);
+  undefined addToNumerator(optional unsigned long aAmount = 1);
 
   /*
    * Increases the denominator by `amount`.
    *
    * @param aAmount The (optional) amount to increase by. Should be positive. Defaults to 1.
    */
-  undefined addToDenominator(optional long aAmount = 1);
+  undefined addToDenominator(optional unsigned long aAmount = 1);
 
   /**
    * **Test-only API**

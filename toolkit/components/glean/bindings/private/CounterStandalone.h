@@ -21,7 +21,7 @@ class CounterStandalone {
 
 
 
-  void Add(int32_t aAmount = 1) const;
+  void Add(uint32_t aAmount = 1) const;
 
  protected:
   const uint32_t mId;

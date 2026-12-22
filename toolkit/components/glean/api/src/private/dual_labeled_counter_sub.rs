@@ -47,7 +47,7 @@ impl Counter for DualLabeledCounterSubMetric {
     
     
     
-    pub fn add(&self, amount: i32) {
+    pub fn add(&self, amount: u32) {
         match self {
             DualLabeledCounterSubMetric::Parent(p) => p.add(amount),
             DualLabeledCounterSubMetric::Child { id, dual_labels } => {
@@ -95,7 +95,7 @@ impl Counter for DualLabeledCounterSubMetric {
     
     
     
-    pub fn test_get_num_recorded_errors(&self, error: glean::ErrorType) -> i32 {
+    pub fn test_get_num_recorded_errors(&self, error: glean::ErrorType) -> u32 {
         match self {
             DualLabeledCounterSubMetric::Parent(p) => p.test_get_num_recorded_errors(error),
             DualLabeledCounterSubMetric::Child { id, .. } => panic!(
@@ -108,7 +108,7 @@ impl Counter for DualLabeledCounterSubMetric {
 
 #[inherent]
 impl glean::TestGetValue for DualLabeledCounterSubMetric {
-    type Output = i32;
+    type Output = u32;
 
     
     
@@ -122,7 +122,7 @@ impl glean::TestGetValue for DualLabeledCounterSubMetric {
     
     
     
-    pub fn test_get_value(&self, ping_name: Option<String>) -> Option<i32> {
+    pub fn test_get_value(&self, ping_name: Option<String>) -> Option<u32> {
         match self {
             DualLabeledCounterSubMetric::Parent(p) => p.test_get_value(ping_name),
             DualLabeledCounterSubMetric::Child { id, .. } => {

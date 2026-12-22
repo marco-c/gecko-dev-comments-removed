@@ -545,27 +545,23 @@ add_task(function test_gifft_numeric_limits() {
 
   
   
-  Glean.testOnlyIpc.aCounter.add(-20);
-  
-  
-  Assert.throws(
-    () => Glean.testOnlyIpc.aCounter.testGetValue(),
-    /DataError/,
-    "Can't get the value when you're error'd"
+  Glean.testOnlyIpc.aCounter.add(-1);
+  Assert.equal(
+    Math.pow(2, 32) - 1,
+    scalarValue("telemetry.test.mirror_for_counter")
   );
-  Assert.equal(undefined, scalarValue("telemetry.test.mirror_for_counter"));
   
   Services.fog.testResetFOG();
 
   
   
   Glean.testOnlyIpc.aCounter.add(Math.pow(2, 31) - 1);
-  Glean.testOnlyIpc.aCounter.add(1);
+  Glean.testOnlyIpc.aCounter.add(2);
   Glean.testOnlyIpc.aCounter.add(Math.pow(2, 31) - 1);
   Glean.testOnlyIpc.aCounter.add(2);
   
   
-  Assert.equal(Math.pow(2, 31) - 1, Glean.testOnlyIpc.aCounter.testGetValue());
+  Assert.equal(Math.pow(2, 32) - 1, Glean.testOnlyIpc.aCounter.testGetValue());
   
   Assert.equal(1, scalarValue("telemetry.test.mirror_for_counter"));
 
@@ -573,13 +569,11 @@ add_task(function test_gifft_numeric_limits() {
   
   Glean.testOnly.meaningOfLife.set(-42);
   
-  Assert.throws(
-    () => Glean.testOnly.meaningOfLife.testGetValue(),
-    /DataError/,
-    "Can't get the value when you're error'd"
-  );
   
-  Assert.equal(undefined, scalarValue("telemetry.test.mirror_for_quantity"));
+  Assert.equal(
+    Math.pow(2, 32) - 1,
+    scalarValue("telemetry.test.mirror_for_quantity")
+  );
   
   Services.fog.testResetFOG();
 
@@ -594,15 +588,10 @@ add_task(function test_gifft_numeric_limits() {
 
   
   
-  Glean.testOnlyIpc.irate.addToNumerator(-22);
+  Glean.testOnlyIpc.irate.addToNumerator(-1);
   Glean.testOnlyIpc.irate.addToDenominator(7);
-  Assert.throws(
-    () => Glean.testOnlyIpc.irate.testGetValue(),
-    /DataError/,
-    "Can't get the value when you're error'd"
-  );
   Assert.deepEqual(
-    { denominator: 7 },
+    { numerator: Math.pow(2, 32) - 1, denominator: 7 },
     keyedScalarValue("telemetry.test.mirror_for_rate")
   );
   
@@ -612,14 +601,9 @@ add_task(function test_gifft_numeric_limits() {
 
   
   Glean.testOnlyIpc.irate.addToNumerator(22);
-  Glean.testOnlyIpc.irate.addToDenominator(-7);
-  Assert.throws(
-    () => Glean.testOnlyIpc.irate.testGetValue(),
-    /DataError/,
-    "Can't get the value when you're error'd"
-  );
+  Glean.testOnlyIpc.irate.addToDenominator(-1);
   Assert.deepEqual(
-    { numerator: 22 },
+    { numerator: 22, denominator: Math.pow(2, 32) - 1 },
     keyedScalarValue("telemetry.test.mirror_for_rate")
   );
 

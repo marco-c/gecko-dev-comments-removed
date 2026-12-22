@@ -38,7 +38,7 @@ class DenominatorMetric : public DenominatorStandalone {
 
 
 
-  Result<Maybe<int32_t>, nsCString> TestGetValue(
+  Result<Maybe<uint32_t>, nsCString> TestGetValue(
       const nsACString& aPingName = nsCString()) const;
 };
 }  
@@ -51,10 +51,10 @@ class GleanDenominator final : public GleanMetric {
   virtual JSObject* WrapObject(
       JSContext* aCx, JS::Handle<JSObject*> aGivenProto) override final;
 
-  void Add(int32_t aAmount);
+  void Add(uint32_t aAmount);
 
-  dom::Nullable<int32_t> TestGetValue(const nsACString& aPingName,
-                                      ErrorResult& aRv);
+  dom::Nullable<uint32_t> TestGetValue(const nsACString& aPingName,
+                                       ErrorResult& aRv);
 
  private:
   virtual ~GleanDenominator() = default;

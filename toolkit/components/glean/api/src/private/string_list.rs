@@ -125,7 +125,10 @@ impl StringList for StringListMetric {
                 );
                 
                 
-                assert!(!crate::ipc::is_in_automation(), "Attempted to set string list metric in non-main process, which is forbidden. This panics in automation.");
+                assert!(
+                    !crate::ipc::is_in_automation(),
+                    "Attempted to set string list metric in non-main process, which is forbidden. This panics in automation."
+                );
                 
             }
         }
@@ -144,7 +147,7 @@ impl StringList for StringListMetric {
     
     
     
-    pub fn test_get_num_recorded_errors(&self, error: glean::ErrorType) -> i32 {
+    pub fn test_get_num_recorded_errors(&self, error: glean::ErrorType) -> u32 {
         match self {
             StringListMetric::Parent { inner, .. } => inner.test_get_num_recorded_errors(error),
             StringListMetric::Child(meta) => panic!(

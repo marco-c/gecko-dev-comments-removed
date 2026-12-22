@@ -143,7 +143,7 @@ mod private {
     
     
     impl Sealed for LabeledCounterMetric {
-        type Output = i32;
+        type Output = u32;
         type GleanMetric = glean::private::CounterMetric;
 
         fn from_glean_metric(
@@ -299,7 +299,7 @@ mod private {
     
     
     impl Sealed for LabeledQuantityMetric {
-        type Output = i64;
+        type Output = u64;
         type GleanMetric = glean::private::QuantityMetric;
 
         fn from_glean_metric(
@@ -470,7 +470,7 @@ where
     
     
     
-    pub fn test_get_num_recorded_errors(&self, error: ErrorType) -> i32 {
+    pub fn test_get_num_recorded_errors(&self, error: ErrorType) -> u32 {
         if need_ipc() {
             panic!("Use of labeled metrics in IPC land not yet implemented!");
         } else {

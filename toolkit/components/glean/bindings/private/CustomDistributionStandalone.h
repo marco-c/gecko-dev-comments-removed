@@ -20,14 +20,6 @@ class CustomDistributionStandalone {
 
   void AccumulateSingleSample(uint64_t aSample) const;
 
-  
-
-
-
-
-
-  void AccumulateSingleSampleSigned(int64_t aSample) const;
-
  protected:
   const uint32_t mId;
 };
