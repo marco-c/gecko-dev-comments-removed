@@ -8,12 +8,14 @@
 
 #include "AnimatedPropertyIDSet.h"
 #include "CSSPropertyId.h"
+#include "mozilla/AnimationUtils.h"
 #include "mozilla/ComputedStyle.h"
 #include "mozilla/EffectSet.h"
 #include "mozilla/ElementAnimationData.h"
 #include "mozilla/EventDispatcher.h"
 #include "mozilla/RestyleManager.h"
 #include "mozilla/ServoBindings.h"
+#include "mozilla/StaticPrefs_layout.h"
 #include "mozilla/StyleAnimationValue.h"
 #include "mozilla/dom/CSSTransition.h"
 #include "mozilla/dom/Document.h"
@@ -37,21 +39,36 @@ using namespace mozilla::css;
 
 bool nsTransitionManager::UpdateTransitions(
     dom::Element* aElement, const PseudoStyleRequest& aPseudoRequest,
-    const ComputedStyle& aOldStyle, const ComputedStyle& aNewStyle) {
+    const ComputedStyle* aOldStyle, const ComputedStyle& aNewStyle) {
   if (mPresContext->Medium() == nsGkAtoms::print) {
     
     return false;
   }
 
   MOZ_ASSERT(mPresContext->IsDynamic());
-  if (aNewStyle.StyleDisplay()->mDisplay == StyleDisplay::None) {
+  if (aNewStyle.StyleDisplay()->mDisplay == StyleDisplay::None &&
+      !StaticPrefs::layout_css_display_animations_enabled()) {
     StopAnimationsForElement(aElement, aPseudoRequest);
     return false;
   }
 
-  auto* collection = CSSTransitionCollection::Get(aElement, aPseudoRequest);
-  return DoUpdateTransitions(*aNewStyle.StyleUIReset(), aElement,
-                             aPseudoRequest, collection, aOldStyle, aNewStyle);
+  bool updated = false;
+  if (aOldStyle) {
+    auto* collection = CSSTransitionCollection::Get(aElement, aPseudoRequest);
+    updated =
+        DoUpdateTransitions(*aNewStyle.StyleUIReset(), aElement, aPseudoRequest,
+                            collection, *aOldStyle, aNewStyle);
+  }
+
+  
+  
+  if (StaticPrefs::layout_css_display_animations_enabled() &&
+      AnimationUtils::ShouldTerminateAnimationsForDisplayNone(
+          *mPresContext, aElement, aPseudoRequest, aNewStyle)) {
+    StopAnimationsForElement(aElement, aPseudoRequest);
+    return false;
+  }
+  return updated;
 }
 
 
