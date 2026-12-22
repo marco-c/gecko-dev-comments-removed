@@ -44,6 +44,9 @@ import mozilla.components.compose.base.theme.Theme
 import org.mozilla.fenix.R
 import org.mozilla.fenix.onboarding.store.PrivacyPreferencesAction
 import org.mozilla.fenix.onboarding.store.PrivacyPreferencesStore
+import org.mozilla.fenix.onboarding.view.hapticOnCheckedChange
+import org.mozilla.fenix.onboarding.view.hapticOnClick
+import org.mozilla.fenix.onboarding.view.hapticOnLinkClick
 import org.mozilla.fenix.theme.FirefoxTheme
 
 /** Dialog to manage privacy preferences during onboarding. */
@@ -64,14 +67,14 @@ fun ManagePrivacyPreferencesDialog(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             shape = MaterialTheme.shapes.small,
         ) {
-            Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.padding(FirefoxTheme.layout.space.static200).verticalScroll(rememberScrollState())) {
                 Title()
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static200))
 
                 UsageDataPreference(store, state.usageDataEnabled, onUsageDataLinkClick)
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static300))
 
                 CrashReportingPreference(
                     store,
@@ -79,7 +82,7 @@ fun ManagePrivacyPreferencesDialog(
                     onCrashReportingLinkClick,
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static200))
 
                 PositiveButton(onDismissRequest)
             }
@@ -111,14 +114,14 @@ private fun CrashReportingPreference(
         labelStyle = FirefoxTheme.typography.body2,
     )
 
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static100))
 
     Text(
         text = stringResource(R.string.onboarding_preferences_dialog_crash_reporting_description),
         style = FirefoxTheme.typography.caption,
     )
 
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static200))
 
     LinkText(
         text = stringResource(R.string.onboarding_preferences_dialog_crash_reporting_learn_more_2),
@@ -127,7 +130,7 @@ private fun CrashReportingPreference(
                 LinkTextState(
                     text = stringResource(id = R.string.onboarding_preferences_dialog_crash_reporting_learn_more_2),
                     url = "",
-                    onClick = { onLinkClick() },
+                    onClick = hapticOnLinkClick { onLinkClick() },
                 )
             ),
         style = FirefoxTheme.typography.caption,
@@ -150,14 +153,14 @@ private fun UsageDataPreference(
         labelStyle = FirefoxTheme.typography.body2,
     )
 
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static100))
 
     Text(
         text = stringResource(R.string.onboarding_preferences_dialog_usage_data_description_2),
         style = FirefoxTheme.typography.caption,
     )
 
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static200))
 
     LinkText(
         text = stringResource(R.string.onboarding_preferences_dialog_usage_data_learn_more_2),
@@ -166,7 +169,7 @@ private fun UsageDataPreference(
                 LinkTextState(
                     text = stringResource(id = R.string.onboarding_preferences_dialog_usage_data_learn_more_2),
                     url = "",
-                    onClick = { onLinkClick() },
+                    onClick = hapticOnLinkClick { onLinkClick() },
                 )
             ),
         style = FirefoxTheme.typography.caption,
@@ -181,7 +184,7 @@ private fun PositiveButton(onDismissRequest: () -> Unit) {
     ) {
         TextButton(
             text = stringResource(R.string.onboarding_preferences_dialog_positive_button),
-            onClick = { onDismissRequest() },
+            onClick = hapticOnClick { onDismissRequest() },
         )
     }
 }
@@ -196,16 +199,18 @@ private fun SwitchWithLabel(
     labelStyle: TextStyle = FirefoxTheme.typography.body1,
     onCheckedChange: ((Boolean) -> Unit),
 ) {
+    val onCheckedChangeWithHaptic = hapticOnCheckedChange(onCheckedChange)
+
     Row(
         modifier =
             Modifier.toggleable(
                     value = checked,
                     enabled = enabled,
                     role = Role.Switch,
-                    onValueChange = onCheckedChange,
+                    onValueChange = onCheckedChangeWithHaptic,
                 )
                 .then(modifier),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(FirefoxTheme.layout.space.static200),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -239,7 +244,7 @@ private fun SwitchWithLabel(
         Switch(
             modifier = Modifier.clearAndSetSemantics {},
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = onCheckedChangeWithHaptic,
             enabled = enabled,
         )
     }
