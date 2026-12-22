@@ -289,8 +289,10 @@ bool HTMLTableAccessible::InsertChildAt(uint32_t aIndex,
   
   
   
-  return HyperTextAccessible::InsertChildAt(
-      aChild->IsHTMLCaption() ? 0 : aIndex, aChild);
+  
+  bool isOurCaption = aChild->IsHTMLCaption() && !aChild->IsRelocated() &&
+                      mContent == aChild->GetContent()->GetParent();
+  return HyperTextAccessible::InsertChildAt(isOurCaption ? 0 : aIndex, aChild);
 }
 
 uint64_t HTMLTableAccessible::NativeState() const {

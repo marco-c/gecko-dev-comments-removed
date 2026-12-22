@@ -676,8 +676,12 @@ class DocAccessible : public HyperTextAccessible,
   void PutChildrenBack(nsTArray<RefPtr<LocalAccessible>>* aChildren,
                        uint32_t aStartIdx);
 
+  
+
+
+
   bool MoveChild(LocalAccessible* aChild, LocalAccessible* aNewParent,
-                 int32_t aIdxInParent);
+                 int32_t aIdxInParent, bool aIsARIAOwned = false);
 
   
 
