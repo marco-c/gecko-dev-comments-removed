@@ -55,6 +55,12 @@ TEST_HARNESS_BINS = [
 
 TEST_HARNESS_DLLS = ["crashinjectdll", "mozglue", "msvcp*", "vcruntime*"]
 
+
+
+
+if buildconfig.substs.get("OS_ARCH") == "WINNT":
+    TEST_HARNESS_DLLS += ["nss3", "softokn3", "freebl3"]
+
 TRAIN_HOP_DLLS = [
     "xul",
     "nss3",

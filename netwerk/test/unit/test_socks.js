@@ -49,6 +49,12 @@ function runScriptSubprocess(script, args) {
   var proc = new Process(bin);
   var procArgs = [];
 
+  
+  
+  if (!bin.leafName.startsWith("xpcshell")) {
+    procArgs.push("--xpcshell");
+  }
+
   if (AppConstants.platform != "macosx") {
     var grebind = ds.get("GreBinD", Ci.nsIFile);
     if (!grebind.exists()) {

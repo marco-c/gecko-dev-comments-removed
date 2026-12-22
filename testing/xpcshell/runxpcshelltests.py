@@ -1731,6 +1731,13 @@ class XPCShellTests:
         self.buildCoreEnvironment()
         if sys.platform == "win32":
             self.env["PATH"] = self.env["PATH"] + ";" + self.xrePath
+            if self.variant == "msix" and self.utility_path:
+                
+                
+                
+                self.env["PATH"] = (
+                    os.path.abspath(self.utility_path) + ";" + self.env["PATH"]
+                )
         elif sys.platform in ("os2emx", "os2knix"):
             os.environ["BEGINLIBPATH"] = self.xrePath + ";" + self.env["BEGINLIBPATH"]
             os.environ["LIBPATHSTRICT"] = "T"
