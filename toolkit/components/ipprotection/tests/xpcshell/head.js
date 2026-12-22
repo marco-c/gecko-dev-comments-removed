@@ -30,6 +30,12 @@ const { ProxyPass, ProxyUsage, Entitlement } = ChromeUtils.importESModule(
 const { RemoteSettings } = ChromeUtils.importESModule(
   "resource://services-settings/remote-settings.sys.mjs"
 );
+const { AppConstants } = ChromeUtils.importESModule(
+  "resource://gre/modules/AppConstants.sys.mjs"
+);
+const { PrefServerList } = ChromeUtils.importESModule(
+  "moz-src:///toolkit/components/ipprotection/IPProtectionServerlist.sys.mjs"
+);
 const { IPProtectionActivator } = ChromeUtils.importESModule(
   "moz-src:///toolkit/components/ipprotection/IPProtectionActivator.sys.mjs"
 );
@@ -148,6 +154,28 @@ async function putServerInRemoteSettings(
   await client.db.clear();
   await client.db.create(US);
   await client.db.importChanges({}, Date.now());
+
+  maybeSetEnterpriseServerlistOverride([US]);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+function maybeSetEnterpriseServerlistOverride(countries) {
+  if (!AppConstants.MOZ_ENTERPRISE) {
+    return;
+  }
+  Services.prefs
+    .getDefaultBranch("")
+    .setStringPref(PrefServerList.PREF_NAME, JSON.stringify(countries));
 }
 
 
