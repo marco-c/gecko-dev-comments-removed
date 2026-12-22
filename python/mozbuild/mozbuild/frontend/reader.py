@@ -43,6 +43,7 @@ import mozpack.path as mozpath
 import mozshellutil
 from mach.util import record_resource_marker, resource_marker
 from mozpack.files import FileFinder
+from mozversioncontrol import get_vcs_tracked_files
 
 from mozbuild.base import ExecutionSummary
 from mozbuild.util import (
@@ -1153,23 +1154,45 @@ class BuildReader:
         else:
             shutdown()
 
+    def _tracked_mozbuild_paths(self):
+        paths = []
+        for subdir in ("", "comm"):
+            path = mozpath.join(self.config.topsrcdir, subdir)
+            if subdir and not os.path.exists(path):
+                continue
+            if (
+                tracked := get_vcs_tracked_files(path, ["**/moz.build"], untracked=True)
+            ) is None:
+                return None
+            paths += [mozpath.join(subdir, p) for p in tracked]
+        return paths
+
     def all_mozbuild_paths(self):
         """Iterator over all available moz.build files.
 
         This method has little to do with the reader. It should arguably belong
         elsewhere.
         """
-        
-        
-        
-        
-        
-        
-        
-
         base_dir = self._relevant_mozbuild_finder.base
         
         ignores = self._relevant_mozbuild_finder.ignore
+
+        if (tracked := self._tracked_mozbuild_paths()) is not None:
+            ignored = mozpath.matcher(ignores)
+            for path in tracked:
+                if ignored(path):
+                    continue
+                if os.path.exists(mozpath.join(base_dir, path)):
+                    yield path
+            return
+
+        
+        
+        
+        
+        
+        
+        
 
         def should_include_dir(relpath, d):
             d = mozpath.join(relpath, d)
