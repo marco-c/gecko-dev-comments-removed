@@ -71,6 +71,13 @@ void GetNavigationEntryName(nsITimedChannel* aChannel, Document* aDocument,
   CopyUTF8toUTF16(spec, aSpec);
 }
 
+
+
+TimeDuration PresentationFeedbackTimeout() {
+  return TimeDuration::FromMilliseconds(
+      StaticPrefs::dom_performance_presentation_time_feedback_timeout_ms());
+}
+
 bool MatchesNameAndType(PerformanceEntry* aEntry, const nsAString& aName,
                         const Optional<nsAString>& aEntryType) {
   return aEntry && aEntry->GetName()->Equals(aName) &&
@@ -290,11 +297,25 @@ void PerformanceMainThread::QueuePaintTimedEntry(PerformanceEntry* aEntry) {
   
   
   
-  if (mPendingPaintTimedEntries.IsEmpty() ||
+  
+  
+  
+  
+  const bool presented =
+      aEntry->GetPaintTimingInfo()->HasPresentationFeedback();
+  if (presented || mPendingPaintTimedEntries.IsEmpty() ||
       mPendingPaintTimedEntries.LastElement().mTransactionId != transactionId ||
       mPendingPaintTimedEntries.LastElement().mFlushTime) {
-    mPendingPaintTimedEntries.AppendElement(
-        PendingPaintTimedEntries{transactionId});
+    PendingPaintTimedEntries* group = mPendingPaintTimedEntries.AppendElement(
+        PendingPaintTimedEntries{transactionId, TimeStamp::Now()});
+    group->mEntries.AppendElement(aEntry);
+    if (presented) {
+      ResolvePaintTimedEntries(*group, TimeStamp());
+    }
+    if (mPendingPaintTimedEntries.Length() == 1) {
+      SchedulePaintTimedEntriesFlush();
+    }
+    return;
   }
   mPendingPaintTimedEntries.LastElement().mEntries.AppendElement(aEntry);
 }
@@ -333,36 +354,45 @@ void PerformanceMainThread::NotifyPaintTimedEntriesPresented(
         (aTransactionId.IsValid() && group.mTransactionId > aTransactionId)) {
       continue;
     }
-
-    
-    
-    
-    
-    
-    
-    
-    
-    DOMHighResTimeStamp latestPresentationTime = 0;
-    for (PerformanceEntry* entry : group.mEntries) {
-      PaintTimingInfo* info = entry->GetPaintTimingInfo();
-      info->SetPresentationFeedback(aPresentationTime);
-      if (Maybe<DOMHighResTimeStamp> presentationTime =
-              info->CoarsenedPresentationTime(this)) {
-        latestPresentationTime =
-            std::max(latestPresentationTime, *presentationTime);
-      }
+    ResolvePaintTimedEntries(group, aPresentationTime);
+    if (&group == &mPendingPaintTimedEntries[0]) {
+      SchedulePaintTimedEntriesFlush();
     }
-    const TimeDuration offset =
-        TimeDuration::FromMilliseconds(latestPresentationTime);
-    group.mFlushTime = Some(CreationTimeStamp() + offset);
   }
+}
 
-  SchedulePaintTimedEntriesFlush();
+void PerformanceMainThread::ResolvePaintTimedEntries(
+    PendingPaintTimedEntries& aGroup, const TimeStamp& aPresentationTime) {
+  MOZ_ASSERT(!aGroup.mFlushTime);
+  
+  
+  
+  
+  
+  
+  
+  
+  DOMHighResTimeStamp latestPresentationTime = 0;
+  for (PerformanceEntry* entry : aGroup.mEntries) {
+    PaintTimingInfo* info = entry->GetPaintTimingInfo();
+    info->SetPresentationFeedback(aPresentationTime);
+    if (Maybe<DOMHighResTimeStamp> presentationTime =
+            info->CoarsenedPresentationTime(this)) {
+      latestPresentationTime =
+          std::max(latestPresentationTime, *presentationTime);
+    }
+  }
+  const TimeDuration offset =
+      TimeDuration::FromMilliseconds(latestPresentationTime);
+  aGroup.mFlushTime = Some(CreationTimeStamp() + offset);
 }
 
 void PerformanceMainThread::SchedulePaintTimedEntriesFlush() {
-  if (mPendingPaintTimedEntries.IsEmpty() ||
-      !mPendingPaintTimedEntries[0].mFlushTime) {
+  if (mPendingPaintTimedEntries.IsEmpty()) {
+    if (mPaintTimedEntriesFlushTimer) {
+      mPaintTimedEntriesFlushTimer->Cancel();
+      mPaintTimedEntriesFlushTimer = nullptr;
+    }
     return;
   }
 
@@ -370,27 +400,32 @@ void PerformanceMainThread::SchedulePaintTimedEntriesFlush() {
   
   
   
+  const PendingPaintTimedEntries& first = mPendingPaintTimedEntries[0];
+  const TimeStamp deadline =
+      first.mFlushTime ? *first.mFlushTime
+                       : first.mCreationTime + PresentationFeedbackTimeout();
+  const TimeDuration delay = deadline - TimeStamp::Now();
+
   
   
-  const TimeDuration delay =
-      *mPendingPaintTimedEntries[0].mFlushTime - TimeStamp::Now();
+  
+  
+  
+  
   const uint32_t delayMs =
       delay > TimeDuration() ? uint32_t(std::ceil(delay.ToMilliseconds())) : 0;
 
-  nsIGlobalObject* global = GetRelevantGlobal();
-  if (!global) {
-    return;
+  if (!mPaintTimedEntriesFlushTimer) {
+    nsIGlobalObject* global = GetRelevantGlobal();
+    if (!global) {
+      return;
+    }
+    mPaintTimedEntriesFlushTimer = NS_NewTimer(global->SerialEventTarget());
   }
-
-  if (mPaintTimedEntriesFlushTimer) {
-    mPaintTimedEntriesFlushTimer->Cancel();
-  }
-  NS_NewTimerWithFuncCallback(
-      getter_AddRefs(mPaintTimedEntriesFlushTimer),
+  mPaintTimedEntriesFlushTimer->InitWithNamedFuncCallback(
       PaintTimedEntriesFlushTimerCallback, this, delayMs,
       nsITimer::TYPE_ONE_SHOT,
-      "PerformanceMainThread::FlushPaintTimedEntries"_ns,
-      global->SerialEventTarget());
+      "PerformanceMainThread::FlushPaintTimedEntries"_ns);
 }
 
 
@@ -403,6 +438,17 @@ void PerformanceMainThread::PaintTimedEntriesFlushTimerCallback(
 
 void PerformanceMainThread::FlushReadyPaintTimedEntries() {
   const TimeStamp now = TimeStamp::Now();
+
+  
+  
+  
+  for (PendingPaintTimedEntries& group : mPendingPaintTimedEntries) {
+    if (!group.mFlushTime &&
+        now - group.mCreationTime >= PresentationFeedbackTimeout()) {
+      ResolvePaintTimedEntries(group, TimeStamp());
+    }
+  }
+
   while (!mPendingPaintTimedEntries.IsEmpty()) {
     const Maybe<TimeStamp>& flushTime = mPendingPaintTimedEntries[0].mFlushTime;
     if (!flushTime || *flushTime > now) {

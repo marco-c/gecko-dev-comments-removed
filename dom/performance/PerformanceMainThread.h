@@ -307,6 +307,7 @@ class PerformanceMainThread final : public Performance,
   struct PendingPaintTimedEntries {
     
     layers::TransactionId mTransactionId;
+    TimeStamp mCreationTime;
     nsTArray<RefPtr<PerformanceEntry>> mEntries;
     
     
@@ -316,6 +317,10 @@ class PerformanceMainThread final : public Performance,
   
   
   void FlushPaintTimedEntry(PerformanceEntry* aEntry);
+  
+  
+  void ResolvePaintTimedEntries(PendingPaintTimedEntries& aGroup,
+                                const TimeStamp& aPresentationTime);
   void FlushReadyPaintTimedEntries();
   void SchedulePaintTimedEntriesFlush();
   static void PaintTimedEntriesFlushTimerCallback(nsITimer* aTimer,

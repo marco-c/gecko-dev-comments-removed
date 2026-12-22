@@ -1138,6 +1138,10 @@ void PresShell::Destroy() {
     
     
     mPresContext->EventStateManager()->NotifyDestroyPresContext(mPresContext);
+
+    
+    mPresContext->NotifyPaintTimingPresentedForSubtree(TransactionId{},
+                                                       TimeStamp());
   }
 
   if (nsStyleSheetService* ss = nsStyleSheetService::GetInstance()) {
