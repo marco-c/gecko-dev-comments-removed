@@ -968,7 +968,6 @@ class BOffImm {
   }
 
   bool isInvalid() const { return data_ == INVALID; }
-  Instruction* getDest(Instruction* src) const;
 };
 
 class Imm16 {
@@ -1297,9 +1296,7 @@ class Assembler : public AssemblerShared {
  public:
   
   
-  
-  template <class Iter>
-  static const uint32_t* GetCF32Target(Iter* iter);
+  static const uint32_t* GetJumpRelocationTarget(InstructionIterator iter);
 
   static uintptr_t GetPointer(uint8_t*);
   template <class Iter>
