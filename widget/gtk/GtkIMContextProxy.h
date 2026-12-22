@@ -46,7 +46,7 @@ class GtkIMContextProxy final {
 
   explicit operator bool() const { return !!mContext; }
 
-  void ConnectEmulator(nsIGtkIMContextEmulator& aEmulator);
+  void ConnectEmulator(nsIGtkIMContextEmulator& aEmulator, JSContext* aCx);
   void DisconnectEmulator(nsIGtkIMContextEmulator& aEmulator);
 
   void Destroy();
@@ -106,7 +106,8 @@ class GtkIMContextProxy final {
   mutable nsCString mEmulatorContextId;
   
   
-  mutable JSContext* mEmulatorTempJSContext = nullptr;
+  
+  JSContext* mEmulatorJSContext = nullptr;
   ContextType mContextType;
 #ifdef DEBUG
   mutable bool mAssumeNoScriptToRun;
