@@ -283,6 +283,15 @@ async function waitForLocalActions(win, ids) {
 
 
 
+function hasLocalAction(win, l10nId) {
+  return toolbarIds(win).some(id => [id].flat()[0] == l10nId);
+}
+
+
+
+
+
+
 
 async function readMetadata(tab) {
   await tab.linkedBrowser.browsingContext.currentWindowGlobal
