@@ -21,6 +21,12 @@ const SETTINGS_PANE = "privacy-vpnsiterules";
 
 
 
+const NEEDS_INCLUSION_ACTIVATION = {
+  skip_if: () => AppConstants.MOZ_ENTERPRISE,
+};
+
+
+
 
 
 
@@ -934,45 +940,48 @@ add_task(async function test_has_site_inclusion_defaults_to_false() {
 
 
 
-add_task(async function test_site_rule_status_inclusion_from_rule() {
-  await pushInclusionsPref(true);
+add_task(
+  NEEDS_INCLUSION_ACTIVATION,
+  async function test_site_rule_status_inclusion_from_rule() {
+    await pushInclusionsPref(true);
 
-  setupService({
-    isReady: true,
-  });
+    setupService({
+      isReady: true,
+    });
 
-  
-  
-  let tab = await BrowserTestUtils.openNewForegroundTab(
-    gBrowser,
-    MOCK_SITE_NAME
-  );
-
-  const principal =
-    Services.scriptSecurityManager.createContentPrincipalFromOrigin(
+    
+    
+    let tab = await BrowserTestUtils.openNewForegroundTab(
+      gBrowser,
       MOCK_SITE_NAME
     );
-  IPPPermissionRules.setRule(principal, IPPPrincipalRules.INCLUDED);
 
-  await waitForProxyState(IPPProxyStates.ACTIVE);
-  let content = await openPanel();
+    const principal =
+      Services.scriptSecurityManager.createContentPrincipalFromOrigin(
+        MOCK_SITE_NAME
+      );
+    IPPPermissionRules.setRule(principal, IPPPrincipalRules.INCLUDED);
 
-  Assert.ok(
-    content.state.siteData?.hasSiteRule,
-    "The panel should report a rule for a site the user included"
-  );
-  Assert.ok(
-    content.hasSiteInclusion,
-    "The panel should resolve the rule as an inclusion"
-  );
+    await waitForProxyState(IPPProxyStates.ACTIVE);
+    let content = await openPanel();
 
-  await closePanel();
-  BrowserTestUtils.removeTab(tab);
-  
-  IPPPermissionRules.setRule(principal, IPPPrincipalRules.DEFAULT);
-  await waitForProxyState(IPPProxyStates.READY);
-  await SpecialPowers.popPrefEnv();
-});
+    Assert.ok(
+      content.state.siteData?.hasSiteRule,
+      "The panel should report a rule for a site the user included"
+    );
+    Assert.ok(
+      content.hasSiteInclusion,
+      "The panel should resolve the rule as an inclusion"
+    );
+
+    await closePanel();
+    BrowserTestUtils.removeTab(tab);
+    
+    IPPPermissionRules.setRule(principal, IPPPrincipalRules.DEFAULT);
+    await waitForProxyState(IPPProxyStates.READY);
+    await SpecialPowers.popPrefEnv();
+  }
+);
 
 
 
