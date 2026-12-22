@@ -4178,13 +4178,12 @@ void ScrollContainerFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
       
       
       
-      CompositorHitTestInfo info =
-          mScrolledFrame->GetCompositorHitTestInfoWithoutPointerEvents(
-              aBuilder);
-
-      if (mScrolledFrame->Style()->PointerEvents() !=
-              StylePointerEvents::None &&
-          info != CompositorHitTestInvisibleToHit) {
+      const CompositorHitTestInfo info =
+          mScrolledFrame->GetCompositorHitTestInfo(aBuilder);
+      if (info != CompositorHitTestInvisibleToHit) {
+        MOZ_ASSERT(
+            info ==
+            mScrolledFrame->GetCompositorHitTestInfoForDescendants(aBuilder));
         auto* hitInfo =
             MakeDisplayItemWithIndex<nsDisplayCompositorHitTestInfo>(
                 aBuilder, mScrolledFrame, 1);

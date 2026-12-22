@@ -5374,8 +5374,8 @@ class nsIFrame : public nsQueryFrame {
 
 
 
-  mozilla::gfx::CompositorHitTestInfo
-  GetCompositorHitTestInfoWithoutPointerEvents(nsDisplayListBuilder* aBuilder);
+  mozilla::gfx::CompositorHitTestInfo GetCompositorHitTestInfoForDescendants(
+      nsDisplayListBuilder* aBuilder);
 
   
 
@@ -5396,8 +5396,7 @@ class nsIFrame : public nsQueryFrame {
       nsDisplayListBuilder* aBuilder);
   mozilla::gfx::CompositorHitTestInfo GetCompositorHitTestInfo(
       const CompositorHitTestContext& aContext);
-  mozilla::gfx::CompositorHitTestInfo
-  GetCompositorHitTestInfoWithoutPointerEvents(
+  mozilla::gfx::CompositorHitTestInfo GetCompositorHitTestInfoForDescendants(
       const CompositorHitTestContext& aContext);
 
   
