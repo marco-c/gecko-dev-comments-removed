@@ -250,10 +250,6 @@ var allowlist = [
   
   { file: "moz-src:///dom/manifest/Manifest.sys.mjs" },
   
-  {
-    file: "moz-src:///toolkit/components/pageextractor/StructuredMetadataReader.sys.mjs",
-  },
-  
   
   
   { file: "chrome://devtools/skin/images/next.svg", isFromDevTools: true },
