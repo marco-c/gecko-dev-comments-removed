@@ -357,8 +357,7 @@ mozilla::UniquePtr<uint8_t[]> CanvasContext::GetImageBuffer(
   if (aExtractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
     return gfxUtils::GetImageBufferWithRandomNoise(
         dataSurface,
-         true, GetCookieJarSettings(),
-        PrincipalOrNull(), &*out_format);
+         true, GetCookieJarSettings(), &*out_format);
   }
 
   return gfxUtils::GetImageBuffer(dataSurface,  true,
@@ -381,7 +380,7 @@ NS_IMETHODIMP CanvasContext::GetInputStream(
   if (aExtractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
     return gfxUtils::GetInputStreamWithRandomNoise(
         dataSurface,  true, aMimeType,
-        aEncoderOptions, GetCookieJarSettings(), PrincipalOrNull(), aStream);
+        aEncoderOptions, GetCookieJarSettings(), aStream);
   }
 
   return gfxUtils::GetInputStream(dataSurface,  true,
