@@ -208,9 +208,9 @@ bool NotificationController::QueueMutationEvent(AccTreeMutationEvent* aEvent) {
     
     
     
-    if (PushNameOrDescriptionChangeToRelations(target,
+    if (PushNameOrDescriptionChangeToRelations(target, nullptr,
                                                RelationType::LABEL_FOR) ||
-        PushNameOrDescriptionChangeToRelations(target,
+        PushNameOrDescriptionChangeToRelations(target, nullptr,
                                                RelationType::DESCRIPTION_FOR)) {
       ScheduleProcessing();
     }

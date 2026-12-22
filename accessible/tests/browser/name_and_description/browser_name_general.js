@@ -449,3 +449,35 @@ addAccessibleTask(
   },
   { chrome: true, topLevel: true }
 );
+
+
+
+
+
+addAccessibleTask(
+  `
+<label id="label">Name: <input value="One" id="input"></label>
+  `,
+  async function testInputName(browser, docAcc) {
+    const input = findAccessibleChildByID(docAcc, "input");
+    const label = findAccessibleChildByID(docAcc, "label");
+
+    testName(input, "Name:");
+    testName(label, "Name: One");
+
+    await contentSpawnMutation(
+      browser,
+      {
+        expected: [[EVENT_TEXT_VALUE_CHANGE, input]],
+        unexpected: [[EVENT_NAME_CHANGE, input]],
+      },
+      () => {
+        content.document.getElementById("input").value = "Two";
+      }
+    );
+
+    testName(input, "Name:");
+    testName(label, "Name: Two");
+  },
+  { chrome: true, topLevel: true }
+);

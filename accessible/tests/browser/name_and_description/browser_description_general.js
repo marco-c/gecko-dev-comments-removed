@@ -278,3 +278,86 @@ addAccessibleTask(
   },
   { chrome: true, topLevel: true, iframe: true, remoteIframe: true }
 );
+
+
+
+
+
+
+addAccessibleTask(
+  `<div id="desc">Hint: <button id="button" aria-describedby="desc">Go <span id="inner">now</span></button></div>`,
+  async function noDescChangeEmit(browser, docAcc) {
+    const button = findAccessibleChildByID(docAcc, "button");
+    testName(button, "Go now");
+    testDescr(button, "Hint:");
+
+    info("Changing inner text node data");
+    await contentSpawnMutation(
+      browser,
+      {
+        expected: [[EVENT_NAME_CHANGE, button]],
+        unexpected: [[EVENT_DESCRIPTION_CHANGE, button]],
+      },
+      () => {
+        content.document.getElementById("inner").firstChild.data = "later";
+      }
+    );
+    testName(button, "Go later");
+    testDescr(button, "Hint:");
+
+    info("Replacing inner textContent");
+    await contentSpawnMutation(
+      browser,
+      {
+        expected: [[EVENT_NAME_CHANGE, button]],
+        unexpected: [[EVENT_DESCRIPTION_CHANGE, button]],
+      },
+      () => {
+        content.document.getElementById("inner").textContent = "soon";
+      }
+    );
+    testName(button, "Go soon");
+    testDescr(button, "Hint:");
+  },
+  { chrome: true, topLevel: true }
+);
+
+
+
+
+
+
+addAccessibleTask(
+  `
+<div id="desc">
+  Hint:
+  <button id="button" aria-describedby="desc">
+    Go
+    <img id="img" alt="now"
+         src="https://example.com/a11y/accessible/tests/mochitest/moz.png">
+  </button>
+</div>
+  `,
+  async function noDeepDescChangeEmit(browser, docAcc) {
+    const button = findAccessibleChildByID(docAcc, "button");
+    testName(button, "Go now");
+    testDescr(button, "Hint:");
+
+    info("Changing alt of a descendant image");
+    await contentSpawnMutation(
+      browser,
+      {
+        expected: [[EVENT_NAME_CHANGE, button]],
+        unexpected: [[EVENT_DESCRIPTION_CHANGE, button]],
+      },
+      () => {
+        content.document.getElementById("img").alt = "later";
+      },
+      [],
+      true
+    );
+    testName(button, "Go later");
+    testDescr(button, "Hint:");
+  },
+  { chrome: true, topLevel: true }
+);
