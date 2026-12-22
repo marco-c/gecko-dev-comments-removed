@@ -5,55 +5,75 @@
 #include "mozilla/Assertions.h"
 #include "mozilla/intl/calendar/ISODate.h"
 
-#include <array>
 #include <stdint.h>
 
 namespace mozilla::intl::calendar {
 
 
 
-static int32_t DayFromYear(int32_t year) {
-  return 365 * (year - 1970) + FloorDiv(year - 1969, 4) -
-         FloorDiv(year - 1901, 100) + FloorDiv(year - 1601, 400);
-}
 
-static constexpr bool IsISOLeapYear(int32_t year) {
-  int32_t d = (year % 100 != 0) ? 4 : 16;
-  return (year & (d - 1)) == 0;
-}
 
-static constexpr int32_t ISODaysInMonth(int32_t year, int32_t month) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+static constexpr int32_t FromYearMonthDay(int32_t year, uint32_t month,
+                                          uint32_t day) {
+  
+  
+  
+  constexpr uint32_t cycleInYears = 400;
+  constexpr uint32_t cycleInDays = cycleInYears * 365 + (cycleInYears / 4) -
+                                   (cycleInYears / 100) + (cycleInYears / 400);
+  static_assert(cycleInDays == 146097, "Wrong calculation of cycleInDays.");
+
+  
+  constexpr uint32_t rataDie1970Jan1 = 719468;
+
+  
+  
+  constexpr uint32_t s = 14700;
+  constexpr uint32_t K = rataDie1970Jan1 + s * cycleInDays;
+  constexpr uint32_t L = s * cycleInYears;
+
+  
+  
+  MOZ_ASSERT(-5'800'000 <= year && year <= 5'800'000);
   MOZ_ASSERT(1 <= month && month <= 12);
 
-  constexpr uint8_t daysInMonth[2][13] = {
-      {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31},
-      {0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}};
-
-  return daysInMonth[IsISOLeapYear(year)][month];
-}
-
-static constexpr auto FirstDayOfMonth(int32_t year) {
   
-  
-  std::array<int32_t, 13> days = {};
-  for (int32_t month = 1; month <= 12; ++month) {
-    days[month] = days[month - 1] + ISODaysInMonth(year, month);
-  }
-  return days;
-}
-
-static int32_t ISODayOfYear(const ISODate& isoDate) {
-  const auto& [year, month, day] = isoDate;
+  uint32_t J = month <= 2;
+  uint32_t Y = (uint32_t(year) + L) - J;
+  uint32_t M = J ? month + 12 : month;
+  uint32_t D = day - 1;
+  uint32_t C = Y / 100;
 
   
-  constexpr decltype(FirstDayOfMonth(0)) firstDayOfMonth[2] = {
-      FirstDayOfMonth(1), FirstDayOfMonth(0)};
+  uint32_t y_star = 365 * Y + Y / 4 - C + C / 4;
+  uint32_t m_star = (979 * M - 2919) / 32;
+  uint32_t N = y_star + m_star + D;
 
-  return firstDayOfMonth[IsISOLeapYear(year)][month - 1] + day;
+  
+  int32_t N_U = int32_t(N - K);
+
+  return N_U;
 }
 
 int32_t MakeDay(const ISODate& date) {
-  return DayFromYear(date.year) + ISODayOfYear(date) - 1;
+  auto [year, month, day] = date;
+  return FromYearMonthDay(year, month, day);
 }
 
 }  

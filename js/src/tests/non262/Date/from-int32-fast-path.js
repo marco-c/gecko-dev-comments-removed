@@ -47,5 +47,14 @@ assertEq(
   -8640000000000000
 );
 
+
+
+
+
+
+
+assertEq(Date.UTC(-maxYears, -468_000 * 12, 1, 536_895_518 * 24), 0);
+assertEq(Date.UTC(maxYears, 471_745 * 12 + 2, 1, -536_824_355 * 24), 0);
+
 if (typeof reportCompare === "function")
   reportCompare(true, true);
