@@ -11,7 +11,7 @@ task.
 See ``taskcluster/docs/optimization.rst`` for more information.
 """
 
-from taskgraph.optimize.base import Alias, All, Any, Not, register_strategy
+from taskgraph.optimize.base import Alias, All, Any, register_strategy
 from taskgraph.util.python_path import import_sibling_modules
 
 from gecko_taskgraph.optimize.perf_batching import (
@@ -83,49 +83,15 @@ class project:
     """Strategies that should be applied per-project."""
 
     autoland = {
-        "test": Any(
-            
-            
-            
-            All(
-                
-                
-                
-                
-                
-                
-                
-                
-                
-                "skip-unless-backstop",
-                Not("skip-unless-expanded"),
-                
-                Any(
-                    "skip-unless-schedules",
-                    "bugbug-reduced-manifests-fallback-last-10-pushes",
-                    "platform-disperse",
-                    split_args=split_bugbug_arg,
-                ),
-            ),
-            
-            
-            All(
-                
-                
-                
-                
-                
-                
-                
-                
-                "skip-unless-expanded",
-                
-                Any(
-                    "skip-unless-schedules",
-                    "bugbug-reduced-manifests-fallback-low",
-                    "platform-disperse",
-                    split_args=split_bugbug_arg,
-                ),
+        
+        
+        "test": All(
+            "skip-unless-backstop",
+            Any(
+                "skip-unless-schedules",
+                "bugbug-reduced-manifests-fallback",
+                "platform-disperse",
+                split_args=split_bugbug_arg,
             ),
         ),
         "build": All(
