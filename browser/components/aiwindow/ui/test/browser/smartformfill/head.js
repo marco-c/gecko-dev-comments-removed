@@ -19,6 +19,10 @@ const { NonPrivateTabs } = ChromeUtils.importESModule(
 const FORM_URL =
   "https://example.com/browser/browser/components/aiwindow/ui/test/browser/smartformfill/test_smartformfill_autocomplete.html";
 const SOURCE_URL = "https://example.org/";
+const CREDIT_CARD_FORM_URL =
+  "https://example.com/browser/browser/components/aiwindow/ui/test/browser/smartformfill/test_smartformfill_credit_card.html";
+const FIELD_HEURISTICS_FORM_URL =
+  "https://example.com/browser/browser/components/aiwindow/ui/test/browser/smartformfill/test_smartformfill_field_heuristics.html";
 const SMART_FORM_FILL_PREF = "browser.smartwindow.smartformfill.enabled";
 const MIN_FORM_FIELDS_PREF = "browser.smartwindow.smartformfill.minFormFields";
 
@@ -586,4 +590,56 @@ function waitForTabChange(sourceEvent) {
     false,
     event => event.detail.sourceEvents.includes(sourceEvent)
   );
+}
+
+
+
+
+
+
+
+
+
+async function openFocusedFieldPopup(browser) {
+  const popup = browser.autoCompletePopup;
+  if (!popup.popupOpen) {
+    await BrowserTestUtils.synthesizeKey("VK_DOWN", {}, browser);
+  }
+  await TestUtils.waitForCondition(
+    () => popup.popupOpen,
+    "Waiting for the autocomplete popup to open"
+  );
+  return popup;
+}
+
+
+
+
+
+
+
+
+
+async function focusField(browser, selector) {
+  await TestUtils.waitForCondition(async () => {
+    await SimpleTest.promiseFocus(browser);
+    return SpecialPowers.spawn(browser, [selector], fieldSelector => {
+      const input = content.document.querySelector(fieldSelector);
+      input.focus();
+      return (
+        content.document.hasFocus() && content.document.activeElement === input
+      );
+    });
+  }, "Waiting for the field to hold focus");
+}
+
+
+
+
+
+
+
+function assertNoSmartFormFillEntry(popup, message) {
+  const item = popup.querySelector('[originaltype="smartFormFill"]');
+  Assert.ok(!item || item.collapsed, message);
 }
