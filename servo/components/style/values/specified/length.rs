@@ -120,8 +120,6 @@ pub enum LengthUnit {
     Cqb,
     Cqmin,
     Cqmax,
-    
-    ServoCharacterWidth,
 }
 
 impl LengthUnit {
@@ -251,7 +249,6 @@ impl LengthUnit {
             Self::Cqb => "cqb",
             Self::Cqmin => "cqmin",
             Self::Cqmax => "cqmax",
-            Self::ServoCharacterWidth => "",
         }
     }
 
@@ -326,7 +323,6 @@ impl LengthUnit {
     }
 
     
-    
     fn sort_key(self) -> crate::values::generics::calc::SortKey {
         use crate::values::generics::calc::SortKey;
         match self {
@@ -375,7 +371,6 @@ impl LengthUnit {
             Self::Cqb => SortKey::Cqb,
             Self::Cqmin => SortKey::Cqmin,
             Self::Cqmax => SortKey::Cqmax,
-            Self::ServoCharacterWidth => unreachable!(),
         }
     }
 }
@@ -553,10 +548,9 @@ impl NoCalcLength {
     
     
     pub fn should_zoom_text(&self) -> bool {
-        !self.unit.is_font_relative() && self.unit != LengthUnit::ServoCharacterWidth
+        !self.unit.is_font_relative()
     }
 
-    
     
     pub(crate) fn sort_key(&self) -> crate::values::generics::calc::SortKey {
         self.unit.sort_key()
@@ -667,12 +661,6 @@ impl NoCalcLength {
     #[inline]
     pub fn from_em(value: CSSFloat) -> Self {
         Self::new(LengthUnit::Em, value)
-    }
-
-    
-    #[inline]
-    pub fn from_servo_character_width(value: i32) -> Self {
-        Self::new(LengthUnit::ServoCharacterWidth, value as CSSFloat)
     }
 
     
@@ -985,20 +973,6 @@ impl NoCalcLength {
     }
 
     
-    fn servo_character_width_to_computed_value(
-        &self,
-        reference_font_size: computed::Length,
-    ) -> computed::Length {
-        debug_assert_eq!(self.unit, LengthUnit::ServoCharacterWidth);
-        let cols = self.value as i32 as CSSFloat;
-        
-        
-        let average_advance = reference_font_size * 0.5;
-        let max_advance = reference_font_size;
-        (average_advance * (cols - 1.0) + max_advance).finite()
-    }
-
-    
     pub fn to_computed_value_with_base_size(
         &self,
         context: &Context,
@@ -1017,17 +991,8 @@ impl NoCalcLength {
         if unit.is_viewport_percentage() {
             return self.viewport_percentage_to_computed_value(context);
         }
-        if unit.is_container_relative() {
-            return self.container_relative_to_computed_value(context);
-        }
-        debug_assert_eq!(unit, LengthUnit::ServoCharacterWidth);
-        self.servo_character_width_to_computed_value(
-            context
-                .style()
-                .get_font()
-                .slow_clone_font_size()
-                .computed_size(),
-        )
+        debug_assert!(unit.is_container_relative());
+        self.container_relative_to_computed_value(context)
     }
 }
 
