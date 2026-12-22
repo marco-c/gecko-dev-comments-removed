@@ -1294,10 +1294,17 @@ TEST(Jemalloc, BaseAllocMergeSplit)
 {
   
   
-  void* ptr1 = sBaseAlloc.alloc(4096);
-  size_t ptr1_size = sBaseAlloc.usable_size(ptr1);
+  
+  
+  BaseAlloc base_alloc;
+  base_alloc.Init();
+
+  
+  
+  void* ptr1 = base_alloc.alloc(4096);
+  size_t ptr1_size = base_alloc.usable_size(ptr1);
   ASSERT_TRUE(4096 <= ptr1_size);
-  sBaseAlloc.free(ptr1);
+  base_alloc.free(ptr1);
 
   
   
@@ -1305,12 +1312,12 @@ TEST(Jemalloc, BaseAllocMergeSplit)
   
   
   
-  BaseAlloc::Stats stats_before = sBaseAlloc.GetStats();
+  BaseAlloc::Stats stats_before = base_alloc.GetStats();
   void* ptr2;
   size_t ptr2_size;
   while (true) {
-    ptr2 = sBaseAlloc.alloc(2048);
-    ptr2_size = sBaseAlloc.usable_size(ptr2);
+    ptr2 = base_alloc.alloc(2048);
+    ptr2_size = base_alloc.usable_size(ptr2);
     ASSERT_TRUE(2048 <= ptr2_size);
     if (ptr2 == ptr1) {
       ASSERT_TRUE(ptr1 == ptr2);
@@ -1320,7 +1327,7 @@ TEST(Jemalloc, BaseAllocMergeSplit)
       break;
     }
 
-    BaseAlloc::Stats stats = sBaseAlloc.GetStats();
+    BaseAlloc::Stats stats = base_alloc.GetStats();
     ASSERT_EQ(stats.mCommitted, stats_before.mCommitted);
     if (stats.mCommitted != stats_before.mCommitted) {
       return;
@@ -1332,8 +1339,8 @@ TEST(Jemalloc, BaseAllocMergeSplit)
   
   void* ptr3;
   while (true) {
-    ptr3 = sBaseAlloc.alloc(1024);
-    size_t ptr3_size = sBaseAlloc.usable_size(ptr3);
+    ptr3 = base_alloc.alloc(1024);
+    size_t ptr3_size = base_alloc.usable_size(ptr3);
     ASSERT_TRUE(1024 <= ptr2_size);
     if ((uintptr_t(ptr1) < uintptr_t(ptr3)) &&
         (uintptr_t(ptr3) < uintptr_t(ptr1) + 4096)) {
@@ -1341,7 +1348,7 @@ TEST(Jemalloc, BaseAllocMergeSplit)
       break;
     }
 
-    BaseAlloc::Stats stats = sBaseAlloc.GetStats();
+    BaseAlloc::Stats stats = base_alloc.GetStats();
     ASSERT_EQ(stats.mCommitted, stats_before.mCommitted);
     if (stats.mCommitted != stats_before.mCommitted) {
       return;
@@ -1350,51 +1357,58 @@ TEST(Jemalloc, BaseAllocMergeSplit)
 
   
   
-  sBaseAlloc.free(ptr2);
-  sBaseAlloc.free(ptr3);
+  base_alloc.free(ptr2);
+  base_alloc.free(ptr3);
   
   
   
   
   
   while (true) {
-    ptr1 = sBaseAlloc.alloc(4096);
+    ptr1 = base_alloc.alloc(4096);
     if (ptr1 == ptr2) {
-      ASSERT_TRUE(4096 <= sBaseAlloc.usable_size(ptr1));
+      ASSERT_TRUE(4096 <= base_alloc.usable_size(ptr1));
       break;
     }
 
-    BaseAlloc::Stats stats = sBaseAlloc.GetStats();
+    BaseAlloc::Stats stats = base_alloc.GetStats();
     ASSERT_EQ(stats.mCommitted, stats_before.mCommitted);
     if (stats.mCommitted != stats_before.mCommitted) {
       return;
     }
   }
 
-  sBaseAlloc.free(ptr1);
+  base_alloc.free(ptr1);
 }
 
 TEST(Jemalloc, BaseAllocRealloc)
 {
-  void* ptr1 = sBaseAlloc.alloc(4096);
-  size_t ptr1_size = sBaseAlloc.usable_size(ptr1);
+  
+  
+  
+  
+  BaseAlloc base_alloc;
+  base_alloc.Init();
+
+  void* ptr1 = base_alloc.alloc(4096);
+  size_t ptr1_size = base_alloc.usable_size(ptr1);
   ASSERT_TRUE(4096 <= ptr1_size);
 
   
   
-  void* ptr2 = sBaseAlloc.realloc(ptr1, 2048);
-  size_t ptr2_size = sBaseAlloc.usable_size(ptr2);
+  void* ptr2 = base_alloc.realloc(ptr1, 2048);
+  size_t ptr2_size = base_alloc.usable_size(ptr2);
   ASSERT_TRUE(2048 <= ptr2_size);
   ASSERT_TRUE(4096 > ptr2_size);
   
   ASSERT_EQ(ptr1, ptr2);
 
   
-  BaseAlloc::Stats stats_before = sBaseAlloc.GetStats();
+  BaseAlloc::Stats stats_before = base_alloc.GetStats();
   void* ptr3;
   while (true) {
-    ptr3 = sBaseAlloc.alloc(1024);
-    size_t ptr3_size = sBaseAlloc.usable_size(ptr3);
+    ptr3 = base_alloc.alloc(1024);
+    size_t ptr3_size = base_alloc.usable_size(ptr3);
     ASSERT_TRUE(1024 <= ptr3_size);
     if ((uintptr_t(ptr1) < uintptr_t(ptr3)) &&
         (uintptr_t(ptr3) < uintptr_t(ptr1) + 4096)) {
@@ -1402,28 +1416,28 @@ TEST(Jemalloc, BaseAllocRealloc)
       break;
     }
 
-    BaseAlloc::Stats stats = sBaseAlloc.GetStats();
+    BaseAlloc::Stats stats = base_alloc.GetStats();
     ASSERT_EQ(stats.mCommitted, stats_before.mCommitted);
   }
-  sBaseAlloc.free(ptr3);
+  base_alloc.free(ptr3);
 
   
-  ptr1 = sBaseAlloc.realloc(ptr2, 4096);
-  ptr1_size = sBaseAlloc.usable_size(ptr1);
+  ptr1 = base_alloc.realloc(ptr2, 4096);
+  ptr1_size = base_alloc.usable_size(ptr1);
   ASSERT_EQ(ptr1, ptr2);
   ASSERT_TRUE(4096 <= ptr1_size);
 
   
-  ptr2 = sBaseAlloc.realloc(ptr1, 2048);
-  ptr2_size = sBaseAlloc.usable_size(ptr2);
+  ptr2 = base_alloc.realloc(ptr1, 2048);
+  ptr2_size = base_alloc.usable_size(ptr2);
   ASSERT_TRUE(2048 <= ptr2_size);
   ASSERT_TRUE(4096 > ptr2_size);
   ASSERT_EQ(ptr1, ptr2);
 
   
   while (true) {
-    ptr3 = sBaseAlloc.alloc(1024);
-    size_t ptr3_size = sBaseAlloc.usable_size(ptr3);
+    ptr3 = base_alloc.alloc(1024);
+    size_t ptr3_size = base_alloc.usable_size(ptr3);
     ASSERT_TRUE(1024 <= ptr3_size);
     if ((uintptr_t(ptr1) < uintptr_t(ptr3)) &&
         (uintptr_t(ptr3) < uintptr_t(ptr1) + 4096)) {
@@ -1431,24 +1445,24 @@ TEST(Jemalloc, BaseAllocRealloc)
       break;
     }
 
-    BaseAlloc::Stats stats = sBaseAlloc.GetStats();
+    BaseAlloc::Stats stats = base_alloc.GetStats();
     ASSERT_EQ(stats.mCommitted, stats_before.mCommitted);
   }
 
   
   *(uintptr_t*)(ptr2) = 0xCAFE1234;
-  ptr1 = sBaseAlloc.realloc(ptr2, 4096);
+  ptr1 = base_alloc.realloc(ptr2, 4096);
   ASSERT_NE(ptr1, ptr2);
-  ASSERT_TRUE(4096 <= sBaseAlloc.usable_size(ptr1));
+  ASSERT_TRUE(4096 <= base_alloc.usable_size(ptr1));
   ASSERT_EQ(*(uintptr_t*)(ptr1), 0xCAFE1234);
 
   
-  void* ptr4 = sBaseAlloc.alloc(2048);
+  void* ptr4 = base_alloc.alloc(2048);
   ASSERT_EQ(ptr4, ptr2);
-  ASSERT_TRUE(2048 <= sBaseAlloc.usable_size(ptr4));
-  ASSERT_TRUE(4096 > sBaseAlloc.usable_size(ptr4));
+  ASSERT_TRUE(2048 <= base_alloc.usable_size(ptr4));
+  ASSERT_TRUE(4096 > base_alloc.usable_size(ptr4));
 
-  sBaseAlloc.free(ptr1);
-  sBaseAlloc.free(ptr3);
-  sBaseAlloc.free(ptr4);
+  base_alloc.free(ptr1);
+  base_alloc.free(ptr3);
+  base_alloc.free(ptr4);
 }
