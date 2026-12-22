@@ -613,43 +613,6 @@ nssCertificateList_AddReferences(
 
 
 
-
-
-
-
-PRBool
-nssTrust_IsSafeToIgnoreCertHash(nssTrustLevel serverAuth,
-                                nssTrustLevel clientAuth, nssTrustLevel codeSigning,
-                                nssTrustLevel email, PRBool stepup)
-{
-    
-    if (stepup) {
-        return PR_FALSE;
-    }
-    if ((serverAuth != nssTrustLevel_Unknown) &&
-        (serverAuth != nssTrustLevel_NotTrusted)) {
-        return PR_FALSE;
-    }
-    if ((clientAuth != nssTrustLevel_Unknown) &&
-        (clientAuth != nssTrustLevel_NotTrusted)) {
-        return PR_FALSE;
-    }
-    if ((codeSigning != nssTrustLevel_Unknown) &&
-        (codeSigning != nssTrustLevel_NotTrusted)) {
-        return PR_FALSE;
-    }
-    if ((email != nssTrustLevel_Unknown) &&
-        (email != nssTrustLevel_NotTrusted)) {
-        return PR_FALSE;
-    }
-    
-
-    return PR_TRUE;
-}
-
-
-
-
 static PRBool
 nssTrust_isValidHash(const NSSItem *hash, CK_MECHANISM_TYPE hashMech,
                      NSSItem *cert, NSSItem *hashCache,
@@ -681,7 +644,12 @@ nssTrust_Create(
 {
     PRStatus status;
     PRUint32 i;
-    PRUint32 lastTrustOrder, myTrustOrder;
+    
+    PRUint32 serverAuthTrustOrder = PR_UINT32_MAX;
+    PRUint32 clientAuthTrustOrder = PR_UINT32_MAX;
+    PRUint32 emailProtectionTrustOrder = PR_UINT32_MAX;
+    PRUint32 codeSigningTrustOrder = PR_UINT32_MAX;
+    PRUint32 stepUpTrustOrder = PR_UINT32_MAX;
     unsigned char hashCacheBuf[HASH_LENGTH_MAX];
     unsigned char hashAttrBuf[HASH_LENGTH_MAX];
     NSSItem hashAttr = { hashAttrBuf, sizeof(hashAttrBuf) };
@@ -693,7 +661,6 @@ nssTrust_Create(
     nssTrustLevel serverAuth, clientAuth, codeSigning, emailProtection;
     PRBool stepUp;
 
-    lastTrustOrder = 1 << 16; 
     PR_ASSERT(object->instances != NULL && object->numInstances > 0);
     rvt = nss_ZNEW(object->arena, NSSTrust);
     if (!rvt) {
@@ -706,7 +673,7 @@ nssTrust_Create(
     for (i = 0; i < object->numInstances; i++) {
         hashAttr.size = sizeof(hashAttrBuf); 
         instance = object->instances[i];
-        myTrustOrder = nssToken_GetTrustOrder(instance->token);
+        PRUint32 tokenTrustOrder = nssToken_GetTrustOrder(instance->token);
         status = nssCryptokiTrust_GetAttributes(instance, NULL,
                                                 &hashAttr,
                                                 &hashMech,
@@ -720,40 +687,50 @@ nssTrust_Create(
             return (NSSTrust *)NULL;
         }
         
-
-
-        if (!(
-                
-
-                (((hashAttr.size == 0) || (hashMech == CKM_INVALID_MECHANISM)) &&
-                 nssTrust_IsSafeToIgnoreCertHash(serverAuth, clientAuth,
-                                                 codeSigning, emailProtection,
-                                                 stepUp)) ||
-                
-                nssTrust_isValidHash(&hashAttr, hashMech, certData,
-                                     &hashCache, &hashCacheMech))) {
-
-            nssPKIObject_Unlock(object);
-            return (NSSTrust *)NULL;
+        
+        if (hashMech == CKM_INVALID_MECHANISM && hashAttr.size == SHA1_LENGTH) {
+            hashMech = CKM_SHA_1;
         }
-        if (rvt->serverAuth == nssTrustLevel_Unknown ||
-            myTrustOrder < lastTrustOrder) {
+        
+        
+        PRBool hashMatches =
+            hashAttr.size != 0 && hashMech != CKM_INVALID_MECHANISM &&
+            nssTrust_isValidHash(&hashAttr, hashMech, certData,
+                                 &hashCache, &hashCacheMech);
+        
+        
+        
+        
+        
+        
+        if (serverAuthTrustOrder > tokenTrustOrder &&
+            serverAuth != nssTrustLevel_Unknown &&
+            (hashMatches || serverAuth == nssTrustLevel_NotTrusted)) {
             rvt->serverAuth = serverAuth;
+            serverAuthTrustOrder = tokenTrustOrder;
         }
-        if (rvt->clientAuth == nssTrustLevel_Unknown ||
-            myTrustOrder < lastTrustOrder) {
+        if (clientAuthTrustOrder > tokenTrustOrder &&
+            clientAuth != nssTrustLevel_Unknown &&
+            (hashMatches || clientAuth == nssTrustLevel_NotTrusted)) {
             rvt->clientAuth = clientAuth;
+            clientAuthTrustOrder = tokenTrustOrder;
         }
-        if (rvt->emailProtection == nssTrustLevel_Unknown ||
-            myTrustOrder < lastTrustOrder) {
+        if (emailProtectionTrustOrder > tokenTrustOrder &&
+            emailProtection != nssTrustLevel_Unknown &&
+            (hashMatches || emailProtection == nssTrustLevel_NotTrusted)) {
             rvt->emailProtection = emailProtection;
+            emailProtectionTrustOrder = tokenTrustOrder;
         }
-        if (rvt->codeSigning == nssTrustLevel_Unknown ||
-            myTrustOrder < lastTrustOrder) {
+        if (codeSigningTrustOrder > tokenTrustOrder &&
+            codeSigning != nssTrustLevel_Unknown &&
+            (hashMatches || codeSigning == nssTrustLevel_NotTrusted)) {
             rvt->codeSigning = codeSigning;
+            codeSigningTrustOrder = tokenTrustOrder;
         }
-        rvt->stepUpApproved = stepUp;
-        lastTrustOrder = myTrustOrder;
+        if (stepUpTrustOrder > tokenTrustOrder && stepUp && hashMatches) {
+            rvt->stepUpApproved = stepUp;
+            stepUpTrustOrder = tokenTrustOrder;
+        }
     }
     nssPKIObject_Unlock(object);
     return rvt;

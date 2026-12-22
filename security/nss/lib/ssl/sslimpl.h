@@ -816,6 +816,13 @@ typedef struct SSL3HandshakeStateStr {
 
     
 
+    const sslNamedGroupDef *helloRetryGroup;
+    
+
+    const sslNamedGroupDef *helloRetryHintGroup;
+
+    
+
 
 
     PRBool keyUpdateDeferred;
@@ -1214,6 +1221,8 @@ struct sslSocketStr {
     
     PRBool statelessResume;
     
+    SSLResumptionOutcome resumptionOutcome;
+    
 
 
     TLSExtensionData xtnData;
@@ -1533,9 +1542,6 @@ extern sslKeyPair *ssl_GetKeyPairRef(sslKeyPair *keyPair);
 extern void ssl_FreeKeyPair(sslKeyPair *keyPair);
 
 extern sslEphemeralKeyPair *ssl_NewEphemeralKeyPair(
-    const sslNamedGroupDef *group,
-    SECKEYPrivateKey *privKey, SECKEYPublicKey *pubKey);
-extern sslEphemeralKeyPair *ssl_NewEphemeralKeyPairWithKeys(
     const sslNamedGroupDef *group, sslKeyPair *keys);
 extern sslEphemeralKeyPair *ssl_CopyEphemeralKeyPair(
     sslEphemeralKeyPair *keyPair);
@@ -1907,8 +1913,10 @@ void ssl_Trace(const char *format, ...);
 void ssl_CacheExternalToken(sslSocket *ss);
 SECStatus ssl_DecodeResumptionToken(sslSocket *ss, sslSessionID *sid,
                                     const PRUint8 *encodedTicket,
-                                    PRUint32 encodedTicketLen);
-PRBool ssl_IsResumptionTokenUsable(sslSocket *ss, sslSessionID *sid);
+                                    PRUint32 encodedTicketLen,
+                                    SSLResumptionTokenStatus *status);
+PRBool ssl_IsResumptionTokenUsable(sslSocket *ss, sslSessionID *sid,
+                                   SSLResumptionTokenStatus *status);
 
 
 
@@ -1928,6 +1936,11 @@ SECStatus SSLExp_SetResumptionTokenCallback(PRFileDesc *fd,
                                             void *ctx);
 SECStatus SSLExp_SetResumptionToken(PRFileDesc *fd, const PRUint8 *token,
                                     unsigned int len);
+SECStatus SSLExp_SetResumptionTokenWithStatus(PRFileDesc *fd, const PRUint8 *token,
+                                              unsigned int len,
+                                              SSLResumptionTokenStatus *status);
+SECStatus SSLExp_GetResumptionOutcome(PRFileDesc *fd,
+                                      SSLResumptionOutcome *outcome);
 SECStatus SSLExp_EnablePlaintextResumptionExport(PRFileDesc *fd, PRBool enabled);
 
 SECStatus SSLExp_GetResumptionTokenInfo(const PRUint8 *tokenData, unsigned int tokenLen,

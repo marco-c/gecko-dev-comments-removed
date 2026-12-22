@@ -299,9 +299,6 @@ nss_cms_before_data(NSSCMSDecoderContext *p7dcx)
         goto loser;
 
     
-    cinfo->content.pointer = childp7dcx->content.pointer;
-
-    
     childp7dcx->dcx = SEC_ASN1DecoderStart(poolp, childp7dcx->content.pointer,
                                            template);
     if (childp7dcx->dcx == NULL)
@@ -321,6 +318,11 @@ nss_cms_before_data(NSSCMSDecoderContext *p7dcx)
     
     SEC_ASN1DecoderSetNotifyProc(childp7dcx->dcx, nss_cms_decoder_notify,
                                  childp7dcx);
+
+    
+    
+
+    cinfo->content.pointer = childp7dcx->content.pointer;
 
     
     p7dcx->childp7dcx = childp7dcx;

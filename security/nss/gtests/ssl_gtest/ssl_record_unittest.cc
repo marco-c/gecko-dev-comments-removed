@@ -633,6 +633,41 @@ INSTANTIATE_TEST_SUITE_P(
 
 
 
+TEST_P(TlsConnectGenericPre13, ZeroLengthRecordNullCipherWithMac) {
+  EnsureTlsSetup();
+  client_->EnableSingleCipher(TLS_RSA_WITH_NULL_SHA);
+  server_->EnableSingleCipher(TLS_RSA_WITH_NULL_SHA);
+  Connect();
+
+  DataBuffer buffer;
+  size_t idx = buffer.Write(0, ssl_ct_application_data, 1);
+  idx = buffer.Write(idx, 0xDEAD, 2);
+  if (variant_ == ssl_variant_datagram) {
+    
+    idx = buffer.Write(idx, 1U, 2);
+    idx = buffer.Write(idx, 0U, 2);
+    idx = buffer.Write(idx, 1U, 4);
+  }
+  (void)buffer.Write(idx, 0U, 2);
+
+  if (variant_ == ssl_variant_datagram) {
+    client_->SendDirect(buffer);
+    SendReceive();
+    return;
+  }
+
+  ExpectAlert(server_, kTlsAlertBadRecordMac);
+  client_->SendDirect(buffer);
+  uint8_t buf[10];
+  EXPECT_GT(0, PR_Read(server_->ssl_fd(), buf, sizeof(buf)));
+  EXPECT_EQ(SSL_ERROR_BAD_MAC_READ, PORT_GetError());
+  EXPECT_GT(0, PR_Read(client_->ssl_fd(), buf, sizeof(buf)));
+  EXPECT_EQ(SSL_ERROR_BAD_MAC_ALERT, PORT_GetError());
+}
+
+
+
+
 
 
 

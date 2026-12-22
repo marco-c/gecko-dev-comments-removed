@@ -205,6 +205,29 @@ TEST_F(TlsConnectTest, KeyUpdateAutomaticOnRead) {
 }
 
 
+TEST_F(TlsConnectStreamTls13, KeyUpdateReadEpochExhausted) {
+  Connect();
+  CheckEpochs(3, 3);
+
+  PRUint64 max_epoch_type = (0x1ULL << 16) - 1;
+  EXPECT_EQ(SECSuccess,
+            SSLInt_AdvanceReadEpochNum(server_->ssl_fd(), max_epoch_type));
+  EXPECT_EQ(SECSuccess, SSL_KeyUpdate(client_->ssl_fd(), PR_FALSE));
+
+  ExpectAlert(server_, kTlsAlertInternalError);
+  server_->ExpectReadWriteError();
+  client_->ExpectReadWriteError();
+  server_->ReadBytes();
+  client_->ReadBytes();
+
+  server_->CheckErrorCode(SSL_ERROR_TOO_MANY_KEY_UPDATES);
+  client_->CheckErrorCode(SSL_ERROR_INTERNAL_ERROR_ALERT);
+
+  
+  server_->CheckEpochs(max_epoch_type, 3);
+}
+
+
 
 class TLSKeyUpdateDamager : public TlsRecordFilter {
  public:
@@ -1500,6 +1523,30 @@ TEST_F(TlsConnectDatagram13, DTLSKU_TooEarly_Server) {
   server_->CheckErrorCode(SSL_ERROR_RX_UNEXPECTED_KEY_UPDATE);
   client_->Handshake();
   client_->CheckErrorCode(SSL_ERROR_HANDSHAKE_UNEXPECTED_ALERT);
+}
+
+TEST_P(TlsConnectTls13, WriteKeyChangeBetweenRecords) {
+  EnsureTlsSetup();
+  
+  EXPECT_EQ(SECSuccess,
+            SSL_OptionSet(server_->ssl_fd(), SSL_RECORD_SIZE_LIMIT, 64));
+  Connect();
+
+  
+  
+  MakeTlsFilter<AfterRecordN>(client_, server_, 0, [this]() {
+    EXPECT_EQ(SECSuccess,
+              SSLInt_UpdateTrafficKeys(client_->ssl_fd(), ssl_secret_write));
+    EXPECT_EQ(SECSuccess,
+              SSLInt_UpdateTrafficKeys(server_->ssl_fd(), ssl_secret_read));
+  });
+  client_->SendData(1000, 1000);
+
+  
+  
+  server_->ReadBytes(1000);
+  EXPECT_EQ(1000U, server_->received_bytes());
+  CheckEpochs(4, 3);
 }
 
 }  

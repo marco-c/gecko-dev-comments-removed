@@ -399,6 +399,22 @@ typedef struct SSLChannelInfoStr {
     PRBool isFIPS;
 
     
+    
+
+    PRBool helloRetryRequested;
+    
+
+    SSLNamedGroup helloRetryGroup;
+    
+
+
+
+
+
+
+    SSLNamedGroup helloRetryHintGroup;
+
+    
 
 } SSLChannelInfo;
 

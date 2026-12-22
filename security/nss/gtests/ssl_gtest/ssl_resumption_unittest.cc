@@ -631,6 +631,7 @@ TEST_P(TlsConnectGenericResumption, ResumeClientIncompatibleCipher) {
   Connect();
   CheckKeys();
   EXPECT_EQ(0U, ticket_capture->extension().len());
+  CheckResumptionOutcome(ssl_resumption_dropped_no_cipher);
 }
 
 
@@ -647,6 +648,7 @@ TEST_P(TlsConnectGenericResumption, ResumeServerIncompatibleCipher) {
   server_->EnableSingleCipher(ChooseIncompatibleCipher(version_));
   Connect();
   CheckKeys();
+  CheckResumptionOutcome(ssl_resumption_declined);
 }
 
 
@@ -1079,6 +1081,7 @@ TEST_F(TlsConnectTest, TestTls13ResumptionDowngrade) {
   server_->SetVersionRange(SSL_LIBRARY_VERSION_TLS_1_2,
                            SSL_LIBRARY_VERSION_TLS_1_2);
   Connect();
+  CheckResumptionOutcome(ssl_resumption_version_downgrade);
 
   
   
@@ -1284,6 +1287,44 @@ TEST_P(TlsConnectResumptionTokenShape, ConnectResumeGetInfo) {
   SendReceive();
 }
 
+TEST_P(TlsConnectGenericResumptionToken, GetInfoWithFlags) {
+  ConfigureSessionCache(RESUME_BOTH, RESUME_BOTH);
+  Connect();
+  SendReceive();
+
+  const std::vector<uint8_t>& data = client_->GetResumptionToken();
+  ASSERT_FALSE(data.empty());
+  ScopedCERTCertificate cert(
+      PK11_FindCertFromNickname(server_->name().c_str(), nullptr));
+  ASSERT_NE(nullptr, cert.get());
+
+  SSLResumptionTokenInfo tokenInfo = {0};
+  ScopedSSLResumptionTokenInfo token(&tokenInfo);
+  ASSERT_EQ(SECSuccess, SSL_GetResumptionTokenInfoWithFlags(
+                            data.data(), static_cast<unsigned int>(data.size()),
+                            token.get(), sizeof(SSLResumptionTokenInfo), 0));
+  CheckGetInfoResult(now(), 0, 0, cert, token);
+
+  SSLResumptionTokenInfo noCertInfo = {0};
+  ScopedSSLResumptionTokenInfo noCert(&noCertInfo);
+  ASSERT_EQ(SECSuccess, SSL_GetResumptionTokenInfoWithFlags(
+                            data.data(), static_cast<unsigned int>(data.size()),
+                            noCert.get(), sizeof(SSLResumptionTokenInfo),
+                            SSL_RESUMPTION_TOKEN_INFO_NO_PEER_CERT));
+  EXPECT_EQ(nullptr, noCert->peerCert);
+  EXPECT_EQ(0U, noCert->alpnSelectionLen);
+  EXPECT_EQ(0U, noCert->maxEarlyDataSize);
+  EXPECT_EQ(token->expirationTime, noCert->expirationTime);
+
+  SSLResumptionTokenInfo badInfo = {0};
+  EXPECT_EQ(SECFailure,
+            SSL_GetResumptionTokenInfoWithFlags(
+                data.data(), static_cast<unsigned int>(data.size()), &badInfo,
+                sizeof(SSLResumptionTokenInfo), 0x80000000U));
+  EXPECT_EQ(SEC_ERROR_INVALID_ARGS, PORT_GetError());
+  EXPECT_EQ(nullptr, badInfo.peerCert);
+}
+
 TEST_P(TlsConnectGenericResumptionToken, RefuseLongWrappedMasterSecret) {
   ConfigureSessionCache(RESUME_BOTH, RESUME_BOTH);
   client_->SetResumptionTokenCallback();
@@ -1330,6 +1371,13 @@ TEST_P(TlsConnectGenericResumptionToken, RefuseLongWrappedMasterSecret) {
             SSL_SetResumptionToken(client_->ssl_fd(), crafted.data(),
                                    static_cast<unsigned int>(crafted.size())));
   EXPECT_EQ(SSL_ERROR_BAD_RESUMPTION_TOKEN_ERROR, PORT_GetError());
+
+  SSLResumptionTokenStatus status = ssl_resumption_token_usable;
+  ASSERT_EQ(SECFailure,
+            SSL_SetResumptionTokenWithStatus(
+                client_->ssl_fd(), crafted.data(),
+                static_cast<unsigned int>(crafted.size()), &status));
+  EXPECT_EQ(ssl_resumption_token_malformed, status);
 }
 
 TEST_P(TlsConnectGenericResumptionToken, RefuseExpiredTicketClient) {
@@ -1353,6 +1401,14 @@ TEST_P(TlsConnectGenericResumptionToken, RefuseExpiredTicketClient) {
                                    client_->GetResumptionToken().data(),
                                    client_->GetResumptionToken().size()));
   EXPECT_EQ(SSL_ERROR_BAD_RESUMPTION_TOKEN_ERROR, PORT_GetError());
+
+  SSLResumptionTokenStatus status = ssl_resumption_token_usable;
+  ASSERT_EQ(SECFailure,
+            SSL_SetResumptionTokenWithStatus(
+                client_->ssl_fd(), client_->GetResumptionToken().data(),
+                static_cast<unsigned int>(client_->GetResumptionToken().size()),
+                &status));
+  EXPECT_EQ(ssl_resumption_token_ticket_expired, status);
 }
 
 TEST_P(TlsConnectGenericResumptionToken, RefuseExpiredTicketServer) {
@@ -1425,21 +1481,62 @@ TEST_P(TlsConnectResumptionTokenShape, ConnectResumeTokenFormat) {
   ASSERT_GE(token.size(), 2U);
   EXPECT_EQ(static_cast<uint8_t>(SSLResumptionTokenVersion), token[0]);
 
-  if (shape() == TokenShape::kWrapped) {
-    EXPECT_EQ(0, token[1]);
-    return;
+  SSLResumptionTokenInfo info = {0};
+  ASSERT_EQ(SECSuccess,
+            SSL_GetResumptionTokenInfo(token.data(),
+                                       static_cast<unsigned int>(token.size()),
+                                       &info, sizeof(info)));
+  ScopedSSLResumptionTokenInfo infoHolder(&info);
+
+  
+  
+  SSLResumptionTokenInfo oldInfo;
+  memset(&oldInfo, 0xa5, sizeof(oldInfo));
+  ASSERT_EQ(SECSuccess,
+            SSL_GetResumptionTokenInfo(
+                token.data(), static_cast<unsigned int>(token.size()), &oldInfo,
+                offsetof(SSLResumptionTokenInfo, plaintextSecret)));
+  ScopedSSLResumptionTokenInfo oldInfoHolder(&oldInfo);
+  const uint8_t* tail = reinterpret_cast<const uint8_t*>(&oldInfo) +
+                        offsetof(SSLResumptionTokenInfo, plaintextSecret);
+  for (size_t i = 0; i < sizeof(oldInfo.plaintextSecret); ++i) {
+    EXPECT_EQ(0xa5, tail[i]);
   }
 
   
   
-  if (PK11_IsFIPS()) {
+  if (shape() == TokenShape::kWrapped || PK11_IsFIPS()) {
     EXPECT_EQ(0, token[1]);
+    EXPECT_EQ(PR_FALSE, info.plaintextSecret);
     return;
   }
 
-  ASSERT_GE(token.size(), 2U);
-  EXPECT_EQ(static_cast<uint8_t>(SSLResumptionTokenVersion), token[0]);
   EXPECT_EQ(SSLResumptionTokenFeatureRawMS, token[1]);
+  EXPECT_EQ(PR_TRUE, info.plaintextSecret);
+}
+
+
+
+TEST_P(TlsConnectTls13ResumptionToken, TicketExpiresAfterBeingSet) {
+  ConfigureSessionCache(RESUME_BOTH, RESUME_BOTH);
+  Connect();
+  SendReceive();
+
+  SSLResumptionTokenInfo tokenInfo = {0};
+  ScopedSSLResumptionTokenInfo token(&tokenInfo);
+  client_->GetTokenInfo(token);
+  PRTime expiration = token->expirationTime;
+
+  Reset();
+  ConfigureSessionCache(RESUME_BOTH, RESUME_BOTH);
+  ExpectResumption(RESUME_NONE);
+
+  StartConnect();
+  ASSERT_TRUE(client_->MaybeSetResumptionToken());
+  AdvanceTime(expiration - now());
+  Handshake();
+  CheckConnected();
+  CheckResumptionOutcome(ssl_resumption_dropped_expired);
 }
 
 TEST_P(TlsConnectTls13ResumptionToken, ConnectResumeGetInfoZeroRtt) {
@@ -1477,6 +1574,116 @@ TEST_P(TlsConnectTls13ResumptionToken, ConnectResumeGetInfoZeroRtt) {
   CheckAlpn("a");
 
   SendReceive();
+}
+
+class TicketLifetimeRewriter : public TlsHandshakeFilter {
+ public:
+  TicketLifetimeRewriter(const std::shared_ptr<TlsAgent>& a, uint32_t lifetime)
+      : TlsHandshakeFilter(a, {ssl_hs_new_session_ticket}),
+        lifetime_(lifetime) {}
+
+ protected:
+  PacketFilter::Action FilterHandshake(const HandshakeHeader& header,
+                                       const DataBuffer& input,
+                                       DataBuffer* output) override {
+    *output = input;
+    output->Write(0, lifetime_, 4);
+    return CHANGE;
+  }
+
+ private:
+  uint32_t lifetime_;
+};
+
+TEST_P(TlsConnectTls13ResumptionToken, GetInfoExpirationUsesTicketLifetime) {
+  const uint32_t kLifetime = 3600;
+  ConfigureSessionCache(RESUME_BOTH, RESUME_BOTH);
+  auto filter = MakeTlsFilter<TicketLifetimeRewriter>(server_, kLifetime);
+  filter->EnableDecryption();
+  Connect();
+  SendReceive();
+
+  SSLResumptionTokenInfo tokenInfo = {0};
+  ScopedSSLResumptionTokenInfo token(&tokenInfo);
+  client_->GetTokenInfo(token);
+  EXPECT_LT(now(), token->expirationTime);
+  EXPECT_GE(now() + kLifetime * PR_USEC_PER_SEC, token->expirationTime);
+}
+
+TEST_P(TlsConnectTls13ResumptionToken, ZeroTicketLifetimeIsDiscarded) {
+  ConfigureSessionCache(RESUME_BOTH, RESUME_BOTH);
+  auto filter = MakeTlsFilter<TicketLifetimeRewriter>(server_, 0);
+  filter->EnableDecryption();
+  Connect();
+  SendReceive();
+
+  EXPECT_FALSE(client_->resumption_callback_called());
+
+  Reset();
+  ConfigureSessionCache(RESUME_BOTH, RESUME_BOTH);
+  ExpectResumption(RESUME_NONE);
+  Connect();
+  SendReceive();
+}
+
+TEST_P(TlsConnectTls13, ZeroTicketLifetimeIsNotResumedFromCache) {
+  ConfigureSessionCache(RESUME_BOTH, RESUME_TICKET);
+  auto filter = MakeTlsFilter<TicketLifetimeRewriter>(server_, 0);
+  filter->EnableDecryption();
+  Connect();
+  SendReceive();
+
+  Reset();
+  ConfigureSessionCache(RESUME_BOTH, RESUME_TICKET);
+  ExpectResumption(RESUME_NONE);
+  Connect();
+  SendReceive();
+}
+
+void TlsConnectTls13ResumptionToken::CheckTicketRefusedAfterExpiration(
+    uint32_t serverLifetimeSecs, uint32_t expectedLifetimeSecs) {
+  ConfigureSessionCache(RESUME_BOTH, RESUME_BOTH);
+  auto filter =
+      MakeTlsFilter<TicketLifetimeRewriter>(server_, serverLifetimeSecs);
+  filter->EnableDecryption();
+  Connect();
+  SendReceive();
+
+  SSLResumptionTokenInfo tokenInfo = {0};
+  ScopedSSLResumptionTokenInfo token(&tokenInfo);
+  client_->GetTokenInfo(token);
+  EXPECT_EQ(now() + static_cast<PRTime>(expectedLifetimeSecs) * PR_USEC_PER_SEC,
+            token->expirationTime);
+  const std::vector<uint8_t> saved = client_->GetResumptionToken();
+
+  AdvanceTime(token->expirationTime - now() - PR_USEC_PER_SEC);
+  Reset();
+  ConfigureSessionCache(RESUME_BOTH, RESUME_BOTH);
+  ExpectResumption(RESUME_TICKET);
+  Connect();
+  SendReceive();
+
+  AdvanceTime(2 * PR_USEC_PER_SEC);
+  Reset();
+  ConfigureSessionCache(RESUME_BOTH, RESUME_BOTH);
+  StartConnect();
+  EXPECT_EQ(SECFailure, SSL_SetResumptionToken(client_->ssl_fd(), saved.data(),
+                                               saved.size()));
+  EXPECT_EQ(SSL_ERROR_BAD_RESUMPTION_TOKEN_ERROR, PORT_GetError());
+}
+
+static const uint32_t kDay = 24 * 60 * 60;
+
+TEST_P(TlsConnectTls13ResumptionToken, OneDayTicketRefusedAfterOneDay) {
+  CheckTicketRefusedAfterExpiration(kDay, kDay);
+}
+
+TEST_P(TlsConnectTls13ResumptionToken, ThreeDayTicketRefusedAfterTwoDays) {
+  CheckTicketRefusedAfterExpiration(3 * kDay, 2 * kDay);
+}
+
+TEST_P(TlsConnectTls13ResumptionToken, TenDayTicketRefusedAfterTwoDays) {
+  CheckTicketRefusedAfterExpiration(10 * kDay, 2 * kDay);
 }
 
 
@@ -1814,6 +2021,15 @@ TEST_F(TlsConnectStreamTls13, ResumptionTokenRawMasterSecretFips) {
   crafted.insert(crafted.end(),
                  token.begin() + static_cast<ptrdiff_t>(off + wrappedFieldsLen),
                  token.end());
+
+  
+  SSLResumptionTokenInfo info = {0};
+  ASSERT_EQ(SECSuccess,
+            SSL_GetResumptionTokenInfo(
+                crafted.data(), static_cast<unsigned int>(crafted.size()),
+                &info, sizeof(info)));
+  ScopedSSLResumptionTokenInfo infoHolder(&info);
+  EXPECT_EQ(PR_TRUE, info.plaintextSecret);
 
   Reset();
   StartConnect();

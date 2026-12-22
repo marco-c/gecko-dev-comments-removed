@@ -367,17 +367,9 @@ ssl_CopySocketConfig(sslSocket *dst, sslSocket *src, PRBool replaceCallbacks)
         }
 
         
-        ssl_FreeEphemeralKeyPairs(dst);
-        for (cursor = PR_NEXT_LINK(&src->ephemeralKeyPairs);
-             cursor != &src->ephemeralKeyPairs;
-             cursor = PR_NEXT_LINK(cursor)) {
-            sslEphemeralKeyPair *skp = ssl_CopyEphemeralKeyPair(
-                (sslEphemeralKeyPair *)cursor);
-            if (!skp) {
-                return SECFailure;
-            }
-            PR_APPEND_LINK(&skp->link, &dst->ephemeralKeyPairs);
-        }
+
+
+
 
         
         while (!PR_CLIST_IS_EMPTY(&dst->extensionHooks)) {
@@ -4147,7 +4139,7 @@ ssl_FreeKeyPair(sslKeyPair *keyPair)
 
 
 sslEphemeralKeyPair *
-ssl_NewEphemeralKeyPairWithKeys(const sslNamedGroupDef *group, sslKeyPair *keys)
+ssl_NewEphemeralKeyPair(const sslNamedGroupDef *group, sslKeyPair *keys)
 {
     sslEphemeralKeyPair *pair;
 
@@ -4166,27 +4158,6 @@ ssl_NewEphemeralKeyPairWithKeys(const sslNamedGroupDef *group, sslKeyPair *keys)
     pair->keys = keys;
     pair->kemKeys = NULL;
     pair->kemCt = NULL;
-
-    return pair;
-}
-
-sslEphemeralKeyPair *
-ssl_NewEphemeralKeyPair(const sslNamedGroupDef *group,
-                        SECKEYPrivateKey *privKey, SECKEYPublicKey *pubKey)
-{
-    sslKeyPair *keys;
-    sslEphemeralKeyPair *pair;
-
-    keys = ssl_NewKeyPair(privKey, pubKey);
-    if (!keys) {
-        return NULL;
-    }
-
-    pair = ssl_NewEphemeralKeyPairWithKeys(group, keys);
-    if (!pair) {
-        ssl_FreeKeyPair(keys);
-        return NULL; 
-    }
 
     return pair;
 }
@@ -4440,6 +4411,7 @@ struct {
     EXP(GetCurrentEpoch),
     EXP(GetEchRetryConfigs),
     EXP(GetExtensionSupport),
+    EXP(GetResumptionOutcome),
     EXP(GetResumptionTokenInfo),
     EXP(GetResumptionTokenInfoWithFlags),
     EXP(HelloRetryRequestCallback),
@@ -4466,6 +4438,7 @@ struct {
     EXP(SetMaxEarlyDataSize),
     EXP(SetResumptionTokenCallback),
     EXP(SetResumptionToken),
+    EXP(SetResumptionTokenWithStatus),
     EXP(SetServerEchConfigs),
     EXP(SetTimeFunc),
     EXP(SetCertificateCompressionAlgorithm),
@@ -4631,8 +4604,20 @@ SECStatus
 SSLExp_SetResumptionToken(PRFileDesc *fd, const PRUint8 *token,
                           unsigned int len)
 {
+    return SSLExp_SetResumptionTokenWithStatus(fd, token, len, NULL);
+}
+
+SECStatus
+SSLExp_SetResumptionTokenWithStatus(PRFileDesc *fd, const PRUint8 *token,
+                                    unsigned int len,
+                                    SSLResumptionTokenStatus *status)
+{
     sslSocket *ss = ssl_FindSocket(fd);
     sslSessionID *sid = NULL;
+
+    if (status) {
+        *status = ssl_resumption_token_internal_error;
+    }
 
     if (!ss) {
         SSL_DBG(("%d: SSL[%d]: bad socket in SSL_SetResumptionToken",
@@ -4645,6 +4630,9 @@ SSLExp_SetResumptionToken(PRFileDesc *fd, const PRUint8 *token,
 
     if (ss->firstHsDone || ss->ssl3.hs.ws != idle_handshake ||
         ss->sec.isServer || len == 0 || !token) {
+        if (status) {
+            *status = ssl_resumption_token_bad_args;
+        }
         PORT_SetError(SEC_ERROR_INVALID_ARGS);
         goto loser;
     }
@@ -4662,7 +4650,7 @@ SSLExp_SetResumptionToken(PRFileDesc *fd, const PRUint8 *token,
     }
 
     
-    SECStatus rv = ssl_DecodeResumptionToken(ss, sid, token, len);
+    SECStatus rv = ssl_DecodeResumptionToken(ss, sid, token, len, status);
     if (rv != SECSuccess) {
         
         PORT_SetError(SSL_ERROR_BAD_RESUMPTION_TOKEN_ERROR);
@@ -4670,7 +4658,7 @@ SSLExp_SetResumptionToken(PRFileDesc *fd, const PRUint8 *token,
     }
 
     
-    if (!ssl_IsResumptionTokenUsable(ss, sid)) {
+    if (!ssl_IsResumptionTokenUsable(ss, sid, status)) {
         PORT_SetError(SSL_ERROR_BAD_RESUMPTION_TOKEN_ERROR);
         goto loser;
     }
@@ -4678,6 +4666,9 @@ SSLExp_SetResumptionToken(PRFileDesc *fd, const PRUint8 *token,
     
     rv = PK11_GenerateRandom(sid->u.ssl3.sessionID, SSL3_SESSIONID_BYTES);
     if (rv != SECSuccess) {
+        if (status) {
+            *status = ssl_resumption_token_internal_error;
+        }
         goto loser; 
     }
     sid->u.ssl3.sessionIDLength = SSL3_SESSIONID_BYTES;
@@ -4698,6 +4689,23 @@ loser:
     ssl_Release1stHandshakeLock(ss);
 
     return SECFailure;
+}
+
+SECStatus
+SSLExp_GetResumptionOutcome(PRFileDesc *fd, SSLResumptionOutcome *outcome)
+{
+    sslSocket *ss = ssl_FindSocket(fd);
+
+    if (!ss || !outcome) {
+        PORT_SetError(SEC_ERROR_INVALID_ARGS);
+        return SECFailure;
+    }
+
+    ssl_GetSSL3HandshakeLock(ss);
+    *outcome = ss->sec.isServer ? ssl_resumption_outcome_unknown
+                                : ss->resumptionOutcome;
+    ssl_ReleaseSSL3HandshakeLock(ss);
+    return SECSuccess;
 }
 
 SECStatus
@@ -4739,7 +4747,7 @@ SSLExp_GetResumptionTokenInfoWithFlags(const PRUint8 *tokenData,
     SSLResumptionTokenInfo token = { 0 };
 
     
-    if (ssl_DecodeResumptionToken(NULL, &sid, tokenData, tokenLen) != SECSuccess) {
+    if (ssl_DecodeResumptionToken(NULL, &sid, tokenData, tokenLen, NULL) != SECSuccess) {
         
         ssl_DestroySID(&sid, PR_FALSE);
         PORT_SetError(SSL_ERROR_BAD_RESUMPTION_TOKEN_ERROR);

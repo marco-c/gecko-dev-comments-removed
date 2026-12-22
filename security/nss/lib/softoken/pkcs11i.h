@@ -519,6 +519,9 @@ struct SFTKItemTemplateStr {
 
 #define SFTK_MAX_PIN 500
 
+#define SFTK_MAX_DATA_LEN ((CK_ULONG)PR_INT32_MAX)
+#define sftk_LenTooLarge(len) ((CK_ULONG)(len) > SFTK_MAX_DATA_LEN)
+
 #define FIPS_MIN_PIN 7
 
 
@@ -798,6 +801,7 @@ extern CK_RV sftk_ConstrainAttribute(SFTKObject *object,
                                      CK_ATTRIBUTE_TYPE type, int minLength,
                                      int maxLength, int minMultiple);
 extern PRBool sftk_hasAttribute(SFTKObject *object, CK_ATTRIBUTE_TYPE type);
+extern SECOidTag sftk_quickGetECCCurveOid(SFTKObject *source);
 extern PRBool sftk_isTrue(SFTKObject *object, CK_ATTRIBUTE_TYPE type);
 extern void sftk_DeleteAttributeType(SFTKObject *object,
                                      CK_ATTRIBUTE_TYPE type);
@@ -920,6 +924,14 @@ extern SECStatus sftk_fips_IKE_PowerUpSelfTests(void);
 
 
 extern CK_RV sftk_MechAllowsOperation(CK_MECHANISM_TYPE type, CK_ATTRIBUTE_TYPE op);
+extern PRBool sftk_IsSupportedMechanism(CK_MECHANISM_TYPE type);
+
+
+extern CK_RV sftk_CheckMechanismLengths(const CK_MECHANISM *pMechanism);
+extern CK_RV sftk_CheckMessageParamLengths(const void *pParameter,
+                                           CK_ULONG ulParameterLen);
+extern CK_RV sftk_CheckTemplateLengths(const CK_ATTRIBUTE *pTemplate,
+                                       CK_ULONG ulCount);
 
 
 

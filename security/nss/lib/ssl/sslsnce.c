@@ -112,12 +112,13 @@ struct sidCacheEntryStr {
              PRInt32 certIndex;
              PRInt32 srvNameIndex;
              PRUint8 srvNameHash[SHA256_LENGTH]; 
+             PRUint8 certHash[SHA256_LENGTH];    
              PRUint16 namedCurve;
          } ssl3;
 
         
         struct {
-             PRUint8 filler[116]; 
+             PRUint8 filler[148]; 
         } forceSize;
     } u;
 };
@@ -125,12 +126,14 @@ typedef struct sidCacheEntryStr sidCacheEntry;
 
 
 struct certCacheEntryStr {
-    PRUint16 certLength;                     
-    PRUint16 sessionIDLength;                
-    PRUint8 sessionID[SSL3_SESSIONID_BYTES]; 
-    PRUint8 cert[SSL_MAX_CACHED_CERT_LEN];   
+    PRUint32 certLength;                   
+    PRUint8 certHash[SHA256_LENGTH];       
+    PRUint8 cert[SSL_MAX_CACHED_CERT_LEN]; 
 }; 
 typedef struct certCacheEntryStr certCacheEntry;
+
+PR_STATIC_ASSERT(sizeof(sidCacheEntry) % 16 == 0);
+PR_STATIC_ASSERT(sizeof(certCacheEntry) == 4096);
 
 struct sidCacheLockStr {
     PRUint32 timeStamp;
@@ -343,11 +346,12 @@ UnlockSet(cacheDesc *cache, PRUint32 set)
 
 
 
+
 static PRUint32
 CacheCert(cacheDesc *cache, const SECItem *derCert, sidCacheEntry *sce)
 {
     PRUint32 now;
-    certCacheEntry cce;
+    certCacheEntry cce = { 0 };
 
     if ((derCert->len > SSL_MAX_CACHED_CERT_LEN) ||
         (derCert->len <= 0) ||
@@ -356,11 +360,12 @@ CacheCert(cacheDesc *cache, const SECItem *derCert, sidCacheEntry *sce)
         return 0;
     }
 
-    cce.sessionIDLength = sce->sessionIDLength;
-    PORT_Memcpy(cce.sessionID, sce->sessionID, cce.sessionIDLength);
-
     cce.certLength = derCert->len;
     PORT_Memcpy(cce.cert, derCert->data, cce.certLength);
+    if (HASH_HashBuf(HASH_AlgSHA256, cce.certHash, cce.cert,
+                     cce.certLength) != SECSuccess) {
+        return 0;
+    }
 
     
     now = LockSidCacheLock(cache->certCacheLock, 0);
@@ -375,6 +380,8 @@ CacheCert(cacheDesc *cache, const SECItem *derCert, sidCacheEntry *sce)
 
         
         sce->u.ssl3.certIndex = ndx;
+        PORT_Memcpy(sce->u.ssl3.certHash, cce.certHash,
+                    sizeof(sce->u.ssl3.certHash));
 
         
         sharedCache->nextCertCacheEntry =
@@ -684,9 +691,10 @@ ServerSessionIDLookup(PRTime sslNow, const PRIPv6Addr *addr,
                 pcce = &cache->certCacheData[cndx];
 
                 
-                if ((pcce->sessionIDLength == psce->sessionIDLength) &&
-                    !PORT_Memcmp(pcce->sessionID, psce->sessionID,
-                                 pcce->sessionIDLength)) {
+
+
+                if (!PORT_Memcmp(pcce->certHash, psce->u.ssl3.certHash,
+                                 sizeof(pcce->certHash))) {
                     cce = *pcce;
                 } else {
                     
@@ -775,7 +783,7 @@ ssl_ServerCacheSessionID(sslSessionID *sid, PRTime creationTime)
 
 
         sid->expirationTime =
-            sid->creationTime + cache->ssl3Timeout * PR_USEC_PER_SEC;
+            sid->creationTime + (PRTime)cache->ssl3Timeout * PR_USEC_PER_SEC;
         SSL_TRC(8, ("%d: SSL: CacheMT: cached=%d addr=0x%08x%08x%08x%08x time=%x "
                     "cipherSuite=%d",
                     myPid, sid->cached,
@@ -794,6 +802,9 @@ ssl_ServerCacheSessionID(sslSessionID *sid, PRTime creationTime)
         }
         if (sid->peerCertDER.data != NULL) {
             now = CacheCert(cache, &sid->peerCertDER, &sce);
+            if (!now) {
+                return;
+            }
         }
 
         set = SIDindex(cache, &sce.addr, sce.sessionID, sce.sessionIDLength);
@@ -1141,8 +1152,6 @@ SSL_SetMaxServerCacheLocks(PRUint32 maxLocks)
     return SECSuccess;
 }
 
-PR_STATIC_ASSERT(sizeof(sidCacheEntry) % 16 == 0);
-PR_STATIC_ASSERT(sizeof(certCacheEntry) == 4096);
 PR_STATIC_ASSERT(sizeof(srvNameCacheEntry) == 1072);
 
 static SECStatus

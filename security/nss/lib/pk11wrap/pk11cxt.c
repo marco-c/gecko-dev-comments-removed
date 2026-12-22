@@ -1366,6 +1366,10 @@ PK11_AEADOp(PK11Context *context, CK_GENERATOR_FUNCTION ivgen,
         case CKM_CHACHA20_POLY1305:
         case CKM_SALSA20_POLY1305:
         case CKM_NSS_CHACHA20_POLY1305:
+            if (taglen != 16) {
+                PORT_SetError(SEC_ERROR_INVALID_ARGS);
+                return SECFailure;
+            }
             chacha_poly_message.pNonce = iv;
             chacha_poly_message.ulNonceLen = ivlen;
             chacha_poly_message.pTag = tag;
@@ -1531,23 +1535,31 @@ PK11_DigestOp(PK11Context *context, const unsigned char *in, unsigned inLen)
         }
     }
 
-    switch (context->operation) {
-        
-        case CKA_SIGN:
-            crv = PK11_GETTAB(context->slot)->C_SignUpdate(context->session, (unsigned char *)in, inLen);
-            break;
-        case CKA_VERIFY:
-            crv = PK11_GETTAB(context->slot)->C_VerifyUpdate(context->session, (unsigned char *)in, inLen);
-            break;
-        case CKA_NSS_VERIFY_SIGNATURE:
-            crv = PK11_GETTAB(context->slot)->C_VerifySignatureUpdate(context->session, (unsigned char *)in, inLen);
-            break;
-        case CKA_DIGEST:
-            crv = PK11_GETTAB(context->slot)->C_DigestUpdate(context->session, (unsigned char *)in, inLen);
-            break;
-        default:
-            crv = CKR_OPERATION_NOT_INITIALIZED;
-            break;
+    
+
+    while (inLen > 0 && crv == CKR_OK) {
+        unsigned int chunk = PR_MIN(inLen, (unsigned int)PR_INT32_MAX);
+
+        switch (context->operation) {
+            
+            case CKA_SIGN:
+                crv = PK11_GETTAB(context->slot)->C_SignUpdate(context->session, (unsigned char *)in, chunk);
+                break;
+            case CKA_VERIFY:
+                crv = PK11_GETTAB(context->slot)->C_VerifyUpdate(context->session, (unsigned char *)in, chunk);
+                break;
+            case CKA_NSS_VERIFY_SIGNATURE:
+                crv = PK11_GETTAB(context->slot)->C_VerifySignatureUpdate(context->session, (unsigned char *)in, chunk);
+                break;
+            case CKA_DIGEST:
+                crv = PK11_GETTAB(context->slot)->C_DigestUpdate(context->session, (unsigned char *)in, chunk);
+                break;
+            default:
+                crv = CKR_OPERATION_NOT_INITIALIZED;
+                break;
+        }
+        in += chunk;
+        inLen -= chunk;
     }
 
     if (crv != CKR_OK) {

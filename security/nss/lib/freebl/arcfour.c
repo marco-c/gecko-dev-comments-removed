@@ -14,38 +14,7 @@
 #include "prtypes.h"
 #include "blapi.h"
 
-
-
-#if defined(SOLARIS) || defined(HPUX) || defined(NSS_X86) || \
-    defined(_WIN64)
-
-#define CONVERT_TO_WORDS
-#endif
-
-#if defined(AIX) || defined(NSS_BEVAND_ARCFOUR)
-
-
-
-
-#define USE_WORD
-#endif
-
-#if defined(IS_64) || defined(NSS_BEVAND_ARCFOUR)
-typedef PRUint64 WORD;
-#else
-typedef PRUint32 WORD;
-#endif
-#define WORDSIZE sizeof(WORD)
-
-#if defined(USE_WORD)
-typedef WORD Stype;
-#else
-typedef PRUint8 Stype;
-#endif
-
 #define ARCFOUR_STATE_SIZE 256
-
-#define MASK1BYTE (WORD)(0xff)
 
 #define SWAP(a, b) \
     tmp = a;       \
@@ -56,21 +25,15 @@ typedef PRUint8 Stype;
 
 
 struct RC4ContextStr {
-#if defined(NSS_ARCFOUR_IJ_B4_S) || defined(NSS_BEVAND_ARCFOUR)
-    Stype i;
-    Stype j;
-    Stype S[ARCFOUR_STATE_SIZE];
-#else
-    Stype S[ARCFOUR_STATE_SIZE];
-    Stype i;
-    Stype j;
-#endif
+    PRUint8 S[ARCFOUR_STATE_SIZE];
+    PRUint8 i;
+    PRUint8 j;
 };
 
 
 
 
-static const Stype Kinit[256] = {
+static const PRUint8 Kinit[256] = {
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
     0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
     0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
@@ -179,10 +142,6 @@ RC4_DestroyContext(RC4Context *cx, PRBool freeit)
         PORT_ZFree(cx, sizeof(*cx));
 }
 
-#if defined(NSS_BEVAND_ARCFOUR)
-extern void ARCFOUR(RC4Context *cx, WORD inputLen,
-                    const unsigned char *input, unsigned char *output);
-#else
 
 
 
@@ -194,40 +153,6 @@ extern void ARCFOUR(RC4Context *cx, WORD inputLen,
     cx->S[tmpj] = tmpSi;    \
     t = tmpSi + tmpSj;
 
-#ifdef CONVERT_TO_WORDS
-
-
-
-static SECStatus
-rc4_no_opt(RC4Context *cx, unsigned char *output,
-           unsigned int *outputLen, unsigned int maxOutputLen,
-           const unsigned char *input, unsigned int inputLen)
-{
-    PRUint8 t;
-    Stype tmpSi, tmpSj;
-    register PRUint8 tmpi = cx->i;
-    register PRUint8 tmpj = cx->j;
-    unsigned int index;
-    PORT_Assert(maxOutputLen >= inputLen);
-    if (maxOutputLen < inputLen) {
-        PORT_SetError(SEC_ERROR_OUTPUT_LEN);
-        return SECFailure;
-    }
-    for (index = 0; index < inputLen; index++) {
-        
-        ARCFOUR_NEXT_BYTE();
-        
-        output[index] = cx->S[t] ^ input[index];
-    }
-    *outputLen = inputLen;
-    cx->i = tmpi;
-    cx->j = tmpj;
-    return SECSuccess;
-}
-
-#else
-
-
 
 
 
@@ -237,7 +162,7 @@ rc4_unrolled(RC4Context *cx, unsigned char *output,
              const unsigned char *input, unsigned int inputLen)
 {
     PRUint8 t;
-    Stype tmpSi, tmpSj;
+    PRUint8 tmpSi, tmpSj;
     register PRUint8 tmpi = cx->i;
     register PRUint8 tmpj = cx->j;
     int index;
@@ -300,269 +225,12 @@ rc4_unrolled(RC4Context *cx, unsigned char *output,
     *outputLen = inputLen;
     return SECSuccess;
 }
-#endif
-
-#ifdef IS_LITTLE_ENDIAN
-#define ARCFOUR_NEXT4BYTES_L(n)               \
-    ARCFOUR_NEXT_BYTE();                      \
-    streamWord |= (WORD)cx->S[t] << (n);      \
-    ARCFOUR_NEXT_BYTE();                      \
-    streamWord |= (WORD)cx->S[t] << (n + 8);  \
-    ARCFOUR_NEXT_BYTE();                      \
-    streamWord |= (WORD)cx->S[t] << (n + 16); \
-    ARCFOUR_NEXT_BYTE();                      \
-    streamWord |= (WORD)cx->S[t] << (n + 24);
-#else
-#define ARCFOUR_NEXT4BYTES_B(n)               \
-    ARCFOUR_NEXT_BYTE();                      \
-    streamWord |= (WORD)cx->S[t] << (n + 24); \
-    ARCFOUR_NEXT_BYTE();                      \
-    streamWord |= (WORD)cx->S[t] << (n + 16); \
-    ARCFOUR_NEXT_BYTE();                      \
-    streamWord |= (WORD)cx->S[t] << (n + 8);  \
-    ARCFOUR_NEXT_BYTE();                      \
-    streamWord |= (WORD)cx->S[t] << (n);
-#endif
-
-#if (defined(IS_64) && !defined(__sparc)) || defined(NSS_USE_64)
-
-#ifdef IS_LITTLE_ENDIAN
-#define ARCFOUR_NEXT_WORD()       \
-    {                             \
-        streamWord = 0;           \
-        ARCFOUR_NEXT4BYTES_L(0);  \
-        ARCFOUR_NEXT4BYTES_L(32); \
-    }
-#else
-#define ARCFOUR_NEXT_WORD()       \
-    {                             \
-        streamWord = 0;           \
-        ARCFOUR_NEXT4BYTES_B(32); \
-        ARCFOUR_NEXT4BYTES_B(0);  \
-    }
-#endif
-#else
-
-#ifdef IS_LITTLE_ENDIAN
-#define ARCFOUR_NEXT_WORD()      \
-    {                            \
-        streamWord = 0;          \
-        ARCFOUR_NEXT4BYTES_L(0); \
-    }
-#else
-#define ARCFOUR_NEXT_WORD()      \
-    {                            \
-        streamWord = 0;          \
-        ARCFOUR_NEXT4BYTES_B(0); \
-    }
-#endif
-#endif
-
-#ifdef IS_LITTLE_ENDIAN
-#define RSH <<
-#define LSH >>
-#else
-#define RSH >>
-#define LSH <<
-#endif
-
-#ifdef IS_LITTLE_ENDIAN
-#define LEFTMOST_BYTE_SHIFT 0
-#define NEXT_BYTE_SHIFT(shift) shift + 8
-#else
-#define LEFTMOST_BYTE_SHIFT 8 * (WORDSIZE - 1)
-#define NEXT_BYTE_SHIFT(shift) shift - 8
-#endif
-
-#ifdef CONVERT_TO_WORDS
-static SECStatus
-rc4_wordconv(RC4Context *cx, unsigned char *output,
-             unsigned int *outputLen, unsigned int maxOutputLen,
-             const unsigned char *input, unsigned int inputLen)
-{
-    PR_STATIC_ASSERT(sizeof(PRUword) == sizeof(ptrdiff_t));
-    unsigned int inOffset = (PRUword)input % WORDSIZE;
-    unsigned int outOffset = (PRUword)output % WORDSIZE;
-    register WORD streamWord;
-    register const WORD *pInWord;
-    register WORD *pOutWord;
-    register WORD inWord, nextInWord;
-    PRUint8 t;
-    register Stype tmpSi, tmpSj;
-    register PRUint8 tmpi = cx->i;
-    register PRUint8 tmpj = cx->j;
-    unsigned int bufShift, invBufShift;
-    unsigned int i;
-    const unsigned char *finalIn;
-    unsigned char *finalOut;
-
-    PORT_Assert(maxOutputLen >= inputLen);
-    if (maxOutputLen < inputLen) {
-        PORT_SetError(SEC_ERROR_OUTPUT_LEN);
-        return SECFailure;
-    }
-    if (inputLen < 2 * WORDSIZE) {
-        
-        return rc4_no_opt(cx, output, outputLen, maxOutputLen, input, inputLen);
-    }
-    *outputLen = inputLen;
-    pInWord = (const WORD *)(input - inOffset);
-    pOutWord = (WORD *)(output - outOffset);
-    if (inOffset <= outOffset) {
-        bufShift = 8 * (outOffset - inOffset);
-        invBufShift = 8 * WORDSIZE - bufShift;
-    } else {
-        invBufShift = 8 * (inOffset - outOffset);
-        bufShift = 8 * WORDSIZE - invBufShift;
-    }
-    
-    
-    
-    
-    
-    
-    
-    
-    if (outOffset) {
-        unsigned int byteCount = WORDSIZE - outOffset;
-        for (i = 0; i < byteCount; i++) {
-            ARCFOUR_NEXT_BYTE();
-            output[i] = cx->S[t] ^ input[i];
-        }
-        
-        inputLen -= byteCount;
-        pInWord++;
-
-        
-        pOutWord++;
-
-        
-
-
-        if (inOffset < outOffset) {
-            
-
-
-            unsigned int shift = LEFTMOST_BYTE_SHIFT;
-            inWord = 0;
-            for (i = 0; i < outOffset - inOffset; i++) {
-                inWord |= (WORD)input[byteCount + i] << shift;
-                shift = NEXT_BYTE_SHIFT(shift);
-            }
-        } else if (inOffset > outOffset) {
-            
-
-
-            inWord = *pInWord++;
-            inWord = inWord LSH invBufShift;
-        } else {
-            inWord = 0;
-        }
-    } else {
-        
-        if (inOffset) {
-            
-
-
-
-
-
-
-
-            unsigned int shift = LEFTMOST_BYTE_SHIFT;
-            inWord = 0;
-            for (i = 0; i < WORDSIZE - inOffset; i++) {
-                inWord |= (WORD)input[i] << shift;
-                shift = NEXT_BYTE_SHIFT(shift);
-            }
-            pInWord++;
-        } else {
-            
-
-
-
-            inWord = 0;
-        }
-    }
-    
-    
-    
-    
-    
-    
-    
-    if (bufShift) {
-        
-
-
-        unsigned int preloadedByteCount = bufShift / 8;
-        for (; inputLen >= preloadedByteCount + WORDSIZE;
-             inputLen -= WORDSIZE) {
-            nextInWord = *pInWord++;
-            inWord |= nextInWord RSH bufShift;
-            nextInWord = nextInWord LSH invBufShift;
-            ARCFOUR_NEXT_WORD();
-            *pOutWord++ = inWord ^ streamWord;
-            inWord = nextInWord;
-        }
-        if (inputLen == 0) {
-            
-            cx->i = tmpi;
-            cx->j = tmpj;
-            return SECSuccess;
-        }
-        finalIn = (const unsigned char *)pInWord - preloadedByteCount;
-    } else {
-        for (; inputLen >= WORDSIZE; inputLen -= WORDSIZE) {
-            inWord = *pInWord++;
-            ARCFOUR_NEXT_WORD();
-            *pOutWord++ = inWord ^ streamWord;
-        }
-        if (inputLen == 0) {
-            
-            cx->i = tmpi;
-            cx->j = tmpj;
-            return SECSuccess;
-        }
-        finalIn = (const unsigned char *)pInWord;
-    }
-    
-    
-    
-    
-    finalOut = (unsigned char *)pOutWord;
-    for (i = 0; i < inputLen; i++) {
-        ARCFOUR_NEXT_BYTE();
-        finalOut[i] = cx->S[t] ^ finalIn[i];
-    }
-    cx->i = tmpi;
-    cx->j = tmpj;
-    return SECSuccess;
-}
-#endif
-#endif 
-
 SECStatus
 RC4_Encrypt(RC4Context *cx, unsigned char *output,
             unsigned int *outputLen, unsigned int maxOutputLen,
             const unsigned char *input, unsigned int inputLen)
 {
-    PORT_Assert(maxOutputLen >= inputLen);
-    if (maxOutputLen < inputLen) {
-        PORT_SetError(SEC_ERROR_OUTPUT_LEN);
-        return SECFailure;
-    }
-#if defined(NSS_BEVAND_ARCFOUR)
-    ARCFOUR(cx, inputLen, input, output);
-    *outputLen = inputLen;
-    return SECSuccess;
-#elif defined(CONVERT_TO_WORDS)
-    
-    return rc4_wordconv(cx, output, outputLen, maxOutputLen, input, inputLen);
-#else
-    
     return rc4_unrolled(cx, output, outputLen, maxOutputLen, input, inputLen);
-#endif
 }
 
 SECStatus
@@ -570,24 +238,5 @@ RC4_Decrypt(RC4Context *cx, unsigned char *output,
             unsigned int *outputLen, unsigned int maxOutputLen,
             const unsigned char *input, unsigned int inputLen)
 {
-    PORT_Assert(maxOutputLen >= inputLen);
-    if (maxOutputLen < inputLen) {
-        PORT_SetError(SEC_ERROR_OUTPUT_LEN);
-        return SECFailure;
-    }
-
-#if defined(NSS_BEVAND_ARCFOUR)
-    ARCFOUR(cx, inputLen, input, output);
-    *outputLen = inputLen;
-    return SECSuccess;
-#elif defined(CONVERT_TO_WORDS)
-    
-    return rc4_wordconv(cx, output, outputLen, maxOutputLen, input, inputLen);
-#else
-    
-    return rc4_unrolled(cx, output, outputLen, maxOutputLen, input, inputLen);
-#endif
+    return RC4_Encrypt(cx, output, outputLen, maxOutputLen, input, inputLen);
 }
-
-#undef CONVERT_TO_WORDS
-#undef USE_WORD

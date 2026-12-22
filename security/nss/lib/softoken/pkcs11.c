@@ -1100,6 +1100,26 @@ sftk_handleCrlObject(SFTKSession *session, SFTKObject *object)
 }
 
 
+static CK_RV
+sftk_verifyECParams(SFTKObject *object, CK_KEY_TYPE key_type)
+{
+    SECOidTag tag;
+
+    switch (key_type) {
+        case CKK_EC_EDWARDS:
+            tag = sftk_quickGetECCCurveOid(object);
+            return tag == SEC_OID_ED25519_PUBLIC_KEY ? CKR_OK : CKR_DOMAIN_PARAMS_INVALID;
+        case CKK_EC_MONTGOMERY:
+            tag = sftk_quickGetECCCurveOid(object);
+            return (tag == SEC_OID_X25519 || tag == SEC_OID_CURVE25519)
+                       ? CKR_OK
+                       : CKR_DOMAIN_PARAMS_INVALID;
+        default:
+            return CKR_OK;
+    }
+}
+
+
 
 
 static CK_RV
@@ -1176,6 +1196,10 @@ sftk_handlePublicKeyObject(SFTKSession *session, SFTKObject *object,
             }
             if (!sftk_hasAttribute(object, CKA_EC_POINT)) {
                 return CKR_TEMPLATE_INCOMPLETE;
+            }
+            crv = sftk_verifyECParams(object, key_type);
+            if (crv != CKR_OK) {
+                return crv;
             }
             
             derive = (key_type == CKK_EC_EDWARDS) ? CK_FALSE : CK_TRUE;    
@@ -1397,6 +1421,22 @@ sftk_handlePrivateKeyObject(SFTKSession *session, SFTKObject *object, CK_KEY_TYP
             }
             if (!sftk_hasAttribute(object, CKA_VALUE)) {
                 return CKR_TEMPLATE_INCOMPLETE;
+            }
+            crv = sftk_verifyECParams(object, key_type);
+            if (crv != CKR_OK) {
+                return crv;
+            }
+            if (key_type != CKK_EC) {
+                
+                CK_ULONG expectedLen = (key_type == CKK_EC_EDWARDS)
+                                           ? Ed25519_PRIVATE_KEYLEN
+                                           : X25519_PUBLIC_KEYLEN;
+                SFTKAttribute *value = sftk_FindAttribute(object, CKA_VALUE);
+                CK_ULONG valueLen = value ? value->attrib.ulValueLen : 0;
+                sftk_FreeAttribute(value);
+                if (valueLen != expectedLen) {
+                    return CKR_ATTRIBUTE_VALUE_INVALID;
+                }
             }
             
             derive = (key_type == CKK_EC_EDWARDS) ? CK_FALSE : CK_TRUE;  
@@ -4347,15 +4387,6 @@ NSC_GetSlotInfo(CK_SLOT_ID slotID, CK_SLOT_INFO_PTR pInfo)
     }
 
     
-
-
-
-
-    if (slot->keyDB == NULL) {
-        pInfo->flags |= CKF_USER_PIN_INITIALIZED;
-    }
-
-    
     
     pInfo->hardwareVersion.major = SOFTOKEN_VMAJOR;
     pInfo->hardwareVersion.minor = SOFTOKEN_VMINOR;
@@ -4429,7 +4460,11 @@ NSC_GetTokenInfo(CK_SLOT_ID slotID, CK_TOKEN_INFO_PTR pInfo)
     handle = sftk_getKeyDB(slot);
     pInfo->flags = CKF_RNG | CKF_DUAL_CRYPTO_OPERATIONS;
     if (handle == NULL) {
-        pInfo->flags |= CKF_WRITE_PROTECTED;
+        
+        
+        
+        
+        pInfo->flags |= CKF_WRITE_PROTECTED | CKF_USER_PIN_INITIALIZED;
         pInfo->ulMaxPinLen = 0;
         pInfo->ulMinPinLen = 0;
         pInfo->ulTotalPublicMemory = 0;
@@ -4475,6 +4510,9 @@ NSC_GetTokenInfo(CK_SLOT_ID slotID, CK_TOKEN_INFO_PTR pInfo)
                     }
                 }
             }
+        }
+        if (slot->readOnly) {
+            pInfo->flags |= CKF_WRITE_PROTECTED;
         }
         pInfo->ulMaxPinLen = SFTK_MAX_PIN;
         pInfo->ulMinPinLen = (CK_ULONG)slot->minimumPinLen;
@@ -4604,6 +4642,20 @@ sftk_MechAllowsOperation(CK_MECHANISM_TYPE type, CK_ATTRIBUTE_TYPE op)
         }
     }
     return CKR_MECHANISM_INVALID;
+}
+
+
+PRBool
+sftk_IsSupportedMechanism(CK_MECHANISM_TYPE type)
+{
+    CK_ULONG i;
+
+    for (i = 0; i < mechanismCount; i++) {
+        if (type == mechanisms[i].type) {
+            return PR_TRUE;
+        }
+    }
+    return PR_FALSE;
 }
 
 
@@ -4910,16 +4962,16 @@ NSC_OpenSession(CK_SLOT_ID slotID, CK_FLAGS flags,
     if (slot == NULL)
         return CKR_SLOT_ID_INVALID;
 
+    if (slot->readOnly && (flags & CKF_RW_SESSION)) {
+        return CKR_TOKEN_WRITE_PROTECTED;
+    }
+
     
     session = sftk_NewSession(slotID, Notify, pApplication,
                               flags | CKF_SERIAL_SESSION);
     if (session == NULL)
         return CKR_HOST_MEMORY;
 
-    if (slot->readOnly && (flags & CKF_RW_SESSION)) {
-        
-        session->info.flags &= ~CKF_RW_SESSION;
-    }
     PR_Lock(slot->slotLock);
     ++slot->sessionCount;
     if (session->info.flags & CKF_RW_SESSION) {
@@ -5368,6 +5420,10 @@ NSC_CreateObject(CK_SESSION_HANDLE hSession,
     if (slot == NULL) {
         return CKR_SESSION_HANDLE_INVALID;
     }
+    crv = sftk_CheckTemplateLengths(pTemplate, ulCount);
+    if (crv != CKR_OK) {
+        return crv;
+    }
     
 
 
@@ -5442,6 +5498,10 @@ NSC_CopyObject(CK_SESSION_HANDLE hSession,
 
     if (slot == NULL) {
         return CKR_SESSION_HANDLE_INVALID;
+    }
+    crv = sftk_CheckTemplateLengths(pTemplate, ulCount);
+    if (crv != CKR_OK) {
+        return crv;
     }
     
     session = sftk_SessionFromHandle(hSession);
@@ -5596,6 +5656,9 @@ NSC_GetAttributeValue(CK_SESSION_HANDLE hSession,
     if (slot == NULL) {
         return CKR_SESSION_HANDLE_INVALID;
     }
+    if (sftk_LenTooLarge(ulCount)) {
+        return CKR_ARGUMENTS_BAD;
+    }
     
 
 
@@ -5679,6 +5742,10 @@ NSC_SetAttributeValue(CK_SESSION_HANDLE hSession,
 
     if (slot == NULL) {
         return CKR_SESSION_HANDLE_INVALID;
+    }
+    crv = sftk_CheckTemplateLengths(pTemplate, ulCount);
+    if (crv != CKR_OK) {
+        return crv;
     }
     
 
@@ -5997,6 +6064,10 @@ NSC_FindObjectsInit(CK_SESSION_HANDLE hSession,
     if (slot == NULL) {
         return CKR_SESSION_HANDLE_INVALID;
     }
+    crv = sftk_CheckTemplateLengths(pTemplate, ulCount);
+    if (crv != CKR_OK) {
+        return crv;
+    }
     session = sftk_SessionFromHandle(hSession);
     if (session == NULL) {
         crv = CKR_SESSION_HANDLE_INVALID;
@@ -6103,7 +6174,7 @@ NSC_FindObjects(CK_SESSION_HANDLE hSession,
         return CKR_OK;
     }
     left = search->size - search->index;
-    transfer = ((int)ulMaxObjectCount > left) ? left : ulMaxObjectCount;
+    transfer = (ulMaxObjectCount > (CK_ULONG)left) ? left : (int)ulMaxObjectCount;
     if (transfer > 0) {
         PORT_Memcpy(phObject, &search->handles[search->index],
                     transfer * sizeof(CK_OBJECT_HANDLE));

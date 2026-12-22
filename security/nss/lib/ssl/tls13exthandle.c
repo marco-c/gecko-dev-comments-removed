@@ -421,6 +421,8 @@ tls13_ClientHandleKeyShareXtnHrr(const sslSocket *ss, TLSExtensionData *xtnData,
         return SECFailure;
     }
 
+    CONST_CAST(sslSocket, ss)->ssl3.hs.helloRetryGroup = group;
+
     
     ssl_FreeEphemeralKeyPairs(CONST_CAST(sslSocket, ss));
 

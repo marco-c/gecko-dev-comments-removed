@@ -6,6 +6,8 @@
 
 
 
+#include <limits.h>
+
 #include "keyhi.h"
 #include "pkcs11t.h"
 #include "pk11func.h"
@@ -358,7 +360,6 @@ PK11_HPKE_ImportContext(const SECItem *serialized, PK11SymKey *wrapKey)
     HpkeKdfId kdf;
     HpkeAeadId aead;
     PK11SlotInfo *slot = NULL;
-    PK11SymKey *tmpKey = NULL;
     SECItem tmpItem = { siBuffer, NULL, 0 };
     SECItem emptyItem = { siBuffer, NULL, 0 };
 
@@ -429,11 +430,10 @@ PK11_HPKE_ImportContext(const SECItem *serialized, PK11SymKey *wrapKey)
         CHECK_FAIL(!cx->key);
     } else {
         CHECK_FAIL_ERR(tmpn != cx->aeadParams->Nk, SEC_ERROR_BAD_DATA);
-        tmpKey = PK11_ImportSymKey(slot, cx->aeadParams->mech,
-                                   PK11_OriginUnwrap, CKA_NSS_MESSAGE | CKA_DECRYPT,
-                                   &tmpItem, NULL);
-        CHECK_FAIL(!tmpKey);
-        cx->key = tmpKey;
+        cx->key = PK11_ImportSymKey(slot, cx->aeadParams->mech,
+                                    PK11_OriginUnwrap, CKA_NSS_MESSAGE | CKA_DECRYPT,
+                                    &tmpItem, NULL);
+        CHECK_FAIL(!cx->key);
     }
 
     
@@ -451,10 +451,9 @@ PK11_HPKE_ImportContext(const SECItem *serialized, PK11SymKey *wrapKey)
         CHECK_FAIL(!cx->exporterSecret);
     } else {
         CHECK_FAIL_ERR(tmpn != cx->kdfParams->Nh, SEC_ERROR_BAD_DATA);
-        tmpKey = PK11_ImportSymKey(slot, CKM_HKDF_DERIVE, PK11_OriginUnwrap,
-                                   CKA_DERIVE, &tmpItem, NULL);
-        CHECK_FAIL(!tmpKey);
-        cx->exporterSecret = tmpKey;
+        cx->exporterSecret = PK11_ImportSymKey(slot, CKM_HKDF_DERIVE, PK11_OriginUnwrap,
+                                               CKA_DERIVE, &tmpItem, NULL);
+        CHECK_FAIL(!cx->exporterSecret);
     }
 
     cx->aeadContext = PK11_CreateContextBySymKey(cx->aeadParams->mech,
@@ -463,7 +462,6 @@ PK11_HPKE_ImportContext(const SECItem *serialized, PK11SymKey *wrapKey)
 
 CLEANUP:
     if (rv != SECSuccess) {
-        PK11_FreeSymKey(tmpKey);
         PK11_HPKE_DestroyContext(cx, PR_TRUE);
         cx = NULL;
     }
@@ -1197,6 +1195,8 @@ PK11_HPKE_Seal(HpkeContext *cx, const SECItem *aad, const SECItem *pt,
     PORT_Memcpy(ivOut, cx->baseNonce->data, cx->baseNonce->len);
 
     tagLen = cx->aeadParams->tagLen;
+    CHECK_FAIL_ERR(pt->len > INT_MAX - tagLen || (aad && aad->len > INT_MAX),
+                   SEC_ERROR_INPUT_LEN);
     maxOut = pt->len + tagLen;
     fixedBits = (cx->baseNonce->len - 8) * 8;
     ct = SECITEM_AllocItem(NULL, NULL, maxOut);
@@ -1269,6 +1269,8 @@ PK11_HPKE_Open(HpkeContext *cx, const SECItem *aad,
     }
     tagLen = cx->aeadParams->tagLen;
     CHECK_FAIL_ERR((ct->len < tagLen), SEC_ERROR_INVALID_ARGS);
+    CHECK_FAIL_ERR(ct->len > INT_MAX || (aad && aad->len > INT_MAX),
+                   SEC_ERROR_INPUT_LEN);
 
     pt = SECITEM_AllocItem(NULL, NULL, ct->len);
     CHECK_FAIL(!pt);

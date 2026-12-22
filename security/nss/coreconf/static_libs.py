@@ -24,7 +24,7 @@ import sys
 
 ROOTS = [
     'ssl',
-    'smime',
+    'smime3_deps',
     'nss_static',
     'pk11wrap_static',
     'cryptohi',
