@@ -147,6 +147,7 @@
 
 #include "mozilla/TaggedAnonymousMemory.h"
 #include "mozilla/ThreadLocal.h"
+#include "mozilla/Vector.h"
 #include "mozilla/XorShift128PlusRNG.h"
 #include "mozilla/fallible.h"
 #include "RadixTree.h"
@@ -365,7 +366,7 @@ class ArenaCollection {
       MutexAutoLock lock(mLock);
       bool decreased = aModifier < mDefaultMaxDirtyPageModifier;
       mDefaultMaxDirtyPageModifier = aModifier;
-      for (auto* arena : iter()) {
+      for (RefPtr<arena_t>& arena : iter()) {
         
         
         if (!arena->IsMainThreadOnly() || IsOnMainThreadWeak()) {
@@ -387,73 +388,37 @@ class ArenaCollection {
 
   using Tree = RedBlackTree<RefPtr<arena_t>, ArenaTreeTrait>;
 
-  class Iterator {
-   public:
-    explicit Iterator(Tree* aTree, Tree* aSecondTree,
-                      Tree* aThirdTree = nullptr)
-        : mFirstIterator(aTree->iter()),
-          mSecondTree(aSecondTree),
-          mThirdTree(aThirdTree) {}
+  using ArenaRefVector = Vector<RefPtr<arena_t>, 8, BaseAllocPolicy>;
 
-    class Item {
-     private:
-      Iterator& mIter;
-      arena_t* mArena;
-
-     public:
-      Item(Iterator& aIter, arena_t* aArena) : mIter(aIter), mArena(aArena) {}
-
-      bool operator!=(const Item& aOther) const {
-        return mArena != aOther.mArena;
-      }
-
-      arena_t* operator*() const { return mArena; }
-
-      const Item& operator++() {
-        mArena = mIter.Next();
-        return *this;
-      }
-    };
-
-    Item begin() {
+ private:
+  static bool CopyFromTree(Tree& tree, ArenaRefVector& vector) {
+    for (RefPtr<arena_t> arena : tree.iter()) {
       
-      
-      MaybeNextTree();
-      return Item(*this, mFirstIterator.Current());
-    }
-
-    Item end() { return Item(*this, nullptr); }
-
-   private:
-    Tree::Iterator mFirstIterator;
-    Tree* mSecondTree;
-    Tree* mThirdTree;
-
-    void MaybeNextTree() {
-      while (!mFirstIterator.NotDone() && mSecondTree) {
-        mFirstIterator = mSecondTree->iter();
-        mSecondTree = mThirdTree;
-        mThirdTree = nullptr;
+      if (!vector.append(std::move(arena))) {
+        return false;
       }
     }
 
-    arena_t* Next() {
-      arena_t* arena = mFirstIterator.Next();
-      if (arena) {
-        return arena;
-      }
+    return true;
+  }
 
-      
-      
-      MaybeNextTree();
-      return mFirstIterator.Current();
+ public:
+  ArenaRefVector iter() MOZ_REQUIRES(mLock) {
+    
+    
+    
+    ArenaRefVector vector;
+
+    
+    
+    if (!CopyFromTree(mArenas, vector)) {
+      return vector;
+    }
+    if (!CopyFromTree(mPrivateArenas, vector)) {
+      return vector;
     }
 
-    friend Item;
-  };
-
-  Iterator iter() MOZ_REQUIRES(mLock) {
-    return Iterator(&mArenas, &mPrivateArenas);
+    return vector;
   }
 
   inline arena_t* GetDefault() { return mDefaultArena; }
@@ -516,7 +481,7 @@ class ArenaCollection {
       }
 
       mIsDeferredPurgeEnabled = aEnable;
-      for (auto* arena : iter()) {
+      for (RefPtr<arena_t>& arena : iter()) {
         MaybeMutexAutoLock lock(arena->mLock);
         arena->mIsDeferredPurgeEnabled = aEnable;
       }
@@ -4380,7 +4345,7 @@ inline void MozJemalloc::jemalloc_reset_small_alloc_randomization(
   }
 
   MutexAutoLock lock(gArenas.mLock);
-  for (auto* arena : gArenas.iter()) {
+  for (RefPtr<arena_t>& arena : gArenas.iter()) {
     
     
     if (!arena->IsMainThreadOnly() || gArenas.IsOnMainThreadWeak()) {
@@ -4498,7 +4463,7 @@ may_purge_now_result_t ArenaCollection::MayPurgeSteps(
 
 void ArenaCollection::MayPurgeAll(PurgeCondition aCond, const char* aCaller) {
   MutexAutoLock lock(mLock);
-  for (auto* arena : iter()) {
+  for (RefPtr<arena_t>& arena : iter()) {
     
     
     if (!arena->IsMainThreadOnly() || IsOnMainThreadWeak()) {
