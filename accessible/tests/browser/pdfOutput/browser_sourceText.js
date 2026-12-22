@@ -85,5 +85,11 @@ addSourceTextTest("testInput", `<input value="fish">`, ["fish"]);
 
 
 
-
-addSourceTextTest("testPassword", `<input type="password" value="muffin">`, []);
+addSourceTextTest(
+  "testPassword",
+  `<input type="password" value="muffin">`,
+  texts => {
+    is(texts.length, 1, "Got password text");
+    ok(!/[a-z]/.test(texts[0]), "Password not exposed");
+  }
+);
