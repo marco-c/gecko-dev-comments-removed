@@ -1708,13 +1708,11 @@ class XPCShellTests:
         
         
         
-        
-        
         if not self.mozInfo.get("tsan"):
             self.env.setdefault("MOZ_PROFILER_STARTUP", "1")
             self.env.setdefault(
                 "MOZ_PROFILER_STARTUP_FEATURES",
-                "java,js,screenshots,processcpu,ipcmessages,memory",
+                "js,processcpu,ipcmessages,memory",
             )
 
             
