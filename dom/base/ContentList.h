@@ -342,7 +342,8 @@ class ContentList : public HTMLCollection, public nsStubMultiMutationObserver {
     mState = State::Dirty;
     InvalidateNamedItemsCache();
     Reset();
-    SetEnabledCallbacks(nsIMutationObserver::kNodeWillBeDestroyed);
+    SetEnabledCallbacks(nsIMutationObserver::kNodeWillBeDestroyed |
+                        nsIMutationObserver::kResolvedReferenceTargetChanged);
   }
 
   void LastRelease() override;
@@ -410,10 +411,7 @@ class ContentList : public HTMLCollection, public nsStubMultiMutationObserver {
 
 
 
-
-
-  virtual void PopulateSelf(uint32_t aNeededLength,
-                            uint32_t aExpectedElementsIfDirty = 0);
+  virtual void PopulateSelf(uint32_t aNeededLength);
 
   
 
@@ -636,6 +634,7 @@ class LabelsNodeList final : public ContentList {
   NS_DECL_NSIMUTATIONOBSERVER_CONTENTINSERTED
   NS_DECL_NSIMUTATIONOBSERVER_CONTENTREMOVED
   NS_DECL_NSIMUTATIONOBSERVER_NODEWILLBEDESTROYED
+  NS_DECL_NSIMUTATIONOBSERVER_RESOLVEDREFERENCETARGETCHANGED
 
   JSObject* WrapObject(JSContext* cx,
                        JS::Handle<JSObject*> aGivenProto) override;
@@ -661,14 +660,9 @@ class LabelsNodeList final : public ContentList {
 
 
 
-
-
-  void PopulateSelf(uint32_t aNeededLength,
-                    uint32_t aExpectedElementsIfDirty = 0) override;
+  void PopulateSelf(uint32_t aNeededLength) override;
 
   bool NodeIsInScope(nsINode* aNode);
-
-  static bool ResetRootsCallback(void* aData);
 
   void WatchLabeledDescendantsOfNearestAncestorLabel(Element* labeledHost);
 
@@ -686,7 +680,7 @@ class LabelsNodeList final : public ContentList {
 
 
 
-  nsTArray<nsINode*> mRoots;
+  AutoTArray<nsINode*, 1> mRoots;
 };
 
 }  

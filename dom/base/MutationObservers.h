@@ -127,6 +127,13 @@ class MutationObservers {
       }
     }
   }
+  
+
+
+
+
+  static void NotifyResolvedReferenceTargetChanged(
+      mozilla::dom::ShadowRoot* aRoot);
 
   
 

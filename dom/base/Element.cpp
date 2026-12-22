@@ -2795,6 +2795,10 @@ void Element::RemoveReferenceTargetChangeObserver(
 }
 
 void Element::NotifyReferenceTargetChanged() {
+  if (auto* root = GetShadowRoot()) {
+    MutationObservers::NotifyResolvedReferenceTargetChanged(root);
+  }
+
   using ReferenceTargetChangeCallback =
       FragmentOrElement::nsExtendedDOMSlots::ReferenceTargetChangeCallback;
 
@@ -2803,7 +2807,6 @@ void Element::NotifyReferenceTargetChanged() {
     return;
   }
 
-  
   
   
   
