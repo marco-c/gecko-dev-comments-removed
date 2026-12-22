@@ -730,6 +730,12 @@ impl Parse for BaselineShift {
 
 
 
+fn modern_baseline_metrics_enabled(_: &ParserContext) -> bool {
+    crate::pref!("layout.css.baseline-metric.modern.enabled", gecko = true)
+}
+
+
+
 #[derive(
     Clone,
     Copy,
@@ -757,18 +763,23 @@ pub enum DominantBaseline {
     #[parse(aliases = "text-after-edge")]
     TextBottom,
     
+    #[parse(condition = "modern_baseline_metrics_enabled")]
     Alphabetic,
     
+    #[parse(condition = "modern_baseline_metrics_enabled")]
     Ideographic,
     
     
     
     Middle,
     
+    #[parse(condition = "modern_baseline_metrics_enabled")]
     Central,
     
+    #[parse(condition = "modern_baseline_metrics_enabled")]
     Mathematical,
     
+    #[parse(condition = "modern_baseline_metrics_enabled")]
     Hanging,
     
     #[parse(aliases = "text-before-edge")]
@@ -801,23 +812,23 @@ pub enum AlignmentBaseline {
     
     TextBottom,
     
-    #[cfg(feature = "gecko")]
+    #[parse(condition = "modern_baseline_metrics_enabled")]
     Alphabetic,
     
-    #[cfg(feature = "gecko")]
+    #[parse(condition = "modern_baseline_metrics_enabled")]
     Ideographic,
     
     
     
     Middle,
     
-    #[cfg(feature = "gecko")]
+    #[parse(condition = "modern_baseline_metrics_enabled")]
     Central,
     
-    #[cfg(feature = "gecko")]
+    #[parse(condition = "modern_baseline_metrics_enabled")]
     Mathematical,
     
-    #[cfg(feature = "gecko")]
+    #[parse(condition = "modern_baseline_metrics_enabled")]
     Hanging,
     
     TextTop,
