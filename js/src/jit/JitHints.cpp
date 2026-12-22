@@ -89,6 +89,8 @@ bool JitHintsMap::recordIonCompilation(JSScript* script) {
 
   
   
+  
+  
   if (threshold > hint->threshold() || hint->hasICModeHints()) {
     hint->setThreshold(threshold);
     script->jitScript()->setIonThreshold(threshold);
@@ -99,13 +101,13 @@ bool JitHintsMap::recordIonCompilation(JSScript* script) {
   
   if (!hint->hasICModeHints()) {
     uint32_t numToRecord = std::min(numEntries, ICModeHintMaxEntries);
+    hint->numICModeHints_ = numToRecord;
     for (uint32_t i = 0; i < numToRecord; i++) {
       if (script->jitScript()->fallbackStub(i)->state().mode() ==
           ICState::Mode::Megamorphic) {
         hint->setMegamorphicHint(i);
       }
     }
-    hint->numICModeHints_ = numToRecord;
   }
   return true;
 }
