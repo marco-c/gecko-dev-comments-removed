@@ -146,7 +146,9 @@
 
 
 #include "mozilla/TaggedAnonymousMemory.h"
-#include "mozilla/ThreadLocal.h"
+#if defined(XP_DARWIN) || defined(ANDROID)
+#  include "mozilla/ThreadLocal.h"
+#endif
 #include "mozilla/Vector.h"
 #include "mozilla/XorShift128PlusRNG.h"
 #include "mozilla/fallible.h"
@@ -311,9 +313,10 @@ class ArenaCollection {
   
   void RemoveArena(RefPtr<arena_t>& aArena) MOZ_EXCLUDES(mLock) {
     MutexAutoLock lock(mLock);
+    RefTree* tree = aArena->mIsPrivate ? &mPrivateArenas : &mArenas;
 
-    MOZ_RELEASE_ASSERT(mPrivateArenas.Search(aArena->mId), "Arena not in tree");
-    mPrivateArenas.Remove(aArena);
+    MOZ_RELEASE_ASSERT(tree->Search(aArena->mId), "Arena not in tree");
+    tree->Remove(aArena);
     {
       MutexAutoLock lock(aArena->mLock);
       aArena->mIsDying = true;
@@ -650,14 +653,54 @@ static uint64_t huge_operations MOZ_GUARDED_BY(huge_mtx);
 
 
 
+#if !defined(XP_DARWIN) && !defined(ANDROID)
+
+
+class ThreadArena : public BaseAllocClass {
+ private:
+  RefPtr<arena_t> mArena;
+
+ public:
+  constexpr ThreadArena() = default;
+  explicit ThreadArena(arena_t* aArena) : mArena(aArena) {}
+
+  ~ThreadArena() { RemoveArena(); }
+
+  void RemoveArena() {
+    
+    
+    RefPtr<arena_t> arena = std::move(mArena);
+
+    
+    if (arena && arena->IsThreadLocal()) {
+      gArenas.RemoveArena(arena);
+    }
+  }
+
+  
+  bool init() { return true; }
+
+  void set(RefPtr<arena_t> aArena) {
+    RemoveArena();
+    mArena = aArena;
+  }
+
+  arena_t* get() { return mArena.get(); }
+
+  
+  ThreadArena(const ThreadArena&) = delete;
+  void operator=(const ThreadArena&) = delete;
+};
 
 
 
 
-
-#if !defined(XP_DARWIN)
-static MOZ_THREAD_LOCAL(arena_t*) thread_arena;
+constinit static thread_local ThreadArena thread_arena;
 #else
+
+
+
+
 static detail::ThreadLocal<arena_t*, detail::ThreadLocalKeyStorage>
     thread_arena;
 #endif
@@ -787,7 +830,6 @@ class MallocInitialized {
     
     
     
-    
     if (!thread_arena.init()) {
       return;
     }
@@ -834,10 +876,6 @@ static inline arena_t* thread_local_arena(bool enabled) {
   RefPtr<arena_t> arena;
 
   if (enabled) {
-    
-    
-    
-    
     arena_params_t params;
     params.mLabel = "Thread local";
     arena =
@@ -848,11 +886,8 @@ static inline arena_t* thread_local_arena(bool enabled) {
     arena = gArenas.GetDefault();
   }
 
-  
-  
-  
-  
-  thread_arena.set(arena.get());
+  thread_arena.set(arena);
+
   return arena.get();
 }
 

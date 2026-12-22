@@ -1102,6 +1102,57 @@ TEST(Jemalloc, TargetPurgeWithinAllowanceEndsPurge)
   moz_dispose_arena(arena);
 }
 
+#ifndef XP_WIN
+void* thread_routine(void* _unused) {
+  
+  void* ptr1 = malloc(42);
+  jemalloc_ptr_info_t info1;
+  jemalloc_ptr_info(ptr1, &info1);
+
+  
+  jemalloc_thread_local_arena(true);
+
+  
+  
+  
+  void* ptr2 = malloc(42);
+  jemalloc_ptr_info_t info2;
+  jemalloc_ptr_info(ptr2, &info2);
+#  ifdef MOZ_DEBUG
+  
+  EXPECT_NE(info1.arenaId, info2.arenaId);
+#  endif
+
+  free(ptr1);
+
+  
+  return ptr2;
+}
+
+TEST(Jemalloc, ThreadArena)
+{
+  pthread_t thread;
+
+  EXPECT_EQ(0, pthread_create(&thread, nullptr, thread_routine, nullptr));
+
+  void* retval;
+  EXPECT_EQ(0, pthread_join(thread, &retval));
+  EXPECT_NE(nullptr, retval);
+
+  
+  
+  jemalloc_stats_t stats1;
+  jemalloc_stats(&stats1, nullptr);
+  free(retval);
+  jemalloc_stats_t stats2;
+  jemalloc_stats(&stats2, nullptr);
+#  ifndef XP_DARWIN
+  
+  EXPECT_TRUE(stats1.narenas >= stats2.narenas - 1);
+#  endif
+}
+#endif
+
 static void CheckPtr(void* ptr, size_t size) {
   EXPECT_TRUE(ptr);
   jemalloc_ptr_info_t info;

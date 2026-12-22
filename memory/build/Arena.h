@@ -284,6 +284,9 @@ struct arena_t : public BaseAllocClass, public MallocRefCounted<arena_t> {
     return mStats.operations;
   }
 
+  
+  bool IsThreadLocal() const { return mId != 0 && !mIsPrivate; }
+
  private:
   
   
