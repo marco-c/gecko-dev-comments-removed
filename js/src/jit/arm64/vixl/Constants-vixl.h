@@ -1008,10 +1008,6 @@ enum ExceptionOp : uint32_t {
   DCPS1          = ExceptionFixed | 0x00A00001,
   DCPS2          = ExceptionFixed | 0x00A00002,
   DCPS3          = ExceptionFixed | 0x00A00003,
-
-  
-  
-  DCPS0          = ExceptionFixed | 0x00A00000,
 };
 
 enum MemBarrierOp : uint32_t {
@@ -4543,27 +4539,8 @@ enum MaxMinImmediateOp : uint32_t {
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-static constexpr uint32_t UNDEFINED_INST_PATTERN = DCPS0;
+static constexpr uint16_t kWasmTrapUdfCode = 0xbad;
+static constexpr uint16_t kCrashUdfCode = 0xdead;
 
 }  
 

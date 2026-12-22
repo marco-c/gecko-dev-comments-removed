@@ -1,6 +1,6 @@
 
 
-const WasmTrapIns = `dcps0   \\{#0x0\\} \\(Wasm Trap\\)`;
+const WasmTrapIns = `udf     #0xbad \\(Wasm Trap\\)`;
 
 
 const i32_div_s = [

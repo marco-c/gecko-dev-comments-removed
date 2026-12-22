@@ -433,7 +433,7 @@ class MacroAssemblerCompat : public vixl::MacroAssembler {
       Sub(GetStackPointer64(), GetStackPointer64(), Operand(id));
       Cmp(vixl::sp, GetStackPointer64());
       B(Equal, &ok);
-      Unreachable();
+      Udf(vixl::kCrashUdfCode);
       bind(&ok);
     }
 #endif
