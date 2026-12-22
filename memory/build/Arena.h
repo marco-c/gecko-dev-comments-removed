@@ -398,12 +398,11 @@ struct arena_t : public BaseAllocClass, public MallocRefCounted<arena_t> {
   bool mIsPurgePending MOZ_GUARDED_BY(mLock) = false;
 
   
-  
-  bool mIsDeferredPurgeEnabled MOZ_GUARDED_BY(mLock) = false;
+  bool mIsDying MOZ_GUARDED_BY(mLock) = false;
 
   
   
-  bool mMustDeleteAfterPurge MOZ_GUARDED_BY(mLock) = false;
+  bool mIsDeferredPurgeEnabled MOZ_GUARDED_BY(mLock) = false;
 
   
   

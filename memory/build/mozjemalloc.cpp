@@ -327,9 +327,7 @@ class ArenaCollection {
   
   void DisposeArena(RefPtr<arena_t>& aArena) MOZ_EXCLUDES(mLock) {
     
-    
-    
-    bool delete_now = RemoveFromOutstandingPurges(aArena);
+    RemoveFromOutstandingPurges(aArena);
 
     {
       MutexAutoLock lock(mLock);
@@ -341,23 +339,7 @@ class ArenaCollection {
     }
     {
       MutexAutoLock lock(aArena->mLock);
-      if (!aArena->mIsPurgePending) {
-        
-        
-        delete_now = true;
-      } else if (!delete_now) {
-        
-        
-        
-        
-        aArena->mMustDeleteAfterPurge = true;
-
-        
-        
-        
-        
-        
-      }
+      aArena->mIsDying = true;
     }
   }
 
@@ -1481,10 +1463,10 @@ ArenaPurgeResult arena_t::PurgeDirtyPages(arena_chunk_t* aChunk,
       MaybeMutexAutoLock lock(purge_info.mArena.mLock);
       MOZ_ASSERT(aChunk->mIsPurging);
 
-      if (purge_info.mArena.mMustDeleteAfterPurge) {
+      if (purge_info.mArena.mIsDying) {
         aChunk->mIsPurging = false;
         purge_info.mArena.mIsPurgePending = false;
-        return Dying;
+        return ReachedThresholdOrBusy;
       }
 
       const bool continue_purge_chunk = purge_info.FindDirtyPages(purged_once);
@@ -1531,16 +1513,13 @@ ArenaPurgeResult arena_t::PurgeDirtyPages(arena_chunk_t* aChunk,
       
       
       const bool continue_purge_arena =
-          !purge_info.mArena.mMustDeleteAfterPurge &&
+          !purge_info.mArena.mIsDying &&
           purge_info.mArena.mNumDirty > aTargetDirtyPages;
 
       if (!continue_purge_chunk || !continue_purge_arena || !keep_going) {
         
         
         purge_info.FinishPurgingInChunk(true, continue_purge_chunk);
-        if (purge_info.mArena.mMustDeleteAfterPurge) {
-          return Dying;
-        }
         if (!continue_purge_arena &&
             purge_info.mArena.mNumDirty <= purge_info.mArena.mMaxDirty) {
           
@@ -1585,9 +1564,9 @@ ArenaPurgeResult arena_t::PurgeLoop(PurgeCondition aCond, const char* aCaller,
     {
       MaybeMutexAutoLock lock(mLock);
 
-      if (mMustDeleteAfterPurge) {
+      if (mIsDying) {
         mIsPurgePending = false;
-        pr = Dying;
+        pr = ReachedThresholdOrBusy;
         break;
       }
 
@@ -2917,11 +2896,7 @@ inline void arena_t::MayDoOrQueuePurge(purge_action_t aAction,
       gArenas.AddToOutstandingPurges(this);
       break;
     case purge_action_t::PurgeNow: {
-      ArenaPurgeResult pr = PurgeLoop(PurgeIfThreshold, aCaller);
-      
-      
-      
-      MOZ_RELEASE_ASSERT(pr != ArenaPurgeResult::Dying);
+      PurgeLoop(PurgeIfThreshold, aCaller);
       break;
     }
     case purge_action_t::None:
@@ -4468,12 +4443,7 @@ void ArenaCollection::MayPurgeAll(PurgeCondition aCond, const char* aCaller) {
     
     if (!arena->IsMainThreadOnly() || IsOnMainThreadWeak()) {
       RemoveFromOutstandingPurges(arena);
-      ArenaPurgeResult pr = arena->PurgeLoop(aCond, aCaller);
-
-      
-      
-      
-      MOZ_RELEASE_ASSERT(pr != ArenaPurgeResult::Dying);
+      arena->PurgeLoop(aCond, aCaller);
     }
   }
 }
