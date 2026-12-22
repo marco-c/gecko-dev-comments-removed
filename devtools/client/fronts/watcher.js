@@ -159,7 +159,7 @@ class WatcherFront extends FrontClassWithSpec(watcherSpec) {
   async getWindowGlobalTarget(id) {
     
     for (const front of this.poolChildren()) {
-      if (front.browsingContextID == id) {
+      if (front.browsingContextID == id && front.targetType === TYPES.FRAME) {
         return front;
       }
     }
@@ -169,7 +169,10 @@ class WatcherFront extends FrontClassWithSpec(watcherSpec) {
     
     
     const topLevelTarget = await this.parentFront.getTarget();
-    if (topLevelTarget?.browsingContextID == id) {
+    if (
+      topLevelTarget?.browsingContextID == id &&
+      topLevelTarget?.targetType === TYPES.FRAME
+    ) {
       return topLevelTarget;
     }
 
@@ -202,7 +205,10 @@ class WatcherFront extends FrontClassWithSpec(watcherSpec) {
     
     
     const topLevelTarget = this.parentFront.getCachedTarget();
-    if (topLevelTarget?.innerWindowId == innerWindowId) {
+    if (
+      topLevelTarget?.innerWindowId == innerWindowId &&
+      topLevelTarget?.targetType == TYPES.FRAME
+    ) {
       return topLevelTarget;
     }
     console.error("Unable to find target with innerWindowId:" + innerWindowId);
