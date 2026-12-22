@@ -10,6 +10,8 @@
 #include "BaseAlloc.h"
 #include "RedBlackTree.h"
 
+#include "mozilla/UniquePtr.h"
+
 
 
 
@@ -24,34 +26,94 @@ enum ChunkType {
 };
 
 
-template <typename T>
-struct ExtentNodeBase : public BaseAllocClass {
+struct extent_node_t : public BaseAllocClass {
+  union {
+    
+    RedBlackTreeNode<extent_node_t> mLinkBySize;
+    
+    
+    arena_id_t mArenaId;
+  };
+
   
-  RedBlackTreeNode<T> mLinkByAddr;
+  RedBlackTreeNode<extent_node_t> mLinkByAddr;
 
   
   void* mAddr;
 
   
   size_t mSize;
+
+  union {
+    
+    ChunkType mChunkType;
+
+    
+    arena_t* mArena;
+  };
 };
 
-template <typename T>
+struct ExtentTreeSzTrait {
+  static RedBlackTreeNode<extent_node_t>& GetTreeNode(extent_node_t* aThis) {
+    return aThis->mLinkBySize;
+  }
+
+  static inline Order Compare(extent_node_t* aNode, extent_node_t* aOther) {
+    Order ret = CompareInt(aNode->mSize, aOther->mSize);
+    return (ret != Order::eEqual) ? ret
+                                  : CompareAddr(aNode->mAddr, aOther->mAddr);
+  }
+
+  using SearchKey = size_t;
+
+  
+  
+  
+  static inline Order Compare(SearchKey aKey, extent_node_t* aOther) {
+    Order ret = CompareInt(aKey, aOther->mSize);
+    return (ret != Order::eEqual) ? ret : Order::eLess;
+  }
+};
+
 struct ExtentTreeTrait {
-  static RedBlackTreeNode<T>& GetTreeNode(T* aThis) {
+  static RedBlackTreeNode<extent_node_t>& GetTreeNode(extent_node_t* aThis) {
     return aThis->mLinkByAddr;
   }
 
-  static inline Order Compare(T* aNode, T* aOther) {
+  static inline Order Compare(extent_node_t* aNode, extent_node_t* aOther) {
     return CompareAddr(aNode->mAddr, aOther->mAddr);
   }
 
   using SearchKey = void*;
 
-  static inline Order Compare(SearchKey aKey, T* aOther) {
+  static inline Order Compare(SearchKey aKey, extent_node_t* aOther) {
     
     return CompareAddr(aKey, aOther->mAddr);
   }
 };
+
+struct ExtentTreeBoundsTrait : public ExtentTreeTrait {
+  static inline Order CompareBounds(void* aKey, extent_node_t* aNode) {
+    uintptr_t key_addr = reinterpret_cast<uintptr_t>(aKey);
+    uintptr_t node_addr = reinterpret_cast<uintptr_t>(aNode->mAddr);
+    size_t node_size = aNode->mSize;
+
+    
+    if (node_addr <= key_addr && key_addr < node_addr + node_size) {
+      return Order::eEqual;
+    }
+
+    return CompareAddr(aKey, aNode->mAddr);
+  }
+
+  static inline Order Compare(extent_node_t* aKey, extent_node_t* aNode) {
+    return CompareBounds(aKey->mAddr, aNode);
+  }
+  static inline Order Compare(SearchKey aKey, extent_node_t* aNode) {
+    return CompareBounds(aKey, aNode);
+  }
+};
+
+using UniqueBaseNode = mozilla::UniquePtr<extent_node_t>;
 
 #endif 

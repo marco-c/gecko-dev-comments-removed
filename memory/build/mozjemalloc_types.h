@@ -272,6 +272,9 @@ enum ArenaPurgeResult {
 
   
   NotDone,
+
+  
+  Dying,
 };
 
 

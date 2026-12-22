@@ -237,36 +237,6 @@ void pages_unmap(void* aAddr, size_t aSize);
 
 #ifndef XP_WIN
 
-struct RecycleNode : public ExtentNodeBase<RecycleNode> {
-  
-  RedBlackTreeNode<RecycleNode> mLinkBySize;
-
-  
-  ChunkType mChunkType;
-};
-
-struct RecycledNodeSizeTrait {
-  static RedBlackTreeNode<RecycleNode>& GetTreeNode(RecycleNode* aThis) {
-    return aThis->mLinkBySize;
-  }
-
-  static inline Order Compare(RecycleNode* aNode, RecycleNode* aOther) {
-    Order ret = CompareInt(aNode->mSize, aOther->mSize);
-    return (ret != Order::eEqual) ? ret
-                                  : CompareAddr(aNode->mAddr, aOther->mAddr);
-  }
-
-  using SearchKey = size_t;
-
-  
-  
-  
-  static inline Order Compare(SearchKey aKey, RecycleNode* aOther) {
-    Order ret = CompareInt(aKey, aOther->mSize);
-    return (ret != Order::eEqual) ? ret : Order::eLess;
-  }
-};
-
 class ChunkCache {
  private:
   Mutex mMutex;
@@ -275,9 +245,9 @@ class ChunkCache {
   
   
   
-  RedBlackTree<RecycleNode, RecycledNodeSizeTrait> gChunksBySize
+  RedBlackTree<extent_node_t, ExtentTreeSzTrait> gChunksBySize
       MOZ_GUARDED_BY(mMutex);
-  RedBlackTree<RecycleNode, ExtentTreeTrait<RecycleNode>> gChunksByAddress
+  RedBlackTree<extent_node_t, ExtentTreeTrait> gChunksByAddress
       MOZ_GUARDED_BY(mMutex);
 
   

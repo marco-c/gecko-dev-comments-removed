@@ -743,109 +743,47 @@ TEST(Jemalloc, LeadingGuard)
   RESTORE_GDB_SLEEP_LOCAL();
 }
 
-static void CheckStats(jemalloc_stats_lite_t& baseline,
-                       jemalloc_stats_lite_t& stats, size_t num_ops,
-                       ptrdiff_t bytes_diff) {
-  EXPECT_EQ(baseline.allocated_bytes + bytes_diff, stats.allocated_bytes);
-  EXPECT_EQ(baseline.num_operations + num_ops, stats.num_operations);
-}
-
 TEST(Jemalloc, DisposeArena)
 {
   jemalloc_stats_t stats;
   jemalloc_stats(&stats);
 
-  size_t data[] = {42, stats.page_size * 2, stats.chunksize * 2};
-
   
   SAVE_GDB_SLEEP_LOCAL();
 
-  for (size_t d : data) {
-    SCOPED_TRACE(testing::Message() << "size = " << d);
-
-    arena_id_t arena = moz_create_arena();
-    void* ptr = moz_arena_malloc(arena, d);
-
-    
-    moz_dispose_arena(arena);
-
-    
-    jemalloc_stats(&stats);
-
-    
-    
-    jemalloc_ptr_info_t info;
-    jemalloc_ptr_info(ptr, &info);
-    ASSERT_TRUE(InfoEq(info, TagLiveAlloc, ptr, malloc_good_size(d), arena));
-
-    jemalloc_stats_lite_t stats_lite1;
-    jemalloc_stats_lite(&stats_lite1);
-
-    free(ptr);
-
-    
-    jemalloc_stats_lite_t stats_lite2;
-    jemalloc_stats_lite(&stats_lite2);
-    CheckStats(stats_lite1, stats_lite2, 1, -1 * malloc_good_size(d));
-
-    
-    jemalloc_stats_t stats2;
-    jemalloc_stats(&stats2);
-    EXPECT_EQ(stats.narenas, stats2.narenas + 1);
-
-#ifdef MOZ_DEBUG  
-    
-    ASSERT_DEATH_WRAP(moz_arena_malloc(arena, 42), "");
-#endif
-  }
-
-  
-  
-  size_t size = 42;
   arena_id_t arena = moz_create_arena();
-  void* ptr = moz_arena_malloc(arena, size);
-
+  void* ptr = moz_arena_malloc(arena, 42);
   
+  ASSERT_DEATH_WRAP(moz_dispose_arena(arena), "");
+  moz_arena_free(arena, ptr);
   moz_dispose_arena(arena);
 
+  arena = moz_create_arena();
+  ptr = moz_arena_malloc(arena, stats.page_size * 2);
   
-  jemalloc_stats(&stats);
+  ASSERT_DEATH_WRAP(moz_dispose_arena(arena), "");
+  moz_arena_free(arena, ptr);
+  moz_dispose_arena(arena);
 
+  arena = moz_create_arena();
+  ptr = moz_arena_malloc(arena, stats.chunksize * 2);
+#ifdef MOZ_DEBUG
+  
+  ASSERT_DEATH_WRAP(moz_dispose_arena(arena), "");
+  moz_arena_free(arena, ptr);
+  moz_dispose_arena(arena);
+#else
   
   
-  jemalloc_ptr_info_t info;
-  jemalloc_ptr_info(ptr, &info);
-  ASSERT_TRUE(InfoEq(info, TagLiveAlloc, ptr, malloc_good_size(size), arena));
-
-#ifdef MOZ_DEBUG  
+  moz_dispose_arena(arena);
   
-  ASSERT_DEATH_WRAP(moz_arena_realloc(arena, ptr, size * 3), "");
+  ASSERT_DEATH_WRAP(free(ptr), "");
+  
+  ASSERT_DEATH_WRAP(ptr = realloc(ptr, stats.chunksize * 3), "");
 #endif
 
-  size_t realloc_sizes[] = {size * 2, size + stats.page_size * 2,
-                            size + stats.chunksize * 2};
-
-  for (size_t new_size : realloc_sizes) {
-    jemalloc_stats_lite_t stats_lite1;
-    jemalloc_stats_lite_t stats_lite2;
-
-    jemalloc_stats_lite(&stats_lite1);
-    
-    ASSERT_TRUE(ptr = realloc(ptr, new_size));
-    jemalloc_stats_lite(&stats_lite2);
-
-    jemalloc_ptr_info(ptr, &info);
-    ASSERT_TRUE(
-        InfoEq(info, TagLiveAlloc, ptr, malloc_good_size(new_size), arena));
-
-    
-    CheckStats(stats_lite1, stats_lite2, 2,
-               malloc_good_size(new_size) - malloc_good_size(size));
-
-    size = new_size;
-  }
-
-  free(ptr);
+  
+  ASSERT_DEATH_WRAP(moz_arena_malloc(arena, 42), "");
 
   RESTORE_GDB_SLEEP_LOCAL();
 }
@@ -1102,63 +1040,33 @@ TEST(Jemalloc, TargetPurgeWithinAllowanceEndsPurge)
   moz_dispose_arena(arena);
 }
 
-#ifndef XP_WIN
-void* thread_routine(void* _unused) {
-  
-  void* ptr1 = malloc(42);
-  jemalloc_ptr_info_t info1;
-  jemalloc_ptr_info(ptr1, &info1);
-
-  
-  jemalloc_thread_local_arena(true);
-
-  
-  
-  
-  void* ptr2 = malloc(42);
-  jemalloc_ptr_info_t info2;
-  jemalloc_ptr_info(ptr2, &info2);
-#  ifdef MOZ_DEBUG
-  
-  EXPECT_NE(info1.arenaId, info2.arenaId);
-#  endif
-
-  free(ptr1);
-
-  
-  return ptr2;
-}
-
-TEST(Jemalloc, ThreadArena)
-{
-  pthread_t thread;
-
-  EXPECT_EQ(0, pthread_create(&thread, nullptr, thread_routine, nullptr));
-
-  void* retval;
-  EXPECT_EQ(0, pthread_join(thread, &retval));
-  EXPECT_NE(nullptr, retval);
-
-  
-  
-  jemalloc_stats_t stats1;
-  jemalloc_stats(&stats1, nullptr);
-  free(retval);
-  jemalloc_stats_t stats2;
-  jemalloc_stats(&stats2, nullptr);
-#  ifndef XP_DARWIN
-  
-  EXPECT_TRUE(stats1.narenas >= stats2.narenas - 1);
-#  endif
-}
-#endif
-
 static void CheckPtr(void* ptr, size_t size) {
   EXPECT_TRUE(ptr);
   jemalloc_ptr_info_t info;
   jemalloc_ptr_info(ptr, &info);
   EXPECT_EQ(info.tag, TagLiveAlloc);
   EXPECT_EQ(info.size, malloc_good_size(size));
+}
+
+static void CheckStats(const char* operation, unsigned iteration,
+                       jemalloc_stats_lite_t& baseline,
+                       jemalloc_stats_lite_t& stats, size_t num_ops,
+                       ptrdiff_t bytes_diff) {
+  if ((baseline.allocated_bytes + bytes_diff != stats.allocated_bytes
+
+       || baseline.num_operations + num_ops != stats.num_operations)) {
+    
+    
+    
+    
+    
+    
+    fprintf(stderr, "Check stats failed after iteration %u operation %s\n",
+            iteration, operation);
+
+    EXPECT_EQ(baseline.allocated_bytes + bytes_diff, stats.allocated_bytes);
+    EXPECT_EQ(baseline.num_operations + num_ops, stats.num_operations);
+  }
 }
 
 struct DisposeWhilePurgingClosure {
@@ -1279,6 +1187,7 @@ TEST(Jemalloc, StatsLite)
 
   arena_id_t my_arena = moz_create_arena();
 
+  unsigned i = 0;
   for (auto data : TestData) {
     
     jemalloc_stats_lite_t baseline;
@@ -1290,7 +1199,8 @@ TEST(Jemalloc, StatsLite)
 
     jemalloc_stats_lite_t stats1;
     jemalloc_stats_lite(&stats1);
-    CheckStats(baseline, stats1, 1, malloc_good_size(data.initial));
+    CheckStats("malloc()", i, baseline, stats1, 1,
+               malloc_good_size(data.initial));
 
     
     ptr = moz_arena_realloc(my_arena, ptr, data.next);
@@ -1298,7 +1208,7 @@ TEST(Jemalloc, StatsLite)
 
     jemalloc_stats_lite_t stats2;
     jemalloc_stats_lite(&stats2);
-    CheckStats(stats1, stats2, data.next_ops,
+    CheckStats("realloc() 1", i, stats1, stats2, data.next_ops,
                malloc_good_size(data.next) - malloc_good_size(data.initial));
 
     
@@ -1307,13 +1217,15 @@ TEST(Jemalloc, StatsLite)
 
     jemalloc_stats_lite_t stats3;
     jemalloc_stats_lite(&stats3);
-    CheckStats(stats2, stats3, data.last_ops,
+    CheckStats("realloc() 2", i, stats2, stats3, data.last_ops,
                malloc_good_size(data.last) - malloc_good_size(data.next));
 
     moz_arena_free(my_arena, ptr);
     jemalloc_stats_lite_t stats4;
     jemalloc_stats_lite(&stats4);
-    CheckStats(stats3, stats4, 1, -malloc_good_size(data.last));
+    CheckStats("free()", i, stats3, stats4, 1, -malloc_good_size(data.last));
+
+    i++;
   }
 
   moz_dispose_arena(my_arena);
@@ -1389,17 +1301,10 @@ TEST(Jemalloc, BaseAllocMergeSplit)
 {
   
   
-  
-  
-  BaseAlloc base_alloc;
-  base_alloc.Init();
-
-  
-  
-  void* ptr1 = base_alloc.alloc(4096);
-  size_t ptr1_size = base_alloc.usable_size(ptr1);
+  void* ptr1 = sBaseAlloc.alloc(4096);
+  size_t ptr1_size = sBaseAlloc.usable_size(ptr1);
   ASSERT_TRUE(4096 <= ptr1_size);
-  base_alloc.free(ptr1);
+  sBaseAlloc.free(ptr1);
 
   
   
@@ -1407,12 +1312,12 @@ TEST(Jemalloc, BaseAllocMergeSplit)
   
   
   
-  BaseAlloc::Stats stats_before = base_alloc.GetStats();
+  BaseAlloc::Stats stats_before = sBaseAlloc.GetStats();
   void* ptr2;
   size_t ptr2_size;
   while (true) {
-    ptr2 = base_alloc.alloc(2048);
-    ptr2_size = base_alloc.usable_size(ptr2);
+    ptr2 = sBaseAlloc.alloc(2048);
+    ptr2_size = sBaseAlloc.usable_size(ptr2);
     ASSERT_TRUE(2048 <= ptr2_size);
     if (ptr2 == ptr1) {
       ASSERT_TRUE(ptr1 == ptr2);
@@ -1422,7 +1327,7 @@ TEST(Jemalloc, BaseAllocMergeSplit)
       break;
     }
 
-    BaseAlloc::Stats stats = base_alloc.GetStats();
+    BaseAlloc::Stats stats = sBaseAlloc.GetStats();
     ASSERT_EQ(stats.mCommitted, stats_before.mCommitted);
     if (stats.mCommitted != stats_before.mCommitted) {
       return;
@@ -1434,8 +1339,8 @@ TEST(Jemalloc, BaseAllocMergeSplit)
   
   void* ptr3;
   while (true) {
-    ptr3 = base_alloc.alloc(1024);
-    size_t ptr3_size = base_alloc.usable_size(ptr3);
+    ptr3 = sBaseAlloc.alloc(1024);
+    size_t ptr3_size = sBaseAlloc.usable_size(ptr3);
     ASSERT_TRUE(1024 <= ptr2_size);
     if ((uintptr_t(ptr1) < uintptr_t(ptr3)) &&
         (uintptr_t(ptr3) < uintptr_t(ptr1) + 4096)) {
@@ -1443,7 +1348,7 @@ TEST(Jemalloc, BaseAllocMergeSplit)
       break;
     }
 
-    BaseAlloc::Stats stats = base_alloc.GetStats();
+    BaseAlloc::Stats stats = sBaseAlloc.GetStats();
     ASSERT_EQ(stats.mCommitted, stats_before.mCommitted);
     if (stats.mCommitted != stats_before.mCommitted) {
       return;
@@ -1452,58 +1357,51 @@ TEST(Jemalloc, BaseAllocMergeSplit)
 
   
   
-  base_alloc.free(ptr2);
-  base_alloc.free(ptr3);
+  sBaseAlloc.free(ptr2);
+  sBaseAlloc.free(ptr3);
   
   
   
   
   
   while (true) {
-    ptr1 = base_alloc.alloc(4096);
+    ptr1 = sBaseAlloc.alloc(4096);
     if (ptr1 == ptr2) {
-      ASSERT_TRUE(4096 <= base_alloc.usable_size(ptr1));
+      ASSERT_TRUE(4096 <= sBaseAlloc.usable_size(ptr1));
       break;
     }
 
-    BaseAlloc::Stats stats = base_alloc.GetStats();
+    BaseAlloc::Stats stats = sBaseAlloc.GetStats();
     ASSERT_EQ(stats.mCommitted, stats_before.mCommitted);
     if (stats.mCommitted != stats_before.mCommitted) {
       return;
     }
   }
 
-  base_alloc.free(ptr1);
+  sBaseAlloc.free(ptr1);
 }
 
 TEST(Jemalloc, BaseAllocRealloc)
 {
-  
-  
-  
-  
-  BaseAlloc base_alloc;
-  base_alloc.Init();
-
-  void* ptr1 = base_alloc.alloc(4096);
-  size_t ptr1_size = base_alloc.usable_size(ptr1);
+  void* ptr1 = sBaseAlloc.alloc(4096);
+  size_t ptr1_size = sBaseAlloc.usable_size(ptr1);
   ASSERT_TRUE(4096 <= ptr1_size);
 
   
   
-  void* ptr2 = base_alloc.realloc(ptr1, 2048);
-  size_t ptr2_size = base_alloc.usable_size(ptr2);
+  void* ptr2 = sBaseAlloc.realloc(ptr1, 2048);
+  size_t ptr2_size = sBaseAlloc.usable_size(ptr2);
   ASSERT_TRUE(2048 <= ptr2_size);
   ASSERT_TRUE(4096 > ptr2_size);
   
   ASSERT_EQ(ptr1, ptr2);
 
   
-  BaseAlloc::Stats stats_before = base_alloc.GetStats();
+  BaseAlloc::Stats stats_before = sBaseAlloc.GetStats();
   void* ptr3;
   while (true) {
-    ptr3 = base_alloc.alloc(1024);
-    size_t ptr3_size = base_alloc.usable_size(ptr3);
+    ptr3 = sBaseAlloc.alloc(1024);
+    size_t ptr3_size = sBaseAlloc.usable_size(ptr3);
     ASSERT_TRUE(1024 <= ptr3_size);
     if ((uintptr_t(ptr1) < uintptr_t(ptr3)) &&
         (uintptr_t(ptr3) < uintptr_t(ptr1) + 4096)) {
@@ -1511,28 +1409,28 @@ TEST(Jemalloc, BaseAllocRealloc)
       break;
     }
 
-    BaseAlloc::Stats stats = base_alloc.GetStats();
+    BaseAlloc::Stats stats = sBaseAlloc.GetStats();
     ASSERT_EQ(stats.mCommitted, stats_before.mCommitted);
   }
-  base_alloc.free(ptr3);
+  sBaseAlloc.free(ptr3);
 
   
-  ptr1 = base_alloc.realloc(ptr2, 4096);
-  ptr1_size = base_alloc.usable_size(ptr1);
+  ptr1 = sBaseAlloc.realloc(ptr2, 4096);
+  ptr1_size = sBaseAlloc.usable_size(ptr1);
   ASSERT_EQ(ptr1, ptr2);
   ASSERT_TRUE(4096 <= ptr1_size);
 
   
-  ptr2 = base_alloc.realloc(ptr1, 2048);
-  ptr2_size = base_alloc.usable_size(ptr2);
+  ptr2 = sBaseAlloc.realloc(ptr1, 2048);
+  ptr2_size = sBaseAlloc.usable_size(ptr2);
   ASSERT_TRUE(2048 <= ptr2_size);
   ASSERT_TRUE(4096 > ptr2_size);
   ASSERT_EQ(ptr1, ptr2);
 
   
   while (true) {
-    ptr3 = base_alloc.alloc(1024);
-    size_t ptr3_size = base_alloc.usable_size(ptr3);
+    ptr3 = sBaseAlloc.alloc(1024);
+    size_t ptr3_size = sBaseAlloc.usable_size(ptr3);
     ASSERT_TRUE(1024 <= ptr3_size);
     if ((uintptr_t(ptr1) < uintptr_t(ptr3)) &&
         (uintptr_t(ptr3) < uintptr_t(ptr1) + 4096)) {
@@ -1540,24 +1438,24 @@ TEST(Jemalloc, BaseAllocRealloc)
       break;
     }
 
-    BaseAlloc::Stats stats = base_alloc.GetStats();
+    BaseAlloc::Stats stats = sBaseAlloc.GetStats();
     ASSERT_EQ(stats.mCommitted, stats_before.mCommitted);
   }
 
   
   *(uintptr_t*)(ptr2) = 0xCAFE1234;
-  ptr1 = base_alloc.realloc(ptr2, 4096);
+  ptr1 = sBaseAlloc.realloc(ptr2, 4096);
   ASSERT_NE(ptr1, ptr2);
-  ASSERT_TRUE(4096 <= base_alloc.usable_size(ptr1));
+  ASSERT_TRUE(4096 <= sBaseAlloc.usable_size(ptr1));
   ASSERT_EQ(*(uintptr_t*)(ptr1), 0xCAFE1234);
 
   
-  void* ptr4 = base_alloc.alloc(2048);
+  void* ptr4 = sBaseAlloc.alloc(2048);
   ASSERT_EQ(ptr4, ptr2);
-  ASSERT_TRUE(2048 <= base_alloc.usable_size(ptr4));
-  ASSERT_TRUE(4096 > base_alloc.usable_size(ptr4));
+  ASSERT_TRUE(2048 <= sBaseAlloc.usable_size(ptr4));
+  ASSERT_TRUE(4096 > sBaseAlloc.usable_size(ptr4));
 
-  base_alloc.free(ptr1);
-  base_alloc.free(ptr3);
-  base_alloc.free(ptr4);
+  sBaseAlloc.free(ptr1);
+  sBaseAlloc.free(ptr3);
+  sBaseAlloc.free(ptr4);
 }

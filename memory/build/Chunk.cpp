@@ -34,7 +34,6 @@
 
 
 #include "mozilla/TaggedAnonymousMemory.h"
-#include "mozilla/UniquePtr.h"
 
 
 #if defined(XP_WIN) && !defined(JS_STANDALONE)
@@ -627,8 +626,6 @@ bool arena_chunk_t::IsEmpty() {
 
 #ifndef XP_WIN
 
-using UniqueBaseNode = mozilla::UniquePtr<RecycleNode>;
-
 bool ChunkCache::TryRecord(void* aChunk, size_t aSize, ChunkType aType) {
   size_t recycled_so_far = mRecycledSize;
 
@@ -659,7 +656,7 @@ void ChunkCache::Record(void* aChunk, size_t aSize, ChunkType aType) {
   
   
   
-  UniqueBaseNode xnode(new (fallible) RecycleNode());
+  UniqueBaseNode xnode(new (fallible) extent_node_t());
   
   UniqueBaseNode xprev;
 
@@ -667,7 +664,7 @@ void ChunkCache::Record(void* aChunk, size_t aSize, ChunkType aType) {
   
   MutexAutoLock lock(mMutex);
   void* addr = (void*)((uintptr_t)aChunk + aSize);
-  RecycleNode* node = gChunksByAddress.SearchOrNext(addr);
+  extent_node_t* node = gChunksByAddress.SearchOrNext(addr);
   
   if (node && node->mAddr == addr) {
     
@@ -697,7 +694,7 @@ void ChunkCache::Record(void* aChunk, size_t aSize, ChunkType aType) {
   }
 
   
-  RecycleNode* prev = gChunksByAddress.Prev(node);
+  extent_node_t* prev = gChunksByAddress.Prev(node);
   if (prev && (void*)((uintptr_t)prev->mAddr + prev->mSize) == aChunk) {
     
     
@@ -729,7 +726,7 @@ void* ChunkCache::Recycle(size_t aSize, size_t aAlignment, size_t aCommitSize) {
 
   
   
-  UniqueBaseNode new_node(new (fallible) RecycleNode());
+  UniqueBaseNode new_node(new (fallible) extent_node_t());
 
   
   
@@ -739,7 +736,7 @@ void* ChunkCache::Recycle(size_t aSize, size_t aAlignment, size_t aCommitSize) {
   void* ret;
   {
     MutexAutoLock lock(mMutex);
-    RecycleNode* node = gChunksBySize.SearchOrNext(alloc_size);
+    extent_node_t* node = gChunksBySize.SearchOrNext(alloc_size);
     if (!node) {
       return nullptr;
     }
