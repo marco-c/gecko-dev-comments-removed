@@ -639,10 +639,18 @@ class IntervalSet {
   }
 
   
+  
+  
+  
   SelfType& Shift(const T& aOffset) {
-    for (auto& interval : mIntervals) {
-      interval.mStart = interval.mStart + aOffset;
-      interval.mEnd = interval.mEnd + aOffset;
+    ContainerType intervals = std::move(mIntervals);
+    mIntervals.Clear();
+    for (const auto& interval : intervals) {
+      T start = interval.mStart + aOffset;
+      T end = interval.mEnd + aOffset;
+      if (start < end) {
+        Add(ElemType(start, end, interval.mFuzz));
+      }
     }
     return *this;
   }

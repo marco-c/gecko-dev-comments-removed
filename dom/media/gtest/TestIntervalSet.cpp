@@ -832,3 +832,60 @@ TEST(IntervalSet, AddBeforeShortLastIntervalWithFuzz)
   EXPECT_EQ(390, i0[1].mEnd);
   EXPECT_EQ(390, i0.GetEnd());
 }
+
+
+
+
+static constexpr int64_t kVideoTimescale = 12800;
+static constexpr int64_t kAudioRate = 44100;
+
+TEST(IntervalSet, ShiftMixedBasesDropsInvertedInterval)
+{
+  using media::TimeUnit;
+  
+  
+  
+  const TimeUnit videoStart(2957888, kVideoTimescale);
+  const TimeUnit audioEnd(10190849, kAudioRate);
+  ASSERT_LT(videoStart, audioEnd);
+  ASSERT_LT(audioEnd - TimeUnit(1, kAudioRate), videoStart);
+  const TimeUnit firstEnd(64, kVideoTimescale);
+  
+  
+  const TimeUnit offset(-1, kAudioRate);
+
+  media::TimeIntervals i0;
+  i0 += media::TimeInterval(TimeUnit::Zero(kVideoTimescale), firstEnd);
+  i0 += media::TimeInterval(videoStart, audioEnd);
+  ASSERT_EQ(2u, i0.Length());
+  i0.Shift(offset);
+
+  ASSERT_EQ(1u, i0.Length());
+  EXPECT_EQ(offset, i0[0].mStart);
+  EXPECT_EQ(firstEnd, i0[0].mEnd);
+  EXPECT_EQ(1u, i0.ToMicrosecondResolution().Length());
+}
+
+TEST(IntervalSet, ShiftMixedBasesMergesOverlappingIntervals)
+{
+  using media::TimeUnit;
+  static constexpr int64_t kMpegTimescale = 90000;
+  
+  const TimeUnit audioEnd(44, kAudioRate);
+  const TimeUnit videoStart(90, kMpegTimescale);
+  const TimeUnit videoEnd(200, kMpegTimescale);
+  ASSERT_LT(audioEnd, videoStart);
+  
+  
+  const TimeUnit offset(-1, kMpegTimescale);
+
+  media::TimeIntervals i0;
+  i0 += media::TimeInterval(TimeUnit::Zero(kAudioRate), audioEnd);
+  i0 += media::TimeInterval(videoStart, videoEnd);
+  ASSERT_EQ(2u, i0.Length());
+  i0.Shift(offset);
+
+  ASSERT_EQ(1u, i0.Length());
+  EXPECT_EQ(offset, i0[0].mStart);
+  EXPECT_EQ(videoEnd + offset, i0[0].mEnd);
+}
