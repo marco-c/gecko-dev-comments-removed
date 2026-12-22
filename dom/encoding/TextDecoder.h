@@ -7,6 +7,7 @@
 
 #include "mozilla/Encoding.h"
 #include "mozilla/ErrorResult.h"
+#include "mozilla/Maybe.h"
 #include "mozilla/UniquePtr.h"
 #include "mozilla/dom/BufferSourceBindingFwd.h"
 #include "mozilla/dom/NonRefcountedDOMObject.h"
@@ -33,8 +34,22 @@ class TextDecoderCommon {
 
 
 
-  void DecodeNative(mozilla::Span<const uint8_t> aInput, const bool aStream,
-                    nsAString& aOutDecodedString, ErrorResult& aRv);
+
+
+  void DecodeNative(mozilla::Span<const uint8_t> aInput, const bool aShared,
+                    const bool aStream, nsAString& aOutDecodedString,
+                    ErrorResult& aRv);
+
+  
+
+
+
+  void DecodeBufferSource(const AllowSharedBufferSource& aInput,
+                          const bool aStream, nsAString& aOutDecodedString,
+                          ErrorResult& aRv);
+  void DecodeBufferSource(const OwningAllowSharedBufferSource& aInput,
+                          const bool aStream, nsAString& aOutDecodedString,
+                          ErrorResult& aRv);
 
   
 
@@ -48,6 +63,22 @@ class TextDecoderCommon {
   bool IgnoreBOM() const { return mIgnoreBOM; }
 
  protected:
+  void ResetDecoder();
+
+  
+
+
+
+
+
+  mozilla::Maybe<size_t> DecodeShared(mozilla::Span<const uint8_t> aInput,
+                                      const bool aStream,
+                                      mozilla::Span<char16_t> aOutput);
+
+  template <typename T>
+  void DecodeBufferSourceImpl(const T& aInput, const bool aStream,
+                              nsAString& aOutDecodedString, ErrorResult& aRv);
+
   mozilla::UniquePtr<mozilla::Decoder> mDecoder;
   nsCString mEncoding;
   bool mFatal = false;
@@ -99,7 +130,7 @@ class TextDecoder final : public NonRefcountedDOMObject,
   void InitWithEncoding(NotNull<const Encoding*> aEncoding,
                         const TextDecoderOptions& aOptions);
 
-  void Decode(const Optional<BufferSource>& aBuffer,
+  void Decode(const Optional<AllowSharedBufferSource>& aBuffer,
               const TextDecodeOptions& aOptions, nsAString& aOutDecodedString,
               ErrorResult& aRv);
 
