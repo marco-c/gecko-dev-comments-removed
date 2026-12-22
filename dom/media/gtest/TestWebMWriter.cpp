@@ -80,7 +80,8 @@ class TestWebMWriter : public WebMWriter {
     nsTArray<RefPtr<EncodedFrame>> encodedData;
     auto frameData = MakeRefPtr<EncodedFrame::FrameData>();
     
-    frameData->SetLength(FIXED_FRAMESIZE);
+    
+    frameData->InsertElementsAt(0, FIXED_FRAMESIZE, uint8_t(0));
     encodedData.AppendElement(MakeRefPtr<EncodedFrame>(
         aTime, aDuration.ToTicksAtRate(durationBase), durationBase, aFrameType,
         std::move(frameData)));
