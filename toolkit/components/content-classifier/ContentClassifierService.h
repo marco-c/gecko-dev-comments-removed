@@ -284,10 +284,21 @@ class ContentClassifierService final : public nsIAsyncShutdownBlocker,
   static bool IsBlockingFeatureActive(const nsACString& aFeatureName,
                                       bool aIsPrivate);
 
-  ContentClassifierResult ClassifyForCancel(
-      const ContentClassifierRequest& aRequest);
-  ContentClassifierResult ClassifyForAnnotate(
-      const ContentClassifierRequest& aRequest);
+  using EngineList = nsTArray<RefPtr<ContentClassifierEngine>>;
+
+  
+  
+  EngineList GetEligibleEngines(const ContentClassifierRequest& aRequest,
+                                ClassifyMode aMode) MOZ_EXCLUDES(mLock);
+
+  
+  
+  
+  
+  
+  ContentClassifierResult ClassifyWithEngines(
+      const EngineList& aEngines, const ContentClassifierRequest& aRequest,
+      ClassifyMode aMode) MOZ_EXCLUDES(mLock);
 
   [[nodiscard]] net::ChannelBlockDecision MaybeCancelChannel(
       nsIChannel* aChannel, const ContentClassifierResult& aResult);
@@ -304,16 +315,6 @@ class ContentClassifierService final : public nsIAsyncShutdownBlocker,
   void ShutdownRSClient();
   void RemoveBlocker();
   already_AddRefed<nsIAsyncShutdownClient> GetAsyncShutdownBarrier() const;
-
-  
-  
-  
-  
-  
-  ContentClassifierResult ClassifyWithEngines(
-      const nsTArray<RefPtr<ContentClassifierEngine>>& aEngines,
-      const ContentClassifierRequest& aRequest, ClassifyMode aMode)
-      MOZ_REQUIRES(mLock);
 
   
   
