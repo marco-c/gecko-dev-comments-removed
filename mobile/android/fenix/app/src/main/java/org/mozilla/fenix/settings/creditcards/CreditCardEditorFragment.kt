@@ -46,7 +46,13 @@ class CreditCardEditorFragment : SecureFragment(), SystemInsetsPaddedFragment {
     ): View {
         val store: CreditCardEditorStore = storeProvider.get { state ->
             CreditCardEditorStore(
-                initialState = state ?: CreditCardEditorState.Default.copy(inEditMode = args.creditCard != null),
+                initialState =
+                    state
+                        ?: CreditCardEditorState.Default.copy(
+                            inEditMode = args.creditCard != null,
+                            showSecurityCodeField = requireComponents.settings.isCreditCardSecurityCodeEnabled,
+                            isPerDeviceSyncCopyEnabled = requireComponents.settings.syncPerDeviceEnabled,
+                        ),
                 middleware =
                     listOf(
                         CreditCardEditorMiddleware(
