@@ -942,9 +942,17 @@ class LifoAlloc {
     detail::BumpChunk::Mark oversize;
   };
 
-  
-  
-  MOZ_NEVER_INLINE Mark mark();
+  Mark mark() {
+    markCount++;
+    Mark res;
+    if (!chunks_.empty()) {
+      res.chunk = chunks_.last()->mark();
+    }
+    if (!oversize_.empty()) {
+      res.oversize = oversize_.last()->mark();
+    }
+    return res;
+  }
 
   void release(Mark mark);
 
