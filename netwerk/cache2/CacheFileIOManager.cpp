@@ -26,8 +26,8 @@
 #include "mozilla/UniquePtrExtensions.h"
 #include "mozilla/glean/NetwerkCache2Metrics.h"
 #include "mozilla/glean/NetwerkMetrics.h"
-#include "mozilla/net/MozURL.h"
 #include "nsAppDirectoryServiceDefs.h"
+#include "nsContentUtils.h"
 #include "nsDirectoryServiceUtils.h"
 #include "nsEffectiveTLDService.h"
 #include "nsError.h"
@@ -1779,13 +1779,17 @@ nsresult CacheFileIOManager::OpenFileInternal(const SHA1Sum::Hash* aHash,
   RefPtr<CacheFileHandle> handle;
   mHandles.GetHandle(aHash, getter_AddRefs(handle));
 
-  if ((aFlags & (OPEN | CREATE | CREATE_NEW)) == CREATE_NEW) {
-    if (handle) {
-      rv = DoomFileInternal(handle);
-      NS_ENSURE_SUCCESS(rv, rv);
-      handle = nullptr;
-    }
+  const bool createNew = (aFlags & (OPEN | CREATE | CREATE_NEW)) == CREATE_NEW;
 
+  
+  
+  if (handle && (createNew || handle->mInvalid || !handle->mFileSize)) {
+    rv = DoomFileInternal(handle);
+    NS_ENSURE_SUCCESS(rv, rv);
+    handle = nullptr;
+  }
+
+  if (createNew) {
     handle = mHandles.NewHandle(aHash, aFlags & PRIORITY, pinning);
 
     bool exists;
@@ -3539,7 +3543,6 @@ nsresult CacheFileIOManager::EvictByContextInternal(
     }
   }
 
-  NS_ConvertUTF16toUTF8 origin(aOrigin);
   NS_ConvertUTF16toUTF8 baseDomain(aBaseDomain);
 
   
@@ -3603,18 +3606,21 @@ nsresult CacheFileIOManager::EvictByContextInternal(
       }
 
       
-      if (!origin.IsEmpty()) {  
-                                
-        RefPtr<MozURL> url;
-        rv = MozURL::Init(getter_AddRefs(url), uriSpec);
-        if (NS_FAILED(rv)) {
+      if (!aOrigin.IsEmpty()) {  
+                                 
+        nsCOMPtr<nsIURI> uri;
+        rv = NS_NewURI(getter_AddRefs(uri), uriSpec);
+        if (NS_WARN_IF(NS_FAILED(rv))) {
           return false;
         }
 
-        nsAutoCString urlOrigin;
-        url->Origin(urlOrigin);
+        nsAutoString urlOrigin;
+        rv = nsContentUtils::GetWebExposedOriginSerialization(uri, urlOrigin);
+        if (NS_WARN_IF(NS_FAILED(rv))) {
+          return false;
+        }
 
-        if (!urlOrigin.Equals(origin)) {
+        if (!urlOrigin.Equals(aOrigin)) {
           return false;
         }
       }
