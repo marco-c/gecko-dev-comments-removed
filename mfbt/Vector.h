@@ -7,6 +7,7 @@
 #ifndef mozilla_Vector_h
 #define mozilla_Vector_h
 
+#include <bit>
 #include <new>  
 #include <type_traits>
 #include <utility>
@@ -17,6 +18,7 @@
 #include "mozilla/Attributes.h"
 #include "mozilla/CheckedArithmetic.h"
 #include "mozilla/Likely.h"
+#include "mozilla/Literals.h"
 #include "mozilla/MathAlgorithms.h"
 #include "mozilla/MemoryReporting.h"
 #include "mozilla/OperatorNewExtensions.h"
@@ -31,6 +33,32 @@ class Vector;
 
 namespace detail {
 
+constexpr size_t kGuardRoomThreshold = 1_MiB;
+constexpr size_t kGuardRoom = 16_KiB;
+
+
+
+
+
+
+
+constexpr size_t RoundUpPow2LeavingGuardRoom(size_t aTarget, size_t aMinSize) {
+  size_t size = RoundUpPow2(aTarget);
+  if (size >= kGuardRoomThreshold) {
+    size_t shortened = size - kGuardRoom;
+    if (shortened >= aMinSize) {
+      size = shortened;
+    }
+  }
+  return size;
+}
+
+constexpr size_t RoundUpPow2LeavingGuardRoom(size_t aMinSize) {
+  return RoundUpPow2LeavingGuardRoom(aMinSize, aMinSize);
+}
+
+
+
 
 
 
@@ -39,7 +67,7 @@ namespace detail {
 template <size_t EltSize>
 bool CapacityHasExcessSpace(size_t aCapacity) {
   size_t size = aCapacity * EltSize;
-  return RoundUpPow2(size) - size >= EltSize;
+  return RoundUpPow2LeavingGuardRoom(size) - size >= EltSize;
 }
 
 
@@ -64,6 +92,7 @@ bool CapacityHasExcessSpace(size_t aCapacity) {
 template <size_t EltSize>
 inline size_t GrowEltsByDoubling(size_t aOldElts, size_t aIncr) {
   
+
 
 
 
@@ -97,11 +126,10 @@ inline size_t GrowEltsByDoubling(size_t aOldElts, size_t aIncr) {
 
 
 
-    size_t newElts = aOldElts * 2;
-    if (CapacityHasExcessSpace<EltSize>(newElts)) {
-      newElts += 1;
-    }
-    return newElts;
+
+    size_t newSize = RoundUpPow2LeavingGuardRoom(aOldElts * 2 * EltSize,
+                                                 (aOldElts + 1) * EltSize);
+    return newSize / EltSize;
   }
 
   
@@ -115,8 +143,18 @@ inline size_t GrowEltsByDoubling(size_t aOldElts, size_t aIncr) {
     return 0;
   }
 
-  size_t newMinSize = newMinCap * EltSize;
-  size_t newSize = RoundUpPow2(newMinSize);
+  size_t newSize = RoundUpPow2LeavingGuardRoom(newMinCap * EltSize);
+
+  
+
+
+
+
+  if (newSize >= kGuardRoomThreshold && std::has_single_bit(newSize) &&
+      aOldElts * EltSize >= newSize / 2) {
+    newSize = 2 * newSize - kGuardRoom;
+  }
+
   return newSize / EltSize;
 };
 
@@ -1083,7 +1121,8 @@ MOZ_NEVER_INLINE bool Vector<T, N, AP>::growStorageBy(size_t aIncr) {
 
   if (aIncr == 1 && usingInlineStorage()) {
     
-    constexpr size_t newSize = RoundUpPow2((kInlineCapacity + 1) * sizeof(T));
+    constexpr size_t newSize =
+        detail::RoundUpPow2LeavingGuardRoom((kInlineCapacity + 1) * sizeof(T));
     static_assert(newSize / sizeof(T) > 0,
                   "overflow when exceeding inline Vector storage");
     newCap = newSize / sizeof(T);
