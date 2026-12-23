@@ -5,7 +5,7 @@
 
 
 
-const RESTOCK_MEMORY = "Waits for a restock";
+const RESTOCK_MEMORY = "Restock alerts";
 const SOLD_MEMORY = "Sold a bike right away";
 
 add_setup(setupMonitorSuggest);
