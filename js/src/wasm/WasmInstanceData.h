@@ -216,7 +216,7 @@ struct FunctionTableElem {
   
   
   
-  void** code;
+  void** jumpTableEntry;
 
   
   
