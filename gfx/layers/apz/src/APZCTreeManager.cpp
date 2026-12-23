@@ -1560,25 +1560,44 @@ static bool WillHandleInput(const PanGestureOrScrollWheelInput& aPanInput) {
   return APZBridge::ActionForWheelEvent(&wheelEvent).isSome();
 }
 
-
 void APZCTreeManager::FlushApzRepaints(LayersId aLayersId) {
+  APZThreadUtils::AssertOnControllerThread();
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   
   
   
   APZCTM_LOG("Flushing repaints for layers id 0x%" PRIx64 "\n",
              uint64_t(aLayersId));
-  RefPtr<GeckoContentController> controller = GetContentController(aLayersId);
+  mInputQueue->RunAfterBrowserGestureResponses([aLayersId]() {
+    RefPtr<GeckoContentController> controller = GetContentController(aLayersId);
 #ifndef MOZ_WIDGET_ANDROID
-  
-  
-  
-  MOZ_ASSERT(controller);
+    
+    
+    
+    MOZ_ASSERT(controller);
 #endif
-  if (controller) {
-    controller->DispatchToRepaintThread(NewRunnableMethod(
-        "layers::GeckoContentController::NotifyFlushComplete", controller,
-        &GeckoContentController::NotifyFlushComplete));
-  }
+    if (controller) {
+      controller->DispatchToRepaintThread(NewRunnableMethod(
+          "layers::GeckoContentController::NotifyFlushComplete", controller,
+          &GeckoContentController::NotifyFlushComplete));
+    }
+  });
 }
 
 void APZCTreeManager::MarkAsDetached(LayersId aLayersId) {

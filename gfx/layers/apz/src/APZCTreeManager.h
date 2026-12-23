@@ -516,7 +516,10 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
 
 
 
-  static void FlushApzRepaints(LayersId aLayersId);
+
+
+
+  void FlushApzRepaints(LayersId aLayersId);
 
   void EndWheelTransaction(
       PWebRenderBridgeParent::EndWheelTransactionResolver&& aResolver);

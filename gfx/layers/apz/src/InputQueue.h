@@ -5,7 +5,9 @@
 #ifndef mozilla_layers_InputQueue_h
 #define mozilla_layers_InputQueue_h
 
+#include <functional>
 #include <unordered_map>
+#include <vector>
 
 #include "APZUtils.h"
 #include "DragTracker.h"
@@ -189,6 +191,18 @@ class InputQueue {
   void SetBrowserGestureResponse(uint64_t aInputBlockId,
                                  BrowserGestureResponse aResponse);
 
+  
+
+
+
+
+
+
+
+
+
+  void RunAfterBrowserGestureResponses(std::function<void()>&& aCallback);
+
  private:
   ~InputQueue();
 
@@ -268,6 +282,8 @@ class InputQueue {
   bool ProcessQueue();
   bool CanDiscardBlock(InputBlockState* aBlock);
   void UpdateActiveApzc(const RefPtr<AsyncPanZoomController>& aNewActive);
+  bool HasQueuedInputForAnyBlock(const nsTArray<uint64_t>& aBlockIds) const;
+  void MaybeRunBrowserGestureResponseCallbacks();
 
  private:
   
@@ -312,6 +328,14 @@ class InputQueue {
   InputBlockCallbackMap mInputBlockCallbacks;
 
   TouchSwipableDirectionsCallback mTouchSwipableDirectionsCallback;
+
+  
+  
+  struct BrowserGestureResponseCallback {
+    nsTArray<uint64_t> mBlockIds;
+    std::function<void()> mCallback;
+  };
+  std::vector<BrowserGestureResponseCallback> mBrowserGestureResponseCallbacks;
 };
 
 }  

@@ -12,6 +12,7 @@
 #include "OverscrollHandoffState.h"
 #include "QueuedInput.h"
 #include "mozilla/Assertions.h"
+#include "mozilla/DebugOnly.h"
 #include "mozilla/EventForwards.h"
 #include "mozilla/RefPtr.h"
 #include "mozilla/StaticPrefs_apz.h"
@@ -242,66 +243,39 @@ APZEventResult InputQueue::ReceiveTouchInput(
     }
   }
 
-  if (aEvent.mMayTriggerSwipe) {
-    switch (aEvent.mType) {
-      case MultiTouchInput::MULTITOUCH_START:
-        
-        
-        
-        
-        
-        
-        
-
-        
-        
-        
-        if (!block->HasTouchSwipeInfo()) {
-          result.mSwipableDirectionsForTouch = Nothing();
-          block->SetTouchSwipableDirectionsCallback(
-              mTouchSwipableDirectionsCallback);
-          break;
-        }
-
-        result.mSwipableDirectionsForTouch =
-            Some(block->GetSwipableDirections(target));
-        break;
-      case MultiTouchInput::MULTITOUCH_MOVE:
-        
-        
-        
-        
-        
-        
-        
-        if (result.GetStatus() != nsEventStatus_eConsumeNoDefault) {
-          
-          
-          
-          
-          
-          
-          
-          
-          
-          
-          
-          
-          const bool isAPZWaitingForContentResponse =
-              !block->HasContentResponded() &&
-              !block->IsContentResponseTimerExpired();
-          if (isAPZWaitingForContentResponse &&
-              !block->HasTouchSwipableDirectionsCallback()) {
-            result.mSwipableDirectionsForTouch = Nothing();
-            block->SetTouchSwipableDirectionsCallback(
-                mTouchSwipableDirectionsCallback);
-          }
-          block->SetNeedsToWaitForBrowserGestureResponse(true);
-        }
-        break;
-      default:
-        break;
+  
+  
+  
+  
+  
+  
+  
+  if (aEvent.mMayTriggerSwipe &&
+      result.GetStatus() != nsEventStatus_eConsumeNoDefault) {
+    MOZ_ASSERT(aEvent.mType == MultiTouchInput::MULTITOUCH_MOVE);
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    if (!block->HasRequestedTouchSwipableDirections()) {
+      result.mWaitForTouchSwipableDirections = true;
+      block->RequestTouchSwipableDirections(mTouchSwipableDirectionsCallback);
     }
+    
+    
+    
+    
+    
+    
+    block->SetNeedsToWaitForBrowserGestureResponse(true);
   }
 
   mQueuedInputs.AppendElement(std::make_unique<QueuedInput>(aEvent, *block));
@@ -986,7 +960,15 @@ void InputQueue::MainThreadTimeout(uint64_t aInputBlockId) {
       
       inputBlock->AsTouchBlock()->SetNeedsToWaitTouchMove(true);
     }
-    ProcessQueue();
+    
+    DebugOnly<bool> forLongTap =
+        inputBlock->AsTouchBlock() && inputBlock->AsTouchBlock()->ForLongTap();
+    if (ProcessQueue()) {
+      
+      
+      MOZ_ASSERT(forLongTap);
+      ProcessQueue();
+    }
   }
 }
 
@@ -1163,6 +1145,14 @@ bool InputQueue::ProcessQueue() {
   while (!mQueuedInputs.IsEmpty()) {
     InputBlockState* curBlock = mQueuedInputs[0]->Block();
     CancelableBlockState* cancelable = curBlock->AsCancelableBlock();
+
+    
+    
+    
+    if (TouchBlockState* touchBlock = curBlock->AsTouchBlock()) {
+      touchBlock->MaybeNotifyTouchSwipableDirections();
+    }
+
     if (cancelable && !cancelable->IsReadyForHandling()) {
       if (MOZ_UNLIKELY(INPQ_LOG_TEST())) {
         nsAutoCString additionalLog;
@@ -1259,16 +1249,21 @@ bool InputQueue::ProcessQueue() {
   if (CanDiscardBlock(mActiveTouchBlock)) {
     const bool forLongTap = mActiveTouchBlock->ForLongTap();
     const bool wasDefaultPrevented = mActiveTouchBlock->IsDefaultPrevented();
+    const bool wasTimedOut = mActiveTouchBlock->IsContentResponseTimerExpired();
     INPQ_LOG("discarding a touch block %p id %" PRIu64 "\n",
              mActiveTouchBlock.get(), mActiveTouchBlock->GetBlockId());
     mActiveTouchBlock = nullptr;
     MOZ_ASSERT_IF(forLongTap, mPrevActiveTouchBlock);
     if (forLongTap) {
-      INPQ_LOG("switching back to the original touch block %p id %" PRIu64 "\n",
-               mPrevActiveTouchBlock.get(),
-               mPrevActiveTouchBlock->GetBlockId());
+      INPQ_LOG("switching back to the original touch block %p id %" PRIu64
+               " (long-tap timed out: %d, prevented: %d)\n",
+               mPrevActiveTouchBlock.get(), mPrevActiveTouchBlock->GetBlockId(),
+               wasTimedOut, wasDefaultPrevented);
 
       mPrevActiveTouchBlock->SetLongTapProcessed();
+      if (wasTimedOut) {
+        mPrevActiveTouchBlock->SetLongTapTimedOut();
+      }
       if (wasDefaultPrevented && !mPrevActiveTouchBlock->IsDefaultPrevented()) {
         
         
@@ -1297,7 +1292,63 @@ bool InputQueue::ProcessQueue() {
     mActiveKeyboardBlock = nullptr;
   }
 
+  MaybeRunBrowserGestureResponseCallbacks();
+
   return processQueueAgain;
+}
+
+void InputQueue::RunAfterBrowserGestureResponses(
+    std::function<void()>&& aCallback) {
+  APZThreadUtils::AssertOnControllerThread();
+
+  nsTArray<uint64_t> waitingBlockIds;
+  for (const auto& queuedInput : mQueuedInputs) {
+    BrowserGesturableBlockState* block =
+        queuedInput->Block()->AsBrowserGesturableBlock();
+    if (block && block->IsWaitingForBrowserGestureResponse() &&
+        !waitingBlockIds.Contains(block->GetBlockId())) {
+      waitingBlockIds.AppendElement(block->GetBlockId());
+    }
+  }
+
+  if (waitingBlockIds.IsEmpty()) {
+    aCallback();
+    return;
+  }
+  INPQ_LOG(
+      "deferring a callback until %zu block(s) waiting for a browser "
+      "gesture response are processed\n",
+      waitingBlockIds.Length());
+  mBrowserGestureResponseCallbacks.push_back(
+      {std::move(waitingBlockIds), std::move(aCallback)});
+}
+
+bool InputQueue::HasQueuedInputForAnyBlock(
+    const nsTArray<uint64_t>& aBlockIds) const {
+  for (const auto& queuedInput : mQueuedInputs) {
+    if (aBlockIds.Contains(queuedInput->Block()->GetBlockId())) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void InputQueue::MaybeRunBrowserGestureResponseCallbacks() {
+  if (mBrowserGestureResponseCallbacks.empty()) {
+    return;
+  }
+  std::vector<std::function<void()>> readyCallbacks;
+  std::erase_if(mBrowserGestureResponseCallbacks,
+                [&](BrowserGestureResponseCallback& aPending) {
+                  if (HasQueuedInputForAnyBlock(aPending.mBlockIds)) {
+                    return false;
+                  }
+                  readyCallbacks.push_back(std::move(aPending.mCallback));
+                  return true;
+                });
+  for (auto& callback : readyCallbacks) {
+    callback();
+  }
 }
 
 bool InputQueue::CanDiscardBlock(InputBlockState* aBlock) {
@@ -1341,6 +1392,7 @@ void InputQueue::Clear() {
   mActivePinchGestureBlock = nullptr;
   mActiveKeyboardBlock = nullptr;
   mLastActiveApzc = nullptr;
+  mBrowserGestureResponseCallbacks.clear();
 }
 
 InputQueue::AutoRunImmediateTimeout::AutoRunImmediateTimeout(InputQueue* aQueue)
