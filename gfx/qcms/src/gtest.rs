@@ -402,7 +402,6 @@ mod gtest {
         }
 
         
-        let mut color = &mut outBuffer[..];
         for &r in colorSamples.iter() {
             for g in 0..=255u16 {
                 for &b in colorSamples.iter() {
@@ -418,7 +417,6 @@ mod gtest {
         }
 
         
-        let mut color = &mut outBuffer[..];
         for &r in colorSamples.iter() {
             for &g in colorSamples.iter() {
                 for b in 0..=255u16 {
