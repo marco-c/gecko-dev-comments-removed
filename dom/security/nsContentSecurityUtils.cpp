@@ -1320,6 +1320,16 @@ static nsLiteralCString sImgSrcMozRemoteImageAllowList[] = {
     "chrome://mozapps/content/handling/appChooser.xhtml"_ns,
 };
 
+static nsLiteralCString sImgSrcMozPageThumbAllowList[] = {
+    "about:home"_ns,
+    "about:newtab"_ns,
+};
+
+static nsLiteralCString sImgSrcMozNewtabWallpaperAllowList[] = {
+    "about:home"_ns,
+    "about:newtab"_ns,
+};
+
 static nsLiteralCString sImgSrcMozExtensionAllowList[] = {
     "chrome://browser/content/sidebar/sidebar-customize.html"_ns,
 };
@@ -1642,6 +1652,18 @@ class ImgSrcVisitor : public AllowBuiltinSrcVisitor {
     
     if (scheme == u"moz-remote-image"_ns) {
       if (CheckAllowList(sImgSrcMozRemoteImageAllowList)) {
+        return true;
+      }
+    }
+
+    if (scheme == u"moz-page-thumb"_ns) {
+      if (CheckAllowList(sImgSrcMozPageThumbAllowList)) {
+        return true;
+      }
+    }
+
+    if (scheme == u"moz-newtab-wallpaper"_ns) {
+      if (CheckAllowList(sImgSrcMozNewtabWallpaperAllowList)) {
         return true;
       }
     }
