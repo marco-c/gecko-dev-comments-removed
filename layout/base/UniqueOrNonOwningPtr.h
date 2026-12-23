@@ -85,9 +85,11 @@ class UniqueOrNonOwningPtr {
   }
   UniqueOrNonOwningPtr& operator=(const UniqueOrNonOwningPtr& aOther) = delete;
   UniqueOrNonOwningPtr& operator=(UniqueOrNonOwningPtr&& aOther) {
-    mBits = aOther.mBits;
     
-    aOther.mBits = 0;
+    
+    
+    UniqueOrNonOwningPtr tmp(std::move(aOther));
+    std::swap(mBits, tmp.mBits);
     return *this;
   }
 
