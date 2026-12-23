@@ -1192,6 +1192,11 @@ class ScrollContainerFrame : public nsContainerFrame,
   
   
   
+  void MarkModifiedIfActivationNeedsRebuild();
+
+  
+  
+  
   void AdjustScrollbarRectForResizer(nsIFrame* aFrame,
                                      nsPresContext* aPresContext, nsRect& aRect,
                                      bool aHasResizer,

@@ -6497,6 +6497,26 @@ static bool HasFixedPosChildPaintedWithoutFixedPosItem(nsIFrame* aViewport) {
   return false;
 }
 
+void ScrollContainerFrame::MarkModifiedIfActivationNeedsRebuild() {
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  if (!IsFrameModified() && !DisplayPortUtils::HasDisplayPort(GetContent()) &&
+      WantAsyncScroll() &&
+      (mInactiveWithActiveDescendantScrollFrames ||
+       (mIsRoot && HasFixedPosChildPaintedWithoutFixedPosItem(GetParent())))) {
+    MarkNeedsDisplayItemRebuild();
+  }
+}
+
 bool ScrollContainerFrame::ReflowFinished() {
   mPostedReflowCallback = false;
 
@@ -6609,22 +6629,8 @@ bool ScrollContainerFrame::ReflowFinished() {
     }
   }
 
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  if (mScrollPortOrScrolledAreaBoundsChanged && !IsFrameModified() &&
-      !DisplayPortUtils::HasDisplayPort(GetContent()) && WantAsyncScroll() &&
-      (mInactiveWithActiveDescendantScrollFrames ||
-       (mIsRoot && HasFixedPosChildPaintedWithoutFixedPosItem(GetParent())))) {
-    MarkNeedsDisplayItemRebuild();
+  if (mScrollPortOrScrolledAreaBoundsChanged) {
+    MarkModifiedIfActivationNeedsRebuild();
   }
 
   if (mPendingScrollbarActivityUpdate) {
@@ -6745,6 +6751,10 @@ bool ScrollContainerFrame::ComputeCustomOverflow(
   ScrollDirections overflowChange =
       GetOverflowChange(scrolledRect, mPrevScrolledRect);
   mPrevScrolledRect = scrolledRect;
+
+  if (!overflowChange.isEmpty()) {
+    MarkModifiedIfActivationNeedsRebuild();
+  }
 
   bool needReflow = false;
   nsPoint scrollPosition = GetScrollPosition();
