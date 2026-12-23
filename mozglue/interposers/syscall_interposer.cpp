@@ -24,7 +24,6 @@
 #include <unistd.h>
 
 #include "InterposerHelper.h"
-#include "mozilla/Attributes.h"
 
 using SyscallFn = long (*)(long, ...);
 
@@ -42,11 +41,7 @@ static SyscallFn RealSyscall() {
 }
 
 extern "C" {
-
-
-
-
-MOZ_TSAN_IGNORE MFBT_API long syscall(long aNumber, ...) {
+MFBT_API long syscall(long aNumber, ...) {
   
   
   
