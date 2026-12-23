@@ -42601,8 +42601,6 @@ interface XULElement extends Element, ElementCSSInlineStyle, ElementOffsetAttrib
     
     menu: string;
     
-    observes: string;
-    
     src: string;
     
     tooltip: string;

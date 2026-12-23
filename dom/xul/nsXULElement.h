@@ -165,9 +165,7 @@ class nsXULPrototypeNode {
 class nsXULPrototypeElement : public nsXULPrototypeNode {
  public:
   explicit nsXULPrototypeElement(mozilla::dom::NodeInfo* aNodeInfo = nullptr)
-      : nsXULPrototypeNode(eType_Element),
-        mNodeInfo(aNodeInfo),
-        mIsAtom(nullptr) {}
+      : nsXULPrototypeNode(eType_Element), mNodeInfo(aNodeInfo) {}
 
  private:
   virtual ~nsXULPrototypeElement() { Unlink(); }
@@ -200,6 +198,8 @@ class nsXULPrototypeElement : public nsXULPrototypeNode {
 
   nsTArray<nsXULPrototypeAttribute> mAttributes;  
   RefPtr<nsAtom> mIsAtom;
+  
+  bool mTranslated = false;
 };
 
 class nsXULPrototypeScript : public nsXULPrototypeNode {
@@ -409,12 +409,6 @@ class nsXULElement : public nsStyledElement {
   bool Collapsed() const { return GetBoolAttr(nsGkAtoms::collapsed); }
   void SetCollapsed(bool aCollapsed) {
     SetBoolAttr(nsGkAtoms::collapsed, aCollapsed);
-  }
-  void GetObserves(DOMString& aValue) const {
-    GetAttr(nsGkAtoms::observes, aValue);
-  }
-  void SetObserves(const nsAString& aValue, mozilla::ErrorResult& rv) {
-    SetAttr(nsGkAtoms::observes, aValue, rv);
   }
   void GetMenu(DOMString& aValue) const { GetAttr(nsGkAtoms::menu, aValue); }
   void SetMenu(const nsAString& aValue, mozilla::ErrorResult& rv) {
