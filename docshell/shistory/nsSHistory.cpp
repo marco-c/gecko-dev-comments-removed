@@ -1477,9 +1477,7 @@ static void FinishRestore(CanonicalBrowsingContext* aBrowsingContext,
     }
     loadingBC->HistoryCommitIndexAndLength();
 
-    
-    
-    
+    loadingBC->ResetSHEntryHasUserInteractionCache();
 
     bool layersChanged = frameLoaderOwner->RestoreFrameLoaderFromBFCache(
         aFrameLoader, aViewTransitionCaptured);

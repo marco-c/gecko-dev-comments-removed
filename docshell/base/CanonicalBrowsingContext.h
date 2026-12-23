@@ -159,6 +159,12 @@ class CanonicalBrowsingContext final : public BrowsingContext {
   MOZ_CAN_RUN_SCRIPT void ReleaseClonedPrint(
       const MaybeDiscardedBrowsingContext& aClonedStaticBrowsingContext);
 
+  
+  
+  
+  
+  void ResetSHEntryHasUserInteractionCache();
+
   enum class TopDescendantKind {
     
     
@@ -712,12 +718,6 @@ class CanonicalBrowsingContext final : public BrowsingContext {
   
   
   uint64_t mCrossGroupEmbedderWindowId = 0;
-
-  
-  
-  
-  
-  void ResetSHEntryHasUserInteractionCache();
 
   RefPtr<BrowserParent> mCurrentBrowserParent;
 
