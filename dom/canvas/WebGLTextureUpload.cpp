@@ -1702,25 +1702,48 @@ static bool ValidateCopyTexImageForFeedback(const WebGLContext& webgl,
                                             const uint32_t mipLevel,
                                             const uint32_t zLayer) {
   const auto& fb = webgl.BoundReadFb();
-  if (fb) {
-    MOZ_ASSERT(fb->ColorReadBuffer());
-    const auto& attach = *fb->ColorReadBuffer();
-    MOZ_ASSERT(attach.ZLayerCount() ==
-               1);  
 
-    if (attach.Texture() == &tex && attach.Layer() == zLayer &&
-        attach.MipLevel() == mipLevel) {
-      
-      
-      webgl.ErrorInvalidOperation(
-          "Feedback loop detected, as this texture"
-          " is already attached to READ_FRAMEBUFFER's"
-          " READ_BUFFER-selected COLOR_ATTACHMENT%u.",
-          attach.mAttachmentPoint);
-      return false;
+  
+  if (!fb) {
+    return true;
+  }
+
+  MOZ_ASSERT(fb->ColorReadBuffer());
+  const auto& attach = *fb->ColorReadBuffer();
+  MOZ_ASSERT(attach.ZLayerCount() == 1);  
+
+  
+  
+
+  auto emitError = [&] {
+    webgl.ErrorInvalidOperation(
+        "Feedback loop detected, as this texture"
+        " is already attached to READ_FRAMEBUFFER's"
+        " READ_BUFFER-selected COLOR_ATTACHMENT%u.",
+        attach.mAttachmentPoint);
+  };
+
+  
+  if (attach.Texture() != &tex) {
+    return true;
+  }
+
+  
+  {
+    
+    if (tex.FaceCount() != 6 && attach.Layer() != zLayer) {
+      return true;
+    }
+
+    
+    if (attach.MipLevel() != mipLevel) {
+      return true;
     }
   }
-  return true;
+
+  
+  emitError();
+  return false;
 }
 
 static bool DoCopyTexOrSubImage(WebGLContext* webgl, bool isSubImage,
