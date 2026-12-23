@@ -29,7 +29,6 @@
 #  include "nsWindowWayland.h"
 #endif
 #include "PangoAttrProxy.h"
-#include "prenv.h"
 #include "prtime.h"
 
 
@@ -446,10 +445,10 @@ IMContextWrapper::IMContextWrapper(nsWindow* aOwnerWindow)
   Init();
 }
 
-static uint8_t GetIBusSyncMode() {
+uint8_t IMContextWrapper::GetIBusSyncMode() const {
   
   
-  const char* env = PR_GetEnv("IBUS_ENABLE_SYNC_MODE");
+  const char* env = mMultiContext->GetEnv("IBUS_ENABLE_SYNC_MODE");
 
   
   
@@ -471,10 +470,10 @@ static uint8_t GetIBusSyncMode() {
   return envStr.EqualsLiteral("2") ? 2 : 1;
 }
 
-static bool GetFcitxBoolEnv(const char* aEnv) {
+bool IMContextWrapper::GetFcitxBoolEnv(const char* aEnv) const {
   
   
-  const char* env = PR_GetEnv(aEnv);
+  const char* env = mMultiContext->GetEnv(aEnv);
   if (!env) {
     return false;
   }
@@ -486,7 +485,7 @@ static bool GetFcitxBoolEnv(const char* aEnv) {
   return true;
 }
 
-static bool IsFcitxInSyncMode() {
+bool IMContextWrapper::IsFcitxInSyncMode() const {
   
   
   return GetFcitxBoolEnv("IBUS_ENABLE_SYNC_MODE") ||
@@ -503,7 +502,7 @@ nsDependentCSubstring IMContextWrapper::GetIMName() const {
 
   
   
-  const char* xmodifiersChar = PR_GetEnv("XMODIFIERS");
+  const char* xmodifiersChar = mMultiContext->GetEnv("XMODIFIERS");
   if (!xmodifiersChar || !im.EqualsLiteral("xim")) {
     return im;
   }
@@ -610,7 +609,7 @@ void IMContextWrapper::Init() {
               "mContext={} (im=\"{}\"), mIsIMInAsyncKeyHandlingMode={}, "
               "mIsKeySnooped={}, mSimpleContext={}, mDummyContext={}, "
               "gtk_im_multicontext_get_context_id()=\"{}\", "
-              "PR_GetEnv(\"XMODIFIERS\")=\"{}\"",
+              "GetEnv(\"XMODIFIERS\")=\"{}\"",
               static_cast<void*>(this), gtk_get_major_version(),
               gtk_get_minor_version(), gtk_get_micro_version(),
               static_cast<void*>(mOwnerWindow), *mMultiContext, GetIMName(),
@@ -619,7 +618,8 @@ void IMContextWrapper::Init() {
                                 GetIBusSyncMode())
                   : TrueOrFalse(mIsIMInAsyncKeyHandlingMode),
               mIsKeySnooped, mSimpleContext, *mDummyContext,
-              mMultiContext->GetContextId(), PR_GetEnv("XMODIFIERS"));
+              mMultiContext->GetContextId(),
+              mMultiContext->GetEnv("XMODIFIERS"));
 }
 
 
