@@ -240,7 +240,9 @@ class ContStack {
   
   
   
-  SharedTypeDef initialResumeParamsType_;
+  
+  
+  SharedTypeDef initialFuncType_;
 
   
   StackTarget target_{};
@@ -315,6 +317,10 @@ class ContStack {
   
   
   static uint32_t InitialParamsAreaBytesFor(const wasm::FuncType& funcType);
+  
+  
+  static uint32_t BaseFrameStackResultsOffsetFor(
+      const wasm::FuncType& funcType);
 
   static void unwind(wasm::Handlers* handlers);
   static void freeSuspended(UniqueContStack resumeBase);

@@ -3105,6 +3105,20 @@ bool wasm::GenerateContBaseFrameStub(jit::MacroAssembler& masm,
 
   masm.reserveStack(reserveSize);
   masm.assertStackAlignment(WasmStackAlignment);
+  MOZ_ASSERT(masm.framePushed() - stackResultAreaOffset ==
+             ContStack::BaseFrameStackResultsOffsetFor(funcType));
+
+  
+  
+  
+  for (ABIResultIter iter(results); !iter.done(); iter.next()) {
+    const ABIResult& result = iter.cur();
+    if (result.onStack() && result.type().isRefRepr()) {
+      masm.storePtr(ImmWord(AnyRef::NullRefValue),
+                    Address(masm.getStackPointer(),
+                            stackResultAreaOffset + result.stackOffset()));
+    }
+  }
 
   
   

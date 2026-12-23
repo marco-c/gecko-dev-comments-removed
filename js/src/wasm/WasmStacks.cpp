@@ -502,6 +502,14 @@ extern uint32_t MIRTypeToABIResultSize(jit::MIRType);
   return AlignBytes(ParamsAreaBytesFor(funcType), jit::WasmStackAlignment);
 }
 
+ uint32_t ContStack::BaseFrameStackResultsOffsetFor(
+    const wasm::FuncType& funcType) {
+  ResultType results = ResultType::Vector(funcType.results());
+  return InitialParamsAreaBytesFor(funcType) +
+         AlignBytes(ABIResultIter::MeasureStackBytes(results),
+                    jit::WasmStackAlignment);
+}
+
 
 
 
@@ -651,10 +659,10 @@ void ContStack::prepare(Handle<ContObject*> continuation,
   MOZ_RELEASE_ASSERT(isDead());
   MOZ_RELEASE_ASSERT(target->isWasm());
 
-  initialResumeParamsType_ = &target->wasmInstance().codeMeta().getFuncTypeDef(
+  initialFuncType_ = &target->wasmInstance().codeMeta().getFuncTypeDef(
       target->wasmFuncIndex());
   MOZ_ASSERT(paramsAreaBytes ==
-             InitialParamsAreaBytesFor(initialResumeParamsType_->funcType()));
+             InitialParamsAreaBytesFor(initialFuncType_->funcType()));
   uint8_t* paramsArea =
       reinterpret_cast<uint8_t*>(baseFrame()) - paramsAreaBytes;
   MOZ_RELEASE_ASSERT(uintptr_t(paramsArea) >= stackLimitForJit_);
@@ -718,7 +726,7 @@ void ContStack::reset() {
   handlers_ = nullptr;
   resumeTarget_ = nullptr;
   baseFrame()->setCalleeInstance(nullptr);
-  initialResumeParamsType_ = nullptr;
+  initialFuncType_ = nullptr;
 }
 
 void ContStack::poison() {
@@ -805,7 +813,7 @@ void ContStack::traceBaseFrame(JSTracer* trc) {
   if (boundBytes > 0) {
     
     uint32_t off = 0;
-    for (ValType v : initialResumeParamsType_->funcType().args()) {
+    for (ValType v : initialFuncType_->funcType().args()) {
       uint32_t slotSize = MIRTypeToABIResultSize(v.toMIRType());
       if (off + slotSize > boundBytes) {
         break;
@@ -831,6 +839,24 @@ void ContStack::traceFields(JSTracer* trc) {
     TraceInstanceEdge(trc, instance, "cont base frame instance");
   }
   traceBaseFrame(trc);
+
+  
+  
+  
+  if (baseFrame()->calleeInstance()) {
+    const FuncType& funcType = initialFuncType_->funcType();
+    uint8_t* stackResults = reinterpret_cast<uint8_t*>(baseFrame()) -
+                            BaseFrameStackResultsOffsetFor(funcType);
+    ResultType results = ResultType::Vector(funcType.results());
+    for (ABIResultIter iter(results); !iter.done(); iter.next()) {
+      const ABIResult& result = iter.cur();
+      if (result.onStack() && result.type().isRefRepr()) {
+        TraceManuallyBarrieredEdge(
+            trc, reinterpret_cast<AnyRef*>(stackResults + result.stackOffset()),
+            "cont base frame stack result");
+      }
+    }
+  }
 
   
   
