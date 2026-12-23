@@ -242,8 +242,10 @@ export class NetworkRequest {
    */
   readAndProcessRequestBody = () => {
     return new lazy.NetworkDataBytes({
-      getBytesValue: () => this.#postData.text,
-      isBase64: this.#postData.isBase64,
+      getBytesValue: () => ({
+        isBase64: this.#postData.isBase64,
+        value: this.#postData.text,
+      }),
     });
   };
 
@@ -274,6 +276,7 @@ export class NetworkRequest {
         "@mozilla.org/io/string-input-stream;1"
       ].createInstance(Ci.nsIStringInputStream);
       bodyStream.setByteStringData(body);
+      this.clearRequestHeader("Content-Length");
       this.#channel.explicitSetUploadStream(
         bodyStream,
         null,
