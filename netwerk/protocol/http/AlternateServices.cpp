@@ -69,9 +69,11 @@ static nsresult SchemeIsHTTPS(const nsACString& originScheme,
 
 
 
+
 static bool UseHappyEyeballsForValidation(nsProxyInfo* pi) {
   return StaticPrefs::network_http_happy_eyeballs_enabled() &&
-         (!pi || (StaticPrefs::network_http_happy_eyeballs_proxy_enabled() &&
+         (!pi || ((pi->IsDirect() || pi->IsHTTPS()) &&
+                  StaticPrefs::network_http_happy_eyeballs_proxy_enabled() &&
                   StaticPrefs::network_http_happy_eyeballs_tunnel_enabled()));
 }
 

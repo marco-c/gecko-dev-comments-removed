@@ -141,10 +141,12 @@ nsresult HappyEyeballsConnectionAttempt::CreateHappyEyeballs(
   
   
   const bool http3Only = mConnInfo->GetHttp3Only();
+  const bool usingSOCKS =
+      mConnInfo->ProxyInfo() && mConnInfo->ProxyInfo()->IsSOCKS();
   happy_eyeballs::HttpVersions httpVersions{
        !http3Only,
        !http3Only && StaticPrefs::network_http_http2_enabled(),
-       nsHttpHandler::IsHttp3Enabled() &&
+       nsHttpHandler::IsHttp3Enabled() && !usingSOCKS &&
           !(mCaps & NS_HTTP_DISALLOW_HTTP3),
   };
 
