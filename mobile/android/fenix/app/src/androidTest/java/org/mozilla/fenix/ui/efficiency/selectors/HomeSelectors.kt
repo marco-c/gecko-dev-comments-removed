@@ -273,8 +273,8 @@ object HomeSelectors : SelectorContainer {
         )
 
     // The "blocked trackers" widget pill. We assert this (a COMPOSE_BY_TAG handle) rather than the card's
-    // label text because the label is state-dependent: a fresh homepage reads "Help catch trackers" while a
-    // homepage that has blocked at least one tracker reads "You're protected". The protectionStatusPill tag
+    // label text because the label is state-dependent: a fresh homepage reads "You're protected" while a
+    // homepage that has blocked at least one tracker reads "N trackers blocked". The protectionStatusPill tag
     // (TRACKERS_BLOCKED_CARD) is present in both states, so it is a stable, state-independent presence check;
     // asserting either label would flake as soon as the tracker count changes.
     val TRACKERS_BLOCKED_CARD =
@@ -283,6 +283,13 @@ object HomeSelectors : SelectorContainer {
             value = "trackersBlockedCard.protectionStatusPill",
             description = "Blocked trackers widget pill",
             groups = setOf(Group.HOME_SCREEN_UI),
+        )
+
+    val TRACKERS_BLOCKED_CARD_REMOVE_OPTION =
+        Selector(
+            strategy = SelectorStrategy.COMPOSE_BY_TEXT,
+            value = getStringResource(R.string.trackers_blocked_menu_item_remove),
+            description = "Remove option in the trackers blocked card menu",
         )
 
     // Private-browsing toggle in the homepage header. Hidden when the middle search bar is enabled, so it is not a
