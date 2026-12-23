@@ -22,6 +22,10 @@
 
 
 
+
+
+
+
 struct arena_stats_t {
   
   size_t mapped = 0;
@@ -29,13 +33,49 @@ struct arena_stats_t {
   
   size_t committed = 0;
 
+ private:
   
-  size_t allocated_small = 0;
+  mozilla::Atomic<size_t, mozilla::Relaxed> allocated_small;
 
-  size_t allocated_large = 0;
+  mozilla::Atomic<size_t, mozilla::Relaxed> allocated_large;
 
   
-  uint64_t operations = 0;
+  mozilla::Atomic<uint64_t, mozilla::Relaxed> operations;
+
+ public:
+  size_t AllocatedBytes() const { return allocated_small + allocated_large; }
+
+  uint64_t Operations() const { return operations; }
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+
+  void AllocateSmall(ptrdiff_t aSize) {
+    allocated_small = allocated_small + aSize;
+    operations = operations + 1;
+  }
+
+  void AllocateLarge(ptrdiff_t aSize) {
+    allocated_large = allocated_large + aSize;
+    operations = operations + 1;
+  }
+
+  void FreeSmall(size_t aSize) { AllocateSmall(-ptrdiff_t(aSize)); }
+
+  void FreeLarge(size_t aSize) { AllocateLarge(-ptrdiff_t(aSize)); }
 };
 
 
@@ -273,12 +313,12 @@ struct arena_t : public BaseAllocClass {
 
   
   size_t AllocatedBytes() const MOZ_NO_THREAD_SAFETY_ANALYSIS {
-    return mStats.allocated_small + mStats.allocated_large;
+    return mStats.AllocatedBytes();
   }
 
   
   uint64_t Operations() const MOZ_NO_THREAD_SAFETY_ANALYSIS {
-    return mStats.operations;
+    return mStats.Operations();
   }
 
  private:
