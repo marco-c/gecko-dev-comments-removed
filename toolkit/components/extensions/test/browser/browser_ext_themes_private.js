@@ -6,7 +6,6 @@
 
 
 
-
 const { BuiltInThemes } = ChromeUtils.importESModule(
   "resource:///modules/BuiltInThemes.sys.mjs"
 );
@@ -66,9 +65,6 @@ async function testNormalAndPrivate({
 let privateWin = null;
 
 add_setup(async function () {
-  await SpecialPowers.pushPrefEnv({
-    set: [["browser.nova.enabled", true]],
-  });
   
   await BuiltInThemes.ensureBuiltInThemes();
 
