@@ -1856,8 +1856,6 @@ void nsContentSecurityUtils::AssertAboutPageHasCSP(Document* aDocument) {
       
       "about:srcdoc"_ns,
       
-      "about:logo"_ns,
-      
       
       
       "about:sync"_ns,

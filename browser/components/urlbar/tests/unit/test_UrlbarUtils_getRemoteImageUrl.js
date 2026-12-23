@@ -42,7 +42,7 @@ add_task(function trustedSchemesPassThrough() {
   
   for (let iconUrl of [
     "chrome://global/skin/icons/search-glass.svg",
-    "about:logo",
+    "about:robots",
     "resource://content-accessible/moz.png",
   ]) {
     Assert.equal(
