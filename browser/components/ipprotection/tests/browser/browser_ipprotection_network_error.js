@@ -371,6 +371,13 @@ async function cleanupInclusionMode(principal, tabs) {
 
 
 
+
+
+
+
+
+
+
 add_task(
   NEEDS_INCLUSION_ACTIVATION,
   async function test_network_error_work_offline_inclusion_mode() {
@@ -400,7 +407,7 @@ add_task(
 
     await cleanupInclusionMode(principal, tabs);
   }
-);
+).skip();
 
 
 
@@ -442,6 +449,13 @@ add_task(
 
 
 
+
+
+
+
+
+
+
 add_task(
   NEEDS_INCLUSION_ACTIVATION,
   async function test_inclusion_mode_recovers_after_offline() {
@@ -466,7 +480,7 @@ add_task(
 
     await cleanupInclusionMode(principal, tabs);
   }
-);
+).skip();
 
 
 

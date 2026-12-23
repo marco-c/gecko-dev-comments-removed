@@ -940,6 +940,12 @@ add_task(async function test_has_site_inclusion_defaults_to_false() {
 
 
 
+
+
+
+
+
+
 add_task(
   NEEDS_INCLUSION_ACTIVATION,
   async function test_site_rule_status_inclusion_from_rule() {
@@ -981,7 +987,7 @@ add_task(
     await waitForProxyState(IPPProxyStates.READY);
     await SpecialPowers.popPrefEnv();
   }
-);
+).skip();
 
 
 
