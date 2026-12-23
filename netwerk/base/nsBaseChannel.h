@@ -171,12 +171,6 @@ class nsBaseChannel
 
   
   
-  
-  
-  bool HasContentTypeHint() const;
-
-  
-  
   nsIURI* URI() { return mURI; }
   void SetURI(nsIURI* uri) {
     NS_ASSERTION(uri, "must specify a non-null URI");

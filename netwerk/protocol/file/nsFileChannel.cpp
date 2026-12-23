@@ -287,19 +287,18 @@ nsresult nsFileChannel::Init() {
   return NS_OK;
 }
 
-nsresult nsFileChannel::MakeFileInputStream(nsIFile* file,
-                                            nsCOMPtr<nsIInputStream>& stream,
-                                            nsCString& contentType,
-                                            bool async) {
+nsresult nsFileChannel::MakeFileInputStream(nsIFile* aFile,
+                                            nsCOMPtr<nsIInputStream>& aStream,
+                                            nsCString& aContentType,
+                                            bool aAsync) {
   
-  bool isDir;
-  nsresult rv = file->IsDirectory(&isDir);
+  bool isDir = false;
+  nsresult rv = aFile->IsDirectory(&isDir);
   if (NS_FAILED(rv)) {
     if (rv == NS_ERROR_FILE_NOT_FOUND) {
       CheckForBrokenChromeURL(mLoadInfo, OriginalURI());
     }
-
-    if (async && (NS_ERROR_FILE_NOT_FOUND == rv)) {
+    if (aAsync && (NS_ERROR_FILE_NOT_FOUND == rv)) {
       
       
       isDir = false;
@@ -309,22 +308,21 @@ nsresult nsFileChannel::MakeFileInputStream(nsIFile* file,
   }
 
   if (isDir) {
-    rv = nsDirectoryIndexStream::Create(file, getter_AddRefs(stream));
-    if (NS_SUCCEEDED(rv) && !HasContentTypeHint()) {
-      contentType.AssignLiteral(APPLICATION_HTTP_INDEX_FORMAT);
-    }
-  } else {
-    rv = NS_NewLocalFileInputStream(getter_AddRefs(stream), file, -1, -1,
-                                    async ? nsIFileInputStream::DEFER_OPEN : 0);
-    if (NS_SUCCEEDED(rv) && !HasContentTypeHint()) {
-      
-      nsCOMPtr<nsIMIMEService> mime = do_GetService("@mozilla.org/mime;1", &rv);
-      if (NS_SUCCEEDED(rv)) {
-        mime->GetTypeFromFile(file, contentType);
-      }
-    }
+    MOZ_TRY(nsDirectoryIndexStream::Create(aFile, getter_AddRefs(aStream)));
+    aContentType.AssignLiteral(APPLICATION_HTTP_INDEX_FORMAT);
+    return NS_OK;
   }
-  return rv;
+  MOZ_TRY(
+      NS_NewLocalFileInputStream(getter_AddRefs(aStream), aFile, -1, -1,
+                                 aAsync ? nsIFileInputStream::DEFER_OPEN : 0));
+  
+  
+  nsCOMPtr<nsIMIMEService> mime = do_GetService("@mozilla.org/mime;1");
+  if (!mime || NS_FAILED(mime->GetTypeFromFile(aFile, aContentType)) ||
+      aContentType.IsEmpty()) {
+    aContentType.AssignLiteral(UNKNOWN_CONTENT_TYPE);
+  }
+  return NS_OK;
 }
 
 #ifdef XP_WIN
@@ -376,9 +374,7 @@ nsresult nsFileChannel::OpenContentStream(bool async, nsIInputStream** result,
                                                   contentType, contentLength);
       if (NS_FAILED(rv)) return rv;
       mContentLength = contentLength;
-      if (!HasContentTypeHint()) {
-        SetContentType(contentType);
-      }
+      SetContentType(contentType);
       EnableSynthesizedProgressEvents(true);
       stream.forget(result);
       return NS_OK;
@@ -442,10 +438,7 @@ nsresult nsFileChannel::OpenContentStream(bool async, nsIInputStream** result,
     
     
     
-    
-    if (!HasContentTypeHint()) {
-      SetContentType(nsLiteralCString(APPLICATION_OCTET_STREAM));
-    }
+    SetContentType(nsLiteralCString(APPLICATION_OCTET_STREAM));
   } else {
     nsAutoCString contentType;
     rv = MakeFileInputStream(file, stream, contentType, async);
@@ -465,9 +458,7 @@ nsresult nsFileChannel::OpenContentStream(bool async, nsIInputStream** result,
       }
     }
 
-    if (!contentType.IsEmpty()) {
-      SetContentType(contentType);
-    }
+    SetContentType(contentType);
   }
 
   

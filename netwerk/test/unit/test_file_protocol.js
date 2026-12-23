@@ -8,6 +8,8 @@ const special_type = "application/x-our-special-type";
 
 [
   test_read_file,
+  test_read_extensionless_file,
+  test_read_unknown_extension_file,
   test_read_dir_1,
   test_read_dir_2,
   test_upload_file,
@@ -133,15 +135,7 @@ function test_read_file() {
     dump("*** test_read_file.on_read_complete\n");
 
     
-    if (chan.contentType != special_type) {
-      do_throw(
-        "Type mismatch! Is <" +
-          chan.contentType +
-          ">, should be <" +
-          special_type +
-          ">"
-      );
-    }
+    Assert.equal(chan.contentType, "text/plain");
 
     
 
@@ -157,7 +151,41 @@ function test_read_file() {
   chan.asyncOpen(new FileStreamListener(on_read_complete));
 }
 
-function do_test_read_dir(set_type, expected_type) {
+function do_test_read_file_without_known_type(name) {
+  let file = do_get_tempdir();
+  file.append(name);
+  file.createUnique(file.NORMAL_FILE_TYPE, 0o600);
+  let ostream = Cc["@mozilla.org/network/file-output-stream;1"].createInstance(
+    Ci.nsIFileOutputStream
+  );
+  ostream.init(file, -1, -1, 0);
+  const data = "secret\n#foo { color: red }\n";
+  ostream.write(data, data.length);
+  ostream.close();
+
+  let chan = new_file_channel(file);
+  chan.contentType = "text/css";
+  chan.asyncOpen(
+    new FileStreamListener(function (readData) {
+      Assert.equal(readData, data);
+      
+      Assert.equal(chan.contentType, "text/plain");
+      file.remove(false);
+      run_next_test();
+    })
+  );
+}
+
+function test_read_extensionless_file() {
+  do_test_read_file_without_known_type("noextension");
+}
+
+function test_read_unknown_extension_file() {
+  do_test_read_file_without_known_type("file.x-moz-unknown-extension");
+}
+
+function do_test_read_dir(set_type) {
+  const expected_type = "application/http-index-format";
   dump("*** test_read_dir(" + set_type + ", " + expected_type + ")\n");
 
   var file = do_get_tempdir();
@@ -187,17 +215,17 @@ function do_test_read_dir(set_type, expected_type) {
   }
 
   if (set_type) {
-    chan.contentType = expected_type;
+    chan.contentType = special_type;
   }
   chan.asyncOpen(new FileStreamListener(on_read_complete));
 }
 
 function test_read_dir_1() {
-  return do_test_read_dir(false, "application/http-index-format");
+  return do_test_read_dir(false);
 }
 
 function test_read_dir_2() {
-  return do_test_read_dir(true, special_type);
+  return do_test_read_dir(true);
 }
 
 function test_upload_file() {
@@ -217,16 +245,7 @@ function test_upload_file() {
   function on_upload_complete(data) {
     dump("*** test_upload_file.on_upload_complete\n");
 
-    
-    if (chan.contentType != special_type) {
-      do_throw(
-        "Type mismatch! Is <" +
-          chan.contentType +
-          ">, should be <" +
-          special_type +
-          ">"
-      );
-    }
+    Assert.equal(chan.contentType, "application/octet-stream");
 
     
     if (data.length) {
