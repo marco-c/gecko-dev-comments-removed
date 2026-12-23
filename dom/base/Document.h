@@ -1606,6 +1606,7 @@ class Document : public nsINode,
 
   void ChangeContentEditableCount(Element*, int32_t aChange);
   MOZ_CAN_RUN_SCRIPT void DeferredContentEditableCountChange(Element*);
+  void MaybeEditingStateChanged();
 
   enum class EditingState : int8_t {
     eTearingDown = -2,
@@ -1771,8 +1772,6 @@ class Document : public nsINode,
 
   
   MOZ_CAN_RUN_SCRIPT_BOUNDARY nsresult EditingStateChanged();
-
-  void MaybeEditingStateChanged();
 
  public:
   
@@ -5516,12 +5515,6 @@ class Document : public nsINode,
   
   
   bool mTooDeepWriteRecursion : 1;
-
-  
-
-
-
-  bool mPendingMaybeEditingStateChanged : 1;
 
   
   
