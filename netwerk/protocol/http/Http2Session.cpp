@@ -34,6 +34,7 @@
 #include "nsHttpConnection.h"
 #include "nsHttpConnectionMgr.h"
 #include "nsHttpHandler.h"
+#include "nsIOService.h"
 #include "nsIRequestContext.h"
 #include "nsISupportsPriority.h"
 #include "nsITLSSocketControl.h"
@@ -641,7 +642,9 @@ void Http2Session::CreateStream(nsAHttpTransaction* aHttpTransaction,
   
   if (mSegmentReader) {
     uint32_t countRead;
-    (void)ReadSegments(nullptr, kDefaultBufferSize, &countRead);
+    
+    
+    (void)ReadSegments(nullptr, nsIOService::gDefaultSegmentSize, &countRead);
   }
 
   if (!(aHttpTransaction->Caps() & NS_HTTP_ALLOW_KEEPALIVE) &&
