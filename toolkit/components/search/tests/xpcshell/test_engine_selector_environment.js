@@ -9,6 +9,10 @@
 "use strict";
 
 ChromeUtils.defineESModuleGetters(this, {
+  SearchDeviceType:
+    "moz-src:///toolkit/components/uniffi-bindgen-gecko-js/components/generated/RustSearch.sys.mjs",
+  SearchDeviceTypeV3:
+    "moz-src:///toolkit/components/uniffi-bindgen-gecko-js/components/generated/RustSearch.sys.mjs",
   SearchEngineSelector:
     "moz-src:///toolkit/components/search/SearchEngineSelector.sys.mjs",
 });
@@ -362,6 +366,17 @@ const CONFIG_VERSIONS = [
   },
 ];
 
+
+
+
+
+
+function screamingSnakeToCamelCase(s) {
+  return s.toLowerCase().replace(/_([a-z])/gi, (_str, group) => {
+    return group.toUpperCase();
+  });
+}
+
 const CONFIG_DEVICE_TYPE_LAYOUT = [
   {
     recordType: "engine",
@@ -396,7 +411,15 @@ const CONFIG_DEVICE_TYPE_LAYOUT = [
       {
         environment: {
           allRegionsAndLocales: true,
-          deviceType: ["tablet", "smartphone"],
+          
+          
+          deviceType: Object.keys(
+            SearchUtils.configV3FeatureGate
+              ? SearchDeviceTypeV3
+              : SearchDeviceType
+          )
+            .map(k => screamingSnakeToCamelCase(k))
+            .filter(k => k != "none"),
         },
       },
     ],
