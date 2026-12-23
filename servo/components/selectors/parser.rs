@@ -1007,19 +1007,25 @@ impl<Impl: SelectorImpl> Selector<Impl> {
     }
 
     
+    #[inline]
+    pub fn has_featureless_matching_selector(&self) -> bool {
+        self.flags()
+            .intersects(SelectorFlags::HAS_HOST | SelectorFlags::HAS_SCOPE)
+    }
+
+    
     
     #[inline]
     pub fn matches_featureless_host(
         &self,
         scope_matches_featureless_host: ScopeMatchesFeaturelessHost,
     ) -> MatchesFeaturelessHost {
-        let flags = self.flags();
-        if !flags.intersects(SelectorFlags::HAS_HOST | SelectorFlags::HAS_SCOPE) {
+        if !self.has_featureless_matching_selector() {
             return MatchesFeaturelessHost::Never;
         }
 
         let mut iter = self.iter();
-        if flags.intersects(SelectorFlags::HAS_PSEUDO) {
+        if self.flags().intersects(SelectorFlags::HAS_PSEUDO) {
             for _ in &mut iter {
                 
             }
