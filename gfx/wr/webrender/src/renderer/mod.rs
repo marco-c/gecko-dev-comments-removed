@@ -1723,6 +1723,15 @@ impl Renderer {
                     "Cleared texture cache without sending new document frame.");
         }
 
+        
+        
+        
+        let external_composite_allowed = !self.current_compositor_kind.uses_os_layers() ||
+            !layer_tree::window_properties(
+                &self.compositor_config,
+                self.current_compositor_kind,
+            ).enable_screenshot;
+
         external_image::update_deferred_resolves(
             self.external_image_handler.as_mut(),
             &mut self.texture_resolver.external_images,
@@ -1730,6 +1739,7 @@ impl Renderer {
             &mut self.device,
             &frame.deferred_resolves,
             &mut frame.gpu_buffer_f,
+            external_composite_allowed,
         );
 
         
