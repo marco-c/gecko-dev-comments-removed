@@ -1320,6 +1320,10 @@ static nsLiteralCString sImgSrcMozRemoteImageAllowList[] = {
     "chrome://mozapps/content/handling/appChooser.xhtml"_ns,
 };
 
+static nsLiteralCString sImgSrcMozExtensionAllowList[] = {
+    "chrome://browser/content/sidebar/sidebar-customize.html"_ns,
+};
+
 static nsLiteralCString sImgSrcDataBlobAllowList[] = {
     "about:addons"_ns,
     "about:debugging"_ns,
@@ -1638,6 +1642,12 @@ class ImgSrcVisitor : public AllowBuiltinSrcVisitor {
     
     if (scheme == u"moz-remote-image"_ns) {
       if (CheckAllowList(sImgSrcMozRemoteImageAllowList)) {
+        return true;
+      }
+    }
+
+    if (scheme == u"moz-extension"_ns) {
+      if (CheckAllowList(sImgSrcMozExtensionAllowList)) {
         return true;
       }
     }
