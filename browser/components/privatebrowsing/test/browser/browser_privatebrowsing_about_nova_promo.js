@@ -5,7 +5,7 @@
 const PROMO_HEADER = "Nova promo header";
 const PROMO_TITLE = "Nova promo body text";
 const PROMO_LINK_TEXT = "Nova learn more";
-const PROMO_IMAGE = "chrome://browser/content/assets/cookie-banners-begone.svg";
+const PROMO_IMAGE = "chrome://browser/content/assets/private-promo-asset.svg";
 
 function novaPromoMessage(contentOverrides = {}) {
   return {
@@ -41,9 +41,6 @@ add_setup(async function () {
 });
 
 add_task(async function test_nova_promo_renders() {
-  await SpecialPowers.pushPrefEnv({
-    set: [["browser.nova.enabled", true]],
-  });
   let doExperimentCleanup =
     await setupMSExperimentWithMessage(novaPromoMessage());
 
@@ -55,11 +52,6 @@ add_task(async function test_nova_promo_renders() {
     async function (expected) {
       const promoEl = content.document.getElementById("nova-promo");
       ok(promoEl, "Nova moz-promo element is rendered");
-      is(
-        content.document.querySelector(".promo"),
-        null,
-        "Legacy promo markup is not used when Nova is enabled"
-      );
 
       
       
@@ -122,13 +114,9 @@ add_task(async function test_nova_promo_renders() {
 
   await BrowserTestUtils.closeWindow(win);
   await doExperimentCleanup();
-  await SpecialPowers.popPrefEnv();
 });
 
 add_task(async function test_nova_promo_link_dispatches_action() {
-  await SpecialPowers.pushPrefEnv({
-    set: [["browser.nova.enabled", true]],
-  });
   let doExperimentCleanup =
     await setupMSExperimentWithMessage(novaPromoMessage());
 
@@ -149,13 +137,9 @@ add_task(async function test_nova_promo_link_dispatches_action() {
   BrowserTestUtils.removeTab(newTab);
   await BrowserTestUtils.closeWindow(win);
   await doExperimentCleanup();
-  await SpecialPowers.popPrefEnv();
 });
 
 add_task(async function test_nova_promo_button_renders_and_dispatches_action() {
-  await SpecialPowers.pushPrefEnv({
-    set: [["browser.nova.enabled", true]],
-  });
   let doExperimentCleanup = await setupMSExperimentWithMessage(
     novaPromoMessage({ promoLinkType: "button" })
   );
@@ -193,13 +177,9 @@ add_task(async function test_nova_promo_button_renders_and_dispatches_action() {
   BrowserTestUtils.removeTab(newTab);
   await BrowserTestUtils.closeWindow(win);
   await doExperimentCleanup();
-  await SpecialPowers.popPrefEnv();
 });
 
 add_task(async function test_nova_promo_dismiss() {
-  await SpecialPowers.pushPrefEnv({
-    set: [["browser.nova.enabled", true]],
-  });
   let doExperimentCleanup =
     await setupMSExperimentWithMessage(novaPromoMessage());
 
@@ -226,13 +206,9 @@ add_task(async function test_nova_promo_dismiss() {
   await BrowserTestUtils.closeWindow(win1);
   await BrowserTestUtils.closeWindow(win2);
   await doExperimentCleanup();
-  await SpecialPowers.popPrefEnv();
 });
 
 add_task(async function test_nova_promo_respects_impression_cap() {
-  await SpecialPowers.pushPrefEnv({
-    set: [["browser.nova.enabled", true]],
-  });
   const message = novaPromoMessage();
   message.frequency = { lifetime: 2 };
   let doExperimentCleanup = await setupMSExperimentWithMessage(message);
@@ -259,7 +235,6 @@ add_task(async function test_nova_promo_respects_impression_cap() {
 
   await BrowserTestUtils.closeWindow(win);
   await doExperimentCleanup();
-  await SpecialPowers.popPrefEnv();
 });
 
 add_task(
@@ -267,9 +242,6 @@ add_task(
     
     
     
-    await SpecialPowers.pushPrefEnv({
-      set: [["browser.nova.enabled", true]],
-    });
     let doExperimentCleanup =
       await setupMSExperimentWithMessage(novaPromoMessage());
 
@@ -311,7 +283,6 @@ add_task(
 
     await BrowserTestUtils.closeWindow(win);
     await doExperimentCleanup();
-    await SpecialPowers.popPrefEnv();
   }
 );
 
@@ -321,9 +292,6 @@ add_task(async function test_nova_promo_is_hidden_until_it_has_content() {
   
   
   
-  await SpecialPowers.pushPrefEnv({
-    set: [["browser.nova.enabled", true]],
-  });
   let doExperimentCleanup =
     await setupMSExperimentWithMessage(novaPromoMessage());
 
@@ -346,33 +314,4 @@ add_task(async function test_nova_promo_is_hidden_until_it_has_content() {
 
   await BrowserTestUtils.closeWindow(win);
   await doExperimentCleanup();
-  await SpecialPowers.popPrefEnv();
-});
-
-add_task(async function test_nova_disabled_uses_legacy_promo() {
-  await SpecialPowers.pushPrefEnv({
-    set: [["browser.nova.enabled", false]],
-  });
-  let doExperimentCleanup =
-    await setupMSExperimentWithMessage(novaPromoMessage());
-
-  let { win, tab } = await openTabAndWaitForRender();
-
-  await SpecialPowers.spawn(tab, [], async function () {
-    const promo = content.document.querySelector(".promo");
-    ok(promo, "Legacy promo markup is used when Nova is disabled");
-    ok(
-      ContentTaskUtils.isVisible(promo),
-      "Legacy promo is visible when Nova is disabled"
-    );
-    is(
-      content.document.getElementById("nova-promo"),
-      null,
-      "Nova moz-promo element is not used when Nova is disabled"
-    );
-  });
-
-  await BrowserTestUtils.closeWindow(win);
-  await doExperimentCleanup();
-  await SpecialPowers.popPrefEnv();
 });

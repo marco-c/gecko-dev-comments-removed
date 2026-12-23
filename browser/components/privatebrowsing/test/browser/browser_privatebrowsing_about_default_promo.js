@@ -5,7 +5,6 @@
 const PromoInfo = {
   VPN: { enabledPref: "browser.vpn_promo.enabled" },
   PIN: { enabledPref: "browser.promo.pin.enabled" },
-  COOKIE_BANNERS: { enabledPref: "browser.promo.cookiebanners.enabled" },
 };
 
 const sandbox = sinon.createSandbox();
@@ -19,21 +18,44 @@ async function resetState() {
   ]);
 }
 
+
+
+
+function enrollPromoMessage() {
+  return setupMSExperimentWithMessage({
+    id: `PB_NEWTAB_PROMO_${Math.random()}`,
+    template: "pb_newtab",
+    content: {
+      hideDefault: true,
+      promoEnabled: true,
+      promoLinkText: "fluent:about-private-browsing-prominent-cta",
+      promoLinkType: "link",
+      promoButton: {
+        action: {
+          data: { args: "https://example.com/", where: "tabshifted" },
+          type: "OPEN_URL",
+        },
+      },
+    },
+    
+    
+    priority: 5,
+    targeting: "true",
+  });
+}
+
 add_setup(async function () {
   registerCleanupFunction(resetState);
   await resetState();
   await SpecialPowers.pushPrefEnv({
-    set: [
-      ["browser.promo.pin.enabled", false],
-      ["browser.promo.cookiebanners.enabled", true],
-      ["cookiebanners.service.mode.privateBrowsing", 1],
-    ],
+    set: [["browser.promo.pin.enabled", false]],
   });
   await ASRouter.onPrefChange();
 });
 
 add_task(async function test_privatebrowsing_asrouter_messages_state() {
   await resetState();
+
   let pinPromoMessage = ASRouter.state.messages.find(
     m => m.id === "PB_NEWTAB_PIN_PROMO"
   );
@@ -41,12 +63,7 @@ add_task(async function test_privatebrowsing_asrouter_messages_state() {
 
   const initialMessages = JSON.parse(JSON.stringify(ASRouter.state.messages));
 
-  let { win, tab } = await openTabAndWaitForRender();
-
-  await SpecialPowers.spawn(tab, [getPromoSelectors()], async function (promo) {
-    const promoContainer = content.document.querySelector(promo.container);
-    ok(promoContainer, "Promo is shown");
-  });
+  let { win } = await openTabAndWaitForRender();
 
   Assert.equal(
     ASRouter.state.messages.filter(m => m.id === "PB_NEWTAB_PIN_PROMO").length,
@@ -72,57 +89,15 @@ add_task(async function test_privatebrowsing_asrouter_messages_state() {
   await BrowserTestUtils.closeWindow(win);
 });
 
-add_task(async function test_default_promo() {
-  await resetState();
-
-  const selectors = getPromoSelectors();
-
-  let { win: win1, tab: tab1 } = await openTabAndWaitForRender();
-
-  await SpecialPowers.spawn(tab1, [selectors], async function (promo) {
-    
-    const promoContainer = content.document.querySelector(promo.container);
-    ok(promoContainer, "Cookie banners promo is shown");
-    ok(
-      ContentTaskUtils.isVisible(promoContainer),
-      "Promo container is visible"
-    );
-  });
-  await assertPromoHeader(
-    tab1,
-    "about-private-browsing-cookie-banners-promo-heading",
-    "Correct default values are shown"
-  );
-
-  let { win: win2 } = await openTabAndWaitForRender();
-  let { win: win3 } = await openTabAndWaitForRender();
-
-  let { win: win4, tab: tab4 } = await openTabAndWaitForRender();
-
-  await SpecialPowers.spawn(tab4, [selectors], async function (promo) {
-    is(
-      content.document.querySelector(promo.container),
-      null,
-      "should no longer render the promo after 3 impressions"
-    );
-  });
-
-  await BrowserTestUtils.closeWindow(win1);
-  await BrowserTestUtils.closeWindow(win2);
-  await BrowserTestUtils.closeWindow(win3);
-  await BrowserTestUtils.closeWindow(win4);
-});
-
 
 
 add_task(async function test_remove_promo_from_prerendered_tab_if_blocked() {
   await resetState();
-
-  const selectors = getPromoSelectors();
+  const doExperimentCleanup = await enrollPromoMessage();
 
   const { win, tab: tab1 } = await openTabAndWaitForRender();
 
-  await SpecialPowers.spawn(tab1, [selectors], async function (promo) {
+  await SpecialPowers.spawn(tab1, [PROMO_SELECTORS], async function (promo) {
     
     const promoContainer = content.document.querySelector(promo.container);
     ok(promoContainer, "Promo is shown in tab 1");
@@ -133,7 +108,7 @@ add_task(async function test_remove_promo_from_prerendered_tab_if_blocked() {
 
   
   await clickPromoDismissButton(tab1);
-  await SpecialPowers.spawn(tab1, [selectors], async function (promo) {
+  await SpecialPowers.spawn(tab1, [PROMO_SELECTORS], async function (promo) {
     await ContentTaskUtils.waitForCondition(() => {
       return !content.document.querySelector(promo.container);
     }, "The promo container is removed.");
@@ -146,7 +121,7 @@ add_task(async function test_remove_promo_from_prerendered_tab_if_blocked() {
   
   await SpecialPowers.spawn(
     win.gBrowser.tabs[1].linkedBrowser,
-    [selectors],
+    [PROMO_SELECTORS],
     
     
     async function (promo) {
@@ -158,12 +133,14 @@ add_task(async function test_remove_promo_from_prerendered_tab_if_blocked() {
   );
 
   await BrowserTestUtils.closeWindow(win);
+  await doExperimentCleanup();
 });
 
 
 
 add_task(async function test_default_content_deferred_message_load() {
   await resetState();
+  const doExperimentCleanup = await enrollPromoMessage();
 
   let messageRequestedPromiseResolver;
   const messageRequestedPromise = new Promise(resolve => {
@@ -186,13 +163,10 @@ add_task(async function test_default_content_deferred_message_load() {
   const { win, tab } = await openAboutPrivateBrowsing();
   await messageRequestedPromise;
 
-  const selectors = getPromoSelectors();
-  const infoL10n = getInfoL10n();
-
   await SpecialPowers.spawn(
     tab,
-    [{ selectors, infoL10n }],
-    async function ({ selectors: promo, infoL10n: info }) {
+    [PROMO_SELECTORS, INFO_L10N],
+    async function (promo, info) {
       const promoContainer = content.document.querySelector(promo.container);
       
       
@@ -202,12 +176,6 @@ add_task(async function test_default_content_deferred_message_load() {
       );
       const infoContainer = content.document.querySelector(".info");
       ok(infoContainer && !infoContainer.hidden, "Info container is shown");
-      const infoTitle = content.document.getElementById("info-title");
-      is(
-        infoTitle.hidden,
-        info.titleHidden,
-        "Info title visibility matches the layout"
-      );
       const infoBody = content.document.getElementById("info-body");
       ok(infoBody, "Info body is shown");
       is(
@@ -238,7 +206,7 @@ add_task(async function test_default_content_deferred_message_load() {
   messageReadyPromiseResolver();
   await messageReadyPromise;
 
-  await SpecialPowers.spawn(tab, [selectors], async function (promo) {
+  await SpecialPowers.spawn(tab, [PROMO_SELECTORS], async function (promo) {
     await ContentTaskUtils.waitForCondition(() => {
       const promoContainer = content.document.querySelector(promo.container);
       return promoContainer && ContentTaskUtils.isVisible(promoContainer);
@@ -246,4 +214,5 @@ add_task(async function test_default_content_deferred_message_load() {
   });
 
   await BrowserTestUtils.closeWindow(win);
+  await doExperimentCleanup();
 });
