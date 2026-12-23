@@ -30,6 +30,28 @@ add_task(async function test() {
   BrowserTestUtils.removeTab(newTab);
 
   
+  
+  newTabOpened = BrowserTestUtils.waitForNewTab(
+    gBrowser,
+    "https://example.org/",
+    true
+  );
+  await execRemote(["--allow-downgrade", "https://example.org/"]);
+  newTab = await newTabOpened;
+  BrowserTestUtils.removeTab(newTab);
+
+  
+  
+  newTabOpened = BrowserTestUtils.waitForNewTab(
+    gBrowser,
+    "https://example.com/",
+    true
+  );
+  await execRemote(["--allow-downgrade=1", "https://example.com/"]);
+  newTab = await newTabOpened;
+  BrowserTestUtils.removeTab(newTab);
+
+  
   let newWinOpened = BrowserTestUtils.waitForNewWindow();
   await execRemote([]);
   Assert.ok(true, "Successfully sent remote message");

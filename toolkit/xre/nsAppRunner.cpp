@@ -5741,6 +5741,12 @@ int XREMain::XRE_mainStartup(bool* aExitFlag) {
     return 1;
   }
 
+#ifdef MOZ_BLOCK_PROFILE_DOWNGRADE
+  
+  
+  const bool allowDowngrade = CheckArg("allow-downgrade") != ARG_NONE;
+#endif
+
 #if defined(MOZ_HAS_REMOTE)
   if (gRemoteService) {
     rv = gRemoteService->SetProfile(mProfD, profile);
@@ -6027,9 +6033,7 @@ int XREMain::XRE_mainStartup(bool* aExitFlag) {
   }
 
 #ifdef MOZ_BLOCK_PROFILE_DOWNGRADE
-  
-  
-  if (!CheckArg("allow-downgrade") && compatResult.isDowngrade &&
+  if (!allowDowngrade && compatResult.isDowngrade &&
       !EnvHasValue("MOZ_ALLOW_DOWNGRADE")) {
 #  ifdef XP_MACOSX
     InitializeMacApp();
