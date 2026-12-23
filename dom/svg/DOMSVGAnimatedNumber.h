@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_DOMSVGANIMATEDNUMBER_H_
 #define DOM_SVG_DOMSVGANIMATEDNUMBER_H_
 
@@ -29,6 +27,9 @@ class DOMSVGAnimatedNumber : public nsWrapperCache {
   explicit DOMSVGAnimatedNumber(SVGElement* aSVGElement)
       : mSVGElement(aSVGElement) {}
   virtual ~DOMSVGAnimatedNumber() = default;
+
+  
+  virtual void RemoveFromTearoffTable() = 0;
 
   RefPtr<SVGElement> mSVGElement;
 };

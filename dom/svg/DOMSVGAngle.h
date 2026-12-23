@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_DOMSVGANGLE_H_
 #define DOM_SVG_DOMSVGANGLE_H_
 
@@ -53,6 +51,9 @@ class DOMSVGAngle final : public nsWrapperCache {
 
  protected:
   ~DOMSVGAngle();
+
+  
+  void RemoveFromTearoffTable();
 
   SVGAnimatedOrient* mVal;  
                             

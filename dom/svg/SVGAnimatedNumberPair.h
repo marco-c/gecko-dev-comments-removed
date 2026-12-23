@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_SVGANIMATEDNUMBERPAIR_H_
 #define DOM_SVG_SVGANIMATEDNUMBERPAIR_H_
 
@@ -90,6 +88,7 @@ class SVGAnimatedNumberPair {
           mVal(aVal),
           mWhichOneOfPair(aWhichOneOfPair) {}
     virtual ~DOMAnimatedNumber();
+    void RemoveFromTearoffTable() override;
 
     SVGAnimatedNumberPair* mVal;     
     WhichOneOfPair mWhichOneOfPair;  

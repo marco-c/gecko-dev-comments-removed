@@ -53,6 +53,9 @@ class SVGAnimatedNumber {
       SVGElement* aSVGElement);
   std::unique_ptr<SMILAttr> ToSMILAttr(SVGElement* aSVGElement);
 
+  static bool GetValueFromString(const nsAString& aString,
+                                 bool aPercentagesAllowed, float& aValue);
+
  private:
   float mAnimVal;
   float mBaseVal;
@@ -67,6 +70,7 @@ class SVGAnimatedNumber {
     DOMAnimatedNumber(SVGAnimatedNumber* aVal, SVGElement* aSVGElement)
         : dom::DOMSVGAnimatedNumber(aSVGElement), mVal(aVal) {}
     virtual ~DOMAnimatedNumber();
+    void RemoveFromTearoffTable() override;
 
     SVGAnimatedNumber* mVal;  
 

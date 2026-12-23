@@ -2,8 +2,6 @@
 
 
 
-
-
 #include "DOMSVGAnimatedLengthList.h"
 
 #include "DOMSVGLengthList.h"
@@ -73,7 +71,11 @@ DOMSVGAnimatedLengthList* DOMSVGAnimatedLengthList::GetDOMWrapperIfExists(
 DOMSVGAnimatedLengthList::~DOMSVGAnimatedLengthList() {
   
   
-  SVGAnimatedLengthListTearoffTable().RemoveTearoff(&InternalAList());
+  RemoveFromTearoffTable();
+}
+
+void DOMSVGAnimatedLengthList::RemoveFromTearoffTable() {
+  SVGAnimatedLengthListTearoffTable().RemoveTearoff(&InternalAList(), this);
 }
 
 void DOMSVGAnimatedLengthList::InternalBaseValListWillChangeTo(

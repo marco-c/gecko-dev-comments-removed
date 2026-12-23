@@ -2,8 +2,6 @@
 
 
 
-
-
 #include "SVGAnimatedPreserveAspectRatio.h"
 
 #include "SMILEnumType.h"
@@ -89,10 +87,14 @@ DOMSVGAnimatedPreserveAspectRatio::BaseVal() {
 }
 
 DOMSVGPreserveAspectRatio::~DOMSVGPreserveAspectRatio() {
+  RemoveFromTearoffTable();
+}
+
+void DOMSVGPreserveAspectRatio::RemoveFromTearoffTable() {
   if (mIsBaseValue) {
-    sBaseSVGPAspectRatioTearoffTable.RemoveTearoff(mVal);
+    sBaseSVGPAspectRatioTearoffTable.RemoveTearoff(mVal, this);
   } else {
-    sAnimSVGPAspectRatioTearoffTable.RemoveTearoff(mVal);
+    sAnimSVGPAspectRatioTearoffTable.RemoveTearoff(mVal, this);
   }
 }
 
@@ -182,7 +184,11 @@ SVGAnimatedPreserveAspectRatio::ToDOMAnimatedPreserveAspectRatio(
 }
 
 DOMSVGAnimatedPreserveAspectRatio::~DOMSVGAnimatedPreserveAspectRatio() {
-  sSVGAnimatedPAspectRatioTearoffTable.RemoveTearoff(mVal);
+  RemoveFromTearoffTable();
+}
+
+void DOMSVGAnimatedPreserveAspectRatio::RemoveFromTearoffTable() {
+  sSVGAnimatedPAspectRatioTearoffTable.RemoveTearoff(mVal, this);
 }
 
 std::unique_ptr<SMILAttr> SVGAnimatedPreserveAspectRatio::ToSMILAttr(

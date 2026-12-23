@@ -2,8 +2,6 @@
 
 
 
-
-
 #include "DOMSVGAnimatedTransformList.h"
 
 #include "DOMSVGTransformList.h"
@@ -64,7 +62,11 @@ DOMSVGAnimatedTransformList* DOMSVGAnimatedTransformList::GetDOMWrapperIfExists(
 DOMSVGAnimatedTransformList::~DOMSVGAnimatedTransformList() {
   
   
-  sSVGAnimatedTransformListTearoffTable.RemoveTearoff(&InternalAList());
+  RemoveFromTearoffTable();
+}
+
+void DOMSVGAnimatedTransformList::RemoveFromTearoffTable() {
+  sSVGAnimatedTransformListTearoffTable.RemoveTearoff(&InternalAList(), this);
 }
 
 void DOMSVGAnimatedTransformList::InternalBaseValListWillChangeLengthTo(

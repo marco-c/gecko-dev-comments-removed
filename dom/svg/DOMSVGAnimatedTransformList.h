@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_DOMSVGANIMATEDTRANSFORMLIST_H_
 #define DOM_SVG_DOMSVGANIMATEDTRANSFORMLIST_H_
 
@@ -105,6 +103,9 @@ class DOMSVGAnimatedTransformList final : public nsWrapperCache {
       : mBaseVal(nullptr), mAnimVal(nullptr), mElement(aElement) {}
 
   ~DOMSVGAnimatedTransformList();
+
+  
+  void RemoveFromTearoffTable();
 
   
   SVGAnimatedTransformList& InternalAList();

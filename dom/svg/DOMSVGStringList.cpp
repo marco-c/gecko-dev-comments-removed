@@ -90,7 +90,7 @@ already_AddRefed<DOMSVGStringList> DOMSVGStringList::GetDOMWrapper(
 void DOMSVGStringList::RemoveFromTearoffTable() {
   
   if (mIsInTearoffTable) {
-    SVGStringListTearoffTable().RemoveTearoff(&InternalList());
+    SVGStringListTearoffTable().RemoveTearoff(&InternalList(), this);
     mIsInTearoffTable = false;
   }
 }

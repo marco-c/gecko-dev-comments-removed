@@ -44,8 +44,10 @@ constinit static SVGAttrTearoffTable<SVGAnimatedNumber,
                                      SVGAnimatedNumber::DOMAnimatedNumber>
     sSVGAnimatedNumberTearoffTable;
 
-static bool GetValueFromString(const nsAString& aString,
-                               bool aPercentagesAllowed, float& aValue) {
+
+bool SVGAnimatedNumber::GetValueFromString(const nsAString& aString,
+                                           bool aPercentagesAllowed,
+                                           float& aValue) {
   bool success;
   auto token = SVGContentUtils::GetAndEnsureOneToken(aString, success);
 
@@ -137,7 +139,11 @@ already_AddRefed<DOMSVGAnimatedNumber> SVGAnimatedNumber::ToDOMAnimatedNumber(
 }
 
 SVGAnimatedNumber::DOMAnimatedNumber::~DOMAnimatedNumber() {
-  sSVGAnimatedNumberTearoffTable.RemoveTearoff(mVal);
+  RemoveFromTearoffTable();
+}
+
+void SVGAnimatedNumber::DOMAnimatedNumber::RemoveFromTearoffTable() {
+  sSVGAnimatedNumberTearoffTable.RemoveTearoff(mVal, this);
 }
 
 std::unique_ptr<SMILAttr> SVGAnimatedNumber::ToSMILAttr(

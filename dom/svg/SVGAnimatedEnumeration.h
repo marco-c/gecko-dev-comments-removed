@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_SVGANIMATEDENUMERATION_H_
 #define DOM_SVG_SVGANIMATEDENUMERATION_H_
 
@@ -79,6 +77,7 @@ class SVGAnimatedEnumeration {
     DOMAnimatedEnum(SVGAnimatedEnumeration* aVal, SVGElement* aSVGElement)
         : dom::DOMSVGAnimatedEnumeration(aSVGElement), mVal(aVal) {}
     virtual ~DOMAnimatedEnum();
+    void RemoveFromTearoffTable() override;
 
     SVGAnimatedEnumeration* mVal;  
 

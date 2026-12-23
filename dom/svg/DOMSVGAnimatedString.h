@@ -39,6 +39,9 @@ class DOMSVGAnimatedString final : public nsWrapperCache {
  private:
   ~DOMSVGAnimatedString();
 
+  
+  void RemoveFromTearoffTable();
+
   SVGAnimatedClassOrString* mVal;  
   RefPtr<SVGElement> mSVGElement;
 };

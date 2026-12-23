@@ -39,6 +39,9 @@ class SVGAnimatedRect final : public nsWrapperCache {
  private:
   virtual ~SVGAnimatedRect();
 
+  
+  void RemoveFromTearoffTable();
+
   SVGAnimatedViewBox* mVal;  
   RefPtr<SVGElement> mSVGElement;
 };

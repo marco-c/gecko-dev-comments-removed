@@ -2,8 +2,6 @@
 
 
 
-
-
 #include "DOMSVGAnimatedNumberList.h"
 
 #include "DOMSVGNumberList.h"
@@ -73,7 +71,11 @@ DOMSVGAnimatedNumberList* DOMSVGAnimatedNumberList::GetDOMWrapperIfExists(
 DOMSVGAnimatedNumberList::~DOMSVGAnimatedNumberList() {
   
   
-  SVGAnimatedNumberListTearoffTable().RemoveTearoff(&InternalAList());
+  RemoveFromTearoffTable();
+}
+
+void DOMSVGAnimatedNumberList::RemoveFromTearoffTable() {
+  SVGAnimatedNumberListTearoffTable().RemoveTearoff(&InternalAList(), this);
 }
 
 void DOMSVGAnimatedNumberList::InternalBaseValListWillChangeTo(

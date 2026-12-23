@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_SVGATTRTEAROFFTABLE_H_
 #define DOM_SVG_SVGATTRTEAROFFTABLE_H_
 
@@ -14,6 +12,7 @@
 #include "nsTHashMap.h"
 
 namespace mozilla {
+
 
 
 
@@ -36,7 +35,9 @@ class SVGAttrTearoffTable {
 
   void AddTearoff(SimpleType* aSimple, TearoffType* aTearoff);
 
-  void RemoveTearoff(SimpleType* aSimple);
+  
+  
+  void RemoveTearoff(SimpleType* aSimple, TearoffType* aTearoff);
 
  private:
   using SimpleTypePtrKey = nsPtrHashKey<SimpleType>;
@@ -80,14 +81,16 @@ void SVGAttrTearoffTable<SimpleType, TearoffType>::AddTearoff(
 
 template <class SimpleType, class TearoffType>
 void SVGAttrTearoffTable<SimpleType, TearoffType>::RemoveTearoff(
-    SimpleType* aSimple) {
+    SimpleType* aSimple, TearoffType* aTearoff) {
   if (!mTable) {
     
     
     return;
   }
 
-  mTable->Remove(aSimple);
+  if (auto entry = mTable->Lookup(aSimple); entry && *entry == aTearoff) {
+    entry.Remove();
+  }
   if (mTable->Count() == 0) {
     mTable = nullptr;
   }

@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_SVGPRESERVEASPECTRATIO_H_
 #define DOM_SVG_SVGPRESERVEASPECTRATIO_H_
 
@@ -101,6 +99,9 @@ class DOMSVGPreserveAspectRatio final : public nsWrapperCache {
 
  protected:
   ~DOMSVGPreserveAspectRatio();
+
+  
+  void RemoveFromTearoffTable();
 
   SVGAnimatedPreserveAspectRatio*
       mVal;  

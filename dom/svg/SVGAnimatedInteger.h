@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_SVGANIMATEDINTEGER_H_
 #define DOM_SVG_SVGANIMATEDINTEGER_H_
 
@@ -67,6 +65,7 @@ class SVGAnimatedInteger {
     DOMAnimatedInteger(SVGAnimatedInteger* aVal, SVGElement* aSVGElement)
         : dom::DOMSVGAnimatedInteger(aSVGElement), mVal(aVal) {}
     virtual ~DOMAnimatedInteger();
+    void RemoveFromTearoffTable() override;
 
     SVGAnimatedInteger* mVal;  
 

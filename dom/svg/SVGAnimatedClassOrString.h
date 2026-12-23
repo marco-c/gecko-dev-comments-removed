@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_SVGANIMATEDCLASSORSTRING_H_
 #define DOM_SVG_SVGANIMATEDCLASSORSTRING_H_
 
@@ -45,7 +43,7 @@ class SVGAnimatedClassOrString {
   already_AddRefed<dom::DOMSVGAnimatedString> ToDOMAnimatedString(
       SVGElement* aSVGElement);
 
-  void RemoveTearoff();
+  void RemoveTearoff(dom::DOMSVGAnimatedString* aTearoff);
 };
 
 }  

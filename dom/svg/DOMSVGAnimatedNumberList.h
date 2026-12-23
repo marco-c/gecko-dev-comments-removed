@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_DOMSVGANIMATEDNUMBERLIST_H_
 #define DOM_SVG_DOMSVGANIMATEDNUMBERLIST_H_
 
@@ -107,6 +105,9 @@ class DOMSVGAnimatedNumberList final : public nsWrapperCache {
         mAttrEnum(aAttrEnum) {}
 
   ~DOMSVGAnimatedNumberList();
+
+  
+  void RemoveFromTearoffTable();
 
   
   SVGAnimatedNumberList& InternalAList();

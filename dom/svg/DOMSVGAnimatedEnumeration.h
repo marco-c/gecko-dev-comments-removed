@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_DOMSVGANIMATEDENUMERATION_H_
 #define DOM_SVG_DOMSVGANIMATEDENUMERATION_H_
 
@@ -29,6 +27,9 @@ class DOMSVGAnimatedEnumeration : public nsWrapperCache {
   explicit DOMSVGAnimatedEnumeration(SVGElement* aSVGElement)
       : mSVGElement(aSVGElement) {}
   virtual ~DOMSVGAnimatedEnumeration() = default;
+
+  
+  virtual void RemoveFromTearoffTable() = 0;
 
   RefPtr<SVGElement> mSVGElement;
 };

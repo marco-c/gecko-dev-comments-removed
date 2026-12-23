@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_SVGRECT_H_
 #define DOM_SVG_SVGRECT_H_
 
@@ -70,6 +68,9 @@ class SVGRect final : public nsWrapperCache {
 
  private:
   virtual ~SVGRect();
+
+  
+  void RemoveFromTearoffTable();
 
   
   

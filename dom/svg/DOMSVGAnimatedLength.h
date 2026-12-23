@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_DOMSVGANIMATEDLENGTH_H_
 #define DOM_SVG_DOMSVGANIMATEDLENGTH_H_
 
@@ -34,6 +32,9 @@ class DOMSVGAnimatedLength final : public nsWrapperCache {
 
  protected:
   ~DOMSVGAnimatedLength();
+
+  
+  void RemoveFromTearoffTable();
 
   SVGAnimatedLength* mVal;  
   RefPtr<SVGElement> mSVGElement;

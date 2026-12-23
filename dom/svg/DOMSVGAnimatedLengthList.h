@@ -2,8 +2,6 @@
 
 
 
-
-
 #ifndef DOM_SVG_DOMSVGANIMATEDLENGTHLIST_H_
 #define DOM_SVG_DOMSVGANIMATEDLENGTHLIST_H_
 
@@ -178,6 +176,9 @@ class DOMSVGAnimatedLengthList final : public nsWrapperCache {
         mAxis(aAxis) {}
 
   ~DOMSVGAnimatedLengthList();
+
+  
+  void RemoveFromTearoffTable();
 
   
   SVGAnimatedLengthList& InternalAList();
