@@ -3084,8 +3084,10 @@ class PresShell final : public nsStubDocumentObserver,
 
 
 
+
+
     MOZ_CAN_RUN_SCRIPT void FinalizeHandlingEvent(WidgetEvent* aEvent,
-                                                  const nsEventStatus* aStatus);
+                                                  nsEventStatus* aStatus);
 
     
 

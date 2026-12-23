@@ -2166,7 +2166,8 @@ class Document : public nsINode,
 
 
 
-  MOZ_CAN_RUN_SCRIPT void ProcessCloseRequest();
+
+  MOZ_CAN_RUN_SCRIPT bool ProcessCloseRequest();
 
   
 

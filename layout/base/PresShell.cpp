@@ -9611,8 +9611,8 @@ bool PresShell::EventHandler::PrepareToDispatchEvent(
   }
 }
 
-void PresShell::EventHandler::FinalizeHandlingEvent(
-    WidgetEvent* aEvent, const nsEventStatus* aStatus) {
+void PresShell::EventHandler::FinalizeHandlingEvent(WidgetEvent* aEvent,
+                                                    nsEventStatus* aStatus) {
   switch (aEvent->mMessage) {
     case eKeyPress:
     case eKeyDown:
@@ -9628,8 +9628,13 @@ void PresShell::EventHandler::FinalizeHandlingEvent(
           }
           if (aEvent->mMessage == eKeyDown &&
               !aEvent->mFlags.mDefaultPrevented) {
-            if (RefPtr<Document> doc = GetDocument()) {
-              doc->ProcessCloseRequest();
+            
+            
+            
+            if (RefPtr<Document> doc = GetDocument();
+                doc && doc->ProcessCloseRequest()) {
+              aEvent->PreventDefault();
+              *aStatus = nsEventStatus_eConsumeNoDefault;
             }
           }
         }
