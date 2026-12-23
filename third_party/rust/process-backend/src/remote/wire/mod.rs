@@ -7,24 +7,6 @@ pub(crate) use cstr_with_null::CStrWithNull;
 
 mod cstr_with_null;
 
-
-
-
-
-
-
-
-
-#[derive(Debug, Deserialize)]
-#[serde(transparent)]
-pub(crate) struct Bytes<'a>(#[serde(borrow)] pub(crate) &'a [u8]);
-
-impl Serialize for Bytes<'_> {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_bytes(self.0)
-    }
-}
-
 pub(crate) trait Operation {
     type Args<'args>: Deserialize<'args> + Serialize;
     type Output<'output>: Deserialize<'output> + Serialize;
@@ -177,23 +159,23 @@ pub(crate) struct ReadLinkArgs<'args> {
 
 operations! {
     GetPid(()) -> libc::pid_t,
-    ProcessReaderReadAt(ProcessReaderReadAtArgs) -> Bytes<'output>,
+    ProcessReaderReadAt(ProcessReaderReadAtArgs) -> &'output [u8],
     StopProcess(()) -> (),
     ContinueProcess(()) -> (),
     SuspendThread(libc::pid_t) -> (),
     ResumeThread(libc::pid_t) -> (),
     MappedModuleMemoryReaderOpen(MappedModuleMemoryReaderOpenArgs<'args>) -> usize,
-    MappedModuleMemoryReaderReadAt(MappedModuleMemoryReaderReadAtArgs) -> Bytes<'output>,
+    MappedModuleMemoryReaderReadAt(MappedModuleMemoryReaderReadAtArgs) -> &'output [u8],
     MappedModuleMemoryReaderLen(usize) -> usize,
     MappedModuleMemoryReaderClose(usize) -> (),
     StatFile(CStrWithNull<'args>) -> Stat,
     FileReaderOpen(CStrWithNull<'args>) -> usize,
-    FileReaderRead(FileReaderArgs) -> Bytes<'output>,
+    FileReaderRead(FileReaderArgs) -> &'output [u8],
     FileReaderClose(usize) -> (),
     DirReaderOpen(CStrWithNull<'args>) -> usize,
-    DirReaderRead(usize) -> Option<Bytes<'output>>,
+    DirReaderRead(usize) -> Option<&'output [u8]>,
     DirReaderClose(usize) -> (),
-    ReadLink(ReadLinkArgs<'args>) -> Bytes<'output>,
+    ReadLink(ReadLinkArgs<'args>) -> &'output [u8],
     GetGenRegs(libc::pid_t) -> GenRegs,
     GetFpRegs(libc::pid_t) -> FpRegs,
     #[cfg(target_arch = "x86")]

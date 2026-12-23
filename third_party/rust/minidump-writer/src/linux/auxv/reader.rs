@@ -1,43 +1,101 @@
-use super::{AuxvError, AuxvPair, auxv_key};
-use libc::c_ulong;
-use std::io;
 
 
-pub(super) struct ProcfsAuxvIter<R>(Option<R>);
+
+
+
+
+
+use {
+    super::{AuxvError, AuxvPair, AuxvType},
+    byteorder::{NativeEndian, ReadBytesExt},
+    std::io::Read,
+};
+
+
+pub struct ProcfsAuxvIter<R> {
+    pair_size: usize,
+    buf: Vec<u8>,
+    input: R,
+    keep_going: bool,
+}
 
 impl<R> ProcfsAuxvIter<R> {
-    pub(super) fn new(reader: R) -> Self {
-        Self(Some(reader))
-    }
-}
+    pub fn new(input: R) -> Self {
+        let pair_size = 2 * std::mem::size_of::<AuxvType>();
+        let buf: Vec<u8> = Vec::with_capacity(pair_size);
 
-impl<R: io::Read> ProcfsAuxvIter<R> {
-    fn next_result(&mut self) -> Result<Option<AuxvPair>, AuxvError> {
-        
-        let Some(mut reader) = self.0.take() else {
-            return Ok(None);
-        };
-
-        let mut buf = [0u8; size_of::<c_ulong>()];
-
-        reader.read_exact(&mut buf).map_err(AuxvError::IOError)?;
-        let key = c_ulong::from_ne_bytes(buf);
-        reader.read_exact(&mut buf).map_err(AuxvError::IOError)?;
-        let value = c_ulong::from_ne_bytes(buf);
-
-        if key == auxv_key::AT_NULL {
-            return Ok(None);
+        Self {
+            pair_size,
+            buf,
+            input,
+            keep_going: true,
         }
-
-        self.0 = Some(reader);
-
-        Ok(Some(AuxvPair { key, value }))
     }
 }
 
-impl<R: io::Read> Iterator for ProcfsAuxvIter<R> {
+impl<R: Read> Iterator for ProcfsAuxvIter<R> {
     type Item = Result<AuxvPair, AuxvError>;
     fn next(&mut self) -> Option<Self::Item> {
-        self.next_result().transpose()
+        if !self.keep_going {
+            return None;
+        }
+        
+        self.keep_going = false;
+
+        self.buf = vec![0; self.pair_size];
+
+        let mut read_bytes: usize = 0;
+        while read_bytes < self.pair_size {
+            
+            match self.input.read(&mut self.buf[read_bytes..]) {
+                Ok(n) => {
+                    if n == 0 {
+                        
+                        return Some(Err(AuxvError::InvalidFormat));
+                    }
+
+                    read_bytes += n;
+                }
+                Err(x) => return Some(Err(x.into())),
+            }
+        }
+
+        let mut reader = &self.buf[..];
+        let aux_key = match read_long(&mut reader) {
+            Ok(x) => x,
+            Err(x) => return Some(Err(x.into())),
+        };
+        let aux_val = match read_long(&mut reader) {
+            Ok(x) => x,
+            Err(x) => return Some(Err(x.into())),
+        };
+
+        let at_null;
+        #[cfg(any(target_arch = "arm", all(target_os = "android", target_arch = "x86")))]
+        {
+            at_null = 0;
+        }
+        #[cfg(not(any(target_arch = "arm", all(target_os = "android", target_arch = "x86"))))]
+        {
+            at_null = libc::AT_NULL;
+        }
+
+        if aux_key == at_null {
+            return None;
+        }
+
+        self.keep_going = true;
+        Some(Ok(AuxvPair {
+            key: aux_key,
+            value: aux_val,
+        }))
+    }
+}
+
+fn read_long<R: Read>(mut reader: R) -> std::io::Result<AuxvType> {
+    match std::mem::size_of::<AuxvType>() {
+        4 => reader.read_u32::<NativeEndian>().map(|u| u as AuxvType),
+        8 => reader.read_u64::<NativeEndian>().map(|u| u as AuxvType),
+        x => panic!("Unexpected type width: {x}"),
     }
 }
