@@ -398,8 +398,8 @@ void nsFieldSetFrame::Reflow(nsPresContext* aPresContext,
   }
   if (aReflowInput.ShouldReflowAllKids() || GetNextInFlow() ||
       aReflowInput.AvailableBSize() != NS_UNCONSTRAINEDSIZE) {
-    reflowInner = inner != nullptr;
-    reflowLegend = legend != nullptr;
+    reflowInner = !!inner;
+    reflowLegend = !!legend;
   } else {
     reflowInner = inner && inner->IsSubtreeDirty();
     reflowLegend = legend && legend->IsSubtreeDirty();
@@ -438,6 +438,8 @@ void nsFieldSetFrame::Reflow(nsPresContext* aPresContext,
       aReflowInput.AvailableBSize() != NS_UNCONSTRAINEDSIZE &&
       CanBreakBefore(aReflowInput);
   if (reflowLegend) {
+    
+    legendReflowInput->mFlags.mIsTopOfPage = !canBreakBefore;
     ReflowOutput legendDesiredSize(aReflowInput);
 
     
@@ -500,16 +502,16 @@ void nsFieldSetFrame::Reflow(nsPresContext* aPresContext,
                       legendReflowInput.ptr(), wm, LogicalPoint(wm),
                       dummyContainerSize, ReflowChildFlags::NoMoveFrame);
     EnsureChildContinuation(legend, aStatus);
+    
     if (aReflowInput.AvailableBSize() != NS_UNCONSTRAINEDSIZE &&
         !legend->GetWritingMode().IsOrthogonalTo(wm) &&
         legend->StyleDisplay()->BreakAfter() &&
-        (!legendReflowInput->mFlags.mIsTopOfPage ||
-         mLegendRect.BSize(wm) > 0) &&
+        (!aReflowInput.mFlags.mIsTopOfPage || mLegendRect.BSize(wm) > 0) &&
         aStatus.IsComplete()) {
       
       
       
-      availSize.BSize(wm) = nscoord(0);
+      availSize.BSize(wm) = 0;
       aStatus.Reset();
       aStatus.SetIncomplete();
     }
