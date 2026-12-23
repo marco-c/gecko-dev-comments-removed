@@ -463,8 +463,8 @@ void HTMLDialogElement::ShowModal(Element* aSource, ErrorResult& aError) {
   
   
   
-  
-  if (Open() || !IsInComposedDoc() || IsPopoverOpen()) {
+  if (Open() || !OwnerDoc()->IsFullyActive() || !IsInComposedDoc() ||
+      IsPopoverOpen()) {
     return;
   }
 
