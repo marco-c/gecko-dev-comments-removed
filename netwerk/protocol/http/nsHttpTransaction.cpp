@@ -4058,8 +4058,13 @@ nsresult nsHttpTransaction::OnHTTPSRRAvailable(
   
   
   if (foundInPendingQ) {
-    if (NS_FAILED(gHttpHandler->ConnMgr()->ProcessNewTransaction(this))) {
+    nsresult rv = gHttpHandler->ConnMgr()->ProcessNewTransaction(this);
+    if (NS_FAILED(rv)) {
       LOG(("Failed to process this transaction."));
+      
+      
+      
+      Close(rv);
       return NS_ERROR_FAILURE;
     }
   }
