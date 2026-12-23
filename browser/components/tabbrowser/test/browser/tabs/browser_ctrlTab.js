@@ -269,39 +269,31 @@ add_task(async function () {
 
     
     
-    
     info("Pressing Ctrl+Tab to open the panel again");
-    let imgExists = BrowserTestUtils.waitForMutationCondition(
-      observedPreview._canvas,
-      {
-        childList: true,
-        attributes: true,
-        subtree: true,
-      },
-      () => {
-        let img = observedPreview._canvas.firstElementChild;
-        return (
-          img &&
-          HTMLImageElement.isInstance(img) &&
-          img.src &&
-          img.complete &&
-          img.naturalWidth
-        );
+    let captureCount = 0;
+    let originalCaptureToCanvas = PageThumbs.captureToCanvas;
+    PageThumbs.captureToCanvas = function (browser, ...args) {
+      if (browser == tab.linkedBrowser) {
+        captureCount++;
       }
-    );
+      return originalCaptureToCanvas.call(this, browser, ...args);
+    };
     let panelShownAgain = BrowserTestUtils.waitForEvent(
       ctrlTab.panel,
       "popupshown"
     );
     EventUtils.synthesizeKey("VK_TAB", { ctrlKey: true });
-
-    info("Waiting for the preview <img> to be loaded");
-    await imgExists;
-    ok(
-      true,
-      `The preview image is an <img> with src="${observedPreview._canvas.firstElementChild.src}"`
-    );
     await panelShownAgain;
+    PageThumbs.captureToCanvas = originalCaptureToCanvas;
+    ok(
+      HTMLCanvasElement.isInstance(observedPreview._canvas.firstElementChild),
+      "The preview is a <canvas>"
+    );
+    is(
+      captureCount,
+      0,
+      "The cached thumbnail was reused without a new capture"
+    );
     await releaseCtrl();
 
     for (let i = gBrowser.tabs.length - 1; i > 0; i--) {
