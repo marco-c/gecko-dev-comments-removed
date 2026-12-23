@@ -15,6 +15,7 @@
 
 #include "mozilla/Likely.h"
 
+#include "gc/GC.h"
 #include "gc/GCMarker.h"
 #include "gc/Tracer.h"
 #include "jit/JitCode.h"
@@ -123,7 +124,11 @@ void js::gc::MarkingTracerT<opts>::eagerlyMarkChildren(
 
   
   while (StringFlags::isDependent(flags)) {
+    if constexpr (hasOption(gc::MarkingOptions::ConcurrentMarking)) {
+      gc::MemoryAcquireFence<opts>(this->runtime());
+    }
     linearStr = linearStr->getBaseForTracing();
+    MOZ_ASSERT(gc::IsCellPointerValid(linearStr));
     if constexpr (hasOption(gc::MarkingOptions::ConcurrentMarking)) {
       gc::MemoryAcquireFence<opts>(this->runtime());
     }
@@ -196,6 +201,11 @@ void js::gc::MarkingTracerT<opts>::eagerlyMarkChildren(JSRope* rope) {
     
     
     
+    
+    
+    
+    
+    
     if constexpr (hasOption(gc::MarkingOptions::ConcurrentMarking)) {
       gc::MemoryAcquireFence<opts>(this->runtime());
       uint32_t flags = rope->getFlagsForTracing();
@@ -209,6 +219,9 @@ void js::gc::MarkingTracerT<opts>::eagerlyMarkChildren(JSRope* rope) {
 
     if (shouldMark) {
       if (mark(right)) {
+        if constexpr (hasOption(gc::MarkingOptions::ConcurrentMarking)) {
+          MaybeSleepForConcurrentMarkingMarkerDelays(this->runtime());
+        }
         uint32_t flags = right->getFlagsForTracing();
         MOZ_ASSERT(!StringFlags::isPermanentAtom(flags));
         if (StringFlags::isLinear(flags)) {
@@ -220,6 +233,9 @@ void js::gc::MarkingTracerT<opts>::eagerlyMarkChildren(JSRope* rope) {
       }
 
       if (mark(left)) {
+        if constexpr (hasOption(gc::MarkingOptions::ConcurrentMarking)) {
+          MaybeSleepForConcurrentMarkingMarkerDelays(this->runtime());
+        }
         uint32_t flags = left->getFlagsForTracing();
         MOZ_ASSERT(!StringFlags::isPermanentAtom(flags));
         if (StringFlags::isLinear(flags)) {

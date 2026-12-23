@@ -21,6 +21,7 @@
 #include "builtin/Boolean.h"
 #include "builtin/Number.h"
 #include "gc/AllocKind.h"
+#include "gc/GC.h"
 #include "gc/MaybeRooted.h"
 #include "gc/Nursery.h"
 #include "js/CharacterEncoding.h"
@@ -1262,8 +1263,10 @@ finish_root:
     uint32_t flags = StringFlags::dependentStringFlags(encoding);
     flags |=
         left.flags() & StringFlags::PRESERVE_LINEAR_NONATOM_BITS_ON_REPLACE;
-    left.changeStringType(left.length(), flags);
     setField(&left.d.s.u3.base, &root->asLinear());
+    js::gc::MemoryReleaseFence(&left);
+    js::gc::MaybeSleepForConcurrentMarkingMutatorDelays(&left);
+    left.changeStringType(left.length(), flags);
     if (left.isTenured() && !root->isTenured()) {
       
       
@@ -2919,13 +2922,18 @@ bool JSString::tryReplaceWithAtomRef(JSAtom* atom) {
   }
 
   
+  
+  setField(&d.s.u3.base, static_cast<JSLinearString*>(atom));
+  js::gc::MemoryReleaseFence(this);
+  js::gc::MaybeSleepForConcurrentMarkingMutatorDelays(this);
+
+  
   CharEncoding encoding = CharEncodingFromIsLatin1(atom->hasLatin1Chars());
   uint32_t flags = StringFlags::atomRefFlags(encoding);
   flags |= this->flags() &
            (isRope() ? StringFlags::PRESERVE_ROPE_BITS_ON_REPLACE
                      : StringFlags::PRESERVE_LINEAR_NONATOM_BITS_ON_REPLACE);
   changeStringType(length(), flags);
-  setField(&d.s.u3.base, static_cast<JSLinearString*>(atom));
   if (atom->hasLatin1Chars()) {
     setNonInlineChars(atom->chars<Latin1Char>(nogc), atom->hasStringBuffer());
   } else {
