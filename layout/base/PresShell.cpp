@@ -4017,20 +4017,25 @@ void PresShell::ScrollFrameIntoVisualViewport(
     
     
     
-    const nsPoint visualOffsetInLayoutViewport =
-        visualViewport.TopLeft() - layoutOffset;
-    nscoord x = ComputeWhereToScroll(
-        aHorizontal.mWhereToScroll, visualOffsetInLayoutViewport.x,
-        aPositionFixedRect.x, aPositionFixedRect.XMost(),
-        visualViewportSize.width, 0,
-        std::max(0, layoutViewportSize.width - visualViewportSize.width));
-    nscoord y = ComputeWhereToScroll(
-        aVertical.mWhereToScroll, visualOffsetInLayoutViewport.y,
-        aPositionFixedRect.y, aPositionFixedRect.YMost(),
-        visualViewportSize.height, 0,
-        std::max(0, layoutViewportSize.height - visualViewportSize.height));
+    const auto scrollRange = rootScrollContainer->GetVisualScrollRange();
 
-    aDestination = Some(layoutOffset + nsPoint(x, y));
+    const nsRect visibleRect(layoutOffset, visualViewportSize);
+    nscoord x = ComputeWhereToScroll(
+        aScrollFlags & ScrollFlags::ForZoomToFocusedInput
+            ? WhereToScroll::Nearest
+            : aHorizontal.mWhereToScroll,
+        layoutOffset.x, aPositionFixedRect.x, aPositionFixedRect.XMost(),
+        visibleRect.width, scrollRange.x, scrollRange.XMost());
+    nscoord y = ComputeWhereToScroll(
+        aScrollFlags & ScrollFlags::ForZoomToFocusedInput
+            ? WhereToScroll::Nearest
+            : aVertical.mWhereToScroll,
+        layoutOffset.y, aPositionFixedRect.y, aPositionFixedRect.YMost(),
+        visibleRect.height, scrollRange.y, scrollRange.YMost());
+
+    layoutOffset.x += x;
+    layoutOffset.y += y;
+    aDestination = Some(layoutOffset);
   }
 
   
