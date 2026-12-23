@@ -981,25 +981,9 @@ nsresult AntiTrackingChannelClassifierUtils::CheckChannelHelper(
     }
   }
 
-  
-  
   Maybe<ContentClassifierRequest> contentClassifierRequest;
-  ContentClassifierService::EngineList cancelEngines;
-  ContentClassifierService::EngineList annotateEngines;
   if (contentClassifier) {
     contentClassifierRequest.emplace(aChannel);
-    if (aPerformBlocking) {
-      cancelEngines = contentClassifier->GetEligibleEngines(
-          *contentClassifierRequest, ClassifyMode::Cancel);
-    }
-    if (aPerformAnnotations) {
-      annotateEngines = contentClassifier->GetEligibleEngines(
-          *contentClassifierRequest, ClassifyMode::Annotate);
-    }
-    if (cancelEngines.IsEmpty() && annotateEngines.IsEmpty()) {
-      contentClassifier = nullptr;
-      contentClassifierRequest.reset();
-    }
   }
 
   if (!task && !contentClassifier) {
@@ -1046,11 +1030,10 @@ nsresult AntiTrackingChannelClassifierUtils::CheckChannelHelper(
 
   nsCOMPtr<nsIRunnable> r = NS_NewRunnableFunction(
       "AntiTrackingChannelClassifierUtils::CheckChannelHelper",
-      [aPerformBlocking, task, workerClassifier, eventPriority, outerStartTime,
+      [aPerformAnnotations, aPerformBlocking, task, workerClassifier,
+       eventPriority, outerStartTime,
        contentClassifierRequest = std::move(contentClassifierRequest),
-       cancelEngines = std::move(cancelEngines),
-       annotateEngines = std::move(annotateEngines), contentClassifier,
-       callbackFromFeature = std::move(callbackFromFeature),
+       contentClassifier, callbackFromFeature = std::move(callbackFromFeature),
        channel = nsCOMPtr<nsIChannel>(aChannel)]() mutable -> void {
         MOZ_ASSERT(!NS_IsMainThread());
 
@@ -1066,15 +1049,15 @@ nsresult AntiTrackingChannelClassifierUtils::CheckChannelHelper(
         ContentClassifierResult cancelResult;
         ContentClassifierResult annotateResult;
 
-        if (contentClassifier) {
-          if (!cancelEngines.IsEmpty()) {
-            cancelResult = contentClassifier->ClassifyWithEngines(
-                cancelEngines, *contentClassifierRequest, ClassifyMode::Cancel);
+        if (contentClassifier && contentClassifier->IsInitialized() &&
+            contentClassifierRequest.isSome()) {
+          if (aPerformBlocking) {
+            cancelResult =
+                contentClassifier->ClassifyForCancel(*contentClassifierRequest);
           }
-          if (!annotateEngines.IsEmpty()) {
-            annotateResult = contentClassifier->ClassifyWithEngines(
-                annotateEngines, *contentClassifierRequest,
-                ClassifyMode::Annotate);
+          if (aPerformAnnotations) {
+            annotateResult = contentClassifier->ClassifyForAnnotate(
+                *contentClassifierRequest);
           }
         }
 
@@ -1142,34 +1125,18 @@ nsresult AntiTrackingChannelClassifierUtils::CheckChannelHelper(
 }
 
 
-
-
-
-static bool ShouldAnnotateChannel(nsIChannel* aChannel) {
-  nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
-  if (loadInfo->GetIsThirdPartyContextToTopWindow()) {
-    return true;
-  }
-  ExtContentPolicyType type = loadInfo->GetExternalContentPolicyType();
-  return type == ExtContentPolicy::TYPE_DOCUMENT ||
-         type == ExtContentPolicy::TYPE_SUBDOCUMENT;
-}
-
-
 nsresult AntiTrackingChannelClassifierUtils::CheckChannelBeforeBeginConnect(
     nsIChannel* aChannel, std::function<void()>&& aCallback) {
-  bool performAnnotations =
-      !StaticPrefs::privacy_trackingprotection_defer_annotation_enabled() &&
-      ShouldAnnotateChannel(aChannel);
-  return CheckChannelHelper(aChannel, std::move(aCallback), performAnnotations,
-                            true);
+  if (StaticPrefs::privacy_trackingprotection_defer_annotation_enabled()) {
+    return CheckChannelHelper(aChannel, std::move(aCallback), false, true);
+  }
+  return CheckChannelHelper(aChannel, std::move(aCallback), true, true);
 }
 
 
 nsresult AntiTrackingChannelClassifierUtils::CheckChannelBeforeProcessResponse(
     nsIChannel* aChannel, std::function<void()>&& aCallback) {
-  if (StaticPrefs::privacy_trackingprotection_defer_annotation_enabled() &&
-      ShouldAnnotateChannel(aChannel)) {
+  if (StaticPrefs::privacy_trackingprotection_defer_annotation_enabled()) {
     return CheckChannelHelper(aChannel, std::move(aCallback), true, false);
   }
 
