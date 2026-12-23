@@ -445,7 +445,6 @@ class LoadInfo final : public nsILoadInfo {
   }
 
   void UpdateParentAddressSpaceInfo();
-  MOZ_NEVER_INLINE void ReleaseMembers();
 
   
   
