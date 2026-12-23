@@ -862,6 +862,16 @@ nsColumnSetFrame::ColumnBalanceData nsColumnSetFrame::ReflowColumns(
     }
 
     
+    
+    if (nsContainerFrame* parent = kidNextInFlow->GetParent(); parent != this) {
+      MOZ_ASSERT(!child->GetNextSibling(),
+                 "Why pulling kid's nif if we still have columns to reflow?");
+      parent->StealFrame(kidNextInFlow);
+      mFrames.InsertFrame(this, child, kidNextInFlow);
+      reflowNext = true;
+    }
+
+    
     child = child->GetNextSibling();
     ++colData.mColCount;
 
