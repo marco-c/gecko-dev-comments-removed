@@ -483,6 +483,28 @@ class TrackBuffersManager final
                         TrackData& aTrackData, uint32_t aStartIndex,
                         RemovalMode aMode);
   
+  
+  
+  void EvictBefore(TrackData& aTrack, const media::TimeUnit& aLimit,
+                   int64_t aFinalSize) MOZ_REQUIRES(mTaskQueueCapability);
+  
+  
+  
+  
+  void EvictFarRanges(TrackData& aTrack, const media::TimeUnit& aPlaybackTime,
+                      int64_t aFinalSize) MOZ_REQUIRES(mTaskQueueCapability);
+  
+  
+  
+  static media::TimeIntervals::IndexType KeptRangeIndex(
+      const media::TimeIntervals& aRanges,
+      const media::TimeUnit& aPlaybackTime);
+  
+  
+  
+  static constexpr media::TimeUnit kEvictionMargin =
+      media::TimeUnit::FromMicroseconds(30 * USECS_PER_S);
+  
   void ResetEvictionIndex(TrackData& aTrackData);
   void UpdateEvictionIndex(TrackData& aTrackData, uint32_t aCurrentIndex);
   
