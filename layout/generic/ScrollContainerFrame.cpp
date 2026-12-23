@@ -4424,10 +4424,18 @@ void ScrollContainerFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
   set.MoveTo(aLists);
 
   if (aBuilder->IsPaintingToWindow()) {
-    mInactiveWithActiveDescendantScrollFrames =
+    const bool inactiveWithActiveDescendants =
         !mWillBuildScrollableLayer &&
         aBuilder->GetNumActiveScrollframesEncountered() >
             numActiveScrollframesBefore;
+    const bool visitedAllDescendants = !aBuilder->IsPartialUpdate() ||
+                                       IsFrameModified() ||
+                                       aBuilder->InInvalidSubtree();
+    
+    
+    if (inactiveWithActiveDescendants || visitedAllDescendants) {
+      mInactiveWithActiveDescendantScrollFrames = inactiveWithActiveDescendants;
+    }
   }
 }
 
