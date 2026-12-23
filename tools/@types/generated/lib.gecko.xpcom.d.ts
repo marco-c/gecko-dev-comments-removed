@@ -21224,6 +21224,8 @@ interface nsIAppStartup extends nsISupports, Enums<typeof nsIAppStartup_IDLShutd
   
   readonly eRestart?: 16;
   
+  readonly eSkipQuitRequest?: 32;
+  
   readonly eSilently?: 256;
 
   

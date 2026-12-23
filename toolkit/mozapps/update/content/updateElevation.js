@@ -139,7 +139,9 @@ const gUpdateElevationDialog = {
 
     
     Services.startup.quit(
-      Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart
+      Ci.nsIAppStartup.eAttemptQuit |
+        Ci.nsIAppStartup.eRestart |
+        Ci.nsIAppStartup.eSkipQuitRequest
     );
   },
 };

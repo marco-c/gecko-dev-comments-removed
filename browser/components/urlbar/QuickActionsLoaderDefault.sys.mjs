@@ -199,7 +199,7 @@ const DEFAULT_ACTIONS = {
   mute: {
     l10nCommands: ["quickactions-cmd-mute"],
     label: "quickactions-mute",
-    icon: "chrome://global/skin/media/audio-muted.svg",
+    icon: "resource://content-accessible/media/audio-muted.svg",
     isInactive: () => !unmutedAudioTabs().length,
     onPick: () => {
       for (let tab of unmutedAudioTabs()) {
@@ -360,19 +360,6 @@ function openColorPicker(window) {
 // TODO: We likely want a prompt to confirm with the user that they want to restart
 // the browser.
 function restartBrowser() {
-  // Notify all windows that an application quit has been requested.
-  let cancelQuit = Cc["@mozilla.org/supports-PRBool;1"].createInstance(
-    Ci.nsISupportsPRBool
-  );
-  Services.obs.notifyObservers(
-    cancelQuit,
-    "quit-application-requested",
-    "restart"
-  );
-  // Something aborted the quit process.
-  if (cancelQuit.data) {
-    return;
-  }
   // If already in safe mode restart in safe mode.
   if (Services.appinfo.inSafeMode) {
     Services.startup.restartInSafeMode(Ci.nsIAppStartup.eAttemptQuit);

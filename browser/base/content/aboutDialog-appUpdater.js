@@ -289,12 +289,16 @@ appUpdater.prototype = {
 
     
     if (Services.appinfo.inSafeMode) {
-      Services.startup.restartInSafeMode(Ci.nsIAppStartup.eAttemptQuit);
+      Services.startup.restartInSafeMode(
+        Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eSkipQuitRequest
+      );
       return;
     }
 
     Services.startup.quit(
-      Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart
+      Ci.nsIAppStartup.eAttemptQuit |
+        Ci.nsIAppStartup.eRestart |
+        Ci.nsIAppStartup.eSkipQuitRequest
     );
     if (!Services.startup.attemptingQuit) {
       

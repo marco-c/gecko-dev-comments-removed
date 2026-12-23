@@ -247,24 +247,13 @@ async function onBlock(event) {
     processingBlockRequest = false;
   }
   if (updatedBlocklist && (await confirmRestartPrompt())) {
-    let cancelQuit = Cc["@mozilla.org/supports-PRBool;1"].createInstance(
-      Ci.nsISupportsPRBool
+    
+    
+    
+    
+    Services.startup.quit(
+      Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart
     );
-    Services.obs.notifyObservers(
-      cancelQuit,
-      "quit-application-requested",
-      "restart"
-    );
-    if (!cancelQuit.data) {
-      
-      
-      
-      
-      
-      Services.startup.quit(
-        Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart
-      );
-    }
   }
 }
 
@@ -607,10 +596,11 @@ async function collectCrashInfo() {
   const crashes = await getCrashManager().getCrashes();
   CrashModuleSet = new Set(
     crashes.map(crash => {
-      const stackInfo = crash.metadata?.StackTraces;
+      let stackInfo = crash.metadata?.StackTraces;
       if (!stackInfo) {
         return null;
       }
+      stackInfo = JSON.parse(stackInfo);
 
       const crashAddr = parseBigInt(stackInfo.crash_address);
       if (typeof crashAddr !== "bigint") {

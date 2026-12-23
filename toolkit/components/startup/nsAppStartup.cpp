@@ -342,6 +342,17 @@ nsAppStartup::Quit(uint32_t aMode, int aExitCode) {
   
   
   
+  
+  
+  
+  
+  
+  
+  const bool explicitQuit = (ferocity == eAttemptQuit);
+
+  
+  
+  
   nsresult rv = NS_OK;
   bool postedExitEvent = false;
 
@@ -373,6 +384,27 @@ nsAppStartup::Quit(uint32_t aMode, int aExitCode) {
       ferocity = eAttemptQuit;
     }
 #endif
+  }
+
+  
+  if (explicitQuit && !(aMode & eSkipQuitRequest)) {
+    bool mayQuit = true;
+    if (NS_SUCCEEDED(
+            CanQuit((aMode & eRestart) ? u"restart"_ns : u""_ns, &mayQuit)) &&
+        !mayQuit) {
+      return NS_OK;
+    }
+    
+    
+    
+    
+    
+    
+    
+    
+    if (mShuttingDown || mAttemptingQuit) {
+      return NS_OK;
+    }
   }
 
   nsCOMPtr<nsIObserverService> obsService;
@@ -1188,6 +1220,9 @@ NS_IMETHODIMP
 nsAppStartup::RestartInSafeMode(uint32_t aQuitMode) {
   PR_SetEnv("MOZ_SAFE_MODE_RESTART=1");
   this->Quit(aQuitMode | nsIAppStartup::eRestart, 0);
+  if (!mAttemptingQuit) {
+    PR_SetEnv("MOZ_SAFE_MODE_RESTART=");
+  }
 
   return NS_OK;
 }
