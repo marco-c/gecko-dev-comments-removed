@@ -25,6 +25,10 @@ import org.mozilla.gecko.util.ThreadUtils;
 @AnyThread
 public class ContentBlockingController {
   
+
+
+  @Deprecated
+  @DeprecationSchedule(id = "private-api-constructors", version = 167)
   public ContentBlockingController() {}
 
   private static final String LOGTAG = "GeckoContentBlocking";
@@ -310,6 +314,38 @@ public class ContentBlockingController {
   
 
 
+  @AnyThread
+  public static class TrackingDbTrackerHost {
+    
+    public final @NonNull String host;
+
+    
+
+
+
+
+    public final int type;
+
+    
+    public final int count;
+
+     TrackingDbTrackerHost(final @NonNull GeckoBundle bundle) {
+      host = bundle.getString("host", "");
+      type = bundle.getInt("type");
+      count = bundle.getInt("count");
+    }
+
+    
+    protected TrackingDbTrackerHost() {
+      host = "";
+      type = 0;
+      count = 0;
+    }
+  }
+
+  
+
+
 
 
 
@@ -325,6 +361,31 @@ public class ContentBlockingController {
     return EventDispatcher.getInstance()
         .queryBundle("GeckoView:TrackingDB:GetEventsByDateRange", msg)
         .map(this::eventsFromBundle);
+  }
+
+  
+
+
+
+
+
+
+
+
+
+
+
+  @HandlerThread
+  public @NonNull GeckoResult<List<TrackingDbTrackerHost>> getTrackingDbTrackerHostsByDateRange(
+      final long dateFrom, final long dateTo) {
+    ThreadUtils.assertOnHandlerThread();
+
+    final GeckoBundle msg = new GeckoBundle(2);
+    msg.putLong("dateFrom", dateFrom);
+    msg.putLong("dateTo", dateTo);
+    return EventDispatcher.getInstance()
+        .queryBundle("GeckoView:TrackingDB:GetTrackerHostsByDateRange", msg)
+        .map(this::trackerHostsFromBundle);
   }
 
   
@@ -376,6 +437,18 @@ public class ContentBlockingController {
     final ArrayList<TrackingDbEvent> list = new ArrayList<>(bundles.length);
     for (final GeckoBundle b : bundles) {
       list.add(new TrackingDbEvent(b));
+    }
+    return Collections.unmodifiableList(list);
+  }
+
+  private List<TrackingDbTrackerHost> trackerHostsFromBundle(final GeckoBundle value) {
+    final GeckoBundle[] bundles = value.getBundleArray("trackerHosts");
+    if (bundles == null) {
+      return Collections.emptyList();
+    }
+    final ArrayList<TrackingDbTrackerHost> list = new ArrayList<>(bundles.length);
+    for (final GeckoBundle b : bundles) {
+      list.add(new TrackingDbTrackerHost(b));
     }
     return Collections.unmodifiableList(list);
   }

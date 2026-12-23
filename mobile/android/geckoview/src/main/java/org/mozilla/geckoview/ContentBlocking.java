@@ -20,6 +20,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import org.mozilla.gecko.util.GeckoBundle;
+import org.mozilla.gecko.xpidl.nsIWebProgressListener;
 
 
 @AnyThread
@@ -381,6 +382,21 @@ public class ContentBlocking {
 
 
 
+
+
+
+
+      public @NonNull Builder trackerHostsRetentionDays(final int days) {
+        getSettings().setTrackerHostsRetentionDays(days);
+        return this;
+      }
+
+      
+
+
+
+
+
       public @NonNull Builder safeBrowsingGlobalCacheEnabled(final boolean enabled) {
         getSettings().setSafeBrowsingGlobalCacheEnabled(enabled);
         return this;
@@ -525,6 +541,9 @@ public class ContentBlocking {
 
      final Pref<Boolean> mContentBlockingDatabase =
         new Pref<Boolean>("browser.contentblocking.database.enabled", false);
+
+     final Pref<Integer> mTrackerHostsRetentionDays =
+        new Pref<Integer>("browser.contentblocking.database.trackerHosts.retentionDays", 0);
 
      final Pref<Boolean> mAllowListBaselineTrackingProtection =
         new Pref<Boolean>("privacy.trackingprotection.allow_list.baseline.enabled", true);
@@ -1318,6 +1337,34 @@ public class ContentBlocking {
       mContentBlockingDatabase.commit(enabled);
       return this;
     }
+
+    
+
+
+
+
+
+
+    public int getTrackerHostsRetentionDays() {
+      return mTrackerHostsRetentionDays.get();
+    }
+
+    
+
+
+
+
+
+
+
+
+    public @NonNull Settings setTrackerHostsRetentionDays(final int days) {
+      if (days < 0) {
+        throw new IllegalArgumentException("days must be >= 0");
+      }
+      mTrackerHostsRetentionDays.commit(days);
+      return this;
+    }
   }
 
   
@@ -1991,6 +2038,10 @@ public class ContentBlocking {
   
   public static class EtpLevel {
     
+
+
+    @Deprecated
+    @DeprecationSchedule(id = "private-api-constructors", version = 167)
     public EtpLevel() {}
 
     
@@ -2013,6 +2064,10 @@ public class ContentBlocking {
   
   public static class EtpCategory {
     
+
+
+    @Deprecated
+    @DeprecationSchedule(id = "private-api-constructors", version = 167)
     public EtpCategory() {}
 
     
@@ -2350,44 +2405,35 @@ public class ContentBlocking {
     return SafeBrowsing.NONE;
   }
 
-  
-  private static final long STATE_COOKIES_LOADED = 0x8000L;
-  private static final long STATE_COOKIES_LOADED_TRACKER = 0x40000L;
-  private static final long STATE_COOKIES_LOADED_SOCIALTRACKER = 0x80000L;
-  private static final long STATE_COOKIES_BLOCKED_TRACKER = 0x20000000L;
-  private static final long STATE_COOKIES_BLOCKED_SOCIALTRACKER = 0x01000000L;
-  private static final long STATE_COOKIES_BLOCKED_ALL = 0x40000000L;
-  private static final long STATE_COOKIES_BLOCKED_FOREIGN = 0x80L;
-
    static boolean isBlockingGeckoCbCat(final long geckoCat) {
     return (geckoCat
-            & (STATE_COOKIES_BLOCKED_TRACKER
-                | STATE_COOKIES_BLOCKED_SOCIALTRACKER
-                | STATE_COOKIES_BLOCKED_ALL
-                | STATE_COOKIES_BLOCKED_FOREIGN))
+            & (nsIWebProgressListener.STATE_COOKIES_BLOCKED_TRACKER
+                | nsIWebProgressListener.STATE_COOKIES_BLOCKED_SOCIALTRACKER
+                | nsIWebProgressListener.STATE_COOKIES_BLOCKED_ALL
+                | nsIWebProgressListener.STATE_COOKIES_BLOCKED_FOREIGN))
         != 0;
   }
 
    static @CBCookieBehavior int geckoCatToCbCat(final long geckoCat) {
-    if ((geckoCat & STATE_COOKIES_LOADED) != 0) {
+    if ((geckoCat & nsIWebProgressListener.STATE_COOKIES_LOADED) != 0) {
       
       
       return CookieBehavior.ACCEPT_NONE;
     }
-    if ((geckoCat & STATE_COOKIES_BLOCKED_FOREIGN) != 0) {
+    if ((geckoCat & nsIWebProgressListener.STATE_COOKIES_BLOCKED_FOREIGN) != 0) {
       return CookieBehavior.ACCEPT_FIRST_PARTY;
     }
     
     
     if ((geckoCat
-            & (STATE_COOKIES_BLOCKED_TRACKER
-                | STATE_COOKIES_BLOCKED_SOCIALTRACKER
-                | STATE_COOKIES_LOADED_TRACKER
-                | STATE_COOKIES_LOADED_SOCIALTRACKER))
+            & (nsIWebProgressListener.STATE_COOKIES_BLOCKED_TRACKER
+                | nsIWebProgressListener.STATE_COOKIES_BLOCKED_SOCIALTRACKER
+                | nsIWebProgressListener.STATE_COOKIES_LOADED_TRACKER
+                | nsIWebProgressListener.STATE_COOKIES_LOADED_SOCIALTRACKER))
         != 0) {
       return CookieBehavior.ACCEPT_NON_TRACKERS;
     }
-    if ((geckoCat & STATE_COOKIES_BLOCKED_ALL) != 0) {
+    if ((geckoCat & nsIWebProgressListener.STATE_COOKIES_BLOCKED_ALL) != 0) {
       return CookieBehavior.ACCEPT_NONE;
     }
     
