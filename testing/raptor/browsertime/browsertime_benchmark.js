@@ -2,7 +2,7 @@
 
 
 
-const { logTest, logTask } = require("./utils/profiling");
+const { logTest, logTask, stopCustomProfiler } = require("./utils/profiling");
 const {
   initializeMeasurements,
   startMeasurements,
@@ -13,7 +13,7 @@ const {
 module.exports = logTest(
   "browsertime benchmark",
   async function (context, commands) {
-    context.log.info("Starting a browsertime benchamrk");
+    context.log.info("Starting a browsertime benchmark");
     let url = context.options.browsertime.url;
     let page_cycles = context.options.browsertime.page_cycles;
     let page_cycle_delay = context.options.browsertime.page_cycle_delay;
@@ -83,12 +83,7 @@ module.exports = logTest(
         }
 
         if (expose_profiler === "true") {
-          context.log.info("Custom profiler stop!");
-          if (context.options.browser === "firefox") {
-            await commands.profiler.stop();
-          } else if (context.options.browser === "chrome") {
-            await commands.trace.stop();
-          }
+          await stopCustomProfiler(context, commands);
         }
         if (
           data == null &&

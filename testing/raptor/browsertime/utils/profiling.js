@@ -356,6 +356,40 @@ async function deferBackgroundTasks(context, commands) {
   }
 }
 
+
+
+
+
+async function stopCustomProfiler(context, commands) {
+  const results = commands.measure.result;
+  if (!results?.length || !results[results.length - 1].url) {
+    context.log.warn(
+      "Skipping custom profiler stop because no page was measured"
+    );
+    return;
+  }
+
+  
+  
+  
+  const savedResult = results[0];
+  results[0] = results[results.length - 1];
+  try {
+    context.log.info("Custom profiler stop!");
+    if (context.options.browser === "firefox") {
+      await commands.profiler.stop();
+    } else if (context.options.browser === "chrome") {
+      await commands.trace.stop();
+    }
+  } catch (err) {
+    context.log.error(
+      `Failed to stop the custom profiler: ${err.stack || err}`
+    );
+  } finally {
+    results[0] = savedResult;
+  }
+}
+
 module.exports = {
   deferBackgroundTasks,
   logTest,
@@ -364,5 +398,6 @@ module.exports = {
   getBrowsertimeResultsPath,
   moveToBrowsertimeResultsPath,
   startWindowsPowerProfiling,
+  stopCustomProfiler,
   stopWindowsPowerProfiling,
 };

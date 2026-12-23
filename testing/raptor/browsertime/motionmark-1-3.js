@@ -2,7 +2,7 @@
 
 
 
-const { logTest, logTask } = require("./utils/profiling");
+const { logTest, logTask, stopCustomProfiler } = require("./utils/profiling");
 
 
 const suiteSelectorNumber = {
@@ -79,12 +79,7 @@ module.exports = logTest(
         }
 
         if (expose_profiler === "true") {
-          context.log.info("Custom profiler stop!");
-          if (context.options.browser === "firefox") {
-            await commands.profiler.stop();
-          } else if (context.options.browser === "chrome") {
-            await commands.trace.stop();
-          }
+          await stopCustomProfiler(context, commands);
         }
         if (
           !data_exists &&
