@@ -17678,6 +17678,8 @@ interface nsITrackingDBService extends nsISupports {
   
   getEventsByDateRange(dateFrom: i64, dateTo: i64): Promise<any>;
   
+  getTrackerHostsByDateRange(dateFrom: i64, dateTo: i64): Promise<any>;
+  
   sumAllEvents(): Promise<any>;
   
   getEarliestRecordedDate(): Promise<any>;
