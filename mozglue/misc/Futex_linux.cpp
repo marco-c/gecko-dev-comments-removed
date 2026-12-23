@@ -12,10 +12,6 @@
 #include <time.h>
 #include <unistd.h>
 
-#ifdef MOZ_TSAN
-#  include <sanitizer/linux_syscall_hooks.h>
-#endif
-
 namespace mozilla {
 
 
@@ -51,17 +47,10 @@ static inline long FutexSyscall(std::atomic<uint32_t>* aAddr, int aOp,
                                 uint32_t aVal,
                                 const struct timespec* aTimeout = nullptr,
                                 void* aAddr2 = nullptr, uint32_t aVal3 = 0) {
-#ifdef MOZ_TSAN
   
   
   
-  __sanitizer_syscall_pre_futex(aAddr, aOp, aVal, aTimeout, aAddr2, aVal3);
-#endif
-  long r = syscall(SYS_futex, aAddr, aOp, aVal, aTimeout, aAddr2, aVal3);
-#ifdef MOZ_TSAN
-  __sanitizer_syscall_post_futex(r, aAddr, aOp, aVal, aTimeout, aAddr2, aVal3);
-#endif
-  return r;
+  return syscall(SYS_futex, aAddr, aOp, aVal, aTimeout, aAddr2, aVal3);
 }
 
 template <>
