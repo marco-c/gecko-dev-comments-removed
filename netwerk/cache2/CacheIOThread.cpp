@@ -202,6 +202,8 @@ nsresult CacheIOThread::DispatchAfterPendingOpens(nsIRunnable* aRunnable) {
   mQueueLength[OPEN] -= mEventQueue[OPEN].Length();
   mEventQueue[OPEN_PRIORITY].AppendElements(mEventQueue[OPEN]);
   mEventQueue[OPEN].Clear();
+  
+  mPromoteDequeuedOpens = true;
 
   return DispatchInternal(do_AddRef(aRunnable), OPEN_PRIORITY);
 }
@@ -415,6 +417,9 @@ void CacheIOThread::LoopOneLevel(uint32_t aLevel) {
   EventQueue::size_type length = events.Length();
 
   mCurrentlyExecutingLevel = aLevel;
+  if (aLevel == OPEN) {
+    mPromoteDequeuedOpens = false;
+  }
 
   bool returnEvents = false;
 
@@ -464,13 +469,23 @@ void CacheIOThread::LoopOneLevel(uint32_t aLevel) {
     
     
     events.RemoveElementsAt(0, index);
+
+    uint32_t returnLevel = aLevel;
+    if (aLevel == OPEN && mPromoteDequeuedOpens) {
+      
+      
+      returnLevel = OPEN_PRIORITY;
+      mQueueLength[OPEN_PRIORITY] += events.Length();
+      mQueueLength[OPEN] -= events.Length();
+    }
+
     
     
     
     
-    events.AppendElements(std::move(mEventQueue[aLevel]));
+    events.AppendElements(std::move(mEventQueue[returnLevel]));
     
-    mEventQueue[aLevel] = std::move(events);
+    mEventQueue[returnLevel] = std::move(events);
   }
 }
 

@@ -126,6 +126,9 @@ class CacheIOThread final : public nsIThreadObserver {
 
   EventQueue mEventQueue[LAST_LEVEL] MOZ_GUARDED_BY(mMonitor);
   
+  
+  bool mPromoteDequeuedOpens MOZ_GUARDED_BY(mMonitor){false};
+  
   Atomic<bool, Relaxed> mHasXPCOMEvents{false};
   
   bool mRerunCurrentEvent{false};  
