@@ -13,6 +13,7 @@
 #include "WebGLTransformFeedback.h"
 #include "WebGLValidateStrings.h"
 #include "WebGLVertexArray.h"
+#include "fmt/format.h"
 #include "mozilla/CheckedInt.h"
 #include "mozilla/RefPtr.h"
 #include "mozilla/dom/WebGL2RenderingContextBinding.h"
@@ -435,7 +436,7 @@ RefPtr<const webgl::LinkedProgramInfo> QueryProgramInfo(WebGLProgram* prog,
   }
 
   info->active =
-      GetLinkActiveInfo(*gl, prog->mGLName, webgl->IsWebGL2(), nameUnmap);
+      GetLinkActiveInfo(*webgl, prog->mGLName, webgl->IsWebGL2(), nameUnmap);
 
   
 
@@ -609,8 +610,6 @@ const char* webgl::ToString(const webgl::UniformBaseType x) {
   MOZ_CRASH("pacify gcc6 warning");
 }
 
-static uint8_t NumUsedLocationsByElemType(GLenum elemType);
-
 const webgl::CachedDrawFetchLimits*
 webgl::LinkedProgramInfo::GetDrawFetchLimits() const {
   const auto& webgl = prog->mContext;
@@ -675,6 +674,15 @@ webgl::LinkedProgramInfo::GetDrawFetchLimits() const {
           fetchLimits.maxVerts = std::min(fetchLimits.maxVerts, availElems);
         }
       } else {
+        bool locationValid = usedLoc < webgl->mGenericVertexAttribTypes.size();
+        if (!locationValid) {
+          webgl->ErrorInvalidOperation(
+              "Vertex Shader Attribute location %zu is not valid. Greater than "
+              "allowed %u",
+              usedLoc, webgl->mGenericVertexAttribTypes.size());
+          return nullptr;
+        }
+
         attribDataBaseType = webgl->mGenericVertexAttribTypes[usedLoc];
       }
 
@@ -824,6 +832,33 @@ void WebGLProgram::UniformBlockBinding(GLuint uniformBlockIndex,
   uniformBlock.binding = &indexedBinding;
 }
 
+namespace {
+
+
+
+std::optional<std::string> HasInvalidVaryingName(
+    const std::vector<std::string>& names) {
+  for (auto& varyingName : names) {
+    if (varyingName.size() <= 2) {  
+      continue;
+    }
+    if (varyingName[0] != 'g' || varyingName[1] != 'l' ||
+        varyingName[2] != '_') {
+      continue;
+    }
+    if (varyingName == "gl_Position") {
+      continue;
+    }
+    if (varyingName == "gl_PointSize") {
+      continue;
+    }
+    return varyingName;
+  }
+
+  return std::nullopt;
+}
+}  
+
 bool WebGLProgram::ValidateForLink() {
   const auto AppendCompileLog = [&](const WebGLShader* const shader) {
     if (!shader) {
@@ -854,17 +889,21 @@ bool WebGLProgram::ValidateForLink() {
     return false;
   }
 
-  const auto& gl = mContext->gl;
-
-  if (gl->WorkAroundDriverBugs() && mContext->mIsMesa) {
-    
-    
-    if (mVertShader->NumAttributes() > mContext->MaxVertexAttribs()) {
-      mLinkLog =
-          "Number of attributes exceeds Mesa's reported max"
-          " attribute count.";
-      return false;
-    }
+  
+  
+  size_t maxLocationIndex = mVertShader->CalculateAttributeMaxLocationIndex();
+  bool maxLocationIndexValid = maxLocationIndex < mContext->MaxVertexAttribs();
+  if (!maxLocationIndexValid) {
+    mLinkLog = fmt::format(
+        "The maximum attribute index requested is: {}. "
+        "This exceeds the reported max attribute count supported by the "
+        "context: {}. "
+        "Keep in mind that matrices use more than one index slot, so while "
+        "your base location might be inside the allowed range, when summing up "
+        "the indices needed, "
+        "it will exceed the limit.",
+        maxLocationIndex, mContext->MaxVertexAttribs());
+    return false;
   }
 
   return true;
@@ -904,6 +943,14 @@ void WebGLProgram::LinkProgram() {
 
   bool allowLink = true;
   if (mContext->IsWebGL2()) {
+    auto possibleInvalidName =
+        HasInvalidVaryingName(mNextLink_TransformFeedbackVaryings);
+    if (possibleInvalidName) {
+      mContext->GenerateWarning("Invalid name of transform varying: %s",
+                                possibleInvalidName->c_str());
+      return;
+    }
+
     mVertShader->MapTransformFeedbackVaryings(
         mNextLink_TransformFeedbackVaryings, &scopedMappedTFVaryings);
 
@@ -954,7 +1001,7 @@ void WebGLProgram::LinkProgram() {
   }
 }
 
-static uint8_t NumUsedLocationsByElemType(GLenum elemType) {
+uint8_t NumUsedLocationsByElemType(GLenum elemType) {
   
 
   switch (elemType) {
@@ -976,6 +1023,10 @@ static uint8_t NumUsedLocationsByElemType(GLenum elemType) {
     default:
       return 1;
   }
+}
+
+uint8_t MaxLocationIndexOffsetByElemType(GLenum elemType) {
+  return NumUsedLocationsByElemType(elemType) - 1;
 }
 
 uint8_t ElemTypeComponents(const GLenum elemType) {
