@@ -198,24 +198,7 @@ void WebGLContext::TexImage(uint32_t level, GLenum respecFormat, uvec3 offset,
   const auto texTarget = ImageToTexTarget(src.imageTarget);
   const auto tex = GetActiveTex(texTarget);
   if (!tex) return;
-
-  
-  
-  
-  
-  {
-    bool resumeTransformFeedback = false;
-    if (mBoundTransformFeedback.get()) {
-      if (mBoundTransformFeedback->IsActiveAndNotPaused()) {
-        mBoundTransformFeedback->PauseTransformFeedback();
-        resumeTransformFeedback = true;
-      }
-    }
-    tex->TexImage(level, respecFormat, offset, pi, src);
-    if (resumeTransformFeedback) {
-      mBoundTransformFeedback->ResumeTransformFeedback();
-    }
-  }
+  tex->TexImage(level, respecFormat, offset, pi, src);
 }
 
 void WebGLContext::CompressedTexImage(bool sub, GLenum imageTarget,
