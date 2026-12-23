@@ -454,6 +454,7 @@ void HTMLDialogElement::ShowModal(Element* aSource, ErrorResult& aError) {
   
   
   
+  
   if (FireToggleEvent(u"closed"_ns, u"open"_ns, u"beforetoggle"_ns, aSource)) {
     return;
   }
