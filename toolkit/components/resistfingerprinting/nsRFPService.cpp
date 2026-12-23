@@ -3045,6 +3045,8 @@ Maybe<RFPTargetSet> nsRFPService::GetOverriddenFingerprintingSettingsForURI(
   if (NS_FAILED(rv)) {
     return Nothing();
   }
+  firstPartyDomain.Trim(".",  false,
+                         true);
 
   
   
@@ -3090,6 +3092,8 @@ Maybe<RFPTargetSet> nsRFPService::GetOverriddenFingerprintingSettingsForURI(
   if (NS_FAILED(rv)) {
     return Nothing();
   }
+  thirdPartyDomain.Trim(".",  false,
+                         true);
 
   
   key.Assign(firstPartyDomain);
