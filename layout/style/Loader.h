@@ -218,7 +218,8 @@ class Loader final {
   void DropDocumentReference();  
 
   void DeregisterFromSheetCache();
-  void RegisterInSheetCache();
+  void WillChangePrincipals();
+  void DidChangePrincipals();
 
   void SetCompatibilityMode(nsCompatibility aCompatMode) {
     mDocumentCompatMode = aCompatMode;
@@ -614,6 +615,10 @@ class Loader final {
   
   
   dom::Document* MOZ_NON_OWNING_REF mDocument;  
+
+  
+  nsCOMPtr<nsIPrincipal> mLoaderPrincipal;
+  nsCOMPtr<nsIPrincipal> mPartitionedPrincipal;
 
   
   RefPtr<dom::DocGroup> mDocGroup;
