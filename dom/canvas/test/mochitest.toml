@@ -219,6 +219,9 @@ subsuite = "gpu"
 ["test_canvas.html"]
 subsuite = "gpu"
 
+["test_canvas_drawImage_accelerated_small.html"]
+subsuite = "gpu"
+
 ["test_canvas_focusring.html"]
 
 ["test_canvas_font_setter.html"]
@@ -277,6 +280,9 @@ tags = "imagebitmap"
 tags = "imagebitmap"
 
 ["test_imagebitmap_error_messages.html"]
+tags = "imagebitmap"
+
+["test_imagebitmap_on_worker.html"]
 tags = "imagebitmap"
 
 ["test_imagebitmap_structuredclone.html"]
