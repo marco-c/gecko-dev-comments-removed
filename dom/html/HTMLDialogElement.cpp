@@ -461,6 +461,9 @@ void HTMLDialogElement::ShowModal(Element* aSource, ErrorResult& aError) {
   
   
   
+  
+  
+  
   if (Open() || !IsInComposedDoc() || IsPopoverOpen()) {
     return;
   }
@@ -474,6 +477,7 @@ void HTMLDialogElement::ShowModal(Element* aSource, ErrorResult& aError) {
   
   MOZ_ASSERT(mCloseWatcher, "ShowModal needs mCloseWatcher");
 
+  
   
   
   
