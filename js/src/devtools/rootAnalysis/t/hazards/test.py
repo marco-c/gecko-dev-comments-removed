@@ -186,6 +186,14 @@ assert (scope + "Av") in single
 assert (scope + "AAv") in single
 
 
+haz_vars = byfunc["void move_uses()"]
+assert "mv_byvalue" in haz_vars
+assert "mv_rref" in haz_vars
+assert "mv_inline" in haz_vars
+assert "mv_extern" in haz_vars
+assert "mv_trivial" in haz_vars
+
+
 
 haz_vars = byfunc["void closure()"]
 assert "lambda_safe1" not in haz_vars
