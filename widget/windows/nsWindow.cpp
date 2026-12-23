@@ -1638,13 +1638,30 @@ nsWindow* nsWindow::GetParentWindowBase(bool aIncludeOwner) {
   return widget;
 }
 
+static bool IsTopmost(HWND aWnd) {
+  return ::GetWindowLongPtrW(aWnd, GWL_EXSTYLE) & WS_EX_TOPMOST;
+}
 
 
 
-
-
-
-
+static HWND GetParentPopupInsertAfter(HWND aPopup) {
+  const HWND owner = ::GetWindow(aPopup, GW_OWNER);
+  if (NS_WARN_IF(!owner)) [[unlikely]] {
+    
+    return HWND_TOP;
+  }
+  const bool ownerIsTopmost = IsTopmost(owner);
+  HWND cur = owner;
+  while ((cur = ::GetWindow(cur, GW_HWNDPREV))) {
+    if (!ownerIsTopmost && IsTopmost(cur)) {
+      break;
+    }
+    if (::GetWindow(cur, GW_OWNER) != owner) {
+      return cur;
+    }
+  }
+  return ownerIsTopmost ? HWND_TOPMOST : HWND_NOTOPMOST;
+}
 
 void nsWindow::Show(bool aState) {
   if (aState && mIsShowingPreXULSkeletonUI) {
@@ -1794,7 +1811,6 @@ void nsWindow::Show(bool aState) {
 
           mHasBeenShown = true;
         }
-
       } else {
         DWORD flags = SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW;
         if (wasVisible) {
@@ -1803,35 +1819,17 @@ void nsWindow::Show(bool aState) {
         if ((mAlwaysOnTop && mPiPType != PiPType::DocumentPiP) || mIsAlert) {
           flags |= SWP_NOACTIVATE;
         }
-
-        if (mWindowType == WindowType::Popup) {
-          
-          
-          
-          
-          flags |= SWP_NOACTIVATE | SWP_NOOWNERZORDER;
-          HWND owner = ::GetWindow(mWnd, GW_OWNER);
-          if (owner) {
-            
-            
-            
-            if (mPopupLevel != PopupLevel::Top) {
-              ::SetWindowPos(mWnd, owner, 0, 0, 0, 0, flags);
-              ::SetWindowPos(
-                  owner, mWnd, 0, 0, 0, 0,
-                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-            } else {
-              ::SetWindowPos(mWnd, HWND_TOP, 0, 0, 0, 0, flags);
-            }
-          } else {
-            ::SetWindowPos(mWnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
-          }
-        } else {
-          if (mWindowType == WindowType::Dialog && !CanTakeFocus())
-            flags |= SWP_NOACTIVATE;
-
-          ::SetWindowPos(mWnd, HWND_TOP, 0, 0, 0, 0, flags);
+        if (mWindowType == WindowType::Dialog && !CanTakeFocus()) {
+          flags |= SWP_NOACTIVATE;
         }
+        HWND insertAfter = HWND_TOP;
+        if (mWindowType == WindowType::Popup) {
+          flags |= SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+          if (mPopupLevel != PopupLevel::Top) {
+            insertAfter = GetParentPopupInsertAfter(mWnd);
+          }
+        }
+        ::SetWindowPos(mWnd, insertAfter, 0, 0, 0, 0, flags);
       }
     } else {
       if (mWindowType != WindowType::Dialog) {
@@ -1842,16 +1840,15 @@ void nsWindow::Show(bool aState) {
                            SWP_NOACTIVATE);
       }
     }
-  }
-
-  if (aState && mWnd) {
-    
-    
-    
-    
-    
-    
-    TaskbarConcealer::OnWindowShown(this);
+    if (aState) {
+      
+      
+      
+      
+      
+      
+      TaskbarConcealer::OnWindowShown(this);
+    }
   }
 
   if (!wasVisible && aState) {
