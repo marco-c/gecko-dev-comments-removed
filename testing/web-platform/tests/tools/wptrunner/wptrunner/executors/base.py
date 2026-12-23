@@ -77,7 +77,7 @@ def strip_server(url):
 
 
 def server_url(server_config, protocol, subdomain=False):
-    scheme = "https" if protocol == "h2" else protocol
+    scheme = "https" if protocol in ("h2", "websocket-h3-https") else protocol
     host = server_config["browser_host"]
     if subdomain:
         
@@ -792,7 +792,7 @@ class PytestRun:
         event of failure.
         """
 
-        executor = threading.Thread(target=self._run)
+        executor = threading.Thread(target=self._run, daemon=True)
         executor.start()
 
         self.result_flag.wait(self.timeout)
