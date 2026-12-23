@@ -996,7 +996,8 @@ PlacesController.prototype = {
       
       let host =
         "." +
-        (aContainerNode.title == PlacesUtils.getString("localhost")
+        (aContainerNode.title ==
+        PlacesUtils.getString("places-history-local-files")
           ? ""
           : aContainerNode.title);
       

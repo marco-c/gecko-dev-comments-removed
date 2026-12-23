@@ -37,6 +37,59 @@ add_setup(async function () {
   });
 });
 
+
+
+add_task(async function test_arrowKeysDontActivateChooseFolder() {
+  for (let popupOpen of [false, true]) {
+    await clickBookmarkStar();
+
+    let menuList = document.getElementById("editBMPanel_folderMenuList");
+    let folderTreeRow = document.getElementById("editBMPanel_folderTreeRow");
+
+    Assert.ok(folderTreeRow.hidden, "Folder tree should initially be hidden");
+
+    if (popupOpen) {
+      let shownPromise = BrowserTestUtils.waitForPopupEvent(
+        menuList.menupopup,
+        "shown"
+      );
+      EventUtils.synthesizeMouseAtCenter(menuList, {});
+      await shownPromise;
+    } else {
+      menuList.focus();
+    }
+
+    
+    
+    for (let i = 0; i < menuList.itemCount + 1; i++) {
+      EventUtils.synthesizeKey("KEY_ArrowDown");
+    }
+
+    if (menuList.open) {
+      
+      
+      
+      let hiddenPromise = BrowserTestUtils.waitForPopupEvent(
+        menuList.menupopup,
+        "hidden"
+      );
+      menuList.menupopup.hidePopup();
+      await hiddenPromise;
+    }
+
+    Assert.ok(
+      folderTreeRow.hidden,
+      `Folder tree should NOT be shown by arrow-key navigation (popup ${popupOpen ? "open" : "closed"})`
+    );
+
+    const promiseCancel = promisePopupHidden(
+      document.getElementById("editBookmarkPanel")
+    );
+    document.getElementById("editBookmarkPanelRemoveButton").click();
+    await promiseCancel;
+  }
+});
+
 add_task(async function test_selectChoose() {
   await clickBookmarkStar();
 
@@ -44,7 +97,7 @@ add_task(async function test_selectChoose() {
   let menuList = document.getElementById("editBMPanel_folderMenuList");
   let folderTreeRow = document.getElementById("editBMPanel_folderTreeRow");
 
-  let expectedFolder = "BookmarksToolbarFolderTitle";
+  let expectedFolder = "places-bookmarks-toolbar-folder-title";
   let expectedGuid = PlacesUtils.bookmarks.toolbarGuid;
 
   Assert.equal(
@@ -146,7 +199,7 @@ add_task(async function test_selectBookmarksMenu() {
   
   let menuList = document.getElementById("editBMPanel_folderMenuList");
 
-  const expectedFolder = "BookmarksMenuFolderTitle";
+  const expectedFolder = "places-bookmarks-menu-folder-title";
   const expectedGuid = PlacesUtils.bookmarks.menuGuid;
 
   let promisePopup = BrowserTestUtils.waitForEvent(

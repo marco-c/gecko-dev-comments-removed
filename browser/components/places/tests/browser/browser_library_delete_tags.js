@@ -6,8 +6,6 @@
 
 
 
-
-
 registerCleanupFunction(async function () {
   await PlacesUtils.bookmarks.eraseEverything();
   await PlacesUtils.history.clear();
@@ -33,7 +31,7 @@ add_task(async function test_tags() {
   PO.selectLeftPaneBuiltIn("Tags");
   let tagsNode = PO._places.selectedNode;
   Assert.notEqual(tagsNode, null, "Should have a valid selection");
-  let tagsTitle = PlacesUtils.getString("TagsFolderTitle");
+  let tagsTitle = PlacesUtils.getString("places-tags-folder-title");
   Assert.equal(tagsNode.title, tagsTitle, "Should have selected the Tags node");
 
   
