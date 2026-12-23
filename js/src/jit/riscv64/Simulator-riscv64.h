@@ -36,6 +36,7 @@
 #include "mozilla/Casting.h"
 #include "mozilla/FloatingPoint.h"
 
+#include <array>
 #include <cmath>
 #include <limits>
 #include <type_traits>
@@ -295,14 +296,25 @@ class SimInstruction : public InstructionBase {
   Type type_ = kUnsupported;
 
  public:
+  
+  static constexpr auto kBaseOpcodeTypes = [] {
+    std::array<Type, 32> types{};
+    for (Instr i = 0; i < 32; i++) {
+      types[i] = BaseOpcodeType((i << 2) | 3);
+    }
+    return types;
+  }();
+
   SimInstruction() = default;
 
   explicit SimInstruction(Instruction* instr) { *this = instr; }
 
   SimInstruction& operator=(Instruction* instr) {
-    operand_ = *reinterpret_cast<const int32_t*>(instr);
+    operand_ = instr->InstructionBits();
     instr_ = instr;
-    type_ = InstructionBase::InstructionType();
+    type_ = IsShortInstruction()
+                ? InstructionBase::InstructionType()
+                : kBaseOpcodeTypes[(operand_ & kBaseOpcodeMask) >> 2];
     MOZ_ASSERT(reinterpret_cast<void*>(&operand_) == this);
     return *this;
   }
@@ -829,6 +841,8 @@ class Simulator {
   double RoundF2FHelper(double input_val, int rmode);
   template <typename I_TYPE, typename F_TYPE>
   I_TYPE RoundF2IHelper(F_TYPE original, int rmode);
+  template <typename F_TYPE, typename I_TYPE>
+  F_TYPE RoundI2FHelper(I_TYPE value, int rmode);
 
   template <typename T>
   T FMaxMinHelper(T a, T b, MaxMinKind kind);
@@ -848,7 +862,6 @@ class Simulator {
   bool overRecursedWithExtra(uint32_t extra) const;
 
   
-  template <bool enableStopSimAt>
   void execute();
 
   
@@ -956,7 +969,14 @@ class Simulator {
   }
 
   
-  void InstructionDecode(const SimInstruction& instr);
+  void ExecuteInstruction(Instruction* instr);
+  
+  void ExecuteInstructionWithChecks(const SimInstruction& instr);
+  
+  
+  void ExecuteSlowPath(int64_t program_counter);
+  
+  void UpdateInstructionChecks();
 
   
   
@@ -1132,6 +1152,10 @@ class Simulator {
   void setCallResultDouble(double result);
   void setCallResultFloat(float result);
   void setCallResult(int64_t res);
+#ifdef XP_DARWIN
+  
+  void setCallResult(intptr_t res);
+#endif
   void setCallResult(__int128 res);
 
   void callInternal(uint8_t* entry);
@@ -1152,6 +1176,7 @@ class Simulator {
   char* stack_;
   uintptr_t stackLimit_;
   bool pc_modified_;
+  bool instruction_checks_ = true;
   int64_t icount_;
   int64_t break_count_;
 

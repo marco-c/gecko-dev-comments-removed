@@ -2444,6 +2444,38 @@ double Simulator::RoundF2FHelper(double input_val, int rmode) {
 
 
 
+template <typename F_TYPE, typename I_TYPE>
+F_TYPE Simulator::RoundI2FHelper(I_TYPE value, int rmode) {
+  if (rmode == DYN) rmode = get_dynamic_rounding_mode();
+
+  F_TYPE result = static_cast<F_TYPE>(value);
+  switch (rmode) {
+    case RNE:
+      return result;
+    case RTZ:
+    case RDN:
+    case RUP:
+      break;
+    default:
+      
+      UNSUPPORTED();
+  }
+
+  F_TYPE limit = std::ldexp(F_TYPE(1), std::numeric_limits<I_TYPE>::digits);
+  bool roundedUp = result >= limit || static_cast<I_TYPE>(result) > value;
+  bool roundedDown = !roundedUp && static_cast<I_TYPE>(result) < value;
+
+  if (roundedUp && (rmode == RDN || (rmode == RTZ && result > 0))) {
+    return std::nextafter(result, -std::numeric_limits<F_TYPE>::infinity());
+  }
+  if (roundedDown && (rmode == RUP || (rmode == RTZ && result < 0))) {
+    return std::nextafter(result, std::numeric_limits<F_TYPE>::infinity());
+  }
+  return result;
+}
+
+
+
 template <typename I_TYPE, typename F_TYPE>
 I_TYPE Simulator::RoundF2IHelper(F_TYPE original, int rmode) {
   MOZ_ASSERT(std::is_integral<I_TYPE>::value);
@@ -3049,19 +3081,19 @@ void Simulator::DecodeRVRFPType() {
     case RO_FCVT_S_W: {  
       switch (instr_.Rs2Value()) {
         case 0b00000: {  
-          set_frd(static_cast<float>((int32_t)rs1()));
+          set_frd(RoundI2FHelper<float>((int32_t)rs1(), instr_.RoundMode()));
           break;
         }
         case 0b00001: {  
-          set_frd(static_cast<float>((uint32_t)rs1()));
+          set_frd(RoundI2FHelper<float>((uint32_t)rs1(), instr_.RoundMode()));
           break;
         }
         case 0b00010: {  
-          set_frd(static_cast<float>((int64_t)rs1()));
+          set_frd(RoundI2FHelper<float>((int64_t)rs1(), instr_.RoundMode()));
           break;
         }
         case 0b00011: {  
-          set_frd(static_cast<float>((uint64_t)rs1()));
+          set_frd(RoundI2FHelper<float>((uint64_t)rs1(), instr_.RoundMode()));
           break;
         }
         default: {
@@ -3421,11 +3453,11 @@ void Simulator::DecodeRVRFPType() {
           break;
         }
         case 0b00010: {  
-          set_drd((int64_t)rs1());
+          set_drd(RoundI2FHelper<double>((int64_t)rs1(), instr_.RoundMode()));
           break;
         }
         case 0b00011: {  
-          set_drd((uint64_t)rs1());
+          set_drd(RoundI2FHelper<double>((uint64_t)rs1(), instr_.RoundMode()));
           break;
         }
         default: {
