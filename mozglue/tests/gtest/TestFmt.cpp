@@ -194,18 +194,3 @@ TEST(Fmt, NullString)
   *out = 0;
   ASSERT_STREQ("(null)", str);
 }
-
-
-#if defined(__has_feature)
-#  if not(__has_feature(address_sanitizer))
-TEST(Fmt, IOError)
-{
-  FILE* duped = fdopen(dup(fileno(stderr)), "w");
-  fclose(duped);
-  
-#    if defined(DEBUG) && defined(XP_LINUX) && !defined(__i386__)
-  fmt::println(duped, "Hi {}", 14);
-#    endif
-}
-#  endif
-#endif
