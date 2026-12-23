@@ -9,6 +9,10 @@ const ToolDefinitions =
   require("resource://devtools/client/definitions.js").Tools;
 const CssLogic = require("resource://devtools/shared/inspector/css-logic.js");
 const {
+  longSource,
+  shortSource,
+} = require("resource://devtools/client/shared/stylesheet-utils.js");
+const {
   style: { ELEMENT_STYLE, PRES_HINTS },
 } = require("resource://devtools/shared/constants.js");
 const OutputParser = require("resource://devtools/client/shared/output-parser.js");
@@ -915,7 +919,9 @@ class CssComputedView {
     if (target.nodeName === "a") {
       event.stopPropagation();
       event.preventDefault();
-      openContentLink(target.href);
+      if (target.href) {
+        openContentLink(target.href);
+      }
     }
   };
 
@@ -1629,8 +1635,8 @@ class SelectorView {
       // This always refers to the generated location.
       const sheet = rule.parentStyleSheet;
       const sourceSuffix = rule.line > 0 ? ":" + rule.line : "";
-      this.source = CssLogic.shortSource(sheet) + sourceSuffix;
-      this.longSource = CssLogic.longSource(sheet) + sourceSuffix;
+      this.source = shortSource(sheet) + sourceSuffix;
+      this.longSource = longSource(sheet) + sourceSuffix;
 
       this.#generatedLocation = {
         sheet,
@@ -1743,8 +1749,7 @@ class SelectorView {
     const selector = '[sourcelocation="' + this.source + '"]';
     const link = this.#tree.element.querySelector(selector);
     if (link) {
-      const text =
-        CssLogic.shortSource(currentLocation) + ":" + currentLocation.line;
+      const text = shortSource(currentLocation) + ":" + currentLocation.line;
       link.textContent = text;
     }
 
