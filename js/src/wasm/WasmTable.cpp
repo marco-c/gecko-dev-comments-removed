@@ -106,12 +106,18 @@ void Table::tracePrivate(JSTracer* trc) {
 
   switch (repr()) {
     case TableRepr::Func: {
+      
+      
+      Instance* lastTraced = nullptr;
       for (uint32_t i = 0; i < length_; i++) {
-        if (functions_[i].instance) {
-          wasm::TraceInstanceEdge(trc, functions_[i].instance,
-                                  "wasm table instance");
-        } else {
+        Instance* instance = functions_[i].instance;
+        if (!instance) {
           MOZ_ASSERT(!functions_[i].code);
+          continue;
+        }
+        if (instance != lastTraced) {
+          wasm::TraceInstanceEdge(trc, instance, "wasm table instance");
+          lastTraced = instance;
         }
       }
       break;
@@ -159,9 +165,9 @@ bool Table::getFuncRef(JSContext* cx, uint32_t address,
   }
 
   Instance& instance = *elem.instance;
-  const CodeRange& codeRange = *instance.code().lookupFuncRange(elem.code);
+  uint32_t funcIndex = instance.code().funcIndexFromCheckedEntry(elem.code);
   AutoRealmUnchecked ar(cx, instance.realm());
-  return instance.getExportedFunction(cx, codeRange.funcIndex(), fun);
+  return instance.getExportedFunction(cx, funcIndex, fun);
 }
 
 void Table::setFuncRef(uint32_t address, JSFunction* fun) {
@@ -173,18 +179,20 @@ void Table::setFuncRef(uint32_t address, JSFunction* fun) {
   
   
   
-  setFuncRef(address, fun->wasmCheckedCallEntry(), &fun->wasmInstance());
+  setFuncRef(address, fun->wasmFuncIndex(), &fun->wasmInstance());
 }
 
-void Table::setFuncRef(uint32_t address, void* code, Instance* instance) {
+void Table::setFuncRef(uint32_t address, uint32_t funcIndex,
+                       Instance* instance) {
   MOZ_ASSERT(isFunction());
+  MOZ_RELEASE_ASSERT(instance->codeMeta().funcs[funcIndex].canRefFunc());
 
   FunctionTableElem& elem = functions_[address];
   if (elem.instance) {
     gc::PreWriteBarrier(elem.instance->objectUnbarriered());
   }
 
-  elem.code = code;
+  elem.code = instance->code().getAddressOfCheckedEntry(funcIndex);
   elem.instance = instance;
   MOZ_ASSERT(elem.instance->objectUnbarriered()->isTenured(),
              "no postWriteBarrier (Table::set)");
@@ -202,10 +210,10 @@ void Table::fillFuncRef(uint32_t address, uint32_t fillCount, FuncRef ref,
   }
 
   RootedFunction fun(cx, ref.asJSFunction());
-  void* code = fun->wasmCheckedCallEntry();
+  uint32_t funcIndex = fun->wasmFuncIndex();
   Instance& instance = fun->wasmInstance();
   for (uint32_t i = address, end = address + fillCount; i != end; i++) {
-    setFuncRef(i, code, &instance);
+    setFuncRef(i, funcIndex, &instance);
   }
 }
 

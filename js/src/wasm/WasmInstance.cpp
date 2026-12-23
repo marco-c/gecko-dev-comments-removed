@@ -1028,8 +1028,8 @@ bool Instance::initElems(JSContext* cx, uint32_t tableIndex,
     
     
     bool ok = iterElemsFunctions(
-        seg, [&](uint32_t i, void* code, Instance* instance) -> bool {
-          table.setFuncRef(dstOffset + i, code, instance);
+        seg, [&](uint32_t i, uint32_t funcIndex, Instance* instance) -> bool {
+          table.setFuncRef(dstOffset + i, funcIndex, instance);
           return true;
         });
     if (!ok) {
@@ -1082,8 +1082,7 @@ bool Instance::iterElemsFunctions(const ModuleElemSegment& seg,
           
           
           
-          
-          if (!onFunc(i, fun->wasmCheckedCallEntry(), &fun->wasmInstance())) {
+          if (!onFunc(i, fun->wasmFuncIndex(), &fun->wasmInstance())) {
             return false;
           }
           continue;
@@ -1091,10 +1090,7 @@ bool Instance::iterElemsFunctions(const ModuleElemSegment& seg,
       }
     }
 
-    const CodeRange* codeRange;
-    uint8_t* codeBase;
-    code().funcCodeRange(elemFuncIndex, &codeRange, &codeBase);
-    if (!onFunc(i, codeBase + codeRange->funcCheckedCallEntry(), this)) {
+    if (!onFunc(i, elemFuncIndex, this)) {
       return false;
     }
   }

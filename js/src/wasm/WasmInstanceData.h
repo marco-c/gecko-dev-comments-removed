@@ -215,7 +215,8 @@ struct FunctionTableElem {
   
   
   
-  void* code;
+  
+  void** code;
 
   
   

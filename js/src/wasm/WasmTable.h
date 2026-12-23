@@ -83,7 +83,7 @@ class Table : public ShareableBase<Table> {
   [[nodiscard]] bool getFuncRef(JSContext* cx, uint32_t address,
                                 MutableHandleFunction fun) const;
   void setFuncRef(uint32_t address, JSFunction* func);
-  void setFuncRef(uint32_t address, void* code, Instance* instance);
+  void setFuncRef(uint32_t address, uint32_t funcIndex, Instance* instance);
   void fillFuncRef(uint32_t address, uint32_t fillCount, FuncRef ref,
                    JSContext* cx);
 

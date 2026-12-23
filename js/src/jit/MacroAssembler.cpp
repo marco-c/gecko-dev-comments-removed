@@ -7039,6 +7039,7 @@ FaultingCodeRange MacroAssembler::wasmCallIndirect(
 
   loadPtr(Address(calleeScratch, offsetof(wasm::FunctionTableElem, code)),
           calleeScratch);
+  loadPtr(Address(calleeScratch, 0), calleeScratch);
 
   *slowCallOffset = wasmMarkedSlowCall(desc, calleeScratch);
 
@@ -7061,6 +7062,7 @@ FaultingCodeRange MacroAssembler::wasmCallIndirect(
 
   loadPtr(Address(calleeScratch, offsetof(wasm::FunctionTableElem, code)),
           calleeScratch);
+  loadPtr(Address(calleeScratch, 0), calleeScratch);
 
   
   
@@ -7149,6 +7151,7 @@ FaultingCodeRange MacroAssembler::wasmReturnCallIndirect(
 
   loadPtr(Address(calleeScratch, offsetof(wasm::FunctionTableElem, code)),
           calleeScratch);
+  loadPtr(Address(calleeScratch, 0), calleeScratch);
 
   wasmCrossInstanceReturnCall(desc, calleeScratch, retCallInfo,
                               retCallFallback);
@@ -7159,6 +7162,7 @@ FaultingCodeRange MacroAssembler::wasmReturnCallIndirect(
 
   loadPtr(Address(calleeScratch, offsetof(wasm::FunctionTableElem, code)),
           calleeScratch);
+  loadPtr(Address(calleeScratch, 0), calleeScratch);
 
   wasmCollapseFrameFast(retCallInfo);
   tailJump(calleeScratch);

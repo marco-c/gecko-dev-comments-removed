@@ -699,12 +699,22 @@ class CodeBlock {
 
 
 
+
+
+
+
+
+
+
+
+
 class JumpTables {
   using TablePointer = mozilla::UniquePtr<void*[], JS::FreePolicy>;
 
   CompileMode mode_ = CompileMode::Once;
   TablePointer tiering_;
   TablePointer jit_;
+  TablePointer checked_;
   size_t numFuncs_ = 0;
 
   static_assert(
@@ -753,6 +763,20 @@ class JumpTables {
     }
   }
   void** tiering() const { return tiering_.get(); }
+
+  void setCheckedEntry(size_t i, void* target) const {
+    MOZ_ASSERT(i < numFuncs_);
+    __atomic_store_n(&checked_.get()[i], target, __ATOMIC_RELAXED);
+  }
+  void** getAddressOfCheckedEntry(size_t i) const {
+    MOZ_ASSERT(i < numFuncs_);
+    return &checked_.get()[i];
+  }
+  uint32_t funcIndexFromCheckedEntry(void** entry) const {
+    MOZ_ASSERT(entry >= checked_.get());
+    MOZ_ASSERT(entry < checked_.get() + numFuncs_);
+    return uint32_t(entry - checked_.get());
+  }
 
   size_t sizeOfMiscExcludingThis() const {
     
@@ -953,6 +977,13 @@ class Code : public ShareableBase<Code> {
   }
   uint32_t funcIndexFromJitEntry(void** jitEntry) const {
     return jumpTables_.funcIndexFromJitEntry(jitEntry);
+  }
+
+  void** getAddressOfCheckedEntry(size_t i) const {
+    return jumpTables_.getAddressOfCheckedEntry(i);
+  }
+  uint32_t funcIndexFromCheckedEntry(void** entry) const {
+    return jumpTables_.funcIndexFromCheckedEntry(entry);
   }
 
   uint8_t* trapCode() const { return trapCode_; }
