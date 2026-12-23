@@ -923,6 +923,60 @@ function parseTypeName(typeName) {
 
 
 
+function edgeMovesVariableOut(ffg, edge, decl, body)
+{
+    if (edge.Kind != "Call")
+        return false;
+
+    if (matchEdgeCall(edge, (calleeName, argExprs, lhs) => {
+        return calleeName[1] == 'move' && calleeName[0].includes('std::move(') &&
+            expressionIsDeclaredVariable(argExprs[0], decl) &&
+            lhs &&
+            lhs.Kind == 'Var' &&
+            lhs.Variable.Kind == 'Temp';
+    })) {
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+
+        const lhs = edge.Exp[1].Variable;
+        if (basicBlockEatsVariable(ffg, lhs, body, edge.Index[1]))
+          return true;
+    }
+
+    return false;
+}
+
+
+
+
 
 
 
@@ -975,47 +1029,8 @@ function edgeEndsValueLiveRange(ffg, edge, decl, body)
         return true;
     }
 
-    if (matchEdgeCall(edge, (calleeName, argExprs, lhs) => {
-        return calleeName[1] == 'move' && calleeName[0].includes('std::move(') &&
-            expressionIsDeclaredVariable(argExprs[0], decl) &&
-            lhs &&
-            lhs.Kind == 'Var' &&
-            lhs.Variable.Kind == 'Temp';
-    })) {
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-
-        const lhs = edge.Exp[1].Variable;
-        if (basicBlockEatsVariable(ffg, lhs, body, edge.Index[1]))
-          return true;
+    if (edgeMovesVariableOut(ffg, edge, decl, body)) {
+        return true;
     }
 
     const callee = edge.Exp[0];

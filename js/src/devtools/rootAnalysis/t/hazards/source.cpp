@@ -415,7 +415,6 @@ void safevals() {
   }
 
   
-  
   {
     std::unique_ptr<CellContainer> unsafe_std5(new CellContainer());
     unsafe_std5->cell = &cell;
