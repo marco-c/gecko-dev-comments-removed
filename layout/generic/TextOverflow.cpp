@@ -348,7 +348,8 @@ LogicalRect TextOverflow::GetLogicalScrollableOverflowRectRelativeToBlock(
 UniquePtr<TextOverflow> TextOverflow::WillProcessLines(
     nsDisplayListBuilder* aBuilder, nsBlockFrame* aBlockFrame) {
   
-  if (aBuilder->IsForEventDelivery()) {
+  
+  if (aBuilder->IsForEventDelivery() || aBuilder->IsForFrameVisibility()) {
     return nullptr;
   }
   return WillProcessLines(aBlockFrame);
