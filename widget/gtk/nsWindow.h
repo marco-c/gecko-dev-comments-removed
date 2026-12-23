@@ -615,6 +615,8 @@ class nsWindow : public nsIWidget {
                       bool aAlwaysRollup);
   void RollupAllMenus() { CheckForRollup(0, 0, false, true); }
   void CheckForRollupDuringGrab() { RollupAllMenus(); }
+  
+  void RollupOurPopups();
 
   bool GetDragInfo(mozilla::WidgetMouseEvent* aMouseEvent, GdkWindow** aWindow,
                    gint* aButton, gint* aRootX, gint* aRootY);
