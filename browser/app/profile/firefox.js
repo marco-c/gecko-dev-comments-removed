@@ -487,7 +487,11 @@ pref("browser.urlbar.newtab.variantA", false);
 pref("browser.urlbar.newtab.variantB", false);
 
 
+#ifdef NIGHTLY_BUILD
+pref("browser.urlbar.aboutprivatebrowsing.featureGate", true);
+#else
 pref("browser.urlbar.aboutprivatebrowsing.featureGate", false);
+#endif
 
 
 
