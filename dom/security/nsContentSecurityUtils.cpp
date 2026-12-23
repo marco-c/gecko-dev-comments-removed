@@ -1321,8 +1321,12 @@ static nsLiteralCString sImgSrcMozRemoteImageAllowList[] = {
 };
 
 static nsLiteralCString sImgSrcMozPageThumbAllowList[] = {
+    "about:aichatcontent"_ns,
     "about:home"_ns,
     "about:newtab"_ns,
+    "about:smartpage"_ns,
+    "chrome://browser/content/aiwindow/aiChatContent.html"_ns,
+    "chrome://browser/content/aiwindow/aitab.html"_ns,
 };
 
 static nsLiteralCString sImgSrcMozNewtabWallpaperAllowList[] = {
