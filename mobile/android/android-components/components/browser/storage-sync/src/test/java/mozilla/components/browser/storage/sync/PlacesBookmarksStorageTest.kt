@@ -77,12 +77,28 @@ class PlacesBookmarksStorageTest {
         assertTrue(BookmarkRoot.Menu.id in children)
 
         // Recursive means children of children are fetched.
-        for (child in deepTree.children) {
+        for (child in deepTree.children!!) {
             // For an empty tree, we expect to see empty lists.
             assertEquals(emptyList<BookmarkNode>(), child.children)
             assertEquals(BookmarkRoot.Root.id, child.parentGuid)
             assertEquals(BookmarkNodeType.FOLDER, child.type)
         }
+    }
+
+    @Test
+    fun `bookmarks replace lone surrogates in titles`() = runTest {
+        val itemGuid =
+            bookmarks.addItem(BookmarkRoot.Mobile.id, "http://www.mozilla.org", "Mozilla \uD83D", null).getOrNull()!!
+        assertEquals("Mozilla \uFFFD", bookmarks.getBookmark(itemGuid).getOrNull()!!.title)
+
+        bookmarks.updateNode(
+            itemGuid,
+            BookmarkInfo(parentGuid = null, position = null, title = "\uDE00 Moz", url = null),
+        )
+        assertEquals("\uFFFD Moz", bookmarks.getBookmark(itemGuid).getOrNull()!!.title)
+
+        val folderGuid = bookmarks.addFolder(BookmarkRoot.Mobile.id, "Folder \uDE00", null).getOrNull()!!
+        assertEquals("Folder \uFFFD", bookmarks.getBookmark(folderGuid).getOrNull()!!.title)
     }
 
     @Test
