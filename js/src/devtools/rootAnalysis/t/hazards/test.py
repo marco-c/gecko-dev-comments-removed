@@ -90,10 +90,16 @@ assert "safe18" not in hazmap
 assert "safe19" not in hazmap
 assert "unsafe_std1" in hazmap
 assert "safe_std2" not in hazmap
-assert "safe_std3" in hazmap  
+assert "safe_std3" not in hazmap
 assert "safe_std4" not in hazmap
 assert "unsafe_std5" in hazmap
 assert "safe_std6" not in hazmap
+assert "unsafe_std7" in hazmap
+assert "unsafe_std8" in hazmap
+
+
+
+
 
 
 
@@ -165,10 +171,15 @@ assert "av1" in haz_vars
 assert "av2" not in haz_vars
 assert "aav1" in haz_vars
 assert "aav2" not in haz_vars
+assert "caa1" in haz_vars
+assert "coa1" not in haz_vars
 
 ti = test.load_typeInfo()
 single = ti["SingleGCField"]
-assert "Cell" in single
+
+
+assert "1" in single["std::unique_ptr<CellContainer>"]
+assert "1" not in single.get("std::unique_ptr<CellContainer, CellDeleter>", {})
 scope = "_Z19partial_assignmentsv::"
 assert (scope + "A") in single
 assert (scope + "B") in single
@@ -184,6 +195,8 @@ assert (scope + "TwoPointers") in single
 assert (scope + "PairOfPointers") in single
 assert (scope + "Av") in single
 assert (scope + "AAv") in single
+assert (scope + "CellAndArray") not in single
+assert (scope + "CellOrArray") in single
 
 
 haz_vars = byfunc["void move_uses()"]

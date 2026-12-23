@@ -182,6 +182,11 @@ struct CellContainer {
   CellContainer() { asm(""); }
 };
 
+struct CellDeleter {
+  Cell* owner;
+  void operator()(CellContainer* p) { delete p; }
+};
+
 void loopy() {
   Cell cell;
 
@@ -399,8 +404,6 @@ void safevals() {
   }
 
   
-  
-  
   {
     std::unique_ptr<CellContainer> safe_std3;
     GC();
@@ -428,6 +431,32 @@ void safevals() {
     safe_std6->cell = &cell;
     JS_HAZ_VARIABLE_IS_GC_SAFE(safe_std6);
     GC();
+  }
+
+  
+  {
+    std::unique_ptr<CellContainer, CellDeleter> unsafe_std7(nullptr,
+                                                            CellDeleter{&cell});
+    GC();
+  }
+
+  
+  
+  {
+    std::unique_ptr<CellContainer, CellDeleter> unsafe_std8;
+    unsafe_std8.get_deleter().owner = &cell;
+    GC();
+  }
+
+  
+  
+  
+  
+  {
+    std::unique_ptr<CellContainer, CellDeleter> unsafe_std9(nullptr,
+                                                            CellDeleter{&cell});
+    GC();
+    unsafe_std9.reset(new CellContainer());
   }
 
   
@@ -730,6 +759,14 @@ void partial_assignments() {
     A a2;
     void* vp;
   } aav1, aav2;
+  struct CellAndArray {
+    Cell* cell;
+    Cell* cells[2];
+  } caa1;
+  union CellOrArray {
+    Cell* cell;
+    Cell* cells[2];
+  } coa1;
 
   a1.cell = makecell();
   a2.cell = makecell();
@@ -766,6 +803,11 @@ void partial_assignments() {
   av2.a.cell = makecell();
   aav1.a1.cell = makecell();
   aav2.a2.cell = makecell();
+  caa1.cell = makecell();
+  caa1.cells[0] = makecell();
+  caa1.cells[1] = makecell();
+  coa1.cells[0] = makecell();
+  coa1.cells[1] = makecell();
 
   GC();
 
@@ -797,6 +839,8 @@ void partial_assignments() {
   av2.a.cell = makecell();
   aav1.a1.i = 7;
   aav2.a2.cell = makecell();
+  caa1.cell = makecell();  
+  coa1.cell = makecell();  
 
   usecell(a1.cell);
   usecell(a2.cell);
@@ -825,6 +869,8 @@ void partial_assignments() {
   usecell(av2.a.cell);
   usecell(aav1.a1.cell);
   usecell(aav2.a2.cell);
+  usecell(caa1.cells[1]);
+  usecell(coa1.cell);
 }
 
 
