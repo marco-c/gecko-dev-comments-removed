@@ -4,7 +4,6 @@
 
 "use strict";
 
-const LABELED_INDICATOR_SELECTOR = ".private-browsing-indicator-with-label";
 const BUTTON_INDICATOR_SELECTOR = ".private-browsing-indicator-button";
 
 
@@ -13,13 +12,6 @@ const BUTTON_INDICATOR_SELECTOR = ".private-browsing-indicator-button";
 
 
 
-
-
-function getIndicatorSelector() {
-  return isNovaEnabled()
-    ? BUTTON_INDICATOR_SELECTOR
-    : LABELED_INDICATOR_SELECTOR;
-}
 
 add_task(async function test_indicator_horizontal_tabs() {
   await SpecialPowers.pushPrefEnv({
@@ -30,12 +22,13 @@ add_task(async function test_indicator_horizontal_tabs() {
   });
 
   const win = await BrowserTestUtils.openNewBrowserWindow({ private: true });
-  const selector = getIndicatorSelector();
 
   const tabsToolbarIndicator = win.document.querySelector(
-    `#TabsToolbar ${selector}`
+    `#TabsToolbar ${BUTTON_INDICATOR_SELECTOR}`
   );
-  const navBarIndicator = win.document.querySelector(`#nav-bar ${selector}`);
+  const navBarIndicator = win.document.querySelector(
+    `#nav-bar ${BUTTON_INDICATOR_SELECTOR}`
+  );
 
   ok(
     BrowserTestUtils.isVisible(tabsToolbarIndicator),
@@ -59,12 +52,13 @@ add_task(async function test_indicator_vertical_tabs() {
   });
 
   const win = await BrowserTestUtils.openNewBrowserWindow({ private: true });
-  const selector = getIndicatorSelector();
 
   const tabsToolbarIndicator = win.document.querySelector(
-    `#TabsToolbar ${selector}`
+    `#TabsToolbar ${BUTTON_INDICATOR_SELECTOR}`
   );
-  const navBarIndicator = win.document.querySelector(`#nav-bar ${selector}`);
+  const navBarIndicator = win.document.querySelector(
+    `#nav-bar ${BUTTON_INDICATOR_SELECTOR}`
+  );
 
   ok(
     BrowserTestUtils.isHidden(tabsToolbarIndicator),
@@ -85,12 +79,13 @@ add_task(async function test_indicator_tabs_in_titlebar() {
   });
 
   const win = await BrowserTestUtils.openNewBrowserWindow({ private: true });
-  const selector = getIndicatorSelector();
 
   const tabsToolbarIndicator = win.document.querySelector(
-    `#TabsToolbar ${selector}`
+    `#TabsToolbar ${BUTTON_INDICATOR_SELECTOR}`
   );
-  const navBarIndicator = win.document.querySelector(`#nav-bar ${selector}`);
+  const navBarIndicator = win.document.querySelector(
+    `#nav-bar ${BUTTON_INDICATOR_SELECTOR}`
+  );
 
   ok(
     BrowserTestUtils.isVisible(tabsToolbarIndicator) ||
@@ -106,12 +101,13 @@ add_task(async function test_indicator_with_menubar_shown() {
   CustomizableUI.setToolbarVisibility("toolbar-menubar", true);
 
   const win = await BrowserTestUtils.openNewBrowserWindow({ private: true });
-  const selector = getIndicatorSelector();
 
   const tabsToolbarIndicator = win.document.querySelector(
-    `#TabsToolbar ${selector}`
+    `#TabsToolbar ${BUTTON_INDICATOR_SELECTOR}`
   );
-  const navBarIndicator = win.document.querySelector(`#nav-bar ${selector}`);
+  const navBarIndicator = win.document.querySelector(
+    `#nav-bar ${BUTTON_INDICATOR_SELECTOR}`
+  );
 
   ok(
     BrowserTestUtils.isVisible(tabsToolbarIndicator) ||
@@ -126,9 +122,7 @@ add_task(async function test_indicator_with_menubar_shown() {
 add_task(async function test_indicator_not_shown_in_normal_window() {
   const win = await BrowserTestUtils.openNewBrowserWindow();
 
-  const indicators = win.document.querySelectorAll(
-    `${LABELED_INDICATOR_SELECTOR}, ${BUTTON_INDICATOR_SELECTOR}`
-  );
+  const indicators = win.document.querySelectorAll(BUTTON_INDICATOR_SELECTOR);
   ok(indicators.length, "Found indicator elements to check");
 
   for (const indicator of indicators) {
@@ -141,10 +135,6 @@ add_task(async function test_indicator_not_shown_in_normal_window() {
   await BrowserTestUtils.closeWindow(win);
 });
 
-
-
-const NOVA_PREF = "browser.nova.enabled";
-
 function getVisibleIndicatorButton(win) {
   return [...win.document.querySelectorAll(BUTTON_INDICATOR_SELECTOR)].find(
     el => BrowserTestUtils.isVisible(el)
@@ -154,7 +144,6 @@ function getVisibleIndicatorButton(win) {
 
 
 add_task(async function test_indicator_button_opens_panel() {
-  await SpecialPowers.pushPrefEnv({ set: [[NOVA_PREF, true]] });
   let win = await BrowserTestUtils.openNewBrowserWindow({ private: true });
 
   let button = getVisibleIndicatorButton(win);
@@ -183,13 +172,11 @@ add_task(async function test_indicator_button_opens_panel() {
   await hidden;
 
   await BrowserTestUtils.closeWindow(win);
-  await SpecialPowers.popPrefEnv();
 });
 
 
 
 add_task(async function test_indicator_button_toggles_closed() {
-  await SpecialPowers.pushPrefEnv({ set: [[NOVA_PREF, true]] });
   let win = await BrowserTestUtils.openNewBrowserWindow({ private: true });
 
   let button = getVisibleIndicatorButton(win);
@@ -217,12 +204,10 @@ add_task(async function test_indicator_button_toggles_closed() {
   );
 
   await BrowserTestUtils.closeWindow(win);
-  await SpecialPowers.popPrefEnv();
 });
 
 
 add_task(async function test_indicator_link_closes_panel() {
-  await SpecialPowers.pushPrefEnv({ set: [[NOVA_PREF, true]] });
   let win = await BrowserTestUtils.openNewBrowserWindow({ private: true });
 
   let button = getVisibleIndicatorButton(win);
@@ -248,28 +233,12 @@ add_task(async function test_indicator_link_closes_panel() {
 
   win.openTrustedLinkIn = originalOpen;
   await BrowserTestUtils.closeWindow(win);
-  await SpecialPowers.popPrefEnv();
 });
 
 
 add_task(async function test_indicator_button_not_in_regular_window() {
-  await SpecialPowers.pushPrefEnv({ set: [[NOVA_PREF, true]] });
   Assert.ok(
     !getVisibleIndicatorButton(window),
     "No indicator button in a regular window"
   );
-  await SpecialPowers.popPrefEnv();
-});
-
-
-
-add_task(async function test_indicator_button_hidden_when_pref_off() {
-  await SpecialPowers.pushPrefEnv({ set: [[NOVA_PREF, false]] });
-  let win = await BrowserTestUtils.openNewBrowserWindow({ private: true });
-  Assert.ok(
-    !getVisibleIndicatorButton(win),
-    "No indicator button in a private window when the pref is off"
-  );
-  await BrowserTestUtils.closeWindow(win);
-  await SpecialPowers.popPrefEnv();
 });
