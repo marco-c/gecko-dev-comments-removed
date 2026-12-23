@@ -281,12 +281,6 @@ add_task(async function test_inclusion_hint_new_vpn_session() {
 
 
 
-
-
-
-
-
-
 add_task(async function test_inclusion_hint_deferred_until_active() {
   const sandbox = sinon.createSandbox();
   let proxyState = IPPProxyStates.ACTIVATING;
@@ -335,7 +329,7 @@ add_task(async function test_inclusion_hint_deferred_until_active() {
 
   BrowserTestUtils.removeTab(tab);
   resetVPNSession(sandbox);
-}).skip();
+});
 
 
 
@@ -408,10 +402,7 @@ add_task(async function test_inclusion_hint_rule_added_on_current_site() {
     new CustomEvent("IPPProxyManager:StateChanged")
   );
 
-  
-  
-  
-  todo(
+  Assert.ok(
     !showConfirmationHintSpy.called,
     "ConfirmationHint.show() should not be called when including the current site"
   );
