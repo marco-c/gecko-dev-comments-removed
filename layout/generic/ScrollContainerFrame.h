@@ -243,6 +243,10 @@ class ScrollContainerFrame : public nsContainerFrame,
     return result;
   }
 
+  nsScrollbarFrame* GetScrollbarBox(bool aVertical) const {
+    return aVertical ? mVScrollbarBox : mHScrollbarBox;
+  }
+
   
 
 
@@ -1001,9 +1005,7 @@ class ScrollContainerFrame : public nsContainerFrame,
                   nscoord aNewPos) final;
   void ScrollbarReleased(nsScrollbarFrame* aScrollbar) final;
   void VisibilityChanged(bool aVisible) final {}
-  nsScrollbarFrame* GetScrollbarBox(bool aVertical) final {
-    return aVertical ? mVScrollbarBox : mHScrollbarBox;
-  }
+  void ScrollbarActivityChanged() final;
   void ScrollbarActivityStarted() const final;
   void ScrollbarActivityStopped() const final;
   bool IsScrollbarOnRight() const final;
@@ -1239,6 +1241,7 @@ class ScrollContainerFrame : public nsContainerFrame,
                                 nscoord aMaxXY, nscoord aCurPosXY,
                                 nscoord aPageIncrement);
   void ActivityOccurred();
+  void UpdateScrollbarActivity();
 
   nsRect GetLayoutScrollRange() const;
   
@@ -1586,6 +1589,8 @@ class ScrollContainerFrame : public nsContainerFrame,
   
   
   bool mUpdateScrollbarAttributes : 1;
+  
+  bool mPendingScrollbarActivityUpdate : 1;
   
   
   bool mHasBeenScrolledRecently : 1;

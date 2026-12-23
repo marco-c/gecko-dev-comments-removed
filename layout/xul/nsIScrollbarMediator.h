@@ -77,10 +77,7 @@ class nsIScrollbarMediator : public nsQueryFrame {
   virtual void VisibilityChanged(bool aVisible) = 0;
 
   
-
-
-
-  virtual nsScrollbarFrame* GetScrollbarBox(bool aVertical) = 0;
+  virtual void ScrollbarActivityChanged() = 0;
   
 
 

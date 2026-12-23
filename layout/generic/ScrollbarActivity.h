@@ -10,17 +10,10 @@
 #include "nsIDOMEventListener.h"
 #include "nsITimer.h"
 
-class nsIContent;
 class nsIScrollbarMediator;
+class nsScrollbarFrame;
 
-namespace mozilla {
-
-namespace dom {
-class Element;
-class EventTarget;
-}  
-
-namespace layout {
+namespace mozilla::layout {
 
 
 
@@ -73,6 +66,9 @@ class ScrollbarActivity final : public nsIDOMEventListener {
   void ActivityStarted();
   void ActivityStopped();
 
+  void UpdateScrollbar(nsScrollbarFrame&) const;
+  static void ResetScrollbar(nsScrollbarFrame&);
+
   bool IsActive() const { return mNestedActivityCounter; }
 
  protected:
@@ -85,20 +81,14 @@ class ScrollbarActivity final : public nsIDOMEventListener {
   void StartListeningForScrollAreaEvents();
   void StopListeningForScrollAreaEvents();
 
-  dom::Element* GetScrollbarContent(bool aVertical);
-  dom::Element* GetHorizontalScrollbar() { return GetScrollbarContent(false); }
-  dom::Element* GetVerticalScrollbar() { return GetScrollbarContent(true); }
-
   nsIScrollbarMediator* const mScrollableFrame;
   nsCOMPtr<nsITimer> mFadeTimer;
   uint32_t mNestedActivityCounter = 0;
-  
   
   bool mScrollbarEffectivelyVisible = false;
   bool mListeningForScrollAreaEvents = false;
 };
 
-}  
 }  
 
 #endif 
