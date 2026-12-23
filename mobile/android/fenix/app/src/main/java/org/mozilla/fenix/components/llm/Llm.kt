@@ -4,8 +4,10 @@
 
 package org.mozilla.fenix.components.llm
 
+import androidx.annotation.VisibleForTesting
 import mozilla.components.concept.fetch.Client
 import mozilla.components.concept.integrity.IntegrityClient
+import mozilla.components.concept.llm.CloudLlmProvider
 import mozilla.components.lib.llm.mlpa.MlpaLlmProvider
 import mozilla.components.lib.llm.mlpa.MlpaTokenProvider
 import mozilla.components.lib.llm.mlpa.MlpaTokenStorage
@@ -15,7 +17,6 @@ import org.mozilla.fenix.BuildConfig
 import org.mozilla.fenix.components.llm.ext.FxaAccessTokenProvider
 import org.mozilla.fenix.components.llm.ext.choose
 import org.mozilla.fenix.components.llm.ext.fxaTokenProvider
-import org.mozilla.fenix.perf.lazyMonitored
 
 /** Component group for LLM services. */
 class Llm(
@@ -26,9 +27,18 @@ class Llm(
     private val userIdProvider: UserIdProvider,
 ) {
 
-    val fenixMlpaService by lazyMonitored { FenixMlpaService(client) }
+    val fenixMlpaService by lazy { FenixMlpaService(client) }
 
-    val mlpaProvider: MlpaLlmProvider by lazyMonitored {
+    /**
+     * Test-only override for [mlpaProvider]. When set, [mlpaProvider] returns this instead of the real MLPA-backed
+     * provider, letting instrumented tests summarize without FxA sign-in or Play Integrity attestation.
+     */
+    @VisibleForTesting var providerOverride: CloudLlmProvider? = null
+
+    val mlpaProvider: CloudLlmProvider
+        get() = providerOverride ?: realMlpaProvider
+
+    private val realMlpaProvider: MlpaLlmProvider by lazy {
         MlpaLlmProvider(
             MlpaTokenProvider.choose(
                 MlpaTokenProvider.fxaTokenProvider(fxaTokenProvider),
