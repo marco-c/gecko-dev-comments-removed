@@ -534,32 +534,41 @@ static bool IsFontSizeInflationContainer(nsIFrame* aFrame,
 
 
   
-  if (!aFrame->GetParent()) {
+  auto* parent = aFrame->GetParent();
+  if (!parent) {
     return true;
   }
 
   nsIContent* content = aFrame->GetContent();
+  
+  
+  if (parent->GetContent() == content) {
+    return false;
+  }
+
+  
+  
+  if (aStyleDisplay->IsAbsolutelyPositioned(aFrame)) {
+    return true;
+  }
+
   if (content && content->IsInNativeAnonymousSubtree()) {
     
-    
-    return content ==
-           aFrame->PresContext()->Document()->GetCustomContentContainer();
+    return false;
   }
 
   LayoutFrameType frameType = aFrame->Type();
-  bool isInline =
+  
+  const bool isInline =
       aFrame->GetDisplay().IsInlineFlow() || RubyUtils::IsRubyBox(frameType) ||
-      (aStyleDisplay->IsFloatingStyle() &&
-       frameType == LayoutFrameType::Letter) ||
+      aFrame->IsFloatingFirstLetterFrame() ||
       
       
       
-      (aFrame->GetParent()->GetContent() == content) ||
       (content &&
-       
-       (content->IsAnyOfHTMLElements(nsGkAtoms::option, nsGkAtoms::optgroup,
-                                     nsGkAtoms::select, nsGkAtoms::input,
-                                     nsGkAtoms::button, nsGkAtoms::textarea)));
+       content->IsAnyOfHTMLElements(nsGkAtoms::option, nsGkAtoms::optgroup,
+                                    nsGkAtoms::select, nsGkAtoms::input,
+                                    nsGkAtoms::button, nsGkAtoms::textarea));
   NS_ASSERTION(!aFrame->IsLineParticipant() || isInline ||
                    
                    
